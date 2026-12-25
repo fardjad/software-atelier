@@ -1,0 +1,64 @@
+# Getting started
+
+This tutorial walks through installing Software Atelier, starting a local workspace, and completing one human-agent signal round trip.
+
+## 1. Install the CLI
+
+Pick one installation method (see the [CLI and installation reference](../reference/cli.md#installation) for all platforms, mise, and library installs):
+
+```bash
+# mise (standalone binary, no Bun required)
+mise use -g github:fardjad/software-atelier
+
+# or Bun / npm
+bun add -g software-atelier
+```
+
+Verify the install:
+
+```bash
+atelier --version
+```
+
+## 2. Start a workspace
+
+From the root of any git repository, start the local web server:
+
+```bash
+atelier serve --workspace .atelier --port 4173
+```
+
+Open `http://localhost:4173`. Atelier initializes `.atelier/` automatically on first run with the default playbook and seed pages.
+
+## 3. Connect an agent listener
+
+In a second terminal (or from your coding agent), start a one-shot signal listener:
+
+```bash
+atelier listen --workspace .atelier --once
+```
+
+The command blocks until a signal arrives from the browser.
+
+## 4. Send a signal from the browser
+
+1. Open any page in the browser UI.
+2. Highlight a sentence or open the comment box, write a short note, and submit it to the agent.
+3. Watch the listener terminal print a JSON payload containing the signal `id`, `mode`, `signalTarget`, and `items[]`.
+
+## 5. Update the workspace and acknowledge
+
+Agents update workspace state through CLI subcommands rather than editing `.atelier/` files by hand. After making the requested change, acknowledge the signal and re-arm the listener:
+
+```bash
+atelier ack <signal-id> --summary "Updated the problem brief" --workspace .atelier
+atelier listen --workspace .atelier --once &
+```
+
+The browser updates over Server-Sent Events (SSE) without a manual refresh.
+
+## Next steps
+
+- Print the embedded agent rules with `atelier --skill`.
+- Read [Workspace and signal architecture](../explanation/architecture.md) to understand progressive phases and dependency drift.
+- Publish a read-only snapshot with [Export a static site](../how-to/export-static-site.md).
