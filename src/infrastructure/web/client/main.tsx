@@ -1,7 +1,25 @@
+import * as React from "react";
+import * as jsxRuntime from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
+import * as atelierClient from "../../../client.ts";
 import { App } from "./App.tsx";
 
-const rootEl = document.getElementById("root");
-if (rootEl) {
-  createRoot(rootEl).render(<App />);
+Reflect.set(globalThis, "__ATELIER_RUNTIME__", {
+  React,
+  jsxRuntime,
+  atelierClient,
+});
+
+async function mount(): Promise<void> {
+  const extensionsUrl = document.body?.dataset?.extensionsUrl;
+  if (extensionsUrl) {
+    // Dynamic URL from server/static HTML; cannot be statically imported.
+    await import(extensionsUrl);
+  }
+  const rootEl = document.getElementById("root");
+  if (rootEl) {
+    createRoot(rootEl).render(<App />);
+  }
 }
+
+void mount();

@@ -778,7 +778,7 @@ export function ImpactReportView({
                 <div className="at-text-muted mt-0.5 text-xs">
                   {report.telemetry.hardDecisionsPendingOrStale === 0
                     ? "All settled"
-                    : `${report.telemetry.hardDecisionsPendingOrStale} open or stale`}
+                    : `${report.telemetry.hardDecisionsPendingOrStale} open or unaligned`}
                 </div>
               </div>
 

@@ -6,7 +6,11 @@ import {
   type Decision,
   type Diagram,
   type DiscoverySource,
-  type DocumentStatus,
+  applyMarkdownPatches,
+  extractPageHeadings,
+  type MarkdownPatchHunk,
+  type ArchivedIteration,
+  type ArchivedIterationPage,
   type DocumentTemplate,
   type DocumentType,
   decisionArtifactId,
@@ -33,7 +37,6 @@ import {
   type PlanStepStatus,
   type Playbook,
   pageArtifactId,
-  propagateDecisionStaleness,
   type Question,
   type RecordedImpactMeasure,
   recordArtifactBaseline,
@@ -231,26 +234,53 @@ export class AtelierService {
       updatedAt: now,
     };
 
-    const orderedSiblings: PageDocument[] = [
-      ...siblings.slice(0, clampedPos),
-      movedBase,
-      ...siblings.slice(clampedPos),
-    ];
+    // Sparse midpoint ordering (dec-storage-per-record): only rewrite the moved page
+    // unless adjacent neighbors have no integer gap left, in which case rebalance sparsely.
+    const prev = clampedPos > 0 ? siblings[clampedPos - 1] : undefined;
+    const next =
+      clampedPos < siblings.length ? siblings[clampedPos] : undefined;
+
+    let midpointOrder: number | null = null;
+    if (!prev && !next) {
+      midpointOrder = 1000;
+    } else if (!prev && next) {
+      midpointOrder =
+        next.order > 1 ? Math.floor(next.order / 2) : next.order - 1000;
+    } else if (prev && !next) {
+      midpointOrder = prev.order + 1000;
+    } else if (prev && next && next.order - prev.order > 1) {
+      midpointOrder = Math.floor((prev.order + next.order) / 2);
+    }
 
     let savedMoved: PageDocument = movedBase;
-    for (let i = 0; i < orderedSiblings.length; i++) {
-      const item = orderedSiblings[i]!;
-      const nextOrder = (i + 1) * 10;
-      if (item.slug === target.slug || item.order !== nextOrder) {
-        const nextDoc: PageDocument = {
-          ...item,
-          order: nextOrder,
-          updatedAt: now,
-        };
-        await this.#repo.savePage(nextDoc);
-        touchedIds.push(pageArtifactId(nextDoc.slug));
-        if (nextDoc.slug === target.slug) {
-          savedMoved = nextDoc;
+    if (midpointOrder !== null) {
+      savedMoved = {
+        ...movedBase,
+        order: midpointOrder,
+        updatedAt: now,
+      };
+      await this.#repo.savePage(savedMoved);
+      touchedIds.push(pageArtifactId(savedMoved.slug));
+    } else {
+      const orderedSiblings: PageDocument[] = [
+        ...siblings.slice(0, clampedPos),
+        movedBase,
+        ...siblings.slice(clampedPos),
+      ];
+      for (let i = 0; i < orderedSiblings.length; i++) {
+        const item = orderedSiblings[i]!;
+        const nextOrder = (i + 1) * 1000;
+        if (item.slug === target.slug || item.order !== nextOrder) {
+          const nextDoc: PageDocument = {
+            ...item,
+            order: nextOrder,
+            updatedAt: now,
+          };
+          await this.#repo.savePage(nextDoc);
+          touchedIds.push(pageArtifactId(nextDoc.slug));
+          if (nextDoc.slug === target.slug) {
+            savedMoved = nextDoc;
+          }
         }
       }
     }
@@ -260,32 +290,84 @@ export class AtelierService {
     return savedMoved;
   }
 
-  async batchUpdatePageStatus(
-    slugs: readonly string[],
-    status: DocumentStatus,
-  ): Promise<readonly PageDocument[]> {
+  async closeIteration(summary?: string): Promise<ArchivedIteration> {
     await this.#repo.ensureInitialized();
-    const pages = await this.#repo.listPages();
-    const bySlug = new Map(pages.map((p) => [p.slug, p]));
-    const updated: PageDocument[] = [];
-    const now = nowIso();
-    for (const slug of new Set(slugs)) {
-      const existing = bySlug.get(slug);
-      if (!existing) continue;
-      const next: PageDocument = { ...existing, status, updatedAt: now };
-      await this.#repo.savePage(next);
-      updated.push(next);
-    }
-    if (updated.length > 0) {
-      await this.#recordBaseline(updated.map((p) => pageArtifactId(p.slug)));
-      await this.#appendInbox(
-        `Set status of ${updated.length} page${updated.length === 1 ? "" : "s"} to "${status}"`,
-        updated[0]!.phase,
-        updated[0]!.slug,
+    const snapshot = await this.#repo.getSnapshot();
+    const settledPages = snapshot.pages.filter(
+      (p) => snapshot.iterationStates[p.slug] === "settled",
+    );
+    if (settledPages.length === 0) {
+      throw new Error(
+        "No settled pages ready to archive. Complete plan execution and record success-criteria measurements first.",
       );
-      this.#notify("page-updated");
     }
-    return updated;
+
+    const toArchivedPage = (p: PageDocument): ArchivedIterationPage => ({
+      slug: p.slug,
+      phase: p.phase,
+      title: p.title,
+      summary: p.summary,
+      body: p.body,
+    });
+
+    const nextNumber =
+      snapshot.iterations.reduce((max, it) => Math.max(max, it.number), 0) + 1;
+    const closedAt = nowIso();
+    const iteration: ArchivedIteration = {
+      id: makeId("iter"),
+      number: nextNumber,
+      closedAt,
+      summary:
+        summary?.trim() ||
+        `Iteration #${nextNumber} (${settledPages.length} settled page${settledPages.length === 1 ? "" : "s"})`,
+      problems: settledPages
+        .filter((p) => p.phase === "discover")
+        .map(toArchivedPage),
+      decisionsAndBets: settledPages
+        .filter((p) => p.phase === "discuss")
+        .map(toArchivedPage),
+      modelAndDesign: settledPages
+        .filter((p) => p.phase === "model")
+        .map(toArchivedPage),
+      executedPlan: settledPages
+        .filter((p) => p.phase === "plan")
+        .map(toArchivedPage),
+      decisionIds: snapshot.decisions.map((d) => d.id),
+      executedStepTitles: (snapshot.plan?.steps ?? [])
+        .filter((s) => s.status === "done")
+        .map((s) => s.title),
+      ...(snapshot.report
+        ? {
+            reportStatus: snapshot.report.status,
+            reportSummary: snapshot.report.summary,
+          }
+        : {}),
+      ...(snapshot.impactReport.summary
+        ? { impactSummary: snapshot.impactReport.summary }
+        : {}),
+    };
+
+    await this.#repo.saveIteration(iteration);
+    for (const p of settledPages) {
+      await this.#repo.deletePage(p.slug);
+    }
+    if (snapshot.plan && snapshot.plan.steps.some((s) => s.status === "done")) {
+      const remainingSteps = snapshot.plan.steps.filter(
+        (s) => s.status !== "done",
+      );
+      await this.#repo.savePlan({
+        ...snapshot.plan,
+        steps: remainingSteps,
+        updatedAt: closedAt,
+      });
+    }
+    await this.#appendInbox(
+      `Closed Iteration #${nextNumber}: archived ${settledPages.length} settled page${settledPages.length === 1 ? "" : "s"}`,
+      "plan",
+      iteration.id,
+    );
+    this.#notify("iteration-closed");
+    return iteration;
   }
 
   /**
@@ -435,7 +517,6 @@ export class AtelierService {
     slug: string;
     phase: PhaseId;
     docType?: DocumentType;
-    status?: DocumentStatus;
     order?: number;
     parentSlug?: string | null;
     dependsOn?: readonly string[];
@@ -458,9 +539,6 @@ export class AtelierService {
       slug: input.slug,
       phase: input.phase,
       docType: input.docType ?? existing?.docType ?? "note",
-      status:
-        input.status ??
-        (existing?.status === "seed" ? "draft" : (existing?.status ?? "draft")),
       order: input.order ?? existing?.order ?? 100,
       ...(resolvedParent ? { parentSlug: resolvedParent } : {}),
       ...(resolvedDependsOn && resolvedDependsOn.length > 0
@@ -564,7 +642,6 @@ export class AtelierService {
       slug: baseSlug,
       phase,
       docType: tpl.id,
-      status: "draft",
       order: tpl.defaultOrder,
       ...(tpl.defaultParentSlug ? { parentSlug: tpl.defaultParentSlug } : {}),
       title,
@@ -602,7 +679,6 @@ export class AtelierService {
         slug: tpl.defaultSlug,
         phase: tpl.defaultPhase,
         docType: tpl.id,
-        status: "seed",
         order: tpl.defaultOrder,
         title: tpl.defaultTitle,
         summary: tpl.defaultSummary,
@@ -657,7 +733,7 @@ export class AtelierService {
     verdict: string;
     rationale: string;
     reversalCost: "cheap" | "hard";
-    status?: "proposed" | "accepted" | "stale";
+    status?: "proposed" | "accepted";
     dependsOn?: readonly string[];
     linkedPhases?: readonly PhaseId[];
   }): Promise<Decision> {
@@ -679,13 +755,9 @@ export class AtelierService {
       updatedAt: now,
     };
 
-    let next: readonly Decision[] = isEdit
+    const next: readonly Decision[] = isEdit
       ? existing.map((d) => (d.id === id ? decision : d))
       : [...existing, decision];
-
-    if (isEdit) {
-      next = propagateDecisionStaleness(next, id, now);
-    }
 
     await this.#repo.saveDecisions(next);
     await this.#recordBaseline([decisionArtifactId(decision.id)]);
@@ -869,6 +941,73 @@ export class AtelierService {
       this.#notify("question-answered");
     }
     return updated;
+  }
+
+  async answerQuestionsBatch(
+    answers: readonly {
+      readonly id: string;
+      readonly selectedOptionIds: readonly string[];
+      readonly freeText: string;
+    }[],
+    emitSignal = true,
+  ): Promise<readonly Question[]> {
+    await this.#repo.ensureInitialized();
+    const existing = await this.#repo.listQuestions();
+    const byId = new Map(existing.map((q) => [q.id, q]));
+    const now = nowIso();
+    const updatedMap = new Map<string, Question>();
+    const updatedList: Question[] = [];
+
+    for (const item of answers) {
+      const found = byId.get(item.id);
+      if (!found) {
+        throw new Error(`Question not found: ${item.id}`);
+      }
+      const updated: Question = {
+        ...found,
+        status: "answered",
+        answer: {
+          selectedOptionIds: item.selectedOptionIds,
+          freeText: item.freeText,
+          answeredAt: now,
+        },
+      };
+      updatedMap.set(item.id, updated);
+      updatedList.push(updated);
+    }
+
+    if (updatedList.length === 0) return [];
+
+    await this.#repo.saveQuestions(
+      existing.map((q) => updatedMap.get(q.id) ?? q),
+    );
+
+    if (emitSignal) {
+      await this.emitSignal({
+        mode: updatedList.length > 1 ? "batch" : "single",
+        signalTarget: "workspace",
+        items: updatedList.map((q) => ({
+          action: "answer-question" as const,
+          phase: q.phase,
+          target: { kind: "question" as const, id: q.id, label: q.title },
+          message:
+            q.answer?.freeText ||
+            `Selected: ${(q.answer?.selectedOptionIds ?? []).join(", ")}`,
+          metadata: {
+            selectedOptionIds: q.answer?.selectedOptionIds ?? [],
+            freeText: q.answer?.freeText ?? "",
+          },
+        })),
+      });
+    } else {
+      await this.#appendInbox(
+        `Answered ${updatedList.length} question(s)`,
+        updatedList[0]?.phase ?? "discuss",
+      );
+    }
+
+    this.#notify("question-answered");
+    return updatedList;
   }
 
   async addComment(input: {
@@ -1081,11 +1220,12 @@ export class AtelierService {
       completedAt: now,
       agentSummary,
     };
+    // Prune addressed signals so signals.json stays clean (summary is preserved in inbox).
     await this.#repo.saveSignals(
-      signals.map((s) => (s.id === id ? completed : s)),
+      signals.filter((s) => s.id !== id && s.status !== "completed"),
     );
 
-    // Auto-resolve every comment associated with this signal so agents always see accurate state.
+    // Auto-clean linked self-dev comments (ui-element / screen-region) and resolve workspace comments.
     const referencedCommentIds = new Set<string>();
     for (const item of found.items) {
       const cid = item.metadata?.commentId;
@@ -1093,19 +1233,27 @@ export class AtelierService {
     }
     const comments = await this.#repo.listComments();
     let commentsChanged = false;
-    const updatedComments = comments.map((c) => {
+    const updatedComments = [];
+    for (const c of comments) {
       if (referencedCommentIds.has(c.id) || c.signalId === id) {
         commentsChanged = true;
-        return {
+        if (
+          c.target.kind === "ui-element" ||
+          c.target.kind === "screen-region"
+        ) {
+          continue;
+        }
+        updatedComments.push({
           ...c,
           status: "resolved" as const,
           resolutionNote: agentSummary,
           resolvedAt: now,
           updatedAt: now,
-        };
+        });
+      } else {
+        updatedComments.push(c);
       }
-      return c;
-    });
+    }
     if (commentsChanged) {
       await this.#repo.saveComments(updatedComments);
     }
@@ -1125,6 +1273,15 @@ export class AtelierService {
     const next = entries.map((e) =>
       !id || e.id === id ? { ...e, read: true } : e,
     );
+    await this.#repo.saveInbox(next);
+    this.#notify("inbox-updated");
+  }
+
+  async deleteInbox(id?: string): Promise<void> {
+    await this.#repo.ensureInitialized();
+    const next = id
+      ? (await this.#repo.listInbox()).filter((e) => e.id !== id)
+      : [];
     await this.#repo.saveInbox(next);
     this.#notify("inbox-updated");
   }
@@ -1472,22 +1629,9 @@ export class AtelierService {
       artifactIds && artifactIds.length > 0
         ? artifactIds
         : evaluateDependencyDrift(baseInput, previous).nodes.map((n) => n.id);
-    const idSet = new Set(idsToReconcile);
     const now = nowIso();
-
-    const updatedPages: PageDocument[] = [];
-    for (const p of pages) {
-      if (p.status === "stale" && idSet.has(pageArtifactId(p.slug))) {
-        const cleared: PageDocument = { ...p, status: "draft", updatedAt: now };
-        await this.#repo.savePage(cleared);
-        updatedPages.push(cleared);
-      } else {
-        updatedPages.push(p);
-      }
-    }
-
     const evalInput = {
-      pages: updatedPages,
+      pages,
       sources,
       decisions,
       glossary,
@@ -1513,12 +1657,15 @@ export class AtelierService {
    */
   async validateWorkspace(): Promise<WorkspaceValidationReport> {
     await this.#repo.ensureInitialized();
-    const [pages, diagrams, decisions, templates] = await Promise.all([
-      this.#repo.listPages(),
-      this.#repo.listDiagrams(),
-      this.#repo.listDecisions(),
-      this.listTemplates(),
-    ]);
+    const [pages, diagrams, decisions, comments, questions, templates] =
+      await Promise.all([
+        this.#repo.listPages(),
+        this.#repo.listDiagrams(),
+        this.#repo.listDecisions(),
+        this.#repo.listComments(),
+        this.#repo.listQuestions(),
+        this.listTemplates(),
+      ]);
     const mermaidBlocks = extractMermaidBlocks(pages, diagrams);
     const mermaidFailures = this.#diagramValidator
       ? await this.#diagramValidator.validateMermaidBlocks(mermaidBlocks)
@@ -1529,6 +1676,8 @@ export class AtelierService {
         diagrams,
         templates,
         decisions,
+        comments,
+        questions,
         mermaidFailures,
       },
       nowIso(),
@@ -1573,7 +1722,6 @@ export class AtelierService {
             slug: page.slug,
             phase: action.toPhase,
             docType: page.docType,
-            status: page.status,
             order: page.order,
             parentSlug: page.parentSlug ?? null,
             title: page.title,
@@ -1592,7 +1740,6 @@ export class AtelierService {
             slug: page.slug,
             phase: page.phase,
             docType: action.toDocType,
-            status: page.status,
             order: page.order,
             parentSlug: page.parentSlug ?? null,
             title: page.title,
@@ -1783,6 +1930,272 @@ export class AtelierService {
       createdAt: nowIso(),
     };
     await this.#repo.saveInbox([entry, ...entries].slice(0, 100));
+  }
+
+  async patchPage(
+    slug: string,
+    hunks: readonly MarkdownPatchHunk[],
+    meta?: { readonly title?: string; readonly summary?: string },
+  ): Promise<{ readonly page: PageDocument; readonly hunksApplied: number }> {
+    await this.#repo.ensureInitialized();
+    const pages = await this.#repo.listPages();
+    const existing = pages.find((p) => p.slug === slug);
+    if (!existing) {
+      throw new Error(`Page not found: ${slug}`);
+    }
+    const { body, hunksApplied } = applyMarkdownPatches(existing.body, hunks);
+    const saved = await this.upsertPage({
+      slug: existing.slug,
+      phase: existing.phase,
+      docType: existing.docType,
+      order: existing.order,
+      parentSlug: existing.parentSlug ?? null,
+      ...(existing.dependsOn ? { dependsOn: existing.dependsOn } : {}),
+      title: meta?.title ?? existing.title,
+      summary: meta?.summary ?? existing.summary,
+      ...(existing.guidance ? { guidance: existing.guidance } : {}),
+      body,
+    });
+    return { page: saved, hunksApplied };
+  }
+
+  async getPage(slug: string): Promise<PageDocument | null> {
+    await this.#repo.ensureInitialized();
+    const pages = await this.#repo.listPages();
+    return pages.find((p) => p.slug === slug) ?? null;
+  }
+
+  async listPages(phase?: PhaseId): Promise<readonly PageDocument[]> {
+    await this.#repo.ensureInitialized();
+    const pages = await this.#repo.listPages();
+    return phase ? pages.filter((p) => p.phase === phase) : pages;
+  }
+
+  async listDecisions(filter?: {
+    readonly cost?: "cheap" | "hard";
+    readonly status?: "proposed" | "accepted";
+  }): Promise<readonly Decision[]> {
+    await this.#repo.ensureInitialized();
+    let decisions = await this.#repo.listDecisions();
+    if (filter?.cost) {
+      decisions = decisions.filter((d) => d.reversalCost === filter.cost);
+    }
+    if (filter?.status) {
+      decisions = decisions.filter((d) => d.status === filter.status);
+    }
+    return decisions;
+  }
+
+  async listQuestions(filter?: {
+    readonly phase?: PhaseId;
+    readonly status?: "open" | "answered";
+  }): Promise<readonly Question[]> {
+    await this.#repo.ensureInitialized();
+    let questions = await this.#repo.listQuestions();
+    if (filter?.phase) {
+      questions = questions.filter((q) => q.phase === filter.phase);
+    }
+    if (filter?.status) {
+      questions = questions.filter((q) => q.status === filter.status);
+    }
+    return questions;
+  }
+
+  async listIterations(): Promise<readonly ArchivedIteration[]> {
+    await this.#repo.ensureInitialized();
+    return this.#repo.listIterations();
+  }
+
+  async getIteration(id: string): Promise<ArchivedIteration | null> {
+    await this.#repo.ensureInitialized();
+    const all = await this.#repo.listIterations();
+    return all.find((it) => it.id === id) ?? null;
+  }
+
+  async getPlanDirect(): Promise<ExecutablePlan | null> {
+    await this.#repo.ensureInitialized();
+    return this.#repo.getPlan();
+  }
+
+  async getOutline(): Promise<{
+    readonly initiative: { readonly id: string; readonly title: string; readonly goal: string };
+    readonly pages: readonly {
+      readonly slug: string;
+      readonly phase: PhaseId;
+      readonly title: string;
+      readonly summary: string;
+      readonly state: string;
+    }[];
+    readonly openQuestions: readonly { readonly id: string; readonly phase: PhaseId; readonly title: string }[];
+    readonly hardDecisions: readonly { readonly id: string; readonly title: string; readonly status: string }[];
+    readonly driftCount: number;
+    readonly plan: { readonly title: string; readonly done: number; readonly total: number } | null;
+    readonly archivedIterations: number;
+  }> {
+    await this.#repo.ensureInitialized();
+    const snap = await this.#repo.getSnapshot();
+    return {
+      initiative: {
+        id: snap.activeInitiativeId,
+        title: snap.config.title,
+        goal: snap.config.goal,
+      },
+      pages: snap.pages.map((p) => ({
+        slug: p.slug,
+        phase: p.phase,
+        title: p.title,
+        summary: p.summary,
+        state: snap.iterationStates[p.slug] ?? "open",
+      })),
+      openQuestions: snap.questions
+        .filter((q) => q.status === "open")
+        .map((q) => ({ id: q.id, phase: q.phase, title: q.title })),
+      hardDecisions: snap.decisions
+        .filter((d) => d.reversalCost === "hard")
+        .map((d) => ({ id: d.id, title: d.title, status: d.status })),
+      driftCount: snap.drift.driftedCount,
+      plan: snap.plan
+        ? {
+            title: snap.plan.title,
+            done: snap.plan.steps.filter((s) => s.status === "done").length,
+            total: snap.plan.steps.length,
+          }
+        : null,
+      archivedIterations: snap.iterations.length,
+    };
+  }
+
+  async getContextFor(artifactId: string): Promise<{
+    readonly targetId: string;
+    readonly target: unknown;
+    readonly directUpstreams: readonly { readonly id: string; readonly label: string; readonly summary?: string }[];
+    readonly directDownstreams: readonly { readonly id: string; readonly label: string }[];
+    readonly linkedDecisions: readonly { readonly id: string; readonly title: string; readonly verdict: string }[];
+    readonly openQuestions: readonly { readonly id: string; readonly title: string }[];
+  }> {
+    await this.#repo.ensureInitialized();
+    const snap = await this.#repo.getSnapshot();
+    const normalizedId = artifactId.includes(":") ? artifactId : `page:${artifactId}`;
+    const node = snap.drift.nodes.find((n) => n.id === normalizedId);
+    const pageBySlug = new Map(snap.pages.map((p) => [p.slug, p]));
+    const decById = new Map(snap.decisions.map((d) => [d.id, d]));
+
+    let target: unknown = null;
+    let targetPhase: PhaseId | undefined;
+    if (normalizedId.startsWith("page:")) {
+      const p = pageBySlug.get(normalizedId.slice(5));
+      if (p) {
+        target = {
+          slug: p.slug,
+          phase: p.phase,
+          title: p.title,
+          summary: p.summary,
+          headings: extractPageHeadings(p.body),
+          body: p.body,
+        };
+        targetPhase = p.phase;
+      }
+    } else if (normalizedId.startsWith("decision:")) {
+      target = decById.get(normalizedId.slice(9)) ?? null;
+    } else if (normalizedId === "plan") {
+      target = snap.plan;
+      targetPhase = "plan";
+    }
+
+    const directUpstreams = (node?.directUpstreams ?? []).map((uid) => {
+      const upNode = snap.drift.nodes.find((n) => n.id === uid);
+      const p = uid.startsWith("page:") ? pageBySlug.get(uid.slice(5)) : undefined;
+      return {
+        id: uid,
+        label: upNode?.label ?? uid,
+        ...(p?.summary ? { summary: p.summary } : {}),
+      };
+    });
+
+    const directDownstreams = (node?.directDownstreams ?? []).map((did) => {
+      const dnNode = snap.drift.nodes.find((n) => n.id === did);
+      return { id: did, label: dnNode?.label ?? did };
+    });
+
+    const linkedDecisions = snap.decisions
+      .filter(
+        (d) =>
+          (node?.directUpstreams.includes(`decision:${d.id}`) ?? false) ||
+          (targetPhase ? d.linkedPhases.includes(targetPhase) : false),
+      )
+      .slice(0, 12)
+      .map((d) => ({ id: d.id, title: d.title, verdict: d.verdict }));
+
+    const openQuestions = snap.questions
+      .filter((q) => q.status === "open" && (!targetPhase || q.phase === targetPhase))
+      .map((q) => ({ id: q.id, title: q.title }));
+
+    return {
+      targetId: normalizedId,
+      target,
+      directUpstreams,
+      directDownstreams,
+      linkedDecisions,
+      openQuestions,
+    };
+  }
+
+  async buildWarmSignalPayload(signal: Signal): Promise<Record<string, unknown>> {
+    await this.#repo.ensureInitialized();
+    const isUiSignal =
+      signal.signalTarget === "self-dev" ||
+      signal.items.some(
+        (it) =>
+          it.target?.kind === "ui-element" ||
+          it.target?.kind === "screen-region",
+      );
+
+    // Strip noisy viewport only on plain workspace signals; always keep for UI/region signals
+    const cleanedItems = signal.items.map((it) => {
+      if (isUiSignal) return it;
+      const meta = it.metadata as Record<string, unknown> | undefined;
+      const ctx = meta?.context as Record<string, unknown> | undefined;
+      if (!ctx || !("viewport" in ctx)) return it;
+      const { viewport: _dropped, ...restCtx } = ctx;
+      return {
+        ...it,
+        metadata: { ...meta, context: restCtx },
+      };
+    });
+
+    // Build compact warm context bundle for the primary target page if present
+    let contextBundle: Record<string, unknown> | undefined;
+    const firstItem = signal.items[0];
+    const targetSlug =
+      firstItem?.target?.kind === "page"
+        ? firstItem.target.id
+        : firstItem?.target?.kind === "text-selection"
+          ? firstItem.target.textSelection?.pageSlug
+          : undefined;
+
+    if (targetSlug && !isUiSignal) {
+      const page = await this.getPage(targetSlug);
+      if (page) {
+        const decisions = await this.#repo.listDecisions();
+        contextBundle = {
+          targetSlug: page.slug,
+          targetTitle: page.title,
+          targetSummary: page.summary,
+          targetHeadings: extractPageHeadings(page.body).slice(0, 12),
+          directUpstreams: page.dependsOn ?? [],
+          linkedDecisionIds: decisions
+            .filter((d) => d.linkedPhases.includes(page.phase))
+            .map((d) => d.id)
+            .slice(0, 10),
+        };
+      }
+    }
+
+    return {
+      ...signal,
+      items: cleanedItems,
+      ...(contextBundle ? { contextBundle } : {}),
+    };
   }
 
   #notify(reason: string): void {

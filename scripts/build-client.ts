@@ -1,10 +1,10 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, realpath } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { discoverWorkspaceExtensions } from "../src/infrastructure/extensions/workspace-extensions.ts";
 
 const skillRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const outDir = join(skillRoot, ".tmp");
+const defaultOutDir = join(skillRoot, ".tmp");
 
 /**
  * Allows workspace extensions located outside `skillRoot` (e.g. `<repo>/.atelier/extensions/...`)
@@ -27,6 +27,8 @@ const atelierDepsFallbackPlugin: Bun.BunPlugin = {
 
 export interface BuildClientOptions {
   readonly workspaceDir?: string;
+  readonly outDir?: string;
+  readonly production?: boolean;
 }
 
 function toImportSpecifier(fromDir: string, targetPath: string): string {
@@ -37,7 +39,10 @@ function toImportSpecifier(fromDir: string, targetPath: string): string {
 export async function buildClient(
   options: BuildClientOptions = {},
 ): Promise<void> {
-  await mkdir(outDir, { recursive: true });
+  const rawOutDir = options.outDir ? resolve(options.outDir) : defaultOutDir;
+  const production = Boolean(options.production);
+  await mkdir(rawOutDir, { recursive: true });
+  const outDir = await realpath(rawOutDir);
 
   const discovered = options.workspaceDir
     ? discoverWorkspaceExtensions(options.workspaceDir)
@@ -84,8 +89,8 @@ export async function buildClient(
     outdir: outDir,
     naming: "client.js",
     target: "browser",
-    minify: false,
-    sourcemap: "inline",
+    minify: production,
+    sourcemap: production ? "none" : "inline",
     plugins: [atelierDepsFallbackPlugin],
   });
 
@@ -106,9 +111,10 @@ export async function buildClient(
     "",
   );
   const clientSrcDir = join(skillRoot, "src/infrastructure/web/client");
+  const tailwindCssPath = Bun.resolveSync("tailwindcss/index.css", skillRoot);
   const cssInputPath = join(outDir, "styles.input.css");
   const cssInputLines = [
-    '@import "tailwindcss" source(none);',
+    `@import ${JSON.stringify(toImportSpecifier(outDir, tailwindCssPath))} source(none);`,
     `@source ${JSON.stringify(toImportSpecifier(outDir, clientSrcDir))};`,
     ...(discovered && clientModules.length > 0
       ? [
@@ -120,14 +126,19 @@ export async function buildClient(
   ];
   await Bun.write(cssInputPath, cssInputLines.join("\n"));
 
+  const tailwindCli = join(
+    dirname(Bun.resolveSync("@tailwindcss/cli/package.json", skillRoot)),
+    "dist/index.mjs",
+  );
   const cssProc = Bun.spawn(
     [
-      "bunx",
-      "@tailwindcss/cli",
+      process.execPath,
+      tailwindCli,
       "-i",
       cssInputPath,
       "-o",
       join(outDir, "styles.css"),
+      ...(production ? ["--minify"] : []),
     ],
     { cwd: skillRoot, stdout: "pipe", stderr: "pipe" },
   );
@@ -143,6 +154,15 @@ if (import.meta.main) {
   const wsIdx = Bun.argv.indexOf("--workspace");
   const wsArg =
     wsIdx >= 0 ? Bun.argv[wsIdx + 1] : process.env.ATELIER_WORKSPACE;
-  await buildClient(wsArg ? { workspaceDir: resolve(wsArg) } : {});
-  console.log("Built .tmp/client.js and .tmp/styles.css");
+  const outIdx = Bun.argv.indexOf("--out");
+  const outArg = outIdx >= 0 ? Bun.argv[outIdx + 1] : undefined;
+  const production =
+    Bun.argv.includes("--prod") || Bun.argv.includes("--production");
+  await buildClient({
+    ...(wsArg ? { workspaceDir: resolve(wsArg) } : {}),
+    ...(outArg ? { outDir: resolve(outArg) } : {}),
+    ...(production ? { production } : {}),
+  });
+  const displayOut = outArg ?? ".tmp";
+  console.log(`Built ${displayOut}/client.js and ${displayOut}/styles.css`);
 }

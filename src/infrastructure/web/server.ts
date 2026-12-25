@@ -7,8 +7,17 @@ import { z } from "zod";
 import { buildClient } from "../../../scripts/build-client.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus, LiveEvent } from "../../application/ports/event-bus.ts";
+import { getEmbeddedAssets } from "../../embedded-assets.ts";
 import { ALL_PHASES } from "../../model/index.ts";
 import { scanCodebaseExplorer } from "../codebase/filesystem-codebase-scanner.ts";
+import {
+  resolveDocsDir,
+  scanDocsExplorer,
+} from "../docs/filesystem-docs-scanner.ts";
+import {
+  buildStandaloneExtensions,
+  type StandaloneExtensionBundle,
+} from "../extensions/standalone-extension-builder.ts";
 import {
   discoverWorkspaceExtensions,
   registerWorkspaceServerExtensions,
@@ -17,7 +26,15 @@ import {
 const skillRoot = dirname(
   dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
 );
-const assetsDir = join(skillRoot, ".tmp");
+const defaultAssetsDir = join(skillRoot, ".tmp");
+const prebuiltAssetsDir = join(skillRoot, "dist/client");
+
+function hasPrebuiltAssets(): boolean {
+  return (
+    existsSync(join(prebuiltAssetsDir, "client.js")) &&
+    existsSync(join(prebuiltAssetsDir, "styles.css"))
+  );
+}
 
 const phaseSchema = z.enum(ALL_PHASES);
 
@@ -37,13 +54,6 @@ const sourceAttachmentSchema = z.object({
 
 const documentTypeSchema = z.string().min(1);
 
-const documentStatusSchema = z.enum([
-  "seed",
-  "draft",
-  "review",
-  "approved",
-  "stale",
-]);
 
 const templateBlockSchema = z.string().min(1);
 
@@ -85,15 +95,10 @@ const templateUpsertSchema = z.object({
     .object({
       editableMarkdown: z.boolean().default(true),
       sectionComments: z.boolean().default(true),
-      statusTransitions: z
-        .array(documentStatusSchema)
-        .min(1)
-        .default(["seed", "draft", "review", "approved", "stale"]),
     })
     .default({
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: ["seed", "draft", "review", "approved", "stale"],
     }),
 });
 
@@ -114,7 +119,6 @@ const pageUpsertSchema = z.object({
   slug: z.string().min(1),
   phase: phaseSchema,
   docType: documentTypeSchema.optional(),
-  status: documentStatusSchema.optional(),
   order: z.number().optional(),
   parentSlug: z.string().nullable().optional(),
   dependsOn: z.array(z.string()).optional(),
@@ -202,6 +206,18 @@ const answerQuestionSchema = z.object({
   freeText: z.string(),
 });
 
+const answerQuestionsBatchSchema = z.object({
+  answers: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        selectedOptionIds: z.array(z.string()),
+        freeText: z.string(),
+      }),
+    )
+    .min(1),
+});
+
 const signalEmitSchema = z.object({
   mode: z.enum(["single", "batch"]),
   signalTarget: z.enum(["workspace", "self-dev"]),
@@ -231,9 +247,17 @@ export interface ServerOptions {
   readonly workspaceDir: string;
   readonly port: number;
   readonly selfDev: boolean;
+  readonly assetsDir?: string;
+  readonly getStandaloneExtensions?: () => StandaloneExtensionBundle | null;
 }
 
-function renderShellHtml(selfDev: boolean): string {
+function renderShellHtml(selfDev: boolean, hasExtensions: boolean): string {
+  const extStyleLink = hasExtensions
+    ? '\n    <link rel="stylesheet" href="/assets/extensions.css" />'
+    : "";
+  const extBodyAttr = hasExtensions
+    ? ' data-extensions-url="/assets/extensions.js"'
+    : "";
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -253,9 +277,9 @@ function renderShellHtml(selfDev: boolean): string {
         } catch {}
       })();
     </script>
-    <link rel="stylesheet" href="/assets/styles.css" />
+    <link rel="stylesheet" href="/assets/styles.css" />${extStyleLink}
   </head>
-  <body class="at-page antialiased" data-self-dev="${selfDev ? "true" : "false"}">
+  <body class="at-page antialiased" data-self-dev="${selfDev ? "true" : "false"}"${extBodyAttr}>
     <div id="root"></div>
     <script type="module" src="/assets/client.js"></script>
   </body>
@@ -264,19 +288,66 @@ function renderShellHtml(selfDev: boolean): string {
 
 export function createAtelierApp(options: ServerOptions): Hono {
   const { service, events, selfDev } = options;
+  const assetsDir =
+    options.assetsDir ??
+    (hasPrebuiltAssets() ? prebuiltAssetsDir : defaultAssetsDir);
   const app = new Hono();
 
   for (const spaPath of [
     "/",
+    "/docs",
+    "/docs/*",
     "/impact-report",
     "/pages/:slug",
     "/phases/:phase",
     "/phases/:phase/:section",
   ]) {
-    app.get(spaPath, (c) => c.html(renderShellHtml(selfDev)));
+    app.get(spaPath, (c) =>
+      c.html(
+        renderShellHtml(
+          selfDev,
+          Boolean(options.getStandaloneExtensions?.()),
+        ),
+      ),
+    );
   }
 
+  app.get("/assets/extensions.js", (c) => {
+    const ext = options.getStandaloneExtensions?.();
+    if (!ext) {
+      return c.text("No standalone extensions loaded", 404);
+    }
+    return new Response(ext.js, {
+      headers: {
+        "Content-Type": "application/javascript; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  });
+
+  app.get("/assets/extensions.css", (c) => {
+    const ext = options.getStandaloneExtensions?.();
+    if (!ext) {
+      return c.text("No standalone extension styles loaded", 404);
+    }
+    return new Response(ext.css, {
+      headers: {
+        "Content-Type": "text/css; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  });
+
   app.get("/assets/client.js", async (c) => {
+    const embedded = !options.assetsDir ? getEmbeddedAssets() : null;
+    if (embedded) {
+      return new Response(embedded.clientJs, {
+        headers: {
+          "Content-Type": "application/javascript; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
     const file = Bun.file(join(assetsDir, "client.js"));
     if (!(await file.exists())) {
       return c.text("Client bundle not built", 404);
@@ -290,6 +361,15 @@ export function createAtelierApp(options: ServerOptions): Hono {
   });
 
   app.get("/assets/styles.css", async (c) => {
+    const embedded = !options.assetsDir ? getEmbeddedAssets() : null;
+    if (embedded) {
+      return new Response(embedded.stylesCss, {
+        headers: {
+          "Content-Type": "text/css; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
     const file = Bun.file(join(assetsDir, "styles.css"));
     if (!(await file.exists())) {
       return c.text("Styles not built", 404);
@@ -318,6 +398,11 @@ export function createAtelierApp(options: ServerOptions): Hono {
     const report = scanCodebaseExplorer(options.workspaceDir, {
       ...(activeInitiativeId ? { activeInitiativeId } : {}),
     });
+    return c.json(report);
+  });
+
+  app.get("/api/docs-explorer", (c) => {
+    const report = scanDocsExplorer(options.workspaceDir);
     return c.json(report);
   });
 
@@ -401,7 +486,6 @@ export function createAtelierApp(options: ServerOptions): Hono {
       slug: parsed.slug,
       phase: parsed.phase,
       ...(parsed.docType !== undefined ? { docType: parsed.docType } : {}),
-      ...(parsed.status !== undefined ? { status: parsed.status } : {}),
       ...(parsed.order !== undefined ? { order: parsed.order } : {}),
       ...(parsed.parentSlug !== undefined
         ? { parentSlug: parsed.parentSlug }
@@ -519,18 +603,10 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({ signal }, signal ? 201 : 200);
   });
 
-  app.patch("/api/pages/status", async (c) => {
-    const parsed = z
-      .object({
-        slugs: z.array(z.string().min(1)).min(1),
-        status: documentStatusSchema,
-      })
-      .parse(await c.req.json());
-    const updated = await service.batchUpdatePageStatus(
-      parsed.slugs,
-      parsed.status,
-    );
-    return c.json({ updated, count: updated.length });
+  app.post("/api/iterations/close", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { summary?: string };
+    const iteration = await service.closeIteration(body.summary);
+    return c.json(iteration);
   });
 
   app.post("/api/pages/scaffold", async (c) => {
@@ -688,6 +764,12 @@ export function createAtelierApp(options: ServerOptions): Hono {
       body.signalTarget ?? "workspace",
     );
     return c.json({ signal });
+  });
+
+  app.post("/api/questions/answer-batch", async (c) => {
+    const parsed = answerQuestionsBatchSchema.parse(await c.req.json());
+    const updated = await service.answerQuestionsBatch(parsed.answers, true);
+    return c.json({ questions: updated });
   });
 
   app.post("/api/questions/:id/answer", async (c) => {
@@ -887,6 +969,16 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({ ok: true });
   });
 
+  app.delete("/api/inbox", async (c) => {
+    await service.deleteInbox();
+    return c.json({ ok: true });
+  });
+
+  app.delete("/api/inbox/:id", async (c) => {
+    await service.deleteInbox(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
   // SPA recovery fallback: any unknown non-API, non-asset GET path serves the shell
   // so the client router can gracefully recover to `/` instead of showing a raw 404.
   app.notFound((c) => {
@@ -895,7 +987,12 @@ export function createAtelierApp(options: ServerOptions): Hono {
       !c.req.path.startsWith("/api/") &&
       !c.req.path.startsWith("/assets/")
     ) {
-      return c.html(renderShellHtml(selfDev));
+      return c.html(
+        renderShellHtml(
+          selfDev,
+          Boolean(options.getStandaloneExtensions?.()),
+        ),
+      );
     }
     return c.text("Not Found", 404);
   });
@@ -921,9 +1018,46 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
   readonly close: () => void;
 }> {
   await options.service.init();
-  await buildClient({ workspaceDir: options.workspaceDir });
+  const discovered = discoverWorkspaceExtensions(options.workspaceDir);
+  const embedded = getEmbeddedAssets();
+  const useEmbedded =
+    embedded !== null && !options.selfDev && !options.assetsDir;
+  const usePrebuilt =
+    !useEmbedded &&
+    !options.selfDev &&
+    discovered.clientModules.length === 0 &&
+    hasPrebuiltAssets();
+  const assetsDir = useEmbedded
+    ? undefined
+    : (options.assetsDir ??
+      (usePrebuilt
+        ? prebuiltAssetsDir
+        : options.selfDev
+          ? defaultAssetsDir
+          : join(options.workspaceDir, ".local/client-cache")));
 
-  const app = await createAtelierAppWithExtensions(options);
+  let standaloneExtBundle: StandaloneExtensionBundle | null = null;
+  if (useEmbedded && embedded) {
+    standaloneExtBundle = await buildStandaloneExtensions({
+      workspaceDir: options.workspaceDir,
+      tailwindThemeCss: embedded.tailwindThemeCss,
+      tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
+      production: false,
+    });
+  } else if (!usePrebuilt && assetsDir) {
+    await buildClient({
+      workspaceDir: options.workspaceDir,
+      outDir: assetsDir,
+    });
+  }
+
+  const app = await createAtelierAppWithExtensions({
+    ...options,
+    ...(assetsDir ? { assetsDir } : {}),
+    ...(useEmbedded
+      ? { getStandaloneExtensions: () => standaloneExtBundle }
+      : {}),
+  });
   const server = Bun.serve({
     port: options.port,
     fetch: app.fetch,
@@ -932,7 +1066,7 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
 
   // Watch .atelier/ so CLI writes from external agent processes live-refresh the UI.
   let wsTimer: ReturnType<typeof setTimeout> | undefined;
-  const wsWatcher = watch(options.workspaceDir, { recursive: true }, () => {
+  const notifyWorkspaceChange = () => {
     clearTimeout(wsTimer);
     wsTimer = setTimeout(() => {
       options.events.publish({
@@ -941,7 +1075,16 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
         reason: "filesystem-change",
       });
     }, 80);
-  });
+  };
+  const wsWatcher = watch(
+    options.workspaceDir,
+    { recursive: true },
+    notifyWorkspaceChange,
+  );
+  const docsDir = resolveDocsDir(options.workspaceDir);
+  const docsWatcher = existsSync(docsDir)
+    ? watch(docsDir, { recursive: true }, notifyWorkspaceChange)
+    : null;
 
   // Watch workspace client extensions and (in --self-dev mode) Atelier's own client source.
   const rebuildWatchers: FSWatcher[] = [];
@@ -950,7 +1093,22 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     clearTimeout(buildTimer);
     buildTimer = setTimeout(async () => {
       try {
-        await buildClient({ workspaceDir: options.workspaceDir });
+        if (useEmbedded && embedded) {
+          standaloneExtBundle = await buildStandaloneExtensions({
+            workspaceDir: options.workspaceDir,
+            tailwindThemeCss: embedded.tailwindThemeCss,
+            tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
+            production: false,
+          });
+        } else {
+          const rebuildOutDir = options.selfDev
+            ? defaultAssetsDir
+            : join(options.workspaceDir, ".local/client-cache");
+          await buildClient({
+            workspaceDir: options.workspaceDir,
+            outDir: rebuildOutDir,
+          });
+        }
         options.events.publish({
           type: "hmr-reload",
           at: new Date().toISOString(),
@@ -971,7 +1129,7 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     );
   }
 
-  const { extensionsDir } = discoverWorkspaceExtensions(options.workspaceDir);
+  const { extensionsDir } = discovered;
   if (existsSync(extensionsDir)) {
     rebuildWatchers.push(
       watch(extensionsDir, { recursive: true }, (_event, filename) => {
@@ -984,6 +1142,7 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     server,
     close: () => {
       wsWatcher.close();
+      docsWatcher?.close();
       for (const w of rebuildWatchers) w.close();
       server.stop();
     },

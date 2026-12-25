@@ -1,12 +1,4 @@
-import type { DocumentStatus, DocumentTemplate } from "../../model/index.ts";
-
-const STANDARD_STATUSES: readonly DocumentStatus[] = [
-  "seed",
-  "draft",
-  "review",
-  "approved",
-  "stale",
-];
+import type { DocumentTemplate } from "../../model/index.ts";
 
 /**
  * Default opinionated Hyperagentic + Domain-Driven template set across the 5 Atelier phases.
@@ -24,7 +16,7 @@ export const DEFAULT_DOCUMENT_TEMPLATES: readonly DocumentTemplate[] = [
     defaultSummary:
       "What problem is worth solving, who is affected, and today's observable baseline reality (strictly no solution or architecture decisions).",
     guidance:
-      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here — move anything decision-shaped to Solution Direction, Hypotheses & Measures.",
+      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here — use Split Out Solutions to move solution choices to Discuss & Decide linked back to this problem. Never write plain-text Open Questions in Markdown; publish open questions via `atelier upsert-question` so they appear in the built-in Open Questions block.",
     initialBody: `## Problem Statement
 
 Describe the concrete pain, failure mode, or opportunity — without prescribing a fix or architecture.
@@ -35,11 +27,7 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
 
 ## Current Reality & Evidence
 
-- Observable baseline behavior, key repo files, incidents, or user evidence (facts only — no proposed decisions).
-
-## Open Questions
-
-- What facts about the problem or current baseline still need verification?`,
+- Observable baseline behavior, key repo files, incidents, or user evidence (facts only — no proposed decisions).`,
     autoScaffold: true,
     blocks: ["guidance-banner", "markdown-sections", "discovery-input", "phase-questions"],
     actions: [
@@ -52,18 +40,18 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
           "Inspect the repository to ground this Problem Brief's Current Reality & Evidence section with verified `path:line` citations and concrete baseline facts (no solution choices).",
       },
       {
-        id: "grill-problem",
-        label: "Grill Problem & Strip Solutions",
-        description: "Challenge the framing and flag any disguised solution choices.",
-        signalAction: "grill",
+        id: "separate-problem-from-solutions",
+        label: "Split Out Solutions",
+        description:
+          "Keep problems & baseline reality in Discover; move solution direction, constraints, and decisions to Discuss & Decide linked back to this problem.",
+        signalAction: "update-downstream",
         prompt:
-          "Grill this Problem Brief: flag and move out any disguised solution, stack, or scoping decisions; verify current baseline reality with evidence; and challenge unstated assumptions.",
+          "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss & Decide (`hypotheses-measures` or `decision-log` pages) with explicit `dependsOn` and `page:<problem-slug>` links back to the Discover problem page(s). Run `atelier validate` when done.",
       },
     ],
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -71,16 +59,20 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
     id: "hypotheses-measures",
     label: "Solution Direction & Measures",
     description:
-      "Chosen solution direction, design constraints, v1 scope/non-goals, and quantifiable post-ship proof metrics.",
-    defaultPhase: "discover",
+      "Chosen solution direction, design constraints, scope/non-goals, and quantifiable post-ship proof metrics — explicitly linked to Discover problem(s).",
+    defaultPhase: "discuss",
     defaultSlug: "02-hypotheses-and-measures",
     defaultOrder: 20,
     defaultTitle: "Solution Direction, Hypotheses & Measures",
     defaultSummary:
-      "Chosen solution bet, design constraints, v1 non-goals, and quantifiable measures that will prove or disprove success.",
+      "Chosen solution bet, design constraints, non-goals, and quantifiable measures — linked to the Discover problem(s) it solves.",
     guidance:
-      "All solution-side framing lives here (never in Problem Brief): chosen direction, design constraints, explicit v1 non-goals, and quantifiable measures carried forward into the Executable Plan. Use inline ```mermaid``` or `[[diagram:<id>]]` to visualize core pillars/flows instead of walls of text.",
-    initialBody: `## Chosen solution bet
+      "Solution-side framing lives in Discuss & Decide (never mixed into Discover's Problem Brief). Explicitly link this page to the Discover problem(s) it solves via `dependsOn` or `[Problem Brief](page:01-problem-brief)` links, and define quantifiable measures carried forward into the Executable Plan.",
+    initialBody: `## Problem(s) Solved
+
+- Addresses [Problem Brief](page:01-problem-brief) — state clearly which baseline failure mode(s) this solution resolves.
+
+## Chosen solution bet
 
 Explain each core pillar one by one (what it is, why it exists, how it helps) with focused \`\`\`mermaid\`\`\` diagrams (split into multiple small diagrams rather than one overloaded chart).
 
@@ -103,6 +95,14 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     blocks: ["guidance-banner", "markdown-sections"],
     actions: [
       {
+        id: "check-problem-alignment",
+        label: "Verify Problem Link",
+        description: "Check that every proposed solution & decision traces back to a Discover problem.",
+        signalAction: "grill",
+        prompt:
+          "Verify that every solution bet, scope item, and measure on this page directly addresses a documented problem in Discover, with explicit `dependsOn` / `page:<slug>` links; flag any solution-in-search-of-a-problem.",
+      },
+      {
         id: "sync-measures-to-plan",
         label: "Carry Measures to Plan",
         signalAction: "update-downstream",
@@ -113,7 +113,6 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -129,7 +128,11 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
       "One-way vs. cheap-to-reverse choices, edited in place with dependency staleness.",
     guidance:
       "Triage by reversal cost (hyperagentic): move fast on cheap-to-reverse choices; surface hard-to-reverse one-way doors (schemas, external contracts, auth, core invariants) for deliberate human verdict. Use comparison tables for multi-option tradeoffs and ```mermaid``` dependency graphs for coupled decisions.",
-    initialBody: `## Hard-to-Reverse Decisions (One-Way Doors)
+    initialBody: `## Problems Addressed
+
+- Link each decision/tradeoff back to the Discover problem(s) it solves (e.g. [Problem Brief](page:01-problem-brief)).
+
+## Hard-to-Reverse Decisions (One-Way Doors)
 
 - Record schemas, external APIs, security boundaries, and core invariants here and in the Living Decisions ledger below.
 
@@ -143,6 +146,14 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     autoScaffold: true,
     blocks: ["guidance-banner", "markdown-sections", "decisions-ledger", "phase-questions"],
     actions: [
+      {
+        id: "verify-problem-traceability",
+        label: "Check Problem Alignment",
+        description: "Verify every decision and proposed change actually solves a Discover problem.",
+        signalAction: "grill",
+        prompt:
+          "Check every decision and solution option in Discuss & Decide against the Discover Problem Brief(s): ensure each links explicitly (`dependsOn` or `page:<slug>`) to a concrete problem it solves, and challenge any decision that does not address a real problem.",
+      },
       {
         id: "grill-decisions",
         label: "Grill Tradeoffs",
@@ -161,7 +172,61 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
+    },
+    source: "builtin",
+  },
+  {
+    id: "tree-grilling",
+    label: "Tree Grilling",
+    description:
+      "Collapsible design-tree mindmap of open topics; grill or steer any branch in a chosen direction.",
+    defaultPhase: "discuss",
+    defaultSlug: "03b-tree-grilling",
+    defaultOrder: 35,
+    defaultTitle: "Tree Grilling",
+    defaultSummary:
+      "Collapsible mindmap of design-tree topics, frontiers, and settled branches.",
+    guidance:
+      "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]` — NEVER pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and publish structured Open Questions via `atelier upsert-question` for each active branch. Every question prompt MUST include concrete problem context and before/after examples so the human can decide without asking for clarification.",
+    initialBody: `## Problem & Scope
+
+- [frontier] **Core user workflow**: What is the primary end-to-end flow we must get right first?
+  - [open] **Edge cases**: Which failure modes or empty states matter in v1?
+  - [parked] **Future extensions**: Nice-to-haves deferred past this initiative.
+
+## Architecture & Tradeoffs
+
+- [frontier] **Data boundaries**: Where does source-of-truth state live and how is it persisted?
+  - [open] **Reversal cost**: Which choices are one-way doors vs cheap defaults?
+- [open] **Integration contracts**: External APIs, events, or invariants that cannot break.`,
+    autoScaffold: true,
+    blocks: [
+      "guidance-banner",
+      "grilling-tree",
+    ],
+    actions: [
+      {
+        id: "map-design-tree",
+        label: "Map Design Tree",
+        description:
+          "Populate or refresh this topic tree from current phase pages, decisions, and open ambiguities.",
+        signalAction: "grill",
+        prompt:
+          "Inspect the current initiative pages and decisions, then update this Tree Grilling page with a structured nested Markdown topic tree tagged `[frontier]`, `[open]`, `[settled]`, and `[parked]`.",
+      },
+      {
+        id: "grill-frontier",
+        label: "Grill Frontier",
+        description:
+          "Publish structured questions for every [frontier] branch whose prerequisites are settled.",
+        signalAction: "grill",
+        prompt:
+          "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, publish structured Atelier questions (`upsert-question`) for genuine decisions, and update branch tags as verdicts settle.",
+      },
+    ],
+    capabilities: {
+      editableMarkdown: true,
+      sectionComments: true,
     },
     source: "builtin",
   },
@@ -199,7 +264,6 @@ Create only the levels that clarify boundaries for this initiative:
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -234,7 +298,6 @@ flowchart LR
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -283,7 +346,6 @@ Link each core model to its own \`domain-entity\` page (e.g. \`[Model Name](page
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -340,7 +402,6 @@ Use the repository's language and idioms (or pseudocode) for fields, value types
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -393,7 +454,6 @@ flowchart LR
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -447,7 +507,6 @@ flowchart LR
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -506,7 +565,6 @@ Dependencies point strictly inward: adapters -> application/ports -> domain mode
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -543,7 +601,6 @@ module/
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -581,7 +638,6 @@ Link each ADR child page (\`[ADR-001: Title](page:05d-adr-001)\`) below with sta
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -617,7 +673,6 @@ What forced this decision.
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -671,7 +726,6 @@ After all verification checks pass, submit the build report via \`atelier submit
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },
@@ -694,7 +748,6 @@ Capture context, notes, or spike findings here.`,
     capabilities: {
       editableMarkdown: true,
       sectionComments: true,
-      statusTransitions: STANDARD_STATUSES,
     },
     source: "builtin",
   },

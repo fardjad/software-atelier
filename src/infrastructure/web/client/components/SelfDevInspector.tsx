@@ -301,6 +301,25 @@ export function SelfDevInspector({
     };
   }, [active, frozen]);
 
+  // Keyboard shortcut: Cmd/Ctrl + Shift + E toggles element picking; Esc cancels picking
+  useEffect(() => {
+    if (!active) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "e") {
+        event.preventDefault();
+        event.stopPropagation();
+        setPicking((p) => !p);
+        return;
+      }
+      if (event.key === "Escape" && picking) {
+        event.preventDefault();
+        setPicking(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [active, picking]);
+
   // Interactive hover + click picking on the live page
   useEffect(() => {
     if (!active || !picking) {
@@ -456,6 +475,7 @@ export function SelfDevInspector({
             <button
               type="button"
               onClick={() => setPicking((p) => !p)}
+              title="Toggle element picker (⌘⇧E, Esc to cancel)"
               className={`px-2 py-1 text-[11px] font-semibold ${
                 picking ? "at-btn-primary" : "at-btn-secondary"
               }`}
@@ -463,6 +483,21 @@ export function SelfDevInspector({
               {picking ? "Picking…" : "Pick"}
             </button>
           </div>
+        </div>
+
+        <div className="at-border-subtle at-text-muted flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-[10px]">
+          <span className="inline-flex items-center gap-1">
+            <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">⌘⇧E</kbd>
+            <span>Pick element</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">⌘⇧A</kbd>
+            <span>Pick region</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">⌘⇧F</kbd>
+            <span>Freeze UI</span>
+          </span>
         </div>
 
         <div className="at-border-subtle min-h-40 flex-1 overflow-auto border-b p-2">

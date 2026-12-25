@@ -1,9 +1,11 @@
 import type { WorkspaceSnapshot } from "../../../application/ports/workspace-repository.ts";
 import type {
+  CodebaseExplorerReport,
   Comment,
+  DocsExplorerReport,
   CommentContext,
   CommentTarget,
-  DocumentStatus,
+  ArchivedIteration,
   DocumentTemplate,
   DocumentType,
   EvaluatedImpactReport,
@@ -104,7 +106,6 @@ export async function savePage(input: {
   slug: string;
   phase: PhaseId;
   docType?: DocumentType;
-  status?: DocumentStatus;
   order?: number;
   title: string;
   summary: string;
@@ -193,16 +194,15 @@ export async function absorbPages(slugs: readonly string[]): Promise<void> {
   });
 }
 
-export async function batchUpdatePageStatus(
-  slugs: readonly string[],
-  status: DocumentStatus,
-): Promise<{ readonly count: number }> {
-  const res = await requestJson("/api/pages/status", {
-    method: "PATCH",
+export async function closeIteration(
+  summary?: string,
+): Promise<ArchivedIteration> {
+  const res = await requestJson("/api/iterations/close", {
+    method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ slugs, status }),
+    body: JSON.stringify(summary ? { summary } : {}),
   });
-  return (await res.json()) as { readonly count: number };
+  return (await res.json()) as ArchivedIteration;
 }
 
 export async function deletePage(slug: string): Promise<void> {
@@ -325,6 +325,20 @@ export async function answerQuestion(
   });
 }
 
+export async function answerQuestionsBatch(
+  answers: readonly {
+    readonly id: string;
+    readonly selectedOptionIds: readonly string[];
+    readonly freeText: string;
+  }[],
+): Promise<void> {
+  await requestJson("/api/questions/answer-batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ answers }),
+  });
+}
+
 export async function emitSignal(input: {
   mode: "single" | "batch";
   signalTarget: "workspace" | "self-dev";
@@ -421,6 +435,32 @@ export async function clearArchivedPlanSteps(): Promise<ExecutablePlan> {
   return (await res.json()) as ExecutablePlan;
 }
 
+export async function fetchCodebaseExplorer(): Promise<CodebaseExplorerReport> {
+  if (isStaticReadOnlyMode()) {
+    const id = resolveStaticInitiativeId();
+    const res = await requestJson(
+      `./snapshots/${encodeURIComponent(id)}.codebase-explorer.json`,
+      { cache: "no-store" },
+    );
+    return (await res.json()) as CodebaseExplorerReport;
+  }
+  const res = await requestJson("/api/codebase-explorer", {
+    cache: "no-store",
+  });
+  return (await res.json()) as CodebaseExplorerReport;
+}
+
+export async function fetchDocsExplorer(): Promise<DocsExplorerReport> {
+  if (isStaticReadOnlyMode()) {
+    const res = await requestJson("./snapshots/docs-explorer.json", {
+      cache: "no-store",
+    });
+    return (await res.json()) as DocsExplorerReport;
+  }
+  const res = await requestJson("/api/docs-explorer", { cache: "no-store" });
+  return (await res.json()) as DocsExplorerReport;
+}
+
 export async function fetchValidation(): Promise<WorkspaceValidationReport> {
   if (isStaticReadOnlyMode()) {
     const id = resolveStaticInitiativeId();
@@ -447,5 +487,17 @@ export async function markInboxRead(id?: string): Promise<void> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(id ? { id } : {}),
+  });
+}
+
+export async function deleteInboxItem(id: string): Promise<void> {
+  await requestJson(`/api/inbox/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function clearInbox(): Promise<void> {
+  await requestJson("/api/inbox", {
+    method: "DELETE",
   });
 }

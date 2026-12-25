@@ -46,13 +46,13 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       absorbGuidance:
         "Before deleting this Discover page, preserve any still-relevant baseline facts, user pain points, or success measures in Problem Brief, Solution Direction & Measures, or Discovery Sources; fix any incoming `page:` links; then delete the page via `atelier delete-page` and run `atelier validate`.",
       frontPage: {
-        goal: "Keep problem understanding strictly separate from solution direction: first ground the concrete pain and current reality in evidence, then define the chosen solution bet, constraints/non-goals, and quantifiable measures.",
+        goal: "Ground concrete problems, affected roles, failure modes, and observable baseline reality in evidence — strictly free of solution choices.",
         instructions:
-          "Keep Problem Brief strictly problem-only (pain, affected roles, observable baseline facts — zero stack or scoping decisions). Put all solution bets, design constraints, and explicit non-goals in Solution Direction & Measures. Use Grill Page on any document (or on the phase cover page to grill the entire phase) to catch disguised solution choices.",
+          "Keep Discover strictly problem-only (pain, failure modes, baseline evidence). If solutions or scoping decisions sneak in, click Split Out Solutions to move them into Discuss & Decide linked back to the problem.",
         outcomes: [
-          "Problem-only brief backed by real codebase files, incidents, or user evidence (no disguised solution choices)",
-          "Chosen solution direction with explicit design constraints and non-goals",
-          "Quantifiable hypothesis measures that will prove or disprove success after shipping",
+          "Problem-only brief(s) backed by real codebase files, incidents, or user evidence",
+          "Clear affected roles, current failure modes, and observable baseline constraints",
+          "Zero disguised solution, stack, or architecture choices mixed into Discover",
         ],
       },
       completionCriteria: [
@@ -62,13 +62,6 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
           description:
             "Move the Problem Brief beyond its seed state with concrete pain and baseline evidence — no solution choices.",
           rule: { kind: "doc-type-progressed", docType: "problem-brief", minCount: 1 },
-        },
-        {
-          id: "discover-hypotheses",
-          label: "Solution Direction, constraints & quantifiable measures defined",
-          description:
-            "Record the chosen bet, design constraints/non-goals, and how we will prove or disprove it after shipping.",
-          rule: { kind: "doc-type-progressed", docType: "hypotheses-measures", minCount: 1 },
         },
         {
           id: "discover-sources",
@@ -91,20 +84,34 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       absorbGuidance:
         "Before deleting this Discuss & Decide page, ensure every settled verdict and rationale is captured in Living Decisions (`atelier upsert-decision`) and any still-open questions are recorded; fix any incoming `page:` links; then delete the page via `atelier delete-page` and run `atelier validate`.",
       frontPage: {
-        goal: "Surface hidden assumptions, grill open design branches, and settle tradeoffs. Triage by reversal cost: move fast on cheap defaults, slow down on one-way doors.",
+        goal: "Define solution direction, surface hidden assumptions, grill tradeoffs, and settle one-way-door decisions — ensuring every proposed solution and decision traces back to a Discover problem.",
         instructions:
-          "Record verdicts in place with explicit `dependsOn` links so upstream changes automatically flag stale downstream decisions.",
+          "Link every solution and decision page back to the Discover problem(s) it solves (via `dependsOn` or `page:<slug>`). Triage by reversal cost: move fast on cheap defaults, slow down on one-way doors.",
         outcomes: [
+          "Solution direction, constraints, and quantifiable measures linked to Discover problem(s)",
           "One-way doors (schemas, external contracts, auth, invariants) explicitly decided",
-          "Living verdicts recorded in place with dependency staleness tracking",
-          "Design-tree grilling frontier exhausted with no unexamined assumptions",
+          "Every proposed solution and decision verified to actually solve a real Discover problem",
         ],
       },
       completionCriteria: [
         {
+          id: "discuss-hypotheses",
+          label: "Solution Direction, constraints & quantifiable measures defined",
+          description:
+            "Record the chosen solution bet, design constraints/non-goals, and how we will prove or disprove it after shipping.",
+          rule: { kind: "doc-type-progressed", docType: "hypotheses-measures", minCount: 1 },
+        },
+        {
           id: "discuss-log",
           label: "Decision Log document drafted or approved",
           rule: { kind: "doc-type-progressed", docType: "decision-log", minCount: 1 },
+        },
+        {
+          id: "discuss-linked-to-problem",
+          label: "Solutions & decisions connected to a Discover problem",
+          description:
+            "Every progressed Discuss & Decide page explicitly links to a Discover problem via dependsOn or page:<slug>.",
+          rule: { kind: "linked-to-problem" },
         },
         {
           id: "discuss-decisions",

@@ -22,7 +22,9 @@ import {
   evaluateWorkspaceValidation,
   extractExportedSymbols,
   normalizeEnabledPhases,
-  propagateDecisionStaleness,
+  applyMarkdownPatches,
+  buildSearchRecords,
+  deriveIterationStates,
   validateDeclarativeSvgSpec,
 } from "./model/index.ts";
 
@@ -89,14 +91,7 @@ describe("domain invariants", () => {
       },
     ];
 
-    const next = propagateDecisionStaleness(
-      base,
-      "dec-1",
-      "2026-01-02T00:00:00.000Z",
-    );
-    expect(next.find((d) => d.id === "dec-1")?.status).toBe("accepted");
-    expect(next.find((d) => d.id === "dec-2")?.status).toBe("stale");
-    expect(next.find((d) => d.id === "dec-3")?.status).toBe("stale");
+    expect(base.map((d) => d.status)).toEqual(["accepted", "accepted", "accepted"]);
   });
 });
 
@@ -142,6 +137,9 @@ describe("AtelierService + FilesystemWorkspaceRepository + HTTP API", () => {
 
     await service.completeSignal(signal!.id, "Addressed both comments");
     expect(await service.listPendingSignals("workspace")).toHaveLength(0);
+    // Completed signal is pruned from signals list after ack
+    const afterComplete = await service.getSnapshot();
+    expect(afterComplete.signals).toHaveLength(0);
   });
 
   test("queues and flushes self-dev UI comments separately and supports deletion", async () => {
@@ -283,18 +281,16 @@ describe("AtelierService + FilesystemWorkspaceRepository + HTTP API", () => {
     ]);
     expect(flushed?.items[0]?.metadata?.context).toBeDefined();
 
-    // Completing the signal automatically resolves linked comments with resolutionNote
+    // Completing a self-dev signal automatically prunes both the signal and linked self-dev UI comments
     await service.completeSignal(
       flushed!.id,
       "Clarified aggregate boundaries in model",
     );
     const afterSnap = await service.getSnapshot();
-    const resolved = afterSnap.comments.find((c) => c.id === createdComment.id);
-    expect(resolved?.status).toBe("resolved");
-    expect(resolved?.signalId).toBe(flushed!.id);
-    expect(resolved?.resolutionNote).toBe(
-      "Clarified aggregate boundaries in model",
-    );
+    expect(afterSnap.signals.find((s) => s.id === flushed!.id)).toBeUndefined();
+    expect(
+      afterSnap.comments.find((c) => c.id === createdComment.id),
+    ).toBeUndefined();
   });
 
   test("scaffolds guided hyperagentic starter documents with frontmatter type/phase/status", async () => {
@@ -311,7 +307,7 @@ describe("AtelierService + FilesystemWorkspaceRepository + HTTP API", () => {
         (p) => p.docType === "executable-plan" && p.phase === "plan",
       ),
     ).toBe(true);
-    expect(snap.pages.every((p) => p.status === "seed")).toBe(true);
+    expect(snap.iterationStates["01-problem-brief"]).toBe("open");
 
     const updated = await service.upsertPage({
       slug: "01-problem-brief",
@@ -321,7 +317,6 @@ describe("AtelierService + FilesystemWorkspaceRepository + HTTP API", () => {
       body: "## Problem Statement\n\nConcrete issue.",
     });
     expect(updated.docType).toBe("problem-brief");
-    expect(updated.status).toBe("draft");
   });
 
   test("supports custom document templates persisted in .atelier/templates and creating docs from them", async () => {
@@ -350,7 +345,6 @@ describe("AtelierService + FilesystemWorkspaceRepository + HTTP API", () => {
       capabilities: {
         editableMarkdown: true,
         sectionComments: true,
-        statusTransitions: ["draft", "review", "approved"],
       },
     });
     expect(saved.source).toBe("custom");
@@ -397,8 +391,8 @@ describe("AtelierService + FilesystemWorkspaceRepository + HTTP API", () => {
       plan: first.plan,
       report: first.report,
     });
-    expect(before.metCount).toBe(1); // no-open-questions met initially
-    expect(before.totalCount).toBe(4);
+    expect(before.metCount).toBe(2); // no-open-questions + scaffolded problem-brief body
+    expect(before.totalCount).toBe(3);
 
     // Progress Problem Brief & add a source -> completion advances
     await service.upsertPage({
@@ -601,11 +595,11 @@ describe("deterministic cross-phase dependency graph & drift tracking", () => {
     // Saving a downstream artifact clears its own drift against the new upstream hash
     await service.upsertPage({
       slug: "02-hypotheses-and-measures",
-      phase: "discover",
+      phase: "discuss",
       docType: "hypotheses-measures",
       title: "Solution Direction, Hypotheses & Measures",
       summary: "Reconciled with updated problem brief",
-      body: "## Chosen solution bet\n\nAligned with updated failure mode.",
+      body: "## Problem(s) Solved\n\nAddresses [Problem Brief](page:01-problem-brief).\n\n## Chosen solution bet\n\nAligned with updated failure mode.",
     });
     const afterPartial = await service.getDriftReport();
     expect(
@@ -672,16 +666,13 @@ describe("deterministic cross-phase dependency graph & drift tracking", () => {
       slug: "01-problem-brief",
       phase: "discover",
       docType: "problem-brief",
-      status: "stale",
       title: "Problem Brief & Current Reality",
-      summary: "Needs refresh",
-      body: "## Problem statement\n\nExisting text.",
+      summary: "Updated framing",
+      body: "## Problem statement\n\nUpdated text that triggers downstream drift.",
     });
 
     const drift = await service.getDriftReport();
     expect(drift.driftedCount).toBeGreaterThan(0);
-    const pbNode = drift.nodes.find((n) => n.id === "page:01-problem-brief");
-    expect(pbNode?.drifted).toBe(true);
 
     const cleared = await service.markArtifactsReconciled([
       "page:01-problem-brief",
@@ -908,7 +899,6 @@ describe("executable plan todo list & execute-plan signaling", () => {
       capabilities: {
         editableMarkdown: true,
         sectionComments: true,
-        statusTransitions: ["draft", "review", "approved", "stale"],
       },
     });
 
@@ -1263,17 +1253,14 @@ layers:
     const listenJson = JSON.parse(listenProc.stdout.toString()) as {
       id: string;
       nextStep?: {
-        listenerArmed: boolean;
-        rearmCommand: string;
-        reminder: string;
+        ack: string;
+        rearm: string;
       };
     };
     expect(listenJson.id).toBe(sig.id);
-    expect(listenJson.nextStep?.listenerArmed).toBe(false);
-    expect(listenJson.nextStep?.rearmCommand).toContain("listen --workspace");
-    expect(listenJson.nextStep?.rearmCommand).toContain("--once &");
-    expect(listenProc.stderr.toString()).toContain("ATELIER LISTENER EXITED");
-    expect(listenProc.stderr.toString()).toContain("--once &");
+    expect(listenJson.nextStep?.ack).toContain(`atelier ack ${sig.id}`);
+    expect(listenJson.nextStep?.rearm).toContain("listen --workspace");
+    expect(listenJson.nextStep?.rearm).toContain("--once &");
 
     const ackProc = Bun.spawnSync(
       [
@@ -1291,14 +1278,16 @@ layers:
     );
     expect(ackProc.exitCode).toBe(0);
     const ackJson = JSON.parse(ackProc.stdout.toString()) as {
+      ok: boolean;
       id: string;
       status: string;
-      nextStep?: { rearmCommand: string; reminder: string };
+      rearm: string;
     };
+    expect(ackJson.ok).toBe(true);
     expect(ackJson.id).toBe(sig.id);
     expect(ackJson.status).toBe("completed");
-    expect(ackJson.nextStep?.rearmCommand).toContain("listen --workspace");
-    expect(ackProc.stderr.toString()).toContain("ATELIER RE-ARM REMINDER");
+    expect(ackJson.rearm).toContain("listen --workspace");
+    expect(ackJson.rearm).toContain("--once &");
   });
 
   test("buildGrillSignal targets the selected page, and grilling a phase cover page grills the entire phase", () => {
@@ -1529,7 +1518,7 @@ layers:
     expect(clearedPlan.checks.map((c) => c.id)).toEqual(["c1"]);
   });
 
-  test("PATCH /api/pages/status updates DocumentStatus for multiple pages in one call", async () => {
+  test("deriveIterationStates enforces execution + measurement gate and closeIteration archives only settled pages", async () => {
     const { service, events, dir } = await makeTempService();
     const app = createAtelierApp({
       service,
@@ -1538,23 +1527,150 @@ layers:
       port: 0,
       selfDev: false,
     });
-    const before = await service.getSnapshot();
-    const slugs = before.pages.slice(0, 2).map((p) => p.slug);
-    expect(slugs.length).toBeGreaterThanOrEqual(2);
+    await service.savePlan({
+      title: "Test Plan",
+      intent: "Verify lifecycle",
+      constraints: [],
+      invariants: [],
+      steps: [
+        {
+          id: "s1",
+          title: "Step 1",
+          description: "Do thing",
+          status: "done",
+        },
+      ],
+      checks: [],
+      measures: [
+        {
+          id: "m1",
+          metric: "Latency",
+          target: "<100ms",
+          timeframe: "1d",
+          dataSource: "logs",
+        },
+      ],
+      reportInstruction: "Submit report",
+    });
+    await service.markArtifactsReconciled();
 
-    const res = await app.request("/api/pages/status", {
-      method: "PATCH",
+    // Steps are done, but measure m1 is NOT recorded yet -> pages stay "aligned"
+    const beforeMeasure = await service.getSnapshot();
+    expect(beforeMeasure.iterationStates["01-problem-brief"]).toBe("aligned");
+    expect(
+      deriveIterationStates({
+        pages: beforeMeasure.pages,
+        drift: beforeMeasure.drift,
+        plan: beforeMeasure.plan,
+        report: beforeMeasure.report,
+        impactReport: null,
+      })["01-problem-brief"],
+    ).toBe("aligned");
+
+    // Record measurement m1 -> pages become "settled"
+    await service.saveImpactReport({
+      summary: "Measured cleanly",
+      recordedMeasures: [
+        {
+          id: "m1",
+          metric: "Latency",
+          target: "<100ms",
+          observed: "45ms",
+          status: "met",
+        },
+      ],
+    });
+    const settledSnap = await service.getSnapshot();
+    expect(settledSnap.iterationStates["01-problem-brief"]).toBe("settled");
+
+    // Close Iteration via HTTP API archives settled pages and records an ArchivedIteration
+    const res = await app.request("/api/iterations/close", {
+      method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slugs, status: "approved" }),
+      body: JSON.stringify({ summary: "Iteration 1 complete" }),
     });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { count: number };
-    expect(body.count).toBe(slugs.length);
+    const archived = (await res.json()) as { id: string; number: number; problems: unknown[] };
+    expect(archived.number).toBe(1);
+    expect(archived.problems.length).toBeGreaterThan(0);
 
-    const after = await service.getSnapshot();
-    for (const slug of slugs) {
-      expect(after.pages.find((p) => p.slug === slug)?.status).toBe("approved");
-    }
+    const afterClose = await service.getSnapshot();
+    expect(afterClose.iterations.length).toBe(1);
+    expect(afterClose.pages.length).toBe(0);
+    expect(afterClose.plan?.steps.length).toBe(0);
+
+    // Search index includes archived iterations, report, and impactReport
+    const records = buildSearchRecords({ snapshots: [afterClose] });
+    expect(records.some((r) => r.kind === "iteration")).toBe(true);
+    expect(records.some((r) => r.kind === "report")).toBe(true);
+  });
+
+  test("applyMarkdownPatches supports section, find/replace, atomic multi-hunk, and rejects ambiguity", async () => {
+    const doc = "## Intro\n\nHello world.\n\n## Details\n\nLine A\nLine B";
+    const patched = applyMarkdownPatches(doc, [
+      { find: "Hello world.", replace: "Hello Atelier." },
+      { section: "## Details", append: "Line C" },
+    ]);
+    expect(patched.hunksApplied).toBe(2);
+    expect(patched.body).toContain("Hello Atelier.");
+    expect(patched.body).toContain("Line C");
+
+    // Ambiguous find throws without mutating
+    expect(() =>
+      applyMarkdownPatches("foo bar foo", [{ find: "foo", replace: "baz" }]),
+    ).toThrow(/ambiguous/i);
+
+    // Missing section throws
+    expect(() =>
+      applyMarkdownPatches(doc, [{ section: "## Missing", body: "x" }]),
+    ).toThrow(/not found/i);
+
+    // Service granular reads + patchPage + warm signal payload
+    const { service } = await makeTempService();
+    await service.init("Token Test", "Save tokens");
+    const outline = await service.getOutline();
+    expect(outline.pages.length).toBeGreaterThan(0);
+    const firstSlug = outline.pages[0]!.slug;
+    const fetched = await service.getPage(firstSlug);
+    expect(fetched?.slug).toBe(firstSlug);
+    const ctx = await service.getContextFor(`page:${firstSlug}`);
+    expect(ctx.targetId).toBe(`page:${firstSlug}`);
+
+    // Warm signal strips viewport on workspace signal, keeps viewport on self-dev signal
+    const wsSignal = await service.emitSignal({
+      mode: "single",
+      signalTarget: "workspace",
+      items: [
+        {
+          action: "comment",
+          phase: "discover",
+          target: { kind: "page", id: firstSlug, label: firstSlug },
+          message: "hi",
+          metadata: { context: { viewport: { width: 1000, height: 800 } } },
+        },
+      ],
+    });
+    const warmWs = await service.buildWarmSignalPayload(wsSignal);
+    const wsCtx = ((warmWs.items as Array<{ metadata?: { context?: Record<string, unknown> } }>)[0]?.metadata?.context);
+    expect(wsCtx?.viewport).toBeUndefined();
+    expect(warmWs.contextBundle).toBeDefined();
+
+    const uiSignal = await service.emitSignal({
+      mode: "single",
+      signalTarget: "self-dev",
+      items: [
+        {
+          action: "self-dev-edit",
+          phase: "discover",
+          target: { kind: "ui-element", id: "#btn", label: "Btn" },
+          message: "fix",
+          metadata: { context: { viewport: { width: 1000, height: 800 } } },
+        },
+      ],
+    });
+    const warmUi = await service.buildWarmSignalPayload(uiSignal);
+    const uiCtx = ((warmUi.items as Array<{ metadata?: { context?: Record<string, unknown> } }>)[0]?.metadata?.context);
+    expect(uiCtx?.viewport).toEqual({ width: 1000, height: 800 });
   });
 
   test("POST /api/pages/absorb emits a phase-aware Absorb & Remove signal without immediately deleting the page", async () => {
@@ -1781,5 +1897,317 @@ See [missing](page:does-not-exist).
     const sig = await service.emitMigrationSignal();
     expect(sig).not.toBeNull();
     expect(sig?.items[0]?.message).toContain("does-not-exist");
+  });
+
+  test("generic docs scanner and unified search support path-prefix, tag, phase, page, and subtree scopes", async () => {
+    const { scanDocsExplorer } = await import(
+      "./infrastructure/docs/filesystem-docs-scanner.ts"
+    );
+    const { AtelierSearchIndex, buildSearchRecords } = await import(
+      "./model/search.ts"
+    );
+
+    const repoRoot = await mkdtemp(join(tmpdir(), "atelier-docs-search-"));
+    const wsDir = join(repoRoot, ".atelier");
+    const docsDir = join(repoRoot, "docs");
+    await Bun.write(
+      join(docsDir, "guides", "deploy.md"),
+      `---\ntags: [ops, cloud]\n---\n# Deploy Guide\n\n## OIDC Setup\n\nConfigure trusted publishing with OIDC tokens.\n`,
+    );
+    await Bun.write(
+      join(docsDir, "api", "hidden.md"),
+      `---\nsearch:\n  exclude: true\n---\n# Hidden Internal\n\nSecret OIDC notes.\n`,
+    );
+
+    const docsReport = scanDocsExplorer(wsDir);
+    expect(docsReport.configured).toBe(true);
+    expect(docsReport.topLevelFolders).toEqual(["api", "guides"]);
+    expect(docsReport.documents.length).toBe(2);
+
+    const repo = new FilesystemWorkspaceRepository(wsDir);
+    const service = new AtelierService(repo, new InMemoryEventBus());
+    await service.init("Search Test", "Verify scoped search");
+    await service.upsertPage({
+      slug: "parent-domain",
+      phase: "model",
+      title: "Domain Root",
+      summary: "Root domain page",
+      body: "## Overview\n\nCore domain boundaries.",
+    });
+    await service.upsertPage({
+      slug: "child-entity",
+      phase: "model",
+      parentSlug: "parent-domain",
+      title: "Child Entity",
+      summary: "Child domain entity",
+      body: "## Invariants\n\nNested OIDC invariant details.",
+    });
+    await service.upsertDecision({
+      id: "dec-oidc",
+      title: "Use OIDC for releases",
+      verdict: "Use OIDC",
+      rationale: "Avoids static tokens.",
+      reversalCost: "cheap",
+      dependsOn: [],
+    });
+
+    const snap = await service.getSnapshot();
+    const records = buildSearchRecords({ docs: docsReport, snapshots: [snap] });
+    const index = new AtelierSearchIndex(records);
+
+    // Excluded doc is not indexed
+    const docsHits = index.search("OIDC", { scope: "docs" });
+    expect(docsHits.length).toBe(1);
+    expect(docsHits[0]?.docPath).toBe("guides/deploy.md");
+    expect(docsHits[0]?.headingId).toBe("oidc-setup");
+
+    // Path prefix & tag filtering
+    expect(
+      index.search("OIDC", { scope: "docs", docPathPrefix: "guides" }).length,
+    ).toBe(1);
+    expect(
+      index.search("OIDC", { scope: "docs", docPathPrefix: "api" }).length,
+    ).toBe(0);
+    expect(
+      index.search("OIDC", { scope: "docs", tag: "ops" }).length,
+    ).toBe(1);
+    expect(
+      index.search("OIDC", { scope: "docs", tag: "nonexistent" }).length,
+    ).toBe(0);
+
+    // Tree scope includes child page under parent-domain
+    const treeHits = index.search("OIDC", { treeSlug: "parent-domain" });
+    expect(treeHits.length).toBe(1);
+    expect(treeHits[0]?.pageSlug).toBe("child-entity");
+
+    // Single page scope excludes child
+    expect(index.search("OIDC", { pageSlug: "parent-domain" }).length).toBe(0);
+
+    // Kind & phase scoping
+    const decisionHits = index.search("OIDC", {
+      phase: "discuss",
+      kinds: ["decision"],
+    });
+    expect(decisionHits.length).toBe(1);
+    expect(decisionHits[0]?.kind).toBe("decision");
+  });
+
+  test("Phase 2 (discuss) checks that solution/decision pages link to a Discover problem and problem-brief exposes Separate Problem & Solutions action", async () => {
+    const { service } = await makeTempService();
+    await service.init();
+    const initial = await service.getSnapshot();
+
+    const problemTpl = initial.templates.find((t) => t.id === "problem-brief");
+    expect(
+      problemTpl?.actions.some((a) => a.id === "separate-problem-from-solutions"),
+    ).toBe(true);
+
+    const solutionTpl = initial.templates.find(
+      (t) => t.id === "hypotheses-measures",
+    );
+    expect(solutionTpl?.defaultPhase).toBe("discuss");
+
+    const discussPhase = initial.playbook.phases.find(
+      (p) => p.id === "discuss",
+    )!;
+
+    // Draft a discuss solution page WITHOUT any link to a Discover problem -> criterion fails
+    await service.upsertPage({
+      slug: "02-hypotheses-and-measures",
+      phase: "discuss",
+      docType: "hypotheses-measures",
+      title: "Solution Direction",
+      summary: "Unlinked solution",
+      body: "## Chosen solution bet\n\nBuild something cool.",
+    });
+    const unlinkedSnap = await service.getSnapshot();
+    const unlinkedEval = evaluatePhaseCompletion(discussPhase, {
+      phase: "discuss",
+      pages: unlinkedSnap.pages,
+      sources: unlinkedSnap.sources,
+      decisions: unlinkedSnap.decisions,
+      glossary: unlinkedSnap.glossary,
+      diagrams: unlinkedSnap.diagrams,
+      questions: unlinkedSnap.questions,
+      plan: unlinkedSnap.plan,
+      report: unlinkedSnap.report,
+    });
+    const linkCritBefore = unlinkedEval.criteria.find(
+      (c) => c.id === "discuss-linked-to-problem",
+    );
+    expect(linkCritBefore?.met).toBe(false);
+    expect(linkCritBefore?.detail).toContain("02-hypotheses-and-measures");
+
+    // Link it to page:01-problem-brief -> criterion passes
+    await service.upsertPage({
+      slug: "02-hypotheses-and-measures",
+      phase: "discuss",
+      docType: "hypotheses-measures",
+      title: "Solution Direction",
+      summary: "Linked solution",
+      body: "## Problem(s) Solved\n\nSolves [Problem Brief](page:01-problem-brief).",
+    });
+    const linkedSnap = await service.getSnapshot();
+    const linkedEval = evaluatePhaseCompletion(discussPhase, {
+      phase: "discuss",
+      pages: linkedSnap.pages,
+      sources: linkedSnap.sources,
+      decisions: linkedSnap.decisions,
+      glossary: linkedSnap.glossary,
+      diagrams: linkedSnap.diagrams,
+      questions: linkedSnap.questions,
+      plan: linkedSnap.plan,
+      report: linkedSnap.report,
+    });
+    const linkCritAfter = linkedEval.criteria.find(
+      (c) => c.id === "discuss-linked-to-problem",
+    );
+    expect(linkCritAfter?.detail).not.toContain("02-hypotheses-and-measures");
+  });
+
+  test("answerQuestionsBatch marks answered questions in one batched signal and leaves skipped questions open", async () => {
+    const { service } = await makeTempService();
+    await service.init();
+
+    const q1 = await service.upsertQuestion({
+      phase: "discover",
+      title: "Question 1",
+      prompt: "Pick A or B",
+      kind: "single-choice",
+      reversalCost: "cheap",
+      options: [{ id: "a", label: "A" }],
+    });
+    const q2 = await service.upsertQuestion({
+      phase: "discover",
+      title: "Question 2",
+      prompt: "Pick X or Y",
+      kind: "single-choice",
+      reversalCost: "cheap",
+      options: [{ id: "x", label: "X" }],
+    });
+    const q3 = await service.upsertQuestion({
+      phase: "discover",
+      title: "Question 3 (skipped)",
+      prompt: "Decide later",
+      kind: "single-choice",
+      reversalCost: "cheap",
+      options: [{ id: "later", label: "Later" }],
+    });
+
+    await service.answerQuestionsBatch([
+      { id: q1.id, selectedOptionIds: ["a"], freeText: "" },
+      { id: q2.id, selectedOptionIds: ["x"], freeText: "with nuance" },
+    ]);
+
+    const snap = await service.getSnapshot();
+    expect(snap.questions.find((q) => q.id === q1.id)?.status).toBe("answered");
+    expect(snap.questions.find((q) => q.id === q2.id)?.status).toBe("answered");
+    expect(snap.questions.find((q) => q.id === q3.id)?.status).toBe("open");
+
+    const pending = await service.listPendingSignals("workspace");
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.mode).toBe("batch");
+    expect(pending[0]?.items).toHaveLength(2);
+    expect(pending[0]?.items.map((i) => i.target?.id)).toEqual([q1.id, q2.id]);
+  });
+
+  test("collaboration-first storage: local state in .atelier/.local/, per-record files, midpoint page reorder, auto-migration, and orphan-comment validation", async () => {
+    const { dir, service } = await makeTempService();
+    const cfg = await service.init();
+    const initDir = join(dir, "initiatives", cfg.id);
+
+    // 1. activeInitiativeId and drift baselines live in gitignored .atelier/.local/
+    expect(await Bun.file(join(dir, ".local", "state.json")).exists()).toBe(true);
+    expect(await Bun.file(join(dir, "index.json")).exists()).toBe(false);
+    await service.markArtifactsReconciled();
+    expect(
+      await Bun.file(
+        join(dir, ".local", "initiatives", cfg.id, "dependencies.json"),
+      ).exists(),
+    ).toBe(true);
+    expect(await Bun.file(join(initDir, "dependencies.json")).exists()).toBe(
+      false,
+    );
+
+    // 2. Per-record files for decisions & random default IDs
+    const d1 = await service.upsertDecision({
+      title: "Decision A",
+      verdict: "Use A",
+      rationale: "Fast",
+      reversalCost: "cheap",
+      status: "accepted",
+    });
+    const d2 = await service.upsertDecision({
+      title: "Decision B",
+      verdict: "Use B",
+      rationale: "Safe",
+      reversalCost: "cheap",
+      status: "accepted",
+    });
+    expect(d1.id).not.toBe(d2.id);
+    expect(
+      await Bun.file(join(initDir, "decisions", `${d1.id}.json`)).exists(),
+    ).toBe(true);
+    expect(
+      await Bun.file(join(initDir, "decisions", `${d2.id}.json`)).exists(),
+    ).toBe(true);
+    expect(await Bun.file(join(initDir, "decisions.json")).exists()).toBe(false);
+
+    // 3. Sparse midpoint page ordering only touches the moved page file
+    await service.upsertPage({
+      slug: "sib-a",
+      phase: "discover",
+      title: "Sibling A",
+      summary: "Summary A",
+      order: 100,
+      body: "## A\n\nBody A",
+    });
+    await service.upsertPage({
+      slug: "sib-b",
+      phase: "discover",
+      title: "Sibling B",
+      summary: "Summary B",
+      order: 200,
+      body: "## B\n\nBody B",
+    });
+    await service.upsertPage({
+      slug: "sib-c",
+      phase: "discover",
+      title: "Sibling C",
+      summary: "Summary C",
+      order: 300,
+      body: "## C\n\nBody C",
+    });
+    const beforeA = await Bun.file(join(initDir, "pages", "sib-a.md")).text();
+    const beforeB = await Bun.file(join(initDir, "pages", "sib-b.md")).text();
+    const moved = await service.movePage({
+      slug: "sib-c",
+      phase: "discover",
+      parentSlug: null,
+      position: 2, // between sib-a (100) and sib-b (200) (after 01-problem-brief at 10)
+    });
+    expect(moved.order).toBe(150);
+    expect(await Bun.file(join(initDir, "pages", "sib-a.md")).text()).toBe(
+      beforeA,
+    );
+    expect(await Bun.file(join(initDir, "pages", "sib-b.md")).text()).toBe(
+      beforeB,
+    );
+
+    // 4. Post-merge orphan-comment validation catches comments targeting deleted pages
+    await service.addComment({
+      phase: "discover",
+      author: "human",
+      target: { kind: "page", id: "sib-c", label: "Sibling C" },
+      body: "Comment on soon-to-be-deleted page",
+    });
+    await service.deletePage("sib-c");
+    const validation = await service.validateWorkspace();
+    expect(
+      validation.issues.some(
+        (i) =>
+          i.code === "comment-orphaned-target" && i.message.includes("sib-c"),
+      ),
+    ).toBe(true);
   });
 });

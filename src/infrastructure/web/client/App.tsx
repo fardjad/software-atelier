@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Crosshair,
   FileText,
-  Flame,
   Layers,
   Link2,
   MessageSquare,
@@ -19,6 +18,7 @@ import {
   Paperclip,
   Plus,
   RefreshCw,
+  Search,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -32,43 +32,51 @@ import {
   type DragEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import {
   buildGrillSignal,
+  type ArtifactDriftNode,
   type CommentTarget,
-  type GrillScope,
+  type DocsExplorerReport,
   PHASE_CATALOG,
   type PhaseId,
   type Question,
   resolveDocumentTemplate,
+  type SearchHit,
   type SourceAttachment,
   type TemplateBlockKind,
   type WorkspaceValidationReport,
 } from "../../../model/index.ts";
 import {
-  absorbPages,
   activateInitiative,
   answerQuestion,
-  batchUpdatePageStatus,
+  answerQuestionsBatch,
+  closeIteration,
   mergePages,
   movePage,
   type ClientSnapshot,
   createInitiative,
+  createPageFromTemplate,
   createSource,
   deleteInitiative,
   deletePage,
   emitSignal,
+  fetchDocsExplorer,
   fetchSnapshot,
   fetchValidation,
   isStaticReadOnlyMode,
   flushComments,
+  clearInbox,
+  deleteInboxItem,
   markInboxRead,
   patchConfig,
   postComment,
   reconcileDrift,
   requestValidationFix,
+  savePage,
 } from "./api.ts";
 import { resolveCustomBlock } from "./block-registry.ts";
 import { AgentActivityBar } from "./components/AgentActivityBar.tsx";
@@ -80,8 +88,13 @@ import { CodebaseExplorer } from "./components/CodebaseExplorer.tsx";
 import { CommentItem } from "./components/CommentItem.tsx";
 import { ConfirmDialog } from "./components/ConfirmDialog.tsx";
 import { DiagramCanvas } from "./components/DiagramCanvas.tsx";
+import { DocsView } from "./components/DocsView.tsx";
 import { DocumentCard } from "./components/DocumentCard.tsx";
+import { DriftPreviewModal } from "./components/DriftPreviewModal.tsx";
+import { GlobalSearchModal } from "./components/GlobalSearchModal.tsx";
+import { GrillingTreeBlock } from "./components/GrillingTreeBlock.tsx";
 import { ImpactReportView } from "./components/ImpactReportView.tsx";
+import { IterationsHistoryView } from "./components/IterationsHistoryView.tsx";
 import { InitiativeFrontPage } from "./components/InitiativeFrontPage.tsx";
 import { MarkdownViewer } from "./components/MarkdownViewer.tsx";
 import { PhaseFrontPage } from "./components/PhaseFrontPage.tsx";
@@ -102,28 +115,57 @@ import {
 } from "./navigation.ts";
 import { usePersistedState } from "./ui-storage.ts";
 
+interface QuestionDraft {
+  readonly selected: readonly string[];
+  readonly freeText: string;
+}
+
 function QuestionCard({
   question,
+  draft,
+  onChangeDraft,
   onAnswered,
+  hideIndividualSubmit = false,
 }: {
   readonly question: Question;
+  readonly draft?: QuestionDraft;
+  readonly onChangeDraft?: (next: QuestionDraft) => void;
   readonly onAnswered?: () => void;
+  readonly hideIndividualSubmit?: boolean;
 }) {
-  const [selected, setSelected] = useState<string[]>(
+  const [localSelected, setLocalSelected] = useState<string[]>(
     question.answer?.selectedOptionIds
       ? [...question.answer.selectedOptionIds]
       : [],
   );
-  const [freeText, setFreeText] = useState(question.answer?.freeText ?? "");
+  const [localFreeText, setLocalFreeText] = useState(
+    question.answer?.freeText ?? "",
+  );
   const [saving, setSaving] = useState(false);
+
+  const selected = draft ? draft.selected : localSelected;
+  const freeText = draft ? draft.freeText : localFreeText;
+  const hasAnswer = selected.length > 0 || freeText.trim().length > 0;
+
+  const updateDraft = (nextSelected: readonly string[], nextFreeText: string) => {
+    if (onChangeDraft) {
+      onChangeDraft({ selected: nextSelected, freeText: nextFreeText });
+    } else {
+      setLocalSelected([...nextSelected]);
+      setLocalFreeText(nextFreeText);
+    }
+  };
 
   const toggleOption = (id: string) => {
     if (question.kind === "multi-choice") {
-      setSelected((prev) =>
-        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-      );
+      const next = selected.includes(id)
+        ? selected.filter((x) => x !== id)
+        : [...selected, id];
+      updateDraft(next, freeText);
     } else {
-      setSelected([id]);
+      // Allow clicking the selected option again to unselect & skip this question
+      const next = selected.includes(id) ? [] : [id];
+      updateDraft(next, freeText);
     }
   };
 
@@ -147,6 +189,18 @@ function QuestionCard({
           {question.title}
         </h3>
         <div className="flex shrink-0 items-center gap-1.5">
+          {hideIndividualSubmit && hasAnswer && (
+            <span
+              className="border px-2 py-0.5 text-[11px] font-semibold"
+              style={{
+                backgroundColor: "var(--positive-subtle)",
+                borderColor: "var(--positive-text)",
+                color: "var(--positive-text)",
+              }}
+            >
+              Ready to send
+            </span>
+          )}
           <span
             className="border px-2 py-0.5 text-[11px] font-semibold"
             style={
@@ -242,21 +296,129 @@ function QuestionCard({
       <textarea
         rows={2}
         value={freeText}
-        onChange={(e) => setFreeText(e.target.value)}
-        placeholder="Add free-text answer, nuance, or alternative…"
+        onChange={(e) => updateDraft(selected, e.target.value)}
+        placeholder="Add free-text answer, nuance, or alternative (leave blank to skip for now)…"
         className="at-input w-full p-2.5 text-sm"
       />
-      <div className="mt-3 flex justify-end">
-        <button
-          type="button"
-          disabled={saving || (selected.length === 0 && !freeText.trim())}
-          onClick={() => void submit()}
-          className="at-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50"
-        >
-          <Send className="h-3.5 w-3.5" />
-          Answer &amp; Signal Agent
-        </button>
+      {!hideIndividualSubmit && (
+        <div className="mt-3 flex justify-end">
+          <button
+            type="button"
+            disabled={saving || !hasAnswer}
+            onClick={() => void submit()}
+            className="at-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Answer &amp; Signal Agent
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuestionBatchList({
+  questions,
+  onAnswered,
+}: {
+  readonly questions: readonly Question[];
+  readonly onAnswered: () => void;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, QuestionDraft>>({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const readyAnswers = useMemo(() => {
+    const list: {
+      readonly id: string;
+      readonly selectedOptionIds: readonly string[];
+      readonly freeText: string;
+    }[] = [];
+    for (const q of questions) {
+      const d = drafts[q.id];
+      if (!d) continue;
+      if (d.selected.length > 0 || d.freeText.trim().length > 0) {
+        list.push({
+          id: q.id,
+          selectedOptionIds: d.selected,
+          freeText: d.freeText,
+        });
+      }
+    }
+    return list;
+  }, [questions, drafts]);
+
+  const skippedCount = questions.length - readyAnswers.length;
+
+  const submitAll = async () => {
+    if (readyAnswers.length === 0) return;
+    setSubmitting(true);
+    try {
+      await answerQuestionsBatch(readyAnswers);
+      setDrafts((prev) => {
+        const next = { ...prev };
+        for (const a of readyAnswers) delete next[a.id];
+        return next;
+      });
+      onAnswered();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div
+        className="at-surface at-border flex flex-wrap items-center justify-between gap-3 border px-4 py-3 text-xs"
+        data-atelier-component="question-batch-bar"
+      >
+        <div className="at-text-support">
+          <strong style={{ color: "var(--text-default)" }}>
+            {readyAnswers.length} of {questions.length} answered
+          </strong>
+          {skippedCount > 0 && (
+            <span className="at-text-muted">
+              {" "}
+              · {skippedCount} skipped (will stay open)
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          {readyAnswers.length > 0 && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setDrafts({})}
+              className="at-btn-secondary px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+            >
+              Clear
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={submitting || readyAnswers.length === 0}
+            onClick={() => void submitAll()}
+            className="at-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" />
+            {submitting
+              ? "Sending…"
+              : `Address ${readyAnswers.length || ""} Answer${readyAnswers.length === 1 ? "" : "s"} with Agent`}
+          </button>
+        </div>
       </div>
+
+      {questions.map((q) => (
+        <div key={q.id} id={`question-${q.id}`} className="scroll-mt-20">
+          <QuestionCard
+            question={q}
+            draft={drafts[q.id] ?? { selected: [], freeText: "" }}
+            onChangeDraft={(next) =>
+              setDrafts((prev) => ({ ...prev, [q.id]: next }))
+            }
+            hideIndividualSubmit
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -299,7 +461,7 @@ export function App() {
   const [sourceKindFilter, setSourceKindFilter] = useState<string>("all");
   const [decisionSearch, setDecisionSearch] = useState("");
   const [decisionFilter, setDecisionFilter] = useState<
-    "all" | "hard" | "cheap" | "stale"
+    "all" | "hard" | "cheap" | "unaligned"
   >("all");
   const [diagramSearch, setDiagramSearch] = useState("");
   const [glossarySearch, setGlossarySearch] = useState("");
@@ -332,6 +494,12 @@ export function App() {
   const [resizingRight, setResizingRight] = useState(false);
   const [uiFrozen, setUiFrozen] = useState(false);
   const [regionCaptureOpen, setRegionCaptureOpen] = useState(false);
+  const [alignPreview, setAlignPreview] = useState<{
+    readonly targetLabel: string;
+    readonly phase: PhaseId;
+    readonly targetId: string;
+    readonly driftedPages: readonly ArtifactDriftNode[];
+  } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<{
     readonly title: string;
     readonly description: string;
@@ -343,11 +511,20 @@ export function App() {
   const [validationReport, setValidationReport] =
     useState<WorkspaceValidationReport | null>(null);
   const [validationOpen, setValidationOpen] = useState(false);
+  const [docsReport, setDocsReport] = useState<DocsExplorerReport | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchDocPrefix, setSearchDocPrefix] = useState<string | undefined>(
+    undefined,
+  );
   const [validating, setValidating] = useState(false);
   const [newInitOpen, setNewInitOpen] = useState(false);
   const [newInitTitle, setNewInitTitle] = useState("");
   const [newInitGoal, setNewInitGoal] = useState("");
   const [newInitPlaybookId, setNewInitPlaybookId] = useState("");
+  const [newPagePhase, setNewPagePhase] = useState<PhaseId | null>(null);
+  const [newPageTemplateId, setNewPageTemplateId] = useState<string>("");
+  const [newPageTitle, setNewPageTitle] = useState("");
+  const [newPageSummary, setNewPageSummary] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState<boolean>(
     "sidebar-collapsed",
     false,
@@ -542,7 +719,22 @@ export function App() {
       });
     }
     void refreshValidation();
+    void fetchDocsExplorer()
+      .then((report) => setDocsReport(report))
+      .catch(() => {});
   }, [applyNavigation, refreshValidation]);
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") {
+        ev.preventDefault();
+        setSearchDocPrefix(undefined);
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -750,78 +942,18 @@ export function App() {
         phase: activePhase,
         selfDev: false,
         urlPath: window.location.pathname,
+        ...(target.region?.textExcerpt
+          ? { targetExcerpt: target.region.textExcerpt }
+          : {}),
         viewport: { width: window.innerWidth, height: window.innerHeight },
       },
     });
     setCommentBody("");
+    if (selectedTarget?.kind === "screen-region") {
+      setSelectedTarget(null);
+    }
   };
 
-  const ARTIFACT_SECTION_LABELS: Record<string, string> = {
-    sources: "Discovery Sources",
-    decisions: "Living Decisions",
-    diagrams: "Diagrams",
-    glossary: "Glossary",
-    plan: "Executable Plan",
-    report: "Build Report",
-    questions: "Open Questions",
-  };
-
-  const resolveCurrentGrillScope = (): GrillScope => {
-    if (selectedView.kind === "page") {
-      const currentPage = snapshot.pages.find(
-        (p) => p.slug === selectedView.slug,
-      );
-      if (currentPage) {
-        return {
-          kind: "page",
-          slug: currentPage.slug,
-          title: currentPage.title,
-          phase: currentPage.phase,
-          docType: currentPage.docType,
-        };
-      }
-    }
-    if (selectedView.kind === "initiative-overview") {
-      return {
-        kind: "initiative-overview",
-        initiativeId: snapshot.config.id,
-        title: snapshot.config.title,
-      };
-    }
-    if (selectedView.kind === "impact-report") {
-      return {
-        kind: "impact-report",
-        initiativeTitle: snapshot.config.title,
-      };
-    }
-    if (selectedView.kind === "artifact") {
-      return {
-        kind: "artifact",
-        phase: activePhase,
-        section: selectedView.section,
-        sectionLabel:
-          ARTIFACT_SECTION_LABELS[selectedView.section] ?? selectedView.section,
-      };
-    }
-    const playbookPhase = snapshot.playbook.phases.find(
-      (p) => p.id === activePhase,
-    );
-    return {
-      kind: "phase-cover",
-      phase: activePhase,
-      ...(playbookPhase ? { phaseLabel: playbookPhase.label } : {}),
-    };
-  };
-
-  const currentGrill = buildGrillSignal(resolveCurrentGrillScope());
-
-  const triggerGrill = async () => {
-    await emitSignal({
-      mode: "single",
-      signalTarget: "workspace",
-      items: [currentGrill.item],
-    });
-  };
 
   const readFilesAsAttachments = async (files: FileList | File[]) => {
     const list = Array.from(files);
@@ -1084,26 +1216,19 @@ export function App() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setRegionCaptureOpen((v) => !v)}
-              title="Freeze UI and draw a rectangle to comment on any area (⌘⇧A)"
+              onClick={() => {
+                setSearchDocPrefix(undefined);
+                setSearchOpen(true);
+              }}
+              title="Search docs and workspace (⌘K)"
               className="at-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
-              style={
-                regionCaptureOpen
-                  ? {
-                      backgroundColor: "var(--accent-subtle)",
-                      borderColor: "var(--accent-bg)",
-                      color: "var(--accent-text)",
-                    }
-                  : undefined
-              }
             >
-              <SquareDashedMousePointer className="h-3.5 w-3.5" />
-              Select Area
+              <Search className="h-3.5 w-3.5" />
+              Search
               <kbd className="at-subtle border px-1 py-0.5 font-mono text-[10px] font-medium">
-                ⌘⇧A
+                ⌘K
               </kbd>
             </button>
-
             {(() => {
               const activeValidation = validationReport ?? snapshot.validation;
               const errors = activeValidation?.summary.errorCount ?? 0;
@@ -1161,8 +1286,16 @@ export function App() {
               <button
                 type="button"
                 data-atelier-component="header-drift-action"
-                onClick={() => void reconcileDrift({ mode: "signal-agent" })}
-                title={`${snapshot.drift.driftedCount} downstream artifact(s) are stale after upstream edits. Click to signal the agent to update them.`}
+                onClick={() => {
+                  const drifted = snapshot.drift.nodes.filter((n) => n.drifted);
+                  setAlignPreview({
+                    targetLabel: "Initiative",
+                    phase: activePhase,
+                    targetId: "initiative-drift",
+                    driftedPages: drifted,
+                  });
+                }}
+                title={`${snapshot.drift.driftedCount} downstream artifact(s) are unaligned after upstream edits. Click to signal the agent to align them.`}
                 className="inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-semibold transition hover:opacity-90"
                 style={{
                   backgroundColor: "var(--warn-subtle)",
@@ -1172,21 +1305,39 @@ export function App() {
               >
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 <span>
-                  {snapshot.drift.driftedCount} Stale · Sync with Agent
+                  {snapshot.drift.driftedCount} Unaligned · Align
                 </span>
               </button>
             )}
 
-            <button
-              type="button"
-              data-atelier-component="header-grill-action"
-              title={currentGrill.tooltip}
-              onClick={() => void triggerGrill()}
-              className="at-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
-            >
-              <Flame className="h-3.5 w-3.5 text-orange-500" />
-              Grill Page
-            </button>
+            {(() => {
+              const settledCount = snapshot.pages.filter(
+                (p) => snapshot.iterationStates?.[p.slug] === "settled",
+              ).length;
+              if (settledCount === 0) return null;
+              return (
+                <button
+                  type="button"
+                  data-atelier-component="header-close-iteration"
+                  onClick={() => {
+                    setPendingConfirm({
+                      title: `Close Iteration (${settledCount} settled page${settledCount === 1 ? "" : "s"})?`,
+                      description:
+                        "Archives all Settled pages into Iterations / History with a lossless phase-by-phase breakdown and clears them from active phases. Open and Aligned pages stay untouched.",
+                      confirmLabel: "Close Iteration",
+                      onConfirm: async () => {
+                        await closeIteration();
+                        await load();
+                      },
+                    });
+                  }}
+                  title="Archive all Settled pages into Iterations / History and leave Open/Aligned pages untouched"
+                  className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
+                >
+                  Close Iteration ({settledCount})
+                </button>
+              );
+            })()}
 
             <button
               type="button"
@@ -1221,12 +1372,81 @@ export function App() {
           style={{ width: sidebarCollapsed ? 52 : sidebarWidth }}
           className="at-surface relative flex min-h-0 shrink-0 flex-col overflow-hidden border-r select-none"
         >
-          <PhaseOutline
-            snapshot={snapshot}
-            enabledPhases={enabledPhases}
-            activePhase={activePhase}
-            selectedView={selectedView}
-            onSelect={navigateTo}
+            <PhaseOutline
+              snapshot={snapshot}
+              enabledPhases={enabledPhases}
+              activePhase={activePhase}
+              selectedView={selectedView}
+              docsReport={docsReport}
+              onNewPage={(phase) => {
+                const phaseMatch = snapshot.templates.find(
+                  (t) => t.defaultPhase === phase,
+                );
+                setNewPagePhase(phase);
+                setNewPageTemplateId(phaseMatch?.id ?? "");
+                setNewPageTitle("");
+                setNewPageSummary("");
+              }}
+              onGrillPage={(slug) => {
+                const page = snapshot.pages.find((p) => p.slug === slug);
+                if (!page) return;
+                const grill = buildGrillSignal({
+                  kind: "page",
+                  slug: page.slug,
+                  title: page.title,
+                  phase: page.phase,
+                  docType: page.docType,
+                });
+                void emitSignal({
+                  mode: "single",
+                  signalTarget: "workspace",
+                  items: [grill.item],
+                });
+              }}
+              onGrillPhase={(phase) => {
+                const playbookPhase = snapshot.playbook.phases.find(
+                  (p) => p.id === phase,
+                );
+                const grill = buildGrillSignal({
+                  kind: "phase-cover",
+                  phase,
+                  ...(playbookPhase ? { phaseLabel: playbookPhase.label } : {}),
+                });
+                void emitSignal({
+                  mode: "single",
+                  signalTarget: "workspace",
+                  items: [grill.item],
+                });
+              }}
+              onAlignPhase={(phase) => {
+                const playbookPhase = snapshot.playbook.phases.find(
+                  (p) => p.id === phase,
+                );
+                const label = playbookPhase?.label ?? PHASE_CATALOG[phase].label;
+                const driftedPages = snapshot.drift.nodes.filter(
+                  (n) => n.kind === "page" && n.phase === phase && n.drifted,
+                );
+                setAlignPreview({
+                  targetLabel: label,
+                  phase,
+                  targetId: phase,
+                  driftedPages,
+                });
+              }}
+              onAlignPage={(slug) => {
+                const page = snapshot.pages.find((p) => p.slug === slug);
+                if (!page) return;
+                const driftedPages = snapshot.drift.nodes.filter(
+                  (n) => n.id === `page:${slug}` && n.drifted,
+                );
+                setAlignPreview({
+                  targetLabel: page.title,
+                  phase: page.phase,
+                  targetId: page.slug,
+                  driftedPages,
+                });
+              }}
+              onSelect={navigateTo}
             onEnablePhase={(phase) => void togglePhase(phase)}
             onRemovePhase={(phase) => {
               setPendingConfirm({
@@ -1242,15 +1462,10 @@ export function App() {
             onDeletePage={(slug) => {
               const target = snapshot.pages.find((p) => p.slug === slug);
               setPendingConfirm({
-                title: `Remove "${target?.title ?? slug}"?`,
+                title: `Delete "${target?.title ?? slug}"?`,
                 description:
-                  "Choose Absorb & Remove (recommended) so the agent retains durable decisions, invariants, and links before deleting — or Discard Immediately to permanently delete the file right now.",
-                primaryLabel: "Absorb & Remove",
-                onPrimary: async () => {
-                  await absorbPages([slug]);
-                  await load();
-                },
-                confirmLabel: "Discard Immediately",
+                  "This permanently deletes the page file. To archive completed work with full history, use Close Iteration instead.",
+                confirmLabel: "Delete Page",
                 onConfirm: async () => {
                   await deletePage(slug);
                   await load();
@@ -1260,12 +1475,6 @@ export function App() {
             onMovePage={(input) => {
               void (async () => {
                 await movePage(input);
-                await load();
-              })();
-            }}
-            onBatchSetStatus={(pages, status) => {
-              void (async () => {
-                await batchUpdatePageStatus(pages, status);
                 await load();
               })();
             }}
@@ -1296,31 +1505,12 @@ export function App() {
                 );
               }
               setPendingConfirm({
-                title: `Remove ${parts.join(" and ")}?`,
+                title: `Delete ${parts.join(" and ")}?`,
                 description:
                   pages.length > 0
-                    ? "Choose Absorb & Remove (recommended) so the agent retains durable decisions, invariants, and links from the selected pages before deleting — or Discard Immediately to permanently delete them right now."
+                    ? "This permanently deletes the selected page files. To archive completed work with full history, use Close Iteration instead."
                     : "Selected optional phases will be hidden from this initiative (and can be re-enabled anytime).",
-                ...(pages.length > 0
-                  ? {
-                      primaryLabel: `Absorb & Remove (${pages.length})`,
-                      onPrimary: async () => {
-                        await absorbPages(pages);
-                        if (phases.length > 0) {
-                          const phaseSet = new Set(phases);
-                          const nextEnabled = enabledPhases.filter(
-                            (p) => !phaseSet.has(p),
-                          );
-                          await patchConfig({ enabledPhases: nextEnabled });
-                        }
-                        await load();
-                      },
-                    }
-                  : {}),
-                confirmLabel:
-                  pages.length > 0
-                    ? `Discard Immediately (${pages.length + phases.length})`
-                    : `Remove (${phases.length})`,
+                confirmLabel: `Delete (${pages.length + phases.length})`,
                 onConfirm: async () => {
                   for (const slug of pages) {
                     await deletePage(slug);
@@ -1456,12 +1646,26 @@ export function App() {
                   {snapshot.config.title}
                 </button>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-                {selectedView.kind === "impact-report" ? (
+                {selectedView.kind === "docs" ? (
+                  <span
+                    className="truncate font-semibold"
+                    style={{ color: "var(--text-default)" }}
+                  >
+                    Documentation
+                  </span>
+                ) : selectedView.kind === "impact-report" ? (
                   <span
                     className="truncate font-semibold"
                     style={{ color: "var(--text-default)" }}
                   >
                     Atelier Impact
+                  </span>
+                ) : selectedView.kind === "iterations" ? (
+                  <span
+                    className="truncate font-semibold"
+                    style={{ color: "var(--text-default)" }}
+                  >
+                    Iterations / History
                   </span>
                 ) : selectedView.kind === "overview" ? (
                   <span
@@ -1517,12 +1721,81 @@ export function App() {
               />
             )}
 
+            {selectedView.kind === "docs" && docsReport && (
+              <DocsView
+                report={docsReport}
+                {...(selectedView.docPath
+                  ? { activeDocPath: selectedView.docPath }
+                  : {})}
+                {...(selectedView.headingId
+                  ? { activeHeadingId: selectedView.headingId }
+                  : {})}
+                onSelectDoc={(docPath, headingId) =>
+                  navigateTo(activePhase, {
+                    kind: "docs",
+                    docPath,
+                    ...(headingId ? { headingId } : {}),
+                  })
+                }
+                onOpenSearch={(prefix) => {
+                  setSearchDocPrefix(prefix);
+                  setSearchOpen(true);
+                }}
+              />
+            )}
+
             {selectedView.kind === "impact-report" && (
               <ImpactReportView
                 initiativeTitle={snapshot.config.title}
                 report={snapshot.impactReport}
                 plan={snapshot.plan}
                 onSaved={() => void load()}
+              />
+            )}
+
+            {selectedView.kind === "iterations" && (
+              <IterationsHistoryView
+                iterations={snapshot.iterations ?? []}
+                decisions={snapshot.decisions}
+                diagrams={snapshot.diagrams}
+                impactReport={snapshot.impactReport}
+                {...(selectedView.iterationId
+                  ? { selectedIterationId: selectedView.iterationId }
+                  : {})}
+                {...(selectedView.archivePhase
+                  ? { selectedArchivePhase: selectedView.archivePhase }
+                  : {})}
+                {...(selectedView.pageSlug
+                  ? { selectedPageSlug: selectedView.pageSlug }
+                  : {})}
+                onNavigate={(iterationId, pageSlug, archivePhase) =>
+                  navigateTo(activePhase, {
+                    kind: "iterations",
+                    ...(iterationId ? { iterationId } : {}),
+                    ...(archivePhase ? { archivePhase } : {}),
+                    ...(pageSlug ? { pageSlug } : {}),
+                  })
+                }
+                settledCount={
+                  snapshot.pages.filter(
+                    (p) => snapshot.iterationStates?.[p.slug] === "settled",
+                  ).length
+                }
+                onCloseIteration={() => {
+                  const settledCount = snapshot.pages.filter(
+                    (p) => snapshot.iterationStates?.[p.slug] === "settled",
+                  ).length;
+                  setPendingConfirm({
+                    title: `Close Iteration (${settledCount} settled page${settledCount === 1 ? "" : "s"})?`,
+                    description:
+                      "Archives all Settled pages into a lossless phase-by-phase Iterations / History record and leaves Open and Aligned pages untouched.",
+                    confirmLabel: "Close Iteration",
+                    onConfirm: async () => {
+                      await closeIteration();
+                      await load();
+                    },
+                  });
+                }}
               />
             )}
 
@@ -1540,6 +1813,9 @@ export function App() {
                 <DocumentCard
                   key={selectedPage.slug}
                   page={selectedPage}
+                  iterationState={
+                    snapshot.iterationStates?.[selectedPage.slug] ?? "open"
+                  }
                   template={selectedPageTemplate}
                   comments={snapshot.comments}
                   diagrams={snapshot.diagrams}
@@ -1571,6 +1847,59 @@ export function App() {
                   onDeleted={() => void load()}
                   renderEmbeddedBlock={(block: TemplateBlockKind) => {
                     // Keep documents focused on their prose — link cleanly to structured artifacts instead of duplicating them inline
+    if (block === "grilling-tree") {
+      return (
+        <GrillingTreeBlock
+          page={selectedPage}
+          questions={openPhaseQuestions}
+          renderQuestions={(qs) => (
+            <QuestionBatchList
+              questions={qs}
+              onAnswered={() => void load()}
+            />
+          )}
+                          onUpdateBody={(nextBody) => {
+                            void (async () => {
+                              await savePage({
+                                slug: selectedPage.slug,
+                                phase: selectedPage.phase,
+                                docType: selectedPage.docType,
+                                order: selectedPage.order,
+                                title: selectedPage.title,
+                                summary: selectedPage.summary,
+                                ...(selectedPage.guidance
+                                  ? { guidance: selectedPage.guidance }
+                                  : {}),
+                                body: nextBody,
+                              });
+                              await load();
+                            })();
+                          }}
+                          onGrillBranch={({ node, direction }) => {
+                            const branchPath = node.path.join(" → ");
+                            const message = direction
+                              ? `Grill branch "${branchPath}" in "${selectedPage.title}" (page:${selectedPage.slug}). Direction: ${direction}. Investigate repo facts first, publish structured questions via upsert-question, and update the tree in page:${selectedPage.slug}.`
+                              : `Grill branch "${branchPath}" in "${selectedPage.title}" (page:${selectedPage.slug}). Investigate repo facts first, publish structured questions via upsert-question for the frontier of this branch, and update the tree in page:${selectedPage.slug}.`;
+                            void emitSignal({
+                              mode: "single",
+                              signalTarget: "workspace",
+                              items: [
+                                {
+                                  action: "grill",
+                                  phase: selectedPage.phase,
+                                  target: {
+                                    kind: "page",
+                                    id: selectedPage.slug,
+                                    label: `${selectedPage.title} · ${branchPath}`,
+                                  },
+                                  message,
+                                },
+                              ],
+                            });
+                          }}
+                        />
+                      );
+                    }
                     if (
                       block === "phase-questions" &&
                       openPhaseQuestions.length > 0
@@ -1583,13 +1912,10 @@ export function App() {
                           <h3 className="at-text-muted text-xs font-semibold uppercase tracking-wider">
                             Open Questions ({openPhaseQuestions.length})
                           </h3>
-                          {openPhaseQuestions.map((q) => (
-                            <QuestionCard
-                              key={q.id}
-                              question={q}
-                              onAnswered={() => void load()}
-                            />
-                          ))}
+                          <QuestionBatchList
+                            questions={openPhaseQuestions}
+                            onAnswered={() => void load()}
+                          />
                         </div>
                       );
                     }
@@ -2020,7 +2346,10 @@ export function App() {
                     dec.reversalCost !== "cheap"
                   )
                     return false;
-                  if (decisionFilter === "stale" && dec.status !== "stale")
+                  const isDriftedDec = snapshot.drift.nodes.some(
+                    (n) => n.id === `decision:${dec.id}` && n.drifted,
+                  );
+                  if (decisionFilter === "unaligned" && !isDriftedDec)
                     return false;
                   if (q) {
                     const hay =
@@ -2040,7 +2369,7 @@ export function App() {
                         {snapshot.decisions.length})
                       </h3>
                       <div className="flex items-center gap-1">
-                        {(["all", "hard", "cheap", "stale"] as const).map(
+                        {(["all", "hard", "cheap", "unaligned"] as const).map(
                           (f) => (
                             <button
                               key={f}
@@ -2070,7 +2399,7 @@ export function App() {
                     {snapshot.decisions.length === 0 ? (
                       <p className="at-surface at-text-support border border-dashed p-5 text-xs">
                         No decisions recorded yet. Decisions are edited in place
-                        with reversal-cost triage and dependency staleness
+                        with reversal-cost triage and upstream alignment
                         tracking.
                       </p>
                     ) : filteredDecisions.length === 0 ? (
@@ -2089,7 +2418,9 @@ export function App() {
                               {dec.id}: {dec.title}
                             </span>
                             <div className="flex items-center gap-1.5">
-                              {dec.status === "stale" && (
+                              {snapshot.drift.nodes.some(
+                                (n) => n.id === `decision:${dec.id}` && n.drifted,
+                              ) && (
                                 <span
                                   className="inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold"
                                   style={{
@@ -2099,7 +2430,7 @@ export function App() {
                                   }}
                                 >
                                   <AlertTriangle className="h-3 w-3" />
-                                  Stale
+                                  Unaligned
                                 </span>
                               )}
                               <span
@@ -2419,18 +2750,10 @@ export function App() {
                       .
                     </div>
                   ) : (
-                    openPhaseQuestions.map((q) => (
-                      <div
-                        key={q.id}
-                        id={`question-${q.id}`}
-                        className="scroll-mt-20"
-                      >
-                        <QuestionCard
-                          question={q}
-                          onAnswered={() => void load()}
-                        />
-                      </div>
-                    ))
+                    <QuestionBatchList
+                      questions={openPhaseQuestions}
+                      onAnswered={() => void load()}
+                    />
                   )}
 
                   {answeredPhaseQuestions.length > 0 && (
@@ -2669,17 +2992,37 @@ export function App() {
                           PHASE_CATALOG[activePhase].label}
                       </span>
                     </div>
-                    {selectedTarget && (
+                    <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setSelectedTarget(null)}
-                        title="Clear target selection"
-                        className="shrink-0 p-0.5 hover:opacity-70"
-                        aria-label="Clear target"
+                        onClick={() => setRegionCaptureOpen((v) => !v)}
+                        title="Freeze UI and draw a rectangle to select an area (⌘⇧A)"
+                        className="at-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold"
+                        style={
+                          regionCaptureOpen
+                            ? {
+                                backgroundColor: "var(--accent-subtle)",
+                                borderColor: "var(--accent-bg)",
+                                color: "var(--accent-text)",
+                              }
+                            : undefined
+                        }
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <SquareDashedMousePointer className="h-3 w-3" />
+                        Select Area
                       </button>
-                    )}
+                      {selectedTarget && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTarget(null)}
+                          title="Clear target selection"
+                          className="p-0.5 hover:opacity-70"
+                          aria-label="Clear target"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <textarea
                     ref={commentTextareaRef}
@@ -2799,18 +3142,32 @@ export function App() {
                       className="min-h-0 flex-1 overflow-y-auto p-4"
                       data-atelier-component="inbox-panel"
                     >
-                      <div className="mb-2.5 flex items-center justify-between">
+                      <div className="mb-2.5 flex items-center justify-between gap-2">
                         <span className="at-text-support text-xs font-semibold tracking-wide uppercase">
                           Updates ({unreadInbox} unread)
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => void markInboxRead()}
-                          className="text-[11px] font-medium hover:underline"
-                          style={{ color: "var(--accent-text)" }}
-                        >
-                          Mark all read
-                        </button>
+                        {snapshot.inbox.length > 0 && (
+                          <div className="flex items-center gap-2.5">
+                            {unreadInbox > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => void markInboxRead()}
+                                className="text-[11px] font-medium hover:underline"
+                                style={{ color: "var(--accent-text)" }}
+                              >
+                                Mark all read
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => void clearInbox()}
+                              className="text-[11px] font-medium hover:underline"
+                              style={{ color: "var(--danger-text)" }}
+                            >
+                              Clear all
+                            </button>
+                          </div>
+                        )}
                       </div>
                       {snapshot.inbox.length > 0 && (
                         <div className="mb-3 flex items-center gap-1.5">
@@ -2849,7 +3206,7 @@ export function App() {
                           {filteredInbox.slice(0, 40).map((item) => (
                             <li
                               key={item.id}
-                              className="border p-2.5 text-xs"
+                              className="flex items-start justify-between gap-2 border p-2.5 text-xs"
                               style={
                                 item.read
                                   ? {
@@ -2864,7 +3221,18 @@ export function App() {
                                     }
                               }
                             >
-                              {item.summary}
+                              <span className="min-w-0 flex-1 break-words">
+                                {item.summary}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => void deleteInboxItem(item.id)}
+                                title="Remove update"
+                                aria-label="Remove update"
+                                className="at-text-muted shrink-0 p-0.5 hover:opacity-70"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
                             </li>
                           ))}
                         </ul>
@@ -2911,13 +3279,77 @@ export function App() {
         }}
       />
 
+      <GlobalSearchModal
+        open={searchOpen}
+        snapshot={snapshot}
+        docsReport={docsReport}
+        activePhase={activePhase}
+        selectedView={selectedView}
+        {...(searchDocPrefix ? { initialDocPathPrefix: searchDocPrefix } : {})}
+        onClose={() => setSearchOpen(false)}
+        onSelectHit={(hit: SearchHit) => {
+          if (hit.kind === "doc" && hit.docPath) {
+            navigateTo(activePhase, {
+              kind: "docs",
+              docPath: hit.docPath,
+              ...(hit.headingId ? { headingId: hit.headingId } : {}),
+            });
+            return;
+          }
+          if (hit.pageSlug) {
+            navigateTo(hit.phase ?? activePhase, {
+              kind: "page",
+              slug: hit.pageSlug,
+              ...(hit.headingId ? { headingId: hit.headingId } : {}),
+            });
+            return;
+          }
+          if (hit.phase && hit.artifactSection) {
+            navigateTo(hit.phase, {
+              kind: "artifact",
+              section: hit.artifactSection,
+              ...(hit.anchorId ? { anchorId: hit.anchorId } : {}),
+            });
+          }
+        }}
+      />
+      <DriftPreviewModal
+        open={Boolean(alignPreview)}
+        targetLabel={alignPreview?.targetLabel ?? ""}
+        driftedPages={alignPreview?.driftedPages ?? []}
+        onCancel={() => setAlignPreview(null)}
+        onConfirm={({ selectedIds, focusNote }) => {
+          if (!alignPreview) return;
+          const scopeText =
+            selectedIds.length > 0
+              ? `Target pages: ${selectedIds.join(", ")}.`
+              : `Target: "${alignPreview.targetLabel}".`;
+          const focusText = focusNote ? ` Focus: ${focusNote}.` : "";
+          void emitSignal({
+            mode: "single",
+            signalTarget: "workspace",
+            items: [
+              {
+                action: "update-downstream",
+                phase: alignPreview.phase,
+                target: {
+                  kind: "page",
+                  id: alignPreview.targetId,
+                  label: alignPreview.targetLabel,
+                },
+                message: `Efficiently align "${alignPreview.targetLabel}" with upstream changes. ${scopeText}${focusText} Check \`atelier drift\` first, apply minimal targeted edits only to the selected pages, and reconcile unchanged artifacts explicitly.`,
+              },
+            ],
+          });
+          setAlignPreview(null);
+        }}
+      />
       <RegionCommentOverlay
         active={regionCaptureOpen}
-        activePhase={activePhase}
-        selfDev={snapshot.selfDev}
-        onSubmitted={(targetMode) => {
-          openRightTab(targetMode === "self-dev" ? "self-dev" : "comments");
-          void load();
+        onSelectRegion={(target) => {
+          setSelectedTarget(target);
+          openRightTab("comments");
+          requestAnimationFrame(() => commentTextareaRef.current?.focus());
         }}
         onClose={() => setRegionCaptureOpen(false)}
       />
@@ -3108,6 +3540,158 @@ export function App() {
                 )}
               </div>
             </div>
+          </div>
+        );
+      })()}
+
+      {newPagePhase && (() => {
+        const phaseTemplates = snapshot.templates.filter(
+          (t) => t.defaultPhase === newPagePhase,
+        );
+        const otherTemplates = snapshot.templates.filter(
+          (t) => t.defaultPhase !== newPagePhase,
+        );
+        const selectedTemplate = snapshot.templates.find(
+          (t) => t.id === newPageTemplateId,
+        );
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            style={{ backgroundColor: "rgba(0, 0, 0, 0.55)" }}
+            onClick={() => setNewPagePhase(null)}
+          >
+            <form
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newPagePhase) return;
+                const phase = newPagePhase;
+                const title = newPageTitle.trim();
+                if (newPageTemplateId) {
+                  void createPageFromTemplate({
+                    templateId: newPageTemplateId,
+                    phase,
+                    ...(title ? { title } : {}),
+                  }).then(async (created) => {
+                    setNewPagePhase(null);
+                    await load();
+                    navigateTo(phase, { kind: "page", slug: created.slug });
+                  });
+                } else {
+                  if (!title) return;
+                  const slug =
+                    title
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, "-")
+                      .replace(/^-+|-+$/g, "") || `page-${Date.now()}`;
+                  void savePage({
+                    slug,
+                    phase,
+                    title,
+                    summary: newPageSummary.trim() || title,
+                    body: `# ${title}\n\n`,
+                  }).then(async () => {
+                    setNewPagePhase(null);
+                    await load();
+                    navigateTo(phase, { kind: "page", slug });
+                  });
+                }
+              }}
+              className="at-surface at-border w-full max-w-md space-y-3 border p-5 shadow-xl"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold">
+                  New Page in {PHASE_CATALOG[newPagePhase].label}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setNewPagePhase(null)}
+                  className="at-text-muted p-1 hover:opacity-80"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-2.5">
+                <label className="block text-xs font-semibold">
+                  Template
+                  <select
+                    value={newPageTemplateId}
+                    onChange={(e) => setNewPageTemplateId(e.target.value)}
+                    className="at-input mt-1 w-full px-2.5 py-1.5 text-xs"
+                  >
+                    {phaseTemplates.length > 0 && (
+                      <optgroup
+                        label={`Recommended for ${PHASE_CATALOG[newPagePhase].label}`}
+                      >
+                        {phaseTemplates.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {otherTemplates.length > 0 && (
+                      <optgroup label="Other templates">
+                        {otherTemplates.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <option value="">Blank page (no template)</option>
+                  </select>
+                </label>
+                {selectedTemplate?.description && (
+                  <p className="at-text-muted text-[11px] leading-snug">
+                    {selectedTemplate.description}
+                  </p>
+                )}
+                <label className="block text-xs font-semibold">
+                  Title {newPageTemplateId ? "(optional)" : ""}
+                  <input
+                    type="text"
+                    required={!newPageTemplateId}
+                    autoFocus
+                    value={newPageTitle}
+                    onChange={(e) => setNewPageTitle(e.target.value)}
+                    placeholder={
+                      selectedTemplate
+                        ? `Defaults to "${selectedTemplate.label}"`
+                        : "e.g. Architecture Decision Record"
+                    }
+                    className="at-input mt-1 w-full px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+                {!newPageTemplateId && (
+                  <label className="block text-xs font-semibold">
+                    Summary (optional)
+                    <input
+                      type="text"
+                      value={newPageSummary}
+                      onChange={(e) => setNewPageSummary(e.target.value)}
+                      placeholder="One-line purpose of this page"
+                      className="at-input mt-1 w-full px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+                )}
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setNewPagePhase(null)}
+                  className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="at-btn-primary px-3 py-1.5 text-xs font-semibold"
+                >
+                  Create Page
+                </button>
+              </div>
+            </form>
           </div>
         );
       })()}

@@ -8,16 +8,23 @@ import type { DeclarativeSvgSpec, Diagram } from "./diagrams.ts";
 import type { DocumentTemplate } from "./templates.ts";
 import {
   ALL_PHASES,
-  type DocumentStatus,
+  type Comment,
   type PageDocument,
+  type Question,
 } from "./workspace.ts";
 
 export type ValidationSeverity = "error" | "warning";
 
-export type ValidationCategory = "page" | "diagram" | "reference" | "template";
+export type ValidationCategory =
+  | "page"
+  | "diagram"
+  | "reference"
+  | "template"
+  | "comment";
 
 export type ValidationCode =
   | "page-invalid-slug"
+  | "comment-orphaned-target"
   | "page-duplicate-slug"
   | "page-empty-title"
   | "page-empty-body"
@@ -77,6 +84,8 @@ export interface WorkspaceValidationInput {
   readonly diagrams: readonly Diagram[];
   readonly templates: readonly DocumentTemplate[];
   readonly decisions?: readonly Decision[];
+  readonly comments?: readonly Comment[];
+  readonly questions?: readonly Question[];
   readonly mermaidFailures?: readonly MermaidParseFailure[];
 }
 
@@ -97,13 +106,6 @@ export interface WorkspaceValidationReport {
 
 const VALID_SLUG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 const VALID_PHASES = new Set<string>(ALL_PHASES);
-const VALID_STATUSES = new Set<DocumentStatus>([
-  "seed",
-  "draft",
-  "review",
-  "approved",
-  "stale",
-]);
 const DIAGRAM_EMBED_RE = /^\[\[diagram:([a-zA-Z0-9._-]+)\]\]$/;
 const PAGE_LINK_RE = /\]\((?:page:|#page:)([a-zA-Z0-9._-]+)\)/g;
 const MERMAID_PAGE_LINK_RE = /(?:page:|#page:)([a-zA-Z0-9._-]+)/g;
@@ -673,16 +675,6 @@ export function evaluateWorkspaceValidation(
       });
     }
 
-    if (!VALID_STATUSES.has(page.status)) {
-      issues.push({
-        severity: "error",
-        category: "page",
-        code: "page-invalid-status",
-        artifactId,
-        location: `page:${page.slug}`,
-        message: `Page "${page.slug}" has invalid status "${String(page.status)}".`,
-      });
-    }
 
     if (page.docType !== "note" && !templateIds.has(page.docType)) {
       issues.push({
@@ -696,14 +688,14 @@ export function evaluateWorkspaceValidation(
       });
     }
 
-    if (!page.body.trim() && page.status !== "seed") {
+    if (!page.body.trim()) {
       issues.push({
         severity: "warning",
         category: "page",
         code: "page-empty-body",
         artifactId,
         location: `page:${page.slug}`,
-        message: `Page "${page.slug}" (${page.status}) has an empty markdown body.`,
+        message: `Page "${page.slug}" has an empty markdown body.`,
       });
     }
 
@@ -901,7 +893,58 @@ export function evaluateWorkspaceValidation(
     }
   }
 
-  // 6. Real Mermaid parser failures supplied by infrastructure adapter
+  // 6. Post-merge orphan-comment validation (dec-storage-validate-orphans)
+  if (input.comments && input.comments.length > 0) {
+    const questionIds = new Set((input.questions ?? []).map((q) => q.id));
+    for (const cmt of input.comments) {
+      if (cmt.status === "resolved") continue;
+      if (
+        cmt.target.kind === "page" &&
+        !VALID_PHASES.has(cmt.target.id) &&
+        !pageBySlug.has(cmt.target.id)
+      ) {
+        issues.push({
+          severity: "warning",
+          category: "comment",
+          code: "comment-orphaned-target",
+          artifactId: pageArtifactId(cmt.target.id),
+          location: `comment:${cmt.id}`,
+          message: `Comment "${cmt.id}" targets deleted or missing page "${cmt.target.id}".`,
+          suggestion:
+            "Resolve or delete the orphaned comment, or re-anchor it to an existing page.",
+        });
+      } else if (
+        cmt.target.kind === "diagram" &&
+        !diagramById.has(cmt.target.id)
+      ) {
+        issues.push({
+          severity: "warning",
+          category: "comment",
+          code: "comment-orphaned-target",
+          artifactId: diagramArtifactId(cmt.target.id),
+          location: `comment:${cmt.id}`,
+          message: `Comment "${cmt.id}" targets deleted or missing diagram "${cmt.target.id}".`,
+          suggestion: "Resolve or delete the orphaned comment.",
+        });
+      } else if (
+        cmt.target.kind === "question" &&
+        input.questions &&
+        !questionIds.has(cmt.target.id)
+      ) {
+        issues.push({
+          severity: "warning",
+          category: "comment",
+          code: "comment-orphaned-target",
+          artifactId: "sources",
+          location: `comment:${cmt.id}`,
+          message: `Comment "${cmt.id}" targets deleted or missing question "${cmt.target.id}".`,
+          suggestion: "Resolve or delete the orphaned comment.",
+        });
+      }
+    }
+  }
+
+  // 7. Real Mermaid parser failures supplied by infrastructure adapter
   for (const failure of input.mermaidFailures ?? []) {
     issues.push({
       severity: "error",

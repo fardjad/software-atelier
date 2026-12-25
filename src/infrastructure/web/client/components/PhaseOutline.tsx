@@ -1,4 +1,5 @@
 import {
+  Archive,
   BarChart3,
   BookOpen,
   Briefcase,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   ClipboardList,
   FileText,
+  Flame,
   Folder,
   FolderOpen,
   GitBranch,
@@ -16,6 +18,7 @@ import {
   HelpCircle,
   Inbox,
   Plus,
+  RefreshCw,
   Scale,
   Trash2,
   X,
@@ -23,12 +26,14 @@ import {
 import {
   type DragEvent,
   type MouseEvent,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
 } from "react";
 import {
-  type DocumentStatus,
+  type DocsExplorerReport,
+  type DocsTreeNode,
   evaluatePhaseCompletion,
   type PageDocument,
   type PhaseId,
@@ -47,7 +52,14 @@ export type PhaseArtifactSection =
 
 export type PhaseViewTarget =
   | { readonly kind: "initiative-overview" }
+  | { readonly kind: "docs"; readonly docPath?: string; readonly headingId?: string }
   | { readonly kind: "impact-report" }
+  | {
+      readonly kind: "iterations";
+      readonly iterationId?: string;
+      readonly archivePhase?: PhaseId;
+      readonly pageSlug?: string;
+    }
   | { readonly kind: "overview" }
   | { readonly kind: "page"; readonly slug: string; readonly headingId?: string }
   | {
@@ -104,15 +116,16 @@ function buildPhaseChildren(
 
   const buildPageNode = (p: PageDocument): OutlineNode => {
     const subPages = childrenByParent.get(p.slug) ?? [];
+    const state = snapshot.iterationStates?.[p.slug] ?? "open";
     const isDrifted = driftedIds.has(`page:${p.slug}`);
     return {
       id: `page-${p.slug}`,
       phase,
       label: p.title,
       target: { kind: "page", slug: p.slug },
-      badge: isDrifted ? "stale" : p.status,
-      badgePositive: !isDrifted && p.status === "approved",
-      badgeWarning: isDrifted || p.status === "stale",
+      badge: isDrifted ? "open" : state,
+      badgePositive: !isDrifted && state === "settled",
+      badgeWarning: isDrifted || state === "open",
       kind: "page",
       ...(subPages.length > 0 ? { children: subPages.map(buildPageNode) } : {}),
     };
@@ -297,8 +310,10 @@ function OutlineRow({
   collapsedNodes,
   onToggle,
   onSelect,
+  onNewPage,
   onRemovePhase,
   onDeletePage,
+  onContextMenuNode,
   draggingSlug,
   dropHint,
   canDropOnNode,
@@ -321,8 +336,10 @@ function OutlineRow({
   readonly collapsedNodes: ReadonlySet<string>;
   readonly onToggle: (id: string) => void;
   readonly onSelect: (phase: PhaseId, target: PhaseViewTarget) => void;
+  readonly onNewPage?: (phase: PhaseId) => void;
   readonly onRemovePhase: (phase: PhaseId) => void;
   readonly onDeletePage: (slug: string) => void;
+  readonly onContextMenuNode: (e: React.MouseEvent, node: OutlineNode) => void;
   readonly draggingSlug: string | null;
   readonly dropHint: DropHint | null;
   readonly canDropOnNode: (node: OutlineNode) => boolean;
@@ -383,6 +400,12 @@ function OutlineRow({
           onDropOnNode(node, computeDropPosition(e));
         }}
         onDragEnd={onDragEndPage}
+        onContextMenu={(e) => {
+          if (node.kind !== "phase" && node.kind !== "page") return;
+          e.preventDefault();
+          e.stopPropagation();
+          onContextMenuNode(e, node);
+        }}
         style={{
           paddingLeft: `${depth * 12 + 6}px`,
           ...(isBeingDragged ? { opacity: 0.45 } : {}),
@@ -462,6 +485,20 @@ function OutlineRow({
           <span className="truncate">{node.label}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {!selectionMode && node.kind === "phase" && onNewPage && (
+            <button
+              type="button"
+              title={`New page in ${node.label}`}
+              aria-label={`New page in ${node.label}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onNewPage(node.phase);
+              }}
+              className="at-text-muted hidden p-0.5 hover:opacity-100 group-hover:inline-flex"
+            >
+              <Plus className="h-3 w-3" />
+            </button>
+          )}
           {!selectionMode && canRemovePhase && (
             <button
               type="button"
@@ -530,8 +567,10 @@ function OutlineRow({
               collapsedNodes={collapsedNodes}
               onToggle={onToggle}
               onSelect={onSelect}
+              {...(onNewPage ? { onNewPage } : {})}
               onRemovePhase={onRemovePhase}
               onDeletePage={onDeletePage}
+              onContextMenuNode={onContextMenuNode}
               draggingSlug={draggingSlug}
               dropHint={dropHint}
               canDropOnNode={canDropOnNode}
@@ -560,10 +599,6 @@ interface PhaseOutlineProps {
     readonly pages: readonly string[];
     readonly phases: readonly PhaseId[];
   }) => void;
-  readonly onBatchSetStatus?: (
-    pages: readonly string[],
-    status: DocumentStatus,
-  ) => void;
   readonly onBatchMerge?: (pages: readonly string[]) => void;
   readonly onMovePage?: (input: {
     readonly slug: string;
@@ -573,8 +608,21 @@ interface PhaseOutlineProps {
   }) => void;
   readonly onSelectInitiative: (id: string) => void;
   readonly onNewInitiative: () => void;
+  readonly onNewPage?: (phase: PhaseId) => void;
+  readonly onGrillPage?: (slug: string) => void;
+  readonly onGrillPhase?: (phase: PhaseId) => void;
+  readonly onAlignPhase?: (phase: PhaseId) => void;
+  readonly onAlignPage?: (slug: string) => void;
   readonly onDeleteInitiative: (id: string) => void;
+  readonly docsReport?: DocsExplorerReport | null;
   readonly collapsed: boolean;
+}
+
+interface SidebarContextMenuItem {
+  readonly label: string;
+  readonly icon?: ReactNode;
+  readonly danger?: boolean;
+  readonly onSelect: () => void;
 }
 
 export function PhaseOutline({
@@ -587,12 +635,17 @@ export function PhaseOutline({
   onRemovePhase,
   onDeletePage,
   onBatchDelete,
-  onBatchSetStatus,
   onBatchMerge,
   onMovePage,
   onSelectInitiative,
   onNewInitiative,
+  onNewPage,
+  onGrillPage,
+  onGrillPhase,
+  onAlignPhase,
+  onAlignPage,
   onDeleteInitiative,
+  docsReport,
   collapsed,
 }: PhaseOutlineProps) {
   const requiredPhases = new Set<PhaseId>(
@@ -662,10 +715,158 @@ export function PhaseOutline({
       true,
       (v): v is boolean => typeof v === "boolean",
     );
-  const [query, setQuery] = useState("");
+  const [docsExpanded, setDocsExpanded] = usePersistedState<boolean>(
+    "outline-docs-expanded",
+    true,
+  );
+  const [collapsedDocDirs, setCollapsedDocDirs] = useState<
+    Record<string, boolean>
+  >({});
+  const [contextMenu, setContextMenu] = useState<{
+    readonly x: number;
+    readonly y: number;
+    readonly items: readonly SidebarContextMenuItem[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setContextMenu(null);
+    };
+    window.addEventListener("click", close);
+    window.addEventListener("contextmenu", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("contextmenu", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [contextMenu]);
+
+  const openContextMenu = (
+    e: React.MouseEvent,
+    items: readonly SidebarContextMenuItem[],
+  ) => {
+    if (items.length === 0) return;
+    const menuWidth = 200;
+    const menuHeight = items.length * 32 + 12;
+    const x = Math.min(e.clientX, window.innerWidth - menuWidth - 8);
+    const y = Math.min(e.clientY, window.innerHeight - menuHeight - 8);
+    setContextMenu({ x: Math.max(8, x), y: Math.max(8, y), items });
+  };
+
+  const handleNodeContextMenu = (e: React.MouseEvent, node: OutlineNode) => {
+    const items: SidebarContextMenuItem[] = [];
+    if (node.kind === "phase") {
+      if (onGrillPhase) {
+        items.push({
+          label: `Grill "${node.label}"`,
+          icon: <Flame className="h-3.5 w-3.5 shrink-0 text-orange-500" />,
+          onSelect: () => onGrillPhase(node.phase),
+        });
+      }
+      if (onAlignPhase && node.phase !== "discover") {
+        items.push({
+          label: `Align "${node.label}"`,
+          icon: <RefreshCw className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: () => onAlignPhase(node.phase),
+        });
+      }
+      if (onNewPage) {
+        items.push({
+          label: `New page in "${node.label}"`,
+          icon: <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: () => onNewPage(node.phase),
+        });
+      }
+      if (!requiredPhases.has(node.phase)) {
+        const key = `phase:${node.phase}`;
+        items.push({
+          label: selectedKeys.has(key) ? "Deselect phase" : "Select phase",
+          icon: <CheckSquare className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: () => toggleSelection(key),
+        });
+        items.push({
+          label: `Remove "${node.label}"`,
+          icon: <Trash2 className="h-3.5 w-3.5 shrink-0" />,
+          danger: true,
+          onSelect: () => onRemovePhase(node.phase),
+        });
+      }
+    } else if (node.kind === "page" && node.target?.kind === "page") {
+      const slug = node.target.slug;
+      const key = `page:${slug}`;
+      items.push({
+        label: "Open page",
+        icon: <FileText className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+        onSelect: () => onSelect(node.phase, { kind: "page", slug }),
+      });
+      if (onGrillPage) {
+        items.push({
+          label: `Grill "${node.label}"`,
+          icon: <Flame className="h-3.5 w-3.5 shrink-0 text-orange-500" />,
+          onSelect: () => onGrillPage(slug),
+        });
+      }
+      if (onAlignPage) {
+        items.push({
+          label: `Align "${node.label}"`,
+          icon: <RefreshCw className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: () => onAlignPage(slug),
+        });
+      }
+      if (onNewPage) {
+        items.push({
+          label: `New page in "${node.phase}"`,
+          icon: <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: () => onNewPage(node.phase),
+        });
+      }
+      items.push({
+        label: selectedKeys.has(key) ? "Deselect" : "Select",
+        icon: <CheckSquare className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+        onSelect: () => toggleSelection(key),
+      });
+      if (selectionMode || selectedKeys.size > 0) {
+        items.push({
+          label: "Exit selection (Esc)",
+          icon: <X className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: exitSelectionMode,
+        });
+      }
+      if (onBatchMerge && selectedPageSlugs.length >= 2) {
+        items.push({
+          label: `Merge ${selectedPageSlugs.length} selected pages`,
+          icon: <GitMerge className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+          onSelect: triggerBatchMerge,
+        });
+      }
+      items.push({
+        label: "Delete page",
+        icon: <Trash2 className="h-3.5 w-3.5 shrink-0" />,
+        danger: true,
+        onSelect: () => onDeletePage(slug),
+      });
+    }
+    openContextMenu(e, items);
+  };
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
   const lastAnchorKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!selectionMode && selectedKeys.size === 0) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        setSelectionMode(false);
+        setSelectedKeys(new Set());
+        lastAnchorKeyRef.current = null;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectionMode, selectedKeys.size]);
   const [draggingSlug, setDraggingSlug] = useState<string | null>(null);
   const [dropHint, setDropHint] = useState<DropHint | null>(null);
 
@@ -773,20 +974,114 @@ export function PhaseOutline({
   };
 
   const { enabled, disabled } = buildInitiativeTree(snapshot, enabledPhases);
-  const needle = query.trim().toLowerCase();
-  const filterNode = (node: OutlineNode): OutlineNode | null => {
-    if (node.label.toLowerCase().includes(needle)) return node;
-    const matchedChildren = (node.children ?? [])
-      .map(filterNode)
-      .filter((x): x is OutlineNode => x !== null);
-    if (matchedChildren.length > 0) {
-      return { ...node, children: matchedChildren };
-    }
-    return null;
-  };
-  const filteredEnabled = needle
-    ? enabled.map(filterNode).filter((x): x is OutlineNode => x !== null)
-    : enabled;
+  const filteredEnabled = enabled;
+
+  const renderDocsTreeNodes = (
+    nodes: readonly DocsTreeNode[],
+    depth = 0,
+  ): React.ReactNode =>
+    nodes.map((node) => {
+      if (node.kind === "dir") {
+        const isOpen = !(collapsedDocDirs[node.path] ?? false);
+        const isIndexActive =
+          Boolean(node.indexDocPath) &&
+          selectedView.kind === "docs" &&
+          selectedView.docPath === node.indexDocPath;
+        return (
+          <div key={`doc-dir:${node.path}`}>
+            <div
+              onClick={() => {
+                if (node.indexDocPath) {
+                  onSelect(activePhase, {
+                    kind: "docs",
+                    docPath: node.indexDocPath,
+                  });
+                } else {
+                  setCollapsedDocDirs((prev) => ({
+                    ...prev,
+                    [node.path]: !(prev[node.path] ?? false),
+                  }));
+                }
+              }}
+              className={`flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-left text-xs transition ${
+                isIndexActive
+                  ? "font-semibold"
+                  : "at-text-support font-medium hover:opacity-80"
+              }`}
+              style={
+                isIndexActive
+                  ? {
+                      paddingLeft: `${8 + depth * 12}px`,
+                      backgroundColor: "var(--accent-subtle)",
+                      color: "var(--text-default)",
+                      borderLeft: "2px solid var(--accent-bg)",
+                    }
+                  : { paddingLeft: `${8 + depth * 12}px` }
+              }
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCollapsedDocDirs((prev) => ({
+                    ...prev,
+                    [node.path]: !(prev[node.path] ?? false),
+                  }));
+                }}
+                className="p-0.5 opacity-70 hover:opacity-100"
+                aria-label={isOpen ? `Collapse ${node.label}` : `Expand ${node.label}`}
+              >
+                {isOpen ? (
+                  <ChevronDown className="h-3 w-3 shrink-0" />
+                ) : (
+                  <ChevronRight className="h-3 w-3 shrink-0" />
+                )}
+              </button>
+              {isOpen ? (
+                <FolderOpen className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              ) : (
+                <Folder className="h-3.5 w-3.5 shrink-0 opacity-75" />
+              )}
+              <span className="truncate">{node.label}</span>
+            </div>
+            {isOpen && renderDocsTreeNodes(node.children, depth + 1)}
+          </div>
+        );
+      }
+
+      const isActive =
+        selectedView.kind === "docs" &&
+        (selectedView.docPath === node.path ||
+          (!selectedView.docPath &&
+            node.path.toLowerCase() === "readme.md"));
+      return (
+        <button
+          key={`doc-file:${node.path}`}
+          type="button"
+          onClick={() =>
+            onSelect(activePhase, { kind: "docs", docPath: node.path })
+          }
+          style={
+            isActive
+              ? {
+                  paddingLeft: `${14 + depth * 12}px`,
+                  backgroundColor: "var(--accent-subtle)",
+                  color: "var(--text-default)",
+                  borderLeft: "2px solid var(--accent-bg)",
+                }
+              : { paddingLeft: `${14 + depth * 12}px` }
+          }
+          className={`flex w-full items-center gap-1.5 py-1 pr-2 text-left text-xs transition ${
+            isActive
+              ? "font-semibold"
+              : "at-text-support font-normal hover:opacity-80"
+          }`}
+        >
+          <FileText className="h-3.5 w-3.5 shrink-0 opacity-70" />
+          <span className="truncate">{node.title}</span>
+        </button>
+      );
+    });
 
   // Ordered list of currently visible selectable keys for Shift+Click range selection
   const visibleSelectableKeys: string[] = [];
@@ -849,6 +1144,10 @@ export function PhaseOutline({
       }
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      if (next.size === 0) {
+        setSelectionMode(false);
+        lastAnchorKeyRef.current = null;
+      }
       return next;
     });
     lastAnchorKeyRef.current = key;
@@ -876,11 +1175,6 @@ export function PhaseOutline({
     exitSelectionMode();
   };
 
-  const triggerBatchStatus = (status: DocumentStatus) => {
-    if (!onBatchSetStatus || selectedPageSlugs.length === 0) return;
-    onBatchSetStatus(selectedPageSlugs, status);
-    exitSelectionMode();
-  };
 
   const triggerBatchMerge = () => {
     if (!onBatchMerge || selectedPageSlugs.length < 2) return;
@@ -933,144 +1227,23 @@ export function PhaseOutline({
       className="flex min-h-0 flex-1 flex-col overflow-hidden"
       data-atelier-component="phase-outline"
     >
-      <div className="at-border-subtle shrink-0 space-y-2 border-b px-3 py-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="at-text-muted text-[10px] font-semibold tracking-wider uppercase">
-            Initiatives
-          </span>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                if (selectionMode) exitSelectionMode();
-                else setSelectionMode(true);
-              }}
-              title={selectionMode ? "Exit multi-select" : "Select multiple items to delete"}
-              className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[11px] font-semibold ${
-                selectionMode ? "at-btn-primary" : "at-btn-secondary"
-              }`}
-              data-atelier-component="sidebar-select-toggle"
-            >
-              {selectionMode ? (
-                <>
-                  <X className="h-3 w-3" />
-                  Done
-                </>
-              ) : (
-                <>
-                  <CheckSquare className="h-3 w-3" />
-                  Select
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onNewInitiative}
-              title="Start a new initiative from a Playbook"
-              className="at-btn-secondary inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[11px] font-semibold"
-            >
-              <Plus className="h-3 w-3" />
-              New
-            </button>
-          </div>
-        </div>
-        {selectionMode && (
-          <div
-            data-atelier-component="sidebar-batch-bar"
-            className="at-subtle space-y-1.5 border px-2 py-1.5 text-[11px]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="at-text-support font-medium">
-                {selectedKeys.size} selected
-              </span>
-              <div className="flex flex-wrap items-center gap-1">
-                {selectedKeys.size > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedKeys(new Set())}
-                    className="at-text-muted px-1 hover:underline"
-                  >
-                    Clear
-                  </button>
-                )}
-                {onBatchMerge && selectedPageSlugs.length >= 2 && (
-                  <button
-                    type="button"
-                    onClick={triggerBatchMerge}
-                    data-atelier-component="sidebar-batch-merge"
-                    title="Merge selected pages into one cohesive document with the agent"
-                    className="at-btn-primary inline-flex items-center gap-1 px-2 py-0.5 font-semibold"
-                  >
-                    <GitMerge className="h-3 w-3" />
-                    Merge ({selectedPageSlugs.length})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={selectedKeys.size === 0}
-                  onClick={triggerBatchDelete}
-                  className="inline-flex items-center gap-1 border px-2 py-0.5 font-semibold disabled:opacity-40"
-                  style={{
-                    backgroundColor: "var(--danger-subtle)",
-                    borderColor: "var(--danger-text)",
-                    color: "var(--danger-text)",
-                  }}
-                >
-                  <Trash2 className="h-3 w-3" />
-                  Delete ({selectedKeys.size})
-                </button>
-              </div>
-            </div>
-            {onBatchSetStatus && selectedPageSlugs.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <label
-                  htmlFor="sidebar-batch-status"
-                  className="at-text-muted shrink-0 text-[10px] font-semibold uppercase"
-                >
-                  Status
-                </label>
-                <select
-                  id="sidebar-batch-status"
-                  data-atelier-component="sidebar-batch-status"
-                  value=""
-                  onChange={(e) => {
-                    const next = e.target.value as DocumentStatus | "";
-                    if (next) triggerBatchStatus(next);
-                  }}
-                  className="at-input min-w-0 flex-1 px-1.5 py-0.5 font-mono text-[11px]"
-                >
-                  <option value="" disabled>
-                    Set status for {selectedPageSlugs.length} page
-                    {selectedPageSlugs.length === 1 ? "" : "s"}…
-                  </option>
-                  <option value="seed">seed</option>
-                  <option value="draft">draft</option>
-                  <option value="review">review</option>
-                  <option value="approved">approved</option>
-                  <option value="stale">stale</option>
-                </select>
-              </div>
-            )}
-          </div>
-        )}
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter navigation…"
-          className="at-input w-full px-2 py-1 text-xs"
-        />
+      <div className="at-border-subtle flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2">
+        <span className="at-text-muted text-[10px] font-semibold tracking-wider uppercase">
+          Initiatives
+        </span>
+        <button
+          type="button"
+          onClick={onNewInitiative}
+          title="New initiative"
+          aria-label="New initiative"
+          className="at-btn-secondary inline-flex h-6 w-6 shrink-0 items-center justify-center"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
-        {snapshot.initiatives
-          .filter(
-            (init) =>
-              !needle ||
-              init.id === snapshot.activeInitiativeId ||
-              init.title.toLowerCase().includes(needle),
-          )
-          .map((init) => {
+        {snapshot.initiatives.map((init) => {
           const isActiveInit = init.id === snapshot.activeInitiativeId;
           const isOverviewSelected =
             isActiveInit && selectedView.kind === "initiative-overview";
@@ -1079,6 +1252,38 @@ export function PhaseOutline({
             <div key={init.id} className="mb-1">
               {/* Initiative root node (depth 0) */}
               <div
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const items: SidebarContextMenuItem[] = [
+                    {
+                      label: "Open overview",
+                      icon: <Briefcase className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+                      onSelect: () => {
+                        if (isActiveInit) {
+                          onSelect(activePhase, { kind: "initiative-overview" });
+                        } else {
+                          onSelectInitiative(init.id);
+                        }
+                        setActiveInitiativeExpanded(true);
+                      },
+                    },
+                    {
+                      label: "New initiative",
+                      icon: <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" />,
+                      onSelect: onNewInitiative,
+                    },
+                  ];
+                  if (snapshot.initiatives.length > 1) {
+                    items.push({
+                      label: "Delete initiative",
+                      icon: <Trash2 className="h-3.5 w-3.5 shrink-0" />,
+                      danger: true,
+                      onSelect: () => onDeleteInitiative(init.id),
+                    });
+                  }
+                  openContextMenu(e, items);
+                }}
                 onClick={() => {
                   if (isActiveInit) {
                     onSelect(activePhase, { kind: "initiative-overview" });
@@ -1146,8 +1351,7 @@ export function PhaseOutline({
               {isActiveInit && activeInitiativeExpanded && (
                 <div className="at-border-subtle ml-3 border-l pl-0.5">
                   {/* Dedicated initiative-level Atelier Impact report (separate from templates/phases) */}
-                  {(!needle ||
-                    "atelier impact report measures effectiveness value".includes(needle)) && (
+                  {true && (
                     <div
                       onClick={() => onSelect(activePhase, { kind: "impact-report" })}
                       style={
@@ -1195,6 +1399,236 @@ export function PhaseOutline({
                       )}
                     </div>
                   )}
+                  <div>
+                    <div
+                      onClick={() => onSelect(activePhase, { kind: "iterations" })}
+                      style={
+                        selectedView.kind === "iterations" && !selectedView.iterationId
+                          ? {
+                              backgroundColor: "var(--accent-subtle)",
+                              color: "var(--text-default)",
+                              boxShadow: "inset 2px 0 0 var(--accent-bg)",
+                              borderLeft: "2px solid var(--accent-bg)",
+                            }
+                          : undefined
+                      }
+                      className={`flex cursor-pointer items-center justify-between gap-1.5 py-1.5 pl-2 pr-2 text-xs transition ${
+                        selectedView.kind === "iterations" && !selectedView.iterationId
+                          ? "font-semibold"
+                          : "at-text-support font-medium hover:opacity-80"
+                      }`}
+                      data-atelier-component="iterations-history-nav"
+                    >
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleNode("grp-iterations-history");
+                          }}
+                          className="at-text-muted flex h-4 w-4 shrink-0 items-center justify-center hover:opacity-80"
+                          aria-label="Toggle iterations"
+                        >
+                          {(snapshot.iterations?.length ?? 0) > 0 ? (
+                            collapsedNodes.has("grp-iterations-history") ? (
+                              <ChevronRight className="h-3 w-3" />
+                            ) : (
+                              <ChevronDown className="h-3 w-3" />
+                            )
+                          ) : null}
+                        </button>
+                        <Archive className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--accent-text)" }} />
+                        <span className="truncate">Iterations / History</span>
+                      </div>
+                      {(snapshot.iterations?.length ?? 0) > 0 && (
+                        <span className="at-subtle shrink-0 border px-1 py-0.2 font-mono text-[10px]">
+                          {snapshot.iterations.length}
+                        </span>
+                      )}
+                    </div>
+                    {!collapsedNodes.has("grp-iterations-history") &&
+                      (snapshot.iterations?.length ?? 0) > 0 && (
+                        <div className="at-border-subtle ml-4 border-l pl-1">
+                          {[...snapshot.iterations]
+                            .sort((a, b) => b.number - a.number)
+                            .map((iter) => {
+                              const iterKey = `iter-${iter.id}`;
+                              const iterCollapsed = collapsedNodes.has(iterKey);
+                              const iterPages = [
+                                ...iter.problems,
+                                ...iter.decisionsAndBets,
+                                ...iter.modelAndDesign,
+                                ...iter.executedPlan,
+                              ];
+                              const isIterActive =
+                                selectedView.kind === "iterations" &&
+                                selectedView.iterationId === iter.id &&
+                                !selectedView.archivePhase &&
+                                !selectedView.pageSlug;
+                              return (
+                                <div key={iter.id}>
+                                  <div
+                                    onClick={() =>
+                                      onSelect(activePhase, {
+                                        kind: "iterations",
+                                        iterationId: iter.id,
+                                      })
+                                    }
+                                    style={
+                                      isIterActive
+                                        ? {
+                                            backgroundColor: "var(--accent-subtle)",
+                                            color: "var(--text-default)",
+                                            boxShadow: "inset 2px 0 0 var(--accent-bg)",
+                                          }
+                                        : undefined
+                                    }
+                                    className={`flex cursor-pointer items-center justify-between gap-1 py-1 pl-1 pr-2 text-xs transition ${
+                                      isIterActive
+                                        ? "font-semibold"
+                                        : "at-text-support hover:opacity-80"
+                                    }`}
+                                  >
+                                    <div className="flex min-w-0 items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          toggleNode(iterKey);
+                                        }}
+                                        className="at-text-muted flex h-3.5 w-3.5 shrink-0 items-center justify-center"
+                                        aria-label={`Toggle Iteration #${iter.number}`}
+                                      >
+                                        {iterCollapsed ? (
+                                          <ChevronRight className="h-3 w-3" />
+                                        ) : (
+                                          <ChevronDown className="h-3 w-3" />
+                                        )}
+                                      </button>
+                                      <span className="truncate font-mono text-[11px]">
+                                        Iteration #{iter.number}
+                                      </span>
+                                    </div>
+                                    <span className="at-text-muted shrink-0 font-mono text-[10px]">
+                                      {iterPages.length}
+                                    </span>
+                                  </div>
+                                  {!iterCollapsed && (
+                                    <div className="at-border-subtle ml-3.5 border-l pl-1">
+                                      {(
+                                        [
+                                          { id: "discover", label: "1. Discover", pages: iter.problems },
+                                          { id: "discuss", label: "2. Discuss & Decide", pages: iter.decisionsAndBets },
+                                          { id: "model", label: "3. Model & Design", pages: iter.modelAndDesign },
+                                          { id: "plan", label: "4. Plan", pages: iter.executedPlan },
+                                        ] as const
+                                      )
+                                        .filter((g) => g.pages.length > 0)
+                                        .map((group) => {
+                                          const groupKey = `${iterKey}-${group.id}`;
+                                          const groupCollapsed = collapsedNodes.has(groupKey);
+                                          const isGroupActive =
+                                            selectedView.kind === "iterations" &&
+                                            selectedView.iterationId === iter.id &&
+                                            selectedView.archivePhase === group.id &&
+                                            !selectedView.pageSlug;
+                                          return (
+                                            <div key={group.id}>
+                                              <div
+                                                onClick={() =>
+                                                  onSelect(activePhase, {
+                                                    kind: "iterations",
+                                                    iterationId: iter.id,
+                                                    archivePhase: group.id,
+                                                  })
+                                                }
+                                                style={
+                                                  isGroupActive
+                                                    ? {
+                                                        backgroundColor: "var(--accent-subtle)",
+                                                        color: "var(--text-default)",
+                                                        boxShadow: "inset 2px 0 0 var(--accent-bg)",
+                                                      }
+                                                    : undefined
+                                                }
+                                                className={`flex cursor-pointer items-center justify-between gap-1 py-1 pl-1 pr-2 text-[11px] transition ${
+                                                  isGroupActive
+                                                    ? "font-semibold"
+                                                    : "at-text-muted font-medium hover:opacity-80"
+                                                }`}
+                                              >
+                                                <div className="flex min-w-0 items-center gap-1">
+                                                  <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      toggleNode(groupKey);
+                                                    }}
+                                                    className="flex h-3.5 w-3.5 shrink-0 items-center justify-center"
+                                                    aria-label={`Toggle ${group.label}`}
+                                                  >
+                                                    {groupCollapsed ? (
+                                                      <ChevronRight className="h-3 w-3 shrink-0" />
+                                                    ) : (
+                                                      <ChevronDown className="h-3 w-3 shrink-0" />
+                                                    )}
+                                                  </button>
+                                                  <span className="truncate">{group.label}</span>
+                                                </div>
+                                                <span className="shrink-0 font-mono text-[10px]">
+                                                  {group.pages.length}
+                                                </span>
+                                              </div>
+                                              {!groupCollapsed && (
+                                                <div className="at-border-subtle ml-3 border-l pl-1">
+                                                  {group.pages.map((p) => {
+                                                    const isPageActive =
+                                                      selectedView.kind === "iterations" &&
+                                                      selectedView.iterationId === iter.id &&
+                                                      selectedView.pageSlug === p.slug;
+                                                    return (
+                                                      <div
+                                                        key={p.slug}
+                                                        onClick={() =>
+                                                          onSelect(activePhase, {
+                                                            kind: "iterations",
+                                                            iterationId: iter.id,
+                                                            pageSlug: p.slug,
+                                                          })
+                                                        }
+                                                        style={
+                                                          isPageActive
+                                                            ? {
+                                                                backgroundColor: "var(--accent-subtle)",
+                                                                color: "var(--text-default)",
+                                                                boxShadow: "inset 2px 0 0 var(--accent-bg)",
+                                                              }
+                                                            : undefined
+                                                        }
+                                                        className={`flex cursor-pointer items-center gap-1.5 py-1 pl-2 pr-2 text-[11px] transition ${
+                                                          isPageActive
+                                                            ? "font-semibold"
+                                                            : "at-text-support hover:opacity-80"
+                                                        }`}
+                                                      >
+                                                        <FileText className="at-text-muted h-3 w-3 shrink-0" />
+                                                        <span className="truncate">{p.title}</span>
+                                                      </div>
+                                                    );
+                                                  })}
+                                                </div>
+                                              )}
+                                            </div>
+                                          );
+                                        })}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                        </div>
+                      )}
+                  </div>
 
                   {filteredEnabled.length === 0 ? (
                     <div className="at-text-muted px-3 py-2 text-xs">
@@ -1212,11 +1646,13 @@ export function PhaseOutline({
                         selectionMode={selectionMode}
                         selectedKeys={selectedKeys}
                         onToggleSelection={toggleSelection}
-                        collapsedNodes={needle ? new Set() : collapsedNodes}
+                        collapsedNodes={collapsedNodes}
                         onToggle={toggleNode}
                         onSelect={onSelect}
+                        {...(onNewPage ? { onNewPage } : {})}
                         onRemovePhase={onRemovePhase}
                         onDeletePage={onDeletePage}
+                        onContextMenuNode={handleNodeContextMenu}
                         draggingSlug={draggingSlug}
                         dropHint={dropHint}
                         canDropOnNode={canDropOnNode}
@@ -1257,7 +1693,146 @@ export function PhaseOutline({
             </div>
           );
         })}
+
+        {docsReport?.configured && docsReport.tree.length > 0 && (
+          <div className="at-border-subtle mt-2 border-t pt-2">
+            <div
+              onClick={() => {
+                onSelect(activePhase, { kind: "docs" });
+                setDocsExpanded(true);
+              }}
+              className={`flex cursor-pointer items-center justify-between gap-1.5 px-2 py-1.5 text-xs transition ${
+                selectedView.kind === "docs" &&
+                (!selectedView.docPath ||
+                  selectedView.docPath.toLowerCase() === "readme.md")
+                  ? "at-btn-primary font-bold"
+                  : selectedView.kind === "docs"
+                    ? "at-subtle font-bold"
+                    : "at-text-support font-semibold hover:opacity-80"
+              }`}
+              data-atelier-component="docs-tree-node"
+            >
+              <div className="flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDocsExpanded((v) => !v);
+                  }}
+                  className="p-0.5 opacity-70 hover:opacity-100"
+                  aria-label={
+                    docsExpanded ? "Collapse documentation" : "Expand documentation"
+                  }
+                >
+                  {docsExpanded ? (
+                    <ChevronDown className="h-3 w-3" />
+                  ) : (
+                    <ChevronRight className="h-3 w-3" />
+                  )}
+                </button>
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Documentation</span>
+              </div>
+              <span className="at-subtle shrink-0 border px-1 font-mono text-[10px]">
+                {docsReport.documents.length}
+              </span>
+            </div>
+            {docsExpanded && (
+              <div className="at-border-subtle ml-3 border-l pl-0.5">
+                {renderDocsTreeNodes(
+                  docsReport.tree.filter(
+                    (n) =>
+                      !(
+                        n.kind === "file" &&
+                        (n.path.toLowerCase() === "readme.md" ||
+                          n.path.toLowerCase() === "index.md")
+                      ),
+                  ),
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
+      {(selectionMode || selectedKeys.size > 0) && (
+        <div
+          data-atelier-component="sidebar-batch-bar"
+          className="at-border-subtle at-subtle shrink-0 space-y-1.5 border-t px-2.5 py-2 text-[11px]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="at-text-support font-semibold">
+              {selectedKeys.size} selected
+            </span>
+            <button
+              type="button"
+              onClick={exitSelectionMode}
+              className="at-text-muted inline-flex items-center gap-0.5 text-[11px] hover:underline"
+            >
+              <X className="h-3 w-3" />
+              Done
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {onBatchMerge && selectedPageSlugs.length >= 2 && (
+              <button
+                type="button"
+                onClick={triggerBatchMerge}
+                data-atelier-component="sidebar-batch-merge"
+                title="Merge selected pages into one cohesive document with the agent"
+                className="at-btn-primary inline-flex items-center gap-1 px-2 py-0.5 font-semibold"
+              >
+                <GitMerge className="h-3 w-3" />
+                Merge ({selectedPageSlugs.length})
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={selectedKeys.size === 0}
+              onClick={triggerBatchDelete}
+              className="inline-flex items-center gap-1 border px-2 py-0.5 font-semibold disabled:opacity-40"
+              style={{
+                backgroundColor: "var(--danger-subtle)",
+                borderColor: "var(--danger-text)",
+                color: "var(--danger-text)",
+              }}
+            >
+              <Trash2 className="h-3 w-3" />
+              Delete ({selectedKeys.size})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {contextMenu && (
+        <div
+          role="menu"
+          className="at-surface at-border fixed z-50 min-w-44 border py-1 text-xs shadow-lg"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {contextMenu.items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setContextMenu(null);
+                item.onSelect();
+              }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:opacity-80"
+              style={
+                item.danger
+                  ? { color: "var(--danger-text)" }
+                  : { color: "var(--text-default)" }
+              }
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

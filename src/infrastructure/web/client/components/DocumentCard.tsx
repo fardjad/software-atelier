@@ -16,7 +16,7 @@ import type {
   Comment,
   CommentTarget,
   Diagram,
-  DocumentStatus,
+  IterationState,
   DocumentTemplate,
   PageDocument,
   Signal,
@@ -32,10 +32,12 @@ import {
   savePage,
 } from "../api.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { HoverTip, ITERATION_STATE_HELP } from "./HoverTip.tsx";
 import { MarkdownViewer } from "./MarkdownViewer.tsx";
 
 interface DocumentCardProps {
   readonly page: PageDocument;
+  readonly iterationState?: IterationState;
   readonly template: DocumentTemplate;
   readonly comments: readonly Comment[];
   readonly diagrams?: readonly Diagram[];
@@ -280,6 +282,7 @@ function renderMarkdownSections(
 
 export function DocumentCard({
   page,
+  iterationState = "open",
   template,
   comments,
   diagrams = [],
@@ -309,7 +312,6 @@ export function DocumentCard({
   );
   const openCommentCount = pageOpenComments.length;
 
-  const statusOptions = template.capabilities.statusTransitions;
   const effectiveGuidance = page.guidance ?? template.guidance;
 
   const handleSave = async () => {
@@ -320,7 +322,6 @@ export function DocumentCard({
         slug: page.slug,
         phase: page.phase,
         docType: page.docType,
-        status: page.status === "seed" ? "draft" : page.status,
         order: page.order,
         title: title.trim(),
         summary: summary.trim(),
@@ -333,24 +334,6 @@ export function DocumentCard({
     }
   };
 
-  const handleStatusChange = async (nextStatus: DocumentStatus) => {
-    setSaving(true);
-    try {
-      await savePage({
-        slug: page.slug,
-        phase: page.phase,
-        docType: page.docType,
-        status: nextStatus,
-        order: page.order,
-        title: page.title,
-        summary: page.summary,
-        ...(effectiveGuidance ? { guidance: effectiveGuidance } : {}),
-        body: page.body,
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const runTemplateAction = async (
     action: DocumentTemplate["actions"][number],
@@ -388,21 +371,36 @@ export function DocumentCard({
               <span className="at-text-muted font-mono text-[10px] uppercase">
                 {template.label}
               </span>
-              <select
-                aria-label={`Status for ${page.title}`}
-                disabled={saving}
-                value={page.status}
-                onChange={(e) =>
-                  void handleStatusChange(e.target.value as DocumentStatus)
-                }
-                className="at-input px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+              <HoverTip
+                heading={ITERATION_STATE_HELP[iterationState].heading}
+                body={ITERATION_STATE_HELP[iterationState].body}
+                position="bottom"
               >
-                {statusOptions.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
+                <span
+                  className="cursor-help border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                  style={
+                    iterationState === "settled"
+                      ? {
+                          backgroundColor: "var(--positive-subtle)",
+                          borderColor: "var(--positive-border)",
+                          color: "var(--positive-text)",
+                        }
+                      : iterationState === "aligned"
+                        ? {
+                            backgroundColor: "var(--accent-subtle)",
+                            borderColor: "var(--accent-bg)",
+                            color: "var(--accent-text)",
+                          }
+                        : {
+                            backgroundColor: "var(--warn-subtle)",
+                            borderColor: "var(--warn-border)",
+                            color: "var(--warn-text)",
+                          }
+                  }
+                >
+                  {iterationState}
+                </span>
+              </HoverTip>
               {openCommentCount > 0 && (
                 <button
                   type="button"

@@ -1,4 +1,5 @@
 import type {
+  ArchivedIteration,
   BuildReport,
   Comment,
   Decision,
@@ -13,6 +14,7 @@ import type {
   InboxEntry,
   InitiativeDriftReport,
   InitiativeSummary,
+  IterationState,
   PageDocument,
   Playbook,
   Question,
@@ -40,6 +42,8 @@ export interface WorkspaceSnapshot {
   readonly plan: ExecutablePlan | null;
   readonly report: BuildReport | null;
   readonly drift: InitiativeDriftReport;
+  readonly iterationStates: Readonly<Record<string, IterationState>>;
+  readonly iterations: readonly ArchivedIteration[];
   readonly impactReport: EvaluatedImpactReport;
   readonly validation: WorkspaceValidationReport;
 }
@@ -112,4 +116,7 @@ export interface WorkspaceRepository {
 
   getImpactReport(): Promise<ImpactReportDocument | null>;
   saveImpactReport(doc: ImpactReportDocument): Promise<void>;
+
+  listIterations(): Promise<readonly ArchivedIteration[]>;
+  saveIteration(iteration: ArchivedIteration): Promise<void>;
 }

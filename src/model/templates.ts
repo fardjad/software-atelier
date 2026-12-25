@@ -1,10 +1,11 @@
 import type { SignalAction } from "./signals.ts";
-import type { DocumentStatus, PhaseId } from "./workspace.ts";
+import type { PhaseId } from "./workspace.ts";
 
 export type BuiltinDocumentType =
   | "problem-brief"
   | "hypotheses-measures"
   | "decision-log"
+  | "tree-grilling"
   | "c4-architecture"
   | "c4-view"
   | "domain-model"
@@ -31,6 +32,7 @@ export type BuiltinTemplateBlockKind =
   | "glossary-table"
   | "executable-plan-spec"
   | "codebase-explorer"
+  | "grilling-tree"
   | "phase-questions";
 
 /**
@@ -58,7 +60,6 @@ export interface TemplateActionSpec {
 export interface TemplateCapabilities {
   readonly editableMarkdown: boolean;
   readonly sectionComments: boolean;
-  readonly statusTransitions: readonly DocumentStatus[];
 }
 
 export interface DocumentTemplate {
@@ -102,7 +103,6 @@ export const FALLBACK_NOTE_TEMPLATE: DocumentTemplate = {
   capabilities: {
     editableMarkdown: true,
     sectionComments: true,
-    statusTransitions: ["seed", "draft", "review", "approved", "stale"],
   },
   source: "builtin",
 };

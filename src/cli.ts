@@ -3,21 +3,28 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { AtelierService } from "./application/atelier-service.ts";
+import { getEmbeddedAssets } from "./embedded-assets.ts";
 import { scanCodebaseExplorer } from "./infrastructure/codebase/filesystem-codebase-scanner.ts";
+import { scanDocsExplorer } from "./infrastructure/docs/filesystem-docs-scanner.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { buildStandaloneExtensions } from "./infrastructure/extensions/standalone-extension-builder.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
-import type {
-  BuildReport,
-  Diagram,
-  DiscoverySource,
-  DocumentTemplate,
-  ExecutablePlan,
-  PageDocument,
-  PhaseId,
-  Question,
-  SignalTarget,
+import {
+  AtelierSearchIndex,
+  type BuildReport,
+  buildSearchRecords,
+  type Diagram,
+  type DiscoverySource,
+  type DocumentTemplate,
+  type ExecutablePlan,
+  type PageDocument,
+  type PhaseId,
+  type Question,
+  type SearchRecordKind,
+  type SearchScopeFilter,
+  type SignalTarget,
 } from "./model/index.ts";
 
 function resolveWorkspaceDir(flag?: string): string {
@@ -27,6 +34,12 @@ function resolveWorkspaceDir(flag?: string): string {
 const PACKAGE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 async function printEmbeddedSkill(): Promise<void> {
+  const embedded = getEmbeddedAssets();
+  if (embedded) {
+    const content = embedded.skillMd;
+    process.stdout.write(content.endsWith("\n") ? content : `${content}\n`);
+    return;
+  }
   const skillFile = Bun.file(join(PACKAGE_ROOT, "SKILL.md"));
   if (!(await skillFile.exists())) {
     throw new Error("Embedded SKILL.md not found in Atelier installation.");
@@ -36,6 +49,11 @@ async function printEmbeddedSkill(): Promise<void> {
 }
 
 async function printVersion(): Promise<void> {
+  const embedded = getEmbeddedAssets();
+  if (embedded) {
+    console.log(`${embedded.name} ${embedded.version}`);
+    return;
+  }
   const pkg = (await Bun.file(join(PACKAGE_ROOT, "package.json")).json()) as {
     name?: string;
     version?: string;
@@ -64,8 +82,8 @@ async function readJsonArg(value: string): Promise<unknown> {
   return JSON.parse(value);
 }
 
-async function main(): Promise<void> {
-  const [command, ...rest] = Bun.argv.slice(2);
+export async function runCli(argv: readonly string[]): Promise<void> {
+  const [command, ...rest] = argv;
 
   if (command === "--skill") {
     await printEmbeddedSkill();
@@ -105,6 +123,7 @@ Commands:
   delete-glossary --id <id> [--workspace <dir>]
   upsert-diagram --json <path-or-json>
   upsert-question --json <path-or-json>
+  answer-question <id> [--option <id>] [--summary <text>]
   save-plan --json <path-or-json>
   get-plan [--workspace <dir>]
   complete-step <step-id> [--status pending|in-progress|on-hold|done|blocked] [--summary <note>] [--workspace <dir>]
@@ -116,6 +135,7 @@ Commands:
   validate [--strict] [--format json] [--workspace <dir>]
   migrate [--apply] [--emit-signal] [--format json] [--workspace <dir>]
   check-layout [--workspace <dir>]
+  search <query> [--workspace <dir>] [--scope all|docs|workspace] [--path <prefix>] [--doc <path>] [--tag <tag>] [--initiative <id>] [--all-initiatives] [--phase <phase>] [--page <slug>] [--tree <slug>] [--kind <csv>] [--limit <n>] [--format json|text]
   export-static [--workspace <dir>] --out <dir>
 
 Options:
@@ -144,6 +164,7 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
       "keep-done": { type: "boolean", default: false },
       apply: { type: "boolean", default: false },
       "emit-signal": { type: "boolean", default: false },
+      option: { type: "string" },
       format: { type: "string" },
       target: { type: "string" },
       once: { type: "boolean", default: false },
@@ -171,8 +192,29 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
       definition: { type: "string" },
       json: { type: "string" },
       out: { type: "string" },
+      scope: { type: "string" },
+      path: { type: "string" },
+      doc: { type: "string" },
+      tag: { type: "string" },
+      initiative: { type: "string" },
+      "all-initiatives": { type: "boolean", default: false },
+      page: { type: "string" },
+      tree: { type: "string" },
+      limit: { type: "string" },
+      verbose: { type: "boolean", default: false },
+      all: { type: "boolean", default: false },
+      for: { type: "string" },
+      section: { type: "string" },
+      find: { type: "string" },
+      replace: { type: "string" },
+      append: { type: "string" },
+      "no-guidance": { type: "boolean", default: false },
+      "headings-only": { type: "boolean", default: false },
+      "summary-only": { type: "boolean", default: false },
+      cost: { type: "string" },
     },
   });
+  const verbose = Boolean(values.verbose);
 
   const workspaceDir = resolveWorkspaceDir(values.workspace);
   const repo = new FilesystemWorkspaceRepository(workspaceDir);
@@ -211,32 +253,24 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
             // so the UI transitions from Waiting for Agent -> Agent Working and duplicate
             // listeners never re-claim the same signal.
             const claimed = await service.acknowledgeSignal(sig.id);
+            const warmPayload = await service.buildWarmSignalPayload(claimed);
             if (once) {
               const rearmCommand = buildRearmListenerCommand(
                 values.workspace,
                 target,
               );
-              const reminder = `This --once listener has now EXITED. After processing signal ${claimed.id} and running \`ack\`, IMMEDIATELY re-arm the background listener before ending your turn: ${rearmCommand}`;
               console.log(
                 JSON.stringify({
-                  ...claimed,
+                  ...warmPayload,
                   nextStep: {
-                    listenerArmed: false,
-                    rearmCommand,
-                    reminder,
+                    ack: `atelier ack ${claimed.id} --summary "..."`,
+                    rearm: rearmCommand,
                   },
                 }),
               );
-              console.error(
-                `\n[ATELIER LISTENER EXITED (--once)] Signal ${claimed.id} claimed.\n` +
-                  `MANDATORY NEXT STEPS before ending your turn:\n` +
-                  `  1. Handle the signal and run: atelier ack ${claimed.id} --summary "..."\n` +
-                  `  2. IMMEDIATELY re-arm the background listener (timeout: 0):\n` +
-                  `     ${rearmCommand}\n`,
-              );
               return;
             }
-            console.log(JSON.stringify(claimed));
+            console.log(JSON.stringify(warmPayload));
           }
         }
         await Bun.sleep(500);
@@ -250,25 +284,18 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
       }
       const completed = await service.completeSignal(id, values.summary);
       const rearmCommand = buildRearmListenerCommand(values.workspace);
-      const reminder = `Signal ${completed.id} is complete. If an Atelier session is still active, re-arm the background listener NOW before ending your turn: ${rearmCommand}`;
-      console.log(
-        JSON.stringify(
-          {
-            ...completed,
-            nextStep: {
-              rearmCommand,
-              reminder,
-            },
-          },
-          null,
-          2,
-        ),
-      );
-      console.error(
-        `\n[ATELIER RE-ARM REMINDER] Signal ${completed.id} acknowledged.\n` +
-          `Re-arm the background listener NOW (timeout: 0) before ending your turn:\n` +
-          `  ${rearmCommand}\n`,
-      );
+      if (verbose) {
+        console.log(JSON.stringify({ ...completed, nextStep: { rearm: rearmCommand } }, null, 2));
+      } else {
+        console.log(
+          JSON.stringify({
+            ok: true,
+            id: completed.id,
+            status: completed.status,
+            rearm: rearmCommand,
+          }),
+        );
+      }
       break;
     }
 
@@ -343,11 +370,89 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
       break;
     }
 
+    case "search": {
+      const query = positionals.join(" ").trim();
+      if (!query) throw new Error("Required: atelier search <query>");
+
+      const scope = (values.scope ?? "all") as "all" | "docs" | "workspace";
+      const docsReport =
+        scope === "workspace" ? null : scanDocsExplorer(workspaceDir);
+
+      const snapshots = [];
+      if (scope !== "docs") {
+        if (values["all-initiatives"]) {
+          const initialSnap = await service.getSnapshot();
+          const originalActiveId = initialSnap.activeInitiativeId;
+          const initiatives = await service.listInitiatives();
+          for (const item of initiatives) {
+            await service.switchInitiative(item.id);
+            const itemService = new AtelierService(
+              new FilesystemWorkspaceRepository(workspaceDir),
+              events,
+              diagramValidator,
+            );
+            snapshots.push(await itemService.getSnapshot());
+          }
+          if (initiatives.length > 0) {
+            await service.switchInitiative(originalActiveId);
+          }
+        } else {
+          snapshots.push(await service.getSnapshot());
+        }
+      }
+
+      const records = buildSearchRecords({ docs: docsReport, snapshots });
+      const index = new AtelierSearchIndex(records);
+      const kinds = values.kind
+        ? (values.kind
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean) as SearchRecordKind[])
+        : undefined;
+      const filter: SearchScopeFilter = {
+        scope,
+        ...(values.path ? { docPathPrefix: values.path } : {}),
+        ...(values.doc ? { docPath: values.doc } : {}),
+        ...(values.tag ? { tag: values.tag } : {}),
+        ...(values.initiative ? { initiativeId: values.initiative } : {}),
+        ...(values.phase ? { phase: values.phase as PhaseId } : {}),
+        ...(values.page ? { pageSlug: values.page } : {}),
+        ...(values.tree ? { treeSlug: values.tree } : {}),
+        ...(kinds && kinds.length > 0 ? { kinds } : {}),
+      };
+      const limit = values.limit ? Math.max(1, Number(values.limit)) : 20;
+      const hits = index.search(query, filter, limit);
+
+      if (values.format === "text") {
+        if (hits.length === 0) {
+          console.log(`No matches for "${query}".`);
+        } else {
+          for (const hit of hits) {
+            const loc = hit.headingId
+              ? `${hit.path}#${hit.headingId}`
+              : hit.path;
+            const sec = hit.sectionTitle ? ` > ${hit.sectionTitle}` : "";
+            console.log(`[${hit.kind}] ${hit.title}${sec} (${loc})`);
+            if (hit.snippet) console.log(`  ${hit.snippet}`);
+          }
+        }
+      } else {
+        console.log(
+          JSON.stringify(
+            { query, count: hits.length, filter, hits },
+            null,
+            2,
+          ),
+        );
+      }
+      break;
+    }
+
     case "export-static": {
       if (!values.out) throw new Error("Required: --out <dir>");
-      const { copyFile, mkdir } = await import("node:fs/promises");
-      const { dirname, join, resolve } = await import("node:path");
-      const { fileURLToPath } = await import("node:url");
+      const { copyFile, mkdir, mkdtemp, rm } = await import("node:fs/promises");
+      const { tmpdir } = await import("node:os");
+      const { join, resolve } = await import("node:path");
       const { buildClient } = await import("../scripts/build-client.ts");
 
       const outDir = resolve(values.out);
@@ -356,10 +461,42 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
       await mkdir(assetsDir, { recursive: true });
       await mkdir(snapshotsDir, { recursive: true });
 
-      await buildClient({ workspaceDir });
-      const skillRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-      await copyFile(join(skillRoot, ".tmp/client.js"), join(assetsDir, "client.js"));
-      await copyFile(join(skillRoot, ".tmp/styles.css"), join(assetsDir, "styles.css"));
+      const embedded = getEmbeddedAssets();
+      let hasStandaloneExtensions = false;
+      if (embedded) {
+        await Bun.write(join(assetsDir, "client.js"), embedded.clientJs);
+        await Bun.write(join(assetsDir, "styles.css"), embedded.stylesCss);
+        const extBundle = await buildStandaloneExtensions({
+          workspaceDir,
+          tailwindThemeCss: embedded.tailwindThemeCss,
+          tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
+          production: true,
+        });
+        if (extBundle) {
+          hasStandaloneExtensions = true;
+          await Bun.write(join(assetsDir, "extensions.js"), extBundle.js);
+          await Bun.write(join(assetsDir, "extensions.css"), extBundle.css);
+        }
+      } else {
+        const buildTmpDir = await mkdtemp(join(tmpdir(), "atelier-static-"));
+        try {
+          await buildClient({
+            workspaceDir,
+            outDir: buildTmpDir,
+            production: true,
+          });
+          await copyFile(
+            join(buildTmpDir, "client.js"),
+            join(assetsDir, "client.js"),
+          );
+          await copyFile(
+            join(buildTmpDir, "styles.css"),
+            join(assetsDir, "styles.css"),
+          );
+        } finally {
+          await rm(buildTmpDir, { recursive: true, force: true });
+        }
+      }
 
       const initialSnap = await service.getSnapshot();
       const originalActiveId = initialSnap.activeInitiativeId;
@@ -373,6 +510,9 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
         );
         const snap = await itemService.getSnapshot();
         const validation = await itemService.validateWorkspace();
+        const codebaseReport = scanCodebaseExplorer(workspaceDir, {
+          activeInitiativeId: item.id,
+        });
         await Bun.write(
           join(snapshotsDir, `${item.id}.json`),
           JSON.stringify({ ...snap, selfDev: false }),
@@ -381,18 +521,31 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
           join(snapshotsDir, `${item.id}.validation.json`),
           JSON.stringify(validation),
         );
+        await Bun.write(
+          join(snapshotsDir, `${item.id}.codebase-explorer.json`),
+          JSON.stringify(codebaseReport),
+        );
       }
       if (initiatives.length > 0) {
         await service.switchInitiative(originalActiveId);
       }
 
+      const docsReport = scanDocsExplorer(workspaceDir);
+      await Bun.write(
+        join(snapshotsDir, "docs-explorer.json"),
+        JSON.stringify(docsReport),
+      );
+
+      const pageTitle = initialSnap.config.title
+        ? `${initialSnap.config.title} — Software Atelier`
+        : "Software Atelier (Read-Only)";
       const staticHtml = `<!doctype html>
 <html lang="en" data-readonly="true">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Atelier (Read-Only)</title>
+    <title>${pageTitle.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</title>
     <script>
       window.__ATELIER_STATIC__ = ${JSON.stringify({ defaultInitiativeId: originalActiveId })};
       (() => {
@@ -406,15 +559,32 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
         } catch {}
       })();
     </script>
-    <link rel="stylesheet" href="./assets/styles.css" />
+    <link rel="stylesheet" href="./assets/styles.css" />${hasStandaloneExtensions ? '\n    <link rel="stylesheet" href="./assets/extensions.css" />' : ""}
   </head>
-  <body class="at-page antialiased" data-self-dev="false" data-readonly="true">
+  <body class="at-page antialiased" data-self-dev="false" data-readonly="true"${hasStandaloneExtensions ? ' data-extensions-url="./assets/extensions.js"' : ""}>
     <div id="root"></div>
     <script type="module" src="./assets/client.js"></script>
   </body>
 </html>`;
       await Bun.write(join(outDir, "index.html"), staticHtml);
       await Bun.write(join(outDir, "404.html"), staticHtml);
+      await Bun.write(join(outDir, ".nojekyll"), "");
+      if (embedded) {
+        await Bun.write(
+          join(outDir, "THIRD_PARTY_LICENSES.md"),
+          embedded.thirdPartyLicensesMd,
+        );
+      } else {
+        const noticeFile = Bun.file(
+          join(PACKAGE_ROOT, "THIRD_PARTY_LICENSES.md"),
+        );
+        if (await noticeFile.exists()) {
+          await copyFile(
+            join(PACKAGE_ROOT, "THIRD_PARTY_LICENSES.md"),
+            join(outDir, "THIRD_PARTY_LICENSES.md"),
+          );
+        }
+      }
       console.log(
         `Exported read-only Atelier (${initiatives.length} initiative(s)) to ${outDir}`,
       );
@@ -429,7 +599,6 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
         slug: values.slug,
         phase: values.phase as PhaseId,
         ...(values.type ? { docType: values.type as PageDocument["docType"] } : {}),
-        ...(values.status ? { status: values.status as PageDocument["status"] } : {}),
         ...(values.order !== undefined ? { order: Number(values.order) } : {}),
         ...(values.parent !== undefined ? { parentSlug: values.parent || null } : {}),
         ...(values["depends-on"]
@@ -541,17 +710,239 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
       break;
     }
 
+    case "answer-question": {
+      const id = rest[0];
+      if (!id) throw new Error("Usage: atelier answer-question <id> [--option <id>] [--summary <text>]");
+      const selectedIds = values.option
+        ? values.option.split(",").map((s) => s.trim()).filter(Boolean)
+        : [];
+      const updated = await service.answerQuestion(
+        id,
+        selectedIds,
+        values.summary ?? "",
+        false,
+      );
+      console.log(JSON.stringify(updated, null, 2));
+      break;
+    }
+
     case "save-plan": {
       if (!values.json) throw new Error("Required: --json <path-or-json>");
       const data = (await readJsonArg(values.json)) as Omit<ExecutablePlan, "updatedAt">;
       const plan = await service.savePlan(data);
-      console.log(JSON.stringify(plan, null, 2));
+      if (verbose) {
+        console.log(JSON.stringify(plan, null, 2));
+      } else {
+        console.log(
+          JSON.stringify({
+            ok: true,
+            title: plan.title,
+            steps: plan.steps.length,
+            updatedAt: plan.updatedAt,
+          }),
+        );
+      }
+      break;
+    }
+
+    case "outline": {
+      const outline = await service.getOutline();
+      console.log(JSON.stringify(outline));
+      break;
+    }
+
+    case "get-page": {
+      const slug = positionals[0] ?? values.slug;
+      if (!slug) throw new Error("Usage: atelier get-page <slug> [--no-guidance] [--headings-only]");
+      const page = await service.getPage(slug);
+      if (!page) throw new Error(`Page not found: ${slug}`);
+      if (values["headings-only"]) {
+        const { extractPageHeadings } = await import("./model/index.ts");
+        console.log(
+          JSON.stringify({
+            slug: page.slug,
+            phase: page.phase,
+            title: page.title,
+            summary: page.summary,
+            headings: extractPageHeadings(page.body),
+          }),
+        );
+      } else if (values["no-guidance"]) {
+        const { guidance: _g, ...restPage } = page;
+        console.log(JSON.stringify(restPage));
+      } else {
+        console.log(JSON.stringify(page));
+      }
+      break;
+    }
+
+    case "list-pages": {
+      const pages = await service.listPages(values.phase as PhaseId | undefined);
+      console.log(
+        JSON.stringify(
+          pages.map((p) => ({
+            slug: p.slug,
+            phase: p.phase,
+            docType: p.docType,
+            title: p.title,
+            summary: p.summary,
+            dependsOn: p.dependsOn ?? [],
+          })),
+        ),
+      );
+      break;
+    }
+
+    case "list-decisions": {
+      const decisions = await service.listDecisions({
+        ...(values.cost === "cheap" || values.cost === "hard"
+          ? { cost: values.cost }
+          : {}),
+        ...(values.status === "proposed" || values.status === "accepted"
+          ? { status: values.status }
+          : {}),
+      });
+      console.log(
+        JSON.stringify(
+          decisions.map((d) => ({
+            id: d.id,
+            title: d.title,
+            verdict: d.verdict,
+            reversalCost: d.reversalCost,
+            status: d.status,
+            linkedPhases: d.linkedPhases,
+          })),
+        ),
+      );
+      break;
+    }
+
+    case "list-questions": {
+      const questions = await service.listQuestions({
+        ...(values.phase ? { phase: values.phase as PhaseId } : {}),
+        ...(values.status === "open" || values.status === "answered"
+          ? { status: values.status }
+          : {}),
+      });
+      console.log(
+        JSON.stringify(
+          questions.map((q) => ({
+            id: q.id,
+            phase: q.phase,
+            title: q.title,
+            status: q.status,
+            reversalCost: q.reversalCost,
+          })),
+        ),
+      );
+      break;
+    }
+
+    case "list-iterations": {
+      const iterations = await service.listIterations();
+      console.log(
+        JSON.stringify(
+          iterations.map((it) => ({
+            id: it.id,
+            number: it.number,
+            closedAt: it.closedAt,
+            summary: it.summary,
+            reportStatus: it.reportStatus,
+            pageCount:
+              it.problems.length +
+              it.decisionsAndBets.length +
+              it.modelAndDesign.length +
+              it.executedPlan.length,
+          })),
+        ),
+      );
+      break;
+    }
+
+    case "get-iteration": {
+      const id = positionals[0] ?? values.id;
+      if (!id) throw new Error("Usage: atelier get-iteration <id> [--summary-only]");
+      const iter = await service.getIteration(id);
+      if (!iter) throw new Error(`Iteration not found: ${id}`);
+      if (values["summary-only"]) {
+        console.log(
+          JSON.stringify({
+            id: iter.id,
+            number: iter.number,
+            closedAt: iter.closedAt,
+            summary: iter.summary,
+            decisionIds: iter.decisionIds,
+            executedStepTitles: iter.executedStepTitles,
+            reportStatus: iter.reportStatus,
+            reportSummary: iter.reportSummary,
+            impactSummary: iter.impactSummary,
+          }),
+        );
+      } else {
+        console.log(JSON.stringify(iter));
+      }
+      break;
+    }
+
+    case "context": {
+      const target = values.for ?? positionals[0];
+      if (!target) throw new Error("Usage: atelier context --for <artifact-id|page-slug>");
+      const ctx = await service.getContextFor(target);
+      console.log(JSON.stringify(ctx));
+      break;
+    }
+
+    case "patch-page": {
+      const slug = positionals[0] ?? values.slug;
+      if (!slug) {
+        throw new Error(
+          "Usage: atelier patch-page <slug> (--find <old> --replace <new> | --section <heading> [--body <text> | --append <text>] | --json <hunks-array>)",
+        );
+      }
+      let hunks: import("./model/index.ts").MarkdownPatchHunk[];
+      if (values.json) {
+        const parsed = await readJsonArg(values.json);
+        if (!Array.isArray(parsed)) {
+          throw new Error("--json for patch-page must be an array of patch hunks.");
+        }
+        hunks = parsed as import("./model/index.ts").MarkdownPatchHunk[];
+      } else if (values.find !== undefined && values.replace !== undefined) {
+        hunks = [{ find: values.find, replace: values.replace }];
+      } else if (values.section) {
+        hunks = [
+          {
+            section: values.section,
+            ...(values.body !== undefined ? { body: values.body } : {}),
+            ...(values.append !== undefined ? { append: values.append } : {}),
+          },
+        ];
+      } else {
+        throw new Error(
+          "Provide --find/--replace, --section with --body/--append, or --json <hunks-array>.",
+        );
+      }
+      const result = await service.patchPage(slug, hunks, {
+        ...(values.title ? { title: values.title } : {}),
+        ...(values.summary ? { summary: values.summary } : {}),
+      });
+      if (verbose) {
+        console.log(JSON.stringify(result.page, null, 2));
+      } else {
+        console.log(
+          JSON.stringify({
+            ok: true,
+            slug: result.page.slug,
+            hunksApplied: result.hunksApplied,
+            updatedAt: result.page.updatedAt,
+          }),
+        );
+      }
       break;
     }
 
     case "get-plan": {
-      const snap = await service.getSnapshot();
-      console.log(JSON.stringify(snap.plan, null, 2));
+      const plan = await service.getPlanDirect();
+      console.log(JSON.stringify(plan, null, 2));
       break;
     }
 
@@ -573,11 +964,30 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
         status,
         values.summary,
       );
-      console.log(JSON.stringify(plan, null, 2));
+      if (verbose) {
+        console.log(JSON.stringify(plan, null, 2));
+      } else {
+        const remaining = plan.steps.filter((s) => s.status !== "done").length;
+        console.log(
+          JSON.stringify({
+            ok: true,
+            stepId,
+            status,
+            remaining,
+            updatedAt: plan.updatedAt,
+          }),
+        );
+      }
       break;
     }
 
-    case "archive-done-steps": {
+      case "close-iteration": {
+        const iteration = await service.closeIteration(values.summary);
+        console.log(JSON.stringify(iteration, null, 2));
+        break;
+      }
+
+      case "archive-done-steps": {
       const result = await service.archiveCompletedPlanSteps();
       console.log(JSON.stringify(result, null, 2));
       break;
@@ -595,13 +1005,41 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
       const report = await service.saveReport(data, {
         keepDoneSteps: Boolean(values["keep-done"]),
       });
-      console.log(JSON.stringify(report, null, 2));
+      if (verbose) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(
+          JSON.stringify({
+            ok: true,
+            status: report.status,
+            checks: report.checkResults.length,
+            updatedAt: report.updatedAt,
+          }),
+        );
+      }
       break;
     }
 
     case "drift": {
       const drift = await service.getDriftReport();
-      console.log(JSON.stringify(drift, null, 2));
+      if (values.all || verbose) {
+        console.log(JSON.stringify(drift, null, 2));
+      } else {
+        console.log(
+          JSON.stringify({
+            driftedCount: drift.driftedCount,
+            freshCount: drift.freshCount,
+            drifted: drift.nodes
+              .filter((n) => n.drifted)
+              .map((n) => ({
+                id: n.id,
+                phase: n.phase,
+                label: n.label,
+                reasons: n.staleReasons.map((r) => r.upstreamId),
+              })),
+          }),
+        );
+      }
       break;
     }
 
@@ -727,7 +1165,18 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
           ? positionals
           : undefined;
       const drift = await service.markArtifactsReconciled(ids);
-      console.log(JSON.stringify(drift, null, 2));
+      if (verbose) {
+        console.log(JSON.stringify(drift, null, 2));
+      } else {
+        console.log(
+          JSON.stringify({
+            ok: true,
+            reconciled: ids ?? "all",
+            driftedCount: drift.driftedCount,
+            freshCount: drift.freshCount,
+          }),
+        );
+      }
       break;
     }
 
@@ -743,7 +1192,19 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
         typeof service.saveImpactReport
       >[0];
       const report = await service.saveImpactReport(data);
-      console.log(JSON.stringify(report, null, 2));
+      if (verbose) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(
+          JSON.stringify({
+            ok: true,
+            verdict: report.verdict,
+            metCount: report.metCount,
+            evaluatedCount: report.evaluatedCount,
+            updatedAt: report.updatedAt,
+          }),
+        );
+      }
       break;
     }
 
@@ -752,7 +1213,9 @@ Are you an AI? Use this ONLY IF your task asks you to work with Software Atelier
   }
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exit(1);
-});
+if (import.meta.main) {
+  runCli(Bun.argv.slice(2)).catch((err) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
+}

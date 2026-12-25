@@ -263,6 +263,18 @@ export function CommentHighlightsLayer({
       }
 
       if (selectedTarget) {
+        if (selectedTarget.region) {
+          const reg = selectedTarget.region;
+          setSpotlight({
+            top: reg.y,
+            left: reg.x,
+            width: reg.width,
+            height: reg.height,
+            label: `Commenting on: ${selectedTarget.label ?? selectedTarget.id}`,
+            tone: "warn",
+          });
+          return;
+        }
         const el = resolveTargetElement(selectedTarget);
         if (el) {
           const r = el.getBoundingClientRect();

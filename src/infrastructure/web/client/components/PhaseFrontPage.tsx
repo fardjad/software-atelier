@@ -52,7 +52,9 @@ export function PhaseFrontPage({
   const phaseDiagrams = snapshot.diagrams.filter((d) => d.phase === activePhase);
   const phaseQuestions = snapshot.questions.filter((q) => q.phase === activePhase);
   const openQuestions = phaseQuestions.filter((q) => q.status === "open").length;
-  const staleDecisions = snapshot.decisions.filter((d) => d.status === "stale").length;
+  const staleDecisions = snapshot.drift.nodes.filter(
+    (n) => n.kind === "decision" && n.drifted,
+  ).length;
 
   const phaseTemplates = snapshot.templates.filter((t) => t.defaultPhase === activePhase);
   const defaultDocType: DocumentType =
@@ -232,25 +234,35 @@ export function PhaseFrontPage({
                         <span className="at-subtle border px-1.5 py-0.5">
                           {resolveDocumentTemplate(page.docType, snapshot.templates).label}
                         </span>
-                        <span
-                          className="border px-1.5 py-0.5 font-semibold"
-                          style={
-                            page.status === "approved"
-                              ? {
-                                  backgroundColor: "var(--positive-subtle)",
-                                  color: "var(--positive-text)",
-                                }
-                              : page.status === "stale"
-                                ? {
-                                    backgroundColor: "var(--warn-subtle)",
-                                    borderColor: "var(--warn-border)",
-                                    color: "var(--warn-text)",
-                                  }
-                                : undefined
-                          }
-                        >
-                          {page.status}
-                        </span>
+                        {(() => {
+                          const state =
+                            snapshot.iterationStates?.[page.slug] ?? "open";
+                          return (
+                            <span
+                              className="border px-1.5 py-0.5 font-semibold"
+                              style={
+                                state === "settled"
+                                  ? {
+                                      backgroundColor: "var(--positive-subtle)",
+                                      color: "var(--positive-text)",
+                                    }
+                                  : state === "aligned"
+                                    ? {
+                                        backgroundColor: "var(--accent-subtle)",
+                                        borderColor: "var(--accent-bg)",
+                                        color: "var(--accent-text)",
+                                      }
+                                    : {
+                                        backgroundColor: "var(--warn-subtle)",
+                                        borderColor: "var(--warn-border)",
+                                        color: "var(--warn-text)",
+                                      }
+                              }
+                            >
+                              {state}
+                            </span>
+                          );
+                        })()}
                         {openComments > 0 && (
                           <span
                             className="border px-1.5 py-0.5 font-semibold"
@@ -363,14 +375,14 @@ export function PhaseFrontPage({
                       }}
                     >
                       <AlertTriangle className="h-3 w-3" />
-                      {staleDecisions} stale
+                      {staleDecisions} unaligned
                     </span>
                   )}
                 </div>
                 <p className="at-text-support mt-1 text-xs">
                   {snapshot.decisions.length === 0
                     ? "No structured verdicts recorded yet."
-                    : `${snapshot.decisions.length} decision${snapshot.decisions.length === 1 ? "" : "s"} tracked with dependency staleness.`}
+                    : `${snapshot.decisions.length} decision${snapshot.decisions.length === 1 ? "" : "s"} tracked with upstream alignment.`}
                 </p>
               </div>
               <ArrowRight className="at-text-muted h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" />

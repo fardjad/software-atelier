@@ -143,7 +143,9 @@ function computeTelemetry(input: ImpactEvaluationInput): InitiativeTelemetry {
   const hardDecisionsAccepted = hardDecisions.filter((d) => d.status === "accepted").length;
   const hardDecisionsPendingOrStale = hardDecisions.length - hardDecisionsAccepted;
   const cheapDecisionsAccepted = cheapDecisions.filter((d) => d.status === "accepted").length;
-  const staleDecisionsTotal = input.decisions.filter((d) => d.status === "stale").length;
+  const staleDecisionsTotal = input.drift.nodes.filter(
+    (n) => n.kind === "decision" && n.drifted,
+  ).length;
 
   const humanWorkspaceComments = input.comments.filter(
     (c) => c.author === "human" && !c.context?.selfDev,
@@ -231,7 +233,9 @@ function computeTelemetry(input: ImpactEvaluationInput): InitiativeTelemetry {
     questionsOpen: input.questions.filter((q) => q.status === "open").length,
     questionsAnswered: input.questions.filter((q) => q.status === "answered").length,
     pagesTotal: input.pages.length,
-    pagesApproved: input.pages.filter((p) => p.status === "approved").length,
+    pagesApproved: input.drift.nodes.filter(
+      (n) => n.kind === "page" && !n.drifted,
+    ).length,
   };
 }
 

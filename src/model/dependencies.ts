@@ -1,11 +1,13 @@
 import type { Decision } from "./decisions.ts";
 import type { Diagram } from "./diagrams.ts";
 import type { DocumentTemplate } from "./templates.ts";
+import type { ImpactReportDocument } from "./impact-report.ts";
 import type {
   BuildReport,
   DiscoverySource,
   ExecutablePlan,
   GlossaryTerm,
+  IterationState,
   PageDocument,
   PhaseId,
 } from "./workspace.ts";
@@ -634,32 +636,11 @@ export function evaluateDependencyDrift(
     plan: 0,
   };
 
-  const stalePageIds = new Set(
-    input.pages
-      .filter((p) => p.status === "stale")
-      .map((p) => pageArtifactId(p.slug)),
-  );
-  const staleDecisionIds = new Set(
-    input.decisions
-      .filter((d) => d.status === "stale")
-      .map((d) => decisionArtifactId(d.id)),
-  );
-
   const nodes: ArtifactDriftNode[] = rawNodes.map((raw) => {
     const baseEntry = baseline.artifacts[raw.id];
     const directIn = incomingByNode.get(raw.id) ?? [];
     const directOut = outgoingByNode.get(raw.id) ?? [];
     const staleReasons: StaleReason[] = [];
-
-    if (stalePageIds.has(raw.id) || staleDecisionIds.has(raw.id)) {
-      staleReasons.push({
-        upstreamId: raw.id,
-        upstreamLabel: raw.label,
-        upstreamPhase: raw.phase,
-        edgeKind: "explicit",
-        reason: "Marked stale — needs review and update",
-      });
-    }
 
     if (baseEntry) {
       const upstreams = collectTransitiveUpstreams(raw.id, incomingByNode);
@@ -783,4 +764,63 @@ export function listDriftedArtifactsInPhaseOrder(
     .sort(
       (a, b) => (phaseRank.get(a.phase) ?? 99) - (phaseRank.get(b.phase) ?? 99),
     );
+}
+
+export interface DeriveIterationStatesInput {
+  readonly pages: readonly PageDocument[];
+  readonly drift: InitiativeDriftReport;
+  readonly plan: ExecutablePlan | null;
+  readonly report: BuildReport | null;
+  readonly impactReport?: ImpactReportDocument | null;
+}
+
+/**
+ * Pure derivation of each page's iteration-to-measurement state:
+ * - `open`: page is drifted, empty, or no executable plan exists yet.
+ * - `settled`: page is fresh (undrifted), all plan steps are `done` (or passed report with no open steps),
+ *   AND every defined plan measure has been recorded in the Impact Report.
+ * - `aligned`: page is fresh and linked to an active plan (pending execution or awaiting measurements).
+ */
+export function deriveIterationStates(
+  input: DeriveIterationStatesInput,
+): Readonly<Record<string, IterationState>> {
+  const driftByPage = new Map<string, boolean>();
+  for (const node of input.drift.nodes) {
+    if (node.kind === "page" && node.id.startsWith("page:")) {
+      driftByPage.set(node.id.slice(5), node.drifted);
+    }
+  }
+
+  const plan = input.plan;
+  const hasPlan = Boolean(plan && (plan.steps.length > 0 || input.report));
+  const allStepsDone =
+    Boolean(plan) &&
+    ((plan?.steps.length ?? 0) > 0
+      ? plan!.steps.every((s) => s.status === "done")
+      : input.report?.status === "passed");
+
+  const definedMeasures = plan?.measures ?? [];
+  const recordedMeasureIds = new Set(
+    (input.impactReport?.recordedMeasures ?? [])
+      .filter((m) => m.observed.trim().length > 0)
+      .map((m) => m.id),
+  );
+  const allMeasuresRecorded =
+    definedMeasures.length === 0 ||
+    definedMeasures.every((m) => recordedMeasureIds.has(m.id));
+
+  const cycleSettled = allStepsDone && allMeasuresRecorded;
+
+  const result: Record<string, IterationState> = {};
+  for (const page of input.pages) {
+    const isDrifted = driftByPage.get(page.slug) ?? false;
+    if (isDrifted || !page.body.trim() || !hasPlan) {
+      result[page.slug] = "open";
+    } else if (cycleSettled) {
+      result[page.slug] = "settled";
+    } else {
+      result[page.slug] = "aligned";
+    }
+  }
+  return result;
 }

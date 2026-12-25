@@ -28,7 +28,11 @@ export type PhaseCompletionRule =
   | { readonly kind: "has-diagrams"; readonly minCount: number }
   | { readonly kind: "has-plan-checks"; readonly minCount: number }
   | { readonly kind: "no-open-questions" }
-  | { readonly kind: "report-submitted"; readonly requirePassed?: boolean };
+  | { readonly kind: "report-submitted"; readonly requirePassed?: boolean }
+  | {
+      readonly kind: "linked-to-problem";
+      readonly targetDocTypes?: readonly DocumentType[];
+    };
 
 export interface PhaseCompletionCriterion {
   readonly id: string;
@@ -122,18 +126,14 @@ export function evaluatePhaseCompletion(
     switch (r.kind) {
       case "doc-type-progressed": {
         const matching = ctx.pages.filter((p) => p.docType === r.docType);
-        const progressed = matching.filter((p) =>
-          r.requireApproved
-            ? p.status === "approved"
-            : p.status !== "seed" && p.status !== "stale",
-        );
+        const progressed = matching.filter((p) => p.body.trim().length > 0);
         const met = progressed.length >= r.minCount;
         return {
           id: c.id,
           label: c.label,
           ...(c.description ? { description: c.description } : {}),
           met,
-          detail: `${progressed.length}/${r.minCount} ${r.requireApproved ? "approved" : "progressed"} (${matching.length} total)`,
+          detail: `${progressed.length}/${r.minCount} drafted (${matching.length} total)`,
         };
       }
       case "has-sources": {
@@ -148,19 +148,13 @@ export function evaluatePhaseCompletion(
       }
       case "no-stale-decisions": {
         const total = ctx.decisions.length;
-        const stale = ctx.decisions.filter((d) => d.status === "stale").length;
-        const met = total >= r.minCount && stale === 0;
+        const met = total >= r.minCount;
         return {
           id: c.id,
           label: c.label,
           ...(c.description ? { description: c.description } : {}),
           met,
-          detail:
-            total === 0
-              ? `0/${r.minCount} decisions`
-              : stale > 0
-                ? `${total} decisions, ${stale} stale`
-                : `${total} decisions, 0 stale`,
+          detail: `${total}/${r.minCount} decisions`,
         };
       }
       case "has-glossary-terms": {
@@ -217,6 +211,61 @@ export function evaluatePhaseCompletion(
           ...(c.description ? { description: c.description } : {}),
           met,
           detail: ctx.report ? `status: ${ctx.report.status}` : "not submitted",
+        };
+      }
+      case "linked-to-problem": {
+        const problemSlugs = new Set(
+          ctx.pages
+            .filter(
+              (p) => p.phase === "discover" || p.docType === "problem-brief",
+            )
+            .map((p) => p.slug),
+        );
+        const candidates = ctx.pages.filter(
+          (p) =>
+            p.phase === ctx.phase &&
+            p.body.trim().length > 0 &&
+            (!r.targetDocTypes || r.targetDocTypes.includes(p.docType)),
+        );
+        if (problemSlugs.size === 0) {
+          return {
+            id: c.id,
+            label: c.label,
+            ...(c.description ? { description: c.description } : {}),
+            met: false,
+            detail: "0 Discover problem pages to link to",
+          };
+        }
+        if (candidates.length === 0) {
+          return {
+            id: c.id,
+            label: c.label,
+            ...(c.description ? { description: c.description } : {}),
+            met: false,
+            detail: "0 progressed solution/decision pages yet",
+          };
+        }
+        const isLinkedToProblem = (page: PageDocument): boolean => {
+          for (const dep of page.dependsOn ?? []) {
+            const slug = dep.startsWith("page:") ? dep.slice(5) : dep;
+            if (problemSlugs.has(slug)) return true;
+          }
+          for (const m of page.body.matchAll(/\bpage:([a-z0-9][a-z0-9-]*)/gi)) {
+            if (m[1] && problemSlugs.has(m[1])) return true;
+          }
+          return false;
+        };
+        const unlinked = candidates.filter((p) => !isLinkedToProblem(p));
+        const linkedCount = candidates.length - unlinked.length;
+        return {
+          id: c.id,
+          label: c.label,
+          ...(c.description ? { description: c.description } : {}),
+          met: unlinked.length === 0,
+          detail:
+            unlinked.length === 0
+              ? `${linkedCount}/${candidates.length} linked to Discover problem(s)`
+              : `${linkedCount}/${candidates.length} linked (missing: ${unlinked.map((p) => p.slug).join(", ")})`,
         };
       }
     }

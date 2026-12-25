@@ -55,8 +55,31 @@ export function formatNavigationUrl(state: NavigationState): string {
   switch (view.kind) {
     case "initiative-overview":
       return "/";
+    case "docs": {
+      const base = view.docPath
+        ? `/docs/${view.docPath
+            .split("/")
+            .map((s) => encodeURIComponent(s))
+            .join("/")}`
+        : "/docs";
+      return view.headingId
+        ? `${base}#${encodeURIComponent(view.headingId)}`
+        : base;
+    }
     case "impact-report":
       return "/impact-report";
+    case "iterations": {
+      if (view.iterationId && view.pageSlug) {
+        return `/iterations/${encodeURIComponent(view.iterationId)}/${encodeURIComponent(view.pageSlug)}`;
+      }
+      if (view.iterationId && view.archivePhase) {
+        return `/iterations/${encodeURIComponent(view.iterationId)}/phase/${encodeURIComponent(view.archivePhase)}`;
+      }
+      if (view.iterationId) {
+        return `/iterations/${encodeURIComponent(view.iterationId)}`;
+      }
+      return "/iterations";
+    }
     case "overview":
       return `/phases/${encodeURIComponent(phase)}`;
     case "page": {
@@ -94,7 +117,52 @@ export function parseNavigationUrl(
     return { phase: "discover", view: { kind: "impact-report" } };
   }
 
+  if (normalized === "/iterations") {
+    return { phase: "discover", view: { kind: "iterations" } };
+  }
+
+  if (normalized.startsWith("/iterations/")) {
+    const parts = normalized.slice("/iterations/".length).split("/").filter(Boolean).map(safeDecode);
+    const maybePhase = parts[2];
+    if (
+      parts[1] === "phase" &&
+      (maybePhase === "discover" ||
+        maybePhase === "discuss" ||
+        maybePhase === "model" ||
+        maybePhase === "plan")
+    ) {
+      return {
+        phase: "discover",
+        view: {
+          kind: "iterations",
+          ...(parts[0] ? { iterationId: parts[0] } : {}),
+          archivePhase: maybePhase,
+        },
+      };
+    }
+    return {
+      phase: "discover",
+      view: {
+        kind: "iterations",
+        ...(parts[0] ? { iterationId: parts[0] } : {}),
+        ...(parts[1] ? { pageSlug: parts[1] } : {}),
+      },
+    };
+  }
+
   const segments = normalized.split("/").filter(Boolean).map(safeDecode);
+
+  if (segments[0] === "docs") {
+    const docPath = segments.slice(1).join("/");
+    return {
+      phase: "discover",
+      view: {
+        kind: "docs",
+        ...(docPath ? { docPath } : {}),
+        ...(decodedAnchor ? { headingId: decodedAnchor } : {}),
+      },
+    };
+  }
 
   if (segments[0] === "pages" && segments.length === 2 && segments[1]) {
     return {
@@ -167,10 +235,26 @@ export function resolveNavigationState(
     };
   }
 
+  if (requested.view.kind === "docs") {
+    return {
+      phase: fallbackPhase,
+      view: requested.view,
+      recovered: false,
+    };
+  }
+
   if (requested.view.kind === "impact-report") {
     return {
       phase: fallbackPhase,
       view: { kind: "impact-report" },
+      recovered: false,
+    };
+  }
+
+  if (requested.view.kind === "iterations") {
+    return {
+      phase: fallbackPhase,
+      view: requested.view,
       recovered: false,
     };
   }

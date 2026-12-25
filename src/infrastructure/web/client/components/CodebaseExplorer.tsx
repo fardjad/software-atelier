@@ -23,7 +23,7 @@ import type {
   Comment,
   CommentTarget,
 } from "../../../../model/index.ts";
-import { emitSignal } from "../api.ts";
+import { emitSignal, fetchCodebaseExplorer } from "../api.ts";
 import { MarkdownViewer } from "./MarkdownViewer.tsx";
 
 type Selection =
@@ -251,8 +251,7 @@ export function CodebaseExplorer({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/codebase-explorer");
-      const json = (await res.json()) as CodebaseExplorerReport;
+      const json = await fetchCodebaseExplorer();
       setData(json);
       const matchedLayerId =
         explicitLayer ?? json.layers.find((l) => l.pageSlug === pageSlug)?.id;

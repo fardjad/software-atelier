@@ -64,13 +64,36 @@ export interface InitiativeSummary {
   readonly updatedAt: string;
 }
 
-export type DocumentStatus = "seed" | "draft" | "review" | "approved" | "stale";
+export type IterationState = "open" | "aligned" | "settled";
+
+export interface ArchivedIterationPage {
+  readonly slug: string;
+  readonly phase: PhaseId;
+  readonly title: string;
+  readonly summary: string;
+  readonly body: string;
+}
+
+export interface ArchivedIteration {
+  readonly id: string;
+  readonly number: number;
+  readonly closedAt: string;
+  readonly summary: string;
+  readonly problems: readonly ArchivedIterationPage[];
+  readonly decisionsAndBets: readonly ArchivedIterationPage[];
+  readonly modelAndDesign: readonly ArchivedIterationPage[];
+  readonly executedPlan: readonly ArchivedIterationPage[];
+  readonly decisionIds: readonly string[];
+  readonly executedStepTitles: readonly string[];
+  readonly reportStatus?: "pending" | "passed" | "partial" | "blocked";
+  readonly reportSummary?: string;
+  readonly impactSummary?: string;
+}
 
 export interface PageDocument {
   readonly slug: string;
   readonly phase: PhaseId;
   readonly docType: DocumentType;
-  readonly status: DocumentStatus;
   readonly order: number;
   readonly parentSlug?: string;
   readonly dependsOn?: readonly string[];
