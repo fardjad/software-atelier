@@ -1,0 +1,35 @@
+{
+  "id": "cmt-2949bc9f",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3fkf6g",
+    "label": "\"Granular Reads & Orientation: primary read model\" (Granular Reads & Orientation: primary read model)",
+    "selector": "[data-atelier-component=\"question-card\"]",
+    "textSelection": {
+      "quote": "Granular Reads & Orientation: primary read model",
+      "suffix": "Easy to reverseopen",
+      "containerComponent": "question-card",
+      "heading": "Granular Reads & Orientation: primary read model"
+    }
+  },
+  "author": "human",
+  "body": "I need more context to the problem with examples to be able to decide",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/03b-token-efficiency-tree-grilling",
+    "targetExcerpt": "Granular Reads & Orientation: primary read model",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T20:15:55.107Z",
+  "updatedAt": "2026-12-25T20:16:16.085Z",
+  "signalId": "sig-b7280790",
+  "resolutionNote": "Expanded q-reads-orientation with concrete before/after CLI examples and measured byte/token costs (335 KB snapshot vs. ~1.5-4 KB granular/context reads).",
+  "resolvedAt": "2026-12-25T20:16:16.085Z"
+}

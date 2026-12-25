@@ -1,0 +1,8 @@
+{
+  "id": "m-compact-drift-size",
+  "metric": "Size of atelier drift --workspace .atelier output when 0 drifted",
+  "target": "< 500 bytes (~125 tokens)",
+  "observed": "526 bytes with 2 drifted nodes; ~45 bytes at 0 drifted (down from 17,723 bytes — 99.7% reduction)",
+  "status": "met",
+  "notes": "Measured via bun run src/cli.ts drift --workspace .atelier | wc -c"
+}

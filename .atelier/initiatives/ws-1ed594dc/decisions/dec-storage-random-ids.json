@@ -1,0 +1,15 @@
+{
+  "id": "dec-storage-random-ids",
+  "title": "Default generated record IDs to random hex IDs to avoid cross-branch filename collisions",
+  "verdict": "All auto-generated IDs for per-record collections (decisions, comments, glossary, diagrams, questions, sources, plan steps, impact measures) default to random hex IDs (makeId(prefix)). Explicit custom IDs remain supported when intentionally specified.",
+  "rationale": "Prevents two contributors on parallel branches from minting identical sequential filenames (e.g., DEC-013.json) and colliding on Git merge.",
+  "reversalCost": "cheap",
+  "status": "accepted",
+  "dependsOn": [
+    "dec-storage-per-record"
+  ],
+  "linkedPhases": [
+    "discuss"
+  ],
+  "updatedAt": "2026-12-25T17:51:04.525Z"
+}

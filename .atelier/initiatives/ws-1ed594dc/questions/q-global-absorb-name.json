@@ -1,0 +1,40 @@
+{
+  "id": "q-global-absorb-name",
+  "phase": "discuss",
+  "title": "Name for the global Iteration Archive concept and trigger",
+  "prompt": "What should we call the archive view and global trigger that captures completed (Shipped) iterations into a phase-by-phase record (Problem -> Decisions -> Model & Design -> Execution -> Results) and leaves in-progress work untouched?",
+  "kind": "single-choice",
+  "reversalCost": "cheap",
+  "options": [
+    {
+      "id": "archive-iteration",
+      "label": "Archive (trigger: Archive Iteration)",
+      "description": "Clear and familiar: completed iterations move into the Archive view with full phase-by-phase traceability.",
+      "recommended": true
+    },
+    {
+      "id": "ship-log",
+      "label": "Ship Log (trigger: Close & Archive)",
+      "description": "Emphasizes that each entry is a chronological record of shipped work from problem to verified result."
+    },
+    {
+      "id": "iterations",
+      "label": "Iterations / History (trigger: Close Iteration)",
+      "description": "Frames each completed pass as a numbered iteration in the initiative's history."
+    },
+    {
+      "id": "chronicle",
+      "label": "Changelog / Logbook (trigger: Record & Clean)",
+      "description": "Highlights the narrative start-to-finish review format."
+    }
+  ],
+  "status": "answered",
+  "createdAt": "2026-12-25T18:59:06.203Z",
+  "answer": {
+    "selectedOptionIds": [
+      "iterations"
+    ],
+    "freeText": "",
+    "answeredAt": "2026-12-25T19:01:14.007Z"
+  }
+}

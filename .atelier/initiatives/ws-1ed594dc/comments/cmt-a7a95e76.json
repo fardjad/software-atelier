@@ -1,0 +1,38 @@
+{
+  "id": "cmt-a7a95e76",
+  "phase": "model",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxuw83ln",
+    "label": "\"export type ArchitectureLens = \"none\" | \"ports-a…\" (Schema)",
+    "selector": "#page-04b-model-initiative",
+    "textSelection": {
+      "quote": "export type ArchitectureLens = \"none\" | \"ports-and-adapters\";",
+      "prefix": "discuss\" | \"model\" | \"plan\" | \"report\";",
+      "suffix": "export interface WorkspaceConfig { read",
+      "containerComponent": "markdown-viewer",
+      "heading": "Schema",
+      "pageSlug": "04b-model-initiative"
+    }
+  },
+  "author": "human",
+  "body": "Btw what is this architecture lens? I didn't understand what this is and how to use it",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "export type ArchitectureLens = \"none\" | \"ports-and-adapters\";",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T20:52:18.111Z",
+  "updatedAt": "2026-12-19T20:52:44.334Z",
+  "signalId": "sig-ef557b69",
+  "resolutionNote": "Documented what architectureLens is, why it is opt-in, and how toggling it passes the Ports & Adapters review lens into every agent signal on 04b-model-initiative.",
+  "resolvedAt": "2026-12-19T20:52:44.334Z"
+}

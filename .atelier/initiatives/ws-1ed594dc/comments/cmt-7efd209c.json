@@ -1,0 +1,36 @@
+{
+  "id": "cmt-7efd209c",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxuut7ix",
+    "label": "\"Look & feel: Flat, sharp-corner design (border-r…\" (Tech Stack & Implementation Architecture)",
+    "selector": "#page-02-hypotheses-and-measures",
+    "textSelection": {
+      "quote": "Look & feel: Flat, sharp-corner design (border-radius: 0, zero drop shadows) with light-dark() semantic tokens and System / Light / Dark themes.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Tech Stack & Implementation Architecture",
+      "pageSlug": "02-hypotheses-and-measures"
+    }
+  },
+  "author": "human",
+  "body": "Let's make this self contained and not mention that other project",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "Look & feel: Flat, sharp-corner design (border-radius: 0, zero drop shadows) with light-dark() semantic tokens and System / Light / Dark themes.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T20:12:43.747Z",
+  "updatedAt": "2026-12-19T20:12:57.174Z",
+  "signalId": "sig-bc7bd0a0",
+  "resolutionNote": "Removed external project reference from 02-hypotheses-and-measures Look & feel bullet so the specification is self-contained.",
+  "resolvedAt": "2026-12-19T20:12:57.174Z"
+}

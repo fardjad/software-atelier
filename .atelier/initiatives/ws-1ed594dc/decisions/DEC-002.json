@@ -1,0 +1,15 @@
+{
+  "id": "DEC-002",
+  "title": "CLI-First Agent Boundary & Receiver-Agnostic Signals",
+  "verdict": "Agents read and mutate workspace state exclusively via `atelier` CLI subcommands and subscribe via `atelier listen`.",
+  "rationale": "Guarantees persistence adapter portability and lets any harness (OMP, Claude Desktop, Claude Code) or future MCP server share one signal schema.",
+  "reversalCost": "hard",
+  "status": "accepted",
+  "dependsOn": [
+    "DEC-001"
+  ],
+  "linkedPhases": [
+    "discuss"
+  ],
+  "updatedAt": "2026-12-19T18:56:07.165Z"
+}

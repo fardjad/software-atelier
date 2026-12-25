@@ -1,0 +1,30 @@
+{
+  "id": "q-write-echo-format",
+  "phase": "discuss",
+  "title": "Minimal Write Acknowledgments: default stdout after mutations",
+  "prompt": "Right now, `upsert-page`, `complete-step`, `save-plan`, `reconcile`, and `ack` all pretty-print the entire mutated object (`JSON.stringify(obj, null, 2)`). `reconcile` alone dumps 1,957 lines (50+ KB); `complete-step` reprints the entire `ExecutablePlan` on every step.\n\n**Concrete example (`atelier upsert-page` / `atelier complete-step`):**\n- **Today**: 4,000–50,000 bytes echoed to stdout.\n- **Option 1 (Compact ack by default, `--verbose` for full JSON)**: returns `{\"ok\":true,\"slug\":\"...\",\"updatedAt\":\"...\",\"validation\":{\"errors\":0,\"warnings\":0}}` (~90 bytes).\n- **Option 2 (Keep full JSON by default, add `--quiet`)**: backwards-compatible for external scripts, but agents must remember `--quiet` on every call.\n\nWhat should the default stdout format be for CLI mutations?",
+  "kind": "single-choice",
+  "reversalCost": "cheap",
+  "options": [
+    {
+      "id": "compact-default",
+      "label": "Compact ~90-byte JSON ack by default (`--verbose` for full object) (recommended)",
+      "description": "Zero wasted tokens by default; scripts needing full output pass `--verbose`.",
+      "recommended": true
+    },
+    {
+      "id": "quiet-opt-in",
+      "label": "Full JSON by default (`--quiet` opt-in)",
+      "description": "Preserves existing stdout shape for scripts, requires agent to pass `--quiet`."
+    }
+  ],
+  "status": "answered",
+  "createdAt": "2026-12-25T20:24:12.275Z",
+  "answer": {
+    "selectedOptionIds": [
+      "compact-default"
+    ],
+    "freeText": "",
+    "answeredAt": "2026-12-25T20:27:25.486Z"
+  }
+}

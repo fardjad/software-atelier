@@ -1,0 +1,26 @@
+{
+  "id": "cmt-09a163bf",
+  "phase": "model",
+  "target": {
+    "kind": "diagram-node",
+    "id": "diag-context:node-playbooks",
+    "label": "Software Atelier — Hexagonal Architecture & Signal Loop → Built-in Playbooks"
+  },
+  "author": "human",
+  "body": "why this decision in referenced here?",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "urlPath": "/",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T23:00:52.370Z",
+  "updatedAt": "2026-12-19T23:01:04.772Z",
+  "signalId": "sig-0f7f02d7",
+  "resolutionNote": "Removed the redundant (DEC-012) reference from node-playbooks in diag-context so its subtitle matches the other architecture nodes ('Hyperagentic Playbook & Templates').",
+  "resolvedAt": "2026-12-19T23:01:04.772Z"
+}

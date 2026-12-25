@@ -1,0 +1,9 @@
+{
+  "id": "term-9a7bdf6c",
+  "area": "Planning Domain",
+  "term": "Initiative",
+  "definition": "An isolated software planning and delivery effort instantiated from a Playbook, owning its own documents, sources, decisions, glossary, diagrams, comments, plan, and build report.",
+  "aliases": [],
+  "invariants": [],
+  "updatedAt": "2026-12-19T18:56:07.464Z"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "cmt-6863e07a",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3992hr",
+    "label": "\"Which .atelier/ files are actually edited concur…\" (Open Questions)",
+    "selector": "#page-discover-storage-optimization-for-collaboration-3o1a",
+    "textSelection": {
+      "quote": "Which .atelier/ files are actually edited concurrently most often in real team workflows (comments, decisions, pages, plan steps, initiative switches)?",
+      "suffix": "Should activeInitiativeId remain repo-s",
+      "containerComponent": "markdown-viewer",
+      "heading": "Open Questions",
+      "pageSlug": "discover-storage-optimization-for-collaboration-3o1a"
+    }
+  },
+  "author": "human",
+  "body": "well we should assume that anything that can be changed will change and design for that",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/discover-storage-optimization-for-collaboration-3o1a",
+    "targetExcerpt": "Which .atelier/ files are actually edited concurrently most often in real team workflows (comments, decisions, pages, plan steps, initiative switches)?",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T17:19:07.748Z",
+  "updatedAt": "2026-12-25T17:22:08.505Z",
+  "signalId": "sig-6321bf4c",
+  "resolutionNote": "Incorporated all 3 confirmed constraints (all mutable artifacts can change concurrently, activeInitiativeId is local state, bounded initiatives prioritize smooth collaboration over file count), added a clear explanation + tradeoff table for dependencies.json drift baselines, and opened decision question q-storage-drift-baseline.",
+  "resolvedAt": "2026-12-25T17:22:08.505Z"
+}

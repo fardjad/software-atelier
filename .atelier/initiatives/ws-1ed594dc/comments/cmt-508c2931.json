@@ -1,0 +1,27 @@
+{
+  "id": "cmt-508c2931",
+  "phase": "discover",
+  "target": {
+    "kind": "section",
+    "id": "02-hypotheses-and-measures#1. Playbook-driven initiative workspace",
+    "label": "Chosen Solution, Hypotheses & Measures → 1. Playbook-driven initiative workspace"
+  },
+  "author": "human",
+  "body": "these vertical lines on the left are kinda making it hard to read. let's make sure everything is written in a cozy and simple way",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "urlPath": "/",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T20:22:05.010Z",
+  "updatedAt": "2026-12-19T20:22:28.416Z",
+  "signalId": "sig-228309d6",
+  "resolutionNote": "Removed the vertical left border lines and extra indentation on ### subsection blocks in DocumentCard so document prose reads cleanly and simply, while keeping hierarchical indentation in the On This Page TOC.",
+  "resolvedAt": "2026-12-19T20:22:28.416Z"
+}

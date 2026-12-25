@@ -1,0 +1,36 @@
+{
+  "id": "cmt-93eaa833",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxuuwg6g",
+    "label": "\"Quantifiable Measures Comment section Metric Bas…\" (Quantifiable Measures)",
+    "selector": "#page-02-hypotheses-and-measures",
+    "textSelection": {
+      "quote": "Quantifiable Measures Comment section Metric Baseline (Chat + plan.md) Target (Atelier v1) Timeframe Decision rework from hidden assumptions Frequent mid-build reversals Zero untracked stale one-way doors before Plan handoff Per initiative Human review focus (comment share) Unmeasured / ad-hoc diff comments ≥ 70% of human comments target Discuss, Model & Plan artifacts (derived from comments.json)",
+      "containerComponent": "page-card",
+      "heading": "Quantifiable Measures",
+      "pageSlug": "02-hypotheses-and-measures"
+    }
+  },
+  "author": "human",
+  "body": "I think these measure need way more explanation on what the user does in the base line and why it's bad and how atelier is fixing it and how we can have a proxy/metric to measure it",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "Quantifiable Measures Comment section Metric Baseline (Chat + plan.md) Target (Atelier v1) Timeframe Decision rework from hidden assumptions Frequent mid-build reversals Zero untracked stale one-way doors before Plan handoff Per initiative Human review focus (comment share) Unmeasured / ad-hoc diff comments ≥ 70% of human comments target Discuss, Model & Plan artifacts (derived from comments.json)",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T20:15:14.925Z",
+  "updatedAt": "2026-12-19T20:15:37.641Z",
+  "signalId": "sig-7b771514",
+  "resolutionNote": "Expanded Quantifiable Measures in 02-hypotheses-and-measures with a comparison summary table plus detailed per-measure explanations of baseline user behavior & failure mode, how Atelier fixes it, and the exact deterministic proxy metric.",
+  "resolvedAt": "2026-12-19T20:15:37.641Z"
+}

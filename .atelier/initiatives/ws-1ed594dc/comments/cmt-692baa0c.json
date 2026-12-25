@@ -1,0 +1,37 @@
+{
+  "id": "cmt-692baa0c",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3bsoay",
+    "label": "\"Should GrillingTreeBlock allow inline status tog…\" (Open Questions for Refinement)",
+    "selector": "#page-02b-tree-grilling-and-phase-alignment",
+    "textSelection": {
+      "quote": "Should GrillingTreeBlock allow inline status toggling (e.g. clicking a badge to mark settled or parked) directly from the mindmap?",
+      "prefix": "e against its dependsOn upstream pages?",
+      "suffix": "Should Align preview drifted upstream d",
+      "containerComponent": "markdown-viewer",
+      "heading": "Open Questions for Refinement",
+      "pageSlug": "02b-tree-grilling-and-phase-alignment"
+    }
+  },
+  "author": "human",
+  "body": "You should elaborate on that and give me some examples.",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02b-tree-grilling-and-phase-alignment",
+    "targetExcerpt": "Should GrillingTreeBlock allow inline status toggling (e.g. clicking a badge to mark settled or parked) directly from the mindmap?",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T18:30:21.713Z",
+  "updatedAt": "2026-12-25T18:31:38.162Z",
+  "signalId": "sig-7646d45a",
+  "resolutionNote": "Elaborated both open questions in 02b-tree-grilling-and-phase-alignment with option tables and concrete examples",
+  "resolvedAt": "2026-12-25T18:31:38.162Z"
+}

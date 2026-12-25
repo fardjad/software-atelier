@@ -1,0 +1,30 @@
+{
+  "id": "q-cli-vs-mcp",
+  "phase": "discuss",
+  "title": "CLI vs. MCP Tooling: agent interface boundary",
+  "prompt": "Every CLI call spawns a fresh Bun process and reads workspace files from disk, whereas an MCP server stays warm in memory and exposes typed tool schemas directly to the agent.\n\n**Concrete example (processing a 3-decision batch signal):**\n- **Option 1 (Pure CLI-first)**: optimize `atelier` CLI first (`outline`, `get-page`, `patch-page`, compact acks). Zero MCP config, works in every agent/terminal/CI script, and we can measure exact before/after byte savings immediately.\n- **Option 2 (CLI + optional `atelier mcp` stdio server)**: build the optimized CLI AND expose the same `AtelierService` over MCP stdio for zero-startup persistent sessions.\n\nWhich boundary should we target in this iteration?",
+  "kind": "single-choice",
+  "reversalCost": "hard",
+  "options": [
+    {
+      "id": "cli-first",
+      "label": "Pure CLI-first (recommended for now)",
+      "description": "Optimize the CLI boundary first — zero setup, universal agent compatibility, clean before/after benchmarks.",
+      "recommended": true
+    },
+    {
+      "id": "cli-plus-mcp",
+      "label": "CLI + optional `atelier mcp` stdio server",
+      "description": "Also expose `AtelierService` as structured MCP tools with a persistent process."
+    }
+  ],
+  "status": "answered",
+  "createdAt": "2026-12-25T20:17:18.054Z",
+  "answer": {
+    "selectedOptionIds": [
+      "cli-first"
+    ],
+    "freeText": "",
+    "answeredAt": "2026-12-25T20:18:32.849Z"
+  }
+}

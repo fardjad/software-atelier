@@ -1,0 +1,26 @@
+{
+  "id": "cmt-da760ccb",
+  "phase": "model",
+  "target": {
+    "kind": "page",
+    "id": "model",
+    "label": "3. Model & Design"
+  },
+  "author": "human",
+  "body": "Let's write a cost estimate for each of these scenarios with some example input/output",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "urlPath": "/pages/05-agent-cli-interaction-scenarios",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T20:36:23.485Z",
+  "updatedAt": "2026-12-25T20:36:49.943Z",
+  "signalId": "sig-dfc064bb",
+  "resolutionNote": "Added example CLI input/output snippets and per-scenario Gemini 4 Neon USD cost estimates to all 4 scenarios in 05-agent-cli-interaction-scenarios.",
+  "resolvedAt": "2026-12-25T20:36:49.943Z"
+}

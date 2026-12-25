@@ -1,0 +1,36 @@
+{
+  "id": "cmt-d91c85a7",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxuv3ps4",
+    "label": "\"Atelier encodes boundary rules as executable fit…\" (Architectural boundary drift)",
+    "selector": "#page-02-hypotheses-and-measures",
+    "textSelection": {
+      "quote": "Atelier encodes boundary rules as executable fitness tests in src/atelier.test.ts and requires them in every Executable Plan instead of leaving them as prose. We measure this via automated import-boundary assertions in bun test scanning src/model/** and src/application/**. Target: 0 violations on every run.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Architectural boundary drift",
+      "pageSlug": "02-hypotheses-and-measures"
+    }
+  },
+  "author": "human",
+  "body": "I don't think we should make the solution/executable plan dependent on atelier but having architecture/boundary test is a good idea and we should do it",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "Atelier encodes boundary rules as executable fitness tests in src/atelier.test.ts and requires them in every Executable Plan instead of leaving them as prose. We measure this via automated import-boundary assertions in bun test scanning src/model/** and src/application/**. Target: 0 violations on every run.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T20:20:53.959Z",
+  "updatedAt": "2026-12-19T20:21:09.693Z",
+  "signalId": "sig-702413bd",
+  "resolutionNote": "Clarified in 02-hypotheses-and-measures that architecture/boundary tests are repo-native and the built solution / Executable Plan never depends on Atelier.",
+  "resolvedAt": "2026-12-19T20:21:09.693Z"
+}

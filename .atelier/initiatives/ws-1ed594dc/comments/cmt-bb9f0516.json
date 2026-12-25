@@ -1,0 +1,36 @@
+{
+  "id": "cmt-bb9f0516",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my39bkvu",
+    "label": "\"What is the acceptable file-count / directory-si…\" (Atelier)",
+    "selector": "[data-atelier-component=\"template-document-view\"]",
+    "textSelection": {
+      "quote": "What is the acceptable file-count / directory-size tradeoff for Git status readability and CLI/UI scan performance?",
+      "prefix": "erived/recomputable or committed state?",
+      "suffix": "Discovery Input & Sources · 5 capturedO",
+      "containerComponent": "template-document-view",
+      "heading": "Atelier"
+    }
+  },
+  "author": "human",
+  "body": "so atelier initiatives are not meant to grow infinitely. supporting smooth collaboration is a priority and once something is implemented and done and such, the user is expected to absorb the pages to keep things tidy. so we should design with that assumption in mind",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/discover-storage-optimization-for-collaboration-3o1a",
+    "targetExcerpt": "What is the acceptable file-count / directory-size tradeoff for Git status readability and CLI/UI scan performance?",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T17:21:04.896Z",
+  "updatedAt": "2026-12-25T17:22:08.505Z",
+  "signalId": "sig-6321bf4c",
+  "resolutionNote": "Incorporated all 3 confirmed constraints (all mutable artifacts can change concurrently, activeInitiativeId is local state, bounded initiatives prioritize smooth collaboration over file count), added a clear explanation + tradeoff table for dependencies.json drift baselines, and opened decision question q-storage-drift-baseline.",
+  "resolvedAt": "2026-12-25T17:22:08.505Z"
+}

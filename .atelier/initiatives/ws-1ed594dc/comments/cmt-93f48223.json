@@ -1,0 +1,36 @@
+{
+  "id": "cmt-93f48223",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxut0eu1",
+    "label": "\"Codebase Reality & Hard Constraints Comment sect…\" (Problem Brief & Codebase Reality)",
+    "selector": "#page-01-problem-brief",
+    "textSelection": {
+      "quote": "Codebase Reality & Hard Constraints Comment section Stack: Bun all the way (runtime, bundler, dev server, bun test), modern TypeScript, React + Tailwind CSS v4, Zod, Biome + dprint. Look & Feel: Flat, sharp-corner design (border-radius: 0, zero drop shadows) with light-dark() semantic tokens and System / Light / Dark themes. Architecture: Strict hexagonal Ports & Adapters (src",
+      "containerComponent": "page-card",
+      "heading": "Problem Brief & Codebase Reality",
+      "pageSlug": "01-problem-brief"
+    }
+  },
+  "author": "human",
+  "body": "This is not the problem. This is the solution",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "Codebase Reality & Hard Constraints Comment section Stack: Bun all the way (runtime, bundler, dev server, bun test), modern TypeScript, React + Tailwind CSS v4, Zod, Biome + dprint. Look & Feel: Flat, sharp-corner design (border-radius: 0, zero drop shadows) with light-dark() semantic tokens and System / Light / Dark themes. Architecture: Strict hexagonal Ports & Adapters (src",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T19:22:20.575Z",
+  "updatedAt": "2026-12-19T19:23:50.794Z",
+  "signalId": "sig-1e376a6a",
+  "resolutionNote": "Reframed 01-problem-brief to focus strictly on the problem, failure modes, and external environment constraints (removed stack, design-system, hexagonal architecture, and CLI implementation choices) and consolidated those solution choices into 02-hypotheses-and-measures.",
+  "resolvedAt": "2026-12-19T19:23:50.794Z"
+}

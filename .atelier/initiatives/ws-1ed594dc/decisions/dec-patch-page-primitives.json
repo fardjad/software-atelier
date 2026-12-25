@@ -1,0 +1,13 @@
+{
+  "id": "dec-patch-page-primitives",
+  "title": "Document Editing Primitives: --section + exact --find/--replace",
+  "verdict": "atelier patch-page supports both heading-scoped --section updates and exact --find/--replace snippets (failing on ambiguous matches).",
+  "rationale": "Eliminates full-body Markdown rewrites with zero LLM line-number drift while handling both surgical 1-line edits and whole-section rewrites.",
+  "reversalCost": "cheap",
+  "status": "accepted",
+  "dependsOn": [],
+  "linkedPhases": [
+    "discuss"
+  ],
+  "updatedAt": "2026-12-25T20:25:28.107Z"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "cmt-f0964aad",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxut3w9e",
+    "label": "\"Environment Reality & External Constraints Comme…\" (Problem Brief & Codebase Reality)",
+    "selector": "#page-01-problem-brief",
+    "textSelection": {
+      "quote": "Environment Reality & External Constraints Comment section Skill packaging: Must live as a self-contained Agent Skill under skills/software-atelier/ in the my-skills repository, following repo conventions (SKILL.md entrypoint, explicit MIT attribution for adapted third-party guides). Harness independence: Must work across different agent harnesses (OMP, Claude Desktop, Claude Code, future MCP or t",
+      "containerComponent": "page-card",
+      "heading": "Problem Brief & Codebase Reality",
+      "pageSlug": "01-problem-brief"
+    }
+  },
+  "author": "human",
+  "body": "anything that doesn't say much about the problem and is about making decisions should part of the solution direction",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "Environment Reality & External Constraints Comment section Skill packaging: Must live as a self-contained Agent Skill under skills/software-atelier/ in the my-skills repository, following repo conventions (SKILL.md entrypoint, explicit MIT attribution for adapted third-party guides). Harness independence: Must work across different agent harnesses (OMP, Claude Desktop, Claude Code, future MCP or t",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T19:25:03.127Z",
+  "updatedAt": "2026-12-19T19:25:24.323Z",
+  "signalId": "sig-38badd14",
+  "resolutionNote": "Removed decision-shaped constraints and v1 scoping choices from 01-problem-brief (keeping only the problem statement, affected roles, and current baseline reality) and moved packaging, harness-agnostic receiver, local-first storage, and v1 non-goals into 02-hypotheses-and-measures under Solution Direction, Constraints & Scope (v1).",
+  "resolvedAt": "2026-12-19T19:25:24.323Z"
+}

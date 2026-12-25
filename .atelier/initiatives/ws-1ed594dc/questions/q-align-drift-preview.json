@@ -1,0 +1,35 @@
+{
+  "id": "q-align-drift-preview",
+  "phase": "discuss",
+  "title": "Preview drifted upstream deltas before Align",
+  "prompt": "When clicking Align on a phase or page (for example `Align \"3. Model & Design\"`), should Atelier emit the alignment signal immediately or show a drift preview first?",
+  "kind": "single-choice",
+  "reversalCost": "cheap",
+  "options": [
+    {
+      "id": "preview-modal",
+      "label": "Drift preview modal with checkboxes",
+      "description": "Lists stale pages and which upstream pages changed (with timestamps), lets you uncheck unrelated pages and add an optional focus note before clicking Align Selected.",
+      "recommended": true
+    },
+    {
+      "id": "smart-hybrid",
+      "label": "Smart hybrid (1-click for single drift, modal for multi-page drift)",
+      "description": "Emits immediately when only 1 upstream page drifted; opens the preview checklist when 2+ upstream sources or 3+ target pages are affected."
+    },
+    {
+      "id": "immediate",
+      "label": "Immediate emit (current behavior)",
+      "description": "1-click emit with no modal; fastest when you already know what changed, no chance to exclude unrelated drift."
+    }
+  ],
+  "status": "answered",
+  "createdAt": "2026-12-25T18:33:11.584Z",
+  "answer": {
+    "selectedOptionIds": [
+      "preview-modal"
+    ],
+    "freeText": "",
+    "answeredAt": "2026-12-25T19:01:14.007Z"
+  }
+}

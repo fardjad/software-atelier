@@ -1,0 +1,34 @@
+{
+  "id": "cmt-f24b4c66",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxuvbcsl",
+    "label": "\"editorial Architecture & Flat Sharp-Corner Desig…\"",
+    "selector": "[data-atelier-component=\"discovery-sources\"]",
+    "textSelection": {
+      "quote": "Hexagonal Architecture & Flat Sharp-Corner Design System NOTE Reference repo hexagonal Bun/TypeScript reference architecture: hexagonal layers (infrastructure -> application -> model), Bun + TypeScript + Tailwind v4 + Biome/dprint, flat sharp-corner UI (border-radius: 0, no drop shadows) with light-dark() semantic tokens and system/light/dark theme switcher.",
+      "containerComponent": "discovery-sources"
+    }
+  },
+  "author": "human",
+  "body": "I don't want external org stuff to be in this repo because this will be public so make sure the history and such and even prompts and what end up in this my-skills repo has no link/connection to external org",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "Hexagonal Architecture & Flat Sharp-Corner Design System NOTE Reference repo hexagonal Bun/TypeScript reference architecture: hexagonal layers (infrastructure -> application -> model), Bun + TypeScript + Tailwind v4 + Biome/dprint, flat sharp-corner UI (border-radius: 0, no drop shadows) with light-dark() semantic tokens and system/light/dark theme switcher.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T20:26:50.376Z",
+  "updatedAt": "2026-12-19T20:27:22.452Z",
+  "signalId": "sig-dbb467a8",
+  "resolutionNote": "Removed all external repo references from DESIGN.md, styles.css, DEC-006, 03-decisions-and-tradeoffs, and local .atelier workspace history.",
+  "resolvedAt": "2026-12-19T20:27:22.452Z"
+}

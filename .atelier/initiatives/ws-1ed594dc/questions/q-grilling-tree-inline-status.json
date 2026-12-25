@@ -1,0 +1,35 @@
+{
+  "id": "q-grilling-tree-inline-status",
+  "phase": "discuss",
+  "title": "Inline status toggling in GrillingTreeBlock",
+  "prompt": "How should users change a topic's status ([frontier], [open], [settled], [parked]) in the Tree Grilling mindmap? For example, changing `- [open] **Offline sync**: ...` to `- [parked] **Offline sync**: ...`.",
+  "kind": "single-choice",
+  "reversalCost": "cheap",
+  "options": [
+    {
+      "id": "popover",
+      "label": "Compact 4-status popover on badge click",
+      "description": "Clicking a status badge opens a 4-item picker (frontier, open, settled, parked) and rewrites that Markdown line immediately. Exact in 1 click without overshooting.",
+      "recommended": true
+    },
+    {
+      "id": "cycle",
+      "label": "Click badge to cycle status",
+      "description": "Clicking cycles open -> frontier -> settled -> parked. Fast with zero extra UI, but easy to overshoot by one click."
+    },
+    {
+      "id": "markdown-only",
+      "label": "Keep Markdown-only editing",
+      "description": "Status tags are edited only in Markdown or by the agent. Zero risk of accidental clicks, slower for human triage."
+    }
+  ],
+  "status": "answered",
+  "createdAt": "2026-12-25T18:33:11.520Z",
+  "answer": {
+    "selectedOptionIds": [
+      "popover"
+    ],
+    "freeText": "",
+    "answeredAt": "2026-12-25T19:01:14.007Z"
+  }
+}

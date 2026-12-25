@@ -1,0 +1,30 @@
+{
+  "id": "q-signal-handoff",
+  "phase": "discuss",
+  "title": "Signal Handoff & Context: warm vs. lean `listen`",
+  "prompt": "Right now, `atelier listen --once` outputs only the raw signal (`targetExcerpt` + `viewport`) and duplicates a long `nextStep` reminder on both stdout and stderr. The agent then needs 2–3 extra CLI calls just to see what page, headings, and upstream decisions are involved.\n\n**Note on `viewport`**: `viewport` (and `region` coordinates) will always be **kept** for `self-dev`, `ui-element`, and `screen-region` signals where layout/screen geometry matters — only omitted on plain `workspace` text/question/plan signals.\n\n**Concrete example (user comments on a section of a page):**\n- **Today**: `listen` returns `targetExcerpt` only → agent runs `snapshot | jq` (335 KB) → agent runs `drift` (17.7 KB) → finally acts.\n- **Option 1 (Warm compact bundle)**: `listen` attaches `{ targetSummary, targetHeadings, directUpstreams: [{id, title}], linkedDecisionIds }` (~1.5 KB), keeps `viewport` only for UI/region signals, and prints a single concise `nextStep`.\n- **Option 2 (Ultra-lean signal only)**: keep `listen` tiny (~400 bytes) and let the agent call `atelier context --for page:<slug>` only when needed.\n\nWhich signal handoff style do you prefer?",
+  "kind": "single-choice",
+  "reversalCost": "cheap",
+  "options": [
+    {
+      "id": "warm-compact",
+      "label": "Warm compact bundle (recommended)",
+      "description": "Attach ~1.5 KB of target summary, headings, upstreams, and linked decision IDs directly to `listen`; keep `viewport` only on UI/region signals and drop duplicate reminders.",
+      "recommended": true
+    },
+    {
+      "id": "lean-signal",
+      "label": "Ultra-lean signal only",
+      "description": "Keep `listen` payload minimal (~400 bytes) and rely on `atelier context --for` on demand."
+    }
+  ],
+  "status": "answered",
+  "createdAt": "2026-12-25T20:29:39.875Z",
+  "answer": {
+    "selectedOptionIds": [
+      "warm-compact"
+    ],
+    "freeText": "",
+    "answeredAt": "2026-12-25T20:31:08.825Z"
+  }
+}

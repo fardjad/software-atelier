@@ -1,0 +1,35 @@
+{
+  "id": "q-low-token-mutations",
+  "phase": "discuss",
+  "title": "Low-Token Mutations: write echo & edit style",
+  "prompt": "Right now, every CLI write command pretty-prints the **entire** mutated record back to stdout, and `upsert-page` requires regenerating the entire Markdown `body` even for a 2-line fix.\n\n**Concrete example (marking 4 plan steps done + fixing 1 paragraph):**\n- **Today**: `complete-step` prints the full `ExecutablePlan` 4 times (~20 KB echoed); `reconcile` prints 1,957 lines (50+ KB); `upsert-page` echoes the entire page `body` + 500-char `guidance`.\n- **Option 1 (Minimal ack + `patch-page`)**: writes return `{\"ok\":true,\"slug\":\"...\",\"updatedAt\":\"...\"}` (~80 bytes, `--verbose` for full object), plus `atelier patch-page <slug> --section \"## Heading\"` or `--find/--replace`.\n- **Option 2 (Minimal ack only)**: shrink stdout echoes to ~80 bytes, keep full-body `upsert-page`.\n- **Option 3 (Minimal ack + `patch-page` + `atelier batch`)**: also allow multiple mutations in 1 CLI call (`atelier batch --json '[...]'`).\n\nWhich write protocol should we adopt?",
+  "kind": "single-choice",
+  "reversalCost": "cheap",
+  "options": [
+    {
+      "id": "minimal-ack-plus-patch",
+      "label": "Minimal JSON ack + `patch-page` (recommended)",
+      "description": "~80-byte write acks by default (`--verbose` opt-in) plus targeted section/snippet `patch-page`.",
+      "recommended": true
+    },
+    {
+      "id": "minimal-ack-only",
+      "label": "Minimal JSON ack only",
+      "description": "Cut stdout echo waste immediately without adding a patch format."
+    },
+    {
+      "id": "batch-too",
+      "label": "Minimal ack + `patch-page` + `atelier batch`",
+      "description": "Also support multi-operation JSON batches in one CLI invocation."
+    }
+  ],
+  "status": "answered",
+  "createdAt": "2026-12-25T20:17:17.829Z",
+  "answer": {
+    "selectedOptionIds": [
+      "minimal-ack-plus-patch"
+    ],
+    "freeText": "",
+    "answeredAt": "2026-12-25T20:26:00.579Z"
+  }
+}

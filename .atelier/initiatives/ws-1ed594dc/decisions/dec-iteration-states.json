@@ -1,0 +1,13 @@
+{
+  "id": "dec-iteration-states",
+  "title": "Iteration-to-execution document states: Open / Aligned / Settled",
+  "verdict": "Replace manual editorial statuses (seed/draft/review/approved/stale) with derived states: Open, Aligned, Settled.",
+  "rationale": "Communicates real alignment and execution readiness end to end and pairs directly with Align and Close Iteration.",
+  "reversalCost": "hard",
+  "status": "accepted",
+  "dependsOn": [],
+  "linkedPhases": [
+    "discuss"
+  ],
+  "updatedAt": "2026-12-25T19:01:56.163Z"
+}

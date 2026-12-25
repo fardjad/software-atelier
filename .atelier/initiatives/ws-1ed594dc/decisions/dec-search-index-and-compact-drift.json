@@ -1,0 +1,13 @@
+{
+  "id": "dec-search-index-and-compact-drift",
+  "title": "Full Historical Search Index & Compact Default Drift",
+  "verdict": "Index archived iterations, build report, and impactReport in atelier search; default atelier drift to compact drifted-only output (--all for full graph).",
+  "rationale": "Prevents historical blind spots after Close Iteration while shrinking clean drift checks from 17.7 KB to ~200 bytes.",
+  "reversalCost": "cheap",
+  "status": "accepted",
+  "dependsOn": [],
+  "linkedPhases": [
+    "discuss"
+  ],
+  "updatedAt": "2026-12-25T20:30:23.872Z"
+}

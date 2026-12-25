@@ -1,0 +1,26 @@
+{
+  "id": "cmt-d4d44516",
+  "phase": "discover",
+  "target": {
+    "kind": "page",
+    "id": "discover",
+    "label": "1. Discover"
+  },
+  "author": "human",
+  "body": "okay now that we solved the Collaboration Storage problem, we should just write down the list of problems we are solving and not make it like a decision log",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "urlPath": "/pages/01-problem-brief",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T18:05:42.630Z",
+  "updatedAt": "2026-12-25T18:06:05.630Z",
+  "signalId": "sig-55c6cd63",
+  "resolutionNote": "Cleaned up 01-problem-brief into a concise, strictly problem-only list of the 5 problems we are solving (removed decision-log and implementation-status prose), verified 0 validation issues, and reconciled drift to 0.",
+  "resolvedAt": "2026-12-25T18:06:05.630Z"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "cmt-1575760a",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxuv269w",
+    "label": "\"draw a frozen-UI rectangle (⌘⇧A)\" (Feedback Loop Friction (Signal Pickup Latency))",
+    "selector": "#page-02-hypotheses-and-measures",
+    "textSelection": {
+      "quote": "draw a frozen-UI rectangle (⌘⇧A)",
+      "prefix": "How Atelier fixes it: Highlight text,",
+      "suffix": ", or click a diagram node to emit a stru",
+      "containerComponent": "markdown-viewer",
+      "heading": "Feedback Loop Friction (Signal Pickup Latency)",
+      "pageSlug": "02-hypotheses-and-measures"
+    }
+  },
+  "author": "human",
+  "body": "frozen ui is a solution to another problem we created with atelier.\n\nso to solve the problem of targeting something with text, we introduced comments on selections and arbitrary areas. because selecting text and is not always the best way and that can become hard to do when the ui is interactive, we freeze the UI when selection is happening to prevent that",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "draw a frozen-UI rectangle (⌘⇧A)",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T20:19:42.024Z",
+  "updatedAt": "2026-12-19T20:19:56.966Z",
+  "signalId": "sig-fa195407",
+  "resolutionNote": "Clarified in 02-hypotheses-and-measures that area selection handles non-text targets and UI freeze exists specifically to keep interactive elements (menus, popovers, controls) stable while selecting.",
+  "resolvedAt": "2026-12-19T20:19:56.966Z"
+}

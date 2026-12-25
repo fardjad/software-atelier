@@ -1,0 +1,36 @@
+{
+  "id": "cmt-ec5ae7d4",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my39xdle",
+    "label": "\"Collaboration Storage Baseline & Problem Constra…\" (Collaboration Storage Baseline & Problem Constraints)",
+    "selector": "#page-01-problem-brief",
+    "textSelection": {
+      "quote": "Collaboration Storage Baseline & Problem Constraints",
+      "suffix": "Comment section",
+      "containerComponent": "page-card",
+      "heading": "Collaboration Storage Baseline & Problem Constraints",
+      "pageSlug": "01-problem-brief"
+    }
+  },
+  "author": "human",
+  "body": "did we find a solution for these in phase 2?",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/01-problem-brief",
+    "targetExcerpt": "Collaboration Storage Baseline & Problem Constraints",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T17:38:01.886Z",
+  "updatedAt": "2026-12-25T17:38:56.215Z",
+  "signalId": "sig-337c2d90",
+  "resolutionNote": "Not yet for the shared collections — only local state (dec-storage-local-state) was settled. Added a full Collaboration-First Storage Solution section to page:02-hypotheses-and-measures covering every row of the Problem Brief table (per-record files, split plan/impact steps, midpoint page ordering) and opened 2 decision questions in Discuss & Decide: q-storage-record-format and q-storage-migration.",
+  "resolvedAt": "2026-12-25T17:38:56.215Z"
+}

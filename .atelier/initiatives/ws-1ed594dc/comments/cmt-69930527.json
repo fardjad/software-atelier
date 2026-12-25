@@ -1,0 +1,37 @@
+{
+  "id": "cmt-69930527",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my396enm",
+    "label": "\"Describe the concrete pain, failure mode, or opp…\" (Storage Optimization for Collaboration)",
+    "selector": "#page-discover-storage-optimization-for-collaboration-3o1a",
+    "textSelection": {
+      "quote": "Describe the concrete pain, failure mode, or opportunity — without prescribing a fix or architecture.",
+      "prefix": "uestionsProblem StatementComment section",
+      "suffix": "Who Is Affected & Current Failure ModesC",
+      "containerComponent": "page-card",
+      "heading": "Storage Optimization for Collaboration",
+      "pageSlug": "discover-storage-optimization-for-collaboration-3o1a"
+    }
+  },
+  "author": "human",
+  "body": "so the problem is, when multiple people are working with atelier in a repo, we should use a file storage mechanism that:\n\n1. minimizes merge conflicts and such\n2. makes it easy to sync changes and resolve conflicts if any (avoiding conflicts is always preferred)\n\nsince we have page merging capabilities the user can also merge multiple pages and keep things tidy in case there is a duplicate",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/discover-storage-optimization-for-collaboration-3o1a",
+    "targetExcerpt": "Describe the concrete pain, failure mode, or opportunity — without prescribing a fix or architecture.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T17:17:03.545Z",
+  "updatedAt": "2026-12-25T17:17:40.940Z",
+  "signalId": "sig-0028762a",
+  "resolutionNote": "Populated Problem Brief for 'Storage Optimization for Collaboration' with problem statement, Mermaid concurrent-conflict flow, evidence table of current .atelier/ files, and open questions (strictly problem-only).",
+  "resolvedAt": "2026-12-25T17:17:40.940Z"
+}

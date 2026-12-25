@@ -1,0 +1,37 @@
+{
+  "id": "cmt-213ef75a",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3f4bad",
+    "label": "\"Describe the concrete pain, failure mode, or opp…\" (Problem Brief & Current Reality)",
+    "selector": "#page-discover-problem-brief-current-reality-07dp",
+    "textSelection": {
+      "quote": "Describe the concrete pain, failure mode, or opportunity — without prescribing a fix or architecture.",
+      "prefix": "EvidenceProblem StatementComment section",
+      "suffix": "Who Is Affected & Current Failure ModesC",
+      "containerComponent": "page-card",
+      "heading": "Problem Brief & Current Reality",
+      "pageSlug": "discover-problem-brief-current-reality-07dp"
+    }
+  },
+  "author": "human",
+  "body": "The agent that listens to the signals might consume too much tokens due to the inefficiencies of communication and feeding and discovering relevant context and requests to the agent. So I want to do a full research of this given the architectural constraints of the project and its design philosophy.\n\n1. Atelier files should never be read or modified directly by the listening agent.\n2. The tooling that is used by the listening agent which could be the atelier CLI for now should make it very easy and extremely efficient to access and modify whatever the agent needs and token efficiency should be a factor.\n3. After making things more efficient, we should still be sure that discovery is not hurt by this. So we should be able to feed whatever that's needed to agent while not making things worse.",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/discover-problem-brief-current-reality-07dp",
+    "targetExcerpt": "Describe the concrete pain, failure mode, or opportunity — without prescribing a fix or architecture.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T20:03:23.568Z",
+  "updatedAt": "2026-12-25T20:04:24.356Z",
+  "signalId": "sig-ad2bc240",
+  "resolutionNote": "Populated Problem Brief (discover-problem-brief-current-reality-07dp) with measured CLI payload baselines (snapshot: 335KB, drift: 17.7KB) and 5 concrete failure modes under the 3 architectural constraints.",
+  "resolvedAt": "2026-12-25T20:04:24.356Z"
+}

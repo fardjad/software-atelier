@@ -1,0 +1,35 @@
+{
+  "id": "q-lifecycle-terminology",
+  "phase": "discuss",
+  "title": "Terminology for iteration-to-execution document states",
+  "prompt": "What pair/trio of terms best replaces seed/draft/review/approved/stale to distinguish documents connected all the way to executed code vs. those with unfinished alignment or execution?",
+  "kind": "single-choice",
+  "reversalCost": "cheap",
+  "options": [
+    {
+      "id": "shipped-active-unaligned",
+      "label": "Unaligned / Planned / Shipped",
+      "description": "Unaligned = edited or not yet propagated downstream; Planned = aligned to pending plan steps; Shipped = executed and ready to absorb.",
+      "recommended": true
+    },
+    {
+      "id": "open-aligned-settled",
+      "label": "Open / Aligned / Settled",
+      "description": "Open = needs alignment or execution; Aligned = synced to plan; Settled = executed end-to-end and ready to absorb."
+    },
+    {
+      "id": "pending-synced-grounded",
+      "label": "Pending / Synced / Grounded",
+      "description": "Pending = unfinished iteration; Synced = aligned across phases; Grounded = verified in code."
+    }
+  ],
+  "status": "answered",
+  "createdAt": "2026-12-25T18:40:22.990Z",
+  "answer": {
+    "selectedOptionIds": [
+      "open-aligned-settled"
+    ],
+    "freeText": "",
+    "answeredAt": "2026-12-25T19:01:14.007Z"
+  }
+}

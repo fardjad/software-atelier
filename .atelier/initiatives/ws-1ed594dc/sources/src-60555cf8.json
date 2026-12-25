@@ -1,0 +1,7 @@
+{
+  "id": "src-60555cf8",
+  "title": "Hexagonal Architecture & Flat Sharp-Corner Design System",
+  "kind": "note",
+  "content": "Reference repo hexagonal Bun/TypeScript reference architecture: hexagonal layers (infrastructure -> application -> model), Bun + TypeScript + Tailwind v4 + Biome/dprint, flat sharp-corner UI (border-radius: 0, no drop shadows) with light-dark() semantic tokens and system/light/dark theme switcher.",
+  "addedAt": "2026-12-19T18:56:06.655Z"
+}

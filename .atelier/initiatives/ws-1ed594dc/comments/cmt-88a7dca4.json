@@ -1,0 +1,27 @@
+{
+  "id": "cmt-88a7dca4",
+  "phase": "model",
+  "target": {
+    "kind": "page",
+    "id": "model",
+    "label": "3. Model & Design"
+  },
+  "author": "human",
+  "body": "I think here we should show the data types with some pseudocode or something like typescript and have links to those pages.\n\nso when showing the domain model, each model should have its own page with explanation and schema, invariants, and snippets to make it easy to edit",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "urlPath": "/",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T20:31:03.987Z",
+  "updatedAt": "2026-12-19T20:32:15.998Z",
+  "signalId": "sig-8b34a54e",
+  "resolutionNote": "Added internal page:<slug> links, added the built-in domain-entity template and updated domain-model & hypotheses-measures templates, created 5 dedicated per-model pages (04a–04e) with TypeScript schemas/invariants/snippets, and turned 04-domain-model-and-invariants into a linked index.",
+  "resolvedAt": "2026-12-19T20:32:15.998Z"
+}

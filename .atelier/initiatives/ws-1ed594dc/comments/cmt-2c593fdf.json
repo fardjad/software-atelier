@@ -1,0 +1,35 @@
+{
+  "id": "cmt-2c593fdf",
+  "phase": "report",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxuxtfke",
+    "label": "\"Schema only\" (4. Recommended Decision Summary)",
+    "selector": "#page-07c-core-vs-playbook-review",
+    "textSelection": {
+      "quote": "Schema only",
+      "containerComponent": "markdown-viewer",
+      "heading": "4. Recommended Decision Summary",
+      "pageSlug": "07c-core-vs-playbook-review"
+    }
+  },
+  "author": "human",
+  "body": "What does this mean",
+  "status": "resolved",
+  "context": {
+    "phase": "report",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "Schema only",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T21:36:53.028Z",
+  "updatedAt": "2026-12-19T21:37:12.900Z",
+  "signalId": "sig-6c5896a6",
+  "resolutionNote": "Clarified 'Schema only' in 07c-core-vs-playbook-review: core keeps only the DocumentTemplate/Playbook TypeScript interfaces and generic engine, while the concrete 16 Hyperagentic templates and default playbook data move to src/playbooks/hyperagentic/.",
+  "resolvedAt": "2026-12-19T21:37:12.900Z"
+}

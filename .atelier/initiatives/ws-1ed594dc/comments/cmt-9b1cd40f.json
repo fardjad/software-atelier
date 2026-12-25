@@ -1,0 +1,26 @@
+{
+  "id": "cmt-9b1cd40f",
+  "phase": "model",
+  "target": {
+    "kind": "page",
+    "id": "model",
+    "label": "3. Model & Design"
+  },
+  "author": "human",
+  "body": "let's update this for the solution we haven't implemented yet in phase 2",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "urlPath": "/phases/model",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T17:55:23.155Z",
+  "updatedAt": "2026-12-25T17:56:33.862Z",
+  "signalId": "sig-defa95d2",
+  "resolutionNote": "Updated Phase 3 (Model & Design) across C2 Containers (04-c4-c2-containers), Model: Initiative (04b-model-initiative), Model: Comment & Signal (04e-model-signal-comment), Layer: Infrastructure (05c-layer-infrastructure), and Decisions & ADRs (05d-decisions-and-adrs) to specify the target conflict-free per-record storage layout, local-only .atelier/.local/ state, random IDs, midpoint page ordering, orphan-comment validation, and auto-migrate-on-write.",
+  "resolvedAt": "2026-12-25T17:56:33.862Z"
+}

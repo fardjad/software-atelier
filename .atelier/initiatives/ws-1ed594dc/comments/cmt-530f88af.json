@@ -1,0 +1,26 @@
+{
+  "id": "cmt-530f88af",
+  "phase": "report",
+  "target": {
+    "kind": "section",
+    "id": "07c-core-vs-playbook-review#4. Recommended Decision Summary",
+    "label": "Review: Core Domain vs. Playbooks & Templates → 4. Recommended Decision Summary"
+  },
+  "author": "human",
+  "body": "I agree with these, let's update docs to reflect these",
+  "status": "resolved",
+  "context": {
+    "phase": "report",
+    "selfDev": false,
+    "urlPath": "/",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T21:38:17.134Z",
+  "updatedAt": "2026-12-19T21:39:04.798Z",
+  "signalId": "sig-07246ba7",
+  "resolutionNote": "Recorded DEC-012 (Core Domain vs. Playbook Boundary), updated 04a-model-playbook and 05a-layer-model to reflect the agreed split, approved 07c-core-vs-playbook-review, and reconciled drift to 0.",
+  "resolvedAt": "2026-12-19T21:39:04.798Z"
+}

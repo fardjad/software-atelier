@@ -1,0 +1,37 @@
+{
+  "id": "cmt-62bd7e11",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxuuex1b",
+    "label": "\"Solve the linear-chat planning bottleneck by shi…\" (Chosen Solution Bet)",
+    "selector": "#page-02-hypotheses-and-measures",
+    "textSelection": {
+      "quote": "Solve the linear-chat planning bottleneck by shipping Software Atelier as a self-contained Bun/TypeScript Agent Skill combining a Playbook-driven Initiative workspace with a receiver-agnostic signal loop",
+      "suffix": ":",
+      "containerComponent": "markdown-viewer",
+      "heading": "Chosen Solution Bet",
+      "pageSlug": "02-hypotheses-and-measures"
+    }
+  },
+  "author": "human",
+  "body": "but/ts is less important so mention that in a section for stack. Playbook driven and receiver agnoistic signal loop are very important. Explain them one by one.\n\nAnd explain why they exist and how they are useful",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "Solve the linear-chat planning bottleneck by shipping Software Atelier as a self-contained Bun/TypeScript Agent Skill combining a Playbook-driven Initiative workspace with a receiver-agnostic signal loop",
+    "viewport": {
+      "width": 2310,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T20:01:36.968Z",
+  "updatedAt": "2026-12-19T20:02:23.804Z",
+  "signalId": "sig-87733004",
+  "resolutionNote": "Rewrote 02-hypotheses-and-measures to explain Playbook-driven Initiative Workspace and Receiver-Agnostic Signal Loop one by one (what/why/how useful) and moved Bun/TS stack details into a dedicated Tech Stack & Implementation Architecture section.",
+  "resolvedAt": "2026-12-19T20:02:23.804Z"
+}

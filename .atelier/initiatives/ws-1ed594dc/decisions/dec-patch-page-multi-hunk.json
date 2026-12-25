@@ -1,0 +1,13 @@
+{
+  "id": "dec-patch-page-multi-hunk",
+  "title": "Atomic Multi-Hunk patch-page (--json + Single-Edit Flags)",
+  "verdict": "atelier patch-page accepts both single-edit CLI flags (--section/--find/--replace) and an atomic --json array of disjoint hunks in one call.",
+  "rationale": "Avoids N separate CLI process spawns and validation passes when applying 2-4 small edits to a page.",
+  "reversalCost": "cheap",
+  "status": "accepted",
+  "dependsOn": [],
+  "linkedPhases": [
+    "discuss"
+  ],
+  "updatedAt": "2026-12-25T20:27:01.557Z"
+}

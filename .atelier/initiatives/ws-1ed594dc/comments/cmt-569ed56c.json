@@ -1,0 +1,35 @@
+{
+  "id": "cmt-569ed56c",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my39ezmm",
+    "label": "\"B. Local-only baseline (move dependencies.json i…\" (Open Question: How Should Drift Baselines (dependencies.json) Work?)",
+    "selector": "#page-discover-storage-optimization-for-collaboration-3o1a",
+    "textSelection": {
+      "quote": "B. Local-only baseline (move dependencies.json into gitignored .atelier/.local/) Nothing shared; each developer's machine tracks drift only from what it saw locally. Zero Git conflicts ever. A teammate pulling a PR where Alice changed an upstream doc without updating downstream sees 0 stale instead of a warning.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Open Question: How Should Drift Baselines (dependencies.json) Work?",
+      "pageSlug": "discover-storage-optimization-for-collaboration-3o1a"
+    }
+  },
+  "author": "human",
+  "body": "I like this better",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/discover-storage-optimization-for-collaboration-3o1a",
+    "targetExcerpt": "B. Local-only baseline (move dependencies.json into gitignored .atelier/.local/) Nothing shared; each developer's machine tracks drift only from what it saw locally. Zero Git conflicts ever. A teammate pulling a PR where Alice changed an upstream doc without updating downstream sees 0 stale instead of a warning.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T17:23:43.972Z",
+  "updatedAt": "2026-12-25T17:24:37.302Z",
+  "signalId": "sig-be5b78ec",
+  "resolutionNote": "Recorded Option B (local-only drift baselines in .atelier/.local/) in decision dec-storage-local-state and updated Storage Optimization for Collaboration Problem Brief to review status.",
+  "resolvedAt": "2026-12-25T17:24:37.302Z"
+}

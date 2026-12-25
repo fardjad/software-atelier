@@ -1,0 +1,36 @@
+{
+  "id": "cmt-b237bd28",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxut32fs",
+    "label": "\"Skill maintainers: Iterating on an interactive p…\" (Who Is Affected & Current Failure Modes)",
+    "selector": "#page-01-problem-brief",
+    "textSelection": {
+      "quote": "Skill maintainers: Iterating on an interactive planning tool itself suffers from the same slow, text-only feedback loop unless the tool can also be refined through direct visual feedback.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Who Is Affected & Current Failure Modes",
+      "pageSlug": "01-problem-brief"
+    }
+  },
+  "author": "human",
+  "body": "There's nothing special about skill maintainers",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "architectureLens": "ports-and-adapters",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "Skill maintainers: Iterating on an interactive planning tool itself suffers from the same slow, text-only feedback loop unless the tool can also be refined through direct visual feedback.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T19:24:24.476Z",
+  "updatedAt": "2026-12-19T19:24:36.168Z",
+  "signalId": "sig-c5672e0c",
+  "resolutionNote": "Removed the artificial 'Skill maintainers' bullet from Who Is Affected & Current Failure Modes in 01-problem-brief.",
+  "resolvedAt": "2026-12-19T19:24:36.168Z"
+}

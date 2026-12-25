@@ -1,0 +1,35 @@
+{
+  "id": "cmt-2f51ab42",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my39utay",
+    "label": "\"How should dependency drift baselines (currently…\"",
+    "selector": "[data-atelier-component=\"question-card\"]",
+    "textSelection": {
+      "quote": "How should dependency drift baselines (currently a single dependencies.json) be stored for multi-contributor Git collaboration?",
+      "prefix": "Easy to reverseopen",
+      "suffix": "Per-artifact committed baselineEach arti",
+      "containerComponent": "question-card"
+    }
+  },
+  "author": "human",
+  "body": "is this already answered?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/phases/discuss/questions",
+    "targetExcerpt": "How should dependency drift baselines (currently a single dependencies.json) be stored for multi-contributor Git collaboration?",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T17:36:02.275Z",
+  "updatedAt": "2026-12-25T17:36:54.953Z",
+  "signalId": "sig-cd5d3caf",
+  "resolutionNote": "Yes — added the missing atelier answer-question CLI subcommand and marked q-storage-drift-baseline as answered with Option B (local-only in .atelier/.local/, matching dec-storage-local-state).",
+  "resolvedAt": "2026-12-25T17:36:54.953Z"
+}

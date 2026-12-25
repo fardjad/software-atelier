@@ -1,0 +1,34 @@
+{
+  "id": "cmt-63d0153b",
+  "phase": "model",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-mxv0uy3d",
+    "label": "\"DEC-008\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "DEC-008",
+      "suffix": "storage boundary keeping ephemeral runt",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "so this glossary thing should be self contained",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/",
+    "targetExcerpt": "DEC-008",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T23:02:02.525Z",
+  "updatedAt": "2026-12-19T23:02:42.720Z",
+  "signalId": "sig-928af470",
+  "resolutionNote": "Rewrote glossary entries to be completely self-contained (removed internal page slug 07b-hypothesis-dashboard, DEC-008, and implementation filenames) and updated references/domain-modeling.md with the self-contained glossary rule.",
+  "resolvedAt": "2026-12-19T23:02:42.720Z"
+}

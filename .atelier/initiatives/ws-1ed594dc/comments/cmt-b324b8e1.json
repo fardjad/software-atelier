@@ -1,0 +1,36 @@
+{
+  "id": "cmt-b324b8e1",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3bt8v0",
+    "label": "\"Should Align preview drifted upstream deltas bef…\" (Atelier)",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "Should Align preview drifted upstream deltas before emitting the signal?",
+      "prefix": "d or parked) directly from the mindmap?",
+      "suffix": "Comments1Inbox6Self-DevTarget: 2. Discu",
+      "containerComponent": "app-shell",
+      "heading": "Atelier"
+    }
+  },
+  "author": "human",
+  "body": "You should align on this and give me some examples.",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02b-tree-grilling-and-phase-alignment",
+    "targetExcerpt": "Should Align preview drifted upstream deltas before emitting the signal?",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T18:30:48.356Z",
+  "updatedAt": "2026-12-25T18:31:38.162Z",
+  "signalId": "sig-7646d45a",
+  "resolutionNote": "Elaborated both open questions in 02b-tree-grilling-and-phase-alignment with option tables and concrete examples",
+  "resolvedAt": "2026-12-25T18:31:38.162Z"
+}

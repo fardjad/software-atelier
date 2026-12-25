@@ -1,0 +1,13 @@
+{
+  "id": "dec-low-token-mutations",
+  "title": "Low-Token Mutations: Minimal JSON Acks + patch-page",
+  "verdict": "CLI write commands return compact ~90-byte JSON acks by default (--verbose for full object), paired with atelier patch-page for targeted edits.",
+  "rationale": "Eliminates 4-50 KB stdout write echoes and full-body Markdown rewrites without introducing a separate batch transaction DSL.",
+  "reversalCost": "cheap",
+  "status": "accepted",
+  "dependsOn": [],
+  "linkedPhases": [
+    "discuss"
+  ],
+  "updatedAt": "2026-12-25T20:26:16.375Z"
+}

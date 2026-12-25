@@ -1,46 +1,31 @@
 {
   "status": "passed",
-  "summary": "All 6 slices of Software Atelier v1 are complete, verified (17/17 tests, 112 assertions, 0 drift), and fully reflected across all initiative docs, glossary, ADRs, and diagrams.",
+  "summary": "Executed all 4 plan steps for Token-Efficient Agent-Atelier CLI: pure markdown-patch engine + patch-page + compact ~90B default write acks, <3.1 KB outline + targeted getters + context --for, warm listen bundle + compact drift + reconcile --id, and archived-iteration search indexing + SKILL.md sync.",
   "builtItems": [
-    "Slice 1: Pure domain model, Playbook/Template schemas & evaluators, deterministic drift graph (incl. manual stale), and Atelier Impact telemetry (src/model/)",
-    "Slice 2: AtelierService & outbound WorkspaceRepository/EventBus ports (src/application/)",
-    "Slice 3: Multi-initiative FilesystemWorkspaceRepository with DEC-008 .atelier/.local/ isolation and full CLI boundary (src/cli.ts)",
-    "Slice 4: Hono HTTP+SSE server, Self-Dev HMR, React UI, DiagramCanvas, text-selection & ⌘⇧A region comments, global Stale Sync button, Plan Todo checklist, Atelier Impact, Hypothesis Dashboard, ConfirmDialog, multi-select batch delete, and read-only cover-page notices",
-    "Slice 5: SKILL.md (incl. unslop & proactive interactive formats), THIRD_PARTY_LICENSES.md, references/, and 17 deterministic tests (112 assertions)",
-    "Slice 6 (DEC-012): Extracted DEFAULT_HYPERAGENTIC_PLAYBOOK and all 16 built-in templates into src/playbooks/hyperagentic/ with fitness-enforced core purity"
+    "src/model/markdown-patch.ts: pure atomic applyMarkdownPatches() (--section, --find/--replace, multi-hunk) and extractPageHeadings()",
+    "AtelierService: patchPage(), getOutline(), getPage(), listPages(), listDecisions(), listQuestions(), listIterations(), getIteration(), getPlanDirect(), getContextFor(), buildWarmSignalPayload()",
+    "src/cli.ts: outline, get-page, list-pages, list-decisions, list-questions, list-iterations, get-iteration, context --for, patch-page, compact default write acks (--verbose opt-in), warm listen --once, compact default drift (--all opt-in)",
+    "src/model/search.ts: indexed archived iterations, build report, and impactReport",
+    "src/atelier.test.ts + SKILL.md: unit tests for all new primitives (37/37 pass) and updated CLI workflow docs"
   ],
   "checkResults": [
     {
       "checkId": "chk-typecheck",
       "passed": true,
-      "output": "tsc --noEmit exited 0"
+      "output": "tsc --noEmit exited 0 (0 errors)"
     },
     {
-      "checkId": "chk-client-build",
+      "checkId": "chk-tests",
       "passed": true,
-      "output": "Built .tmp/client.js and .tmp/styles.css"
+      "output": "bun test: 37 pass, 0 fail (362 expect() calls)"
     },
     {
-      "checkId": "chk-suite-and-fitness",
+      "checkId": "chk-validate",
       "passed": true,
-      "output": "17 pass, 0 fail (112 assertions)"
-    },
-    {
-      "checkId": "chk-drift-zero",
-      "passed": true,
-      "output": "0 drifted artifacts"
+      "output": "Workspace valid: 5 pages, 3 standalone diagrams, 6 inline Mermaid blocks (0 errors, 0 warnings)"
     }
   ],
-  "blockers": [],
-  "deviations": [
-    "Removed the in-browser TemplateManager custom-template editor modal for v1 to reduce UI complexity; custom templates remain supported via YAML files under .atelier/templates/*.yaml."
-  ],
-  "remainingWork": [],
-  "machineryImprovements": [
-    "Extended hexagonal fitness test in src/atelier.test.ts to assert src/model/ never imports src/playbooks/ (DEC-012).",
-    "Added interactive Plan Todos checklist with diff-aware re-save and execute-plan signaling.",
-    "Added defensive defaults in AtelierService.upsertQuestion so partial CLI JSON can never blank the Open Questions page.",
-    "Added ConfirmDialog on every destructive action and sidebar multi-select batch deletion."
-  ],
-  "updatedAt": "2026-12-19T22:47:34.758Z"
+  "deviations": [],
+  "machineryImprovements": [],
+  "updatedAt": "2026-12-25T20:43:26.205Z"
 }

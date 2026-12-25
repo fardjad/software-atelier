@@ -1,0 +1,37 @@
+{
+  "id": "cmt-53f241f7",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my399lj6",
+    "label": "\"Should activeInitiativeId remain repo-shared at …\" (Open Questions)",
+    "selector": "#page-discover-storage-optimization-for-collaboration-3o1a",
+    "textSelection": {
+      "quote": "Should activeInitiativeId remain repo-shared at all, or is it purely per-developer local state like .atelier/.local/?",
+      "prefix": "ages, plan steps, initiative switches)?",
+      "suffix": "How should drift baselines (dependencie",
+      "containerComponent": "markdown-viewer",
+      "heading": "Open Questions",
+      "pageSlug": "discover-storage-optimization-for-collaboration-3o1a"
+    }
+  },
+  "author": "human",
+  "body": "I think the initiative someone is working on is a local state",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/discover-storage-optimization-for-collaboration-3o1a",
+    "targetExcerpt": "Should activeInitiativeId remain repo-shared at all, or is it purely per-developer local state like .atelier/.local/?",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T17:19:32.422Z",
+  "updatedAt": "2026-12-25T17:22:08.505Z",
+  "signalId": "sig-6321bf4c",
+  "resolutionNote": "Incorporated all 3 confirmed constraints (all mutable artifacts can change concurrently, activeInitiativeId is local state, bounded initiatives prioritize smooth collaboration over file count), added a clear explanation + tradeoff table for dependencies.json drift baselines, and opened decision question q-storage-drift-baseline.",
+  "resolvedAt": "2026-12-25T17:22:08.505Z"
+}

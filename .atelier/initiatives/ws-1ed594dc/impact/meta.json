@@ -1,0 +1,9 @@
+{
+  "summary": "All 3 token-efficiency and discovery recall criteria verified: outline reduced snapshot from 335,457 bytes to 3,075 bytes (99.1% reduction), compact drift reduced 17,723 bytes to <530 bytes (97-99% reduction), and archived Iteration #1 is now searchable via atelier search ( iteration group hits).",
+  "updatedAt": "2026-12-25T20:43:26.289Z",
+  "measureOrder": [
+    "m-outline-size",
+    "m-compact-drift-size",
+    "m-archive-search-recall"
+  ]
+}

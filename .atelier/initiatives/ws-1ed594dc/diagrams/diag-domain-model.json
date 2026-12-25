@@ -1,0 +1,164 @@
+{
+  "id": "diag-domain-model",
+  "phase": "model",
+  "title": "Domain Aggregate Map — Playbook, Initiative & Signal Flow",
+  "description": "How Playbooks instantiate Initiatives, how Templates shape Documents, and how Comments flush into isolated Signals.",
+  "kind": "svg-declarative",
+  "svgSpec": {
+    "viewBox": {
+      "width": 960,
+      "height": 460
+    },
+    "regions": [
+      {
+        "id": "reg-playbook",
+        "label": "Playbook Definition (.atelier/playbooks)",
+        "x": 20,
+        "y": 20,
+        "width": 260,
+        "height": 415,
+        "tone": "accent"
+      },
+      {
+        "id": "reg-initiative",
+        "label": "Initiative Instance (.atelier/initiatives/<id>)",
+        "x": 345,
+        "y": 20,
+        "width": 595,
+        "height": 415,
+        "tone": "success"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "dom-playbook",
+        "label": "Playbook",
+        "subtitle": "Phases + PlanCompilerSpec",
+        "x": 45,
+        "y": 68,
+        "width": 210,
+        "height": 64,
+        "tone": "accent"
+      },
+      {
+        "id": "dom-template",
+        "label": "DocumentTemplate",
+        "subtitle": "blocks, actions, capabilities",
+        "x": 45,
+        "y": 200,
+        "width": 210,
+        "height": 64,
+        "tone": "accent"
+      },
+      {
+        "id": "dom-criteria",
+        "label": "CompletionCriterion",
+        "subtitle": "live met/total evaluator",
+        "x": 45,
+        "y": 332,
+        "width": 210,
+        "height": 64,
+        "tone": "neutral"
+      },
+      {
+        "id": "dom-init",
+        "label": "Initiative (Config)",
+        "subtitle": "playbookId + enabledPhases",
+        "x": 375,
+        "y": 68,
+        "width": 210,
+        "height": 64,
+        "tone": "success"
+      },
+      {
+        "id": "dom-page",
+        "label": "PageDocument (*.md)",
+        "subtitle": "frontmatter type/phase/status",
+        "x": 375,
+        "y": 200,
+        "width": 210,
+        "height": 64,
+        "tone": "success"
+      },
+      {
+        "id": "dom-ledgers",
+        "label": "Structured Ledgers",
+        "subtitle": "Decisions, Glossary, Diagrams",
+        "x": 375,
+        "y": 332,
+        "width": 210,
+        "height": 64,
+        "tone": "neutral"
+      },
+      {
+        "id": "dom-comment",
+        "label": "Comment (w/ Context)",
+        "subtitle": "queued -> sent -> resolved",
+        "x": 700,
+        "y": 68,
+        "width": 210,
+        "height": 64,
+        "tone": "warning"
+      },
+      {
+        "id": "dom-signal",
+        "label": "Signal (single / batch)",
+        "subtitle": "workspace | self-dev target",
+        "x": 700,
+        "y": 200,
+        "width": 210,
+        "height": 64,
+        "tone": "warning"
+      },
+      {
+        "id": "dom-plan",
+        "label": "ExecutablePlan + Report",
+        "subtitle": "constraints, checks, machinery",
+        "x": 700,
+        "y": 332,
+        "width": 210,
+        "height": 64,
+        "tone": "success"
+      }
+    ],
+    "edges": [
+      {
+        "id": "de-1",
+        "from": "dom-playbook",
+        "to": "dom-init",
+        "label": "instantiates"
+      },
+      {
+        "id": "de-2",
+        "from": "dom-template",
+        "to": "dom-page",
+        "label": "shapes"
+      },
+      {
+        "id": "de-3",
+        "from": "dom-init",
+        "to": "dom-page",
+        "label": "owns 0..N"
+      },
+      {
+        "id": "de-4",
+        "from": "dom-page",
+        "to": "dom-comment",
+        "label": "annotated by"
+      },
+      {
+        "id": "de-5",
+        "from": "dom-comment",
+        "to": "dom-signal",
+        "label": "flushes to"
+      },
+      {
+        "id": "de-6",
+        "from": "dom-ledgers",
+        "to": "dom-plan",
+        "label": "compiles into"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-19T20:49:14.751Z"
+}

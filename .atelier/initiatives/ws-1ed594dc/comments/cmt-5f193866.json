@@ -1,0 +1,26 @@
+{
+  "id": "cmt-5f193866",
+  "phase": "model",
+  "target": {
+    "kind": "page",
+    "id": "model",
+    "label": "3. Model & Design"
+  },
+  "author": "human",
+  "body": "In general keep the glossary self-contained",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "urlPath": "/",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-19T23:02:22.975Z",
+  "updatedAt": "2026-12-19T23:02:42.720Z",
+  "signalId": "sig-928af470",
+  "resolutionNote": "Rewrote glossary entries to be completely self-contained (removed internal page slug 07b-hypothesis-dashboard, DEC-008, and implementation filenames) and updated references/domain-modeling.md with the self-contained glossary rule.",
+  "resolvedAt": "2026-12-19T23:02:42.720Z"
+}

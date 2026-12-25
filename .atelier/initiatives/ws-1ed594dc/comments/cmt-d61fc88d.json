@@ -1,0 +1,36 @@
+{
+  "id": "cmt-d61fc88d",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3g1p0f",
+    "label": "\"viewport\" (Signal Handoff & Context: warm vs. lean `listen`)",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "viewport",
+      "prefix": ", linkedDecisionIds } (~1.5 KB), strips",
+      "suffix": ", and prints a single concise nextStep.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Signal Handoff & Context: warm vs. lean `listen`"
+    }
+  },
+  "author": "human",
+  "body": "so what happens if we have viewport comments?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/03b-token-efficiency-tree-grilling",
+    "targetExcerpt": "viewport",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T20:29:21.001Z",
+  "updatedAt": "2026-12-25T20:29:40.157Z",
+  "signalId": "sig-c99b520e",
+  "resolutionNote": "Clarified in q-signal-handoff that viewport and region coordinates are always preserved for self-dev, ui-element, and screen-region signals, and only omitted on plain workspace content signals.",
+  "resolvedAt": "2026-12-25T20:29:40.157Z"
+}

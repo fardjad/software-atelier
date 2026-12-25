@@ -1,0 +1,15 @@
+{
+  "id": "DEC-005",
+  "title": "React + Declarative JSON-to-SVG Interactive Diagrams",
+  "verdict": "Render interactive diagrams from declarative JSON specs with stable data-id attributes on regions, nodes, and edges (plus Mermaid fallback).",
+  "rationale": "Enables reliable element-level commenting, zoom/pan, comment badges, and clean agent authoring without fragile hand-positioned raw SVG.",
+  "reversalCost": "cheap",
+  "status": "accepted",
+  "dependsOn": [
+    "DEC-004"
+  ],
+  "linkedPhases": [
+    "discuss"
+  ],
+  "updatedAt": "2026-12-19T18:56:07.286Z"
+}
