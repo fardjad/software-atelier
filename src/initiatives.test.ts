@@ -126,6 +126,7 @@ test("a signal without an initiative finds it through its comment", async () => 
   const {
     initiativeId: _initiative,
     claimId: _claim,
+    tasks: _tasks,
     ...legacy
   } = stored ?? {};
   await Bun.write(path, JSON.stringify([{ ...legacy, status: "pending" }]));

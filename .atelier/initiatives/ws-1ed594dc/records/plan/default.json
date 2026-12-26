@@ -58,13 +58,14 @@
         "id": "step-task-model",
         "title": "Add tasks to Core",
         "description": "Each comment, plan step, or other item in a signal gets a task when the signal is sent, with a link to its source and its initiative. A task is ready, running, waiting, done, failed, or closed without a result, and has its own summary, reason, and claim. A ready task becomes running when an agent claims it, and ready again when the claim expires or is released. A waiting task becomes ready when its question is settled or deleted. Withdrawing work closes a ready, running, or waiting task. Done, failed, and closed are final. Sending failed work again creates a new task. The status of a signal is derived from its tasks. Signals that already exist get their tasks when they are read, and find their initiative through their comment. Time spent waiting for you does not count as agent time in the impact report. This also fixes two existing bugs: a result is lost if you switch initiatives while an agent works, and deleted or resolved comments are still delivered.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:12:33Z"
       },
       {
         "id": "step-task-cli",
         "title": "Let agents finish tasks one by one",
         "description": "listen claims all ready tasks of a signal together and returns them. A new command finishes one or more tasks as done, failed with a reason, skipped with a reason, or waiting for a question that exists. Skipped means that nobody tried: the task closes, and a comment stays open or a plan step goes back to Todo with the reason. Finishing a task also renews the claim on the others. Related tasks can be finished together with one summary. ack finishes the remaining ready and running tasks. Atelier checks the question when a task starts waiting and on every listen, so an answer that came early, through the CLI, or through Git also counts. If a task waits for a question, its answer is delivered with the task. The separate request that an answer sends today is skipped, or withdrawn if no agent has received it yet. Tasks that wait for the same question are delivered together. listen skips work of an initiative whose Playbook cannot be loaded, prints a warning, and still delivers work from other initiatives. The skipped work is delivered once the Playbook loads.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-plan-step-tasks",
@@ -264,7 +265,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:05:58.149Z"
+    "updatedAt": "2026-12-26T19:12:34.178Z"
   },
-  "updatedAt": "2026-12-26T19:05:58.149Z"
+  "updatedAt": "2026-12-26T19:12:34.178Z"
 }

@@ -1,3 +1,4 @@
+import type { RecordRef, Task, TaskSource } from "./tasks.ts";
 import type { CommentTarget, PhaseId } from "./workspace.ts";
 
 export type SignalMode = "single" | "batch";
@@ -22,6 +23,10 @@ export interface SignalItem {
   readonly target?: CommentTarget;
   readonly message: string;
   readonly metadata?: Readonly<Record<string, unknown>>;
+  /** What the work is for, if it is something other than a comment. */
+  readonly source?: TaskSource;
+  /** The settled record this item reports, so a task that waits for it does not get it twice. */
+  readonly announces?: RecordRef;
 }
 
 export interface Signal {
@@ -31,7 +36,10 @@ export interface Signal {
   /** The initiative the work belongs to. Signals from before this field was added lack it. */
   readonly initiativeId?: string;
   readonly items: readonly SignalItem[];
-  readonly status: "pending" | "acknowledged" | "completed";
+  /** The work for each item. The status and the fields below are derived from it. */
+  readonly tasks?: readonly Task[];
+  /** `waiting` means that everything that is left waits for the user. */
+  readonly status: "pending" | "acknowledged" | "waiting" | "completed";
   readonly createdAt: string;
   readonly acknowledgedAt?: string;
   /** Identifies the current claim, so an agent that lost its claim cannot complete the signal. */
@@ -40,6 +48,8 @@ export interface Signal {
   readonly claimExpiresAt?: string;
   readonly completedAt?: string;
   readonly agentSummary?: string;
+  /** Time spent waiting for the user. */
+  readonly waitedMs?: number;
 }
 
 export const DEFAULT_CLAIM_LEASE_MS = 30 * 60 * 1000;
@@ -53,8 +63,4 @@ export function isSignalClaimExpired(signal: Signal, nowMs: number): boolean {
     : Date.parse(signal.acknowledgedAt ?? signal.createdAt) +
       DEFAULT_CLAIM_LEASE_MS;
   return !(expiresAt > nowMs);
-}
-
-export function isSignalClaimable(signal: Signal, nowMs: number): boolean {
-  return signal.status === "pending" || isSignalClaimExpired(signal, nowMs);
 }

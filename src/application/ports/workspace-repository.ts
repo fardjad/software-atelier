@@ -102,6 +102,7 @@ export interface WorkspaceRepository {
   deleteRecord(collection: string, id: string): Promise<void>;
 
   listComments(): Promise<readonly Comment[]>;
+  getComment(id: string): Promise<Comment | null>;
   saveComment(comment: Comment): Promise<void>;
   deleteComment(id: string): Promise<void>;
 

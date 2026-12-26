@@ -1,3 +1,4 @@
+import type { RecordRef } from "./tasks.ts";
 import type { DocumentType } from "./templates.ts";
 
 /**
@@ -141,6 +142,14 @@ export interface Comment {
   readonly context?: CommentContext;
   readonly signalId?: string;
   readonly resolutionNote?: string;
+  /** Why an agent did not finish this comment. It is stored here because tasks are local. */
+  readonly unfinished?: {
+    readonly kind: "failed" | "skipped" | "waiting";
+    readonly reason?: string;
+    /** The record an agent needs before it can continue. */
+    readonly waitsFor?: RecordRef;
+    readonly at: string;
+  };
   readonly createdAt: string;
   readonly updatedAt?: string;
   readonly resolvedAt?: string;
@@ -152,6 +161,11 @@ export interface InboxEntry {
   readonly phase: PhaseId;
   readonly targetId?: string;
   readonly initiativeId?: string;
+  /** Without this, the entry reports finished work. */
+  readonly kind?: "failed" | "skipped" | "waiting";
+  /** The tasks this entry reports. */
+  readonly signalId?: string;
+  readonly taskIds?: readonly string[];
   readonly read: boolean;
   readonly createdAt: string;
 }

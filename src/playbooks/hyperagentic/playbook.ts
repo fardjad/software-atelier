@@ -290,6 +290,11 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
   migrations: HYPERAGENTIC_MIGRATIONS,
   validators: HYPERAGENTIC_VALIDATORS,
+  isRecordSettled: ({ collection, data }) => {
+    if (collection === "questions") return data.status === "answered";
+    if (collection === "decisions") return data.status !== "proposed";
+    return true;
+  },
   registerServerRoutes: (ctx) =>
     registerHyperagenticServerRoutes(
       ctx as Parameters<typeof registerHyperagenticServerRoutes>[0],

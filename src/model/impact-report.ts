@@ -176,7 +176,7 @@ function computeCoreTelemetry(
     if (s.completedAt) {
       const done = Date.parse(s.completedAt);
       if (Number.isFinite(done)) {
-        turnaroundMs = Math.max(0, done - created);
+        turnaroundMs = Math.max(0, done - created - (s.waitedMs ?? 0));
         turnaroundValues.push(turnaroundMs);
       }
     }

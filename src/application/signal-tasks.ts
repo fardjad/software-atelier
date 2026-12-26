@@ -1,0 +1,887 @@
+import {
+  type CollectionRecord,
+  type CollectionRecordsMap,
+  type Comment,
+  createTasks,
+  DEFAULT_CLAIM_LEASE_MS,
+  type InboxEntry,
+  isTaskClaimable,
+  isTaskFinal,
+  type PlaybookBundle,
+  type RecordRef,
+  type Signal,
+  type SignalItem,
+  type SignalMode,
+  type SignalTarget,
+  type Task,
+  type TaskDelivery,
+  type TaskResult,
+  type TaskResultKind,
+  type TaskSource,
+  updateTasks,
+} from "../model/index.ts";
+import type { WorkspaceRepository } from "./ports/workspace-repository.ts";
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function makeId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+function sameRecord(a: RecordRef | undefined, b: RecordRef): boolean {
+  return a?.collection === b.collection && a.id === b.id;
+}
+
+/** What tasks need from the service that owns the workspace. */
+export interface TaskHost {
+  readonly repo: WorkspaceRepository;
+  readonly notify: (reason: string) => void;
+  readonly inInitiative: <T>(id: string, fn: () => Promise<T>) => Promise<T>;
+  /** What the Playbook of the current initiative adds to tasks, or null if it is not loaded. */
+  readonly currentPlaybook: () => Promise<Pick<
+    PlaybookBundle,
+    "isRecordSettled" | "taskSources"
+  > | null>;
+  /** Rejects a change to the current initiative if its Playbook is not loaded. */
+  readonly assertWritable: () => Promise<void>;
+  readonly upsertRecord: (
+    collection: string,
+    id: string,
+    data: Readonly<Record<string, unknown>>,
+  ) => Promise<void>;
+}
+
+export interface ClaimedWork {
+  readonly signal: Signal;
+  /** Only the items this agent has to work on. */
+  readonly items: readonly TaskDelivery[];
+}
+
+export interface FinishInput {
+  readonly taskIds: readonly string[];
+  readonly claimId: string;
+  readonly result: TaskResultKind;
+  readonly summary?: string;
+  readonly waitsFor?: RecordRef;
+}
+
+export interface FinishOutcome {
+  readonly finished: readonly string[];
+  /** Tasks whose source the user deleted or took care of. Their result was not saved. */
+  readonly withdrawn: readonly {
+    readonly taskId: string;
+    readonly reason: string;
+  }[];
+  /** Set if the record to wait for is already settled. The tasks keep running. */
+  readonly answer?: CollectionRecord;
+  /** Tasks this claim still holds. */
+  readonly remaining: readonly string[];
+}
+
+/** Hands out the work in signals and saves what came of it. Every method takes the write lock. */
+export class SignalTasks {
+  readonly #host: TaskHost;
+  /** Set while results are saved, because saving them must not look like a change by the user. */
+  #saving = false;
+
+  constructor(host: TaskHost) {
+    this.#host = host;
+  }
+
+  get #repo(): WorkspaceRepository {
+    return this.#host.repo;
+  }
+
+  async emit(input: {
+    readonly mode: SignalMode;
+    readonly signalTarget?: SignalTarget;
+    readonly items: readonly SignalItem[];
+  }): Promise<Signal> {
+    const id = makeId("sig");
+    const signal = updateTasks(
+      {
+        id,
+        mode: input.mode,
+        signalTarget: input.signalTarget ?? "workspace",
+        initiativeId: await this.#repo.getActiveInitiativeId(),
+        items: input.items,
+        status: "pending",
+        createdAt: nowIso(),
+      },
+      createTasks(id, input.items),
+    );
+    await this.#repo.saveSignals([...(await this.#repo.listSignals()), signal]);
+    this.#host.notify("signal-emitted");
+    return signal;
+  }
+
+  /** True if a task in this initiative continues once an agent receives this record. */
+  async isAwaited(ref: RecordRef): Promise<boolean> {
+    const initiativeId = await this.#repo.getActiveInitiativeId();
+    return (await this.#repo.listSignals()).some(
+      (s) =>
+        s.initiativeId === initiativeId &&
+        s.tasks?.some(
+          (t) =>
+            sameRecord(t.waitsFor, ref) &&
+            (t.status === "waiting" || t.answerPending),
+        ),
+    );
+  }
+
+  /**
+   * Claims all work of the next signal that has any. Work of an initiative whose Playbook is not
+   * loaded stays where it is, because its result could not be saved.
+   */
+  async claimNext(
+    target: SignalTarget | undefined,
+    leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
+    onSkipped?: (initiativeId: string) => void,
+  ): Promise<{
+    readonly work: ClaimedWork;
+    readonly together: readonly ClaimedWork[];
+  } | null> {
+    // Listeners poll, so look before taking the write lock.
+    const stored = await this.#repo.listSignals();
+    if (!(await this.#hasWork(stored, target))) return null;
+
+    const claimed = await this.#repo.runExclusive(async () => {
+      const before = await this.#load();
+      const signals = await this.#refresh(before);
+      const now = Date.now();
+      const claim = {
+        claimId: makeId("clm"),
+        claimExpiresAt: new Date(now + leaseMs).toISOString(),
+      };
+      const take = async (
+        idx: number,
+        wanted: (task: Task) => boolean,
+      ): Promise<ClaimedWork> => {
+        const signal = signals[idx] as Signal;
+        const items: TaskDelivery[] = [];
+        const tasks: Task[] = [];
+        for (const [i, task] of (signal.tasks ?? []).entries()) {
+          const item = signal.items[i];
+          if (!item || !wanted(task)) {
+            tasks.push(task);
+            continue;
+          }
+          const { answerPending: _answerPending, ...rest } = task;
+          tasks.push({ ...rest, ...claim, status: "running" });
+          const answer = task.waitsFor
+            ? await this.#in(signal, () => this.#record(task.waitsFor))
+            : null;
+          items.push({
+            ...item,
+            taskId: task.id,
+            ...(answer ? { answer } : {}),
+          });
+        }
+        const next = updateTasks(
+          // Keep the first pickup time so an abandoned claim does not skew latency.
+          { ...signal, acknowledgedAt: signal.acknowledgedAt ?? nowIso() },
+          tasks,
+        );
+        signals[idx] = next;
+        return { signal: next, items };
+      };
+
+      for (const [idx, signal] of signals.entries()) {
+        if (target && signal.signalTarget !== target) continue;
+        if (!signal.tasks?.some((t) => isTaskClaimable(t, now))) continue;
+        if (!(await this.#in(signal, this.#host.currentPlaybook))) {
+          onSkipped?.(signal.initiativeId ?? "");
+          continue;
+        }
+        const answers = signal.tasks.flatMap((t) =>
+          t.answerPending && t.waitsFor ? [t.waitsFor] : [],
+        );
+        const work = await take(idx, (t) => isTaskClaimable(t, now));
+        const together: ClaimedWork[] = [];
+        for (const [other, s] of signals.entries()) {
+          if (other === idx || s.initiativeId !== signal.initiativeId) continue;
+          const sameAnswer = (t: Task) =>
+            Boolean(t.answerPending) &&
+            answers.some((ref) => sameRecord(t.waitsFor, ref));
+          if (s.tasks?.some(sameAnswer)) {
+            together.push(await take(other, sameAnswer));
+          }
+        }
+        await this.#repo.saveSignals(signals);
+        return { work, together };
+      }
+      if (signals.some((s, i) => s !== before[i])) {
+        await this.#repo.saveSignals(signals);
+      }
+      return null;
+    });
+    if (claimed) this.#host.notify("signal-updated");
+    return claimed;
+  }
+
+  /** Extends a claim on everything it still holds. */
+  async renew(
+    signalId: string,
+    claimId: string,
+    leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
+  ): Promise<Signal> {
+    return this.#repo.runExclusive(async () => {
+      const signals = [...(await this.#repo.listSignals())];
+      const signal = this.#find(signals, signalId);
+      if (!this.#holds(signal, claimId)) throw lostClaim(signal, claimId);
+      this.#extend(signals, claimId, leaseMs);
+      await this.#repo.saveSignals(signals);
+      this.#host.notify("signal-updated");
+      return this.#find(signals, signalId);
+    });
+  }
+
+  /** Returns claimed work to the queue and invalidates the claim. */
+  async release(signalId: string, claimId?: string): Promise<Signal> {
+    return this.#repo.runExclusive(async () => {
+      const signals = [...(await this.#repo.listSignals())];
+      const signal = this.#find(signals, signalId);
+      if (signal.status === "completed") {
+        throw new Error(`Signal "${signalId}" is already completed`);
+      }
+      if (claimId !== undefined && !this.#holds(signal, claimId)) {
+        throw lostClaim(signal, claimId);
+      }
+      const released = updateTasks(
+        signal,
+        (signal.tasks ?? []).map((task) => {
+          if (task.status !== "running") return task;
+          if (claimId !== undefined && task.claimId !== claimId) return task;
+          const { claimId: _id, claimExpiresAt: _expiry, ...rest } = task;
+          return { ...rest, status: "ready" };
+        }),
+      );
+      signals[signals.indexOf(signal)] = released;
+      await this.#repo.saveSignals(signals);
+      this.#host.notify("signal-updated");
+      return released;
+    });
+  }
+
+  /** Saves the same result for one or more tasks. */
+  async finish(input: FinishInput): Promise<FinishOutcome> {
+    const { claimId, result } = input;
+    if (result !== "waiting" && !input.summary?.trim()) {
+      throw new Error(
+        result === "done"
+          ? "Say what was done with --summary."
+          : `Say why the work was ${result} with --summary.`,
+      );
+    }
+    return this.#repo.runExclusive(async () => {
+      const signals = await this.#refresh(await this.#load());
+      const withdrawn: { taskId: string; reason: string }[] = [];
+      const open: { signal: Signal; task: Task }[] = [];
+      for (const taskId of new Set(input.taskIds)) {
+        const signal = signals.find((s) =>
+          s.tasks?.some((t) => t.id === taskId),
+        );
+        const task = signal?.tasks?.find((t) => t.id === taskId);
+        if (!signal || !task) throw new Error(`Task "${taskId}" not found`);
+        if (task.claimId !== claimId) {
+          throw new Error(
+            `Claim "${claimId}" does not hold task "${taskId}" (task is ${task.status}). Another agent may have it. Nothing was changed.`,
+          );
+        }
+        if (task.status === "closed" && !task.skipped) {
+          withdrawn.push({ taskId, reason: task.summary ?? "" });
+        } else if (task.status !== "running") {
+          throw new Error(
+            `Task "${taskId}" already has a result (${task.status}). Nothing was changed.`,
+          );
+        } else {
+          open.push({ signal, task });
+        }
+      }
+
+      const answer = input.waitsFor
+        ? await this.#awaitRecord(signals, open, input.waitsFor)
+        : null;
+      const at = nowIso();
+      const outcome: TaskResult = {
+        kind: result,
+        at,
+        ...(input.summary ? { summary: input.summary.trim() } : {}),
+        ...(input.waitsFor ? { waitsFor: input.waitsFor } : {}),
+      };
+      if (result === "waiting" && !input.waitsFor) {
+        throw new Error("Say which record the task waits for.");
+      }
+      if (!answer) {
+        for (const signal of new Set(open.map((o) => o.signal))) {
+          const tasks = open.filter((o) => o.signal === signal);
+          await this.#settle(
+            signals,
+            signal,
+            tasks.map((o) => o.task),
+            outcome,
+          );
+        }
+      }
+      this.#extend(signals, claimId, DEFAULT_CLAIM_LEASE_MS);
+      await this.#repo.saveSignals(signals);
+      this.#host.notify("signal-acknowledged");
+      return {
+        finished: answer ? [] : open.map((o) => o.task.id),
+        withdrawn,
+        ...(answer ? { answer } : {}),
+        remaining: signals.flatMap((s) =>
+          (s.tasks ?? [])
+            .filter((t) => t.status === "running" && t.claimId === claimId)
+            .map((t) => t.id),
+        ),
+      };
+    });
+  }
+
+  /**
+   * Finishes everything in a signal that is ready or running. Work that waits for the user, that
+   * failed, or whose answer no agent has received yet keeps its status.
+   */
+  async acknowledge(
+    signalId: string,
+    summary: string,
+    claimId?: string,
+  ): Promise<Signal> {
+    return this.#repo.runExclusive(async () => {
+      const signals = await this.#refresh(await this.#load());
+      const signal = this.#find(signals, signalId);
+      const tasks = signal.tasks ?? [];
+      const rest = tasks.filter((t) =>
+        claimId === undefined
+          ? t.status === "running" || (t.status === "ready" && !t.answerPending)
+          : t.status === "running" && t.claimId === claimId,
+      );
+      if (rest.length > 0) {
+        await this.#settle(
+          signals,
+          signal,
+          rest,
+          { kind: "done", summary, at: nowIso() },
+          true,
+        );
+      } else if (
+        claimId !== undefined &&
+        (signal.status === "pending" ||
+          signal.status === "acknowledged" ||
+          !tasks.some((t) => t.claimId === claimId))
+      ) {
+        throw lostClaim(signal, claimId);
+      }
+      await this.#repo.saveSignals(signals);
+      this.#host.notify("signal-acknowledged");
+      return this.#find(signals, signalId);
+    });
+  }
+
+  /** Offers failed or skipped work to an agent again. The old result stays in the history. */
+  async sendAgain(
+    signalId: string,
+    taskIds?: readonly string[],
+  ): Promise<Signal> {
+    return this.#repo.runExclusive(async () => {
+      const signals = [...(await this.#repo.listSignals())];
+      const signal = this.#find(signals, signalId);
+      const again = (signal.tasks ?? []).filter(
+        (t) =>
+          (t.status === "failed" || t.skipped) &&
+          !t.sentAgainAs &&
+          (!taskIds || taskIds.includes(t.id)),
+      );
+      if (again.length === 0) {
+        throw new Error("There is no failed or skipped work to send again.");
+      }
+      return this.#in(signal, async () => {
+        await this.#host.assertWritable();
+        const items: SignalItem[] = [];
+        const sent: Task[] = [];
+        for (const task of again) {
+          const item = signal.items[signal.tasks?.indexOf(task) ?? -1];
+          if (!item || (await this.#withdrawnReason(task.source))) continue;
+          items.push(item);
+          sent.push(task);
+        }
+        if (items.length === 0) {
+          throw new Error("This work is no longer wanted.");
+        }
+        const next = await this.emit({
+          mode: items.length === 1 ? "single" : "batch",
+          signalTarget: signal.signalTarget,
+          items,
+        });
+        await this.#save(async () => {
+          for (const task of sent) {
+            await this.#saveToSource(task.source, {
+              kind: "ready",
+              at: nowIso(),
+            });
+            if (task.source?.kind !== "comment") continue;
+            const comment = await this.#repo.getComment(task.source.id);
+            if (comment) {
+              await this.#repo.saveComment({ ...comment, signalId: next.id });
+            }
+          }
+        });
+        const latest = [...(await this.#repo.listSignals())];
+        const idx = latest.findIndex((s) => s.id === signalId);
+        latest[idx] = updateTasks(
+          signal,
+          (signal.tasks ?? []).map((t) =>
+            sent.includes(t) ? { ...t, sentAgainAs: next.id } : t,
+          ),
+        );
+        await this.#repo.saveSignals(latest);
+        return next;
+      });
+    });
+  }
+
+  /** Sends one comment again, also if its earlier task is only known on another computer. */
+  async sendCommentAgain(commentId: string): Promise<Signal> {
+    return this.#repo.runExclusive(async () => {
+      const comment = await this.#repo.getComment(commentId);
+      if (!comment) throw new Error(`Comment "${commentId}" not found`);
+      if (!comment.unfinished || comment.unfinished.kind === "waiting") {
+        throw new Error("An agent can still finish this comment.");
+      }
+      for (const signal of await this.#repo.listSignals()) {
+        const task = signal.tasks?.find(
+          (t) =>
+            t.source?.kind === "comment" &&
+            t.source.id === commentId &&
+            (t.status === "failed" || t.skipped) &&
+            !t.sentAgainAs,
+        );
+        if (task) return this.sendAgain(signal.id, [task.id]);
+      }
+      const { unfinished: _unfinished, ...open } = comment;
+      const signal = await this.emit({
+        mode: "single",
+        signalTarget: comment.context?.selfDev ? "self-dev" : "workspace",
+        items: [
+          {
+            action: "comment",
+            phase: comment.phase,
+            target: comment.target,
+            message: comment.body,
+            metadata: { commentId, commentStatus: "sent" },
+          },
+        ],
+      });
+      await this.#repo.saveComment({
+        ...open,
+        status: "sent",
+        signalId: signal.id,
+      });
+      return signal;
+    });
+  }
+
+  /**
+   * Applies changes the user made to the sources of unfinished work: withdrawn work closes, and
+   * waiting work continues once its record is settled.
+   */
+  async refreshStored(): Promise<void> {
+    if (this.#saving) return;
+    await this.#repo.runExclusive(async () => {
+      const before = await this.#repo.listSignals();
+      const after = await this.#refresh(before);
+      if (after.every((s, i) => s === before[i])) return;
+      await this.#repo.saveSignals(after);
+      this.#host.notify("signal-updated");
+    });
+  }
+
+  /**
+   * Finds the initiative of a signal that was sent before signals recorded it: the one that has
+   * its comment, or else the open one.
+   */
+  async initiativeOf(signal: Signal): Promise<string> {
+    if (signal.initiativeId) return signal.initiativeId;
+    const commentIds = (signal.tasks ?? []).flatMap((t) =>
+      t.source?.kind === "comment" ? [t.source.id] : [],
+    );
+    for (const { id } of await this.#repo.listInitiatives()) {
+      for (const commentId of commentIds) {
+        const comment = await this.#repo.runInInitiative(id, () =>
+          this.#repo.getComment(commentId),
+        );
+        if (comment) return id;
+      }
+    }
+    return this.#repo.getOpenInitiativeId();
+  }
+
+  async #in<T>(signal: Signal, fn: () => Promise<T>): Promise<T> {
+    return this.#host.inInitiative(await this.initiativeOf(signal), fn);
+  }
+
+  /**
+   * Reads the signals after opening every initiative that has unfinished work. Opening one can
+   * migrate it, which can send a signal that a later save must not overwrite.
+   */
+  async #load(): Promise<readonly Signal[]> {
+    const known = new Set(
+      (await this.#repo.listInitiatives()).map((i) => i.id),
+    );
+    const opened = new Set<string>();
+    for (const signal of await this.#repo.listSignals()) {
+      if (signal.tasks?.every(isTaskFinal)) continue;
+      const id = await this.initiativeOf(signal);
+      if (opened.has(id) || !known.has(id)) continue;
+      opened.add(id);
+      await this.#host.inInitiative(id, async () => {
+        if (await this.#host.currentPlaybook())
+          await this.#host.assertWritable();
+      });
+    }
+    return this.#repo.listSignals();
+  }
+
+  #find(signals: readonly Signal[], id: string): Signal {
+    const signal = signals.find((s) => s.id === id);
+    if (!signal) throw new Error(`Signal "${id}" not found`);
+    return signal;
+  }
+
+  #holds(signal: Signal, claimId: string): boolean {
+    return (signal.tasks ?? []).some(
+      (t) => t.status === "running" && t.claimId === claimId,
+    );
+  }
+
+  /** Renews everything a claim holds, and never shortens it. */
+  #extend(signals: Signal[], claimId: string, leaseMs: number): void {
+    const until = new Date(Date.now() + leaseMs).toISOString();
+    for (const [i, signal] of signals.entries()) {
+      if (!this.#holds(signal, claimId)) continue;
+      signals[i] = updateTasks(
+        signal,
+        (signal.tasks ?? []).map((t) =>
+          t.status === "running" &&
+          t.claimId === claimId &&
+          (t.claimExpiresAt ?? "") < until
+            ? { ...t, claimExpiresAt: until }
+            : t,
+        ),
+      );
+    }
+  }
+
+  async #hasWork(
+    signals: readonly Signal[],
+    target: SignalTarget | undefined,
+  ): Promise<boolean> {
+    const now = Date.now();
+    for (const signal of signals) {
+      if (target && signal.signalTarget !== target) continue;
+      for (const task of signal.tasks ?? []) {
+        if (isTaskClaimable(task, now)) return true;
+        if (task.status !== "waiting") continue;
+        const continues = await this.#in(signal, () =>
+          this.#canContinue(task),
+        ).catch(() => true); // Its initiative is gone, so refreshing closes it.
+        if (continues) return true;
+      }
+    }
+    return false;
+  }
+
+  async #record(ref: RecordRef | undefined): Promise<CollectionRecord | null> {
+    return ref ? this.#repo.getRecord(ref.collection, ref.id) : null;
+  }
+
+  async #canContinue(task: Task): Promise<boolean> {
+    const playbook = await this.#host.currentPlaybook();
+    if (!playbook) return false;
+    const record = await this.#record(task.waitsFor);
+    return !record || Boolean(playbook.isRecordSettled?.(record));
+  }
+
+  async #records(): Promise<CollectionRecordsMap> {
+    const map: Record<string, readonly CollectionRecord[]> = {};
+    for (const name of await this.#repo.listCollectionNames()) {
+      map[name] = await this.#repo.listRecords(name);
+    }
+    return map;
+  }
+
+  async #handler(source: TaskSource | undefined) {
+    const playbook = await this.#host.currentPlaybook();
+    return playbook?.taskSources?.find((h) => h.kind === source?.kind);
+  }
+
+  /** Why nobody needs a result for this source any more, or null if somebody does. */
+  async #withdrawnReason(
+    source: TaskSource | undefined,
+  ): Promise<string | null> {
+    if (!source) return null;
+    if (source.kind === "comment") {
+      const comment = await this.#repo.getComment(source.id);
+      if (!comment) return "The comment was deleted.";
+      return comment.status === "resolved" ? "The comment was resolved." : null;
+    }
+    const handler = await this.#handler(source);
+    if (!handler || handler.wantsResult(source.id, await this.#records())) {
+      return null;
+    }
+    return "The user took care of this or removed it.";
+  }
+
+  async #refresh(signals: readonly Signal[]): Promise<Signal[]> {
+    const known = new Set(
+      (await this.#repo.listInitiatives()).map((i) => i.id),
+    );
+    const out: Signal[] = [];
+    for (const signal of signals) {
+      const tasks = signal.tasks ?? [];
+      if (tasks.every(isTaskFinal)) {
+        out.push(signal);
+        continue;
+      }
+      const initiativeId = await this.initiativeOf(signal);
+      const next = known.has(initiativeId)
+        ? await this.#host.inInitiative(initiativeId, async () => {
+            if (!(await this.#host.currentPlaybook())) return tasks;
+            const refreshed: Task[] = [];
+            for (const task of tasks) {
+              refreshed.push(await this.#refreshTask(task));
+            }
+            return refreshed;
+          })
+        : tasks.map((t) =>
+            isTaskFinal(t) ? t : closeTask(t, "The initiative was deleted."),
+          );
+      const changed =
+        signal.initiativeId !== initiativeId ||
+        next.some((t, i) => t !== tasks[i]);
+      out.push(
+        changed ? updateTasks({ ...signal, initiativeId }, next) : signal,
+      );
+    }
+    return out;
+  }
+
+  async #refreshTask(task: Task): Promise<Task> {
+    if (isTaskFinal(task)) return task;
+    const withdrawn = await this.#withdrawnReason(task.source);
+    if (withdrawn) return closeTask(task, withdrawn);
+    if (task.status !== "waiting" || !(await this.#canContinue(task))) {
+      return task;
+    }
+    await this.#save(() =>
+      this.#saveToSource(task.source, { kind: "ready", at: nowIso() }),
+    );
+    const { waitingSince, waitsFor, claimId: _claimId, ...rest } = task;
+    const waited = Date.now() - Date.parse(waitingSince ?? nowIso());
+    return {
+      ...rest,
+      status: "ready",
+      waitedMs: (task.waitedMs ?? 0) + Math.max(0, waited),
+      ...((await this.#record(waitsFor)) && waitsFor
+        ? { waitsFor, answerPending: true }
+        : {}),
+    };
+  }
+
+  /**
+   * Checks the record that tasks are about to wait for. Returns it if it is already settled, and
+   * then withdraws a request that would report the same answer once more.
+   */
+  async #awaitRecord(
+    signals: Signal[],
+    open: readonly { readonly signal: Signal }[],
+    ref: RecordRef,
+  ): Promise<CollectionRecord | null> {
+    let settled: CollectionRecord | null = null;
+    for (const signal of new Set(open.map((o) => o.signal))) {
+      settled = await this.#in(signal, async () => {
+        const playbook = await this.#host.currentPlaybook();
+        const record = await this.#record(ref);
+        if (!record) {
+          throw new Error(
+            `Record "${ref.collection}/${ref.id}" not found, so nothing can wait for it. Nothing was changed.`,
+          );
+        }
+        if (!playbook?.isRecordSettled) {
+          throw new Error(
+            "This Playbook does not say when a record is settled, so nothing can wait for one. Nothing was changed.",
+          );
+        }
+        return playbook.isRecordSettled(record) ? record : null;
+      });
+      if (!settled) continue;
+      for (const [i, other] of signals.entries()) {
+        if (other.initiativeId !== signal.initiativeId) continue;
+        const tasks = (other.tasks ?? []).map((task, n) => {
+          const announced = other.items[n]?.announces;
+          return task.status === "ready" && sameRecord(announced, ref)
+            ? closeTask(task, "Delivered with the work that waited for it.")
+            : task;
+        });
+        if (tasks.some((t, n) => t !== other.tasks?.[n])) {
+          signals[i] = updateTasks(other, tasks);
+        }
+      }
+    }
+    return settled;
+  }
+
+  /** Saves a result in the sources of the tasks, then in the tasks, and reports it. */
+  async #settle(
+    signals: Signal[],
+    signal: Signal,
+    finished: readonly Task[],
+    result: TaskResult,
+    wholeSignal = false,
+  ): Promise<void> {
+    await this.#in(signal, async () => {
+      await this.#host.assertWritable();
+      const results = new Map<string, TaskResult>();
+      await this.#save(async () => {
+        for (const task of finished) {
+          const handler = await this.#handler(task.source);
+          // An acknowledgment covers the whole signal, which says nothing about one plan step.
+          const own: TaskResult =
+            wholeSignal && handler?.ackMeansDone === false
+              ? { ...result, kind: "closed" }
+              : result;
+          results.set(task.id, own);
+          await this.#saveToSource(task.source, own);
+        }
+      });
+      const tasks = (signal.tasks ?? []).map((task) => {
+        const own = results.get(task.id);
+        return own ? applyResult(task, own) : task;
+      });
+      signals[signals.indexOf(signal)] = updateTasks(signal, tasks);
+
+      const first =
+        signal.items[signal.tasks?.indexOf(finished[0] as Task) ?? 0];
+      const entry: InboxEntry = {
+        id: makeId("inb"),
+        summary: result.summary ?? "Waits for your answer.",
+        phase: first?.phase ?? "default",
+        ...(first?.target?.id ? { targetId: first.target.id } : {}),
+        initiativeId: await this.#repo.getActiveInitiativeId(),
+        ...(result.kind === "failed" ||
+        result.kind === "skipped" ||
+        result.kind === "waiting"
+          ? { kind: result.kind }
+          : {}),
+        signalId: signal.id,
+        taskIds: finished.map((t) => t.id),
+        read: false,
+        createdAt: result.at,
+      };
+      const inbox = await this.#repo.listInbox();
+      await this.#repo.saveInbox([entry, ...inbox].slice(0, 50));
+    });
+  }
+
+  async #save(fn: () => Promise<void>): Promise<void> {
+    const outer = this.#saving;
+    this.#saving = true;
+    try {
+      await fn();
+    } finally {
+      this.#saving = outer;
+    }
+  }
+
+  async #saveToSource(
+    source: TaskSource | undefined,
+    result: TaskResult,
+  ): Promise<void> {
+    if (!source) return;
+    if (source.kind === "comment") {
+      const comment = await this.#repo.getComment(source.id);
+      if (comment)
+        await this.#repo.saveComment(applyToComment(comment, result));
+      return;
+    }
+    const handler = await this.#handler(source);
+    await handler?.saveResult(source.id, result, {
+      records: await this.#records(),
+      upsertRecord: this.#host.upsertRecord,
+    });
+  }
+}
+
+function lostClaim(signal: Signal, claimId: string): Error {
+  return new Error(
+    `Claim "${claimId}" on signal "${signal.id}" is no longer valid (signal is ${signal.status}). Another agent may have it. Nothing was changed.`,
+  );
+}
+
+function closeTask(task: Task, reason: string): Task {
+  const { answerPending: _answerPending, ...rest } = task;
+  return { ...rest, status: "closed", summary: reason, finishedAt: nowIso() };
+}
+
+function applyResult(task: Task, result: TaskResult): Task {
+  const summary = result.summary ? { summary: result.summary } : {};
+  switch (result.kind) {
+    case "done":
+    case "failed":
+      return {
+        ...task,
+        ...summary,
+        status: result.kind,
+        finishedAt: result.at,
+      };
+    case "skipped":
+      return {
+        ...task,
+        ...summary,
+        status: "closed",
+        skipped: true,
+        finishedAt: result.at,
+      };
+    case "closed":
+      return { ...task, ...summary, status: "closed", finishedAt: result.at };
+    case "waiting":
+      return {
+        ...task,
+        status: "waiting",
+        waitingSince: result.at,
+        ...(result.waitsFor ? { waitsFor: result.waitsFor } : {}),
+      };
+    case "ready":
+      return { ...task, status: "ready" };
+  }
+}
+
+function applyToComment(comment: Comment, result: TaskResult): Comment {
+  const { unfinished: _unfinished, ...open } = comment;
+  switch (result.kind) {
+    case "done":
+      return {
+        ...open,
+        status: "resolved",
+        ...(result.summary ? { resolutionNote: result.summary } : {}),
+        resolvedAt: result.at,
+      };
+    case "failed":
+    case "skipped":
+    case "waiting":
+      return {
+        ...open,
+        unfinished: {
+          kind: result.kind,
+          ...(result.summary ? { reason: result.summary } : {}),
+          ...(result.waitsFor ? { waitsFor: result.waitsFor } : {}),
+          at: result.at,
+        },
+      };
+    default:
+      return open;
+  }
+}

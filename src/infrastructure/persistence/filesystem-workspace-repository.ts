@@ -34,6 +34,7 @@ import {
   resolvePlaybook,
   type Signal,
   type WorkspaceConfig,
+  withTasks,
 } from "../../model/index.ts";
 import { WorkspaceLock } from "./workspace-lock.ts";
 
@@ -1027,6 +1028,14 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
+  async getComment(id: string): Promise<Comment | null> {
+    const activeId = await this.getActiveInitiativeId();
+    return this.#readJson<Comment | null>(
+      join(this.#commentsDir(activeId), safeRecordFilename(id)),
+      null,
+    );
+  }
+
   async saveComment(comment: Comment): Promise<void> {
     const activeId = await this.getActiveInitiativeId();
     await this.#writeJson(
@@ -1057,7 +1066,11 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
 
   async listSignals(): Promise<readonly Signal[]> {
     await this.#ensureLocalGitignore();
-    return this.#readJson<Signal[]>(join(this.#localDir(), "signals.json"), []);
+    const stored = await this.#readJson<Signal[]>(
+      join(this.#localDir(), "signals.json"),
+      [],
+    );
+    return stored.map(withTasks);
   }
 
   async saveSignals(signals: readonly Signal[]): Promise<void> {

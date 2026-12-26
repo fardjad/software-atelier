@@ -1,0 +1,213 @@
+import type { CollectionRecord, CollectionRecordsMap } from "./collections.ts";
+import {
+  DEFAULT_CLAIM_LEASE_MS,
+  type Signal,
+  type SignalItem,
+} from "./signals.ts";
+
+/**
+ * A task is ready until an agent claims it, and ready again when the claim expires or is
+ * released. It waits while a record, such as a question, is not settled. Done, failed, and
+ * closed are final. Closed means that there is no result, because the work was withdrawn or
+ * nobody tried it.
+ */
+export type TaskStatus =
+  "ready" | "running" | "waiting" | "done" | "failed" | "closed";
+
+/** What a task was made for. Core knows "comment". Playbooks define other kinds. */
+export interface TaskSource {
+  readonly kind: string;
+  readonly id: string;
+}
+
+export interface RecordRef {
+  readonly collection: string;
+  readonly id: string;
+}
+
+/** The work for one item of a signal, and what came of it. */
+export interface Task {
+  readonly id: string;
+  readonly source?: TaskSource;
+  readonly status: TaskStatus;
+  /** The current claim, or the last one if the task is no longer running. */
+  readonly claimId?: string;
+  readonly claimExpiresAt?: string;
+  /** The result, or the reason why there is none. */
+  readonly summary?: string;
+  /** Set on a closed task that an agent did not try. */
+  readonly skipped?: true;
+  /** The record this task waits for, or last waited for. */
+  readonly waitsFor?: RecordRef;
+  readonly waitingSince?: string;
+  /** Set while the record is settled but no agent has received it yet. */
+  readonly answerPending?: true;
+  /** Time spent waiting for a person, which is not the time an agent needed. */
+  readonly waitedMs?: number;
+  readonly finishedAt?: string;
+  /** The signal that offers this work again. */
+  readonly sentAgainAs?: string;
+}
+
+/** The ways an agent can finish a task. */
+export type TaskResultKind = "done" | "failed" | "skipped" | "waiting";
+
+export interface TaskResult {
+  /**
+   * `closed` means that an agent acknowledged the whole signal without a result for this task.
+   * `ready` means that the record the task waited for is settled.
+   */
+  readonly kind: TaskResultKind | "closed" | "ready";
+  readonly summary?: string;
+  readonly waitsFor?: RecordRef;
+  readonly at: string;
+}
+
+/** Lets a Playbook give work from its own records to agents and save what came of it. */
+export interface TaskSourceHandler {
+  readonly kind: string;
+  /** False when the source is gone, or when the user already took care of it. */
+  readonly wantsResult: (
+    sourceId: string,
+    records: CollectionRecordsMap,
+  ) => boolean;
+  readonly saveResult: (
+    sourceId: string,
+    result: TaskResult,
+    ctx: {
+      readonly records: CollectionRecordsMap;
+      readonly upsertRecord: (
+        collection: string,
+        id: string,
+        data: Readonly<Record<string, unknown>>,
+      ) => Promise<void>;
+    },
+  ) => Promise<void>;
+  /** Set to false if acknowledging the whole signal says nothing about a single source. */
+  readonly ackMeansDone?: boolean;
+}
+
+/** One item of a claimed signal, as an agent receives it. */
+export interface TaskDelivery extends SignalItem {
+  readonly taskId: string;
+  /** The settled record this task waited for. */
+  readonly answer?: CollectionRecord;
+}
+
+export function isTaskFinal(task: Task): boolean {
+  return (
+    task.status === "done" ||
+    task.status === "failed" ||
+    task.status === "closed"
+  );
+}
+
+export function isTaskClaimable(task: Task, nowMs: number): boolean {
+  return (
+    task.status === "ready" ||
+    (task.status === "running" &&
+      !(Date.parse(task.claimExpiresAt ?? "") > nowMs))
+  );
+}
+
+export function taskSourceOf(item: SignalItem): TaskSource | undefined {
+  if (item.source) return item.source;
+  const commentId = item.metadata?.commentId;
+  return typeof commentId === "string"
+    ? { kind: "comment", id: commentId }
+    : undefined;
+}
+
+/** Creates one ready task for each item. */
+export function createTasks(
+  signalId: string,
+  items: readonly SignalItem[],
+): readonly Task[] {
+  return items.map((item, i) => {
+    const source = taskSourceOf(item);
+    return {
+      id: `${signalId}.${i + 1}`,
+      ...(source ? { source } : {}),
+      status: "ready",
+    };
+  });
+}
+
+/** Returns the signal with its tasks. Signals from before tasks existed get them here. */
+export function withTasks(
+  signal: Signal,
+): Signal & { readonly tasks: readonly Task[] } {
+  if (signal.tasks) return { ...signal, tasks: signal.tasks };
+  const pickedUpAt = Date.parse(signal.acknowledgedAt ?? signal.createdAt);
+  const tasks = createTasks(signal.id, signal.items).map((task): Task => {
+    if (signal.status === "acknowledged") {
+      return {
+        ...task,
+        status: "running",
+        ...(signal.claimId ? { claimId: signal.claimId } : {}),
+        claimExpiresAt:
+          signal.claimExpiresAt ??
+          new Date(pickedUpAt + DEFAULT_CLAIM_LEASE_MS).toISOString(),
+      };
+    }
+    if (signal.status === "completed") {
+      return {
+        ...task,
+        status: "done",
+        ...(signal.agentSummary ? { summary: signal.agentSummary } : {}),
+        ...(signal.completedAt ? { finishedAt: signal.completedAt } : {}),
+      };
+    }
+    return task;
+  });
+  return { ...signal, tasks };
+}
+
+/** Stores new tasks in a signal and derives everything the signal says about its progress. */
+export function updateTasks(signal: Signal, tasks: readonly Task[]): Signal {
+  const {
+    claimId: _claimId,
+    claimExpiresAt: _claimExpiresAt,
+    completedAt: _completedAt,
+    agentSummary: _agentSummary,
+    waitedMs: _waitedMs,
+    ...rest
+  } = signal;
+  const running = tasks
+    .filter((t) => t.status === "running")
+    .sort((a, b) =>
+      (a.claimExpiresAt ?? "").localeCompare(b.claimExpiresAt ?? ""),
+    )
+    .at(-1);
+  const status = running
+    ? "acknowledged"
+    : tasks.some((t) => t.status === "ready")
+      ? "pending"
+      : tasks.some((t) => t.status === "waiting")
+        ? "waiting"
+        : "completed";
+  const summaries = new Set(tasks.flatMap((t) => t.summary ?? []));
+  const waitedMs = Math.max(0, ...tasks.map((t) => t.waitedMs ?? 0));
+  const completedAt = tasks
+    .flatMap((t) => t.finishedAt ?? [])
+    .sort()
+    .at(-1);
+  return {
+    ...rest,
+    tasks,
+    status,
+    ...(running?.claimId ? { claimId: running.claimId } : {}),
+    ...(running?.claimExpiresAt
+      ? { claimExpiresAt: running.claimExpiresAt }
+      : {}),
+    ...(waitedMs > 0 ? { waitedMs } : {}),
+    ...(status === "completed"
+      ? {
+          completedAt: completedAt ?? new Date().toISOString(),
+          ...(summaries.size > 0
+            ? { agentSummary: [...summaries].join("\n") }
+            : {}),
+        }
+      : {}),
+  };
+}

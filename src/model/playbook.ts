@@ -4,6 +4,7 @@ import type {
   CollectionSpec,
 } from "./collections.ts";
 import type { ArtifactEdge, InitiativeDriftReport } from "./dependencies.ts";
+import type { TaskSourceHandler } from "./tasks.ts";
 import type { DocumentTemplate, DocumentType } from "./templates.ts";
 import { mergeDocumentTemplates } from "./templates.ts";
 import type {
@@ -284,6 +285,12 @@ export interface PlaybookBundle {
   readonly archive?: ArchivePolicy;
   readonly migrations?: readonly PlaybookMigrationStep[];
   readonly validators?: readonly PlaybookValidator[];
+  /**
+   * Tells Core that a record a task waits for is settled, such as an answered question.
+   */
+  readonly isRecordSettled?: (record: CollectionRecord) => boolean;
+  /** Connects records of this Playbook, such as plan steps, to the tasks of agents. */
+  readonly taskSources?: readonly TaskSourceHandler[];
   /**
    * Runs before Core saves a record, whichever way it is saved. Returns the data to save, or
    * throws an error that explains why the record cannot be saved.

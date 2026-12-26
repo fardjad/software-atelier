@@ -27,7 +27,6 @@ import {
   type ImpactReportDocument,
   type ImpactVerdict,
   type InitiativeSummary,
-  isSignalClaimable,
   isSignalClaimExpired,
   type LogicalMigrationContext,
   type MarkdownPatchHunk,
@@ -63,6 +62,12 @@ import type {
   WorkspaceRepository,
   WorkspaceSnapshot,
 } from "./ports/workspace-repository.ts";
+import {
+  type ClaimedWork,
+  type FinishInput,
+  type FinishOutcome,
+  SignalTasks,
+} from "./signal-tasks.ts";
 
 function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -121,6 +126,7 @@ export class AtelierService {
   readonly #registry: PlaybookRegistry;
   readonly #autoMigratedInitiatives = new Set<string>();
   readonly #origin: ChangeOrigin;
+  readonly #tasks: SignalTasks;
   readonly #initiativeNamed = new AsyncLocalStorage<boolean>();
 
   constructor(
@@ -160,6 +166,21 @@ export class AtelierService {
       this.#registry =
         opts?.registry ?? new PlaybookRegistry(opts?.playbooks ?? []);
     }
+    this.#tasks = new SignalTasks({
+      repo,
+      notify: (reason) => this.#notify(reason),
+      inInitiative: (id, fn) => this.inInitiative(id, fn),
+      assertWritable: () => this.#assertWritable(),
+      currentPlaybook: async () => {
+        const { playbookId } = await this.#repo.getConfig();
+        return (await this.#hasPlaybook(playbookId))
+          ? (this.#getActiveBundle(playbookId) ?? {})
+          : null;
+      },
+      upsertRecord: async (collection, id, data) => {
+        await this.upsertRecord(collection, data, id);
+      },
+    });
     this.#syncBundlesToRepo();
   }
 
@@ -177,16 +198,28 @@ export class AtelierService {
    */
   #change<T>(fn: () => Promise<T>): Promise<T> {
     return this.runExclusive(async () => {
-      await this.ensureInitialized();
-      const { playbookId, title } = await this.#repo.getConfig();
-      if (!(await this.#hasPlaybook(playbookId))) {
-        throw new Error(
-          `The Playbook "${playbookId}" is not loaded, so "${title}" can only be read. Fix the extension that provides it and try again.`,
-        );
-      }
+      await this.#assertWritable();
       await this.#assertInitiativeIsClear();
       return fn();
     });
+  }
+
+  /** Like `#change`, for changes that can withdraw or continue the work of an agent. */
+  #changeSource<T>(fn: () => Promise<T>): Promise<T> {
+    return this.#change(async () => {
+      const result = await fn();
+      await this.#tasks.refreshStored();
+      return result;
+    });
+  }
+
+  async #assertWritable(): Promise<void> {
+    await this.ensureInitialized();
+    const { playbookId, title } = await this.#repo.getConfig();
+    if (await this.#hasPlaybook(playbookId)) return;
+    throw new Error(
+      `The Playbook "${playbookId}" is not loaded, so "${title}" can only be read. Fix the extension that provides it and try again.`,
+    );
   }
 
   /**
@@ -217,24 +250,6 @@ export class AtelierService {
     throw new Error(
       `An agent holds work from initiative "${held.initiativeId}", but "${openId}" is open. Add --initiative <id> to say which one you mean. Nothing was changed.`,
     );
-  }
-
-  /**
-   * Finds the initiative of a signal that was sent before signals recorded it: the one that has
-   * its comment, or else the open one.
-   */
-  async #initiativeOf(signal: Signal): Promise<string> {
-    if (signal.initiativeId) return signal.initiativeId;
-    const commentIds = new Set(
-      signal.items.map((item) => item.metadata?.commentId),
-    );
-    for (const { id } of await this.#repo.listInitiatives()) {
-      const comments = await this.#repo.runInInitiative(id, () =>
-        this.#repo.listComments(),
-      );
-      if (comments.some((c) => commentIds.has(c.id))) return id;
-    }
-    return this.#repo.getOpenInitiativeId();
   }
 
   async #hasPlaybook(playbookId: string | undefined): Promise<boolean> {
@@ -471,6 +486,7 @@ export class AtelierService {
     return this.runExclusive(async () => {
       await this.ensureInitialized();
       await this.#repo.deleteInitiative(id);
+      await this.#tasks.refreshStored();
       this.#notify("workspace-updated");
     });
   }
@@ -721,7 +737,7 @@ export class AtelierService {
     explicitId?: string,
     options: { readonly ifRevision?: string } = {},
   ): Promise<CollectionRecord> {
-    return this.#change(async () => {
+    return this.#changeSource(async () => {
       const snap = await this.getSnapshot();
       const spec = this.#getCollectionSpec(snap.playbook.id, collection);
 
@@ -783,7 +799,7 @@ export class AtelierService {
     collection: string,
     id: string,
   ): Promise<{ readonly deleted: boolean }> {
-    return this.#change(async () => {
+    return this.#changeSource(async () => {
       await this.ensureInitialized();
       const existing = await this.#repo.getRecord(collection, id);
       if (!existing) return { deleted: false };
@@ -829,13 +845,15 @@ export class AtelierService {
       readonly resolutionNote?: string;
     },
   ): Promise<Comment> {
-    return this.#change(async () => {
+    return this.#changeSource(async () => {
       await this.ensureInitialized();
       const prev = (await this.#repo.listComments()).find((c) => c.id === id);
       if (!prev) throw new Error(`Comment "${id}" not found`);
       const now = nowIso();
+      const { unfinished, ...rest } = prev;
       const updated: Comment = {
-        ...prev,
+        ...rest,
+        ...(unfinished && patch.status === undefined ? { unfinished } : {}),
         ...(patch.body !== undefined ? { body: patch.body } : {}),
         ...(patch.status !== undefined ? { status: patch.status } : {}),
         ...(patch.resolutionNote !== undefined
@@ -851,7 +869,7 @@ export class AtelierService {
   }
 
   async deleteComment(id: string): Promise<void> {
-    return this.#change(async () => {
+    return this.#changeSource(async () => {
       await this.ensureInitialized();
       await this.#repo.deleteComment(id);
       this.#notify("comment-updated");
@@ -911,81 +929,44 @@ export class AtelierService {
     readonly signalTarget?: SignalTarget;
     readonly items: readonly SignalItem[];
   }): Promise<Signal> {
-    return this.#change(async () => {
-      await this.ensureInitialized();
-      const signals = [...(await this.#repo.listSignals())];
-      const signal: Signal = {
-        id: makeId("sig"),
-        mode: input.mode,
-        signalTarget: input.signalTarget ?? "workspace",
-        initiativeId: await this.#repo.getActiveInitiativeId(),
-        items: input.items,
-        status: "pending",
-        createdAt: nowIso(),
-      };
-      signals.push(signal);
-      await this.#repo.saveSignals(signals);
-      this.#notify("signal-emitted");
-      return signal;
-    });
+    return this.#change(() => this.#tasks.emit(input));
+  }
+
+  /** True if a task continues once an agent receives this record, such as an answered question. */
+  async isAwaited(collection: string, id: string): Promise<boolean> {
+    return this.#tasks.isAwaited({ collection, id });
   }
 
   /**
-   * Claims the next signal that is pending, or whose previous claim expired because the agent
-   * holding it went away.
+   * Claims everything an agent can do now in the next signal: tasks that are ready, and tasks
+   * whose claim expired because the agent holding them went away.
    */
   async claimNextPendingSignal(
     target?: SignalTarget,
     leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
-  ): Promise<{
-    readonly signal: Signal;
-    readonly contextBundle?: SignalContextBundle;
-  } | null> {
+    onSkipped?: (initiativeId: string) => void,
+  ): Promise<
+    | (ClaimedWork & {
+        readonly contextBundle?: SignalContextBundle;
+        /** Work in other signals that waited for the same answer. */
+        readonly together: readonly ClaimedWork[];
+      })
+    | null
+  > {
     await this.ensureInitialized();
-    const findClaimable = (signals: readonly Signal[]) =>
-      signals.findIndex(
-        (s) =>
-          isSignalClaimable(s, Date.now()) &&
-          (!target || s.signalTarget === target),
-      );
-    // Listeners poll, so look before taking the write lock.
-    if (findClaimable(await this.#repo.listSignals()) < 0) return null;
-
-    const claimed = await this.runExclusive(async () => {
-      const signals = [...(await this.#repo.listSignals())];
-      const idx = findClaimable(signals);
-      const prev = signals[idx];
-      if (!prev) return null;
-      const now = Date.now();
-      const next: Signal = {
-        ...prev,
-        initiativeId: await this.#initiativeOf(prev),
-        status: "acknowledged",
-        // Keep the first pickup time so an abandoned claim does not skew latency.
-        acknowledgedAt: prev.acknowledgedAt ?? new Date(now).toISOString(),
-        claimId: makeId("clm"),
-        claimExpiresAt: new Date(now + leaseMs).toISOString(),
-      };
-      signals[idx] = next;
-      await this.#repo.saveSignals(signals);
-      return next;
-    });
+    const claimed = await this.#tasks.claimNext(target, leaseMs, onSkipped);
     if (!claimed) return null;
-    this.#notify("signal-updated");
-
+    const { work, together } = claimed;
     const contextBundle = await this.inInitiative(
-      claimed.initiativeId ?? (await this.#initiativeOf(claimed)),
-      () => this.#buildWarmSignalContext(claimed),
+      work.signal.initiativeId ?? "",
+      () => this.#buildWarmSignalContext(work.items[0]),
     );
-    return contextBundle
-      ? { signal: claimed, contextBundle }
-      : { signal: claimed };
+    return { ...work, together, ...(contextBundle ? { contextBundle } : {}) };
   }
 
   async #buildWarmSignalContext(
-    signal: Signal,
+    first: SignalItem | undefined,
   ): Promise<SignalContextBundle | undefined> {
-    const first = signal.items[0];
     if (!first) return undefined;
     const slug =
       first.target?.textSelection?.pageSlug ??
@@ -1007,131 +988,44 @@ export class AtelierService {
     };
   }
 
-  /** Finds a signal the caller still holds. Omitting `claimId` skips the ownership check. */
-  async #requireClaim(
-    id: string,
-    claimId: string | undefined,
-  ): Promise<{ readonly signals: Signal[]; readonly idx: number }> {
-    const signals = [...(await this.#repo.listSignals())];
-    const idx = signals.findIndex((s) => s.id === id);
-    const signal = signals[idx];
-    if (!signal) throw new Error(`Signal "${id}" not found`);
-    if (
-      claimId !== undefined &&
-      (signal.status !== "acknowledged" || signal.claimId !== claimId)
-    ) {
-      throw new Error(
-        `Claim "${claimId}" on signal "${id}" is no longer valid (signal is ${signal.status}). Another agent may have it. Nothing was changed.`,
-      );
-    }
-    return { signals, idx };
-  }
-
   /** Extends a claim so long-running work is not offered to another listener. */
   async renewSignalClaim(
     id: string,
     claimId: string,
     leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
   ): Promise<Signal> {
-    return this.runExclusive(async () => {
-      const { signals, idx } = await this.#requireClaim(id, claimId);
-      const renewed: Signal = {
-        ...(signals[idx] as Signal),
-        claimExpiresAt: new Date(Date.now() + leaseMs).toISOString(),
-      };
-      signals[idx] = renewed;
-      await this.#repo.saveSignals(signals);
-      this.#notify("signal-updated");
-      return renewed;
-    });
+    return this.#tasks.renew(id, claimId, leaseMs);
   }
 
-  /** Returns a claimed signal to the queue and invalidates the previous claim. */
+  /** Returns claimed work to the queue and invalidates the previous claim. */
   async releaseSignal(id: string, claimId?: string): Promise<Signal> {
-    return this.runExclusive(async () => {
-      const { signals, idx } = await this.#requireClaim(id, claimId);
-      const prev = signals[idx] as Signal;
-      if (prev.status === "completed") {
-        throw new Error(`Signal "${id}" is already completed`);
-      }
-      const { claimId: _claim, claimExpiresAt: _expiry, ...rest } = prev;
-      const released: Signal = { ...rest, status: "pending" };
-      signals[idx] = released;
-      await this.#repo.saveSignals(signals);
-      this.#notify("signal-updated");
-      return released;
-    });
+    return this.#tasks.release(id, claimId);
   }
 
+  /** Finishes one or more claimed tasks with the same result. */
+  async finishTasks(input: FinishInput): Promise<FinishOutcome> {
+    return this.#tasks.finish(input);
+  }
+
+  /** Finishes all remaining work of a signal. Omitting `claimId` skips the ownership check. */
   async acknowledgeSignal(
     id: string,
     summary: string,
     claimId?: string,
   ): Promise<Signal> {
-    // The result belongs to the initiative the work came from, whichever one is open.
-    const stored = (await this.#repo.listSignals()).find((s) => s.id === id);
-    if (!stored) throw new Error(`Signal "${id}" not found`);
-    const initiativeId = await this.#initiativeOf(stored);
-    return this.inInitiative(initiativeId, () =>
-      this.#completeSignal(id, summary, initiativeId, claimId),
-    );
+    return this.#tasks.acknowledge(id, summary, claimId);
   }
 
-  #completeSignal(
-    id: string,
-    summary: string,
-    initiativeId: string,
-    claimId: string | undefined,
+  /** Offers failed or skipped tasks to an agent again. */
+  async sendTasksAgain(
+    signalId: string,
+    taskIds?: readonly string[],
   ): Promise<Signal> {
-    return this.#change(async () => {
-      const { signals, idx } = await this.#requireClaim(id, claimId);
-      const prev = signals[idx] as Signal;
-      const now = nowIso();
-      const completed: Signal = {
-        ...prev,
-        status: "completed",
-        acknowledgedAt: prev.acknowledgedAt ?? now,
-        completedAt: now,
-        agentSummary: summary,
-      };
-      signals[idx] = completed;
-      await this.#repo.saveSignals(signals);
+    return this.#tasks.sendAgain(signalId, taskIds);
+  }
 
-      // Auto-resolve comments linked to this signal
-      const linkedCommentIds = new Set<string>();
-      for (const item of prev.items) {
-        const cid = item.metadata?.commentId;
-        if (typeof cid === "string") linkedCommentIds.add(cid);
-      }
-      const comments = await this.#repo.listComments();
-      for (const c of comments) {
-        if (c.signalId !== id && !linkedCommentIds.has(c.id)) continue;
-        await this.#repo.saveComment({
-          ...c,
-          status: "resolved",
-          resolutionNote: summary,
-          resolvedAt: now,
-        });
-      }
-
-      // Add inbox entry
-      const inbox = [...(await this.#repo.listInbox())];
-      const phase = prev.items[0]?.phase ?? "default";
-      inbox.unshift({
-        id: makeId("inb"),
-        summary,
-        phase,
-        initiativeId,
-        ...(prev.items[0]?.target?.id
-          ? { targetId: prev.items[0].target.id }
-          : {}),
-        read: false,
-        createdAt: now,
-      });
-      await this.#repo.saveInbox(inbox.slice(0, 50));
-      this.#notify("signal-acknowledged");
-      return completed;
-    });
+  async sendCommentAgain(commentId: string): Promise<Signal> {
+    return this.#change(() => this.#tasks.sendCommentAgain(commentId));
   }
 
   async markInboxRead(id?: string): Promise<void> {
@@ -1187,7 +1081,7 @@ export class AtelierService {
   // --- Core Archive Lifecycle Contract (Replaces legacy Absorb & Remove) ---
 
   async closeIteration(summary?: string): Promise<ArchivedIteration> {
-    return this.#change(async () => {
+    return this.#changeSource(async () => {
       const snap = await this.getSnapshot();
       const bundle = this.#getActiveBundle(snap.playbook.id);
       const archivePolicy = bundle?.archive ?? snap.playbook.archive;
