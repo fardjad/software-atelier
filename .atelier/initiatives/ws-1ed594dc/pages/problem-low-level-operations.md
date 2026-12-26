@@ -7,14 +7,16 @@ parentSlug: agentic-problems
 title: Agents rebuild the same steps
 summary: Common work has no single command, so each agent assembles it from
   small ones and may skip a step.
-updatedAt: 2026-12-26T17:20:56.305Z
+updatedAt: 2026-12-26T19:30:34.679Z
 ---
+
+Solved on 2026-12-26 by [shared operations](page:solution-operations). Applying a decision to three pages now takes 5 calls instead of 10. This page describes the situation before that.
 
 ## The problem
 
 Applying an approved decision takes many separate steps: read the decision, find the affected pages, patch each one, update questions and diagrams, check drift, reconcile, and validate. The agent has to remember the sequence and run it correctly every time. A skipped step leaves the workspace inconsistent without an error.
 
-## What happens today
+## What happened before
 
 - The CLI offers small, general commands for pages and records. No command covers a complete piece of work such as "apply this decision".
 - `patch-page` applies several edits to one page together (`src/model/markdown-patch.ts:138`). There is no equivalent across several pages or records.

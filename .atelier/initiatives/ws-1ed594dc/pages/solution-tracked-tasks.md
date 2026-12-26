@@ -14,10 +14,12 @@ dependsOn:
   - problem-plan-handoff
 title: Tracked tasks
 summary: Turn signals into stored tasks with an owner, an expiry, and their own result.
-updatedAt: 2026-12-26T18:49:08.608Z
+updatedAt: 2026-12-26T19:30:34.679Z
 ---
 
 Addresses [Batches cannot be partly completed](page:problem-batch-results) and part of [Plans cannot be handed out](page:problem-plan-handoff).
+
+The [first plan](page:agentic-plan) built this on 2026-12-26, except for the parts that this page says come later.
 
 ## Proposal
 
@@ -42,11 +44,11 @@ stateDiagram-v2
     Replaced --> [*]
 ```
 
-The [first plan](page:agentic-plan) does not include dependencies between tasks or replacing a task when a decision changes, so the states Blocked and Replaced come later.
+The [first plan](page:agentic-plan) does not include dependencies between tasks or replacing a task when a decision changes, so the states Blocked and Replaced come later. The section about a changed decision below describes that later part.
 
 ## Example
 
-You send four comments and the third one fails. Today the agent can only complete the whole batch. With tasks, three comments resolve with their own results and the third stays open with a reason.
+You send four comments and the third one fails. Three comments resolve with their own results and the third stays open with a reason.
 
 ## When a decision changes
 

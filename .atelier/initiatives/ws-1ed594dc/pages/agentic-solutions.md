@@ -9,7 +9,7 @@ dependsOn:
 title: Agentic execution solutions
 summary: Seven separate proposals, the problems they address, and the choices
   needed before planning.
-updatedAt: 2026-12-26T18:38:31.615Z
+updatedAt: 2026-12-26T19:30:34.679Z
 ---
 
 ## Problems addressed
@@ -18,8 +18,8 @@ Each proposal below has its own page and its own decision record. All are accept
 
 | Proposal | Problem it addresses | Needs first | Hard to reverse |
 | --- | --- | --- | --- |
-| [Tracked tasks](page:solution-tracked-tasks) | [Batch results](page:problem-batch-results), [plan handoff](page:problem-plan-handoff) | Nothing | Yes |
-| [Shared operations](page:solution-operations) | [Rebuilt steps](page:problem-low-level-operations) | Nothing | Yes |
+| [Tracked tasks](page:solution-tracked-tasks) (built) | [Batch results](page:problem-batch-results), [plan handoff](page:problem-plan-handoff) | Nothing | Yes |
+| [Shared operations](page:solution-operations) (built) | [Rebuilt steps](page:problem-low-level-operations) | Nothing | Yes |
 | [Capabilities and permissions](page:solution-capabilities) | [Unlimited agents](page:problem-no-permissions) | Shared operations | Yes |
 | [Plan steps with a capability](page:solution-plan-routing) | [Plan handoff](page:problem-plan-handoff) | Tracked tasks, capabilities | Yes |
 | [Built-in agent workers](page:solution-agent-workers) | [Expensive sessions](page:problem-expensive-context) | Tracked tasks, shared operations, capabilities | Yes |
@@ -28,11 +28,11 @@ Each proposal below has its own page and its own decision record. All are accept
 | [Session reuse and resets](page:solution-session-policy) | [Expensive sessions](page:problem-expensive-context) | Built-in workers | No |
 | [Large output handling](page:solution-output-guards) | [Expensive sessions](page:problem-expensive-context) | Built-in workers | No |
 
-"Needs first" shows technical dependencies. The Plan phase covers tracked tasks and shared operations first. The rest is planned afterwards.
+"Needs first" shows technical dependencies. Tracked tasks and the first two shared operations were built on 2026-12-26. The rest still needs a plan.
 
 ## Recommendation
 
-Start with tracked tasks and shared operations, because everything else builds on them. Capabilities and plan steps with a capability come next, followed by the agent controller.
+Tracked tasks and shared operations came first, because everything else builds on them. Capabilities and plan steps with a capability come next, followed by the agent controller.
 
 The two open proposals can wait. Until they are decided, agents use a new session for each task, and Pi handles large output in its usual way.
 

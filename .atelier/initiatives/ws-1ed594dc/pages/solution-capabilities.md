@@ -14,7 +14,7 @@ dependsOn:
   - dec-plan-approval-check
 title: Capabilities and permissions
 summary: Name the kinds of work an agent may do, and check them when an operation runs.
-updatedAt: 2026-12-26T18:45:31.286Z
+updatedAt: 2026-12-26T19:30:50.930Z
 ---
 
 Addresses [Every agent can do everything](page:problem-no-permissions).
@@ -35,7 +35,7 @@ An agent with shell access can run any command or edit the files directly. Ateli
 
 Capabilities have no ranking. A reviewer is not a stronger author. If a task needs something no agent has, Atelier should report the gap and leave the agent's permissions unchanged.
 
-One part is already decided, whatever happens to the rest: an agent can accept a decision only if the decision links to your approval. Atelier has no field or check for this yet, so for now the link goes in the rationale. The [first plan](page:agentic-plan) adds both.
+One part is already decided, whatever happens to the rest: an agent can accept a decision only if the decision links to your approval. The [first plan](page:agentic-plan) added the field and the check on 2026-12-26.
 
 ## How we would know it works
 

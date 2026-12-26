@@ -11,10 +11,12 @@ dependsOn:
 title: Shared operations
 summary: Let Core and Playbooks define complete pieces of work that agents call
   with one command.
-updatedAt: 2026-12-26T18:38:25.306Z
+updatedAt: 2026-12-26T19:30:34.679Z
 ---
 
 Addresses [Agents rebuild the same steps](page:problem-low-level-operations).
+
+The [first plan](page:agentic-plan) built the contract, "apply a change set", and "incorporate a decision" on 2026-12-26. The other candidates below are not built.
 
 ## Proposal
 

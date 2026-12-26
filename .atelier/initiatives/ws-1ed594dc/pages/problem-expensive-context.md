@@ -7,7 +7,7 @@ parentSlug: agentic-problems
 title: One session pays for everything
 summary: The same model and the same growing context handle judgment, routine
   edits, and large tool output.
-updatedAt: 2026-12-26T17:20:56.084Z
+updatedAt: 2026-12-26T19:30:50.930Z
 ---
 
 ## The problem
@@ -28,4 +28,4 @@ This hurts in three ways:
 
 ## What we do not know
 
-We have no measurement of how many tokens go to routine work. The savings suggested in the handoff are an assumption until we have a baseline.
+We have no measurement of how many tokens go to routine work. The savings suggested in the handoff are an assumption until we have a baseline. The script `scripts/measure-agent-workflow.ts` counts CLI calls and the size of their output for two examples, but not tokens.
