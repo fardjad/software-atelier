@@ -77,6 +77,7 @@ import { PhaseOutline } from "./components/PhaseOutline.tsx";
 import { RegionCommentOverlay } from "./components/RegionCommentOverlay.tsx";
 import { SelfDevInspector } from "./components/SelfDevInspector.tsx";
 import { TextSelectionCommenter } from "./components/TextSelectionCommenter.tsx";
+import { useDraft, useWarnBeforeLeaving } from "./drafts.ts";
 import {
   formatNavigationUrl,
   type NavigationState,
@@ -264,10 +265,11 @@ export function App() {
   const rightCollapsed = !compact && desktopRightCollapsed;
 
   // Comments & Inbox state
-  const [commentTarget, setCommentTarget] = useState<CommentTarget | null>(
+  const [commentTarget, setCommentTarget] = useDraft<CommentTarget | null>(
+    "comment-target",
     null,
   );
-  const [commentBody, setCommentBody] = useState("");
+  const [commentBody, setCommentBody] = useDraft("comment", "");
   const [dismissedInitiativeId, setDismissedInitiativeId] = useState<
     string | null
   >(null);
@@ -321,6 +323,10 @@ export function App() {
   const [newPageTemplateId, setNewPageTemplateId] = useState("");
   const [newPageTitle, setNewPageTitle] = useState("");
   const [newPageSummary, setNewPageSummary] = useState("");
+  useWarnBeforeLeaving(
+    (newInitOpen && Boolean(newInitTitle || newInitGoal)) ||
+      (newPagePhase !== null && Boolean(newPageTitle || newPageSummary)),
+  );
 
   // Theme (system / light / dark)
   const [theme, setTheme] = useState<"system" | "light" | "dark">(() => {
@@ -683,9 +689,6 @@ export function App() {
   const switchInitiative = (id: string) => {
     navigate({ kind: "initiative-home" });
     if (id === snapshot.activeInitiativeId) return;
-    // A comment draft belongs to the initiative it was started in.
-    setCommentTarget(null);
-    setCommentBody("");
     void activateInitiative(id).then(() => load());
   };
 

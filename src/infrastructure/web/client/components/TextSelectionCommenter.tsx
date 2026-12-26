@@ -6,6 +6,7 @@ import type {
   TextSelectionMetadata,
 } from "../../../../model/index.ts";
 import { postComment } from "../api.ts";
+import { useWarnBeforeLeaving } from "../drafts.ts";
 
 interface TextSelectionCommenterProps {
   readonly disabled: boolean;
@@ -141,6 +142,7 @@ export function TextSelectionCommenter({
   const [captured, setCaptured] = useState<CapturedSelection | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [body, setBody] = useState("");
+  useWarnBeforeLeaving(Boolean(body.trim()));
   const [targetMode, setTargetMode] = useState<"workspace" | "self-dev">(
     "workspace",
   );

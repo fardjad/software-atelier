@@ -15,6 +15,7 @@ import {
   sendCommentAgain,
   updateComment,
 } from "../api.ts";
+import { useDraft } from "../drafts.ts";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { SendAgainButton } from "./SendAgainButton.tsx";
@@ -40,18 +41,20 @@ export function CommentItem({
   snapshot,
   onOpenView,
 }: CommentItemProps) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(comment.body);
+  const [draft, setDraft] = useDraft<string | null>(
+    `edit-comment:${comment.id}`,
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const saveEdit = async () => {
-    const trimmed = draft.trim();
+    const trimmed = draft?.trim();
     if (!trimmed) return;
     setBusy(true);
     try {
       await updateComment(comment.id, { body: trimmed });
-      setEditing(false);
+      setDraft(null);
     } finally {
       setBusy(false);
     }
@@ -177,13 +180,12 @@ export function CommentItem({
               <MapPin className="h-3 w-3" />
             </button>
           )}
-          {!editing && (
+          {draft === null && (
             <button
               type="button"
               disabled={busy}
               onClick={() => {
                 setDraft(comment.body);
-                setEditing(true);
               }}
               title="Edit comment"
               className="at-text-muted p-1 hover:opacity-70 disabled:opacity-40"
@@ -241,7 +243,7 @@ export function CommentItem({
         </p>
       )}
 
-      {editing ? (
+      {draft !== null ? (
         <div className="mt-2 space-y-1.5">
           <textarea
             rows={2}
@@ -253,7 +255,7 @@ export function CommentItem({
             <button
               type="button"
               disabled={busy}
-              onClick={() => setEditing(false)}
+              onClick={() => setDraft(null)}
               className="at-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px]"
             >
               <X className="h-3 w-3" />

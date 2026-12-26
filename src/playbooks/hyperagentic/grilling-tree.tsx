@@ -16,6 +16,7 @@ import {
   isStaticReadOnlyMode,
   RevisionConflict,
   savePage,
+  useDraft,
 } from "../../client.ts";
 import type { Question } from "./schemas.ts";
 
@@ -290,7 +291,7 @@ export function HyperagenticGrillingTreeBlock({
       null,
   );
   const [statusMenuNodeId, setStatusMenuNodeId] = useState<string | null>(null);
-  const [direction, setDirection] = useState("");
+  const [direction, setDirection] = useDraft(`grill:${page.slug}`, "");
   const [busy, setBusy] = useState(false);
 
   const selectedNode = useMemo(

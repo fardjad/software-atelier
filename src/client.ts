@@ -54,3 +54,7 @@ export {
   type ImpactTelemetryTile,
 } from "./infrastructure/web/client/components/ImpactReportView.tsx";
 export { MarkdownViewer } from "./infrastructure/web/client/components/MarkdownViewer.tsx";
+export {
+  useDraft,
+  useWarnBeforeLeaving,
+} from "./infrastructure/web/client/drafts.ts";

@@ -30,10 +30,19 @@ import {
   reconcileArtifacts,
   savePage,
 } from "../api.ts";
+import { useDraft } from "../drafts.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { HoverTip, ITERATION_STATE_HELP } from "./HoverTip.tsx";
 import { LinkedRecords } from "./LinkedRecords.tsx";
 import { MarkdownViewer } from "./MarkdownViewer.tsx";
+
+/** An edit that is not saved yet, with the revision it started from. */
+interface PageDraft {
+  readonly title: string;
+  readonly summary: string;
+  readonly body: string;
+  readonly revision?: string;
+}
 
 interface DocumentCardProps {
   readonly page: PageDocument;
@@ -299,13 +308,13 @@ export function DocumentCard({
   onDeleted,
   renderEmbeddedBlock,
 }: DocumentCardProps) {
-  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useDraft<PageDraft | null>(
+    `edit-page:${page.slug}`,
+    null,
+  );
+  const editing = draft !== null;
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [title, setTitle] = useState(page.title);
-  const [summary, setSummary] = useState(page.summary);
-  const [body, setBody] = useState(page.body);
   const [saving, setSaving] = useState(false);
-  const [baseRevision, setBaseRevision] = useState(page.revision);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [conflictRevision, setConflictRevision] = useState<string | null>(null);
   const [runningActionId, setRunningActionId] = useState<string | null>(null);
@@ -321,8 +330,12 @@ export function DocumentCard({
 
   const effectiveGuidance = page.guidance ?? template.guidance;
 
-  const handleSave = async (ifRevision = baseRevision) => {
-    if (!title.trim()) return;
+  const change = (fields: Partial<PageDraft>) =>
+    setDraft((current) => current && { ...current, ...fields });
+
+  const handleSave = async (ifRevision = draft?.revision) => {
+    if (!draft?.title.trim()) return;
+    const { title, summary, body } = draft;
     setSaving(true);
     setSaveError(null);
     setConflictRevision(null);
@@ -338,7 +351,7 @@ export function DocumentCard({
         body,
         ...(ifRevision ? { ifRevision } : {}),
       });
-      setEditing(false);
+      setDraft(null);
     } catch (err) {
       if (err instanceof RevisionConflict) {
         setSaveError(
@@ -481,13 +494,14 @@ export function DocumentCard({
                 <button
                   type="button"
                   onClick={() => {
-                    setTitle(page.title);
-                    setSummary(page.summary);
-                    setBody(page.body);
-                    setBaseRevision(page.revision);
+                    setDraft({
+                      title: page.title,
+                      summary: page.summary,
+                      body: page.body,
+                      ...(page.revision ? { revision: page.revision } : {}),
+                    });
                     setSaveError(null);
                     setConflictRevision(null);
-                    setEditing(true);
                   }}
                   className="at-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold"
                 >
@@ -720,26 +734,26 @@ export function DocumentCard({
           })()}
 
         {template.blocks.includes("markdown-sections") &&
-          (editing ? (
+          (draft ? (
             <div className="space-y-3">
               <input
                 type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                value={draft.title}
+                onChange={(e) => change({ title: e.target.value })}
                 placeholder="Document title"
                 className="at-input w-full px-3 py-1.5 text-sm font-semibold"
               />
               <input
                 type="text"
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
+                value={draft.summary}
+                onChange={(e) => change({ summary: e.target.value })}
                 placeholder="Short summary"
                 className="at-input w-full px-3 py-1.5 text-xs"
               />
               <textarea
                 rows={12}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
+                value={draft.body}
+                onChange={(e) => change({ body: e.target.value })}
                 className="at-input w-full p-3 font-mono text-xs leading-relaxed"
               />
               {saveError && (
@@ -769,7 +783,7 @@ export function DocumentCard({
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => setEditing(false)}
+                  onClick={() => setDraft(null)}
                   className="at-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -777,7 +791,7 @@ export function DocumentCard({
                 </button>
                 <button
                   type="button"
-                  disabled={saving || !title.trim()}
+                  disabled={saving || !draft.title.trim()}
                   onClick={() => void handleSave()}
                   className="at-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
                 >

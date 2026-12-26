@@ -108,6 +108,8 @@ Export a `WorkspaceClientExtension` registering any combination of:
 - `sidebarViews`: collection or artifact views, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`
 - `views` (`PlaybookViewsSpec`): `initiativeHome`, `phaseCover`, `impactView`, `archiveStageExtras`, right-click outline `contextActions`, and custom `AgentActivityBar` `formatSignalLabel`
 
+Use `useDraft(id, empty)` instead of `useState` for text the user types, so that it survives a reload. It is kept for each browser tab and initiative until you set it back to `empty`.
+
 Use `extensionApiUrl(namespace, path)` to call scoped backend routes, and attach `data-atelier-target="<kind>:<id>"` on custom rendered cards or SVG elements so Core's comment spotlight highlights them automatically.
 
 ```tsx
@@ -143,7 +145,7 @@ export default extension;
 
 Both Bun/npm installs and the standalone compiled binary load client extensions through the same `globalThis.__ATELIER_RUNTIME__` bridge, which provides `react`, `react/jsx-runtime`, `software-atelier/client`, and `software-atelier/model`.
 
-While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`.
+While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`. A running `atelier listen` does not need a restart if it is holding back work because a Playbook failed to load. It starts again by itself when a file in `extensions/` changes.
 
 ## Package entrypoints
 

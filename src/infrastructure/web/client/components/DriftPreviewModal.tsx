@@ -1,6 +1,7 @@
 import { RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ArtifactDriftNode } from "../../../../model/index.ts";
+import { useWarnBeforeLeaving } from "../drafts.ts";
 
 export interface DriftPreviewModalProps {
   readonly open: boolean;
@@ -22,6 +23,7 @@ export function DriftPreviewModal({
 }: DriftPreviewModalProps) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [focusNote, setFocusNote] = useState("");
+  useWarnBeforeLeaving(Boolean(focusNote.trim()));
 
   useEffect(() => {
     if (!open) return;

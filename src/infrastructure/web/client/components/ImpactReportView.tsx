@@ -21,6 +21,7 @@ import type {
   RecordedImpactMeasure,
 } from "../../../../model/index.ts";
 import { emitSignal, saveImpactReport } from "../api.ts";
+import { useWarnBeforeLeaving } from "../drafts.ts";
 import { usePersistedState } from "../ui-storage.ts";
 
 export interface ImpactTelemetryTile {
@@ -434,6 +435,7 @@ export function ImpactReportView({
     (v): v is "initiative" | "atelier" => v === "initiative" || v === "atelier",
   );
   const [editing, setEditing] = useState(false);
+  useWarnBeforeLeaving(editing);
   const [summary, setSummary] = useState(report.summary);
   const [verdictOverride, setVerdictOverride] = useState<
     ImpactVerdict | "auto"

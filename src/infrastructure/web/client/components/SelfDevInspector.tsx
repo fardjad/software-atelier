@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import type { Comment, PhaseId } from "../../../../model/index.ts";
 import { type ClientSnapshot, flushComments, postComment } from "../api.ts";
+import { useWarnBeforeLeaving } from "../drafts.ts";
 import { CommentItem } from "./CommentItem.tsx";
 
 interface SelfDevInspectorProps {
@@ -207,6 +208,7 @@ export function SelfDevInspector({
   const [selectedBox, setSelectedBox] = useState<HighlightBox | null>(null);
   const [expanded, setExpanded] = useState<Set<HTMLElement>>(() => new Set());
   const [instruction, setInstruction] = useState("");
+  useWarnBeforeLeaving(Boolean(instruction.trim()));
   const [sending, setSending] = useState(false);
 
   const rootEl =

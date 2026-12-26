@@ -52,6 +52,8 @@ import {
   type SidebarViewRenderProps,
   type SidebarViewSpec,
   upsertRecord,
+  useDraft,
+  useWarnBeforeLeaving,
   type WorkspaceClientExtension,
 } from "../../client.ts";
 import {
@@ -572,117 +574,129 @@ function QuestionCardList({
   readonly questions: readonly Question[];
   readonly onReload: () => void;
 }) {
-  const [picks, setPicks] = useState<Record<string, string[]>>({});
-  const [notes, setNotes] = useState<Record<string, string>>({});
-
   if (questions.length === 0) return null;
+  return (
+    <div className="space-y-3">
+      {questions.map((q) => (
+        <QuestionCard key={q.id} question={q} onReload={onReload} />
+      ))}
+    </div>
+  );
+}
 
-  const submitAnswer = async (q: Question) => {
-    const selectedOptionIds = picks[q.id] ?? [];
-    const freeText = notes[q.id] ?? "";
-    await fetch(extensionApiUrl(PLAYBOOK_ID, `questions/${q.id}/answer`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ selectedOptionIds, freeText, emitSignal: true }),
-    });
+const NO_ANSWER: { readonly picks: readonly string[]; readonly note: string } =
+  { picks: [], note: "" };
+
+function QuestionCard({
+  question: q,
+  onReload,
+}: {
+  readonly question: Question;
+  readonly onReload: () => void;
+}) {
+  const [answer, setAnswer] = useDraft(`answer:${q.id}`, NO_ANSWER);
+  const { picks: chosen, note } = answer;
+  const isMulti = q.kind === "multi-choice";
+
+  const submitAnswer = async () => {
+    const res = await fetch(
+      extensionApiUrl(PLAYBOOK_ID, `questions/${q.id}/answer`),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          selectedOptionIds: chosen,
+          freeText: note,
+          emitSignal: true,
+        }),
+      },
+    );
+    if (res.ok) setAnswer(NO_ANSWER);
     onReload();
   };
 
   return (
-    <div className="space-y-3">
-      {questions.map((q) => {
-        const chosen = picks[q.id] ?? [];
-        const isMulti = q.kind === "multi-choice";
-        return (
-          <div
-            key={q.id}
-            id={recordAnchor(q.id)}
-            className="at-surface scroll-mt-20 space-y-2.5 border p-4 text-xs"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold">{q.title}</span>
-              <span
-                className="border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
-                style={
-                  q.reversalCost === "hard"
-                    ? {
-                        backgroundColor: "var(--danger-subtle)",
-                        borderColor: "var(--danger-border)",
-                        color: "var(--danger-text)",
-                      }
-                    : {
-                        backgroundColor: "var(--bg-subtle)",
-                        borderColor: "var(--border-default)",
-                        color: "var(--text-support)",
-                      }
+    <div
+      id={recordAnchor(q.id)}
+      className="at-surface scroll-mt-20 space-y-2.5 border p-4 text-xs"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-bold">{q.title}</span>
+        <span
+          className="border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+          style={
+            q.reversalCost === "hard"
+              ? {
+                  backgroundColor: "var(--danger-subtle)",
+                  borderColor: "var(--danger-border)",
+                  color: "var(--danger-text)",
                 }
-              >
-                {q.reversalCost === "hard" ? "One-way door" : "Cheap"}
-              </span>
-            </div>
-            {q.prompt && <p className="at-text-support">{q.prompt}</p>}
-            {q.options.length > 0 && (
-              <div className="space-y-1.5">
-                {q.options.map((opt) => {
-                  const checked = chosen.includes(opt.id);
-                  return (
-                    <label
-                      key={opt.id}
-                      className="at-subtle flex cursor-pointer items-start gap-2 border p-2"
-                    >
-                      <input
-                        type={isMulti ? "checkbox" : "radio"}
-                        name={`q-${q.id}`}
-                        checked={checked}
-                        onChange={() => {
-                          setPicks((prev) => {
-                            const cur = prev[q.id] ?? [];
-                            if (isMulti) {
-                              return {
-                                ...prev,
-                                [q.id]: checked
-                                  ? cur.filter((x) => x !== opt.id)
-                                  : [...cur, opt.id],
-                              };
-                            }
-                            return { ...prev, [q.id]: [opt.id] };
-                          });
-                        }}
-                      />
-                      <div>
-                        <div className="font-semibold">{opt.label}</div>
-                        {opt.description && (
-                          <div className="at-text-muted mt-0.5 text-[11px]">
-                            {opt.description}
-                          </div>
-                        )}
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={notes[q.id] ?? ""}
-                onChange={(e) =>
-                  setNotes((prev) => ({ ...prev, [q.id]: e.target.value }))
+              : {
+                  backgroundColor: "var(--bg-subtle)",
+                  borderColor: "var(--border-default)",
+                  color: "var(--text-support)",
                 }
-                placeholder="Optional note or custom answer…"
-                className="at-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
-              />
-              <button
-                type="button"
-                onClick={() => void submitAnswer(q)}
-                className="at-btn-primary px-3 py-1.5 text-xs font-semibold"
+          }
+        >
+          {q.reversalCost === "hard" ? "One-way door" : "Cheap"}
+        </span>
+      </div>
+      {q.prompt && <p className="at-text-support">{q.prompt}</p>}
+      {q.options.length > 0 && (
+        <div className="space-y-1.5">
+          {q.options.map((opt) => {
+            const checked = chosen.includes(opt.id);
+            return (
+              <label
+                key={opt.id}
+                className="at-subtle flex cursor-pointer items-start gap-2 border p-2"
               >
-                Answer &amp; Signal
-              </button>
-            </div>
-          </div>
-        );
-      })}
+                <input
+                  type={isMulti ? "checkbox" : "radio"}
+                  name={`q-${q.id}`}
+                  checked={checked}
+                  onChange={() => {
+                    setAnswer((current) => ({
+                      ...current,
+                      picks: !isMulti
+                        ? [opt.id]
+                        : checked
+                          ? current.picks.filter((x) => x !== opt.id)
+                          : [...current.picks, opt.id],
+                    }));
+                  }}
+                />
+                <div>
+                  <div className="font-semibold">{opt.label}</div>
+                  {opt.description && (
+                    <div className="at-text-muted mt-0.5 text-[11px]">
+                      {opt.description}
+                    </div>
+                  )}
+                </div>
+              </label>
+            );
+          })}
+        </div>
+      )}
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          value={note}
+          onChange={(e) =>
+            setAnswer((current) => ({ ...current, note: e.target.value }))
+          }
+          placeholder="Optional note or custom answer…"
+          className="at-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
+        />
+        <button
+          type="button"
+          onClick={() => void submitAnswer()}
+          className="at-btn-primary px-3 py-1.5 text-xs font-semibold"
+        >
+          Answer &amp; Signal
+        </button>
+      </div>
     </div>
   );
 }
@@ -1926,17 +1940,21 @@ function DiscoverySourcesView({
   onReload,
 }: SidebarViewRenderProps) {
   const list = records.map((r) => r.data as unknown as DiscoverySource);
-  const [content, setContent] = useState("");
+  const [content, setContent] = useDraft("source", "");
   const [attachments, setAttachments] = useState<SourceAttachment[]>([]);
+  useWarnBeforeLeaving(attachments.length > 0);
   const [isDragging, setIsDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState("all");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editUrl, setEditUrl] = useState("");
-  const [editContent, setEditContent] = useState("");
+  const [editingId, setEditingId] = useDraft<string | null>(
+    "edit-source",
+    null,
+  );
+  const [editTitle, setEditTitle] = useDraft("edit-source-title", "");
+  const [editUrl, setEditUrl] = useDraft("edit-source-url", "");
+  const [editContent, setEditContent] = useDraft("edit-source-content", "");
   const [savingEdit, setSavingEdit] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const readOnly = isStaticReadOnlyMode();

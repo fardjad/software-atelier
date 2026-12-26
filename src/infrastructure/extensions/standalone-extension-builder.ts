@@ -105,6 +105,8 @@ export const {
   savePage,
   searchWorkspace,
   upsertRecord,
+  useDraft,
+  useWarnBeforeLeaving,
 } = C;
 `;
 
