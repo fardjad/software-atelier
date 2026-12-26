@@ -35,6 +35,8 @@ export interface Decision {
   readonly status: DecisionStatus;
   /** Missing on decisions that were accepted before approvals were recorded. */
   readonly approval?: Approval;
+  /** Set if no page has to mention this decision. The rationale says why. */
+  readonly affectsNoPage?: boolean;
   readonly dependsOn: readonly string[];
   readonly linkedPhases: readonly PhaseId[];
   readonly updatedAt: string;
@@ -48,6 +50,7 @@ export const decisionSchema = z.object({
   reversalCost: z.enum(["cheap", "hard"]).default("cheap"),
   status: z.enum(["proposed", "accepted"]).default("proposed"),
   approval: approvalSchema.optional(),
+  affectsNoPage: z.boolean().optional(),
   dependsOn: z.array(z.string()).default([]),
   linkedPhases: z.array(z.string()).default(["discuss"]),
   updatedAt: z.string().default(() => new Date().toISOString()),

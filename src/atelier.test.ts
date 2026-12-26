@@ -547,7 +547,10 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
 
       const validation = await service.validateWorkspace();
       expect(validation.valid).toBe(true);
-      expect(validation.summary.warningCount).toBe(0);
+      // The unrelated decision was never part of a page or a closed iteration.
+      expect(validation.issues.map((i) => i.artifactId)).toEqual([
+        "record:decisions:DEC-UNRELATED",
+      ]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

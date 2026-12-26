@@ -274,7 +274,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
   skillFragment: `## Embedded Playbook: Hyperagentic Software (v2.0.0)
 
 Registered collections (accessed via uniform \`atelier record <list|get|upsert|delete> --collection <name>\`):
-- \`decisions\` — reversal-cost decisions (\`hard\` / \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`, \`status\` (\`proposed\` unless you say otherwise), and \`approval\`
+- \`decisions\` — reversal-cost decisions (\`hard\` / \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), and \`approval\`
 - \`questions\` — structured Open Questions (\`status: "open" | "answered"\`, \`options[]\`)
 - \`glossary\` — ubiquitous-language terms (\`area\`, \`term\`, \`definition\`)
 - \`diagrams\` — interactive \`svg-declarative\` or \`mermaid\` diagrams embedded via \`[[diagram:<id>]]\`
@@ -289,6 +289,8 @@ Accepting a decision: only the user can do that. They click Accept in the browse
 - \`"approval": {"kind": "question", "id": "<question-id>"}\` for a question they answered
 - \`"approval": {"kind": "quote", "quote": "<their words>"}\` for a message in the chat. Atelier cannot check a quote and shows it to the user, so copy it literally
 Changing the verdict of an accepted decision needs a new approval. Never treat silence or your own recommendation as one.
+
+After a decision is accepted or changed, run the operation \`incorporate-decision\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
 - Read the constraints, checks, and report instruction with \`atelier record get default --collection plan\` before you start.

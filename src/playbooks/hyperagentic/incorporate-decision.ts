@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   type ArtifactId,
+  isRecordedLink,
   type JsonSchema,
   type Operation,
   type OperationConflict,
@@ -44,8 +45,6 @@ const outputSchema = z.object({
     .array(z.string())
     .describe("Validation issues that were not there before"),
 });
-
-const isLink = (edge: { readonly kind: string }) => edge.kind !== "phase-flow";
 
 function reasonsOf(state: OperationState, id: ArtifactId) {
   const node = state.drift.nodes.find((n) => n.id === id);
@@ -198,7 +197,7 @@ export const incorporateDecision: Operation = {
               !listed.has(pageArtifactId(slug)) &&
               after.drift.edges.some(
                 (e) =>
-                  isLink(e) &&
+                  isRecordedLink(e) &&
                   e.from === decisionId &&
                   e.to === pageArtifactId(slug),
               ),

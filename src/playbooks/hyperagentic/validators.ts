@@ -1,6 +1,9 @@
 import {
+  buildArtifactDependencyGraph,
   detectDirectedCycles,
+  isRecordedLink,
   type PlaybookValidator,
+  recordArtifactId,
   type ValidationIssue,
 } from "../../model/index.ts";
 import type {
@@ -228,7 +231,45 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
     return issues;
   },
 
-  // 3. Warn when a plan has work left but no page shows it
+  // 3. Warn about an accepted decision that no page mentions, unless it only belongs to the past
+  (input) => {
+    const linked = new Set(
+      buildArtifactDependencyGraph(input)
+        .edges.filter((e) => isRecordedLink(e) && e.to.startsWith("page:"))
+        .map((e) => e.from),
+    );
+    const closed = new Set(
+      (input.iterations ?? []).flatMap((it) => it.collections?.decisions ?? []),
+    );
+    return (input.records?.decisions ?? []).flatMap(
+      ({ id, data }): ValidationIssue[] => {
+        const decision = data as unknown as Decision;
+        const artifactId = recordArtifactId("decisions", id);
+        if (
+          decision.status === "proposed" ||
+          decision.affectsNoPage ||
+          linked.has(artifactId) ||
+          closed.has(id)
+        ) {
+          return [];
+        }
+        return [
+          {
+            severity: "warning",
+            category: "reference",
+            code: "decision-without-page",
+            artifactId,
+            location: artifactId,
+            message: `No page links to the accepted decision "${id}".`,
+            suggestion:
+              "Link it with `atelier operation run incorporate-decision`, or save it with `affectsNoPage: true` and say why in the rationale.",
+          },
+        ];
+      },
+    );
+  },
+
+  // 4. Warn when a plan has work left but no page shows it
   (input) => {
     const planTemplateIds = new Set(
       input.templates

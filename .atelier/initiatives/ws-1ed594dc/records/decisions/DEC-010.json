@@ -5,9 +5,10 @@
     "id": "DEC-010",
     "title": "Structured Repo-Grounding Action with Verified path:line Citations",
     "verdict": "Provide a dedicated 'Ground in Repo' quick-action on Problem Brief that emits a fetch-source signal instructing the agent to inspect the repository and attach verified path:line baseline evidence (strictly facts, no solution choices).",
-    "rationale": "Prevents hand-wavy or stale problem briefs in existing codebases by making evidence gathering a first-class workflow step.",
+    "rationale": "Prevents hand-wavy or stale problem briefs in existing codebases by making evidence gathering a first-class workflow step. No page has to mention this, because it is about a quick action of the problem brief.",
     "reversalCost": "hard",
     "status": "accepted",
+    "affectsNoPage": true,
     "dependsOn": [
       "DEC-002",
       "DEC-003"
@@ -15,7 +16,7 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-19T19:40:03.257Z"
+    "updatedAt": "2026-12-26T19:27:22.975Z"
   },
-  "updatedAt": "2026-12-19T19:40:03.257Z"
+  "updatedAt": "2026-12-26T19:27:22.975Z"
 }

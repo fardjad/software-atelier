@@ -1241,6 +1241,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       records: recordsMap,
       collections: collectionSpecs,
       comments,
+      iterations,
       ...(activeBundle?.validators
         ? { extraValidators: activeBundle.validators }
         : {}),

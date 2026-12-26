@@ -32,6 +32,7 @@ import {
 } from "../api.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { HoverTip, ITERATION_STATE_HELP } from "./HoverTip.tsx";
+import { LinkedRecords } from "./LinkedRecords.tsx";
 import { MarkdownViewer } from "./MarkdownViewer.tsx";
 
 interface DocumentCardProps {
@@ -48,6 +49,7 @@ interface DocumentCardProps {
   readonly onNavigatePage?: (slug: string) => void;
   readonly onDeleted?: () => void;
   readonly renderEmbeddedBlock?: (block: TemplateBlockKind) => ReactNode;
+  readonly onOpenView: (viewId: string, anchor: string) => void;
 }
 
 interface ParsedSectionBlock {
@@ -293,6 +295,7 @@ export function DocumentCard({
   onSelectTarget,
   onFocusComment,
   onNavigatePage,
+  onOpenView,
   onDeleted,
   renderEmbeddedBlock,
 }: DocumentCardProps) {
@@ -671,6 +674,14 @@ export function DocumentCard({
               )}
             </ul>
           </div>
+        )}
+
+        {snapshot && (
+          <LinkedRecords
+            slug={page.slug}
+            snapshot={snapshot}
+            onOpenView={onOpenView}
+          />
         )}
 
         {template.blocks.includes("guidance-banner") && effectiveGuidance && (

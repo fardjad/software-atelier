@@ -441,3 +441,55 @@ test("incorporate-decision rejects a decision that is proposed or outdated", asy
   expect(missing.conflicts).toMatchObject([{ on: "page:nope" }]);
   expect((await service.getPage("roles"))?.body).toBe("15");
 });
+
+test("validation warns about an accepted decision without a page", async () => {
+  const { service, decide, savePage } = await open({ roles: ["dec-a"] });
+  const warned = async () =>
+    (await service.getSnapshot()).validation.issues
+      .filter((i) => i.code === "decision-without-page")
+      .map((i) => i.artifactId);
+  expect(await warned()).toEqual(["record:decisions:dec-b"]);
+
+  await decide("dec-proposed", { status: "proposed" });
+  await decide("dec-b", { affectsNoPage: true });
+  expect(await warned()).toEqual([]);
+
+  // Mentioning a decision in the text links it as well.
+  await decide("dec-mentioned");
+  expect(await warned()).toEqual(["record:decisions:dec-mentioned"]);
+  await savePage("other", [], "See dec-mentioned.");
+  expect(await warned()).toEqual([]);
+});
+
+test("a decision that belongs to a closed iteration needs no page", async () => {
+  const [bundle] = BUILTIN_PLAYBOOK_BUNDLES;
+  const validate = bundle?.validators ?? [];
+  const decision = {
+    id: "dec-old",
+    collection: "decisions",
+    data: { ...DECISION, id: "dec-old" },
+    updatedAt: "",
+  };
+  const codes = (closed: readonly string[]) =>
+    validate
+      .flatMap((check) =>
+        check({
+          pages: [],
+          templates: [],
+          records: { decisions: [decision] },
+          iterations: [
+            {
+              id: "it-1",
+              number: 1,
+              closedAt: "",
+              summary: "",
+              pagesByPhase: {},
+              collections: { decisions: closed },
+            },
+          ],
+        }),
+      )
+      .map((i) => i.code);
+  expect(codes([])).toEqual(["decision-without-page"]);
+  expect(codes(["dec-old"])).toEqual([]);
+});

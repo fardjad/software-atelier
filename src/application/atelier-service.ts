@@ -1483,6 +1483,7 @@ export class AtelierService {
       records: snap.records,
       collections: bundle?.collections ?? [],
       comments: snap.comments,
+      iterations: snap.iterations,
       mermaidFailures,
       ...(bundle?.validators ? { extraValidators: bundle.validators } : {}),
     });

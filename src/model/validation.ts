@@ -2,6 +2,7 @@ import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
 import type { Playbook, PlaybookValidator } from "./playbook.ts";
 import type { DocumentTemplate } from "./templates.ts";
 import type {
+  ArchivedIteration,
   Comment,
   PageDocument,
   PhaseId,
@@ -74,6 +75,8 @@ export interface WorkspaceValidationInput {
   readonly records?: CollectionRecordsMap;
   readonly collections?: readonly CollectionSpec[];
   readonly comments?: readonly Comment[];
+  /** Closed iterations, so that a validator can tell finished content from missing content. */
+  readonly iterations?: readonly ArchivedIteration[];
   readonly mermaidFailures?: readonly MermaidParseFailure[];
   readonly extraValidators?: readonly PlaybookValidator[];
 }

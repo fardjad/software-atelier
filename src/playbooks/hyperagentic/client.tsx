@@ -58,7 +58,10 @@ import {
   type CollectionRecord,
   type Comment,
   evaluatePhaseCompletion,
+  isRecordedLink,
   isTaskFinal,
+  pageArtifactId,
+  recordArtifactId,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
@@ -1527,6 +1530,47 @@ function DecisionApproval({ approval }: { readonly approval: Approval }) {
   );
 }
 
+/** The pages that link to a decision. */
+function DecisionPages({
+  id,
+  snapshot,
+  onNavigatePage,
+}: Pick<SidebarViewRenderProps, "snapshot" | "onNavigatePage"> & {
+  readonly id: string;
+}) {
+  const linked = new Set(
+    snapshot.drift.edges
+      .filter(
+        (e) =>
+          e.from === recordArtifactId("decisions", id) && isRecordedLink(e),
+      )
+      .map((e) => e.to),
+  );
+  const pages = snapshot.pages.filter((p) =>
+    linked.has(pageArtifactId(p.slug)),
+  );
+  if (pages.length === 0) return null;
+  return (
+    <p
+      data-atelier-component="decision-pages"
+      className="at-text-muted mt-2 flex flex-wrap gap-x-2 text-[11px]"
+    >
+      Pages:
+      {pages.map((p) => (
+        <button
+          key={p.slug}
+          type="button"
+          onClick={() => onNavigatePage(p.slug)}
+          className="underline"
+          style={{ color: "var(--accent-text)" }}
+        >
+          {p.title}
+        </button>
+      ))}
+    </p>
+  );
+}
+
 function AcceptDecisionButton({
   id,
   revision,
@@ -1735,6 +1779,17 @@ function LivingDecisionsView({
                     onNavigatePage={onNavigatePage}
                   />
                 </div>
+              )}
+              {dec.affectsNoPage ? (
+                <p className="at-text-muted mt-2 text-[11px]">
+                  Affects no page.
+                </p>
+              ) : (
+                <DecisionPages
+                  id={dec.id}
+                  snapshot={snapshot}
+                  onNavigatePage={onNavigatePage}
+                />
               )}
               {dec.approval && <DecisionApproval approval={dec.approval} />}
               {dec.status === "proposed" && !readOnly && (

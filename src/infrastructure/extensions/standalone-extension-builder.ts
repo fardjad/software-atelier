@@ -125,6 +125,7 @@ export const {
   evaluateWorkspaceValidation,
   extractMermaidBlocks,
   extractPageHeadings,
+  isRecordedLink,
   isTaskFinal,
   isCoreBlockKind,
   listArchivedIterationPages,

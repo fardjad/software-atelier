@@ -5,16 +5,17 @@
     "id": "DEC-009",
     "title": "Compute Quantifiable Hypothesis Measures Directly from .atelier/ State",
     "verdict": "Derive review-focus and signal-latency measures deterministically from local workspace JSON (comment-by-phase share and signal createdAt -> acknowledgedAt timestamps) instead of unmeasured subjective time-% targets.",
-    "rationale": "Zero external analytics or manual stopwatches; every metric in 02-hypotheses-and-measures becomes verifiable directly from workspace state during Report & Iterate.",
+    "rationale": "Zero external analytics or manual stopwatches; every metric in 02-hypotheses-and-measures becomes verifiable directly from workspace state during Report & Iterate. No page has to mention this, because it is about the measures in the impact report, not the measures for agents.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "affectsNoPage": true,
     "dependsOn": [
       "DEC-004"
     ],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-19T19:39:31.020Z"
+    "updatedAt": "2026-12-26T19:27:22.975Z"
   },
-  "updatedAt": "2026-12-19T19:39:31.020Z"
+  "updatedAt": "2026-12-26T19:27:22.975Z"
 }

@@ -445,6 +445,11 @@ export function buildArtifactDependencyGraph(
   return { rawNodes, edges: Array.from(edgeMap.values()) };
 }
 
+/** True if someone linked the two, and false if only the order of the phases connects them. */
+export function isRecordedLink(edge: Pick<ArtifactEdge, "kind">): boolean {
+  return edge.kind !== "phase-flow";
+}
+
 function collectTransitiveUpstreams(
   startId: ArtifactId,
   incomingByNode: ReadonlyMap<ArtifactId, readonly ArtifactEdge[]>,

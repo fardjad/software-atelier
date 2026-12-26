@@ -5,16 +5,17 @@
     "id": "DEC-005",
     "title": "React + Declarative JSON-to-SVG Interactive Diagrams",
     "verdict": "Render interactive diagrams from declarative JSON specs with stable data-id attributes on regions, nodes, and edges (plus Mermaid fallback).",
-    "rationale": "Enables reliable element-level commenting, zoom/pan, comment badges, and clean agent authoring without fragile hand-positioned raw SVG.",
+    "rationale": "Enables reliable element-level commenting, zoom/pan, comment badges, and clean agent authoring without fragile hand-positioned raw SVG. No page has to mention this, because it is about how Atelier draws diagrams.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "affectsNoPage": true,
     "dependsOn": [
       "DEC-004"
     ],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-19T18:56:07.286Z"
+    "updatedAt": "2026-12-26T19:27:22.975Z"
   },
-  "updatedAt": "2026-12-19T18:56:07.286Z"
+  "updatedAt": "2026-12-26T19:27:22.975Z"
 }

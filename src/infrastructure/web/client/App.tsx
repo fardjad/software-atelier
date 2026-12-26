@@ -1579,6 +1579,7 @@ export function App() {
                       ? { iterationState: activeIterState }
                       : {})}
                     template={activePageTemplate}
+                    onOpenView={openView}
                     snapshot={snapshot}
                     comments={snapshot.comments}
                     {...(activeDriftNode ? { driftNode: activeDriftNode } : {})}
