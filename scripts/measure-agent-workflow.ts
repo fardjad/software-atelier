@@ -120,7 +120,10 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
   const signal = JSON.parse(await agent.run("listen", "--once")) as {
     readonly id: string;
     readonly claimId: string;
-    readonly items: readonly { readonly taskId: string }[];
+    readonly items: readonly {
+      readonly taskId: string;
+      readonly message: string;
+    }[];
   };
   const pages = [];
   for (const slug of PAGES) {
@@ -136,11 +139,13 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
     "--json",
     JSON.stringify({ pages }),
   );
-  const tasks = signal.items.map((i) => i.taskId);
+  // Comments from the same millisecond have no fixed order, so look at the text.
+  const tasksFor = (message: string) =>
+    signal.items.filter((i) => i.message === message).map((i) => i.taskId);
   const claim = ["--claim", signal.claimId];
   await agent.run(
     "finish",
-    ...tasks.slice(0, 3),
+    ...tasksFor("Use 10"),
     ...claim,
     "--as",
     "done",
@@ -149,7 +154,7 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
   );
   await agent.run(
     "finish",
-    ...tasks.slice(3),
+    ...tasksFor("Attach the log"),
     ...claim,
     "--as",
     "failed",
@@ -185,12 +190,14 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
   );
 
   const agent = new Agent(workspace);
-  const { revision } = JSON.parse(
-    await agent.run("record", "get", "dec-expiry", "--collection", "decisions"),
-  ) as { readonly revision: string };
-  await agent.run("drift");
+  const { artifact, directDownstreams } = JSON.parse(
+    await agent.run("context", "--for", "record:decisions:dec-expiry"),
+  ) as {
+    readonly artifact: { readonly revision: string };
+    readonly directDownstreams: readonly string[];
+  };
   const pages = [];
-  for (const slug of PAGES) {
+  for (const slug of directDownstreams.map((id) => id.slice(5))) {
     const page = JSON.parse(
       await agent.run("get-page", slug, "--no-guidance"),
     ) as { readonly revision: string };
@@ -201,7 +208,11 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
     "run",
     "incorporate-decision",
     "--json",
-    JSON.stringify({ decision: "dec-expiry", revision, pages }),
+    JSON.stringify({
+      decision: "dec-expiry",
+      revision: artifact.revision,
+      pages,
+    }),
   );
 
   const snap = await openService(workspace).getSnapshot();

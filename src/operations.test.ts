@@ -534,3 +534,21 @@ test("the example in the extension guide works", async () => {
   expect(again.code).toBe(1);
   expect((await service.getPage("a"))?.body).not.toContain("Alex");
 });
+
+test("context shows a decision, its revision, and the pages that depend on it", async () => {
+  const { service, decide } = await open({ roles: ["dec-a"], other: [] });
+  await decide("dec-a", TEN);
+  const context = await service.getContextFor("record:decisions:dec-a");
+  expect(context).toMatchObject({
+    artifact: {
+      revision: (await revisions(service)).decision("dec-a").revision,
+    },
+    directDownstreams: ["page:roles"],
+  });
+  expect((await service.getContextFor("page:roles")).driftNode).toEqual({
+    drifted: true,
+    staleReasons: [
+      expect.objectContaining({ upstreamId: "record:decisions:dec-a" }),
+    ],
+  });
+});

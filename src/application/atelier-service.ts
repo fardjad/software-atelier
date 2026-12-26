@@ -551,7 +551,11 @@ export class AtelierService {
 
     return {
       artifact,
-      driftNode,
+      // The rest of the node repeats what is already in this result.
+      driftNode: driftNode && {
+        drifted: driftNode.drifted,
+        staleReasons: driftNode.staleReasons,
+      },
       directUpstreams: driftNode?.directUpstreams ?? [],
       directDownstreams: driftNode?.directDownstreams ?? [],
       relatedComments,

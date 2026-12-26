@@ -290,7 +290,7 @@ Accepting a decision: only the user can do that. They click Accept in the browse
 - \`"approval": {"kind": "quote", "quote": "<their words>"}\` for a message in the chat. Atelier cannot check a quote and shows it to the user, so copy it literally
 Changing the verdict of an accepted decision needs a new approval. Never treat silence or your own recommendation as one.
 
-After a decision is accepted or changed, run the operation \`incorporate-decision\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
+After a decision is accepted or changed, run the operation \`incorporate-decision\`. \`atelier context --for record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
 - Read the constraints, checks, and report instruction with \`atelier record get default --collection plan\` before you start.

@@ -26,28 +26,24 @@
         "outputBytes": 284
       },
       {
-        "command": "finish sig-00f50505.1 sig-00f50505.2 sig-00f50505.3 --claim clm-c8cf4f4d --as done --summary Changed 15 minutes to 10 minutes.",
+        "command": "finish sig-62be7522.1 sig-62be7522.2 sig-62be7522.3 --claim clm-15b9c74a --as done --summary Changed 15 minutes to 10 minutes.",
         "outputBytes": 122
       },
       {
-        "command": "finish sig-00f50505.4 --claim clm-c8cf4f4d --as failed --summary The log could not be attached because it does not exist.",
+        "command": "finish sig-62be7522.4 --claim clm-15b9c74a --as failed --summary The log could not be attached because it does not exist.",
         "outputBytes": 146
       }
     ]
   },
   {
     "scenario": "One decision that affects three pages",
-    "calls": 6,
-    "outputBytes": 4449,
+    "calls": 5,
+    "outputBytes": 4357,
     "correctStatus": "3 of 3",
     "commands": [
       {
-        "command": "record get dec-expiry --collection decisions",
-        "outputBytes": 571
-      },
-      {
-        "command": "drift",
-        "outputBytes": 360
+        "command": "context --for record:decisions:dec-expiry",
+        "outputBytes": 839
       },
       {
         "command": "get-page login --no-guidance",
@@ -62,7 +58,7 @@
         "outputBytes": 1046
       },
       {
-        "command": "operation run incorporate-decision --json {\"decision\":\"dec-expiry\",\"revision\":\"cc49cececb9e6a67\",\"p...",
+        "command": "operation run incorporate-decision --json {\"decision\":\"dec-expiry\",\"revision\":\"ec316d966d9d4e7f\",\"p...",
         "outputBytes": 376
       }
     ]
