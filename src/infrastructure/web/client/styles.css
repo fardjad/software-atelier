@@ -34,9 +34,11 @@
   --warn-text: light-dark(#654c00, #fdd24d);
 
   --positive-subtle: light-dark(#e5f6eb, #003011);
+  --positive-border: light-dark(#00812d, #4dbd74);
   --positive-text: light-dark(#00812d, #4dbd74);
 
   --danger-subtle: light-dark(#fce5e6, #440003);
+  --danger-border: light-dark(#b60008, #f18084);
   --danger-text: light-dark(#b60008, #f18084);
 }
 
@@ -48,7 +50,9 @@
     overflow: hidden;
     background-color: var(--bg-page);
     color: var(--text-default);
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family:
+      ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, sans-serif;
   }
 
   /* Flat, sharp-corner editorial design system */
@@ -181,7 +185,9 @@ mark.at-comment-mark {
   border-bottom: 2px solid var(--warn-border);
   padding: 0 1px;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 mark.at-comment-mark:hover,
@@ -195,7 +201,8 @@ mark.at-comment-mark.at-comment-mark-active {
 html[data-readonly="true"] button[title*="Freeze UI and draw a rectangle"],
 html[data-readonly="true"] button[title^="Grill "],
 html[data-readonly="true"] button[title="Select multiple items to delete"],
-html[data-readonly="true"] button[title="Start a new initiative from a Playbook"],
+html[data-readonly="true"]
+  button[title="Start a new initiative from a Playbook"],
 html[data-readonly="true"] button[title^="Delete "],
 html[data-readonly="true"] button[title^="Remove optional phase"],
 html[data-readonly="true"] button[title^="Add "],
@@ -206,6 +213,7 @@ html[data-readonly="true"] button[title^="Execute "],
 html[data-readonly="true"] button[title^="Signal "],
 html[data-readonly="true"] form:has(textarea[placeholder*="Write feedback"]),
 html[data-readonly="true"] div:has(> textarea[placeholder*="Write feedback"]),
-html[data-readonly="true"] div:has(> div > textarea[placeholder*="Write feedback"]) {
+html[data-readonly="true"]
+  div:has(> div > textarea[placeholder*="Write feedback"]) {
   display: none !important;
 }

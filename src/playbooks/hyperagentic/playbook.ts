@@ -1,5 +1,13 @@
-import type { Playbook } from "../../model/index.ts";
+import type { Playbook, PlaybookBundle } from "../../model/index.ts";
+import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
+import { HYPERAGENTIC_MIGRATIONS } from "./migrations.ts";
+import {
+  HYPERAGENTIC_ALIGNMENT_POLICY,
+  HYPERAGENTIC_ARCHIVE_POLICY,
+} from "./policies.ts";
+import { registerHyperagenticServerRoutes } from "./server.ts";
 import { DEFAULT_DOCUMENT_TEMPLATES } from "./templates.ts";
+import { HYPERAGENTIC_VALIDATORS } from "./validators.ts";
 
 export const DEFAULT_PLAYBOOK_ID = "hyperagentic-software";
 
@@ -7,8 +15,8 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
   id: DEFAULT_PLAYBOOK_ID,
   name: "Hyperagentic Software Playbook",
   description:
-    "Opinionated 4-phase engineering playbook combining problem grounding, reversal-cost decision triage, domain modeling, and minimal constraint-first executable plans (with global Atelier Impact tracking).",
-  version: "1.0.0",
+    "Opinionated 4-phase engineering playbook combining problem grounding, reversal-cost decision triage, domain modeling, and constraint-first executable plans.",
+  version: "2.0.0",
   requiredPhases: ["discover", "plan"],
   highLeveragePhases: ["discuss", "model", "plan"],
   templateDependencies: [
@@ -18,60 +26,68 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       reason: "Solution direction & measures build on Problem Brief",
     },
   ],
-  planCompiler: {
-    strategy:
-      "Keep the Executable Plan minimal and strictly focused on unexecuted (actionable or on-hold) work. Frame it around intent, falsifiable domain invariants, explicit constraints, hypothesis measures, deterministic verification checks, and the mandatory post-build report contract. After steps are executed and verified, archive completed steps out of the active plan (automatically on a passed build report or via `atelier archive-done-steps`) so the plan never grows into an endless changelog.",
-    outputTemplateId: "executable-plan",
-    requiredTemplateIds: [
-      "problem-brief",
-      "hypotheses-measures",
-      "decision-log",
-      "domain-model",
-      "architecture-boundaries",
-    ],
-    principles: [
-      "Constraints before instructions: give the implementing agent invariants and boundaries rather than micromanaged lines of code.",
-      "Checks before inspection: every invariant and boundary needs a deterministic, non-vacuous verification command.",
-      "Carry hypothesis measures forward so the built system instruments and proves its outcome.",
-      "Require a structured post-build report (`atelier submit-report`) so recurring failures upgrade the machinery.",
-    ],
-  },
+  sidebarViews: [
+    {
+      id: "questions",
+      label: "Open Questions",
+      collection: "questions",
+      order: 10,
+    },
+    { id: "decisions", label: "Decisions", collection: "decisions", order: 20 },
+    { id: "diagrams", label: "Diagrams", collection: "diagrams", order: 30 },
+    { id: "glossary", label: "Glossary", collection: "glossary", order: 40 },
+    { id: "sources", label: "Sources", collection: "sources", order: 50 },
+  ],
+  alignment: HYPERAGENTIC_ALIGNMENT_POLICY,
+  archive: HYPERAGENTIC_ARCHIVE_POLICY,
   phases: [
     {
       id: "discover",
       label: "1. Discover",
       shortLabel: "Discover",
+      description:
+        "Problem-only brief, evidence sources, and baseline reality.",
       order: 10,
       defaultEnabled: true,
-      absorbGuidance:
-        "Before deleting this Discover page, preserve any still-relevant baseline facts, user pain points, or success measures in Problem Brief, Solution Direction & Measures, or Discovery Sources; fix any incoming `page:` links; then delete the page via `atelier delete-page` and run `atelier validate`.",
       frontPage: {
-        goal: "Ground concrete problems, affected roles, failure modes, and observable baseline reality in evidence — strictly free of solution choices.",
+        goal: "Establish strictly problem-side clarity: what pain exists, who is affected, current failure modes, and observable baseline reality — zero solution choices.",
         instructions:
-          "Keep Discover strictly problem-only (pain, failure modes, baseline evidence). If solutions or scoping decisions sneak in, click Split Out Solutions to move them into Discuss & Decide linked back to the problem.",
+          "Capture sources and ground the problem brief in real repo facts. Move solution bets and design decisions to Discuss & Decide.",
         outcomes: [
-          "Problem-only brief(s) backed by real codebase files, incidents, or user evidence",
-          "Clear affected roles, current failure modes, and observable baseline constraints",
-          "Zero disguised solution, stack, or architecture choices mixed into Discover",
+          "Problem brief grounded in observable current reality (no premature solutions)",
+          "Supporting evidence and codebase references captured in Sources",
+          "All discovery ambiguities resolved via Open Questions",
         ],
       },
       completionCriteria: [
         {
           id: "discover-problem-brief",
-          label: "Problem Brief drafted or approved (problem-only)",
-          description:
-            "Move the Problem Brief beyond its seed state with concrete pain and baseline evidence — no solution choices.",
-          rule: { kind: "doc-type-progressed", docType: "problem-brief", minCount: 1 },
+          label: "Problem Brief drafted",
+          rule: {
+            kind: "doc-type-progressed",
+            docType: "problem-brief",
+            minCount: 1,
+          },
         },
         {
           id: "discover-sources",
-          label: "At least one grounded source or evidence item captured",
-          rule: { kind: "has-sources", minCount: 1 },
+          label: "At least 1 evidence source captured",
+          rule: {
+            kind: "collection-min-count",
+            collection: "sources",
+            minCount: 1,
+          },
         },
         {
           id: "discover-questions",
           label: "No open discovery questions remaining",
-          rule: { kind: "no-open-questions" },
+          rule: {
+            kind: "collection-field-zero",
+            collection: "questions",
+            field: "status",
+            value: "open",
+            phaseScoped: true,
+          },
         },
       ],
     },
@@ -79,49 +95,66 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       id: "discuss",
       label: "2. Discuss & Decide",
       shortLabel: "Discuss",
+      description: "Ambiguities, grilling, tradeoffs, and living verdicts.",
       order: 20,
       defaultEnabled: false,
-      absorbGuidance:
-        "Before deleting this Discuss & Decide page, ensure every settled verdict and rationale is captured in Living Decisions (`atelier upsert-decision`) and any still-open questions are recorded; fix any incoming `page:` links; then delete the page via `atelier delete-page` and run `atelier validate`.",
       frontPage: {
-        goal: "Define solution direction, surface hidden assumptions, grill tradeoffs, and settle one-way-door decisions — ensuring every proposed solution and decision traces back to a Discover problem.",
+        goal: "Define solution direction, grill tradeoffs, and settle one-way-door decisions linked back to Discover problem(s).",
         instructions:
-          "Link every solution and decision page back to the Discover problem(s) it solves (via `dependsOn` or `page:<slug>`). Triage by reversal cost: move fast on cheap defaults, slow down on one-way doors.",
+          "Link every solution and decision page back to Discover via dependsOn or page:<slug>. Triage by reversal cost.",
         outcomes: [
           "Solution direction, constraints, and quantifiable measures linked to Discover problem(s)",
-          "One-way doors (schemas, external contracts, auth, invariants) explicitly decided",
-          "Every proposed solution and decision verified to actually solve a real Discover problem",
+          "One-way doors explicitly decided with verdict and rationale",
+          "Zero open decision questions remaining",
         ],
       },
       completionCriteria: [
         {
           id: "discuss-hypotheses",
-          label: "Solution Direction, constraints & quantifiable measures defined",
-          description:
-            "Record the chosen solution bet, design constraints/non-goals, and how we will prove or disprove it after shipping.",
-          rule: { kind: "doc-type-progressed", docType: "hypotheses-measures", minCount: 1 },
+          label: "Solution Direction & quantifiable measures defined",
+          rule: {
+            kind: "doc-type-progressed",
+            docType: "hypotheses-measures",
+            minCount: 1,
+          },
         },
         {
           id: "discuss-log",
-          label: "Decision Log document drafted or approved",
-          rule: { kind: "doc-type-progressed", docType: "decision-log", minCount: 1 },
+          label: "Decision Log document drafted",
+          rule: {
+            kind: "doc-type-progressed",
+            docType: "decision-log",
+            minCount: 1,
+          },
         },
         {
           id: "discuss-linked-to-problem",
           label: "Solutions & decisions connected to a Discover problem",
-          description:
-            "Every progressed Discuss & Decide page explicitly links to a Discover problem via dependsOn or page:<slug>.",
-          rule: { kind: "linked-to-problem" },
+          rule: {
+            kind: "linked-to-phase",
+            sourcePhases: ["discover"],
+            sourceDocTypes: ["problem-brief"],
+          },
         },
         {
           id: "discuss-decisions",
-          label: "Structured verdicts recorded with zero stale dependencies",
-          rule: { kind: "no-stale-decisions", minCount: 1 },
+          label: "Structured verdicts recorded",
+          rule: {
+            kind: "collection-min-count",
+            collection: "decisions",
+            minCount: 1,
+          },
         },
         {
           id: "discuss-questions",
           label: "No open decision questions remaining",
-          rule: { kind: "no-open-questions" },
+          rule: {
+            kind: "collection-field-zero",
+            collection: "questions",
+            field: "status",
+            value: "open",
+            phaseScoped: true,
+          },
         },
       ],
     },
@@ -129,40 +162,56 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       id: "model",
       label: "3. Model & Design",
       shortLabel: "Model",
+      description: "Ubiquitous language, invariants, diagrams, boundaries.",
       order: 30,
       defaultEnabled: false,
-      absorbGuidance:
-        "Before deleting this Model & Design page, fold any durable domain invariants, ubiquitous language terms, or architecture boundaries into the parent/canonical model doc, Living Glossary (`atelier upsert-glossary`), or Diagrams; fix any incoming `page:` links; then delete the page via `atelier delete-page` and run `atelier validate`.",
       frontPage: {
-        goal: "Shape the domain model, ubiquitous language, and architectural boundaries. This is where human review has the highest leverage.",
+        goal: "Shape the domain model, ubiquitous language, and architectural boundaries.",
         instructions:
-          "Keep the domain model technology-agnostic, state invariants as falsifiable rules, and capture per-area bounded-context terms in the living glossary.",
+          "State invariants as falsifiable rules, capture bounded-context terms in Glossary, and add interactive diagrams.",
         outcomes: [
-          "Canonical entities, aggregates, value objects, and falsifiable domain invariants",
-          "Per-area bounded-context glossary free of implementation jargon",
-          "Interactive system/domain diagrams and executable architectural fitness rules",
+          "Canonical entities, contracts, and falsifiable invariants",
+          "Clean living glossary and up-to-date interactive diagrams",
+          "Executable architectural fitness functions",
         ],
       },
       completionCriteria: [
         {
           id: "model-domain-doc",
-          label: "Domain Model & Invariants document drafted or approved",
-          rule: { kind: "doc-type-progressed", docType: "domain-model", minCount: 1 },
+          label: "Domain Model & Invariants drafted",
+          rule: {
+            kind: "doc-type-progressed",
+            docType: "domain-model",
+            minCount: 1,
+          },
         },
         {
           id: "model-boundaries-doc",
-          label: "Use Cases & Boundaries document drafted or approved",
-          rule: { kind: "doc-type-progressed", docType: "architecture-boundaries", minCount: 1 },
+          label: "Use Cases & Boundaries drafted",
+          rule: {
+            kind: "doc-type-progressed",
+            docType: "architecture-boundaries",
+            minCount: 1,
+          },
         },
         {
           id: "model-glossary",
-          label: "Ubiquitous language captured (≥ 1 glossary term)",
-          rule: { kind: "has-glossary-terms", minCount: 1 },
+          label: "Ubiquitous language captured (>= 1 glossary term)",
+          rule: {
+            kind: "collection-min-count",
+            collection: "glossary",
+            minCount: 1,
+          },
         },
         {
           id: "model-diagrams",
-          label: "At least one system or domain diagram authored",
-          rule: { kind: "has-diagrams", minCount: 1 },
+          label: "At least 1 architecture/domain diagram created",
+          rule: {
+            kind: "collection-min-count",
+            collection: "diagrams",
+            minCount: 1,
+            phaseScoped: true,
+          },
         },
       ],
     },
@@ -170,41 +219,86 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       id: "plan",
       label: "4. Plan",
       shortLabel: "Plan",
+      description:
+        "Executable specification with invariants, constraints, and checks.",
       order: 40,
       defaultEnabled: true,
-      absorbGuidance:
-        "Before deleting this Plan page, confirm any remaining unexecuted work is captured in the active Executable Plan (`plan.json`) and ongoing invariants/checks are preserved; fix any incoming `page:` links; then delete the page via `atelier delete-page` and run `atelier validate`.",
       frontPage: {
-        goal: "Compile all settled context into a self-contained, executable build specification framed around intent, constraints, invariants, and deterministic verification checks.",
+        goal: "Compile a minimal constraint-first Executable Plan, verify deterministic checks, keep project documentation in sync, and record post-build outcomes.",
         instructions:
-          "Use Compile Executable Plan to synthesize upstream documents according to this Playbook's plan compiler rules, then review invariants and checks before handoff.",
+          "Keep only unexecuted steps active. Always account for updating affected project documentation (README, docs/, references, API/CLI docs) alongside code changes. Run all checks, record a Build Report, and record measured outcomes in Impact.",
         outcomes: [
-          "Constraints before instructions; deterministic checks before manual inspection",
-          "Ordered vertical slices carrying hypothesis instrumentation forward",
-          "Mandatory post-build report contract wired for the implementing agent",
+          "Executable Plan with invariants, constraints, documentation updates, and deterministic checks",
+          "Affected project documentation updated alongside implementation changes",
+          "Passed post-build report recorded in records/report/default.json",
+          "Measured outcomes recorded so settled pages can be archived",
         ],
       },
       completionCriteria: [
         {
           id: "plan-doc",
-          label: "Executable Plan document drafted or approved",
-          rule: { kind: "doc-type-progressed", docType: "executable-plan", minCount: 1 },
+          label: "Executable Plan page drafted",
+          rule: {
+            kind: "doc-type-progressed",
+            docType: "executable-plan",
+            minCount: 1,
+          },
         },
         {
           id: "plan-checks",
-          label: "Structured plan contains deterministic verification checks",
-          rule: { kind: "has-plan-checks", minCount: 1 },
+          label: "Deterministic verification checks defined (>= 1)",
+          rule: {
+            kind: "collection-field-present",
+            collection: "plan",
+            field: "checks",
+            minArrayLength: 1,
+          },
         },
         {
-          id: "plan-questions",
-          label: "No open planning questions remaining",
-          rule: { kind: "no-open-questions" },
+          id: "plan-report",
+          label: "Post-build report submitted with status passed",
+          rule: {
+            kind: "collection-field-present",
+            collection: "report",
+            field: "status",
+            equals: "passed",
+          },
         },
       ],
     },
   ],
   templates: DEFAULT_DOCUMENT_TEMPLATES,
+  skillFragment: `## Embedded Playbook: Hyperagentic Software (v2.0.0)
+
+Registered collections (accessed via uniform \`atelier record <list|get|upsert|delete> --collection <name>\`):
+- \`decisions\` — reversal-cost decisions (\`hard\` / \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`
+- \`questions\` — structured Open Questions (\`status: "open" | "answered"\`, \`options[]\`)
+- \`glossary\` — ubiquitous-language terms (\`area\`, \`term\`, \`definition\`)
+- \`diagrams\` — interactive \`svg-declarative\` or \`mermaid\` diagrams embedded via \`[[diagram:<id>]]\`
+- \`sources\` — discovery evidence notes, links, and attachments
+- \`plan\` (singleton \`--id default\`) — executable steps (including affected project documentation updates), verification checks, and hypothesis measures
+- \`report\` (singleton \`--id default\`) — post-build verification report
+
+Planning rule: every Executable Plan must account for updating affected project documentation (\`README.md\`, \`docs/\`, \`references/\`, CLI/API guides, or \`SKILL.md\`) whenever user-visible, maintainer-visible, CLI, API, or architectural behavior changes.`,
   source: "builtin",
 };
 
-export const BUILTIN_PLAYBOOKS: readonly Playbook[] = [DEFAULT_HYPERAGENTIC_PLAYBOOK];
+export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
+  manifest: DEFAULT_HYPERAGENTIC_PLAYBOOK,
+  collections: HYPERAGENTIC_COLLECTIONS,
+  alignment: HYPERAGENTIC_ALIGNMENT_POLICY,
+  archive: HYPERAGENTIC_ARCHIVE_POLICY,
+  migrations: HYPERAGENTIC_MIGRATIONS,
+  validators: HYPERAGENTIC_VALIDATORS,
+  registerServerRoutes: (ctx) =>
+    registerHyperagenticServerRoutes(
+      ctx as Parameters<typeof registerHyperagenticServerRoutes>[0],
+    ),
+};
+
+export const BUILTIN_PLAYBOOKS: readonly Playbook[] = [
+  DEFAULT_HYPERAGENTIC_PLAYBOOK,
+];
+export const BUILTIN_PLAYBOOK_BUNDLES: readonly PlaybookBundle[] = [
+  HYPERAGENTIC_PLAYBOOK_BUNDLE,
+];

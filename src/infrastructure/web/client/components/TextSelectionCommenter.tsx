@@ -32,8 +32,7 @@ interface CapturedSelection {
 }
 
 function isEditableElement(node: Node | null): boolean {
-  const el =
-    node instanceof Element ? node : (node?.parentElement ?? null);
+  const el = node instanceof Element ? node : (node?.parentElement ?? null);
   if (!el) return false;
   return Boolean(
     el.closest(
@@ -42,7 +41,10 @@ function isEditableElement(node: Node | null): boolean {
   );
 }
 
-function extractSelectionMetadata(range: Range, quote: string): CapturedSelection | null {
+function extractSelectionMetadata(
+  range: Range,
+  quote: string,
+): CapturedSelection | null {
   const rect = range.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return null;
 
@@ -71,11 +73,15 @@ function extractSelectionMetadata(range: Range, quote: string): CapturedSelectio
   const headingEl =
     sectionEl?.querySelector("h1, h2, h3, h4") ??
     commonEl.closest("div")?.querySelector("h1, h2, h3, h4");
-  const heading = headingEl?.textContent?.replace(/\s+/g, " ").trim().slice(0, 80);
+  const heading = headingEl?.textContent
+    ?.replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
 
   const blockEl =
-    commonEl.closest<HTMLElement>("p, li, td, th, h1, h2, h3, h4, pre, blockquote, div") ??
-    commonEl;
+    commonEl.closest<HTMLElement>(
+      "p, li, td, th, h1, h2, h3, h4, pre, blockquote, div",
+    ) ?? commonEl;
   const blockText = blockEl.textContent?.replace(/\s+/g, " ").trim() ?? "";
   const idx = blockText.indexOf(quote);
   const prefix =
@@ -112,9 +118,17 @@ function extractSelectionMetadata(range: Range, quote: string): CapturedSelectio
     },
     anchorX: rect.left + rect.width / 2,
     anchorY: rect.bottom,
-    rects: clientRects.length > 0
-      ? clientRects
-      : [{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }],
+    rects:
+      clientRects.length > 0
+        ? clientRects
+        : [
+            {
+              top: rect.top,
+              left: rect.left,
+              width: rect.width,
+              height: rect.height,
+            },
+          ],
   };
 }
 
@@ -127,7 +141,9 @@ export function TextSelectionCommenter({
   const [captured, setCaptured] = useState<CapturedSelection | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [body, setBody] = useState("");
-  const [targetMode, setTargetMode] = useState<"workspace" | "self-dev">("workspace");
+  const [targetMode, setTargetMode] = useState<"workspace" | "self-dev">(
+    "workspace",
+  );
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -238,7 +254,14 @@ export function TextSelectionCommenter({
               rects:
                 clientRects.length > 0
                   ? clientRects
-                  : [{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }],
+                  : [
+                      {
+                        top: rect.top,
+                        left: rect.left,
+                        width: rect.width,
+                        height: rect.height,
+                      },
+                    ],
             }
           : null,
       );
@@ -314,7 +337,8 @@ export function TextSelectionCommenter({
             left: r.left - 1,
             width: r.width + 2,
             height: r.height + 2,
-            backgroundColor: "color-mix(in srgb, var(--accent-bg) 22%, transparent)",
+            backgroundColor:
+              "color-mix(in srgb, var(--accent-bg) 22%, transparent)",
             borderBottom: "2px solid var(--accent-bg)",
           }}
           className="fixed"
@@ -324,8 +348,14 @@ export function TextSelectionCommenter({
   );
 
   if (!composerOpen) {
-    const left = Math.min(window.innerWidth - 170, Math.max(12, captured.anchorX - 75));
-    const top = Math.min(window.innerHeight - 44, Math.max(56, captured.anchorY + 8));
+    const left = Math.min(
+      window.innerWidth - 170,
+      Math.max(12, captured.anchorX - 75),
+    );
+    const top = Math.min(
+      window.innerHeight - 44,
+      Math.max(56, captured.anchorY + 8),
+    );
     return (
       <>
         {selectionHighlight}
@@ -360,8 +390,14 @@ export function TextSelectionCommenter({
     );
   }
 
-  const popoverLeft = Math.min(window.innerWidth - 380, Math.max(12, captured.anchorX - 180));
-  const popoverTop = Math.min(window.innerHeight - 290, Math.max(56, captured.anchorY + 10));
+  const popoverLeft = Math.min(
+    window.innerWidth - 380,
+    Math.max(12, captured.anchorX - 180),
+  );
+  const popoverTop = Math.min(
+    window.innerHeight - 290,
+    Math.max(56, captured.anchorY + 10),
+  );
 
   return (
     <>
@@ -379,14 +415,19 @@ export function TextSelectionCommenter({
         <div className="mb-2 flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 font-semibold">
-              <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--accent-text)" }} />
+              <MessageSquarePlus
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: "var(--accent-text)" }}
+              />
               <span>Commenting on Selected Text</span>
             </div>
             <div className="at-text-muted mt-0.5 truncate font-mono text-[10px]">
               {captured.metadata.pageSlug
                 ? `doc: ${captured.metadata.pageSlug}`
                 : captured.selector}
-              {captured.metadata.heading ? ` › ${captured.metadata.heading}` : ""}
+              {captured.metadata.heading
+                ? ` › ${captured.metadata.heading}`
+                : ""}
             </div>
           </div>
           <button
@@ -412,7 +453,9 @@ export function TextSelectionCommenter({
               type="button"
               onClick={() => setTargetMode("workspace")}
               className={`flex-1 py-1 text-[11px] font-semibold ${
-                targetMode === "workspace" ? "at-btn-primary" : "at-btn-secondary"
+                targetMode === "workspace"
+                  ? "at-btn-primary"
+                  : "at-btn-secondary"
               }`}
             >
               Project Agent
@@ -421,7 +464,9 @@ export function TextSelectionCommenter({
               type="button"
               onClick={() => setTargetMode("self-dev")}
               className={`flex-1 py-1 text-[11px] font-semibold ${
-                targetMode === "self-dev" ? "at-btn-primary" : "at-btn-secondary"
+                targetMode === "self-dev"
+                  ? "at-btn-primary"
+                  : "at-btn-secondary"
               }`}
             >
               Self-Dev UI

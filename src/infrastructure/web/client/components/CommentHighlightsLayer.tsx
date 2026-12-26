@@ -121,7 +121,9 @@ export function resolveTargetElement(target: CommentTarget): Element | null {
     if (slug && headingText) {
       const pageEl = document.getElementById(`page-${slug}`);
       if (pageEl) {
-        const sections = Array.from(pageEl.querySelectorAll<HTMLElement>("[id^='" + slug + "-h-']"));
+        const sections = Array.from(
+          pageEl.querySelectorAll<HTMLElement>(`[id^='${slug}-h-']`),
+        );
         const found = sections.find((s) => {
           const h = s.querySelector("h1, h2, h3, h4");
           return h?.textContent?.trim() === headingText.trim();
@@ -130,34 +132,28 @@ export function resolveTargetElement(target: CommentTarget): Element | null {
       }
     }
   }
-  if (target.kind === "diagram") {
-    return document.getElementById(`diagram-${target.id}`);
-  }
-  if (
-    target.kind === "diagram-node" ||
-    target.kind === "diagram-edge" ||
-    target.kind === "diagram-region"
-  ) {
-    const safeId = CSS.escape(target.id);
-    return document.querySelector(`svg [data-id="${safeId}"]`);
-  }
-  if (target.kind === "decision") {
-    return document.getElementById(`decision-${target.id}`);
-  }
-  if (target.kind === "glossary-term") {
-    return document.getElementById(`term-${target.id}`);
-  }
-  if (target.kind === "question") {
-    return document.getElementById(`question-${target.id}`);
-  }
   if (target.selector) {
     try {
-      return document.querySelector(target.selector);
+      const matched = document.querySelector(target.selector);
+      if (matched) return matched;
     } catch {
-      return null;
+      // Ignore invalid selector and continue to generic target lookup
     }
   }
-  return null;
+  const explicitTarget = document.querySelector(
+    `[data-atelier-target="${CSS.escape(`${target.kind}:${target.id}`)}"]`,
+  );
+  if (explicitTarget) return explicitTarget;
+
+  const byPrefixedId = document.getElementById(`${target.kind}-${target.id}`);
+  if (byPrefixedId) return byPrefixedId;
+
+  const colonIdx = target.id.indexOf(":");
+  const innerId = colonIdx >= 0 ? target.id.slice(colonIdx + 1) : target.id;
+  return (
+    document.querySelector(`[data-id="${CSS.escape(target.id)}"]`) ??
+    document.querySelector(`[data-id="${CSS.escape(innerId)}"]`)
+  );
 }
 
 export function CommentHighlightsLayer({
@@ -175,6 +171,7 @@ export function CommentHighlightsLayer({
 
   // 1. Decorate active text-selection comments directly inside <main> as clickable <mark> highlights
   useEffect(() => {
+    void viewKey;
     const main = document.querySelector("main");
     if (!main) return;
 
@@ -186,7 +183,8 @@ export function CommentHighlightsLayer({
 
     for (const c of openTextComments) {
       const scope = c.target.textSelection?.pageSlug
-        ? (document.getElementById(`page-${c.target.textSelection.pageSlug}`) ?? main)
+        ? (document.getElementById(`page-${c.target.textSelection.pageSlug}`) ??
+          main)
         : main;
       wrapQuoteInContainer(scope, c, c.id === focusedId);
     }
@@ -209,6 +207,7 @@ export function CommentHighlightsLayer({
 
   // 2. Render a crisp sharp-corner spotlight box for either the focused comment OR the currently selected composer target
   useEffect(() => {
+    void viewKey;
     const computeSpotlight = () => {
       if (focusedId) {
         const c = comments.find((x) => x.id === focusedId);

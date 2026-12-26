@@ -6,25 +6,25 @@ import { cancelSignal } from "../api.ts";
 interface AgentActivityBarProps {
   readonly activeSignals: readonly Signal[];
   readonly latestCompleted: Signal | null;
+  readonly formatSignalLabel?: (signal: Signal) => string | null;
   readonly onCancelled?: () => void;
 }
 
-function formatSignalSummary(sig: Signal): string {
+function formatSignalSummary(
+  sig: Signal,
+  customFormatter?: (signal: Signal) => string | null,
+): string {
+  const custom = customFormatter?.(sig);
+  if (custom) return custom;
   const first = sig.items[0];
   if (!first) return sig.id;
   const targetLabel = first.target?.label ? ` · ${first.target.label}` : "";
   const extra = sig.items.length > 1 ? ` (+${sig.items.length - 1} more)` : "";
   switch (first.action) {
-    case "fetch-source":
-      return `Grounding in repo${targetLabel}`;
-    case "grill":
-      return `Grilling${targetLabel}`;
     case "update-downstream":
-      return `Updating downstream${targetLabel}`;
-    case "fix-machinery":
-      return `Fixing machinery${targetLabel}`;
-    case "answer-question":
-      return `Processing answer${targetLabel}`;
+      return `Aligning downstream${targetLabel}`;
+    case "migrate":
+      return `Migrating workspace${targetLabel}`;
     case "self-dev-edit":
       return `Self-Dev UI edit${targetLabel}${extra}`;
     case "batch-comments":
@@ -37,11 +37,14 @@ function formatSignalSummary(sig: Signal): string {
 export function AgentActivityBar({
   activeSignals,
   latestCompleted,
+  formatSignalLabel,
   onCancelled,
 }: AgentActivityBarProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [dismissedCompletedId, setDismissedCompletedId] = useState<string | null>(null);
+  const [dismissedCompletedId, setDismissedCompletedId] = useState<
+    string | null
+  >(null);
   const [showCompleted, setShowCompleted] = useState<Signal | null>(null);
 
   const primary = activeSignals[0] ?? null;
@@ -59,7 +62,7 @@ export function AgentActivityBar({
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [primary?.id, primary?.createdAt]);
+  }, [primary]);
 
   // Briefly display a completion confirmation banner whenever a signal finishes
   useEffect(() => {
@@ -68,11 +71,16 @@ export function AgentActivityBar({
     const ageMs = Date.now() - new Date(latestCompleted.completedAt).getTime();
     if (ageMs > 8000) return;
     setShowCompleted(latestCompleted);
-    const timer = setTimeout(() => {
-      setShowCompleted((cur) => (cur?.id === latestCompleted.id ? null : cur));
-    }, Math.max(1500, 7000 - ageMs));
+    const timer = setTimeout(
+      () => {
+        setShowCompleted((cur) =>
+          cur?.id === latestCompleted.id ? null : cur,
+        );
+      },
+      Math.max(1500, 7000 - ageMs),
+    );
     return () => clearTimeout(timer);
-  }, [latestCompleted?.id, latestCompleted?.completedAt, dismissedCompletedId]);
+  }, [latestCompleted, dismissedCompletedId]);
 
   if (primary) {
     const isWorking = primary.status === "acknowledged";
@@ -85,7 +93,9 @@ export function AgentActivityBar({
         data-atelier-component="agent-activity-bar"
         className="flex shrink-0 items-center justify-between gap-3 border-b px-5 py-2 text-xs"
         style={{
-          backgroundColor: isWorking ? "var(--accent-subtle)" : "var(--warn-subtle)",
+          backgroundColor: isWorking
+            ? "var(--accent-subtle)"
+            : "var(--warn-subtle)",
           borderColor: isWorking ? "var(--accent-bg)" : "var(--warn-border)",
           color: isWorking ? "var(--accent-text)" : "var(--warn-text)",
         }}
@@ -95,7 +105,9 @@ export function AgentActivityBar({
           <span className="shrink-0 font-bold tracking-wide uppercase">
             {statusText}
           </span>
-          <span className="truncate opacity-90">{formatSignalSummary(primary)}</span>
+          <span className="truncate opacity-90">
+            {formatSignalSummary(primary, formatSignalLabel)}
+          </span>
           {activeSignals.length > 1 && (
             <span className="shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-semibold">
               +{activeSignals.length - 1} queued
@@ -121,7 +133,9 @@ export function AgentActivityBar({
             }}
             className="border px-2 py-0.5 text-[11px] font-semibold hover:opacity-80 disabled:opacity-40"
             style={{
-              borderColor: isWorking ? "var(--accent-bg)" : "var(--warn-border)",
+              borderColor: isWorking
+                ? "var(--accent-bg)"
+                : "var(--warn-border)",
             }}
           >
             Cancel
@@ -146,7 +160,8 @@ export function AgentActivityBar({
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
           <span className="shrink-0 font-bold uppercase">Agent finished</span>
           <span className="truncate">
-            {showCompleted.agentSummary ?? formatSignalSummary(showCompleted)}
+            {showCompleted.agentSummary ??
+              formatSignalSummary(showCompleted, formatSignalLabel)}
           </span>
         </div>
         <button

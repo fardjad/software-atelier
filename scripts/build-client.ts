@@ -50,12 +50,16 @@ export async function buildClient(
   const clientModules = discovered?.clientModules ?? [];
 
   const mainEntry = join(skillRoot, "src/infrastructure/web/client/main.tsx");
+  const hyperClientEntry = join(
+    skillRoot,
+    "src/playbooks/hyperagentic/client.tsx",
+  );
   const registryPath = join(
     skillRoot,
     "src/infrastructure/web/client/block-registry.ts",
   );
 
-  // Always emit a thin generated bootstrap in .tmp/ so core src/ stays 100% free of workspace imports.
+  // Always emit a thin generated bootstrap in .tmp/ so Core web shell stays 100% free of Playbook/workspace imports.
   const bootstrapPath = join(outDir, "client-entry.tsx");
   const extImports = clientModules
     .map(
@@ -66,18 +70,15 @@ export async function buildClient(
   const extRegisters = clientModules
     .map(
       (_, idx) =>
-        `const mod${idx}: { blocks?: Record<string, CustomBlockRenderer>; default?: { blocks?: Record<string, CustomBlockRenderer> } } = ext${idx};\nconst blocks${idx} = mod${idx}.blocks ?? mod${idx}.default?.blocks;\nif (blocks${idx}) registerCustomBlocks(blocks${idx});`,
+        `const mod${idx}: WorkspaceClientExtension & { default?: WorkspaceClientExtension } = ext${idx};\nregisterPlaybookClient(mod${idx}.default ?? mod${idx});`,
     )
     .join("\n");
 
   const bootstrapCode = [
-    ...(clientModules.length > 0
-      ? [
-          `import { type CustomBlockRenderer, registerCustomBlocks } from ${JSON.stringify(toImportSpecifier(outDir, registryPath))};`,
-          extImports,
-          extRegisters,
-        ]
-      : []),
+    `import { type WorkspaceClientExtension, registerPlaybookClient } from ${JSON.stringify(toImportSpecifier(outDir, registryPath))};`,
+    `import { HYPERAGENTIC_CLIENT_EXTENSION } from ${JSON.stringify(toImportSpecifier(outDir, hyperClientEntry))};`,
+    "registerPlaybookClient(HYPERAGENTIC_CLIENT_EXTENSION);",
+    ...(clientModules.length > 0 ? [extImports, extRegisters] : []),
     `import ${JSON.stringify(toImportSpecifier(outDir, mainEntry))};`,
     "",
   ].join("\n");
@@ -111,11 +112,13 @@ export async function buildClient(
     "",
   );
   const clientSrcDir = join(skillRoot, "src/infrastructure/web/client");
+  const playbooksSrcDir = join(skillRoot, "src/playbooks");
   const tailwindCssPath = Bun.resolveSync("tailwindcss/index.css", skillRoot);
   const cssInputPath = join(outDir, "styles.input.css");
   const cssInputLines = [
     `@import ${JSON.stringify(toImportSpecifier(outDir, tailwindCssPath))} source(none);`,
     `@source ${JSON.stringify(toImportSpecifier(outDir, clientSrcDir))};`,
+    `@source ${JSON.stringify(toImportSpecifier(outDir, playbooksSrcDir))};`,
     ...(discovered && clientModules.length > 0
       ? [
           `@source ${JSON.stringify(toImportSpecifier(outDir, discovered.extensionsDir))};`,

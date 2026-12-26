@@ -8,10 +8,15 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
-import type { PageDocument, Question } from "../../../../model/index.ts";
-import type { ReactNode } from "react";
-import { HoverTip } from "./HoverTip.tsx";
+import { type ReactNode, useMemo, useState } from "react";
+import {
+  type CustomBlockRenderProps,
+  emitSignal,
+  HoverTip,
+  isStaticReadOnlyMode,
+  savePage,
+} from "../../client.ts";
+import type { Question } from "./schemas.ts";
 
 export type GrillTopicStatus = "open" | "frontier" | "settled" | "parked";
 
@@ -71,7 +76,7 @@ function parseTopicLine(raw: string): {
     text = (tagMatch[2] ?? "").trim();
   }
 
-  const splitMatch = text.match(/^(.+?)\s+(?:—|--|:)\s+(.+)$/);
+  const splitMatch = text.match(/^(.+?)(?:\s+(?:—|--)\s+|:\s+)(.+)$/);
   let label = text;
   let note: string | undefined;
   if (splitMatch) {
@@ -79,7 +84,16 @@ function parseTopicLine(raw: string): {
     note = (splitMatch[2] ?? "").trim();
   }
 
-  label = label.replace(/^\*\*(.+?)\*\*$/, "$1").replace(/^`(.+?)`$/, "$1").trim();
+  label = label
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/`(.+?)`/g, "$1")
+    .trim();
+  if (note) {
+    note = note
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/`(.+?)`/g, "$1")
+      .trim();
+  }
   return note ? { label, note, status } : { label, status };
 }
 
@@ -116,7 +130,10 @@ export function parseGrillingTree(markdown: string): GrillTopicNode[] {
     const parsed = parseTopicLine(listMatch[2] ?? "");
     if (!parsed.label) continue;
 
-    while (stack.length > 0 && (stack[stack.length - 1]?.indent ?? -1) >= indent) {
+    while (
+      stack.length > 0 &&
+      (stack[stack.length - 1]?.indent ?? -1) >= indent
+    ) {
       stack.pop();
     }
 
@@ -179,7 +196,13 @@ function flattenNodes(nodes: readonly GrillTopicNode[]): GrillTopicNode[] {
 
 const STATUS_STYLE: Record<
   GrillTopicStatus,
-  { label: string; description: string; bg: string; border: string; text: string }
+  {
+    readonly label: string;
+    readonly description: string;
+    readonly bg: string;
+    readonly border: string;
+    readonly text: string;
+  }
 > = {
   frontier: {
     label: "frontier",
@@ -238,32 +261,36 @@ function matchQuestionsToBranch(
   });
 }
 
-export interface GrillingTreeBlockProps {
-  readonly page: PageDocument;
-  readonly questions?: readonly Question[];
-  readonly renderQuestions?: (questions: readonly Question[]) => ReactNode;
-  readonly onGrillBranch: (input: {
-    readonly node: GrillTopicNode;
-    readonly direction?: string;
-  }) => void;
-  readonly onUpdateBody?: (nextBody: string) => void;
-}
-
-export function GrillingTreeBlock({
+export function HyperagenticGrillingTreeBlock({
   page,
-  questions = [],
+  snapshot,
+  onReload,
   renderQuestions,
-  onGrillBranch,
-  onUpdateBody,
-}: GrillingTreeBlockProps) {
+}: CustomBlockRenderProps & {
+  readonly renderQuestions?: (questions: readonly Question[]) => ReactNode;
+}) {
+  const readOnly = isStaticReadOnlyMode();
+  const questions = useMemo(
+    () =>
+      (snapshot.records.questions ?? []).map(
+        (r) => r.data as unknown as Question,
+      ),
+    [snapshot.records.questions],
+  );
   const tree = useMemo(() => parseGrillingTree(page.body), [page.body]);
   const allFlat = useMemo(() => flattenNodes(tree), [tree]);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
-    () => allFlat.find((n) => n.status === "frontier")?.id ?? allFlat[0]?.id ?? null,
+    () =>
+      allFlat.find((n) => n.status === "frontier")?.id ??
+      allFlat[0]?.id ??
+      null,
   );
   const [statusMenuNodeId, setStatusMenuNodeId] = useState<string | null>(null);
   const [direction, setDirection] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const selectedNode = useMemo(
     () => allFlat.find((n) => n.id === selectedNodeId) ?? allFlat[0] ?? null,
@@ -292,6 +319,66 @@ export function GrillingTreeBlock({
   const expandAll = () => setCollapsed(new Set());
   const collapseAll = () => setCollapsed(new Set(collectBranchIds(tree)));
 
+  const handleUpdateBody = async (nextBody: string) => {
+    setBusy(true);
+    try {
+      await savePage({
+        slug: page.slug,
+        phase: page.phase,
+        docType: page.docType,
+        order: page.order,
+        ...(page.parentSlug !== undefined
+          ? { parentSlug: page.parentSlug }
+          : {}),
+        ...(page.dependsOn ? { dependsOn: page.dependsOn } : {}),
+        title: page.title,
+        summary: page.summary,
+        ...(page.guidance !== undefined ? { guidance: page.guidance } : {}),
+        body: nextBody,
+      });
+      onReload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGrillBranch = async (input: {
+    readonly node: GrillTopicNode;
+    readonly direction?: string;
+  }) => {
+    setBusy(true);
+    try {
+      const pathStr = input.node.path.join(" -> ");
+      const msg = input.direction
+        ? `Grill and expand the "${input.node.label}" branch (${pathStr}) on page "${page.slug}" with direction: ${input.direction}. Emit structured Open Questions and update the tree.`
+        : `Grill and expand the "${input.node.label}" branch (${pathStr}) on page "${page.slug}". Emit structured Open Questions for unresolved tradeoffs and grow child branches.`;
+      await emitSignal({
+        mode: "single",
+        signalTarget: "workspace",
+        items: [
+          {
+            action: "grill",
+            phase: page.phase,
+            target: {
+              kind: "page",
+              id: page.slug,
+              label: `${page.title} -> ${input.node.label}`,
+            },
+            message: msg,
+            metadata: {
+              pageSlug: page.slug,
+              branchPath: input.node.path,
+              branchLabel: input.node.label,
+              ...(input.direction ? { direction: input.direction } : {}),
+            },
+          },
+        ],
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const renderHorizontalNode = (node: GrillTopicNode) => {
     const hasChildren = node.children.length > 0;
     const isCollapsed = collapsed.has(node.id);
@@ -302,9 +389,17 @@ export function GrillingTreeBlock({
 
     return (
       <div key={node.id} className="flex items-center">
-        {/* Node Card */}
+        {/* biome-ignore lint/a11y/useSemanticElements: card contains nested interactive buttons */}
         <div
+          role="button"
+          tabIndex={0}
           onClick={() => setSelectedNodeId(node.id)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setSelectedNodeId(node.id);
+            }
+          }}
           className="at-surface relative w-60 shrink-0 cursor-pointer border p-3 text-xs transition hover:opacity-95"
           style={
             isSelected
@@ -348,14 +443,15 @@ export function GrillingTreeBlock({
               <HoverTip
                 heading={badge.label}
                 body={
-                  onUpdateBody && node.lineIndex !== undefined
+                  !readOnly && node.lineIndex !== undefined
                     ? `${badge.description} Click to change status.`
                     : badge.description
                 }
               >
-                {onUpdateBody && node.lineIndex !== undefined ? (
+                {!readOnly && node.lineIndex !== undefined ? (
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={(e) => {
                       e.stopPropagation();
                       setStatusMenuNodeId((prev) =>
@@ -386,11 +482,12 @@ export function GrillingTreeBlock({
               </HoverTip>
 
               {statusMenuNodeId === node.id &&
-                onUpdateBody &&
+                !readOnly &&
                 node.lineIndex !== undefined && (
+                  // biome-ignore lint/a11y/useKeyWithClickEvents: menu stops propagation to parent card
                   <div
                     role="menu"
-                    className="at-surface at-border absolute top-full left-0 z-40 mt-1 flex items-center gap-1 border p-1 shadow-lg"
+                    className="at-surface at-border absolute top-full left-0 z-40 mt-1 flex items-center gap-1 border p-1"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {ALL_TOPIC_STATUSES.map((st) => {
@@ -404,9 +501,12 @@ export function GrillingTreeBlock({
                           title={stStyle.description}
                           onClick={() => {
                             setStatusMenuNodeId(null);
-                            if (st === node.status || node.lineIndex === undefined)
+                            if (
+                              st === node.status ||
+                              node.lineIndex === undefined
+                            )
                               return;
-                            onUpdateBody(
+                            void handleUpdateBody(
                               updateTopicStatusInMarkdown(
                                 page.body,
                                 node.lineIndex,
@@ -452,7 +552,6 @@ export function GrillingTreeBlock({
           </div>
         </div>
 
-        {/* Horizontal Connector + Children Column */}
         {hasChildren && !isCollapsed && (
           <div className="flex items-center">
             <div className="at-border-subtle h-px w-6 border-t" />
@@ -489,14 +588,13 @@ export function GrillingTreeBlock({
       className="at-surface space-y-4 border p-4"
       data-atelier-component="grilling-tree-block"
     >
-      {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <GitBranch
             className="h-4 w-4"
             style={{ color: "var(--accent-text)" }}
           />
-          <h3 className="text-xs font-bold uppercase tracking-wider">
+          <h3 className="text-xs font-bold tracking-wider uppercase">
             Grilling Tree Canvas
           </h3>
           <span className="at-text-muted font-mono text-[11px]">
@@ -523,14 +621,12 @@ export function GrillingTreeBlock({
         </div>
       </div>
 
-      {/* Horizontal Scrollable Tree Canvas */}
       <div className="at-subtle overflow-x-auto border p-5">
         <div className="inline-flex min-w-max flex-col gap-4">
           {tree.map((root) => renderHorizontalNode(root))}
         </div>
       </div>
 
-      {/* Selected Branch Inspector: Open Questions + Continue/Steer */}
       {selectedNode && (
         <div
           className="at-subtle space-y-3 border p-4"
@@ -548,56 +644,64 @@ export function GrillingTreeBlock({
                 </p>
               )}
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <HoverTip
-                heading="Grill Branch"
-                body="Ask the agent to generate structured Open Questions and grow child branches in this direction."
-                align="right"
-              >
-                <button
-                  type="button"
-                  onClick={() => onGrillBranch({ node: selectedNode })}
-                  className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
+            {!readOnly && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <HoverTip
+                  heading="Grill Branch"
+                  body="Ask the agent to generate structured Open Questions and grow child branches in this direction."
+                  align="right"
                 >
-                  <Flame className="h-3.5 w-3.5" />
-                  Grill &amp; Expand Branch
-                </button>
-              </HoverTip>
-            </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void handleGrillBranch({ node: selectedNode })
+                    }
+                    className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+                  >
+                    <Flame className="h-3.5 w-3.5" />
+                    Grill &amp; Expand Branch
+                  </button>
+                </HoverTip>
+              </div>
+            )}
           </div>
 
-          {/* Steer input to continue tree in a chosen direction */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const trimmed = direction.trim();
-              if (!trimmed) return;
-              onGrillBranch({ node: selectedNode, direction: trimmed });
-              setDirection("");
-            }}
-            className="flex items-center gap-2"
-          >
-            <Compass className="at-text-muted h-4 w-4 shrink-0" />
-            <input
-              type="text"
-              value={direction}
-              onChange={(e) => setDirection(e.target.value)}
-              placeholder={`Steer "${selectedNode.label}" in a specific direction (e.g. "compare CLI vs MCP" or "focus on token budget")…`}
-              className="at-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
-            />
-            <button
-              type="submit"
-              disabled={!direction.trim()}
-              className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+          {!readOnly && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = direction.trim();
+                if (!trimmed) return;
+                void handleGrillBranch({
+                  node: selectedNode,
+                  direction: trimmed,
+                });
+                setDirection("");
+              }}
+              className="flex items-center gap-2"
             >
-              Steer
-            </button>
-          </form>
+              <Compass className="at-text-muted h-4 w-4 shrink-0" />
+              <input
+                type="text"
+                value={direction}
+                onChange={(e) => setDirection(e.target.value)}
+                placeholder={`Steer "${selectedNode.label}" in a specific direction (e.g. "compare CLI vs MCP" or "focus on token budget")…`}
+                className="at-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={busy || !direction.trim()}
+                className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+              >
+                Steer
+              </button>
+            </form>
+          )}
 
-          {/* Branch Open Questions */}
           {branchQuestions.length > 0 ? (
             <div className="space-y-2 pt-1">
-              <div className="at-text-muted flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider">
+              <div className="at-text-muted flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider uppercase">
                 <HelpCircle className="h-3.5 w-3.5" />
                 Open Questions for this Branch ({branchQuestions.length})
               </div>
@@ -606,9 +710,9 @@ export function GrillingTreeBlock({
           ) : (
             <p className="at-text-muted text-xs">
               No open questions yet for this branch — click{" "}
-              <span className="font-semibold">Grill &amp; Expand Branch</span> or{" "}
-              <span className="font-semibold">Steer</span> to generate targeted
-              questions and grow this direction.
+              <span className="font-semibold">Grill &amp; Expand Branch</span>{" "}
+              or <span className="font-semibold">Steer</span> to generate
+              targeted questions and grow this direction.
             </p>
           )}
         </div>

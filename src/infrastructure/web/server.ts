@@ -1,27 +1,29 @@
-import { existsSync, type FSWatcher, watch } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
-import { buildClient } from "../../../scripts/build-client.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
-import type { EventBus, LiveEvent } from "../../application/ports/event-bus.ts";
+import type { EventBus } from "../../application/ports/event-bus.ts";
 import { getEmbeddedAssets } from "../../embedded-assets.ts";
-import { ALL_PHASES } from "../../model/index.ts";
-import { scanCodebaseExplorer } from "../codebase/filesystem-codebase-scanner.ts";
-import {
-  resolveDocsDir,
-  scanDocsExplorer,
-} from "../docs/filesystem-docs-scanner.ts";
+import type {
+  CommentTarget,
+  DocumentType,
+  PhaseId,
+  RecordedImpactMeasure,
+  SearchRecordKind,
+  SearchScopeFilter,
+  SignalItem,
+  SignalMode,
+  SignalTarget,
+} from "../../model/index.ts";
+import { scanDocsExplorer } from "../docs/filesystem-docs-scanner.ts";
 import {
   buildStandaloneExtensions,
   type StandaloneExtensionBundle,
 } from "../extensions/standalone-extension-builder.ts";
-import {
-  discoverWorkspaceExtensions,
-  registerWorkspaceServerExtensions,
-} from "../extensions/workspace-extensions.ts";
+import { registerWorkspaceServerExtensions } from "../extensions/workspace-extensions.ts";
 
 const skillRoot = dirname(
   dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
@@ -36,7 +38,7 @@ function hasPrebuiltAssets(): boolean {
   );
 }
 
-const phaseSchema = z.enum(ALL_PHASES);
+const phaseSchema = z.string().min(1);
 
 const configPatchSchema = z.object({
   title: z.string().min(1).optional(),
@@ -44,199 +46,111 @@ const configPatchSchema = z.object({
   enabledPhases: z.array(phaseSchema).optional(),
 });
 
-const sourceAttachmentSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  mimeType: z.string(),
-  size: z.number().nonnegative(),
-  dataUrl: z.string(),
-});
-
-const documentTypeSchema = z.string().min(1);
-
-
-const templateBlockSchema = z.string().min(1);
-
-const templateActionSchema = z.object({
-  id: z.string().min(1),
-  label: z.string().min(1),
-  description: z.string().optional(),
-  signalAction: z.enum([
-    "comment",
-    "batch-comments",
-    "answer-question",
-    "grill",
-    "fetch-source",
-    "update-downstream",
-    "execute-plan",
-    "fix-machinery",
-    "self-dev-edit",
-  ]),
-  prompt: z.string().min(1),
-  style: z.enum(["primary", "secondary"]).optional(),
-});
-
-const templateUpsertSchema = z.object({
-  id: z.string().min(1),
-  label: z.string().min(1),
-  description: z.string().default(""),
-  defaultPhase: phaseSchema,
-  defaultSlug: z.string().min(1),
-  defaultOrder: z.number().default(90),
-  defaultTitle: z.string().min(1),
-  defaultSummary: z.string().default(""),
-  guidance: z.string().default(""),
-  initialBody: z.string().default("## Overview\n\n"),
-  autoScaffold: z.boolean().default(false),
-  phaseFlow: z.enum(["auto", "explicit-only"]).optional(),
-  blocks: z.array(templateBlockSchema).min(1),
-  actions: z.array(templateActionSchema).default([]),
-  capabilities: z
-    .object({
-      editableMarkdown: z.boolean().default(true),
-      sectionComments: z.boolean().default(true),
-    })
-    .default({
-      editableMarkdown: true,
-      sectionComments: true,
-    }),
-});
-
-const createInitiativeSchema = z.object({
-  title: z.string().min(1),
-  goal: z.string().optional(),
-  playbookId: z.string().min(1).optional(),
-});
-
-const createFromTemplateSchema = z.object({
-  templateId: z.string().min(1),
-  phase: phaseSchema.optional(),
-  title: z.string().optional(),
-  slug: z.string().optional(),
-});
-
 const pageUpsertSchema = z.object({
   slug: z.string().min(1),
   phase: phaseSchema,
-  docType: documentTypeSchema.optional(),
+  docType: z.string().min(1).optional(),
   order: z.number().optional(),
   parentSlug: z.string().nullable().optional(),
   dependsOn: z.array(z.string()).optional(),
   title: z.string().min(1),
-  summary: z.string().optional(),
+  summary: z.string().default(""),
   guidance: z.string().optional(),
-  body: z.string(),
+  body: z.string().default(""),
 });
 
-const sourceCreateSchema = z.object({
-  title: z.string().min(1),
-  kind: z.enum(["note", "link", "upload", "agent-fetch", "hypothesis"]),
-  content: z.string(),
-  url: z.string().optional(),
-  attachments: z.array(sourceAttachmentSchema).optional(),
-});
-
-const screenRegionSchema = z.object({
-  x: z.number(),
-  y: z.number(),
-  width: z.number(),
-  height: z.number(),
-  matchedComponents: z.array(z.string()),
-  textExcerpt: z.string().optional(),
-});
-
-const textSelectionSchema = z.object({
-  quote: z.string().min(1),
-  prefix: z.string().optional(),
-  suffix: z.string().optional(),
-  containerComponent: z.string().optional(),
-  heading: z.string().optional(),
-  pageSlug: z.string().optional(),
+const pageMoveSchema = z.object({
+  phase: phaseSchema,
+  parentSlug: z.string().nullable().optional(),
+  order: z.number().optional(),
 });
 
 const commentTargetSchema = z.object({
-  kind: z.enum([
-    "page",
-    "section",
-    "diagram",
-    "diagram-node",
-    "diagram-edge",
-    "diagram-region",
-    "decision",
-    "glossary-term",
-    "question",
-    "plan-step",
-    "ui-element",
-    "screen-region",
-    "text-selection",
-  ]),
+  kind: z.string().min(1),
   id: z.string().min(1),
   label: z.string().optional(),
   selector: z.string().optional(),
-  region: screenRegionSchema.optional(),
-  textSelection: textSelectionSchema.optional(),
-});
-
-const commentContextSchema = z.object({
-  phase: phaseSchema,
-  selfDev: z.boolean(),
-  uiFrozen: z.boolean().optional(),
-  urlPath: z.string().optional(),
-  targetExcerpt: z.string().optional(),
-  viewport: z.object({ width: z.number(), height: z.number() }).optional(),
+  region: z
+    .object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number(),
+      height: z.number(),
+      matchedComponents: z.array(z.string()),
+      textExcerpt: z.string().optional(),
+    })
+    .optional(),
+  textSelection: z
+    .object({
+      quote: z.string(),
+      prefix: z.string().optional(),
+      suffix: z.string().optional(),
+      containerComponent: z.string().optional(),
+      heading: z.string().optional(),
+      pageSlug: z.string().optional(),
+    })
+    .optional(),
 });
 
 const commentCreateSchema = z.object({
   phase: phaseSchema,
   target: commentTargetSchema,
   body: z.string().min(1),
-  immediate: z.boolean().optional(),
-  signalTarget: z.enum(["workspace", "self-dev"]).optional(),
-  context: commentContextSchema.optional(),
+  author: z.enum(["human", "agent"]).optional(),
+  status: z.enum(["draft", "queued", "sent", "resolved"]).optional(),
+  context: z
+    .object({
+      phase: phaseSchema,
+      selfDev: z.boolean(),
+      uiFrozen: z.boolean().optional(),
+      urlPath: z.string().optional(),
+      targetExcerpt: z.string().optional(),
+      viewport: z.object({ width: z.number(), height: z.number() }).optional(),
+    })
+    .optional(),
 });
 
-const commentUpdateSchema = z.object({
+const commentPatchSchema = z.object({
   body: z.string().min(1).optional(),
   status: z.enum(["draft", "queued", "sent", "resolved"]).optional(),
   resolutionNote: z.string().optional(),
 });
 
-const answerQuestionSchema = z.object({
-  selectedOptionIds: z.array(z.string()),
-  freeText: z.string(),
-});
-
-const answerQuestionsBatchSchema = z.object({
-  answers: z
-    .array(
-      z.object({
-        id: z.string().min(1),
-        selectedOptionIds: z.array(z.string()),
-        freeText: z.string(),
-      }),
-    )
-    .min(1),
-});
-
 const signalEmitSchema = z.object({
-  mode: z.enum(["single", "batch"]),
-  signalTarget: z.enum(["workspace", "self-dev"]),
+  mode: z.enum(["single", "batch"]).default("single"),
+  signalTarget: z.enum(["workspace", "self-dev"]).default("workspace"),
   items: z.array(
     z.object({
-      action: z.enum([
-        "comment",
-        "batch-comments",
-        "answer-question",
-        "grill",
-        "fetch-source",
-        "update-downstream",
-        "fix-machinery",
-        "self-dev-edit",
-      ]),
+      action: z.string().min(1),
       phase: phaseSchema.optional(),
       target: commentTargetSchema.optional(),
-      message: z.string(),
+      message: z.string().min(1),
       metadata: z.record(z.string(), z.unknown()).optional(),
+    }),
+  ),
+});
+
+const impactSaveSchema = z.object({
+  summary: z.string().default(""),
+  overallVerdict: z
+    .enum(["validated", "partial", "not-validated", "insufficient-data"])
+    .nullable()
+    .optional(),
+  recordedMeasures: z.array(
+    z.object({
+      id: z.string().min(1),
+      metric: z.string().min(1),
+      target: z.string().default(""),
+      baseline: z.string().optional(),
+      timeframe: z.string().optional(),
+      dataSource: z.string().optional(),
+      extractionTool: z.string().optional(),
+      observed: z.string().default(""),
+      status: z.enum(["met", "at-risk", "missed", "pending"]),
+      evidence: z.string().optional(),
+      numericValue: z.number().optional(),
+      numericTarget: z.number().optional(),
+      unit: z.string().optional(),
     }),
   ),
 });
@@ -248,227 +162,146 @@ export interface ServerOptions {
   readonly port: number;
   readonly selfDev: boolean;
   readonly assetsDir?: string;
-  readonly getStandaloneExtensions?: () => StandaloneExtensionBundle | null;
+  readonly standaloneExtensions?: StandaloneExtensionBundle | null;
 }
 
-function renderShellHtml(selfDev: boolean, hasExtensions: boolean): string {
-  const extStyleLink = hasExtensions
-    ? '\n    <link rel="stylesheet" href="/assets/extensions.css" />'
-    : "";
-  const extBodyAttr = hasExtensions
-    ? ' data-extensions-url="/assets/extensions.js"'
-    : "";
-  return `<!doctype html>
+export function createAtelierApp(options: ServerOptions): Hono {
+  const { service, events, workspaceDir, selfDev } = options;
+  const embedded = getEmbeddedAssets();
+  const assetsDir =
+    options.assetsDir ??
+    (hasPrebuiltAssets() ? prebuiltAssetsDir : defaultAssetsDir);
+  const extBundle = options.standaloneExtensions ?? null;
+
+  const app = new Hono();
+
+  app.onError((err, c) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    return c.json({ error: msg }, 400);
+  });
+
+  // --- Core HTML & Static Assets ---
+  const renderHtml = () => {
+    const hasExtJs = Boolean(extBundle?.js);
+    const hasExtCss = Boolean(extBundle?.css);
+    return `<!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <title>Atelier${selfDev ? " (Self-Dev)" : ""}</title>
-    <script>
-      (() => {
-        try {
-          const stored = window.localStorage.getItem("atelier-theme");
-          const scheme = stored === "light" || stored === "dark" ? stored : null;
-          const meta = document.querySelector('meta[name="color-scheme"]');
-          if (meta) meta.setAttribute("content", scheme ?? "light dark");
-          if (scheme) document.documentElement.dataset.theme = scheme;
-          else delete document.documentElement.dataset.theme;
-        } catch {}
-      })();
-    </script>
-    <link rel="stylesheet" href="/assets/styles.css" />${extStyleLink}
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Software Atelier</title>
+    <link rel="stylesheet" href="/assets/styles.css" />
+    ${hasExtCss ? '<link rel="stylesheet" href="/assets/extensions.css" />' : ""}
   </head>
-  <body class="at-page antialiased" data-self-dev="${selfDev ? "true" : "false"}"${extBodyAttr}>
+  <body${hasExtJs ? ' data-extensions-url="/assets/extensions.js"' : ""}>
     <div id="root"></div>
     <script type="module" src="/assets/client.js"></script>
   </body>
 </html>`;
-}
-
-export function createAtelierApp(options: ServerOptions): Hono {
-  const { service, events, selfDev } = options;
-  const assetsDir =
-    options.assetsDir ??
-    (hasPrebuiltAssets() ? prebuiltAssetsDir : defaultAssetsDir);
-  const app = new Hono();
-
-  for (const spaPath of [
-    "/",
-    "/docs",
-    "/docs/*",
-    "/impact-report",
-    "/pages/:slug",
-    "/phases/:phase",
-    "/phases/:phase/:section",
-  ]) {
-    app.get(spaPath, (c) =>
-      c.html(
-        renderShellHtml(
-          selfDev,
-          Boolean(options.getStandaloneExtensions?.()),
-        ),
-      ),
-    );
-  }
-
-  app.get("/assets/extensions.js", (c) => {
-    const ext = options.getStandaloneExtensions?.();
-    if (!ext) {
-      return c.text("No standalone extensions loaded", 404);
-    }
-    return new Response(ext.js, {
-      headers: {
-        "Content-Type": "application/javascript; charset=utf-8",
-        "Cache-Control": "no-store",
-      },
-    });
-  });
-
-  app.get("/assets/extensions.css", (c) => {
-    const ext = options.getStandaloneExtensions?.();
-    if (!ext) {
-      return c.text("No standalone extension styles loaded", 404);
-    }
-    return new Response(ext.css, {
-      headers: {
-        "Content-Type": "text/css; charset=utf-8",
-        "Cache-Control": "no-store",
-      },
-    });
-  });
+  };
 
   app.get("/assets/client.js", async (c) => {
-    const embedded = !options.assetsDir ? getEmbeddedAssets() : null;
-    if (embedded) {
-      return new Response(embedded.clientJs, {
-        headers: {
-          "Content-Type": "application/javascript; charset=utf-8",
-          "Cache-Control": "no-store",
-        },
-      });
-    }
+    c.header("Content-Type", "application/javascript; charset=utf-8");
+    c.header("Cache-Control", "no-store");
+    if (embedded) return c.body(embedded.clientJs);
     const file = Bun.file(join(assetsDir, "client.js"));
-    if (!(await file.exists())) {
-      return c.text("Client bundle not built", 404);
-    }
-    return new Response(file, {
-      headers: {
-        "Content-Type": "application/javascript; charset=utf-8",
-        "Cache-Control": "no-store",
-      },
-    });
+    if (!(await file.exists())) return c.text("client.js not built", 404);
+    return c.body(await file.text());
   });
 
   app.get("/assets/styles.css", async (c) => {
-    const embedded = !options.assetsDir ? getEmbeddedAssets() : null;
-    if (embedded) {
-      return new Response(embedded.stylesCss, {
-        headers: {
-          "Content-Type": "text/css; charset=utf-8",
-          "Cache-Control": "no-store",
-        },
-      });
-    }
+    c.header("Content-Type", "text/css; charset=utf-8");
+    c.header("Cache-Control", "no-store");
+    if (embedded) return c.body(embedded.stylesCss);
     const file = Bun.file(join(assetsDir, "styles.css"));
-    if (!(await file.exists())) {
-      return c.text("Styles not built", 404);
-    }
-    return new Response(file, {
-      headers: {
-        "Content-Type": "text/css; charset=utf-8",
-        "Cache-Control": "no-store",
-      },
-    });
+    if (!(await file.exists())) return c.text("styles.css not built", 404);
+    return c.body(await file.text());
   });
+
+  app.get("/assets/extensions.js", (c) => {
+    if (!extBundle?.js) return c.text("", 404);
+    c.header("Content-Type", "application/javascript; charset=utf-8");
+    c.header("Cache-Control", "no-store");
+    return c.body(extBundle.js);
+  });
+
+  app.get("/assets/extensions.css", (c) => {
+    if (!extBundle?.css) return c.text("", 404);
+    c.header("Content-Type", "text/css; charset=utf-8");
+    c.header("Cache-Control", "no-store");
+    return c.body(extBundle.css);
+  });
+
+  // --- Core API Routes (`/api/*`) ---
 
   app.get("/api/snapshot", async (c) => {
-    const snapshot = await service.getSnapshot();
-    return c.json({ ...snapshot, selfDev });
-  });
-
-  app.get("/api/codebase-explorer", async (c) => {
-    let activeInitiativeId: string | undefined;
-    try {
-      const snap = await service.getSnapshot();
-      activeInitiativeId = snap.activeInitiativeId;
-    } catch {
-      // Allow standalone calls with minimal service stubs
-    }
-    const report = scanCodebaseExplorer(options.workspaceDir, {
-      ...(activeInitiativeId ? { activeInitiativeId } : {}),
+    const snap = await service.getSnapshot();
+    return c.json({
+      ...snap,
+      selfDev,
+      workspaceDirName: workspaceDir.split("/").pop() ?? ".atelier",
     });
-    return c.json(report);
   });
 
-  app.get("/api/docs-explorer", (c) => {
-    const report = scanDocsExplorer(options.workspaceDir);
-    return c.json(report);
-  });
+  app.get("/api/outline", async (c) => c.json(await service.getOutline()));
 
-  app.get("/api/events", (c) =>
-    streamSSE(c, async (stream) => {
-      const unsubscribe = events.subscribe((event: LiveEvent) => {
-        void stream.writeSSE({
-          event: event.type,
-          data: JSON.stringify(event),
-        });
-      });
-
-      await stream.writeSSE({
-        event: "connected",
-        data: JSON.stringify({ selfDev, at: new Date().toISOString() }),
-      });
-
-      await new Promise<void>((resolve) => {
-        stream.onAbort(() => {
-          unsubscribe();
-          resolve();
-        });
-      });
-    }),
+  app.get("/api/validation", async (c) =>
+    c.json(await service.validateWorkspace()),
   );
 
-  app.patch("/api/config", async (c) => {
-    const parsed = configPatchSchema.parse(await c.req.json());
-    const config = await service.updateConfig({
-      ...(parsed.title !== undefined ? { title: parsed.title } : {}),
-      ...(parsed.goal !== undefined ? { goal: parsed.goal } : {}),
-      ...(parsed.enabledPhases !== undefined
-        ? { enabledPhases: parsed.enabledPhases }
+  app.get("/api/docs", (c) => c.json(scanDocsExplorer(workspaceDir)));
+
+  app.get("/api/search", async (c) => {
+    const q = c.req.query("q") ?? "";
+    const docs = scanDocsExplorer(workspaceDir);
+    const kindsRaw = c.req.query("kinds");
+    const limitRaw = c.req.query("limit");
+    const scopeRaw = c.req.query("scope");
+    const pathQ = c.req.query("path");
+    const phaseQ = c.req.query("phase");
+    const pageQ = c.req.query("page");
+    const treeQ = c.req.query("tree");
+    const colQ = c.req.query("collection");
+    const filter: SearchScopeFilter = {
+      ...(scopeRaw === "all" || scopeRaw === "docs" || scopeRaw === "workspace"
+        ? { scope: scopeRaw }
         : {}),
-    });
-    return c.json(config);
+      ...(pathQ ? { pathPrefix: pathQ } : {}),
+      ...(phaseQ ? { phase: phaseQ } : {}),
+      ...(pageQ ? { pageSlug: pageQ } : {}),
+      ...(treeQ ? { subtreeSlug: treeQ } : {}),
+      ...(colQ ? { collection: colQ } : {}),
+      ...(kindsRaw
+        ? {
+            kinds: kindsRaw
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean) as SearchRecordKind[],
+          }
+        : {}),
+      ...(limitRaw ? { limit: Number(limitRaw) } : {}),
+    };
+    const result = await service.search(q, filter, docs);
+    return c.json({ query: q, filter, ...result });
   });
 
-  app.get("/api/playbooks", async (c) => {
-    const playbooks = await service.listPlaybooks();
-    return c.json({ playbooks });
-  });
-
-  app.get("/api/initiatives", async (c) => {
-    const [initiatives, config] = await Promise.all([
-      service.listInitiatives(),
-      service.getSnapshot().then((s) => s.config),
-    ]);
-    return c.json({ activeInitiativeId: config.id, initiatives });
-  });
+  // Initiatives & Config
+  app.get("/api/initiatives", async (c) =>
+    c.json({ initiatives: await service.listInitiatives() }),
+  );
 
   app.post("/api/initiatives", async (c) => {
-    const parsed = createInitiativeSchema.parse(await c.req.json());
-    const config = await service.createInitiative({
-      title: parsed.title,
-      ...(parsed.goal !== undefined ? { goal: parsed.goal } : {}),
-      ...(parsed.playbookId !== undefined
-        ? { playbookId: parsed.playbookId }
-        : {}),
-    });
-    return c.json(config, 201);
+    const body = (await c.req.json()) as {
+      title: string;
+      goal?: string;
+      playbookId?: string;
+    };
+    return c.json(await service.createInitiative(body), 201);
   });
 
   app.post("/api/initiatives/:id/activate", async (c) => {
-    const config = await service.switchInitiative(c.req.param("id"));
-    return c.json(config);
+    const id = c.req.param("id");
+    return c.json(await service.switchInitiative(id));
   });
 
   app.delete("/api/initiatives/:id", async (c) => {
@@ -476,29 +309,49 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({ ok: true });
   });
 
-  app.put("/api/pages/:slug", async (c) => {
-    const slug = c.req.param("slug");
-    const parsed = pageUpsertSchema.parse({
-      ...(await c.req.json()),
-      slug,
-    });
-    const page = await service.upsertPage({
+  app.patch("/api/config", async (c) => {
+    const body = configPatchSchema.parse(await c.req.json());
+    const patch: {
+      title?: string;
+      goal?: string;
+      enabledPhases?: readonly PhaseId[];
+    } = {};
+    if (body.title !== undefined) patch.title = body.title;
+    if (body.goal !== undefined) patch.goal = body.goal;
+    if (body.enabledPhases !== undefined)
+      patch.enabledPhases = body.enabledPhases;
+    return c.json(await service.updateConfig(patch));
+  });
+
+  // Pages (Core)
+  app.post("/api/pages", async (c) => {
+    const parsed = pageUpsertSchema.parse(await c.req.json());
+    const saved = await service.upsertPage({
       slug: parsed.slug,
       phase: parsed.phase,
-      ...(parsed.docType !== undefined ? { docType: parsed.docType } : {}),
+      ...(parsed.docType ? { docType: parsed.docType as DocumentType } : {}),
       ...(parsed.order !== undefined ? { order: parsed.order } : {}),
       ...(parsed.parentSlug !== undefined
         ? { parentSlug: parsed.parentSlug }
         : {}),
-      ...(parsed.dependsOn !== undefined
-        ? { dependsOn: parsed.dependsOn }
-        : {}),
+      ...(parsed.dependsOn ? { dependsOn: parsed.dependsOn } : {}),
       title: parsed.title,
-      summary: parsed.summary ?? "",
+      summary: parsed.summary,
       ...(parsed.guidance !== undefined ? { guidance: parsed.guidance } : {}),
       body: parsed.body,
     });
-    return c.json(page);
+    return c.json(saved);
+  });
+
+  app.patch("/api/pages/:slug/move", async (c) => {
+    const body = pageMoveSchema.parse(await c.req.json());
+    const moved = await service.movePage({
+      slug: c.req.param("slug"),
+      phase: body.phase,
+      ...(body.parentSlug !== undefined ? { parentSlug: body.parentSlug } : {}),
+      ...(body.order !== undefined ? { order: body.order } : {}),
+    });
+    return c.json(moved);
   });
 
   app.delete("/api/pages/:slug", async (c) => {
@@ -506,249 +359,106 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({ ok: true });
   });
 
-  app.get("/api/templates", async (c) => {
-    const templates = await service.listTemplates();
-    return c.json({ templates });
+  // Uniform Core Record Collections API (`/api/records/:collection`)
+  app.get("/api/records/:collection", async (c) => {
+    const collection = c.req.param("collection");
+    const phase = c.req.query("phase");
+    const records = await service.listRecords(collection, phase);
+    return c.json({ collection, records });
   });
 
-  app.put("/api/templates/:id", async (c) => {
-    const id = c.req.param("id");
-    const parsed = templateUpsertSchema.parse({
-      ...(await c.req.json()),
-      id,
-    });
-    const template = await service.upsertTemplate({
-      id: parsed.id,
-      label: parsed.label,
-      description: parsed.description,
-      defaultPhase: parsed.defaultPhase,
-      defaultSlug: parsed.defaultSlug,
-      defaultOrder: parsed.defaultOrder,
-      defaultTitle: parsed.defaultTitle,
-      defaultSummary: parsed.defaultSummary,
-      guidance: parsed.guidance,
-      initialBody: parsed.initialBody,
-      autoScaffold: parsed.autoScaffold,
-      ...(parsed.phaseFlow !== undefined
-        ? { phaseFlow: parsed.phaseFlow }
-        : {}),
-      blocks: parsed.blocks,
-      actions: parsed.actions.map((a) => ({
-        id: a.id,
-        label: a.label,
-        ...(a.description !== undefined ? { description: a.description } : {}),
-        signalAction: a.signalAction,
-        prompt: a.prompt,
-        ...(a.style !== undefined ? { style: a.style } : {}),
-      })),
-      capabilities: parsed.capabilities,
-    });
-    return c.json(template);
-  });
-
-  app.delete("/api/templates/:id", async (c) => {
-    await service.deleteTemplate(c.req.param("id"));
-    return c.json({ ok: true });
-  });
-
-  app.post("/api/pages/from-template", async (c) => {
-    const parsed = createFromTemplateSchema.parse(await c.req.json());
-    const page = await service.createPageFromTemplate({
-      templateId: parsed.templateId,
-      ...(parsed.phase !== undefined ? { phase: parsed.phase } : {}),
-      ...(parsed.title !== undefined ? { title: parsed.title } : {}),
-      ...(parsed.slug !== undefined ? { slug: parsed.slug } : {}),
-    });
-    return c.json(page, 201);
-  });
-
-  app.post("/api/pages/:slug/move", async (c) => {
-    const parsed = z
-      .object({
-        phase: phaseSchema,
-        parentSlug: z.string().min(1).nullable().optional(),
-        position: z.number().int().min(0),
-      })
-      .parse(await c.req.json());
-    const moved = await service.movePage({
-      slug: c.req.param("slug"),
-      phase: parsed.phase,
-      parentSlug: parsed.parentSlug ?? null,
-      position: parsed.position,
-    });
-    return c.json(moved);
-  });
-
-  app.post("/api/pages/merge", async (c) => {
-    const parsed = z
-      .object({
-        slugs: z.array(z.string().min(1)).min(2),
-        targetSlug: z.string().min(1).optional(),
-      })
-      .parse(await c.req.json());
-    const signal = await service.emitMergePagesSignal(
-      parsed.slugs,
-      parsed.targetSlug,
+  app.get("/api/records/:collection/:id", async (c) => {
+    const rec = await service.getRecord(
+      c.req.param("collection"),
+      c.req.param("id"),
     );
-    return c.json({ signal }, signal ? 201 : 200);
+    if (!rec) return c.json({ error: "Record not found" }, 404);
+    return c.json(rec);
   });
 
-  app.post("/api/pages/absorb", async (c) => {
-    const parsed = z
-      .object({
-        slugs: z.array(z.string().min(1)).min(1),
-      })
-      .parse(await c.req.json());
-    const signal = await service.emitAbsorbPagesSignal(parsed.slugs);
-    return c.json({ signal }, signal ? 201 : 200);
+  app.post("/api/records/:collection", async (c) => {
+    const collection = c.req.param("collection");
+    const body = (await c.req.json()) as {
+      readonly id?: string;
+      readonly data?: Readonly<Record<string, unknown>>;
+    } & Record<string, unknown>;
+    const payload =
+      body.data && typeof body.data === "object"
+        ? (body.data as Record<string, unknown>)
+        : body;
+    const saved = await service.upsertRecord(
+      collection,
+      payload,
+      typeof body.id === "string" ? body.id : undefined,
+    );
+    return c.json(saved);
   });
 
-  app.post("/api/iterations/close", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { summary?: string };
-    const iteration = await service.closeIteration(body.summary);
-    return c.json(iteration);
+  app.put("/api/records/:collection/:id", async (c) => {
+    const collection = c.req.param("collection");
+    const id = c.req.param("id");
+    const body = (await c.req.json()) as Record<string, unknown>;
+    const payload =
+      body.data && typeof body.data === "object"
+        ? (body.data as Record<string, unknown>)
+        : body;
+    const saved = await service.upsertRecord(collection, payload, id);
+    return c.json(saved);
   });
 
-  app.post("/api/pages/scaffold", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as {
-      phase?: z.infer<typeof phaseSchema>;
-    };
-    const created = await service.scaffoldMissingTemplates(body.phase);
-    return c.json({ created }, 201);
+  app.delete("/api/records/:collection/:id", async (c) => {
+    const res = await service.deleteRecord(
+      c.req.param("collection"),
+      c.req.param("id"),
+    );
+    return c.json({ ok: true, ...res });
   });
 
-  app.post("/api/sources", async (c) => {
-    const parsed = sourceCreateSchema.parse(await c.req.json());
-    const source = await service.addSource({
-      title: parsed.title,
-      kind: parsed.kind,
-      content: parsed.content,
-      ...(parsed.url !== undefined ? { url: parsed.url } : {}),
-      ...(parsed.attachments !== undefined
-        ? { attachments: parsed.attachments }
-        : {}),
-    });
-    return c.json(source, 201);
-  });
-
+  // Comments (Core)
   app.post("/api/comments", async (c) => {
     const parsed = commentCreateSchema.parse(await c.req.json());
-    const target = {
-      kind: parsed.target.kind,
-      id: parsed.target.id,
-      ...(parsed.target.label !== undefined
-        ? { label: parsed.target.label }
-        : {}),
-      ...(parsed.target.selector !== undefined
-        ? { selector: parsed.target.selector }
-        : {}),
-      ...(parsed.target.region !== undefined
-        ? {
-            region: {
-              x: parsed.target.region.x,
-              y: parsed.target.region.y,
-              width: parsed.target.region.width,
-              height: parsed.target.region.height,
-              matchedComponents: parsed.target.region.matchedComponents,
-              ...(parsed.target.region.textExcerpt !== undefined
-                ? { textExcerpt: parsed.target.region.textExcerpt }
-                : {}),
-            },
-          }
-        : {}),
-      ...(parsed.target.textSelection !== undefined
-        ? {
-            textSelection: {
-              quote: parsed.target.textSelection.quote,
-              ...(parsed.target.textSelection.prefix !== undefined
-                ? { prefix: parsed.target.textSelection.prefix }
-                : {}),
-              ...(parsed.target.textSelection.suffix !== undefined
-                ? { suffix: parsed.target.textSelection.suffix }
-                : {}),
-              ...(parsed.target.textSelection.containerComponent !== undefined
-                ? {
-                    containerComponent:
-                      parsed.target.textSelection.containerComponent,
-                  }
-                : {}),
-              ...(parsed.target.textSelection.heading !== undefined
-                ? { heading: parsed.target.textSelection.heading }
-                : {}),
-              ...(parsed.target.textSelection.pageSlug !== undefined
-                ? { pageSlug: parsed.target.textSelection.pageSlug }
-                : {}),
-            },
-          }
-        : {}),
-    };
-    const context = parsed.context
-      ? {
-          phase: parsed.context.phase,
-          selfDev: parsed.context.selfDev,
-          ...(parsed.context.uiFrozen !== undefined
-            ? { uiFrozen: parsed.context.uiFrozen }
-            : {}),
-          ...(parsed.context.urlPath !== undefined
-            ? { urlPath: parsed.context.urlPath }
-            : {}),
-          ...(parsed.context.targetExcerpt !== undefined
-            ? { targetExcerpt: parsed.context.targetExcerpt }
-            : {}),
-          ...(parsed.context.viewport !== undefined
-            ? { viewport: parsed.context.viewport }
-            : {}),
-        }
-      : undefined;
-
     const comment = await service.addComment({
       phase: parsed.phase,
-      target,
-      author: "human",
+      target: parsed.target as CommentTarget,
       body: parsed.body,
-      status: parsed.immediate ? "sent" : "queued",
-      ...(context ? { context } : {}),
-    });
-
-    if (parsed.immediate) {
-      const signalTarget =
-        parsed.signalTarget ??
-        (target.kind === "ui-element" || context?.selfDev
-          ? "self-dev"
-          : "workspace");
-      const signal = await service.emitSignal({
-        mode: "single",
-        signalTarget,
-        items: [
-          {
-            action: signalTarget === "self-dev" ? "self-dev-edit" : "comment",
-            phase: parsed.phase,
-            target,
-            message: parsed.body,
-            metadata: {
-              commentId: comment.id,
-              commentStatus: "sent",
-              ...(comment.context ? { context: comment.context } : {}),
+      ...(parsed.author ? { author: parsed.author } : {}),
+      ...(parsed.status ? { status: parsed.status } : {}),
+      ...(parsed.context
+        ? {
+            context: {
+              phase: parsed.context.phase,
+              selfDev: parsed.context.selfDev,
+              ...(parsed.context.uiFrozen !== undefined
+                ? { uiFrozen: parsed.context.uiFrozen }
+                : {}),
+              ...(parsed.context.urlPath !== undefined
+                ? { urlPath: parsed.context.urlPath }
+                : {}),
+              ...(parsed.context.targetExcerpt !== undefined
+                ? { targetExcerpt: parsed.context.targetExcerpt }
+                : {}),
+              ...(parsed.context.viewport !== undefined
+                ? { viewport: parsed.context.viewport }
+                : {}),
             },
-          },
-        ],
-      });
-      await service.linkCommentToSignal(comment.id, signal.id);
-    }
-
+          }
+        : {}),
+    });
     return c.json(comment, 201);
   });
 
   app.patch("/api/comments/:id", async (c) => {
-    const parsed = commentUpdateSchema.parse(await c.req.json());
-    const updated = await service.updateComment(c.req.param("id"), {
-      ...(parsed.body !== undefined ? { body: parsed.body } : {}),
-      ...(parsed.status !== undefined ? { status: parsed.status } : {}),
-      ...(parsed.resolutionNote !== undefined
-        ? { resolutionNote: parsed.resolutionNote }
-        : {}),
-    });
-    return c.json(updated);
+    const parsed = commentPatchSchema.parse(await c.req.json());
+    const patch: {
+      body?: string;
+      status?: "draft" | "queued" | "sent" | "resolved";
+      resolutionNote?: string;
+    } = {};
+    if (parsed.body !== undefined) patch.body = parsed.body;
+    if (parsed.status !== undefined) patch.status = parsed.status;
+    if (parsed.resolutionNote !== undefined)
+      patch.resolutionNote = parsed.resolutionNote;
+    return c.json(await service.updateComment(c.req.param("id"), patch));
   });
 
   app.delete("/api/comments/:id", async (c) => {
@@ -758,209 +468,23 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   app.post("/api/comments/flush", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as {
-      signalTarget?: "workspace" | "self-dev";
+      signalTarget?: SignalTarget;
     };
-    const signal = await service.flushQueuedComments(
+    const sig = await service.flushQueuedComments(
       body.signalTarget ?? "workspace",
     );
-    return c.json({ signal });
+    return c.json({ signal: sig });
   });
 
-  app.post("/api/questions/answer-batch", async (c) => {
-    const parsed = answerQuestionsBatchSchema.parse(await c.req.json());
-    const updated = await service.answerQuestionsBatch(parsed.answers, true);
-    return c.json({ questions: updated });
-  });
-
-  app.post("/api/questions/:id/answer", async (c) => {
-    const id = c.req.param("id");
-    const parsed = answerQuestionSchema.parse(await c.req.json());
-    const updated = await service.answerQuestion(
-      id,
-      parsed.selectedOptionIds,
-      parsed.freeText,
-      true,
-    );
-    return c.json(updated);
-  });
-
+  // Signals & Inbox (Core)
   app.post("/api/signals", async (c) => {
     const parsed = signalEmitSchema.parse(await c.req.json());
-    const signal = await service.emitSignal({
-      mode: parsed.mode,
-      signalTarget: parsed.signalTarget,
-      items: parsed.items.map((item) => ({
-        action: item.action,
-        message: item.message,
-        ...(item.phase !== undefined ? { phase: item.phase } : {}),
-        ...(item.target !== undefined
-          ? {
-              target: {
-                kind: item.target.kind,
-                id: item.target.id,
-                ...(item.target.label !== undefined
-                  ? { label: item.target.label }
-                  : {}),
-                ...(item.target.selector !== undefined
-                  ? { selector: item.target.selector }
-                  : {}),
-                ...(item.target.region !== undefined
-                  ? {
-                      region: {
-                        x: item.target.region.x,
-                        y: item.target.region.y,
-                        width: item.target.region.width,
-                        height: item.target.region.height,
-                        matchedComponents: item.target.region.matchedComponents,
-                        ...(item.target.region.textExcerpt !== undefined
-                          ? { textExcerpt: item.target.region.textExcerpt }
-                          : {}),
-                      },
-                    }
-                  : {}),
-              },
-            }
-          : {}),
-        ...(item.metadata !== undefined ? { metadata: item.metadata } : {}),
-      })),
+    const sig = await service.emitSignal({
+      mode: parsed.mode as SignalMode,
+      signalTarget: parsed.signalTarget as SignalTarget,
+      items: parsed.items as readonly SignalItem[],
     });
-    return c.json(signal, 201);
-  });
-
-  app.post("/api/signals/:id/cancel", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { reason?: string };
-    const cancelled = await service.cancelSignal(
-      c.req.param("id"),
-      body.reason ?? "Dismissed by user in UI",
-    );
-    return c.json(cancelled);
-  });
-
-  app.patch("/api/plan/steps/:id", async (c) => {
-    const parsed = z
-      .object({
-        status: z.enum(["pending", "in-progress", "on-hold", "done", "blocked"]),
-        note: z.string().optional(),
-      })
-      .parse(await c.req.json());
-    const plan = await service.updatePlanStepStatus(
-      c.req.param("id"),
-      parsed.status,
-      parsed.note,
-    );
-    return c.json(plan);
-  });
-
-  app.post("/api/plan/execute", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as {
-      stepIds?: string[];
-    };
-    const signal = await service.emitExecutePlanSignal(body.stepIds);
-    return c.json({ signal }, signal ? 201 : 200);
-  });
-
-  app.post("/api/plan/archive-done", async (c) => {
-    const result = await service.archiveCompletedPlanSteps();
-    return c.json(result);
-  });
-
-  app.delete("/api/plan/archive", async (c) => {
-    const plan = await service.clearArchivedPlanSteps();
-    return c.json(plan);
-  });
-
-  app.get("/api/validation", async (c) => {
-    const report = await service.validateWorkspace();
-    return c.json(report);
-  });
-
-  app.post("/api/validation/fix", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as {
-      artifactId?: string;
-    };
-    const signal = await service.emitFixValidationSignal(body.artifactId);
-    return c.json({ signal }, signal ? 201 : 200);
-  });
-
-  app.get("/api/drift", async (c) => {
-    const drift = await service.getDriftReport();
-    return c.json(drift);
-  });
-
-  app.post("/api/drift/reconcile", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as {
-      artifactIds?: string[];
-      mode?: "mark-synced" | "signal-agent";
-    };
-    if (body.mode === "mark-synced") {
-      const drift = await service.markArtifactsReconciled(body.artifactIds);
-      return c.json({ drift });
-    }
-    const signal = await service.emitReconcileSignal(body.artifactIds);
-    return c.json({ signal }, signal ? 201 : 200);
-  });
-
-  app.get("/api/impact-report", async (c) => {
-    const report = await service.getImpactReport();
-    return c.json(report);
-  });
-
-  app.put("/api/impact-report", async (c) => {
-    const parsed = z
-      .object({
-        summary: z.string(),
-        overallVerdict: z
-          .enum(["validated", "partial", "not-validated", "insufficient-data"])
-          .nullable()
-          .optional(),
-        recordedMeasures: z.array(
-          z.object({
-            id: z.string().min(1),
-            metric: z.string().min(1),
-            target: z.string().min(1),
-            baseline: z.string().optional(),
-            timeframe: z.string().optional(),
-            dataSource: z.string().optional(),
-            extractionTool: z.string().optional(),
-            observed: z.string(),
-            status: z.enum(["met", "at-risk", "missed", "pending"]),
-            evidence: z.string().optional(),
-            numericValue: z.number().optional(),
-            numericTarget: z.number().optional(),
-            unit: z.string().optional(),
-          }),
-        ),
-      })
-      .parse(await c.req.json());
-
-    const saved = await service.saveImpactReport({
-      summary: parsed.summary,
-      ...(parsed.overallVerdict !== undefined
-        ? { overallVerdict: parsed.overallVerdict }
-        : {}),
-      recordedMeasures: parsed.recordedMeasures.map((m) => ({
-        id: m.id,
-        metric: m.metric,
-        target: m.target,
-        observed: m.observed,
-        status: m.status,
-        ...(m.baseline !== undefined ? { baseline: m.baseline } : {}),
-        ...(m.timeframe !== undefined ? { timeframe: m.timeframe } : {}),
-        ...(m.dataSource !== undefined ? { dataSource: m.dataSource } : {}),
-        ...(m.extractionTool !== undefined
-          ? { extractionTool: m.extractionTool }
-          : {}),
-        ...(m.evidence !== undefined ? { evidence: m.evidence } : {}),
-        ...(m.numericValue !== undefined
-          ? { numericValue: m.numericValue }
-          : {}),
-        ...(m.numericTarget !== undefined
-          ? { numericTarget: m.numericTarget }
-          : {}),
-        ...(m.unit !== undefined ? { unit: m.unit } : {}),
-      })),
-    });
-    return c.json(saved);
+    return c.json(sig, 201);
   });
 
   app.post("/api/inbox/read", async (c) => {
@@ -969,30 +493,89 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({ ok: true });
   });
 
-  app.delete("/api/inbox", async (c) => {
-    await service.deleteInbox();
-    return c.json({ ok: true });
-  });
-
   app.delete("/api/inbox/:id", async (c) => {
-    await service.deleteInbox(c.req.param("id"));
+    await service.deleteInboxItem(c.req.param("id"));
     return c.json({ ok: true });
   });
 
-  // SPA recovery fallback: any unknown non-API, non-asset GET path serves the shell
-  // so the client router can gracefully recover to `/` instead of showing a raw 404.
+  app.delete("/api/inbox", async (c) => {
+    await service.clearInbox();
+    return c.json({ ok: true });
+  });
+
+  // Drift, Archive, Impact & Migration (Core)
+  app.post("/api/reconcile", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      ids?: readonly string[];
+    };
+    return c.json(await service.markArtifactsReconciled(body.ids));
+  });
+
+  app.post("/api/iterations/close", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { summary?: string };
+    return c.json(await service.closeIteration(body.summary));
+  });
+
+  app.post("/api/impact", async (c) => {
+    const parsed = impactSaveSchema.parse(await c.req.json());
+    return c.json(
+      await service.saveImpactReport({
+        summary: parsed.summary,
+        ...(parsed.overallVerdict
+          ? { overallVerdict: parsed.overallVerdict }
+          : {}),
+        recordedMeasures:
+          parsed.recordedMeasures as readonly RecordedImpactMeasure[],
+      }),
+    );
+  });
+
+  app.post("/api/migrate", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      applyDeterministic?: boolean;
+      emitSignal?: boolean;
+    };
+    return c.json(
+      await service.runPlaybookMigration({
+        applyDeterministic: body.applyDeterministic ?? true,
+        emitSignal: body.emitSignal ?? true,
+      }),
+    );
+  });
+
+  // Live SSE Event Stream
+  app.get("/api/events", (c) =>
+    streamSSE(c, async (stream) => {
+      const unsubscribe = events.subscribe((ev) => {
+        void stream.writeSSE({
+          event: ev.type,
+          data: JSON.stringify(ev),
+        });
+      });
+      await stream.writeSSE({
+        event: "connected",
+        data: JSON.stringify({ ok: true, timestamp: new Date().toISOString() }),
+      });
+      const keepalive = setInterval(() => {
+        void stream.writeSSE({ event: "ping", data: "{}" });
+      }, 25000);
+      await new Promise<void>((resolveDone) => {
+        c.req.raw.signal.addEventListener("abort", () => {
+          clearInterval(keepalive);
+          unsubscribe();
+          resolveDone();
+        });
+      });
+    }),
+  );
+
+  // SPA fallback via notFound so Playbook/Extension routes mounted at `/api/ext/<namespace>/*` always match first
   app.notFound((c) => {
-    if (
-      c.req.method === "GET" &&
-      !c.req.path.startsWith("/api/") &&
-      !c.req.path.startsWith("/assets/")
-    ) {
-      return c.html(
-        renderShellHtml(
-          selfDev,
-          Boolean(options.getStandaloneExtensions?.()),
-        ),
-      );
+    if (c.req.path.startsWith("/api/")) {
+      return c.json({ error: `Not found: ${c.req.path}` }, 404);
+    }
+    if (c.req.method === "GET") {
+      return c.html(renderHtml());
     }
     return c.text("Not Found", 404);
   });
@@ -1002,149 +585,43 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
 export async function createAtelierAppWithExtensions(
   options: ServerOptions,
-): Promise<Hono> {
-  const app = createAtelierApp(options);
-  await registerWorkspaceServerExtensions({
+): Promise<{
+  readonly app: Hono;
+  readonly loadedExtensions: readonly string[];
+}> {
+  const embedded = getEmbeddedAssets();
+  const standaloneExtensions =
+    options.standaloneExtensions ??
+    (embedded
+      ? await buildStandaloneExtensions({
+          workspaceDir: options.workspaceDir,
+          tailwindThemeCss: embedded.tailwindThemeCss,
+          tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
+          production: true,
+        }).catch(() => null)
+      : null);
+  const app = createAtelierApp({ ...options, standaloneExtensions });
+  const loadedExtensions = await registerWorkspaceServerExtensions({
     app,
     service: options.service,
     events: options.events,
     workspaceDir: options.workspaceDir,
   });
-  return app;
+  return { app, loadedExtensions };
 }
 
 export async function startAtelierServer(options: ServerOptions): Promise<{
+  readonly app: Hono;
   readonly server: ReturnType<typeof Bun.serve>;
-  readonly close: () => void;
+  readonly loadedExtensions: readonly string[];
 }> {
-  await options.service.init();
-  const discovered = discoverWorkspaceExtensions(options.workspaceDir);
-  const embedded = getEmbeddedAssets();
-  const useEmbedded =
-    embedded !== null && !options.selfDev && !options.assetsDir;
-  const usePrebuilt =
-    !useEmbedded &&
-    !options.selfDev &&
-    discovered.clientModules.length === 0 &&
-    hasPrebuiltAssets();
-  const assetsDir = useEmbedded
-    ? undefined
-    : (options.assetsDir ??
-      (usePrebuilt
-        ? prebuiltAssetsDir
-        : options.selfDev
-          ? defaultAssetsDir
-          : join(options.workspaceDir, ".local/client-cache")));
-
-  let standaloneExtBundle: StandaloneExtensionBundle | null = null;
-  if (useEmbedded && embedded) {
-    standaloneExtBundle = await buildStandaloneExtensions({
-      workspaceDir: options.workspaceDir,
-      tailwindThemeCss: embedded.tailwindThemeCss,
-      tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
-      production: false,
-    });
-  } else if (!usePrebuilt && assetsDir) {
-    await buildClient({
-      workspaceDir: options.workspaceDir,
-      outDir: assetsDir,
-    });
-  }
-
-  const app = await createAtelierAppWithExtensions({
-    ...options,
-    ...(assetsDir ? { assetsDir } : {}),
-    ...(useEmbedded
-      ? { getStandaloneExtensions: () => standaloneExtBundle }
-      : {}),
-  });
+  await options.service.ensureInitialized();
+  const { app, loadedExtensions } =
+    await createAtelierAppWithExtensions(options);
   const server = Bun.serve({
     port: options.port,
     fetch: app.fetch,
-    idleTimeout: 255,
+    idleTimeout: 120,
   });
-
-  // Watch .atelier/ so CLI writes from external agent processes live-refresh the UI.
-  let wsTimer: ReturnType<typeof setTimeout> | undefined;
-  const notifyWorkspaceChange = () => {
-    clearTimeout(wsTimer);
-    wsTimer = setTimeout(() => {
-      options.events.publish({
-        type: "workspace-updated",
-        at: new Date().toISOString(),
-        reason: "filesystem-change",
-      });
-    }, 80);
-  };
-  const wsWatcher = watch(
-    options.workspaceDir,
-    { recursive: true },
-    notifyWorkspaceChange,
-  );
-  const docsDir = resolveDocsDir(options.workspaceDir);
-  const docsWatcher = existsSync(docsDir)
-    ? watch(docsDir, { recursive: true }, notifyWorkspaceChange)
-    : null;
-
-  // Watch workspace client extensions and (in --self-dev mode) Atelier's own client source.
-  const rebuildWatchers: FSWatcher[] = [];
-  let buildTimer: ReturnType<typeof setTimeout> | undefined;
-  const scheduleClientRebuild = (filename?: string | null) => {
-    clearTimeout(buildTimer);
-    buildTimer = setTimeout(async () => {
-      try {
-        if (useEmbedded && embedded) {
-          standaloneExtBundle = await buildStandaloneExtensions({
-            workspaceDir: options.workspaceDir,
-            tailwindThemeCss: embedded.tailwindThemeCss,
-            tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
-            production: false,
-          });
-        } else {
-          const rebuildOutDir = options.selfDev
-            ? defaultAssetsDir
-            : join(options.workspaceDir, ".local/client-cache");
-          await buildClient({
-            workspaceDir: options.workspaceDir,
-            outDir: rebuildOutDir,
-          });
-        }
-        options.events.publish({
-          type: "hmr-reload",
-          at: new Date().toISOString(),
-          ...(filename ? { file: String(filename) } : {}),
-        });
-      } catch (err) {
-        console.error("[atelier] client rebuild failed:", err);
-      }
-    }, 120);
-  };
-
-  if (options.selfDev) {
-    const clientSrc = join(skillRoot, "src/infrastructure/web/client");
-    rebuildWatchers.push(
-      watch(clientSrc, { recursive: true }, (_event, filename) => {
-        scheduleClientRebuild(filename ? String(filename) : undefined);
-      }),
-    );
-  }
-
-  const { extensionsDir } = discovered;
-  if (existsSync(extensionsDir)) {
-    rebuildWatchers.push(
-      watch(extensionsDir, { recursive: true }, (_event, filename) => {
-        scheduleClientRebuild(filename ? String(filename) : undefined);
-      }),
-    );
-  }
-
-  return {
-    server,
-    close: () => {
-      wsWatcher.close();
-      docsWatcher?.close();
-      for (const w of rebuildWatchers) w.close();
-      server.stop();
-    },
-  };
+  return { app, server, loadedExtensions };
 }

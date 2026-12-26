@@ -1,15 +1,10 @@
 import type { DocumentType } from "./templates.ts";
 
-export const ALL_PHASES = [
-  "discover",
-  "discuss",
-  "model",
-  "plan",
-] as const;
-
-export type PhaseId = (typeof ALL_PHASES)[number];
-
-export const DEFAULT_ENABLED_PHASES: readonly PhaseId[] = ["discover", "plan"];
+/**
+ * Open playbook-defined phase identifier.
+ * Core never assumes a fixed list of phase IDs; order and metadata come from the active Playbook.
+ */
+export type PhaseId = string;
 
 export interface PhaseMeta {
   readonly id: PhaseId;
@@ -18,38 +13,13 @@ export interface PhaseMeta {
   readonly description: string;
 }
 
-export const PHASE_CATALOG: Record<PhaseId, PhaseMeta> = {
-  discover: {
-    id: "discover",
-    label: "1. Discover",
-    shortLabel: "Discover",
-    description: "Sources, constraints, codebase reality, and hypothesis measures.",
-  },
-  discuss: {
-    id: "discuss",
-    label: "2. Discuss & Decide",
-    shortLabel: "Discuss",
-    description: "Ambiguities, grilling, tradeoffs, and living verdicts.",
-  },
-  model: {
-    id: "model",
-    label: "3. Model & Design",
-    shortLabel: "Model",
-      description: "Ubiquitous language, invariants, interactive diagrams, boundaries.",
-  },
-  plan: {
-    id: "plan",
-    label: "4. Plan",
-    shortLabel: "Plan",
-    description: "Executable specification with invariants, constraints, and checks.",
-  },
-};
-
 export interface WorkspaceConfig {
   readonly id: string;
   readonly title: string;
   readonly goal: string;
   readonly playbookId: string;
+  /** Semantic version of the Playbook that last initialized or migrated this initiative. */
+  readonly playbookVersion?: string;
   readonly enabledPhases: readonly PhaseId[];
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -60,6 +30,7 @@ export interface InitiativeSummary {
   readonly title: string;
   readonly goal: string;
   readonly playbookId: string;
+  readonly playbookVersion?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -69,9 +40,17 @@ export type IterationState = "open" | "aligned" | "settled";
 export interface ArchivedIterationPage {
   readonly slug: string;
   readonly phase: PhaseId;
+  readonly docType?: DocumentType;
   readonly title: string;
   readonly summary: string;
   readonly body: string;
+}
+
+export interface ArchivedPhaseSnapshot {
+  readonly id: PhaseId;
+  readonly label: string;
+  readonly order: number;
+  readonly connectorLabel?: string;
 }
 
 export interface ArchivedIteration {
@@ -79,14 +58,16 @@ export interface ArchivedIteration {
   readonly number: number;
   readonly closedAt: string;
   readonly summary: string;
-  readonly problems: readonly ArchivedIterationPage[];
-  readonly decisionsAndBets: readonly ArchivedIterationPage[];
-  readonly modelAndDesign: readonly ArchivedIterationPage[];
-  readonly executedPlan: readonly ArchivedIterationPage[];
-  readonly decisionIds: readonly string[];
-  readonly executedStepTitles: readonly string[];
-  readonly reportStatus?: "pending" | "passed" | "partial" | "blocked";
-  readonly reportSummary?: string;
+  /** Generic phase-ordered map of archived pages (primary v2 representation). */
+  readonly pagesByPhase: Readonly<
+    Record<PhaseId, readonly ArchivedIterationPage[]>
+  >;
+  /** Snapshot of Playbook phase metadata at close time so archives remain readable if phases change later. */
+  readonly phaseSnapshots?: readonly ArchivedPhaseSnapshot[];
+  /** Relevant Playbook collection record IDs snapshotted by ArchivePolicy (e.g. { decisions: [...] }). */
+  readonly collections?: Readonly<Record<string, readonly string[]>>;
+  /** Opaque Playbook-defined archive payload (rendered by the Playbook's archive stage renderer). */
+  readonly artifacts?: Readonly<Record<string, unknown>>;
   readonly impactSummary?: string;
 }
 
@@ -102,66 +83,6 @@ export interface PageDocument {
   readonly guidance?: string;
   readonly body: string;
   readonly updatedAt: string;
-}
-
-export interface SourceAttachment {
-  readonly id: string;
-  readonly name: string;
-  readonly mimeType: string;
-  readonly size: number;
-  readonly dataUrl: string;
-}
-
-export interface DiscoverySource {
-  readonly id: string;
-  readonly title: string;
-  readonly kind: "note" | "link" | "upload" | "agent-fetch" | "hypothesis";
-  readonly content: string;
-  readonly url?: string;
-  readonly attachments?: readonly SourceAttachment[];
-  readonly addedAt: string;
-}
-
-export interface GlossaryTerm {
-  readonly id: string;
-  readonly area: string;
-  readonly term: string;
-  readonly definition: string;
-  readonly aliases: readonly string[];
-  readonly invariants: readonly string[];
-  readonly updatedAt: string;
-}
-
-export type QuestionKind =
-  | "single-choice"
-  | "multi-choice"
-  | "diagram-compare"
-  | "tradeoff"
-  | "free-text";
-
-export interface QuestionOption {
-  readonly id: string;
-  readonly label: string;
-  readonly description?: string;
-  readonly diagramId?: string;
-  readonly recommended?: boolean;
-}
-
-export interface Question {
-  readonly id: string;
-  readonly phase: PhaseId;
-  readonly title: string;
-  readonly prompt: string;
-  readonly kind: QuestionKind;
-  readonly reversalCost: "cheap" | "hard";
-  readonly options: readonly QuestionOption[];
-  readonly status: "open" | "answered";
-  readonly answer?: {
-    readonly selectedOptionIds: readonly string[];
-    readonly freeText: string;
-    readonly answeredAt: string;
-  };
-  readonly createdAt: string;
 }
 
 export interface ScreenRegionMetadata {
@@ -182,21 +103,16 @@ export interface TextSelectionMetadata {
   readonly pageSlug?: string;
 }
 
+export type CoreCommentTargetKind =
+  "page" | "section" | "ui-element" | "screen-region" | "text-selection";
+
+/**
+ * Core comment target kinds plus open string kinds contributed by Playbooks and Extensions.
+ */
+export type CommentTargetKind = CoreCommentTargetKind | (string & {});
+
 export interface CommentTarget {
-  readonly kind:
-    | "page"
-    | "section"
-    | "diagram"
-    | "diagram-node"
-    | "diagram-edge"
-    | "diagram-region"
-    | "decision"
-    | "glossary-term"
-    | "question"
-    | "plan-step"
-    | "ui-element"
-    | "screen-region"
-    | "text-selection";
+  readonly kind: CommentTargetKind;
   readonly id: string;
   readonly label?: string;
   readonly selector?: string;
@@ -237,76 +153,54 @@ export interface InboxEntry {
   readonly createdAt: string;
 }
 
-export interface HypothesisMeasure {
-  readonly id: string;
-  readonly metric: string;
-  readonly target: string;
-  readonly timeframe: string;
-  /** Where the real data lives (e.g., observability metric, analytics table, repo test suite, workspace JSON). */
-  readonly dataSource?: string;
-  /** Exact tool, MCP server, query, or CLI command the agent must use to extract the measure. */
-  readonly extractionTool?: string;
-}
-
-export interface PlanCheck {
-  readonly id: string;
-  readonly description: string;
-  readonly command?: string;
-  readonly kind: "invariant" | "fitness-function" | "acceptance" | "property";
-}
-
-export type PlanStepStatus =
-  | "pending"
-  | "in-progress"
-  | "on-hold"
-  | "done"
-  | "blocked";
-
-export interface PlanStep {
-  readonly id: string;
-  readonly title: string;
-  readonly description: string;
-  readonly status?: PlanStepStatus;
-  readonly completedAt?: string;
-  readonly note?: string;
-}
-
-export interface ExecutablePlan {
-  readonly title: string;
-  readonly intent: string;
-  readonly constraints: readonly string[];
-  readonly invariants: readonly string[];
-  readonly steps: readonly PlanStep[];
-  /** Completed steps archived out of the active plan after execution & verification (safe to clear). */
-  readonly archivedSteps?: readonly PlanStep[];
-  readonly checks: readonly PlanCheck[];
-  readonly measures: readonly HypothesisMeasure[];
-  readonly reportInstruction: string;
-  readonly updatedAt: string;
-}
-
-export interface BuildReport {
-  readonly status: "pending" | "passed" | "partial" | "blocked";
-  readonly summary: string;
-  readonly builtItems: readonly string[];
-  readonly checkResults: readonly {
-    readonly checkId: string;
-    readonly passed: boolean;
-    readonly details: string;
-  }[];
-  readonly blockers: readonly string[];
-  readonly deviations: readonly string[];
-  readonly remainingWork: readonly string[];
-  readonly machineryImprovements: readonly string[];
-  readonly updatedAt: string;
-}
-
+/**
+ * Normalizes enabled phase IDs against a Playbook's ordered phases and requiredPhases.
+ */
 export function normalizeEnabledPhases(
   phases: readonly PhaseId[],
+  orderedPlaybookPhases: readonly PhaseId[] = [],
+  requiredPhases: readonly PhaseId[] = [],
 ): readonly PhaseId[] {
   const set = new Set<PhaseId>(phases);
-  // Discover and Plan are always available as the minimal progressive baseline.
-  set.add("discover");
-  set.add("plan");
-  return ALL_PHASES.filter((p) => set.has(p));
+  for (const req of requiredPhases) {
+    set.add(req);
+  }
+  if (orderedPlaybookPhases.length === 0) {
+    return Array.from(set);
+  }
+  const ordered = orderedPlaybookPhases.filter((p) => set.has(p));
+  const extras = Array.from(set).filter(
+    (p) => !orderedPlaybookPhases.includes(p),
+  );
+  return [...ordered, ...extras];
+}
+
+export function listArchivedIterationPages(
+  iteration: ArchivedIteration,
+): readonly ArchivedIterationPage[] {
+  const out: ArchivedIterationPage[] = [];
+  const seen = new Set<string>();
+  const orderedPhases =
+    iteration.phaseSnapshots && iteration.phaseSnapshots.length > 0
+      ? [...iteration.phaseSnapshots]
+          .sort((a, b) => a.order - b.order)
+          .map((p) => p.id)
+      : Object.keys(iteration.pagesByPhase ?? {});
+  for (const phaseId of orderedPhases) {
+    for (const p of iteration.pagesByPhase?.[phaseId] ?? []) {
+      if (!seen.has(p.slug)) {
+        seen.add(p.slug);
+        out.push(p);
+      }
+    }
+  }
+  for (const pages of Object.values(iteration.pagesByPhase ?? {})) {
+    for (const p of pages) {
+      if (!seen.has(p.slug)) {
+        seen.add(p.slug);
+        out.push(p);
+      }
+    }
+  }
+  return out;
 }

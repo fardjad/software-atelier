@@ -1,21 +1,10 @@
-import type { Decision } from "./decisions.ts";
 import type { InitiativeDriftReport } from "./dependencies.ts";
+import type { Playbook } from "./playbook.ts";
 import type { Signal } from "./signals.ts";
-import type {
-  BuildReport,
-  Comment,
-  ExecutablePlan,
-  PageDocument,
-  PhaseId,
-  Question,
-} from "./workspace.ts";
-import { ALL_PHASES } from "./workspace.ts";
+import type { Comment, PageDocument, PhaseId } from "./workspace.ts";
 
 export type ImpactVerdict =
-  | "validated"
-  | "partial"
-  | "not-validated"
-  | "insufficient-data";
+  "validated" | "partial" | "not-validated" | "insufficient-data";
 
 export type MeasureStatus = "met" | "at-risk" | "missed" | "pending";
 
@@ -36,8 +25,8 @@ export interface RecordedImpactMeasure {
 }
 
 /**
- * Persisted per-initiative document (`.atelier/initiatives/<id>/impact-report.json`),
- * intentionally separate from Playbook DocumentTemplates and Markdown pages.
+ * Core-persisted per-initiative impact document (raw recorded measures + summary).
+ * Domain-specific Impact UIs are rendered by each Playbook.
  */
 export interface ImpactReportDocument {
   readonly summary: string;
@@ -47,7 +36,7 @@ export interface ImpactReportDocument {
 }
 
 export interface EvaluatedImpactMeasure extends RecordedImpactMeasure {
-  readonly source: "auto-telemetry" | "recorded" | "plan";
+  readonly source: "auto-telemetry" | "recorded";
 }
 
 export interface SignalLatencyPoint {
@@ -64,14 +53,11 @@ export interface PhaseReviewBucket {
   readonly sharePercent: number;
 }
 
-export interface InitiativeTelemetry {
-  readonly decisionsTotal: number;
-  readonly hardDecisionsTotal: number;
-  readonly hardDecisionsAccepted: number;
-  readonly hardDecisionsPendingOrStale: number;
-  readonly cheapDecisionsTotal: number;
-  readonly cheapDecisionsAccepted: number;
-  readonly staleDecisionsTotal: number;
+/**
+ * Methodology-agnostic raw Core telemetry stored & derived from Core primitives
+ * (pages, comments, signals, drift). Playbooks enrich this in their own Impact UI.
+ */
+export interface CoreImpactTelemetry {
   readonly humanCommentsTotal: number;
   readonly highLeverageComments: number;
   readonly highLeverageSharePercent: number | null;
@@ -82,16 +68,10 @@ export interface InitiativeTelemetry {
   readonly p90PickupMs: number | null;
   readonly medianTurnaroundMs: number | null;
   readonly signalLatencies: readonly SignalLatencyPoint[];
-  readonly checksTotal: number;
-  readonly checksPassed: number;
-  readonly checksFailed: number;
   readonly driftTotal: number;
   readonly driftFresh: number;
   readonly driftStale: number;
-  readonly questionsOpen: number;
-  readonly questionsAnswered: number;
   readonly pagesTotal: number;
-  readonly pagesApproved: number;
 }
 
 export interface EvaluatedImpactReport {
@@ -102,25 +82,25 @@ export interface EvaluatedImpactReport {
   readonly evaluatedCount: number;
   readonly totalCount: number;
   readonly measures: readonly EvaluatedImpactMeasure[];
-  readonly telemetry: InitiativeTelemetry;
+  readonly telemetry: CoreImpactTelemetry;
   readonly updatedAt: string;
 }
 
 export interface ImpactEvaluationInput {
   readonly pages: readonly PageDocument[];
-  readonly decisions: readonly Decision[];
   readonly comments: readonly Comment[];
   readonly signals: readonly Signal[];
-  readonly questions: readonly Question[];
-  readonly plan: ExecutablePlan | null;
-  readonly report: BuildReport | null;
   readonly drift: InitiativeDriftReport;
   readonly stored: ImpactReportDocument | null;
+  readonly playbook?: Playbook;
 }
 
 function percentile(sorted: readonly number[], p: number): number | null {
   if (sorted.length === 0) return null;
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * p)));
+  const idx = Math.min(
+    sorted.length - 1,
+    Math.max(0, Math.floor((sorted.length - 1) * p)),
+  );
   return sorted[idx] ?? null;
 }
 
@@ -137,39 +117,46 @@ function formatDurationMs(ms: number): string {
   return `${(ms / 1000).toFixed(2)} s`;
 }
 
-function computeTelemetry(input: ImpactEvaluationInput): InitiativeTelemetry {
-  const hardDecisions = input.decisions.filter((d) => d.reversalCost === "hard");
-  const cheapDecisions = input.decisions.filter((d) => d.reversalCost === "cheap");
-  const hardDecisionsAccepted = hardDecisions.filter((d) => d.status === "accepted").length;
-  const hardDecisionsPendingOrStale = hardDecisions.length - hardDecisionsAccepted;
-  const cheapDecisionsAccepted = cheapDecisions.filter((d) => d.status === "accepted").length;
-  const staleDecisionsTotal = input.drift.nodes.filter(
-    (n) => n.kind === "decision" && n.drifted,
-  ).length;
-
+function computeCoreTelemetry(
+  input: ImpactEvaluationInput,
+): CoreImpactTelemetry {
   const humanWorkspaceComments = input.comments.filter(
     (c) => c.author === "human" && !c.context?.selfDev,
   );
+
+  const orderedPhases: PhaseId[] = [
+    ...(input.playbook?.phases ?? [])
+      .slice()
+      .sort((a, b) => a.order - b.order)
+      .map((p) => p.id),
+  ];
   const byPhaseCounts = new Map<PhaseId, number>();
-  for (const p of ALL_PHASES) byPhaseCounts.set(p, 0);
+  for (const p of orderedPhases) byPhaseCounts.set(p, 0);
   for (const c of humanWorkspaceComments) {
     byPhaseCounts.set(c.phase, (byPhaseCounts.get(c.phase) ?? 0) + 1);
+    if (!orderedPhases.includes(c.phase)) orderedPhases.push(c.phase);
   }
+
   const humanTotal = humanWorkspaceComments.length;
-  const commentsByPhase: PhaseReviewBucket[] = ALL_PHASES.map((phase) => {
+  const commentsByPhase: PhaseReviewBucket[] = orderedPhases.map((phase) => {
     const count = byPhaseCounts.get(phase) ?? 0;
     return {
       phase,
       comments: count,
-      sharePercent: humanTotal === 0 ? 0 : Math.round((count / humanTotal) * 100),
+      sharePercent:
+        humanTotal === 0 ? 0 : Math.round((count / humanTotal) * 100),
     };
   });
-  const highLeverageComments =
-    (byPhaseCounts.get("discuss") ?? 0) +
-    (byPhaseCounts.get("model") ?? 0) +
-    (byPhaseCounts.get("plan") ?? 0);
+
+  const highLeverageSet = new Set(input.playbook?.highLeveragePhases ?? []);
+  let highLeverageComments = 0;
+  for (const [phase, count] of byPhaseCounts.entries()) {
+    if (highLeverageSet.has(phase)) highLeverageComments += count;
+  }
   const highLeverageSharePercent =
-    humanTotal === 0 ? null : Math.round((highLeverageComments / humanTotal) * 100);
+    humanTotal === 0 || highLeverageSet.size === 0
+      ? null
+      : Math.round((highLeverageComments / humanTotal) * 100);
 
   const wsSignals = input.signals.filter((s) => s.signalTarget === "workspace");
   const completedSignals = wsSignals.filter((s) => s.status === "completed");
@@ -203,17 +190,8 @@ function computeTelemetry(input: ImpactEvaluationInput): InitiativeTelemetry {
   }
 
   const sortedPickups = [...pickupValues].sort((a, b) => a - b);
-  const checkResults = input.report?.checkResults ?? [];
-  const checksPassed = checkResults.filter((c) => c.passed).length;
 
   return {
-    decisionsTotal: input.decisions.length,
-    hardDecisionsTotal: hardDecisions.length,
-    hardDecisionsAccepted,
-    hardDecisionsPendingOrStale,
-    cheapDecisionsTotal: cheapDecisions.length,
-    cheapDecisionsAccepted,
-    staleDecisionsTotal,
     humanCommentsTotal: humanTotal,
     highLeverageComments,
     highLeverageSharePercent,
@@ -224,251 +202,111 @@ function computeTelemetry(input: ImpactEvaluationInput): InitiativeTelemetry {
     p90PickupMs: percentile(sortedPickups, 0.9),
     medianTurnaroundMs: median(turnaroundValues),
     signalLatencies,
-    checksTotal: checkResults.length,
-    checksPassed,
-    checksFailed: checkResults.length - checksPassed,
     driftTotal: input.drift.totalCount,
     driftFresh: input.drift.freshCount,
     driftStale: input.drift.driftedCount,
-    questionsOpen: input.questions.filter((q) => q.status === "open").length,
-    questionsAnswered: input.questions.filter((q) => q.status === "answered").length,
     pagesTotal: input.pages.length,
-    pagesApproved: input.drift.nodes.filter(
-      (n) => n.kind === "page" && !n.drifted,
-    ).length,
   };
 }
 
-function buildAutoTelemetryMeasures(
-  telemetry: InitiativeTelemetry,
-  hasPlan: boolean,
+function buildCoreAutoMeasures(
+  telemetry: CoreImpactTelemetry,
 ): readonly EvaluatedImpactMeasure[] {
-  const auto: EvaluatedImpactMeasure[] = [];
+  const out: EvaluatedImpactMeasure[] = [];
 
-  const hardStatus: MeasureStatus =
-    telemetry.hardDecisionsTotal === 0
-      ? "pending"
-      : telemetry.hardDecisionsPendingOrStale === 0
-        ? "met"
-        : "missed";
-  auto.push({
-    id: "auto-hard-doors",
-    metric: "One-way doors settled before build",
-    baseline: "Buried in chat threads; discovered mid-build",
-    target: "0 stale or proposed hard decisions",
-    timeframe: "At Plan handoff",
-    observed:
-      telemetry.hardDecisionsTotal === 0
-        ? "No hard decisions recorded yet"
-        : `${telemetry.hardDecisionsAccepted} of ${telemetry.hardDecisionsTotal} accepted (${telemetry.hardDecisionsPendingOrStale} open/stale)`,
-    status: hardStatus,
-    numericValue: telemetry.hardDecisionsAccepted,
-    numericTarget: Math.max(1, telemetry.hardDecisionsTotal),
-    unit: "decisions",
-    evidence: "Live from decisions.json",
-    source: "auto-telemetry",
-  });
-
-  const leverageStatus: MeasureStatus =
-    telemetry.highLeverageSharePercent === null
-      ? "pending"
-      : telemetry.highLeverageSharePercent >= 70
-        ? "met"
-        : telemetry.highLeverageSharePercent >= 40
-          ? "at-risk"
-          : "missed";
-  auto.push({
-    id: "auto-review-leverage",
-    metric: "Upstream design critique (Discuss, Model & Plan)",
-    baseline: "Late code-diff review after implementation",
-    target: "At least 70% of comments in Discuss, Model, or Plan",
-    timeframe: "Across initiative",
-    observed:
-      telemetry.highLeverageSharePercent === null
-        ? "No workspace comments yet"
-        : `${telemetry.highLeverageSharePercent}% (${telemetry.highLeverageComments} of ${telemetry.humanCommentsTotal} comments)`,
-    status: leverageStatus,
-    numericValue: telemetry.highLeverageSharePercent ?? 0,
-    numericTarget: 70,
-    unit: "%",
-    evidence: "Live from human comments in comments.json",
-    source: "auto-telemetry",
-  });
-
-  const latencyStatus: MeasureStatus =
-    telemetry.medianPickupMs === null
-      ? "pending"
-      : telemetry.medianPickupMs < 5000
-        ? "met"
-        : telemetry.medianPickupMs < 15000
-          ? "at-risk"
-          : "missed";
-  auto.push({
-    id: "auto-signal-latency",
-    metric: "Feedback loop pickup speed",
-    baseline: "Manual copy/paste excerpts into chat",
-    target: "Median under 5.0 s",
-    timeframe: "Continuous",
-    observed:
-      telemetry.medianPickupMs === null
-        ? "No acknowledged signals yet"
-        : `${formatDurationMs(telemetry.medianPickupMs)} median across ${telemetry.signalLatencies.length} signals`,
-    status: latencyStatus,
-    numericValue: telemetry.medianPickupMs ?? 0,
-    numericTarget: 5000,
-    unit: "ms",
-    evidence: "Live from signal createdAt -> acknowledgedAt",
-    source: "auto-telemetry",
-  });
-
-  const syncStatus: MeasureStatus =
-    telemetry.driftTotal === 0
-      ? "pending"
-      : telemetry.driftStale === 0
-        ? "met"
-        : telemetry.driftStale <= 2
-          ? "at-risk"
-          : "missed";
-  auto.push({
-    id: "auto-artifact-sync",
-    metric: "Cross-phase document consistency",
-    baseline: "Silent downstream drift across markdown docs",
-    target: "0 drifted artifacts across initiative",
-    timeframe: "Continuous",
-    observed:
-      telemetry.driftTotal === 0
-        ? "No tracked artifacts"
-        : `${telemetry.driftFresh} of ${telemetry.driftTotal} fresh (${telemetry.driftStale} drifted)`,
-    status: syncStatus,
-    numericValue: telemetry.driftFresh,
-    numericTarget: Math.max(1, telemetry.driftTotal),
-    unit: "artifacts",
-    evidence: "Live from dependency graph (dependencies.json)",
-    source: "auto-telemetry",
-  });
-
-  if (hasPlan && telemetry.checksTotal > 0) {
-    auto.push({
-      id: "auto-build-checks",
-      metric: "Deterministic post-build verification checks",
-      target: "100% of plan verification checks passing",
-      observed: `${telemetry.checksPassed} of ${telemetry.checksTotal} checks passing`,
-      status: telemetry.checksFailed === 0 ? "met" : "missed",
-      numericValue: telemetry.checksPassed,
-      numericTarget: telemetry.checksTotal,
-      unit: "checks",
-      evidence: "Live from report.json",
+  if (telemetry.highLeverageSharePercent !== null) {
+    out.push({
+      id: "auto-high-leverage-critique",
+      metric: "Upstream high-leverage review share",
+      target: ">= 60% of human review comments",
+      observed: `${telemetry.highLeverageSharePercent}% (${telemetry.highLeverageComments}/${telemetry.humanCommentsTotal})`,
+      status:
+        telemetry.highLeverageSharePercent >= 60
+          ? "met"
+          : telemetry.highLeverageSharePercent >= 40
+            ? "at-risk"
+            : "missed",
+      numericValue: telemetry.highLeverageSharePercent,
+      numericTarget: 60,
+      unit: "%",
       source: "auto-telemetry",
     });
   }
 
-  return auto;
-}
-
-function matchAutoMetric(
-  planMetric: string,
-  autoMeasures: readonly EvaluatedImpactMeasure[],
-): EvaluatedImpactMeasure | undefined {
-  const lower = planMetric.toLowerCase();
-  if (lower.includes("rework") || lower.includes("one-way") || lower.includes("hard decision")) {
-    return autoMeasures.find((m) => m.id === "auto-hard-doors");
-  }
-  if (lower.includes("leverage") || lower.includes("comment")) {
-    return autoMeasures.find((m) => m.id === "auto-review-leverage");
-  }
-  if (lower.includes("latency") || lower.includes("pickup") || lower.includes("friction")) {
-    return autoMeasures.find((m) => m.id === "auto-signal-latency");
-  }
-  if (lower.includes("drift") && lower.includes("phase")) {
-    return autoMeasures.find((m) => m.id === "auto-artifact-sync");
-  }
-  return undefined;
-}
-
-function deriveVerdict(measures: readonly EvaluatedImpactMeasure[]): ImpactVerdict {
-  const evaluated = measures.filter((m) => m.status !== "pending");
-  if (evaluated.length === 0) return "insufficient-data";
-  const met = evaluated.filter((m) => m.status === "met").length;
-  const ratio = met / evaluated.length;
-  if (ratio >= 0.85) return "validated";
-  if (ratio >= 0.4) return "partial";
-  return "not-validated";
-}
-
-/**
- * Pure domain evaluator combining live workspace telemetry, ExecutablePlan measures,
- * and manually recorded post-ship outcomes into a single per-initiative Atelier Impact report.
- */
-export function evaluateImpactReport(input: ImpactEvaluationInput): EvaluatedImpactReport {
-  const telemetry = computeTelemetry(input);
-  const autoMeasures = buildAutoTelemetryMeasures(telemetry, Boolean(input.plan));
-  const recordedById = new Map<string, RecordedImpactMeasure>();
-  for (const r of input.stored?.recordedMeasures ?? []) {
-    recordedById.set(r.id, r);
-  }
-
-  const merged: EvaluatedImpactMeasure[] = [];
-  const usedAutoIds = new Set<string>();
-  const usedRecordedIds = new Set<string>();
-
-  for (const pm of input.plan?.measures ?? []) {
-    const rec = recordedById.get(pm.id);
-    if (rec) {
-      usedRecordedIds.add(rec.id);
-      merged.push({ ...rec, source: "recorded" });
-      const matchedAuto = matchAutoMetric(pm.metric, autoMeasures);
-      if (matchedAuto) usedAutoIds.add(matchedAuto.id);
-      continue;
-    }
-
-    const matchedAuto = matchAutoMetric(pm.metric, autoMeasures);
-    if (matchedAuto) {
-      usedAutoIds.add(matchedAuto.id);
-      merged.push({
-        ...matchedAuto,
-        id: pm.id,
-        metric: pm.metric,
-        target: pm.target,
-        timeframe: pm.timeframe,
-        ...(pm.dataSource ? { dataSource: pm.dataSource } : {}),
-        ...(pm.extractionTool ? { extractionTool: pm.extractionTool } : {}),
-      });
-      continue;
-    }
-
-    merged.push({
-      id: pm.id,
-      metric: pm.metric,
-      target: pm.target,
-      timeframe: pm.timeframe,
-      ...(pm.dataSource ? { dataSource: pm.dataSource } : {}),
-      ...(pm.extractionTool ? { extractionTool: pm.extractionTool } : {}),
-      observed: "Not yet recorded",
-      status: "pending",
-      source: "plan",
+  if (telemetry.medianPickupMs !== null) {
+    const secs = Number((telemetry.medianPickupMs / 1000).toFixed(2));
+    out.push({
+      id: "auto-signal-pickup",
+      metric: "Median signal pickup latency",
+      target: "<= 5 s",
+      observed: `${formatDurationMs(telemetry.medianPickupMs)} (${telemetry.signalLatencies.length} signals)`,
+      status:
+        telemetry.medianPickupMs <= 5000
+          ? "met"
+          : telemetry.medianPickupMs <= 15000
+            ? "at-risk"
+            : "missed",
+      numericValue: secs,
+      numericTarget: 5,
+      unit: "s",
+      source: "auto-telemetry",
     });
   }
 
-  for (const am of autoMeasures) {
-    if (usedAutoIds.has(am.id)) continue;
-    const rec = recordedById.get(am.id);
-    if (rec) {
-      usedRecordedIds.add(rec.id);
-      merged.push({ ...rec, source: "recorded" });
-    } else {
-      merged.push(am);
-    }
+  if (telemetry.driftTotal > 0) {
+    const freshPct = Math.round(
+      (telemetry.driftFresh / telemetry.driftTotal) * 100,
+    );
+    out.push({
+      id: "auto-cross-phase-sync",
+      metric: "Cross-phase artifact freshness",
+      target: "100% aligned (0 drifted)",
+      observed: `${freshPct}% (${telemetry.driftFresh}/${telemetry.driftTotal} fresh, ${telemetry.driftStale} drifted)`,
+      status:
+        telemetry.driftStale === 0
+          ? "met"
+          : freshPct >= 75
+            ? "at-risk"
+            : "missed",
+      numericValue: freshPct,
+      numericTarget: 100,
+      unit: "%",
+      source: "auto-telemetry",
+    });
   }
 
-  for (const rec of input.stored?.recordedMeasures ?? []) {
-    if (!usedRecordedIds.has(rec.id)) {
-      merged.push({ ...rec, source: "recorded" });
-    }
-  }
+  return out;
+}
 
-  const evaluated = merged.filter((m) => m.status !== "pending");
+function deriveVerdict(
+  measures: readonly EvaluatedImpactMeasure[],
+): ImpactVerdict {
+  const evaluated = measures.filter((m) => m.status !== "pending");
+  if (evaluated.length === 0) return "insufficient-data";
+  const met = evaluated.filter((m) => m.status === "met").length;
+  const missed = evaluated.filter((m) => m.status === "missed").length;
+  if (met === evaluated.length) return "validated";
+  if (missed === evaluated.length) return "not-validated";
+  return "partial";
+}
+
+export function evaluateImpactReport(
+  input: ImpactEvaluationInput,
+): EvaluatedImpactReport {
+  const telemetry = computeCoreTelemetry(input);
+  const autoMeasures = buildCoreAutoMeasures(telemetry);
+  const recorded: EvaluatedImpactMeasure[] = (
+    input.stored?.recordedMeasures ?? []
+  ).map((m) => ({
+    ...m,
+    source: "recorded" as const,
+  }));
+
+  const measures = [...recorded, ...autoMeasures];
+  const evaluated = measures.filter((m) => m.status !== "pending");
   const metCount = evaluated.filter((m) => m.status === "met").length;
-  const verdict = input.stored?.overallVerdict ?? deriveVerdict(merged);
+  const derivedVerdict = deriveVerdict(measures);
+  const verdict = input.stored?.overallVerdict ?? derivedVerdict;
 
   return {
     summary: input.stored?.summary ?? "",
@@ -476,9 +314,9 @@ export function evaluateImpactReport(input: ImpactEvaluationInput): EvaluatedImp
     verdictOverridden: Boolean(input.stored?.overallVerdict),
     metCount,
     evaluatedCount: evaluated.length,
-    totalCount: merged.length,
-    measures: merged,
+    totalCount: measures.length,
+    measures,
     telemetry,
-    updatedAt: input.stored?.updatedAt ?? new Date(0).toISOString(),
+    updatedAt: input.stored?.updatedAt ?? new Date().toISOString(),
   };
 }

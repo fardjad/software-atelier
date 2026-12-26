@@ -8,7 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import { type Comment, PHASE_CATALOG } from "../../../../model/index.ts";
+import type { Comment } from "../../../../model/index.ts";
 import { deleteComment, updateComment } from "../api.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 
@@ -64,9 +64,9 @@ export function CommentItem({
 
   const targetSummary =
     comment.target.kind === "text-selection"
-      ? (comment.target.textSelection?.pageSlug
-          ? `doc: ${comment.target.textSelection.pageSlug}${comment.target.textSelection.heading ? ` › ${comment.target.textSelection.heading}` : ""}`
-          : (comment.target.selector ?? comment.target.label ?? comment.target.id))
+      ? comment.target.textSelection?.pageSlug
+        ? `doc: ${comment.target.textSelection.pageSlug}${comment.target.textSelection.heading ? ` › ${comment.target.textSelection.heading}` : ""}`
+        : (comment.target.selector ?? comment.target.label ?? comment.target.id)
       : (comment.target.label ?? comment.target.selector ?? comment.target.id);
   const excerpt =
     comment.target.textSelection?.quote ??
@@ -92,12 +92,14 @@ export function CommentItem({
         <div
           className={`min-w-0 flex-1 ${onLocate ? "cursor-pointer" : ""}`}
           onClick={() => onLocate?.(comment)}
-          title={onLocate ? "Click to jump to where this comment applies" : undefined}
+          title={
+            onLocate ? "Click to jump to where this comment applies" : undefined
+          }
         >
           <div className="at-text-muted flex flex-wrap items-center gap-1.5 text-[10px]">
             {showPhase && (
               <span className="at-surface border px-1 py-0.2 font-semibold uppercase">
-                {PHASE_CATALOG[comment.phase].shortLabel}
+                {comment.phase}
               </span>
             )}
             <span className="at-surface border px-1 py-0.2 font-mono">

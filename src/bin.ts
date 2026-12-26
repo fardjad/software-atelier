@@ -1,0 +1,10 @@
+#!/usr/bin/env bun
+import { runCli } from "./cli.ts";
+import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+
+runCli(Bun.argv.slice(2), { playbooks: BUILTIN_PLAYBOOK_BUNDLES }).catch(
+  (err) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  },
+);

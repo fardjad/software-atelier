@@ -81,7 +81,8 @@ function measureBox(el: HTMLElement): HighlightBox {
 function getInspectableChildren(el: HTMLElement): HTMLElement[] {
   return Array.from(el.children).filter(
     (child): child is HTMLElement =>
-      child instanceof HTMLElement && !child.hasAttribute("data-self-dev-overlay"),
+      child instanceof HTMLElement &&
+      !child.hasAttribute("data-self-dev-overlay"),
   );
 }
 
@@ -206,8 +207,9 @@ export function SelfDevInspector({
 
   const rootEl =
     typeof document !== "undefined"
-      ? (document.querySelector<HTMLElement>('[data-atelier-component="app-shell"]') ??
-        document.getElementById("root"))
+      ? (document.querySelector<HTMLElement>(
+          '[data-atelier-component="app-shell"]',
+        ) ?? document.getElementById("root"))
       : null;
 
   const selectElement = useCallback((el: HTMLElement) => {
@@ -271,7 +273,9 @@ export function SelfDevInspector({
       if (event.type === "keydown") {
         const ke = event as KeyboardEvent;
         const isFreezeCombo =
-          (ke.metaKey || ke.ctrlKey) && ke.shiftKey && ke.key.toLowerCase() === "f";
+          (ke.metaKey || ke.ctrlKey) &&
+          ke.shiftKey &&
+          ke.key.toLowerCase() === "f";
         if (isFreezeCombo) return;
       }
       event.preventDefault();
@@ -305,7 +309,11 @@ export function SelfDevInspector({
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "e") {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.shiftKey &&
+        event.key.toLowerCase() === "e"
+      ) {
         event.preventDefault();
         event.stopPropagation();
         setPicking((p) => !p);
@@ -366,15 +374,19 @@ export function SelfDevInspector({
 
   const selector = selectedEl ? buildSelector(selectedEl) : "";
   const label = selectedEl
-    ? selectedEl.dataset.atelierComponent ??
-      (selectedEl.textContent?.trim().slice(0, 48) || selectedEl.tagName.toLowerCase())
+    ? (selectedEl.dataset.atelierComponent ??
+      (selectedEl.textContent?.trim().slice(0, 48) ||
+        selectedEl.tagName.toLowerCase()))
     : "";
 
   const submit = async (immediate: boolean) => {
     if (!instruction.trim()) return;
     setSending(true);
     try {
-      const excerpt = selectedEl?.textContent?.replace(/\s+/g, " ").trim().slice(0, 140);
+      const excerpt = selectedEl?.textContent
+        ?.replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 140);
       await postComment({
         phase: activePhase,
         target: {
@@ -454,10 +466,16 @@ export function SelfDevInspector({
         </div>
       )}
 
-      <div data-self-dev-overlay className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        data-self-dev-overlay
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
         <div className="at-border-subtle flex items-center justify-between border-b px-3 py-2">
           <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase">
-            <Crosshair className="h-3.5 w-3.5" style={{ color: "var(--warn-text)" }} />
+            <Crosshair
+              className="h-3.5 w-3.5"
+              style={{ color: "var(--warn-text)" }}
+            />
             <span>Inspector</span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -487,15 +505,21 @@ export function SelfDevInspector({
 
         <div className="at-border-subtle at-text-muted flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-[10px]">
           <span className="inline-flex items-center gap-1">
-            <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">⌘⇧E</kbd>
+            <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">
+              ⌘⇧E
+            </kbd>
             <span>Pick element</span>
           </span>
           <span className="inline-flex items-center gap-1">
-            <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">⌘⇧A</kbd>
+            <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">
+              ⌘⇧A
+            </kbd>
             <span>Pick region</span>
           </span>
           <span className="inline-flex items-center gap-1">
-            <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">⌘⇧F</kbd>
+            <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">
+              ⌘⇧F
+            </kbd>
             <span>Freeze UI</span>
           </span>
         </div>
@@ -565,7 +589,8 @@ export function SelfDevInspector({
             <div className="at-border-subtle border-t pt-3">
               <div className="mb-2 flex items-center justify-between">
                 <span className="at-text-support text-[10px] font-semibold tracking-wide uppercase">
-                  UI Comments ({queuedComments.length} queued / {selfDevComments.length})
+                  UI Comments ({queuedComments.length} queued /{" "}
+                  {selfDevComments.length})
                 </span>
                 {queuedComments.length > 0 && (
                   <button

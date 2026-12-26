@@ -1,52 +1,29 @@
 import type { SignalAction } from "./signals.ts";
 import type { PhaseId } from "./workspace.ts";
 
-export type BuiltinDocumentType =
-  | "problem-brief"
-  | "hypotheses-measures"
-  | "decision-log"
-  | "tree-grilling"
-  | "c4-architecture"
-  | "c4-view"
-  | "domain-model"
-  | "domain-entity"
-  | "architecture-boundaries"
-  | "ports-and-adapters"
-  | "layer-responsibility"
-  | "adr-index"
-  | "adr-record"
-  | "executable-plan"
-  | "note";
-
-export type DocumentType = BuiltinDocumentType | (string & {});
+/**
+ * Core only knows the universal fallback `"note"` document type.
+ * All methodology-specific template IDs are declared by Playbooks and Extensions.
+ */
+export type CoreDocumentType = "note";
+export type DocumentType = CoreDocumentType | (string & {});
 
 /**
- * Built-in interactive blocks that any core Playbook template can enable inside a document view.
+ * Core ships only 2 document page blocks (`guidance-banner` and `markdown-sections`).
+ * All other blocks are registered by Playbooks and Extensions via the public client registry.
  */
-export type BuiltinTemplateBlockKind =
-  | "markdown-sections"
-  | "guidance-banner"
-  | "discovery-input"
-  | "decisions-ledger"
-  | "diagrams-canvas"
-  | "glossary-table"
-  | "executable-plan-spec"
-  | "codebase-explorer"
-  | "grilling-tree"
-  | "phase-questions";
-
-/**
- * Built-in block kinds plus open string IDs contributed by workspace extensions
- * (registered under `<workspace>/extensions/`).
- */
-export type TemplateBlockKind = BuiltinTemplateBlockKind | (string & {});
+export type CoreTemplateBlockKind = "guidance-banner" | "markdown-sections";
+export type TemplateBlockKind = CoreTemplateBlockKind | (string & {});
 
 /**
  * Controls how a template participates in automatic phase-flow dependency edges.
- * - `"auto"` (default): root documents participate in standard Discover -> Discuss -> Model -> Plan -> Report edges.
- * - `"explicit-only"`: document only links via explicit `dependsOn`, `parentSlug`, and inline Markdown references.
  */
 export type TemplatePhaseFlowMode = "auto" | "explicit-only";
+
+/**
+ * Controls whether settled pages of this template archive on iteration close or remain living.
+ */
+export type TemplateArchivePolicy = "archive-on-close" | "keep-living";
 
 export interface TemplateActionSpec {
   readonly id: string;
@@ -79,6 +56,8 @@ export interface DocumentTemplate {
   readonly autoScaffold: boolean;
   /** Optional phase-flow participation override (defaults to `"auto"`). */
   readonly phaseFlow?: TemplatePhaseFlowMode;
+  /** Optional iteration archive behavior (defaults to `"archive-on-close"`). */
+  readonly archivePolicy?: TemplateArchivePolicy;
   readonly blocks: readonly TemplateBlockKind[];
   readonly actions: readonly TemplateActionSpec[];
   readonly capabilities: TemplateCapabilities;
@@ -90,7 +69,7 @@ export const FALLBACK_NOTE_TEMPLATE: DocumentTemplate = {
   label: "Freeform Note",
   description:
     "General collaborative Markdown document for working notes, spikes, or references.",
-  defaultPhase: "discover",
+  defaultPhase: "default",
   defaultSlug: "note",
   defaultOrder: 100,
   defaultTitle: "Working Note",
@@ -98,6 +77,7 @@ export const FALLBACK_NOTE_TEMPLATE: DocumentTemplate = {
   guidance: "",
   initialBody: "## Overview\n\nCapture context, notes, or spike findings here.",
   autoScaffold: false,
+  archivePolicy: "archive-on-close",
   blocks: ["markdown-sections"],
   actions: [],
   capabilities: {
@@ -108,7 +88,7 @@ export const FALLBACK_NOTE_TEMPLATE: DocumentTemplate = {
 };
 
 /**
- * Merges base Playbook templates with workspace-defined custom templates.
+ * Merges base Playbook templates with Extension-defined custom templates.
  * Custom templates with the same `id` override the base definition; new IDs extend the set.
  */
 export function mergeDocumentTemplates(

@@ -1,11 +1,16 @@
 import { Maximize2, Minimize2, ZoomIn, ZoomOut } from "lucide-react";
 import mermaid from "mermaid";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
-import type { Comment, CommentTarget, Diagram } from "../../../../model/index.ts";
-import { DiagramCanvas } from "./DiagramCanvas.tsx";
+import type {
+  Comment,
+  CommentTarget,
+  TemplateBlockKind,
+} from "../../../../model/index.ts";
+import type { ClientSnapshot } from "../api.ts";
+import { resolveInlineEmbed } from "../block-registry.ts";
 
 function isDarkModeActive(): boolean {
   const explicit = document.documentElement.dataset.theme;
@@ -44,7 +49,12 @@ function InlineMermaidBlock({
         nodeSpacing: 40,
         rankSpacing: 48,
       },
-      sequence: { useMaxWidth: true, actorFontSize: 14, messageFontSize: 14, noteFontSize: 13 },
+      sequence: {
+        useMaxWidth: true,
+        actorFontSize: 14,
+        messageFontSize: 14,
+        noteFontSize: 13,
+      },
     });
     void mermaid
       .render(`md-m-${reactId}-${Date.now()}`, source.trim())
@@ -64,7 +74,9 @@ function InlineMermaidBlock({
             for (const link of links) {
               const href =
                 link.getAttribute("href") ?? link.getAttribute("xlink:href");
-              const pageMatch = href?.match(/^(?:page:|#page:)([a-zA-Z0-9._-]+)$/);
+              const pageMatch = href?.match(
+                /^(?:page:|#page:)([a-zA-Z0-9._-]+)$/,
+              );
               if (pageMatch?.[1]) {
                 const targetSlug = pageMatch[1];
                 link.removeAttribute("target");
@@ -86,12 +98,15 @@ function InlineMermaidBlock({
     return () => {
       cancelled = true;
     };
-  }, [source, reactId, expanded, onNavigatePage]);
+  }, [source, reactId, onNavigatePage]);
 
   if (error) {
     return (
       <div className="at-subtle my-4 border p-3 text-xs">
-        <div className="mb-1 font-mono text-[10px]" style={{ color: "var(--danger-text)" }}>
+        <div
+          className="mb-1 font-mono text-[10px]"
+          style={{ color: "var(--danger-text)" }}
+        >
           Mermaid render error: {error}
         </div>
         <pre className="overflow-x-auto font-mono text-xs">{source}</pre>
@@ -107,11 +122,15 @@ function InlineMermaidBlock({
       }`}
     >
       <div className="at-border-subtle flex items-center justify-between border-b px-3 py-1.5 text-[11px]">
-        <span className="at-text-muted font-mono text-[10px] uppercase">Diagram</span>
+        <span className="at-text-muted font-mono text-[10px] uppercase">
+          Diagram
+        </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))}
+            onClick={() =>
+              setZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))
+            }
             className="at-btn-secondary p-1"
             title="Zoom out"
           >
@@ -122,7 +141,9 @@ function InlineMermaidBlock({
           </span>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+            onClick={() =>
+              setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))
+            }
             className="at-btn-secondary p-1"
             title="Zoom in"
           >
@@ -134,7 +155,11 @@ function InlineMermaidBlock({
             className="at-btn-secondary p-1"
             title={expanded ? "Close fullscreen" : "Expand fullscreen"}
           >
-            {expanded ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+            {expanded ? (
+              <Minimize2 className="h-3 w-3" />
+            ) : (
+              <Maximize2 className="h-3 w-3" />
+            )}
           </button>
         </div>
       </div>
@@ -167,7 +192,9 @@ const MARKDOWN_COMPONENTS: Components = {
     </h4>
   ),
   p: ({ children }) => (
-    <p className="at-text-support my-3 text-[15px] leading-[1.72]">{children}</p>
+    <p className="at-text-support my-3 text-[15px] leading-[1.72]">
+      {children}
+    </p>
   ),
   strong: ({ children }) => (
     <strong className="font-semibold" style={{ color: "var(--text-default)" }}>
@@ -175,7 +202,9 @@ const MARKDOWN_COMPONENTS: Components = {
     </strong>
   ),
   em: ({ children }) => <em className="italic">{children}</em>,
-  del: ({ children }) => <del className="line-through opacity-75">{children}</del>,
+  del: ({ children }) => (
+    <del className="line-through opacity-75">{children}</del>
+  ),
   a: ({ href, children }) => (
     <a
       href={href}
@@ -208,14 +237,18 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
   hr: () => <hr className="at-border-subtle my-5 border-t" />,
   code: ({ className, children }) => {
-    const isMermaid = Boolean(className && /\blanguage-mermaid\b/.test(className));
+    const isMermaid = Boolean(
+      className && /\blanguage-mermaid\b/.test(className),
+    );
     if (isMermaid) {
       return <InlineMermaidBlock source={String(children)} />;
     }
     const isBlock = Boolean(className && /(?:language-|hljs)/.test(className));
     if (isBlock) {
       return (
-        <code className={`hljs font-mono text-[13px] leading-relaxed ${className ?? ""}`}>
+        <code
+          className={`hljs font-mono text-[13px] leading-relaxed ${className ?? ""}`}
+        >
           {children}
         </code>
       );
@@ -230,8 +263,13 @@ const MARKDOWN_COMPONENTS: Components = {
     );
   },
   pre: ({ children }) => {
-    const child = children as { props?: { className?: string; children?: unknown } } | null;
-    if (child?.props?.className && /\blanguage-mermaid\b/.test(child.props.className)) {
+    const child = children as {
+      props?: { className?: string; children?: unknown };
+    } | null;
+    if (
+      child?.props?.className &&
+      /\blanguage-mermaid\b/.test(child.props.className)
+    ) {
       return <InlineMermaidBlock source={String(child.props.children ?? "")} />;
     }
     return (
@@ -249,7 +287,9 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
   thead: ({ children }) => <thead className="at-subtle">{children}</thead>,
   tbody: ({ children }) => <tbody>{children}</tbody>,
-  tr: ({ children }) => <tr className="at-border-subtle border-b">{children}</tr>,
+  tr: ({ children }) => (
+    <tr className="at-border-subtle border-b">{children}</tr>
+  ),
   th: ({ children }) => (
     <th className="at-border border px-3 py-2 font-semibold">{children}</th>
   ),
@@ -277,31 +317,51 @@ const MARKDOWN_COMPONENTS: Components = {
 interface MarkdownViewerProps {
   readonly content: string;
   readonly inline?: boolean;
-  readonly diagrams?: readonly Diagram[];
+  readonly snapshot?: ClientSnapshot;
   readonly comments?: readonly Comment[];
   readonly onSelectTarget?: (target: CommentTarget) => void;
   readonly onNavigatePage?: (slug: string) => void;
+  readonly renderEmbeddedBlock?: (block: TemplateBlockKind) => ReactNode;
 }
 
-const DIAGRAM_EMBED_RE = /^\[\[diagram:([a-zA-Z0-9._-]+)\]\]$/;
+const GENERIC_EMBED_RE = /^\[\[([a-zA-Z0-9_-]+):([a-zA-Z0-9._-]+)\]\]$/;
 
-function splitDiagramEmbeds(
-  content: string,
-): readonly (
-  | { readonly kind: "md"; readonly text: string }
-  | { readonly kind: "diagram"; readonly id: string }
+function splitEmbeds(content: string): readonly (
+  | { readonly kind: "md"; readonly key: string; readonly text: string }
+  | {
+      readonly kind: "block";
+      readonly key: string;
+      readonly id: TemplateBlockKind;
+    }
+  | {
+      readonly kind: "embed";
+      readonly key: string;
+      readonly embedKind: string;
+      readonly id: string;
+    }
 )[] {
   const segments: (
-    | { readonly kind: "md"; readonly text: string }
-    | { readonly kind: "diagram"; readonly id: string }
+    | { readonly kind: "md"; readonly key: string; readonly text: string }
+    | {
+        readonly kind: "block";
+        readonly key: string;
+        readonly id: TemplateBlockKind;
+      }
+    | {
+        readonly kind: "embed";
+        readonly key: string;
+        readonly embedKind: string;
+        readonly id: string;
+      }
   )[] = [];
   const lines = content.split("\n");
   let buf: string[] = [];
   let inFence = false;
+  let seq = 0;
 
   const flush = () => {
     const text = buf.join("\n").trim();
-    if (text) segments.push({ kind: "md", text });
+    if (text) segments.push({ kind: "md", key: `md-${++seq}`, text });
     buf = [];
   };
 
@@ -311,13 +371,27 @@ function splitDiagramEmbeds(
       buf.push(line);
       continue;
     }
-    const match = !inFence ? line.trim().match(DIAGRAM_EMBED_RE) : null;
-    if (match?.[1]) {
+    const trimmed = line.trim();
+    const match = !inFence ? trimmed.match(GENERIC_EMBED_RE) : null;
+    if (match?.[1] && match[2]) {
       flush();
-      segments.push({ kind: "diagram", id: match[1] });
-    } else {
-      buf.push(line);
+      if (match[1] === "block") {
+        segments.push({
+          kind: "block",
+          key: `block-${match[2]}-${++seq}`,
+          id: match[2] as TemplateBlockKind,
+        });
+      } else {
+        segments.push({
+          kind: "embed",
+          key: `embed-${match[1]}-${match[2]}-${++seq}`,
+          embedKind: match[1],
+          id: match[2],
+        });
+      }
+      continue;
     }
+    buf.push(line);
   }
   flush();
   return segments;
@@ -326,16 +400,19 @@ function splitDiagramEmbeds(
 export function MarkdownViewer({
   content,
   inline = false,
-  diagrams = [],
+  snapshot,
   comments = [],
   onSelectTarget,
   onNavigatePage,
+  renderEmbeddedBlock,
 }: MarkdownViewerProps) {
   const components: Components = onNavigatePage
     ? {
         ...MARKDOWN_COMPONENTS,
         code: ({ className, children }) => {
-          const isMermaid = Boolean(className && /\blanguage-mermaid\b/.test(className));
+          const isMermaid = Boolean(
+            className && /\blanguage-mermaid\b/.test(className),
+          );
           if (isMermaid) {
             return (
               <InlineMermaidBlock
@@ -344,10 +421,14 @@ export function MarkdownViewer({
               />
             );
           }
-          const isBlock = Boolean(className && /(?:language-|hljs)/.test(className));
+          const isBlock = Boolean(
+            className && /(?:language-|hljs)/.test(className),
+          );
           if (isBlock) {
             return (
-              <code className={`hljs font-mono text-[13px] leading-relaxed ${className ?? ""}`}>
+              <code
+                className={`hljs font-mono text-[13px] leading-relaxed ${className ?? ""}`}
+              >
                 {children}
               </code>
             );
@@ -362,8 +443,13 @@ export function MarkdownViewer({
           );
         },
         pre: ({ children }) => {
-          const child = children as { props?: { className?: string; children?: unknown } } | null;
-          if (child?.props?.className && /\blanguage-mermaid\b/.test(child.props.className)) {
+          const child = children as {
+            props?: { className?: string; children?: unknown };
+          } | null;
+          if (
+            child?.props?.className &&
+            /\blanguage-mermaid\b/.test(child.props.className)
+          ) {
             return (
               <InlineMermaidBlock
                 source={String(child.props.children ?? "")}
@@ -429,37 +515,58 @@ export function MarkdownViewer({
     );
   }
 
-  const segments = splitDiagramEmbeds(content);
+  const segments = splitEmbeds(content);
   return (
     <div className="at-markdown" data-atelier-component="markdown-viewer">
-      {segments.map((seg, idx) => {
-        if (seg.kind === "diagram") {
-          const found = diagrams.find((d) => d.id === seg.id);
-          if (!found) {
+      {segments.map((seg) => {
+        if (seg.kind === "block") {
+          const rendered = renderEmbeddedBlock?.(seg.id);
+          return (
+            <div key={seg.key} className="my-3">
+              {rendered ?? (
+                <div className="at-subtle at-text-muted border px-3 py-2 font-mono text-xs">
+                  Block <code>{seg.id}</code> has no active items to render
+                  right now.
+                </div>
+              )}
+            </div>
+          );
+        }
+        if (seg.kind === "embed") {
+          const EmbedComponent = resolveInlineEmbed(seg.embedKind);
+          if (!EmbedComponent) {
             return (
               <div
-                key={`diag-missing-${seg.id}-${idx}`}
+                key={seg.key}
                 className="at-subtle at-text-muted my-3 border px-3 py-2 font-mono text-xs"
               >
-                Embedded diagram not found: <code>{seg.id}</code>
+                No inline embed renderer registered for{" "}
+                <code>
+                  [[{seg.embedKind}:{seg.id}]]
+                </code>
               </div>
             );
           }
           return (
-            <div key={`diag-${seg.id}-${idx}`} className="my-3">
-              <DiagramCanvas
-                diagram={found}
+            <div key={seg.key} className="my-3">
+              <EmbedComponent
+                kind={seg.embedKind}
+                id={seg.id}
+                {...(snapshot ? { snapshot } : {})}
                 comments={comments}
-                onSelectTarget={onSelectTarget ?? (() => {})}
+                {...(onSelectTarget ? { onSelectTarget } : {})}
+                {...(onNavigatePage ? { onNavigatePage } : {})}
               />
             </div>
           );
         }
         return (
           <ReactMarkdown
-            key={`md-${idx}`}
+            key={seg.key}
             remarkPlugins={[remarkGfm]}
-            rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+            rehypePlugins={[
+              [rehypeHighlight, { detect: true, ignoreMissing: true }],
+            ]}
             urlTransform={(url) =>
               /^(?:page:|#page:)[a-zA-Z0-9._-]+$/.test(url) ? url : url
             }

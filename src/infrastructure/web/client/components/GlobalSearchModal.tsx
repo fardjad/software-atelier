@@ -1,12 +1,8 @@
 import {
   BookOpen,
   FileText,
-  GitBranch,
-  HelpCircle,
   Layers,
-  ListChecks,
   MessageSquare,
-  Scale,
   Search,
   X,
 } from "lucide-react";
@@ -15,14 +11,13 @@ import {
   AtelierSearchIndex,
   buildSearchRecords,
   type DocsExplorerReport,
-  PHASE_CATALOG,
   type PhaseId,
   type SearchHit,
   type SearchRecordKind,
   type SearchScopeFilter,
 } from "../../../../model/index.ts";
 import type { ClientSnapshot } from "../api.ts";
-import type { PhaseViewTarget } from "./PhaseOutline.tsx";
+import type { PhaseViewTarget } from "../navigation.ts";
 
 interface GlobalSearchModalProps {
   readonly open: boolean;
@@ -48,18 +43,12 @@ type ScopePreset =
   | { readonly id: "tree"; readonly label: string; readonly slug: string }
   | { readonly id: "page"; readonly label: string; readonly slug: string };
 
-const KIND_LABELS: Readonly<Record<SearchRecordKind, string>> = {
+const KIND_LABELS: Readonly<Record<string, string>> = {
   doc: "Docs",
   page: "Pages",
-  decision: "Decisions",
-  glossary: "Glossary",
-  diagram: "Diagrams",
-  question: "Questions",
-  "plan-step": "Plan",
-  source: "Sources",
+  record: "Records",
   comment: "Comments",
-  iteration: "Iterations",
-  report: "Reports",
+  iteration: "Archive",
 };
 
 function kindIcon(kind: SearchRecordKind) {
@@ -68,14 +57,6 @@ function kindIcon(kind: SearchRecordKind) {
       return <BookOpen className="h-3.5 w-3.5 shrink-0" />;
     case "page":
       return <FileText className="h-3.5 w-3.5 shrink-0" />;
-    case "decision":
-      return <Scale className="h-3.5 w-3.5 shrink-0" />;
-    case "diagram":
-      return <GitBranch className="h-3.5 w-3.5 shrink-0" />;
-    case "question":
-      return <HelpCircle className="h-3.5 w-3.5 shrink-0" />;
-    case "plan-step":
-      return <ListChecks className="h-3.5 w-3.5 shrink-0" />;
     case "comment":
       return <MessageSquare className="h-3.5 w-3.5 shrink-0" />;
     default:
@@ -149,9 +130,12 @@ export function GlobalSearchModal({
       }
     }
     list.push({ id: "initiative", label: "This initiative" });
+    const activePhaseLabel =
+      snapshot.playbook.phases.find((p) => p.id === activePhase)?.shortLabel ??
+      activePhase;
     list.push({
       id: "phase",
-      label: `${PHASE_CATALOG[activePhase].shortLabel} phase`,
+      label: `${activePhaseLabel} phase`,
       phase: activePhase,
     });
     if (selectedView.kind === "page") {
@@ -167,7 +151,13 @@ export function GlobalSearchModal({
       });
     }
     return list;
-  }, [activePhase, docsReport?.configured, initialDocPathPrefix, selectedView]);
+  }, [
+    activePhase,
+    docsReport?.configured,
+    initialDocPathPrefix,
+    selectedView,
+    snapshot.playbook.phases,
+  ]);
 
   useEffect(() => {
     if (!open) return;
@@ -187,7 +177,13 @@ export function GlobalSearchModal({
     if (!open) return null;
     const records = buildSearchRecords({
       docs: docsReport,
-      snapshots: [snapshot],
+      workspace: {
+        initiativeId: snapshot.activeInitiativeId,
+        pages: snapshot.pages,
+        records: snapshot.records,
+        comments: snapshot.comments,
+        iterations: snapshot.iterations,
+      },
     });
     return new AtelierSearchIndex(records);
   }, [docsReport, open, snapshot]);
@@ -198,23 +194,25 @@ export function GlobalSearchModal({
       preset?.id === "docs"
         ? { scope: "docs" }
         : preset?.id === "docs-folder"
-          ? { scope: "docs", docPathPrefix: preset.prefix }
+          ? { scope: "docs", pathPrefix: preset.prefix }
           : preset?.id === "initiative"
-            ? { scope: "workspace", initiativeId: snapshot.activeInitiativeId }
+            ? { scope: "workspace" }
             : preset?.id === "phase"
               ? { scope: "workspace", phase: preset.phase }
               : preset?.id === "tree"
-                ? { scope: "workspace", treeSlug: preset.slug }
+                ? { scope: "workspace", subtreeSlug: preset.slug }
                 : preset?.id === "page"
                   ? { scope: "workspace", pageSlug: preset.slug }
                   : { scope: "all" };
 
-    return selectedKind === "all" ? base : { ...base, kinds: [selectedKind] };
-  }, [activePresetId, presets, selectedKind, snapshot.activeInitiativeId]);
+    return selectedKind === "all"
+      ? { ...base, limit: 40 }
+      : { ...base, kinds: [selectedKind], limit: 40 };
+  }, [activePresetId, presets, selectedKind]);
 
   const groups = useMemo(() => {
     if (!searchIndex || !query.trim()) return [];
-    return searchIndex.searchGrouped(query, filter, 40);
+    return searchIndex.searchGrouped(query, filter);
   }, [filter, query, searchIndex]);
 
   const flatHits = useMemo(() => groups.flatMap((g) => g.hits), [groups]);
@@ -272,7 +270,7 @@ export function GlobalSearchModal({
             type="text"
             value={query}
             onChange={(ev) => setQuery(ev.target.value)}
-            placeholder="Search docs, pages, decisions, glossary, plan..."
+            placeholder="Search docs, pages, records, comments, archive..."
             className="w-full bg-transparent text-sm outline-none"
           />
           {query && (

@@ -1,43 +1,31 @@
-import {
-  ALL_PHASES,
-  type PageDocument,
-  type PhaseId,
-} from "../../../model/index.ts";
-import type {
-  PhaseArtifactSection,
-  PhaseViewTarget,
-} from "./components/PhaseOutline.tsx";
+import type { PageDocument, PhaseId } from "../../../model/index.ts";
+
+export type PhaseViewTarget =
+  | { readonly kind: "initiative-home" }
+  | { readonly kind: "phase-cover"; readonly phase: PhaseId }
+  | { readonly kind: "page"; readonly slug: string }
+  | { readonly kind: "sidebar-view"; readonly viewId: string }
+  | { readonly kind: "docs"; readonly docPath?: string }
+  | { readonly kind: "impact" }
+  | {
+      readonly kind: "archive";
+      readonly iterationId?: string;
+      readonly archivePhase?: PhaseId;
+      readonly pageSlug?: string;
+    };
 
 export interface NavigationState {
   readonly phase: PhaseId;
   readonly view: PhaseViewTarget;
-}
-
-export interface PageLineageHint {
-  readonly phase: PhaseId;
-  readonly parentSlug?: string;
+  readonly anchor?: string;
 }
 
 export interface NavigationSnapshotLike {
+  readonly config: {
+    readonly enabledPhases: readonly PhaseId[];
+  };
   readonly pages: readonly PageDocument[];
-  readonly enabledPhases: readonly PhaseId[];
 }
-
-export interface ResolvedNavigation extends NavigationState {
-  readonly recovered: boolean;
-  readonly recoveryReason?: string;
-}
-
-const VALID_PHASES = new Set<string>(ALL_PHASES);
-
-const VALID_SECTIONS_BY_PHASE: Readonly<
-  Record<PhaseId, ReadonlySet<PhaseArtifactSection>>
-> = {
-  discover: new Set<PhaseArtifactSection>(["sources", "questions"]),
-  discuss: new Set<PhaseArtifactSection>(["decisions", "questions"]),
-  model: new Set<PhaseArtifactSection>(["diagrams", "glossary", "questions"]),
-  plan: new Set<PhaseArtifactSection>(["plan", "questions"]),
-};
 
 function safeDecode(segment: string): string {
   try {
@@ -47,314 +35,141 @@ function safeDecode(segment: string): string {
   }
 }
 
-/**
- * Formats an Atelier navigation state into a clean, shareable History API URL.
- */
 export function formatNavigationUrl(state: NavigationState): string {
-  const { phase, view } = state;
-  switch (view.kind) {
-    case "initiative-overview":
-      return "/";
-    case "docs": {
-      const base = view.docPath
-        ? `/docs/${view.docPath
-            .split("/")
-            .map((s) => encodeURIComponent(s))
-            .join("/")}`
-        : "/docs";
-      return view.headingId
-        ? `${base}#${encodeURIComponent(view.headingId)}`
-        : base;
-    }
-    case "impact-report":
-      return "/impact-report";
-    case "iterations": {
-      if (view.iterationId && view.pageSlug) {
-        return `/iterations/${encodeURIComponent(view.iterationId)}/${encodeURIComponent(view.pageSlug)}`;
+  const hash = state.anchor ? `#${encodeURIComponent(state.anchor)}` : "";
+  const v = state.view;
+  switch (v.kind) {
+    case "initiative-home":
+      return `/${hash}`;
+    case "phase-cover":
+      return `/phases/${encodeURIComponent(v.phase)}${hash}`;
+    case "page":
+      return `/pages/${encodeURIComponent(v.slug)}${hash}`;
+    case "sidebar-view":
+      return `/views/${encodeURIComponent(v.viewId)}${hash}`;
+    case "docs":
+      return v.docPath
+        ? `/docs/${v.docPath.split("/").map(encodeURIComponent).join("/")}${hash}`
+        : `/docs${hash}`;
+    case "impact":
+      return `/impact${hash}`;
+    case "archive":
+      if (v.iterationId && v.pageSlug) {
+        return `/archive/${encodeURIComponent(v.iterationId)}/pages/${encodeURIComponent(v.pageSlug)}${hash}`;
       }
-      if (view.iterationId && view.archivePhase) {
-        return `/iterations/${encodeURIComponent(view.iterationId)}/phase/${encodeURIComponent(view.archivePhase)}`;
+      if (v.iterationId && v.archivePhase) {
+        return `/archive/${encodeURIComponent(v.iterationId)}/phases/${encodeURIComponent(v.archivePhase)}${hash}`;
       }
-      if (view.iterationId) {
-        return `/iterations/${encodeURIComponent(view.iterationId)}`;
+      if (v.iterationId) {
+        return `/archive/${encodeURIComponent(v.iterationId)}${hash}`;
       }
-      return "/iterations";
-    }
-    case "overview":
-      return `/phases/${encodeURIComponent(phase)}`;
-    case "page": {
-      const base = `/pages/${encodeURIComponent(view.slug)}`;
-      return view.headingId
-        ? `${base}#${encodeURIComponent(view.headingId)}`
-        : base;
-    }
-    case "artifact": {
-      const base = `/phases/${encodeURIComponent(phase)}/${encodeURIComponent(view.section)}`;
-      return view.anchorId
-        ? `${base}#${encodeURIComponent(view.anchorId)}`
-        : base;
-    }
+      return `/archive${hash}`;
   }
 }
 
-/**
- * Parses `window.location.pathname` and `window.location.hash` into a requested NavigationState.
- * Returns `null` when the URL path is unrecognized so callers can recover cleanly.
- */
 export function parseNavigationUrl(
   pathname: string,
   hash = "",
 ): NavigationState | null {
-  const normalized = pathname.replace(/\/+$/, "") || "/";
-  const anchor = hash.replace(/^#/, "").trim();
-  const decodedAnchor = anchor ? safeDecode(anchor) : undefined;
+  const anchor = hash.startsWith("#") ? safeDecode(hash.slice(1)) : "";
+  const parts = pathname.split("/").filter(Boolean).map(safeDecode);
 
-  if (normalized === "/") {
-    return { phase: "discover", view: { kind: "initiative-overview" } };
-  }
-
-  if (normalized === "/impact-report") {
-    return { phase: "discover", view: { kind: "impact-report" } };
-  }
-
-  if (normalized === "/iterations") {
-    return { phase: "discover", view: { kind: "iterations" } };
-  }
-
-  if (normalized.startsWith("/iterations/")) {
-    const parts = normalized.slice("/iterations/".length).split("/").filter(Boolean).map(safeDecode);
-    const maybePhase = parts[2];
-    if (
-      parts[1] === "phase" &&
-      (maybePhase === "discover" ||
-        maybePhase === "discuss" ||
-        maybePhase === "model" ||
-        maybePhase === "plan")
-    ) {
-      return {
-        phase: "discover",
-        view: {
-          kind: "iterations",
-          ...(parts[0] ? { iterationId: parts[0] } : {}),
-          archivePhase: maybePhase,
-        },
-      };
-    }
+  if (parts.length === 0) {
     return {
-      phase: "discover",
-      view: {
-        kind: "iterations",
-        ...(parts[0] ? { iterationId: parts[0] } : {}),
-        ...(parts[1] ? { pageSlug: parts[1] } : {}),
-      },
+      phase: "",
+      view: { kind: "initiative-home" },
+      ...(anchor ? { anchor } : {}),
     };
   }
 
-  const segments = normalized.split("/").filter(Boolean).map(safeDecode);
-
-  if (segments[0] === "docs") {
-    const docPath = segments.slice(1).join("/");
+  const head = parts[0];
+  if (head === "phases" && parts[1]) {
     return {
-      phase: "discover",
-      view: {
-        kind: "docs",
-        ...(docPath ? { docPath } : {}),
-        ...(decodedAnchor ? { headingId: decodedAnchor } : {}),
-      },
+      phase: parts[1],
+      view: { kind: "phase-cover", phase: parts[1] },
+      ...(anchor ? { anchor } : {}),
     };
   }
-
-  if (segments[0] === "pages" && segments.length === 2 && segments[1]) {
+  if (head === "pages" && parts[1]) {
     return {
-      phase: "discover",
-      view: {
-        kind: "page",
-        slug: segments[1],
-        ...(decodedAnchor ? { headingId: decodedAnchor } : {}),
-      },
+      phase: "",
+      view: { kind: "page", slug: parts[1] },
+      ...(anchor ? { anchor } : {}),
     };
   }
-
-  if (
-    segments[0] === "phases" &&
-    segments[1] &&
-    VALID_PHASES.has(segments[1])
-  ) {
-    const phase = segments[1] as PhaseId;
-    if (segments.length === 2) {
-      return { phase, view: { kind: "overview" } };
-    }
-    if (segments.length === 3 && segments[2]) {
-      const section = segments[2] as PhaseArtifactSection;
-      const allowed = VALID_SECTIONS_BY_PHASE[phase];
-      if (allowed.has(section)) {
-        return {
-          phase,
-          view: {
-            kind: "artifact",
-            section,
-            ...(decodedAnchor ? { anchorId: decodedAnchor } : {}),
-          },
-        };
-      }
-      // Valid phase, invalid section — return phase cover so recovery can still keep phase context
-      return null;
-    }
+  if (head === "views" && parts[1]) {
+    return {
+      phase: "",
+      view: { kind: "sidebar-view", viewId: parts[1] },
+      ...(anchor ? { anchor } : {}),
+    };
   }
-
+  if (head === "docs") {
+    const docPath = parts.length > 1 ? parts.slice(1).join("/") : undefined;
+    return {
+      phase: "",
+      view: docPath ? { kind: "docs", docPath } : { kind: "docs" },
+      ...(anchor ? { anchor } : {}),
+    };
+  }
+  if (head === "impact") {
+    return {
+      phase: "",
+      view: { kind: "impact" },
+      ...(anchor ? { anchor } : {}),
+    };
+  }
+  if (head === "archive") {
+    const iterationId = parts[1];
+    const pageSlug = parts[2] === "pages" ? parts[3] : undefined;
+    const archivePhase = parts[2] === "phases" ? parts[3] : undefined;
+    return {
+      phase: "",
+      view: {
+        kind: "archive",
+        ...(iterationId ? { iterationId } : {}),
+        ...(archivePhase ? { archivePhase } : {}),
+        ...(pageSlug ? { pageSlug } : {}),
+      },
+      ...(anchor ? { anchor } : {}),
+    };
+  }
   return null;
 }
 
-/**
- * Resolves a requested navigation state against the live workspace snapshot.
- * If a page was deleted, moved to a disabled phase, or a URL is stale/invalid,
- * recovers deterministically: surviving parent page -> phase cover -> initiative overview.
- */
 export function resolveNavigationState(
   requested: NavigationState | null,
   snapshot: NavigationSnapshotLike,
-  lineageHints?: ReadonlyMap<string, PageLineageHint>,
-): ResolvedNavigation {
-  const enabledSet = new Set<PhaseId>(snapshot.enabledPhases);
-  const fallbackPhase: PhaseId = snapshot.enabledPhases[0] ?? "discover";
-
+): NavigationState {
+  const defaultPhase = snapshot.config.enabledPhases[0] ?? "default";
   if (!requested) {
     return {
-      phase: fallbackPhase,
-      view: { kind: "initiative-overview" },
-      recovered: true,
-      recoveryReason: "Unrecognized URL — returned to initiative overview.",
+      phase: defaultPhase,
+      view: { kind: "initiative-home" },
     };
   }
-
-  if (requested.view.kind === "initiative-overview") {
-    return {
-      phase: enabledSet.has(requested.phase) ? requested.phase : fallbackPhase,
-      view: { kind: "initiative-overview" },
-      recovered: false,
-    };
-  }
-
-  if (requested.view.kind === "docs") {
-    return {
-      phase: fallbackPhase,
-      view: requested.view,
-      recovered: false,
-    };
-  }
-
-  if (requested.view.kind === "impact-report") {
-    return {
-      phase: fallbackPhase,
-      view: { kind: "impact-report" },
-      recovered: false,
-    };
-  }
-
-  if (requested.view.kind === "iterations") {
-    return {
-      phase: fallbackPhase,
-      view: requested.view,
-      recovered: false,
-    };
-  }
-
-  if (requested.view.kind === "overview") {
-    if (enabledSet.has(requested.phase)) {
+  if (requested.view.kind === "page") {
+    const slug = requested.view.slug;
+    const found = snapshot.pages.find((p) => p.slug === slug);
+    if (found) {
       return {
-        phase: requested.phase,
-        view: { kind: "overview" },
-        recovered: false,
+        phase: found.phase,
+        view: { kind: "page", slug: found.slug },
+        ...(requested.anchor ? { anchor: requested.anchor } : {}),
       };
     }
-    return {
-      phase: fallbackPhase,
-      view: { kind: "initiative-overview" },
-      recovered: true,
-      recoveryReason: `Phase "${requested.phase}" is currently hidden — returned to initiative overview.`,
-    };
+    return { phase: defaultPhase, view: { kind: "initiative-home" } };
   }
-
-  if (requested.view.kind === "artifact") {
-    if (!enabledSet.has(requested.phase)) {
-      return {
-        phase: fallbackPhase,
-        view: { kind: "initiative-overview" },
-        recovered: true,
-        recoveryReason: `Phase "${requested.phase}" is currently hidden — returned to initiative overview.`,
-      };
+  if (requested.view.kind === "phase-cover") {
+    const ph = requested.view.phase;
+    if (snapshot.config.enabledPhases.includes(ph)) {
+      return requested;
     }
-    const allowed = VALID_SECTIONS_BY_PHASE[requested.phase];
-    if (!allowed.has(requested.view.section)) {
-      return {
-        phase: requested.phase,
-        view: { kind: "overview" },
-        recovered: true,
-        recoveryReason: `Section "${requested.view.section}" is not available in "${requested.phase}" — returned to phase overview.`,
-      };
-    }
-    return {
-      phase: requested.phase,
-      view: requested.view,
-      recovered: false,
-    };
+    return { phase: defaultPhase, view: { kind: "initiative-home" } };
   }
-
-  // Page view: look up by slug across all phases so phase moves keep links valid
-  const slug = requested.view.slug;
-  const pageBySlug = new Map(snapshot.pages.map((p) => [p.slug, p]));
-  const found = pageBySlug.get(slug);
-
-  if (found && enabledSet.has(found.phase)) {
-    return {
-      phase: found.phase,
-      view: {
-        kind: "page",
-        slug: found.slug,
-        ...(requested.view.headingId
-          ? { headingId: requested.view.headingId }
-          : {}),
-      },
-      recovered: false,
-    };
-  }
-
-  // Page deleted or its phase was disabled — walk lineage hints to find the nearest surviving parent page
-  const visited = new Set<string>([slug]);
-  let candidateParentSlug =
-    found?.parentSlug ?? lineageHints?.get(slug)?.parentSlug;
-  while (candidateParentSlug && !visited.has(candidateParentSlug)) {
-    visited.add(candidateParentSlug);
-    const parentPage = pageBySlug.get(candidateParentSlug);
-    if (parentPage && enabledSet.has(parentPage.phase)) {
-      return {
-        phase: parentPage.phase,
-        view: { kind: "page", slug: parentPage.slug },
-        recovered: true,
-        recoveryReason: `Page "${slug}" is no longer available — opened parent page "${parentPage.title}".`,
-      };
-    }
-    candidateParentSlug =
-      parentPage?.parentSlug ??
-      lineageHints?.get(candidateParentSlug)?.parentSlug;
-  }
-
-  // Next fallback: phase cover page if the deleted page's phase is still enabled
-  const hintPhase = found?.phase ?? lineageHints?.get(slug)?.phase;
-  if (hintPhase && enabledSet.has(hintPhase)) {
-    return {
-      phase: hintPhase,
-      view: { kind: "overview" },
-      recovered: true,
-      recoveryReason: `Page "${slug}" is no longer available — returned to phase overview.`,
-    };
-  }
-
-  // Final fallback: initiative overview
   return {
-    phase: fallbackPhase,
-    view: { kind: "initiative-overview" },
-    recovered: true,
-    recoveryReason: `Page "${slug}" is no longer available — returned to initiative overview.`,
+    phase: requested.phase || defaultPhase,
+    view: requested.view,
+    ...(requested.anchor ? { anchor: requested.anchor } : {}),
   };
 }

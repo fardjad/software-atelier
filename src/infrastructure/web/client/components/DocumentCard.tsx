@@ -15,20 +15,18 @@ import type {
   ArtifactDriftNode,
   Comment,
   CommentTarget,
-  Diagram,
-  IterationState,
   DocumentTemplate,
+  IterationState,
   PageDocument,
   Signal,
   TemplateBlockKind,
   ValidationIssue,
 } from "../../../../model/index.ts";
 import {
-  absorbPages,
+  type ClientSnapshot,
   deletePage,
   emitSignal,
-  reconcileDrift,
-  requestValidationFix,
+  reconcileArtifacts,
   savePage,
 } from "../api.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -39,8 +37,8 @@ interface DocumentCardProps {
   readonly page: PageDocument;
   readonly iterationState?: IterationState;
   readonly template: DocumentTemplate;
+  readonly snapshot?: ClientSnapshot;
   readonly comments: readonly Comment[];
-  readonly diagrams?: readonly Diagram[];
   readonly driftNode?: ArtifactDriftNode;
   readonly validationIssues?: readonly ValidationIssue[];
   readonly activeSignals?: readonly Signal[];
@@ -113,11 +111,12 @@ function renderMarkdownSections(
   page: PageDocument,
   blocks: readonly ParsedSectionBlock[],
   comments: readonly Comment[],
-  diagrams: readonly Diagram[],
+  snapshot: ClientSnapshot | undefined,
   sectionCommentsEnabled: boolean,
   onSelectTarget: (target: CommentTarget) => void,
   onFocusComment?: (commentId: string) => void,
   onNavigatePage?: (slug: string) => void,
+  renderEmbeddedBlock?: (block: TemplateBlockKind) => ReactNode,
 ) {
   const tocItems = blocks.filter(
     (
@@ -267,10 +266,11 @@ function renderMarkdownSections(
             {bodyMarkdown && (
               <MarkdownViewer
                 content={bodyMarkdown}
-                diagrams={diagrams}
+                {...(snapshot ? { snapshot } : {})}
                 comments={comments}
                 onSelectTarget={onSelectTarget}
                 {...(onNavigatePage ? { onNavigatePage } : {})}
+                {...(renderEmbeddedBlock ? { renderEmbeddedBlock } : {})}
               />
             )}
           </div>
@@ -284,8 +284,8 @@ export function DocumentCard({
   page,
   iterationState = "open",
   template,
+  snapshot,
   comments,
-  diagrams = [],
   driftNode,
   validationIssues = [],
   activeSignals = [],
@@ -333,7 +333,6 @@ export function DocumentCard({
       setSaving(false);
     }
   };
-
 
   const runTemplateAction = async (
     action: DocumentTemplate["actions"][number],
@@ -508,53 +507,77 @@ export function DocumentCard({
           </div>
         </div>
 
-        {validationIssues.length > 0 && (() => {
-          const hasErrors = validationIssues.some((i) => i.severity === "error");
-          return (
-            <div
-              data-atelier-component="validation-banner"
-              className="mb-4 border p-3 text-xs"
-              style={
-                hasErrors
-                  ? {
-                      backgroundColor: "var(--danger-subtle)",
-                      borderColor: "var(--danger-border)",
-                      color: "var(--danger-text)",
+        {validationIssues.length > 0 &&
+          (() => {
+            const hasErrors = validationIssues.some(
+              (i) => i.severity === "error",
+            );
+            return (
+              <div
+                data-atelier-component="validation-banner"
+                className="mb-4 border p-3 text-xs"
+                style={
+                  hasErrors
+                    ? {
+                        backgroundColor: "var(--danger-subtle)",
+                        borderColor: "var(--danger-border)",
+                        color: "var(--danger-text)",
+                      }
+                    : {
+                        backgroundColor: "var(--warn-subtle)",
+                        borderColor: "var(--warn-border)",
+                        color: "var(--warn-text)",
+                      }
+                }
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {validationIssues.length} validation{" "}
+                      {validationIssues.length === 1 ? "issue" : "issues"} on
+                      this page
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void emitSignal({
+                        mode: "single",
+                        items: [
+                          {
+                            action: "comment",
+                            phase: page.phase,
+                            target: {
+                              kind: "page",
+                              id: page.slug,
+                              label: page.title,
+                            },
+                            message: `Fix ${validationIssues.length} validation issue(s) on page "${page.slug}" and run atelier validate --strict.`,
+                          },
+                        ],
+                      })
                     }
-                  : {
-                      backgroundColor: "var(--warn-subtle)",
-                      borderColor: "var(--warn-border)",
-                      color: "var(--warn-text)",
-                    }
-              }
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-semibold">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    {validationIssues.length} integrity/diagram{" "}
-                    {validationIssues.length === 1 ? "issue" : "issues"} on this page
-                  </span>
+                    className="at-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    Fix with Agent
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void requestValidationFix(`page:${page.slug}`)}
-                  className="at-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
-                >
-                  <Sparkles className="h-3 w-3" />
-                  Fix with Agent
-                </button>
+                <ul className="mt-2 space-y-1">
+                  {validationIssues.map((issue) => (
+                    <li
+                      key={`${issue.code}-${issue.location}-${issue.message}`}
+                      className="font-mono text-[11px]"
+                    >
+                      [{issue.severity.toUpperCase()} · {issue.code}]{" "}
+                      {issue.message}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <ul className="mt-2 space-y-1">
-                {validationIssues.map((issue, idx) => (
-                  <li key={`${issue.code}-${idx}`} className="font-mono text-[11px]">
-                    [{issue.severity.toUpperCase()} · {issue.code}] {issue.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })()}
+            );
+          })()}
 
         {driftNode?.drifted && (
           <div
@@ -578,9 +601,20 @@ export function DocumentCard({
                 <button
                   type="button"
                   onClick={() =>
-                    void reconcileDrift({
-                      artifactIds: [driftNode.id],
-                      mode: "signal-agent",
+                    void emitSignal({
+                      mode: "single",
+                      items: [
+                        {
+                          action: "update-downstream",
+                          phase: page.phase,
+                          target: {
+                            kind: "page",
+                            id: page.slug,
+                            label: page.title,
+                          },
+                          message: `Reconcile drifted page "${page.slug}" with upstream changes and mark it reconciled via atelier reconcile --id ${driftNode.id}.`,
+                        },
+                      ],
                     })
                   }
                   className="at-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
@@ -590,12 +624,7 @@ export function DocumentCard({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    void reconcileDrift({
-                      artifactIds: [driftNode.id],
-                      mode: "mark-synced",
-                    })
-                  }
+                  onClick={() => void reconcileArtifacts([driftNode.id])}
                   className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
                 >
                   <Check className="h-3 w-3" />
@@ -703,11 +732,12 @@ export function DocumentCard({
               page,
               parseMarkdownSections(page),
               comments,
-              diagrams,
+              snapshot,
               template.capabilities.sectionComments,
               onSelectTarget,
               onFocusComment,
               onNavigatePage,
+              renderEmbeddedBlock,
             )
           ))}
       </article>
@@ -734,14 +764,9 @@ export function DocumentCard({
 
       <ConfirmDialog
         open={confirmDeleteOpen}
-        title={`Remove "${page.title}"?`}
-        description="Choose Absorb & Remove (recommended) so the agent retains durable decisions, invariants, and links before deleting — or Discard Immediately to permanently delete the file right now without absorbing."
-        primaryLabel="Absorb & Remove"
-        onPrimary={() => {
-          setConfirmDeleteOpen(false);
-          void absorbPages([page.slug]);
-        }}
-        confirmLabel="Discard Immediately"
+        title={`Delete "${page.title}"?`}
+        description="Permanently deletes this page from the workspace. To preserve settled work in Iteration History, use Archive Iteration instead."
+        confirmLabel="Delete Page"
         onCancel={() => setConfirmDeleteOpen(false)}
         onConfirm={() => {
           setConfirmDeleteOpen(false);

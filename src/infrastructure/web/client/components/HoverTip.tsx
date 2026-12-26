@@ -41,14 +41,14 @@ export const ITERATION_STATE_HELP: Record<
 > = {
   open: {
     heading: "Open",
-    body: "Active work or upstream changed — not yet aligned through to an executable plan.",
+    body: "Active work or upstream changed — not yet aligned across dependencies.",
   },
   aligned: {
     heading: "Aligned",
-    body: "Synced with upstream dependencies and connected to a plan, awaiting completed execution and recorded measurements.",
+    body: "Synced with upstream dependencies, awaiting completion criteria for settlement.",
   },
   settled: {
     heading: "Settled",
-    body: "Aligned, executed, and measured against success criteria — ready to archive via Close Iteration.",
+    body: "Aligned and satisfies the Playbook's settlement policy — ready to archive via Close Iteration.",
   },
 };

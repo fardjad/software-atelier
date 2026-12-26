@@ -40,7 +40,7 @@
     "./skill": "./SKILL.md"
   },
   "bin": {
-    "atelier": "src/cli.ts"
+    "atelier": "src/bin.ts"
   },
   "files": [
     "src",
@@ -56,13 +56,13 @@
     "THIRD_PARTY_LICENSES.md"
   ],
   "scripts": {
-    "atelier": "bun run src/cli.ts",
-    "dev": "bun --watch run src/cli.ts serve",
-    "dev:self": "bun --watch run src/cli.ts serve --self-dev",
+    "atelier": "bun run src/bin.ts",
+    "dev": "bun --watch run src/bin.ts serve",
+    "dev:self": "bun --watch run src/bin.ts serve --self-dev",
     "build:client": "bun scripts/build-client.ts",
     "build:client:prod": "bun scripts/build-client.ts --out dist/client --prod",
     "build:binaries": "bun scripts/build-standalone.ts",
-    "export:pages": "bun run src/cli.ts export-static --workspace .atelier --out dist/pages",
+    "export:pages": "bun run src/bin.ts export-static --workspace .atelier --out dist/pages",
     "prepack": "bun run build:client:prod",
     "check": "biome check . && dprint check",
     "fix": "biome check --write . && dprint fmt",

@@ -1,33 +1,28 @@
-import type { Playbook } from "./playbook.ts";
-import type { DocumentTemplate, DocumentType } from "./templates.ts";
-import type { WorkspaceValidationReport } from "./validation.ts";
-import {
-  ALL_PHASES,
-  type PageDocument,
-  type PhaseId,
-  type WorkspaceConfig,
+import type { CollectionRecordsMap } from "./collections.ts";
+import type {
+  Playbook,
+  PlaybookBundle,
+  PlaybookMigrationStep,
+} from "./playbook.ts";
+import type { DocumentTemplate } from "./templates.ts";
+import type {
+  ValidationIssue,
+  WorkspaceValidationReport,
+} from "./validation.ts";
+import type {
+  ArchivedIteration,
+  PageDocument,
+  PhaseId,
+  WorkspaceConfig,
 } from "./workspace.ts";
 
 export type MigrationKind = "deterministic" | "llm-assisted";
 
-export type DeterministicMigrationAction =
-  | {
-      readonly op: "prune-invalid-phases";
-      readonly invalidPhases: readonly string[];
-      readonly nextEnabledPhases: readonly PhaseId[];
-    }
-  | {
-      readonly op: "remap-page-phase";
-      readonly slug: string;
-      readonly fromPhase: string;
-      readonly toPhase: PhaseId;
-    }
-  | {
-      readonly op: "remap-page-doctype";
-      readonly slug: string;
-      readonly fromDocType: string;
-      readonly toDocType: DocumentType;
-    };
+export type DeterministicMigrationAction = {
+  readonly op: "prune-invalid-phases";
+  readonly invalidPhases: readonly string[];
+  readonly nextEnabledPhases: readonly PhaseId[];
+};
 
 export interface MigrationItem {
   readonly id: string;
@@ -35,6 +30,7 @@ export interface MigrationItem {
   readonly artifactId: string;
   readonly summary: string;
   readonly reason: string;
+  readonly playbookStepId?: string;
   readonly action?: DeterministicMigrationAction;
   readonly llmGuidance?: string;
 }
@@ -42,60 +38,77 @@ export interface MigrationItem {
 export interface MigrationPlan {
   readonly workspaceId: string;
   readonly playbookId: string;
+  readonly fromVersion: string;
+  readonly toVersion: string;
   readonly deterministic: readonly MigrationItem[];
   readonly llmAssisted: readonly MigrationItem[];
   readonly totalCount: number;
   readonly llmPrompt: string | null;
 }
 
-const VALID_PHASE_SET = new Set<string>(ALL_PHASES);
-
-const LEGACY_PHASE_MAP: Readonly<Record<string, PhaseId>> = {
-  report: "plan",
-  iterate: "plan",
-};
-
-const LEGACY_DOCTYPE_MAP: Readonly<Record<string, DocumentType>> = {
-  "build-report": "note",
-  "hypothesis-dashboard": "note",
-};
-
-/**
- * Pure planner that inspects a workspace snapshot and validation report against the active
- * playbook/templates and splits required migrations into deterministic auto-fixes vs.
- * semantic LLM-assisted upgrades.
- */
 export interface MigrationSnapshotInput {
   readonly config: WorkspaceConfig;
   readonly pages: readonly PageDocument[];
   readonly templates: readonly DocumentTemplate[];
+  readonly iterations?: readonly ArchivedIteration[];
+  readonly records?: CollectionRecordsMap;
 }
 
+/**
+ * Simple semver comparison (`a < b` -> negative, `a === b` -> 0, `a > b` -> positive).
+ */
+export function compareVersions(a: string | undefined, b: string): number {
+  const parse = (v: string | undefined): [number, number, number] => {
+    const clean = (v ?? "0.0.0").replace(/^v/i, "").split("-")[0] ?? "0.0.0";
+    const parts = clean.split(".").map((n) => Number.parseInt(n, 10) || 0);
+    return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  for (let i = 0; i < 3; i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+export function selectPendingPlaybookMigrations(
+  currentVersion: string | undefined,
+  bundle: Pick<PlaybookBundle, "manifest" | "migrations">,
+): readonly PlaybookMigrationStep[] {
+  const steps = bundle.migrations ?? [];
+  return steps.filter(
+    (step) =>
+      compareVersions(currentVersion, step.toVersion) < 0 &&
+      compareVersions(step.toVersion, bundle.manifest.version) <= 0,
+  );
+}
+
+/**
+ * Pure Core migration planner.
+ * Combines Core container checks (pruning unknown phases from enabledPhases, surfacing unknown
+ * template/validation errors) with the active Playbook's versioned MigrationPolicy steps.
+ */
 export function planWorkspaceMigration(
   snapshot: MigrationSnapshotInput,
   validation: WorkspaceValidationReport,
   playbook: Playbook,
+  bundleMigrations: readonly PlaybookMigrationStep[] = [],
 ): MigrationPlan {
   const deterministic: MigrationItem[] = [];
   const llmAssisted: MigrationItem[] = [];
-  const knownTemplates = new Set(snapshot.templates.map((t) => t.id));
 
-  // 1. Prune invalid/removed phases from workspace.enabledPhases
-  const rawPhases = snapshot.config.enabledPhases as readonly string[];
-  const invalidPhases = rawPhases.filter((p) => !VALID_PHASE_SET.has(p));
-  if (invalidPhases.length > 0) {
-    const nextEnabledPhases = rawPhases.filter((p): p is PhaseId =>
-      VALID_PHASE_SET.has(p),
-    );
-    for (const req of playbook.requiredPhases ?? []) {
-      if (!nextEnabledPhases.includes(req)) nextEnabledPhases.push(req);
-    }
+  const validPhaseIds = new Set(playbook.phases.map((p) => p.id));
+  const rawPhases = snapshot.config.enabledPhases;
+  const invalidPhases = rawPhases.filter((p) => !validPhaseIds.has(p));
+  if (invalidPhases.length > 0 && validPhaseIds.size > 0) {
+    const nextEnabledPhases = rawPhases.filter((p) => validPhaseIds.has(p));
     deterministic.push({
-      id: "mig-config-phases",
+      id: "mig-prune-invalid-phases",
       kind: "deterministic",
-      artifactId: "workspace",
-      summary: `Remove unsupported phase(s) [${invalidPhases.join(", ")}] from workspace config`,
-      reason: `Enabled phases must belong to [${ALL_PHASES.join(", ")}].`,
+      artifactId: "config",
+      summary: `Prune removed phases (${invalidPhases.join(", ")}) from config.enabledPhases`,
+      reason: `Phases [${invalidPhases.join(", ")}] are not declared by playbook "${playbook.id}".`,
       action: {
         op: "prune-invalid-phases",
         invalidPhases,
@@ -104,79 +117,81 @@ export function planWorkspaceMigration(
     });
   }
 
-  // 2. Remap pages with removed/invalid phases or unknown docTypes
-  for (const page of snapshot.pages) {
-    const phaseStr = page.phase as string;
-    if (!VALID_PHASE_SET.has(phaseStr)) {
-      const targetPhase = LEGACY_PHASE_MAP[phaseStr] ?? "plan";
-      deterministic.push({
-        id: `mig-phase-${page.slug}`,
-        kind: "deterministic",
-        artifactId: `page:${page.slug}`,
-        summary: `Move page "${page.slug}" from removed phase "${phaseStr}" to "${targetPhase}"`,
-        reason: `Phase "${phaseStr}" is no longer part of the core phase set.`,
-        action: {
-          op: "remap-page-phase",
-          slug: page.slug,
-          fromPhase: phaseStr,
-          toPhase: targetPhase,
-        },
-      });
-    }
+  // Playbook-declared versioned migration steps (storage-agnostic)
+  const pendingSteps = selectPendingPlaybookMigrations(
+    snapshot.config.playbookVersion,
+    { manifest: playbook, migrations: bundleMigrations },
+  );
+  const evalCtx = {
+    config: snapshot.config,
+    pages: snapshot.pages,
+    iterations: snapshot.iterations ?? [],
+    records: snapshot.records ?? {},
+  };
 
-    if (!knownTemplates.has(page.docType)) {
-      const targetDocType = LEGACY_DOCTYPE_MAP[page.docType] ?? "note";
+  for (const step of pendingSteps) {
+    if (step.applies && !step.applies(evalCtx)) continue;
+    if (step.kind === "deterministic") {
       deterministic.push({
-        id: `mig-doctype-${page.slug}`,
+        id: `pb-mig-${step.id}`,
         kind: "deterministic",
-        artifactId: `page:${page.slug}`,
-        summary: `Remap page "${page.slug}" from unknown template "${page.docType}" to "${targetDocType}"`,
-        reason: `Template "${page.docType}" is not registered in the active playbook or workspace templates.`,
-        action: {
-          op: "remap-page-doctype",
-          slug: page.slug,
-          fromDocType: page.docType,
-          toDocType: targetDocType,
-        },
+        artifactId: `playbook:${playbook.id}`,
+        summary: step.summary,
+        reason: `Playbook "${playbook.id}" upgrade ${snapshot.config.playbookVersion ?? "0.0.0"} -> ${step.toVersion}`,
+        playbookStepId: step.id,
       });
+    } else {
+      const prompt = step.llmPrompt?.(evalCtx) ?? step.summary;
+      if (prompt) {
+        llmAssisted.push({
+          id: `pb-mig-${step.id}`,
+          kind: "llm-assisted",
+          artifactId: `playbook:${playbook.id}`,
+          summary: step.summary,
+          reason: `Playbook "${playbook.id}" semantic upgrade to ${step.toVersion}`,
+          playbookStepId: step.id,
+          llmGuidance: prompt,
+        });
+      }
     }
   }
 
-  // 3. Surface non-deterministic validation issues (broken links, diagram syntax, cycles, etc.) for LLM-assisted migration
-  const deterministicCodes = new Set([
-    "page-invalid-phase",
-    "page-unknown-template",
-  ]);
+  // Surface remaining validation issues that need semantic/LLM fixes
+  const handledIssues = (issue: ValidationIssue): boolean =>
+    issue.code === "page-unknown-template" ||
+    issue.code === "page-invalid-phase" ||
+    issue.code === "page-broken-link";
+
   for (const issue of validation.issues) {
-    if (deterministicCodes.has(issue.code)) continue;
+    if (!handledIssues(issue)) continue;
     llmAssisted.push({
-      id: `mig-llm-${issue.code}-${issue.artifactId}`,
+      id: `mig-val-${issue.code}-${issue.artifactId}`,
       kind: "llm-assisted",
       artifactId: issue.artifactId,
       summary: issue.message,
-      reason: `Validation ${issue.severity} (${issue.code}) requires semantic judgment to migrate safely.`,
-      llmGuidance:
-        issue.suggestion ??
-        `Inspect ${issue.location} and update it via the atelier CLI so \`atelier validate --strict\` passes.`,
+      reason: `Validation issue (${issue.code}) under playbook "${playbook.id}" v${playbook.version}`,
+      llmGuidance: issue.suggestion ?? issue.message,
     });
   }
 
   const llmPrompt =
     llmAssisted.length > 0
       ? [
-          `Migrate the Atelier workspace (${snapshot.config.id}) by resolving the following semantic/structural items that cannot be auto-migrated deterministically:`,
+          `Migrate workspace "${snapshot.config.title}" to Playbook "${playbook.id}" v${playbook.version}.`,
+          `Address these ${llmAssisted.length} semantic migration item(s) using the uniform Atelier CLI (patch-page / upsert-page / record):`,
           ...llmAssisted.map(
             (item, idx) =>
-              `${idx + 1}. [${item.artifactId}] ${item.summary}${item.llmGuidance ? ` — ${item.llmGuidance}` : ""}`,
+              `${idx + 1}. [${item.artifactId}] ${item.summary} — ${item.llmGuidance ?? item.reason}`,
           ),
-          "",
-          "Use `atelier` CLI subcommands (`upsert-page`, `upsert-diagram`, `upsert-template`, `delete-page`, etc.) and finish by running `atelier validate --strict`.",
+          "Run `atelier validate --strict` after applying upgrades.",
         ].join("\n")
       : null;
 
   return {
     workspaceId: snapshot.config.id,
-    playbookId: snapshot.config.playbookId,
+    playbookId: playbook.id,
+    fromVersion: snapshot.config.playbookVersion ?? "0.0.0",
+    toVersion: playbook.version,
     deterministic,
     llmAssisted,
     totalCount: deterministic.length + llmAssisted.length,

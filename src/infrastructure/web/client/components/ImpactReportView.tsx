@@ -12,22 +12,34 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import {
-  type EvaluatedImpactMeasure,
-  type EvaluatedImpactReport,
-  type ExecutablePlan,
-  type ImpactVerdict,
-  type MeasureStatus,
-  PHASE_CATALOG,
-  type RecordedImpactMeasure,
+import type {
+  EvaluatedImpactMeasure,
+  EvaluatedImpactReport,
+  ImpactVerdict,
+  MeasureStatus,
+  Playbook,
+  RecordedImpactMeasure,
 } from "../../../../model/index.ts";
 import { emitSignal, saveImpactReport } from "../api.ts";
 import { usePersistedState } from "../ui-storage.ts";
 
-interface ImpactReportViewProps {
+export interface ImpactTelemetryTile {
+  readonly label: string;
+  readonly value: string;
+  readonly detail: string;
+}
+
+export interface ImpactMeasureHint {
+  readonly dataSource?: string;
+  readonly extractionTool?: string;
+}
+
+export interface ImpactReportViewProps {
   readonly initiativeTitle: string;
   readonly report: EvaluatedImpactReport;
-  readonly plan?: ExecutablePlan | null;
+  readonly playbook: Playbook;
+  readonly extraTelemetryTiles?: readonly ImpactTelemetryTile[];
+  readonly measureHints?: ReadonlyMap<string, ImpactMeasureHint>;
   readonly onSaved: () => void;
 }
 
@@ -50,21 +62,24 @@ const VERDICT_META: Record<
   },
   partial: {
     label: "Mixed Impact",
-    subtitle: "Most measures met target; a few areas still have room to improve.",
+    subtitle:
+      "Most measures met target; a few areas still have room to improve.",
     bg: "var(--warn-subtle)",
     border: "var(--warn-border)",
     fg: "var(--warn-text)",
   },
   "not-validated": {
     label: "Low Impact",
-    subtitle: "Observed results fell short of target — tighten the workflow or adjust approach.",
+    subtitle:
+      "Observed results fell short of target — tighten the workflow or adjust approach.",
     bg: "var(--danger-subtle)",
     border: "var(--danger-text)",
     fg: "var(--danger-text)",
   },
   "insufficient-data": {
     label: "Gathering Evidence",
-    subtitle: "Live telemetry and post-build observations will populate this view as you work.",
+    subtitle:
+      "Live telemetry and post-build observations will populate this view as you work.",
     bg: "var(--bg-subtle)",
     border: "var(--border-default)",
     fg: "var(--text-support)",
@@ -73,7 +88,12 @@ const VERDICT_META: Record<
 
 const STATUS_BADGE: Record<
   MeasureStatus,
-  { readonly label: string; readonly bg: string; readonly fg: string; readonly border: string }
+  {
+    readonly label: string;
+    readonly bg: string;
+    readonly fg: string;
+    readonly border: string;
+  }
 > = {
   met: {
     label: "Met",
@@ -107,7 +127,13 @@ function formatMs(ms: number | null): string {
   return `${(ms / 1000).toFixed(2)} s`;
 }
 
-function ScoreRing({ met, evaluated }: { readonly met: number; readonly evaluated: number }) {
+function ScoreRing({
+  met,
+  evaluated,
+}: {
+  readonly met: number;
+  readonly evaluated: number;
+}) {
   const pct = evaluated === 0 ? 0 : Math.round((met / evaluated) * 100);
   const r = 38;
   const circ = 2 * Math.PI * r;
@@ -122,8 +148,22 @@ function ScoreRing({ met, evaluated }: { readonly met: number; readonly evaluate
           : "var(--danger-text)";
 
   return (
-    <svg width="96" height="96" viewBox="0 0 96 96" className="shrink-0" aria-label={`Score ${pct}%`}>
-      <circle cx="48" cy="48" r={r} fill="none" stroke="var(--border-subtle)" strokeWidth="6" />
+    <svg
+      width="96"
+      height="96"
+      viewBox="0 0 96 96"
+      className="shrink-0"
+      role="img"
+      aria-label={`Score ${pct}%`}
+    >
+      <circle
+        cx="48"
+        cy="48"
+        r={r}
+        fill="none"
+        stroke="var(--border-subtle)"
+        strokeWidth="6"
+      />
       <circle
         cx="48"
         cy="48"
@@ -144,22 +184,40 @@ function ScoreRing({ met, evaluated }: { readonly met: number; readonly evaluate
       >
         {evaluated === 0 ? "—" : `${pct}%`}
       </text>
-      <text x="48" y="61" textAnchor="middle" fontSize="11" fill="var(--text-muted)">
+      <text
+        x="48"
+        y="61"
+        textAnchor="middle"
+        fontSize="11"
+        fill="var(--text-muted)"
+      >
         {met} of {evaluated} met
       </text>
     </svg>
   );
 }
 
-function PhaseReviewChart({ report }: { readonly report: EvaluatedImpactReport }) {
-  const { commentsByPhase, humanCommentsTotal, highLeverageSharePercent } = report.telemetry;
+function PhaseReviewChart({
+  report,
+  playbook,
+}: {
+  readonly report: EvaluatedImpactReport;
+  readonly playbook: Playbook;
+}) {
+  const { commentsByPhase, humanCommentsTotal, highLeverageSharePercent } =
+    report.telemetry;
   const maxCount = Math.max(1, ...commentsByPhase.map((b) => b.comments));
+  const phaseMap = new Map(playbook.phases.map((p) => [p.id, p]));
+  const highLeverageSet = new Set(playbook.highLeveragePhases ?? []);
 
   return (
     <div className="at-surface border p-6">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <BarChart3 className="h-4 w-4" style={{ color: "var(--accent-text)" }} />
+          <BarChart3
+            className="h-4 w-4"
+            style={{ color: "var(--accent-text)" }}
+          />
           Where Feedback Landed
         </h3>
         <span className="at-text-muted text-xs">
@@ -169,20 +227,29 @@ function PhaseReviewChart({ report }: { readonly report: EvaluatedImpactReport }
         </span>
       </div>
       <p className="at-text-muted mt-1 text-xs leading-relaxed">
-        Comments in Discuss, Model, and Plan catch design issues while they are still cheap to fix.
+        Comments in high-leverage upstream phases catch design issues while they
+        are still cheap to fix.
       </p>
 
       <div className="mt-5 space-y-3.5">
         {commentsByPhase.map((bucket) => {
-          const isHighLeverage =
-            bucket.phase === "discuss" || bucket.phase === "model" || bucket.phase === "plan";
+          const isHighLeverage = highLeverageSet.has(bucket.phase);
+          const label =
+            phaseMap.get(bucket.phase)?.shortLabel ??
+            phaseMap.get(bucket.phase)?.label ??
+            bucket.phase;
           const widthPct =
-            humanCommentsTotal === 0 ? 0 : Math.round((bucket.comments / maxCount) * 100);
+            humanCommentsTotal === 0
+              ? 0
+              : Math.round((bucket.comments / maxCount) * 100);
           return (
             <div key={bucket.phase} className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium" style={{ color: "var(--text-default)" }}>
-                  {PHASE_CATALOG[bucket.phase].shortLabel}
+                <span
+                  className="font-medium"
+                  style={{ color: "var(--text-default)" }}
+                >
+                  {label}
                   {isHighLeverage && (
                     <span
                       className="ml-2 text-[10px] font-medium"
@@ -201,7 +268,9 @@ function PhaseReviewChart({ report }: { readonly report: EvaluatedImpactReport }
                   className="h-full transition-all"
                   style={{
                     width: `${widthPct}%`,
-                    backgroundColor: isHighLeverage ? "var(--accent-bg)" : "var(--text-muted)",
+                    backgroundColor: isHighLeverage
+                      ? "var(--accent-bg)"
+                      : "var(--text-muted)",
                     opacity: bucket.comments === 0 ? 0 : 0.85,
                   }}
                 />
@@ -214,7 +283,11 @@ function PhaseReviewChart({ report }: { readonly report: EvaluatedImpactReport }
   );
 }
 
-function SignalLatencyChart({ report }: { readonly report: EvaluatedImpactReport }) {
+function SignalLatencyChart({
+  report,
+}: {
+  readonly report: EvaluatedImpactReport;
+}) {
   const points = report.telemetry.signalLatencies.slice(-12);
   const targetMs = 5000;
   const maxMs = Math.max(targetMs, ...points.map((p) => p.pickupMs), 1000);
@@ -241,7 +314,8 @@ function SignalLatencyChart({ report }: { readonly report: EvaluatedImpactReport
         </span>
       </div>
       <p className="at-text-muted mt-1 text-xs leading-relaxed">
-        How quickly the listening agent picked up each signal from the UI (dashed line = 5 s target).
+        How quickly the listening agent picked up each signal from the UI
+        (dashed line = 5 s target).
       </p>
 
       {points.length === 0 ? (
@@ -273,10 +347,22 @@ function SignalLatencyChart({ report }: { readonly report: EvaluatedImpactReport
             strokeDasharray="4 4"
             opacity="0.7"
           />
-          <text x={padL - 6} y={targetY + 3} textAnchor="end" fontSize="10" fill="var(--positive-text)">
+          <text
+            x={padL - 6}
+            y={targetY + 3}
+            textAnchor="end"
+            fontSize="10"
+            fill="var(--positive-text)"
+          >
             5s
           </text>
-          <text x={padL - 6} y={padT + plotH + 3} textAnchor="end" fontSize="10" fill="var(--text-muted)">
+          <text
+            x={padL - 6}
+            y={padT + plotH + 3}
+            textAnchor="end"
+            fontSize="10"
+            fill="var(--text-muted)"
+          >
             0
           </text>
 
@@ -294,11 +380,15 @@ function SignalLatencyChart({ report }: { readonly report: EvaluatedImpactReport
                   y={y}
                   width={barW}
                   height={barH}
-                  fill={underTarget ? "var(--positive-text)" : "var(--warn-text)"}
+                  fill={
+                    underTarget ? "var(--positive-text)" : "var(--warn-text)"
+                  }
                   opacity="0.82"
                 >
                   <title>{`${pt.id}: ${formatMs(pt.pickupMs)} pickup${
-                    pt.turnaroundMs !== null ? ` · ${formatMs(pt.turnaroundMs)} total` : ""
+                    pt.turnaroundMs !== null
+                      ? ` · ${formatMs(pt.turnaroundMs)} total`
+                      : ""
                   }`}</title>
                 </rect>
                 <text
@@ -308,7 +398,9 @@ function SignalLatencyChart({ report }: { readonly report: EvaluatedImpactReport
                   fontSize="9"
                   fill="var(--text-muted)"
                 >
-                  {pt.pickupMs < 1000 ? `${pt.pickupMs}` : `${(pt.pickupMs / 1000).toFixed(1)}s`}
+                  {pt.pickupMs < 1000
+                    ? `${pt.pickupMs}`
+                    : `${(pt.pickupMs / 1000).toFixed(1)}s`}
                 </text>
                 <text
                   x={x + barW / 2}
@@ -331,34 +423,44 @@ function SignalLatencyChart({ report }: { readonly report: EvaluatedImpactReport
 export function ImpactReportView({
   initiativeTitle,
   report,
-  plan = null,
+  playbook,
+  extraTelemetryTiles = [],
+  measureHints,
   onSaved,
 }: ImpactReportViewProps) {
   const [activeTab, setActiveTab] = usePersistedState<"initiative" | "atelier">(
     "impact-tab",
     "initiative",
-    (v): v is "initiative" | "atelier" =>
-      v === "initiative" || v === "atelier",
+    (v): v is "initiative" | "atelier" => v === "initiative" || v === "atelier",
   );
   const [editing, setEditing] = useState(false);
   const [summary, setSummary] = useState(report.summary);
-  const [verdictOverride, setVerdictOverride] = useState<ImpactVerdict | "auto">(
-    report.verdictOverridden ? report.verdict : "auto",
-  );
-  const [draftMeasures, setDraftMeasures] = useState<RecordedImpactMeasure[]>(() =>
-    report.measures.map((m) => ({
-      id: m.id,
-      metric: m.metric,
-      target: m.target,
-      observed: m.observed,
-      status: m.status,
-      ...(m.baseline ? { baseline: m.baseline } : {}),
-      ...(m.timeframe ? { timeframe: m.timeframe } : {}),
-      ...(m.evidence ? { evidence: m.evidence } : {}),
-      ...(m.numericValue !== undefined ? { numericValue: m.numericValue } : {}),
-      ...(m.numericTarget !== undefined ? { numericTarget: m.numericTarget } : {}),
-      ...(m.unit ? { unit: m.unit } : {}),
-    })),
+  const [verdictOverride, setVerdictOverride] = useState<
+    ImpactVerdict | "auto"
+  >(report.verdictOverridden ? report.verdict : "auto");
+  const [draftMeasures, setDraftMeasures] = useState<RecordedImpactMeasure[]>(
+    () =>
+      report.measures
+        .filter((m) => m.source !== "auto-telemetry")
+        .map((m) => ({
+          id: m.id,
+          metric: m.metric,
+          target: m.target,
+          observed: m.observed,
+          status: m.status,
+          ...(m.baseline ? { baseline: m.baseline } : {}),
+          ...(m.timeframe ? { timeframe: m.timeframe } : {}),
+          ...(m.dataSource ? { dataSource: m.dataSource } : {}),
+          ...(m.extractionTool ? { extractionTool: m.extractionTool } : {}),
+          ...(m.evidence ? { evidence: m.evidence } : {}),
+          ...(m.numericValue !== undefined
+            ? { numericValue: m.numericValue }
+            : {}),
+          ...(m.numericTarget !== undefined
+            ? { numericTarget: m.numericTarget }
+            : {}),
+          ...(m.unit ? { unit: m.unit } : {}),
+        })),
   );
   const [saving, setSaving] = useState(false);
 
@@ -368,19 +470,27 @@ export function ImpactReportView({
     setSummary(report.summary);
     setVerdictOverride(report.verdictOverridden ? report.verdict : "auto");
     setDraftMeasures(
-      report.measures.map((m) => ({
-        id: m.id,
-        metric: m.metric,
-        target: m.target,
-        observed: m.observed,
-        status: m.status,
-        ...(m.baseline ? { baseline: m.baseline } : {}),
-        ...(m.timeframe ? { timeframe: m.timeframe } : {}),
-        ...(m.evidence ? { evidence: m.evidence } : {}),
-        ...(m.numericValue !== undefined ? { numericValue: m.numericValue } : {}),
-        ...(m.numericTarget !== undefined ? { numericTarget: m.numericTarget } : {}),
-        ...(m.unit ? { unit: m.unit } : {}),
-      })),
+      report.measures
+        .filter((m) => m.source !== "auto-telemetry")
+        .map((m) => ({
+          id: m.id,
+          metric: m.metric,
+          target: m.target,
+          observed: m.observed,
+          status: m.status,
+          ...(m.baseline ? { baseline: m.baseline } : {}),
+          ...(m.timeframe ? { timeframe: m.timeframe } : {}),
+          ...(m.dataSource ? { dataSource: m.dataSource } : {}),
+          ...(m.extractionTool ? { extractionTool: m.extractionTool } : {}),
+          ...(m.evidence ? { evidence: m.evidence } : {}),
+          ...(m.numericValue !== undefined
+            ? { numericValue: m.numericValue }
+            : {}),
+          ...(m.numericTarget !== undefined
+            ? { numericTarget: m.numericTarget }
+            : {}),
+          ...(m.unit ? { unit: m.unit } : {}),
+        })),
     );
     setEditing(true);
   };
@@ -391,7 +501,9 @@ export function ImpactReportView({
       await saveImpactReport({
         summary: summary.trim(),
         overallVerdict: verdictOverride === "auto" ? null : verdictOverride,
-        recordedMeasures: draftMeasures.filter((m) => m.metric.trim() && m.target.trim()),
+        recordedMeasures: draftMeasures.filter(
+          (m) => m.metric.trim() && m.target.trim(),
+        ),
       });
       setEditing(false);
       onSaved();
@@ -413,8 +525,13 @@ export function ImpactReportView({
     ]);
   };
 
-  const updateMeasure = (idx: number, patch: Partial<RecordedImpactMeasure>) => {
-    setDraftMeasures((prev) => prev.map((m, i) => (i === idx ? { ...m, ...patch } : m)));
+  const updateMeasure = (
+    idx: number,
+    patch: Partial<RecordedImpactMeasure>,
+  ) => {
+    setDraftMeasures((prev) =>
+      prev.map((m, i) => (i === idx ? { ...m, ...patch } : m)),
+    );
   };
 
   const removeMeasure = (idx: number) => {
@@ -427,9 +544,6 @@ export function ImpactReportView({
   const atelierMeasures = report.measures.filter(
     (m) => m.source === "auto-telemetry",
   );
-  const planMeasureById = new Map(
-    (plan?.measures ?? []).map((pm) => [pm.id, pm]),
-  );
 
   const initMet = initiativeMeasures.filter((m) => m.status === "met").length;
   const initEval = initiativeMeasures.filter(
@@ -440,14 +554,44 @@ export function ImpactReportView({
     (m) => m.status !== "pending",
   ).length;
 
+  const coreTiles: ImpactTelemetryTile[] = [
+    ...extraTelemetryTiles,
+    {
+      label: "Upstream Critique",
+      value:
+        report.telemetry.highLeverageSharePercent === null
+          ? "—"
+          : `${report.telemetry.highLeverageSharePercent}%`,
+      detail: `${report.telemetry.highLeverageComments} of ${report.telemetry.humanCommentsTotal} comments`,
+    },
+    {
+      label: "Median Pickup",
+      value: formatMs(report.telemetry.medianPickupMs),
+      detail: `${report.telemetry.signalLatencies.length} signals measured`,
+    },
+    {
+      label: "Docs in Sync",
+      value: `${report.telemetry.driftFresh}/${report.telemetry.driftTotal}`,
+      detail:
+        report.telemetry.driftStale === 0
+          ? "Zero drift"
+          : `${report.telemetry.driftStale} need sync`,
+    },
+  ];
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-8" data-atelier-component="impact-report-view">
+    <div
+      className="mx-auto max-w-4xl space-y-6 pb-8"
+      data-atelier-component="impact-report-view"
+    >
       {/* Header + Segmented Separation: Initiative Impact vs Atelier Telemetry */}
       <div className="at-surface border p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-3">
-              <h2 className="text-lg font-bold tracking-tight">Atelier Impact</h2>
+              <h2 className="text-lg font-bold tracking-tight">
+                Atelier Impact
+              </h2>
               <span
                 className="inline-flex items-center gap-1.5 border px-2.5 py-0.5 text-xs font-semibold"
                 style={{
@@ -458,7 +602,8 @@ export function ImpactReportView({
               >
                 {report.verdict === "validated" ? (
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                ) : report.verdict === "not-validated" || report.verdict === "partial" ? (
+                ) : report.verdict === "not-validated" ||
+                  report.verdict === "partial" ? (
                   <AlertTriangle className="h-3.5 w-3.5" />
                 ) : (
                   <Activity className="h-3.5 w-3.5" />
@@ -467,7 +612,8 @@ export function ImpactReportView({
               </span>
             </div>
             <p className="at-text-muted mt-1 text-xs">
-              {initiativeTitle} · Initiative outcomes and Atelier workflow telemetry are tracked separately.
+              {initiativeTitle} · Initiative outcomes and Atelier workflow
+              telemetry are tracked separately.
             </p>
           </div>
 
@@ -487,7 +633,7 @@ export function ImpactReportView({
                         label: "Atelier Impact",
                       },
                       message:
-                        "For every initiative hypothesis measure, query its configured data source / extraction tool and persist observed outcomes via `atelier save-impact-report`.",
+                        "For every initiative measure, verify observed outcomes and persist them via `atelier save-impact-report`.",
                     },
                   ],
                 })
@@ -528,7 +674,8 @@ export function ImpactReportView({
               activeTab === "initiative" ? "at-btn-primary" : "at-btn-secondary"
             }`}
           >
-            Initiative Goals &amp; Measures ({initMet}/{initiativeMeasures.length})
+            Initiative Goals &amp; Measures ({initMet}/
+            {initiativeMeasures.length})
           </button>
           <button
             type="button"
@@ -540,7 +687,8 @@ export function ImpactReportView({
               activeTab === "atelier" ? "at-btn-primary" : "at-btn-secondary"
             }`}
           >
-            Atelier Process &amp; Telemetry ({atelierMet}/{atelierMeasures.length})
+            Atelier Process &amp; Telemetry ({atelierMet}/
+            {atelierMeasures.length})
           </button>
         </div>
       </div>
@@ -556,7 +704,7 @@ export function ImpactReportView({
                 </div>
                 <p className="at-text-support text-sm leading-relaxed">
                   {report.summary ||
-                    "Product and engineering hypothesis measures defined for this initiative."}
+                    "Outcome measures defined for this initiative."}
                 </p>
               </div>
             </div>
@@ -565,196 +713,236 @@ export function ImpactReportView({
           <div className="at-surface border p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-semibold">
-                  Initiative Hypothesis Measures
-                </h3>
+                <h3 className="text-sm font-semibold">Initiative Measures</h3>
                 <p className="at-text-muted mt-0.5 text-xs">
-                  Project goals, targets, baselines, data sources, and observed outcomes.
+                  Project goals, targets, baselines, data sources, and observed
+                  outcomes.
                 </p>
               </div>
-          {editing && (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={addMeasure}
-                className="at-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void handleSave()}
-                className="at-btn-primary inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5" />
-                {saving ? "Saving…" : "Save"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditing(false)}
-                className="at-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold"
-              >
-                <X className="h-3.5 w-3.5" />
-                Cancel
-              </button>
-            </div>
-          )}
-        </div>
-
-        {editing ? (
-          <div className="mt-5 space-y-4">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div className="md:col-span-2">
-                <label className="at-text-muted mb-1 block text-xs font-medium">Summary</label>
-                <textarea
-                  rows={3}
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  placeholder="Was Atelier useful on this initiative? What worked and what didn't?"
-                  className="at-input w-full p-2.5 text-sm leading-relaxed"
-                />
-              </div>
-              <div>
-                <label className="at-text-muted mb-1 block text-xs font-medium">Verdict</label>
-                <select
-                  value={verdictOverride}
-                  onChange={(e) => setVerdictOverride(e.target.value as ImpactVerdict | "auto")}
-                  className="at-input w-full px-2.5 py-2 text-xs"
-                >
-                  <option value="auto">Auto-compute from measures</option>
-                  <option value="validated">Atelier Paid Off</option>
-                  <option value="partial">Mixed Impact</option>
-                  <option value="not-validated">Low Impact</option>
-                  <option value="insufficient-data">Gathering Evidence</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {draftMeasures.map((m, idx) => (
-                <div
-                  key={m.id}
-                  className="at-subtle grid grid-cols-1 gap-2.5 border p-3.5 md:grid-cols-12"
-                >
-                  <input
-                    value={m.metric}
-                    onChange={(e) => updateMeasure(idx, { metric: e.target.value })}
-                    placeholder="Measure name"
-                    className="at-input px-2.5 py-1.5 text-xs md:col-span-4"
-                  />
-                  <input
-                    value={m.target}
-                    onChange={(e) => updateMeasure(idx, { target: e.target.value })}
-                    placeholder="Target"
-                    className="at-input px-2.5 py-1.5 text-xs md:col-span-3"
-                  />
-                  <input
-                    value={m.observed}
-                    onChange={(e) => updateMeasure(idx, { observed: e.target.value })}
-                    placeholder="Observed outcome"
-                    className="at-input px-2.5 py-1.5 text-xs md:col-span-3"
-                  />
-                  <select
-                    value={m.status}
-                    onChange={(e) =>
-                      updateMeasure(idx, { status: e.target.value as MeasureStatus })
-                    }
-                    className="at-input px-2 py-1.5 text-xs md:col-span-1"
-                  >
-                    <option value="met">Met</option>
-                    <option value="at-risk">At risk</option>
-                    <option value="missed">Missed</option>
-                    <option value="pending">Pending</option>
-                  </select>
+              {editing && (
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => removeMeasure(idx)}
-                    className="at-btn-secondary flex items-center justify-center px-2 py-1.5 text-xs md:col-span-1"
-                    aria-label="Remove measure"
+                    onClick={addMeasure}
+                    className="at-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" />
+                    Add
                   </button>
-                  <input
-                    value={m.evidence ?? ""}
-                    onChange={(e) => updateMeasure(idx, { evidence: e.target.value })}
-                    placeholder="Evidence or verification command (optional)"
-                    className="at-input px-2.5 py-1.5 text-xs md:col-span-12"
-                  />
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSave()}
+                    className="at-btn-primary inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold disabled:opacity-50"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {saving ? "Saving…" : "Save"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(false)}
+                    className="at-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Cancel
+                  </button>
                 </div>
-              ))}
+              )}
             </div>
-          </div>
-        ) : initiativeMeasures.length === 0 ? (
-          <p className="at-text-muted mt-4 text-xs">
-            No initiative measures defined yet. Add hypothesis measures to the Executable Plan or click{" "}
-            <strong>Edit Measures</strong> to record one.
-          </p>
-        ) : (
-          <div className="at-border-subtle mt-5 divide-y">
-            {initiativeMeasures.map((m: EvaluatedImpactMeasure) => {
-              const badge = STATUS_BADGE[m.status];
-              const pm = planMeasureById.get(m.id);
-              const dataSource = m.dataSource ?? pm?.dataSource;
-              const extractionTool = m.extractionTool ?? pm?.extractionTool;
-              return (
-                <div key={m.id} className="at-border-subtle py-4 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-medium" style={{ color: "var(--text-default)" }}>
-                      {m.metric}
+
+            {editing ? (
+              <div className="mt-5 space-y-4">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <label className="block md:col-span-2">
+                    <span className="at-text-muted mb-1 block text-xs font-medium">
+                      Summary
                     </span>
-                    <span
-                      className="border px-2 py-0.5 text-[11px] font-semibold"
-                      style={{
-                        backgroundColor: badge.bg,
-                        color: badge.fg,
-                        borderColor: badge.border,
-                      }}
+                    <textarea
+                      rows={3}
+                      value={summary}
+                      onChange={(e) => setSummary(e.target.value)}
+                      placeholder="Was Atelier useful on this initiative? What worked and what didn't?"
+                      className="at-input w-full p-2.5 text-sm leading-relaxed"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="at-text-muted mb-1 block text-xs font-medium">
+                      Verdict
+                    </span>
+                    <select
+                      value={verdictOverride}
+                      onChange={(e) =>
+                        setVerdictOverride(
+                          e.target.value as ImpactVerdict | "auto",
+                        )
+                      }
+                      className="at-input w-full px-2.5 py-2 text-xs"
                     >
-                      {badge.label}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1 text-xs">
-                    {m.baseline && (
-                      <span className="at-text-muted">
-                        Baseline: <span className="at-text-support">{m.baseline}</span>
-                      </span>
-                    )}
-                    <span className="at-text-muted">
-                      Target: <span className="at-text-support">{m.target}</span>
-                    </span>
-                    <span className="at-text-muted">
-                      Observed:{" "}
-                      <span className="font-medium" style={{ color: "var(--text-default)" }}>
-                        {m.observed}
-                      </span>
-                    </span>
-                    {m.timeframe && (
-                      <span className="at-text-muted">
-                        Window: <span className="at-text-support">{m.timeframe}</span>
-                      </span>
-                    )}
-                  </div>
-                  {(dataSource || extractionTool) && (
-                    <div className="at-text-muted mt-1.5 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px]">
-                      {dataSource && <span>Source: {dataSource}</span>}
-                      {extractionTool && <span>Extract: {extractionTool}</span>}
-                    </div>
-                  )}
-                  {m.evidence && (
-                    <div className="at-text-muted mt-1 text-[11px]">{m.evidence}</div>
-                  )}
+                      <option value="auto">Auto-compute from measures</option>
+                      <option value="validated">Atelier Paid Off</option>
+                      <option value="partial">Mixed Impact</option>
+                      <option value="not-validated">Low Impact</option>
+                      <option value="insufficient-data">
+                        Gathering Evidence
+                      </option>
+                    </select>
+                  </label>
                 </div>
-              );
-            })}
+
+                <div className="space-y-3">
+                  {draftMeasures.map((m, idx) => (
+                    <div
+                      key={m.id}
+                      className="at-subtle grid grid-cols-1 gap-2.5 border p-3.5 md:grid-cols-12"
+                    >
+                      <input
+                        value={m.metric}
+                        onChange={(e) =>
+                          updateMeasure(idx, { metric: e.target.value })
+                        }
+                        placeholder="Measure name"
+                        className="at-input px-2.5 py-1.5 text-xs md:col-span-4"
+                      />
+                      <input
+                        value={m.target}
+                        onChange={(e) =>
+                          updateMeasure(idx, { target: e.target.value })
+                        }
+                        placeholder="Target"
+                        className="at-input px-2.5 py-1.5 text-xs md:col-span-3"
+                      />
+                      <input
+                        value={m.observed}
+                        onChange={(e) =>
+                          updateMeasure(idx, { observed: e.target.value })
+                        }
+                        placeholder="Observed outcome"
+                        className="at-input px-2.5 py-1.5 text-xs md:col-span-3"
+                      />
+                      <select
+                        value={m.status}
+                        onChange={(e) =>
+                          updateMeasure(idx, {
+                            status: e.target.value as MeasureStatus,
+                          })
+                        }
+                        className="at-input px-2 py-1.5 text-xs md:col-span-1"
+                      >
+                        <option value="met">Met</option>
+                        <option value="at-risk">At risk</option>
+                        <option value="missed">Missed</option>
+                        <option value="pending">Pending</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => removeMeasure(idx)}
+                        className="at-btn-secondary flex items-center justify-center px-2 py-1.5 text-xs md:col-span-1"
+                        aria-label="Remove measure"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        value={m.evidence ?? ""}
+                        onChange={(e) =>
+                          updateMeasure(idx, { evidence: e.target.value })
+                        }
+                        placeholder="Evidence or verification command (optional)"
+                        className="at-input px-2.5 py-1.5 text-xs md:col-span-12"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : initiativeMeasures.length === 0 ? (
+              <p className="at-text-muted mt-4 text-xs">
+                No initiative measures defined yet. Click{" "}
+                <strong>Edit Measures</strong> to record one.
+              </p>
+            ) : (
+              <div className="at-border-subtle mt-5 divide-y">
+                {initiativeMeasures.map((m: EvaluatedImpactMeasure) => {
+                  const badge = STATUS_BADGE[m.status];
+                  const hint = measureHints?.get(m.id);
+                  const dataSource = m.dataSource ?? hint?.dataSource;
+                  const extractionTool =
+                    m.extractionTool ?? hint?.extractionTool;
+                  return (
+                    <div
+                      key={m.id}
+                      className="at-border-subtle py-4 first:pt-0 last:pb-0"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className="text-sm font-medium"
+                          style={{ color: "var(--text-default)" }}
+                        >
+                          {m.metric}
+                        </span>
+                        <span
+                          className="border px-2 py-0.5 text-[11px] font-semibold"
+                          style={{
+                            backgroundColor: badge.bg,
+                            color: badge.fg,
+                            borderColor: badge.border,
+                          }}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1 text-xs">
+                        {m.baseline && (
+                          <span className="at-text-muted">
+                            Baseline:{" "}
+                            <span className="at-text-support">
+                              {m.baseline}
+                            </span>
+                          </span>
+                        )}
+                        <span className="at-text-muted">
+                          Target:{" "}
+                          <span className="at-text-support">{m.target}</span>
+                        </span>
+                        <span className="at-text-muted">
+                          Observed:{" "}
+                          <span
+                            className="font-medium"
+                            style={{ color: "var(--text-default)" }}
+                          >
+                            {m.observed || "—"}
+                          </span>
+                        </span>
+                        {m.timeframe && (
+                          <span className="at-text-muted">
+                            Window:{" "}
+                            <span className="at-text-support">
+                              {m.timeframe}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      {(dataSource || extractionTool) && (
+                        <div className="at-text-muted mt-1.5 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px]">
+                          {dataSource && <span>Source: {dataSource}</span>}
+                          {extractionTool && (
+                            <span>Extract: {extractionTool}</span>
+                          )}
+                        </div>
+                      )}
+                      {m.evidence && (
+                        <div className="at-text-muted mt-1 text-[11px]">
+                          {m.evidence}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
-      </div>
         </>
       ) : (
         <>
-          {/* Atelier Process Telemetry Hero + 4 Stat Tiles */}
+          {/* Atelier Process Telemetry Hero + Stat Tiles */}
           <div className="at-surface border p-6">
             <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
               <ScoreRing met={atelierMet} evaluated={atelierEval} />
@@ -763,79 +951,51 @@ export function ImpactReportView({
                   Atelier Workflow Telemetry
                 </div>
                 <p className="at-text-support text-sm leading-relaxed">
-                  Internal Atelier process metrics — decision hygiene, upstream critique share,
+                  Internal Atelier process metrics — upstream critique share,
                   agent signal pickup latency, and document sync health.
                 </p>
               </div>
             </div>
 
             <div className="at-border-subtle mt-6 grid grid-cols-2 gap-4 border-t pt-5 sm:grid-cols-4">
-              <div>
-                <div className="at-text-muted text-xs">One-Way Doors</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums">
-                  {report.telemetry.hardDecisionsAccepted}/{report.telemetry.hardDecisionsTotal}
+              {coreTiles.map((tile) => (
+                <div key={tile.label}>
+                  <div className="at-text-muted text-xs">{tile.label}</div>
+                  <div className="mt-1 text-2xl font-bold tabular-nums">
+                    {tile.value}
+                  </div>
+                  <div className="at-text-muted mt-0.5 text-xs">
+                    {tile.detail}
+                  </div>
                 </div>
-                <div className="at-text-muted mt-0.5 text-xs">
-                  {report.telemetry.hardDecisionsPendingOrStale === 0
-                    ? "All settled"
-                    : `${report.telemetry.hardDecisionsPendingOrStale} open or unaligned`}
-                </div>
-              </div>
-
-              <div>
-                <div className="at-text-muted text-xs">Upstream Critique</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums">
-                  {report.telemetry.highLeverageSharePercent === null
-                    ? "—"
-                    : `${report.telemetry.highLeverageSharePercent}%`}
-                </div>
-                <div className="at-text-muted mt-0.5 text-xs">
-                  {report.telemetry.highLeverageComments} of {report.telemetry.humanCommentsTotal}{" "}
-                  comments
-                </div>
-              </div>
-
-              <div>
-                <div className="at-text-muted text-xs">Median Pickup</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums">
-                  {formatMs(report.telemetry.medianPickupMs)}
-                </div>
-                <div className="at-text-muted mt-0.5 text-xs">
-                  {report.telemetry.signalLatencies.length} signals measured
-                </div>
-              </div>
-
-              <div>
-                <div className="at-text-muted text-xs">Docs in Sync</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums">
-                  {report.telemetry.driftFresh}/{report.telemetry.driftTotal}
-                </div>
-                <div className="at-text-muted mt-0.5 text-xs">
-                  {report.telemetry.driftStale === 0
-                    ? "Zero drift"
-                    : `${report.telemetry.driftStale} need sync`}
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <PhaseReviewChart report={report} />
+            <PhaseReviewChart report={report} playbook={playbook} />
             <SignalLatencyChart report={report} />
           </div>
 
           <div className="at-surface border p-6">
             <h3 className="text-sm font-semibold">Atelier Process Measures</h3>
             <p className="at-text-muted mt-0.5 text-xs">
-              Auto-computed from decisions, comments, signals, and drift across this workspace.
+              Auto-computed from comments, signals, and drift across this
+              workspace.
             </p>
             <div className="at-border-subtle mt-5 divide-y">
               {atelierMeasures.map((m: EvaluatedImpactMeasure) => {
                 const badge = STATUS_BADGE[m.status];
                 return (
-                  <div key={m.id} className="at-border-subtle py-4 first:pt-0 last:pb-0">
+                  <div
+                    key={m.id}
+                    className="at-border-subtle py-4 first:pt-0 last:pb-0"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-medium" style={{ color: "var(--text-default)" }}>
+                      <span
+                        className="text-sm font-medium"
+                        style={{ color: "var(--text-default)" }}
+                      >
                         {m.metric}
                       </span>
                       <span
@@ -851,17 +1011,23 @@ export function ImpactReportView({
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1 text-xs">
                       <span className="at-text-muted">
-                        Target: <span className="at-text-support">{m.target}</span>
+                        Target:{" "}
+                        <span className="at-text-support">{m.target}</span>
                       </span>
                       <span className="at-text-muted">
                         Observed:{" "}
-                        <span className="font-medium" style={{ color: "var(--text-default)" }}>
+                        <span
+                          className="font-medium"
+                          style={{ color: "var(--text-default)" }}
+                        >
                           {m.observed}
                         </span>
                       </span>
                     </div>
                     {m.evidence && (
-                      <div className="at-text-muted mt-1 text-[11px]">{m.evidence}</div>
+                      <div className="at-text-muted mt-1 text-[11px]">
+                        {m.evidence}
+                      </div>
                     )}
                   </div>
                 );

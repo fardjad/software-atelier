@@ -1,31 +1,15 @@
-import type { Decision } from "./decisions.ts";
-import type { Diagram } from "./diagrams.ts";
-import type { DocumentTemplate } from "./templates.ts";
-import type { ImpactReportDocument } from "./impact-report.ts";
 import type {
-  BuildReport,
-  DiscoverySource,
-  ExecutablePlan,
-  GlossaryTerm,
-  IterationState,
-  PageDocument,
-  PhaseId,
-} from "./workspace.ts";
-import { ALL_PHASES } from "./workspace.ts";
+  CollectionRecord,
+  CollectionRecordsMap,
+  CollectionSpec,
+} from "./collections.ts";
+import { recordArtifactId } from "./collections.ts";
+import type { AlignmentPolicy, Playbook } from "./playbook.ts";
+import type { DocumentTemplate } from "./templates.ts";
+import type { IterationState, PageDocument, PhaseId } from "./workspace.ts";
 
-export type ArtifactKind =
-  "page" | "decision" | "diagram" | "glossary" | "sources" | "plan" | "report";
+export type ArtifactKind = "page" | "record";
 
-/**
- * Uniform deterministic artifact address across an entire Initiative:
- * - `page:<slug>`
- * - `decision:<id>`
- * - `diagram:<id>`
- * - `glossary`
- * - `sources`
- * - `plan`
- * - `report`
- */
 export type ArtifactId = string;
 
 export type DependencyEdgeKind = "explicit" | "reference" | "phase-flow";
@@ -39,7 +23,6 @@ export interface ArtifactEdge {
 
 export interface ArtifactBaselineEntry {
   readonly contentHash: string;
-  /** Hashes of direct & transitive upstream dependencies observed when this artifact was last saved/reconciled. */
   readonly reconciledInputs: Readonly<Record<ArtifactId, string>>;
   readonly updatedAt: string;
 }
@@ -60,6 +43,7 @@ export interface StaleReason {
 export interface ArtifactDriftNode {
   readonly id: ArtifactId;
   readonly kind: ArtifactKind;
+  readonly collection?: string;
   readonly phase: PhaseId;
   readonly label: string;
   readonly contentHash: string;
@@ -80,25 +64,15 @@ export interface InitiativeDriftReport {
 
 export interface DependencyEvaluationInput {
   readonly pages: readonly PageDocument[];
-  readonly sources: readonly DiscoverySource[];
-  readonly decisions: readonly Decision[];
-  readonly glossary: readonly GlossaryTerm[];
-  readonly diagrams: readonly Diagram[];
-  readonly plan: ExecutablePlan | null;
-  readonly report: BuildReport | null;
+  readonly records?: CollectionRecordsMap;
+  readonly collections?: readonly CollectionSpec[];
   readonly templates?: readonly DocumentTemplate[];
+  readonly playbook?: Playbook;
+  readonly alignmentPolicy?: AlignmentPolicy;
 }
 
 export function pageArtifactId(slug: string): ArtifactId {
   return `page:${slug}`;
-}
-
-export function decisionArtifactId(id: string): ArtifactId {
-  return `decision:${id}`;
-}
-
-export function diagramArtifactId(id: string): ArtifactId {
-  return `diagram:${id}`;
 }
 
 export function emptyDependencyBaseline(): DependencyBaseline {
@@ -107,24 +81,27 @@ export function emptyDependencyBaseline(): DependencyBaseline {
 
 /**
  * Pure, runtime-agnostic deterministic 64-bit FNV-1a hex fingerprint.
- * Uses only JS primitives so `src/model/` stays completely free of I/O or runtime imports.
  */
 export function fingerprintText(input: string): string {
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
-  for (let i = 0; i < input.length; i += 1) {
+  for (let i = 0; i < input.length; i++) {
     const ch = input.charCodeAt(i);
     h1 ^= ch;
     h1 = Math.imul(h1, 0x01000193);
     h2 ^= ch ^ (i & 0xff);
     h2 = Math.imul(h2, 0x85ebca6b);
   }
-  return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+  return (
+    (h1 >>> 0).toString(16).padStart(8, "0") +
+    (h2 >>> 0).toString(16).padStart(8, "0")
+  );
 }
 
 interface RawArtifactNode {
   readonly id: ArtifactId;
   readonly kind: ArtifactKind;
+  readonly collection?: string;
   readonly phase: PhaseId;
   readonly label: string;
   readonly contentHash: string;
@@ -134,194 +111,117 @@ function collectArtifacts(
   input: DependencyEvaluationInput,
 ): readonly RawArtifactNode[] {
   const nodes: RawArtifactNode[] = [];
-
-  nodes.push({
-    id: "sources",
-    kind: "sources",
-    phase: "discover",
-    label: "Discovery Sources",
-    contentHash: fingerprintText(
-      JSON.stringify(
-        input.sources.map((s) => ({
-          id: s.id,
-          title: s.title,
-          kind: s.kind,
-          content: s.content,
-          url: s.url ?? "",
-        })),
-      ),
-    ),
-  });
+  const defaultPhase = input.playbook?.phases[0]?.id ?? "default";
 
   for (const p of input.pages) {
     nodes.push({
       id: pageArtifactId(p.slug),
       kind: "page",
       phase: p.phase,
-      label: p.title,
+      label: p.title || p.slug,
       contentHash: fingerprintText(
         JSON.stringify({
+          slug: p.slug,
+          phase: p.phase,
+          docType: p.docType,
+          parentSlug: p.parentSlug ?? null,
+          dependsOn: p.dependsOn ?? [],
           title: p.title,
           summary: p.summary,
-          docType: p.docType,
-          parentSlug: p.parentSlug ?? "",
-          dependsOn: p.dependsOn ?? [],
-          body: p.body.trim(),
+          body: p.body,
         }),
       ),
     });
   }
 
-  for (const d of input.decisions) {
-    nodes.push({
-      id: decisionArtifactId(d.id),
-      kind: "decision",
-      phase: d.linkedPhases[0] ?? "discuss",
-      label: `${d.id}: ${d.title}`,
-      contentHash: fingerprintText(
-        JSON.stringify({
-          title: d.title,
-          verdict: d.verdict,
-          rationale: d.rationale,
-          reversalCost: d.reversalCost,
-          dependsOn: d.dependsOn,
-        }),
-      ),
-    });
-  }
+  const specById = new Map(
+    (input.collections ?? []).map((spec) => [spec.id, spec]),
+  );
 
-  for (const diag of input.diagrams) {
-    nodes.push({
-      id: diagramArtifactId(diag.id),
-      kind: "diagram",
-      phase: diag.phase,
-      label: diag.title,
-      contentHash: fingerprintText(
-        JSON.stringify({
-          title: diag.title,
-          description: diag.description,
-          kind: diag.kind,
-          svgSpec: diag.svgSpec ?? null,
-          mermaidSource: diag.mermaidSource ?? "",
-        }),
-      ),
-    });
-  }
-
-  nodes.push({
-    id: "glossary",
-    kind: "glossary",
-    phase: "model",
-    label: "Living Glossary",
-    contentHash: fingerprintText(
-      JSON.stringify(
-        input.glossary.map((g) => ({
-          id: g.id,
-          area: g.area,
-          term: g.term,
-          definition: g.definition,
-          aliases: g.aliases ?? [],
-        })),
-      ),
-    ),
-  });
-
-  if (input.plan) {
-    nodes.push({
-      id: "plan",
-      kind: "plan",
-      phase: "plan",
-      label: input.plan.title || "Executable Plan Spec",
-      contentHash: fingerprintText(
-        JSON.stringify({
-          title: input.plan.title,
-          intent: input.plan.intent,
-          constraints: input.plan.constraints,
-          invariants: input.plan.invariants,
-          steps: input.plan.steps.map((s) => ({
-            id: s.id,
-            title: s.title,
-            description: s.description,
-          })),
-          checks: input.plan.checks,
-          measures: input.plan.measures,
-        }),
-      ),
-    });
-  }
-
-  if (input.report) {
-    nodes.push({
-      id: "report",
-      kind: "report",
-      phase: "plan",
-      label: "Post-Build Report",
-      contentHash: fingerprintText(
-        JSON.stringify({
-          status: input.report.status,
-          summary: input.report.summary,
-          builtItems: input.report.builtItems,
-          checkResults: input.report.checkResults,
-          blockers: input.report.blockers,
-          deviations: input.report.deviations,
-          remainingWork: input.report.remainingWork,
-          machineryImprovements: input.report.machineryImprovements,
-        }),
-      ),
-    });
+  for (const [colId, list] of Object.entries(input.records ?? {})) {
+    const spec = specById.get(colId);
+    for (const rec of list) {
+      const summary = spec?.summarize(rec.data, rec.id);
+      const phase = summary?.phase ?? spec?.phase ?? defaultPhase;
+      const label = summary?.title
+        ? `${rec.id}: ${summary.title}`
+        : `${colId}:${rec.id}`;
+      nodes.push({
+        id: recordArtifactId(colId, rec.id),
+        kind: "record",
+        collection: colId,
+        phase,
+        label,
+        contentHash: fingerprintText(JSON.stringify(rec.data)),
+      });
+    }
   }
 
   return nodes;
 }
 
-const PHASE_ORDER: Readonly<Record<PhaseId, number>> = {
-  discover: 0,
-  discuss: 1,
-  model: 2,
-  plan: 3,
-};
+function buildPhaseOrderMap(
+  input: DependencyEvaluationInput,
+): ReadonlyMap<PhaseId, number> {
+  const map = new Map<PhaseId, number>();
+  if (input.playbook?.phases) {
+    const sorted = [...input.playbook.phases].sort((a, b) => a.order - b.order);
+    for (let idx = 0; idx < sorted.length; idx++) {
+      const p = sorted[idx];
+      if (p) map.set(p.id, idx);
+    }
+  }
+  return map;
+}
 
 function extractMarkdownReferences(
   body: string,
   knownIds: ReadonlySet<ArtifactId>,
+  recordIdLookup: ReadonlyMap<string, ArtifactId>,
 ): readonly { readonly id: ArtifactId; readonly reason: string }[] {
-  const refs: { id: ArtifactId; reason: string }[] = [];
-  const seen = new Set<string>();
+  const refs = new Map<ArtifactId, string>();
 
-  const add = (id: ArtifactId, reason: string) => {
-    if (!knownIds.has(id) || seen.has(id)) return;
-    seen.add(id);
-    refs.push({ id, reason });
-  };
-
-  for (const match of body.matchAll(/\[\[diagram:([a-zA-Z0-9._-]+)\]\]/g)) {
-    if (match[1])
-      add(diagramArtifactId(match[1]), `Embeds diagram ${match[1]}`);
+  // page:<slug> links
+  for (const m of body.matchAll(/(?:page:|#page:)([a-zA-Z0-9._-]+)/g)) {
+    const slug = m[1];
+    if (!slug) continue;
+    const id = pageArtifactId(slug);
+    if (knownIds.has(id)) {
+      refs.set(id, `References page:${slug}`);
+    }
   }
 
-  for (const match of body.matchAll(
-    /\]\((?:page:|#page:)([a-zA-Z0-9._-]+)\)/g,
+  // [[<kind>:<id>]] inline embeds -> match registered collection records by ID
+  for (const m of body.matchAll(
+    /\[\[([a-zA-Z0-9_-]+):([a-zA-Z0-9._-]+)\]\]/g,
   )) {
-    if (match[1]) add(pageArtifactId(match[1]), `Links to page ${match[1]}`);
+    const embedKind = m[1];
+    const embedId = m[2];
+    if (!embedKind || !embedId || embedKind === "block") continue;
+    const pluralId = recordArtifactId(`${embedKind}s`, embedId);
+    const exactId = recordArtifactId(embedKind, embedId);
+    const matched = knownIds.has(exactId)
+      ? exactId
+      : knownIds.has(pluralId)
+        ? pluralId
+        : recordIdLookup.get(embedId);
+    if (matched) {
+      refs.set(matched, `Embeds [[${embedKind}:${embedId}]]`);
+    }
   }
 
-  for (const match of body.matchAll(/\b(DEC-\d{2,4})\b/g)) {
-    if (match[1])
-      add(decisionArtifactId(match[1]), `References decision ${match[1]}`);
+  // Exact record ID token mentions (e.g. `DEC-001` or `dec-foo`)
+  for (const [recId, artId] of recordIdLookup.entries()) {
+    if (recId.length < 4 || recId === "default") continue;
+    if (refs.has(artId)) continue;
+    if (body.includes(recId)) {
+      refs.set(artId, `Mentions record ${recId}`);
+    }
   }
 
-  return refs;
+  return Array.from(refs.entries()).map(([id, reason]) => ({ id, reason }));
 }
 
-/**
- * Deterministically builds the cross-phase dependency graph from:
- * 1. Explicit `dependsOn` links on Decisions and PageDocuments
- * 2. Content references (`page:<slug>`, `[[diagram:<id>]]`, `DEC-xxx`)
- * 3. Playbook phase-flow rules (Discover -> Discuss -> Model -> Plan -> Report)
- *
- * Cycles are prevented deterministically: phase-flow edges only point strictly forward in phase order,
- * and reference edges from an index page to a child page under it never create a cycle with `parentSlug`.
- */
 export function buildArtifactDependencyGraph(
   input: DependencyEvaluationInput,
 ): {
@@ -329,10 +229,28 @@ export function buildArtifactDependencyGraph(
   readonly edges: readonly ArtifactEdge[];
 } {
   const rawNodes = collectArtifacts(input);
-  const nodeById = new Map(rawNodes.map((n) => [n.id, n]));
-  const knownIds = new Set(nodeById.keys());
-  const edgeMap = new Map<string, ArtifactEdge>();
+  const knownIds = new Set(rawNodes.map((n) => n.id));
+  const phaseOrder = buildPhaseOrderMap(input);
+  const phaseRank = (phase: PhaseId): number => phaseOrder.get(phase) ?? 99;
 
+  // Lookup bare record IDs -> record:<collection>:<id> when unambiguous
+  const recordIdLookup = new Map<string, ArtifactId>();
+  const duplicateRecordIds = new Set<string>();
+  for (const [colId, list] of Object.entries(input.records ?? {})) {
+    for (const rec of list) {
+      const artId = recordArtifactId(colId, rec.id);
+      if (recordIdLookup.has(rec.id)) {
+        duplicateRecordIds.add(rec.id);
+      } else {
+        recordIdLookup.set(rec.id, artId);
+      }
+    }
+  }
+  for (const dup of duplicateRecordIds) {
+    recordIdLookup.delete(dup);
+  }
+
+  const edgeMap = new Map<string, ArtifactEdge>();
   const addEdge = (
     from: ArtifactId,
     to: ArtifactId,
@@ -343,242 +261,182 @@ export function buildArtifactDependencyGraph(
     if (!knownIds.has(from) || !knownIds.has(to)) return;
     const key = `${from}->${to}`;
     const existing = edgeMap.get(key);
-    // Prefer higher-specificity edge kind: explicit > reference > phase-flow
-    const priority: Record<DependencyEdgeKind, number> = {
-      explicit: 3,
-      reference: 2,
-      "phase-flow": 1,
-    };
-    if (!existing || priority[kind] > priority[existing.kind]) {
+    const rank = (k: DependencyEdgeKind) =>
+      k === "explicit" ? 3 : k === "reference" ? 2 : 1;
+    if (!existing || rank(kind) > rank(existing.kind)) {
       edgeMap.set(key, { from, to, kind, reason });
     }
   };
 
-  // 1. Explicit decision dependencies
-  for (const d of input.decisions) {
-    const targetId = decisionArtifactId(d.id);
-    for (const dep of d.dependsOn) {
-      addEdge(
-        decisionArtifactId(dep),
-        targetId,
-        "explicit",
-        `Decision depends on ${dep}`,
-      );
+  const resolveRef = (
+    raw: string,
+    preferredCollection?: string,
+  ): ArtifactId | null => {
+    if (knownIds.has(raw)) return raw;
+    if (knownIds.has(pageArtifactId(raw))) return pageArtifactId(raw);
+    if (preferredCollection) {
+      const sameCol = recordArtifactId(preferredCollection, raw);
+      if (knownIds.has(sameCol)) return sameCol;
     }
-  }
+    // Support "<collection>:<id>" shorthand
+    const colonIdx = raw.indexOf(":");
+    if (colonIdx > 0) {
+      const col = raw.slice(0, colonIdx);
+      const id = raw.slice(colonIdx + 1);
+      const candidate = recordArtifactId(col, id);
+      if (knownIds.has(candidate)) return candidate;
+      const pluralCandidate = recordArtifactId(`${col}s`, id);
+      if (knownIds.has(pluralCandidate)) return pluralCandidate;
+    }
+    return recordIdLookup.get(raw) ?? null;
+  };
 
-  // 2. Explicit page dependencies, parent/child structure, and Markdown references
+  // 1. Explicit page parentSlug + dependsOn + inline Markdown references
+  const pageBySlug = new Map(input.pages.map((p) => [p.slug, p]));
   for (const p of input.pages) {
-    const thisId = pageArtifactId(p.slug);
-    for (const dep of p.dependsOn ?? []) {
-      const normalized = dep.includes(":")
-        ? dep
-        : knownIds.has(pageArtifactId(dep))
-          ? pageArtifactId(dep)
-          : dep;
-      addEdge(normalized, thisId, "explicit", `Explicit dependency on ${dep}`);
-    }
-
-    // If this page is a child of a parent index page, the parent index depends on changes to its children
-    // (skip creating the reverse edge so parent <-> child never cycles).
+    const targetId = pageArtifactId(p.slug);
     if (p.parentSlug) {
       const parentId = pageArtifactId(p.parentSlug);
-      addEdge(
-        thisId,
-        parentId,
-        "explicit",
-        `Child document of ${p.parentSlug}`,
-      );
+      if (knownIds.has(parentId)) {
+        addEdge(parentId, targetId, "explicit", `Child of ${p.parentSlug}`);
+      }
     }
-
-    const refs = extractMarkdownReferences(p.body, knownIds);
+    for (const dep of p.dependsOn ?? []) {
+      const fromId = resolveRef(dep);
+      if (fromId) {
+        addEdge(fromId, targetId, "explicit", `Explicit dependsOn ${dep}`);
+      }
+    }
+    const refs = extractMarkdownReferences(p.body, knownIds, recordIdLookup);
     for (const ref of refs) {
-      // Avoid parent -> child -> parent cycle when a child page has a "Back to [Parent](page:...)" link
-      if (p.parentSlug && ref.id === pageArtifactId(p.parentSlug)) continue;
-      const upstreamNode = nodeById.get(ref.id);
-      const thisNode = nodeById.get(thisId);
-      if (!upstreamNode || !thisNode) continue;
-      // Only link from same or earlier phase so reverse back-links do not form cycles
-      if (PHASE_ORDER[upstreamNode.phase] <= PHASE_ORDER[thisNode.phase]) {
-        addEdge(ref.id, thisId, "reference", ref.reason);
+      const refNode = rawNodes.find((n) => n.id === ref.id);
+      if (!refNode) continue;
+      if (phaseRank(refNode.phase) <= phaseRank(p.phase)) {
+        addEdge(ref.id, targetId, "reference", ref.reason);
       }
     }
   }
 
-  // 3. Deterministic phase-flow dependencies across the initiative
-  const explicitOnlyDocTypes = new Set(
-    (input.templates ?? [])
-      .filter((t) => t.phaseFlow === "explicit-only")
-      .map((t) => t.id),
+  // 2. Explicit collection record dependsOn
+  const specById = new Map(
+    (input.collections ?? []).map((spec) => [spec.id, spec]),
   );
-  const participatesInPhaseFlow = (p: PageDocument) =>
-    !explicitOnlyDocTypes.has(p.docType);
-
-  const pagesByPhase = (phase: PhaseId) =>
-    input.pages.filter((p) => p.phase === phase && !p.parentSlug);
-
-  const discoverRoots = pagesByPhase("discover");
-  const discussRoots = pagesByPhase("discuss");
-  const modelRoots = pagesByPhase("model");
-  const planRoots = pagesByPhase("plan");
-
-  // Discovery sources feed root Discover documents (unless opted into explicit-only phase flow)
-  if (input.sources.length > 0) {
-    for (const p of discoverRoots) {
-      if (!participatesInPhaseFlow(p)) continue;
-      addEdge(
-        "sources",
-        pageArtifactId(p.slug),
-        "phase-flow",
-        "Discovery sources inform discovery documents",
-      );
-    }
-  }
-
-  // Problem brief feeds Hypotheses/Measures in Discover
-  const problemBriefs = discoverRoots.filter(
-    (p) => p.docType === "problem-brief",
-  );
-  const solutionDocs = discoverRoots.filter(
-    (p) => p.docType === "hypotheses-measures",
-  );
-  for (const pb of problemBriefs) {
-    for (const sol of solutionDocs) {
-      addEdge(
-        pageArtifactId(pb.slug),
-        pageArtifactId(sol.slug),
-        "phase-flow",
-        "Problem framing drives solution direction & measures",
-      );
-    }
-  }
-
-  // Discover root documents -> Discuss root documents
-  for (const src of discoverRoots) {
-    if (!participatesInPhaseFlow(src)) continue;
-    const fromId = pageArtifactId(src.slug);
-    for (const dst of discussRoots) {
-      if (!participatesInPhaseFlow(dst)) continue;
-      addEdge(
-        fromId,
-        pageArtifactId(dst.slug),
-        "phase-flow",
-        "Discover framing feeds Discuss tradeoffs",
-      );
-    }
-  }
-
-  // Discuss root documents & Decisions -> Model root documents
-  for (const src of discussRoots) {
-    if (!participatesInPhaseFlow(src)) continue;
-    const fromId = pageArtifactId(src.slug);
-    for (const dst of modelRoots) {
-      if (!participatesInPhaseFlow(dst)) continue;
-      addEdge(
-        fromId,
-        pageArtifactId(dst.slug),
-        "phase-flow",
-        "Tradeoffs shape Model & Design",
-      );
-    }
-  }
-  for (const d of input.decisions) {
-    const fromId = decisionArtifactId(d.id);
-    for (const dst of discussRoots) {
-      if (dst.docType === "decision-log") {
-        addEdge(
-          fromId,
-          pageArtifactId(dst.slug),
-          "phase-flow",
-          "Living decision reflected in Decision Log",
-        );
+  for (const [colId, list] of Object.entries(input.records ?? {})) {
+    const spec = specById.get(colId);
+    for (const rec of list) {
+      const targetId = recordArtifactId(colId, rec.id);
+      const summary = spec?.summarize(rec.data, rec.id);
+      const deps =
+        summary?.dependsOn ??
+        (Array.isArray(rec.data.dependsOn)
+          ? (rec.data.dependsOn as readonly unknown[]).filter(
+              (d): d is string => typeof d === "string",
+            )
+          : []);
+      for (const dep of deps) {
+        const fromId = resolveRef(dep, colId);
+        if (fromId) {
+          addEdge(
+            fromId,
+            targetId,
+            "explicit",
+            `${colId}:${rec.id} depends on ${dep}`,
+          );
+        }
       }
     }
-    if (d.reversalCost === "hard") {
-      for (const dst of modelRoots) {
+  }
+
+  // 3. Playbook-declared AlignmentPolicy (declarative phaseFlow + templateDependencies + optional TS hook)
+  const templatesById = new Map(
+    (input.templates ?? input.playbook?.templates ?? []).map((t) => [t.id, t]),
+  );
+  const participatesInPhaseFlow = (p: PageDocument): boolean => {
+    const tpl = templatesById.get(p.docType);
+    return (tpl?.phaseFlow ?? "auto") !== "explicit-only";
+  };
+
+  const policy = input.alignmentPolicy ?? input.playbook?.alignment;
+  const rootsByPhase = new Map<PhaseId, PageDocument[]>();
+  for (const p of input.pages) {
+    if (p.parentSlug && pageBySlug.has(p.parentSlug)) continue;
+    const list = rootsByPhase.get(p.phase) ?? [];
+    list.push(p);
+    rootsByPhase.set(p.phase, list);
+  }
+
+  // 3a. Declarative phaseFlow (explicit list, or default adjacent Playbook phases in order)
+  const phaseFlows =
+    policy?.phaseFlow ??
+    (() => {
+      const sortedPhases = [...(input.playbook?.phases ?? [])].sort(
+        (a, b) => a.order - b.order,
+      );
+      const flows: { from: PhaseId; to: PhaseId; reason: string }[] = [];
+      for (let i = 0; i < sortedPhases.length - 1; i++) {
+        const fromP = sortedPhases[i];
+        const toP = sortedPhases[i + 1];
+        if (!fromP || !toP) continue;
+        flows.push({
+          from: fromP.id,
+          to: toP.id,
+          reason: `${fromP.shortLabel} feeds ${toP.shortLabel}`,
+        });
+      }
+      return flows;
+    })();
+
+  for (const flow of phaseFlows) {
+    const fromRoots = rootsByPhase.get(flow.from) ?? [];
+    const toRoots = rootsByPhase.get(flow.to) ?? [];
+    for (const src of fromRoots) {
+      if (!participatesInPhaseFlow(src)) continue;
+      for (const dst of toRoots) {
+        if (!participatesInPhaseFlow(dst)) continue;
         addEdge(
-          fromId,
+          pageArtifactId(src.slug),
           pageArtifactId(dst.slug),
           "phase-flow",
-          `One-way decision ${d.id} constrains Model & Design`,
+          flow.reason ?? `${flow.from} feeds ${flow.to}`,
         );
       }
     }
   }
 
-  // Discover measures, Decisions, Model root documents, Diagrams, and Glossary -> Plan doc & structured Plan
-  const planTargets: ArtifactId[] = [
-    ...planRoots.map((p) => pageArtifactId(p.slug)),
-    ...(input.plan ? ["plan"] : []),
+  // 3b. Declarative templateDependencies (from AlignmentPolicy or Playbook manifest)
+  const templateDeps = [
+    ...(input.playbook?.templateDependencies ?? []),
+    ...(policy?.templateDependencies ?? []),
   ];
-
-  for (const target of planTargets) {
-    for (const sol of solutionDocs) {
-      addEdge(
-        pageArtifactId(sol.slug),
-        target,
-        "phase-flow",
-        "Hypotheses & measures must carry into Executable Plan",
-      );
-    }
-    for (const m of modelRoots) {
-      addEdge(
-        pageArtifactId(m.slug),
-        target,
-        "phase-flow",
-        "Model & Architecture boundaries compile into Plan",
-      );
-    }
-    for (const d of input.decisions) {
-      if (d.reversalCost === "hard") {
+  for (const td of templateDeps) {
+    const upstreamPages = input.pages.filter(
+      (p) => p.docType === td.dependsOnDocType,
+    );
+    const downstreamPages = input.pages.filter(
+      (p) => p.docType === td.fromDocType,
+    );
+    for (const up of upstreamPages) {
+      for (const down of downstreamPages) {
         addEdge(
-          decisionArtifactId(d.id),
-          target,
+          pageArtifactId(up.slug),
+          pageArtifactId(down.slug),
           "phase-flow",
-          `One-way decision ${d.id} constrains Executable Plan`,
+          td.reason,
         );
       }
     }
-    if (input.glossary.length > 0) {
-      addEdge(
-        "glossary",
-        target,
-        "phase-flow",
-        "Ubiquitous language aligns Executable Plan",
-      );
-    }
   }
 
-  // Plan doc -> structured Plan (if both exist)
-  if (input.plan) {
-    for (const p of planRoots) {
-      addEdge(
-        pageArtifactId(p.slug),
-        "plan",
-        "phase-flow",
-        "Executable Plan doc syncs with structured plan spec",
-      );
-    }
-  }
-
-  // Plan -> Build Report artifact (when present)
-  const reportTargets: ArtifactId[] = input.report ? ["report"] : [];
-  for (const target of reportTargets) {
-    if (input.plan) {
-      addEdge(
-        "plan",
-        target,
-        "phase-flow",
-        "Build report evaluates against Executable Plan",
-      );
-    }
-    for (const p of planRoots) {
-      addEdge(
-        pageArtifactId(p.slug),
-        target,
-        "phase-flow",
-        "Build report maps to Plan spec",
-      );
+  // 3c. Optional Playbook TypeScript hook for extra edges
+  if (policy?.computeExtraEdges) {
+    const extraEdges = policy.computeExtraEdges({
+      pages: input.pages,
+      records: input.records ?? {},
+      templates: input.templates ?? input.playbook?.templates ?? [],
+      ...(input.playbook ? { playbook: input.playbook } : {}),
+    });
+    for (const edge of extraEdges) {
+      addEdge(edge.from, edge.to, edge.kind, edge.reason);
     }
   }
 
@@ -594,7 +452,8 @@ function collectTransitiveUpstreams(
   const queue: ArtifactId[] = [startId];
 
   while (queue.length > 0) {
-    const cur = queue.shift()!;
+    const cur = queue.shift();
+    if (!cur) continue;
     const incoming = incomingByNode.get(cur) ?? [];
     for (const edge of incoming) {
       if (visited.has(edge.from)) continue;
@@ -606,10 +465,6 @@ function collectTransitiveUpstreams(
   return result;
 }
 
-/**
- * Deterministically evaluates freshness/drift for every artifact in an Initiative against its stored baseline.
- * If an artifact has never been baselined yet, it is treated as in-sync until an upstream changes after baseline init.
- */
 export function evaluateDependencyDrift(
   input: DependencyEvaluationInput,
   baseline: DependencyBaseline,
@@ -629,12 +484,10 @@ export function evaluateDependencyDrift(
     outgoingByNode.set(edge.from, out);
   }
 
-  const driftedByPhase: Record<PhaseId, number> = {
-    discover: 0,
-    discuss: 0,
-    model: 0,
-    plan: 0,
-  };
+  const driftedByPhase: Record<PhaseId, number> = {};
+  for (const p of input.playbook?.phases ?? []) {
+    driftedByPhase[p.id] = 0;
+  }
 
   const nodes: ArtifactDriftNode[] = rawNodes.map((raw) => {
     const baseEntry = baseline.artifacts[raw.id];
@@ -657,7 +510,6 @@ export function evaluateDependencyDrift(
             reason: edge.reason,
           });
         } else if (recordedHash === undefined && baseline.artifacts[upId]) {
-          // A brand-new upstream artifact appeared after this artifact was last reconciled
           staleReasons.push({
             upstreamId: upId,
             upstreamLabel: upNode.label,
@@ -671,12 +523,13 @@ export function evaluateDependencyDrift(
 
     const drifted = staleReasons.length > 0;
     if (drifted) {
-      driftedByPhase[raw.phase] += 1;
+      driftedByPhase[raw.phase] = (driftedByPhase[raw.phase] ?? 0) + 1;
     }
 
     return {
       id: raw.id,
       kind: raw.kind,
+      ...(raw.collection ? { collection: raw.collection } : {}),
       phase: raw.phase,
       label: raw.label,
       contentHash: raw.contentHash,
@@ -698,12 +551,6 @@ export function evaluateDependencyDrift(
   };
 }
 
-/**
- * Produces an updated DependencyBaseline after saving/reconciling specific artifact IDs.
- * - Any artifact NOT yet in the baseline is initialized at the current hashes (prevents false drift on first load).
- * - Each `reconciledIds` entry updates both its own `contentHash` AND snapshots its current upstream hashes,
- *   while all OTHER (downstream) artifacts keep their previously recorded upstream hashes so they immediately detect drift.
- */
 export function recordArtifactBaseline(
   input: DependencyEvaluationInput,
   previous: DependencyBaseline,
@@ -757,8 +604,9 @@ export function recordArtifactBaseline(
 
 export function listDriftedArtifactsInPhaseOrder(
   report: InitiativeDriftReport,
+  orderedPhaseIds: readonly PhaseId[] = [],
 ): readonly ArtifactDriftNode[] {
-  const phaseRank = new Map(ALL_PHASES.map((p, idx) => [p, idx]));
+  const phaseRank = new Map(orderedPhaseIds.map((p, idx) => [p, idx]));
   return report.nodes
     .filter((n) => n.drifted)
     .sort(
@@ -769,21 +617,31 @@ export function listDriftedArtifactsInPhaseOrder(
 export interface DeriveIterationStatesInput {
   readonly pages: readonly PageDocument[];
   readonly drift: InitiativeDriftReport;
-  readonly plan: ExecutablePlan | null;
-  readonly report: BuildReport | null;
-  readonly impactReport?: ImpactReportDocument | null;
+  readonly records?: CollectionRecordsMap;
+  readonly recordedMeasuresCount?: number;
+  readonly playbook?: Playbook;
+  readonly alignmentPolicy?: AlignmentPolicy;
 }
 
 /**
- * Pure derivation of each page's iteration-to-measurement state:
- * - `open`: page is drifted, empty, or no executable plan exists yet.
- * - `settled`: page is fresh (undrifted), all plan steps are `done` (or passed report with no open steps),
- *   AND every defined plan measure has been recorded in the Impact Report.
- * - `aligned`: page is fresh and linked to an active plan (pending execution or awaiting measurements).
+ * Pure Core alignment state derivation:
+ * Delegates to the active Playbook's `AlignmentPolicy.evaluateAlignment` hook when provided,
+ * otherwise evaluates declarative `settleRules` (defaulting to undrifted non-empty pages -> aligned/settled).
  */
 export function deriveIterationStates(
   input: DeriveIterationStatesInput,
 ): Readonly<Record<string, IterationState>> {
+  const policy = input.alignmentPolicy ?? input.playbook?.alignment;
+  if (policy?.evaluateAlignment) {
+    return policy.evaluateAlignment({
+      pages: input.pages,
+      drift: input.drift,
+      records: input.records ?? {},
+      recordedMeasuresCount: input.recordedMeasuresCount ?? 0,
+      ...(input.playbook ? { playbook: input.playbook } : {}),
+    });
+  }
+
   const driftByPage = new Map<string, boolean>();
   for (const node of input.drift.nodes) {
     if (node.kind === "page" && node.id.startsWith("page:")) {
@@ -791,32 +649,35 @@ export function deriveIterationStates(
     }
   }
 
-  const plan = input.plan;
-  const hasPlan = Boolean(plan && (plan.steps.length > 0 || input.report));
-  const allStepsDone =
-    Boolean(plan) &&
-    ((plan?.steps.length ?? 0) > 0
-      ? plan!.steps.every((s) => s.status === "done")
-      : input.report?.status === "passed");
-
-  const definedMeasures = plan?.measures ?? [];
-  const recordedMeasureIds = new Set(
-    (input.impactReport?.recordedMeasures ?? [])
-      .filter((m) => m.observed.trim().length > 0)
-      .map((m) => m.id),
-  );
-  const allMeasuresRecorded =
-    definedMeasures.length === 0 ||
-    definedMeasures.every((m) => recordedMeasureIds.has(m.id));
-
-  const cycleSettled = allStepsDone && allMeasuresRecorded;
+  const settleRules = policy?.settleRules ?? [];
+  const allRulesMet = settleRules.every((rule) => {
+    switch (rule.kind) {
+      case "no-drift":
+        return input.drift.driftedCount === 0;
+      case "collection-min-count": {
+        const list = input.records?.[rule.collection] ?? [];
+        return list.length >= rule.minCount;
+      }
+      case "collection-field-equals": {
+        const list = input.records?.[rule.collection] ?? [];
+        if (list.length === 0) return rule.allowEmpty ?? false;
+        return list.every(
+          (rec: CollectionRecord) => rec.data[rule.field] === rule.value,
+        );
+      }
+      case "measures-recorded":
+        return (input.recordedMeasuresCount ?? 0) >= (rule.minCount ?? 1);
+      default:
+        return false;
+    }
+  });
 
   const result: Record<string, IterationState> = {};
   for (const page of input.pages) {
     const isDrifted = driftByPage.get(page.slug) ?? false;
-    if (isDrifted || !page.body.trim() || !hasPlan) {
+    if (isDrifted || !page.body.trim()) {
       result[page.slug] = "open";
-    } else if (cycleSettled) {
+    } else if (settleRules.length > 0 && allRulesMet) {
       result[page.slug] = "settled";
     } else {
       result[page.slug] = "aligned";

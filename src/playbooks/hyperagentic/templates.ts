@@ -16,7 +16,7 @@ export const DEFAULT_DOCUMENT_TEMPLATES: readonly DocumentTemplate[] = [
     defaultSummary:
       "What problem is worth solving, who is affected, and today's observable baseline reality (strictly no solution or architecture decisions).",
     guidance:
-      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here — use Split Out Solutions to move solution choices to Discuss & Decide linked back to this problem. Never write plain-text Open Questions in Markdown; publish open questions via `atelier upsert-question` so they appear in the built-in Open Questions block.",
+      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here. Use Split Out Solutions to move solution choices to Discuss & Decide linked back to this problem. Never write plain-text Open Questions in Markdown; publish open questions via `atelier record upsert --collection questions` so they appear in the Open Questions block.",
     initialBody: `## Problem Statement
 
 Describe the concrete pain, failure mode, or opportunity — without prescribing a fix or architecture.
@@ -29,12 +29,18 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
 
 - Observable baseline behavior, key repo files, incidents, or user evidence (facts only — no proposed decisions).`,
     autoScaffold: true,
-    blocks: ["guidance-banner", "markdown-sections", "discovery-input", "phase-questions"],
+    blocks: [
+      "guidance-banner",
+      "markdown-sections",
+      "discovery-input",
+      "phase-questions",
+    ],
     actions: [
       {
         id: "ground-in-repo",
         label: "Ground in Repo",
-        description: "Inspect relevant repo files and attach verified path:line baseline evidence.",
+        description:
+          "Inspect relevant repo files and attach verified path:line baseline evidence.",
         signalAction: "fetch-source",
         prompt:
           "Inspect the repository to ground this Problem Brief's Current Reality & Evidence section with verified `path:line` citations and concrete baseline facts (no solution choices).",
@@ -97,7 +103,8 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
       {
         id: "check-problem-alignment",
         label: "Verify Problem Link",
-        description: "Check that every proposed solution & decision traces back to a Discover problem.",
+        description:
+          "Check that every proposed solution & decision traces back to a Discover problem.",
         signalAction: "grill",
         prompt:
           "Verify that every solution bet, scope item, and measure on this page directly addresses a documented problem in Discover, with explicit `dependsOn` / `page:<slug>` links; flag any solution-in-search-of-a-problem.",
@@ -119,7 +126,8 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
   {
     id: "decision-log",
     label: "Decision Log",
-    description: "Triage one-way doors vs. cheap defaults with dependency staleness.",
+    description:
+      "Triage one-way doors vs. cheap defaults with dependency staleness.",
     defaultPhase: "discuss",
     defaultSlug: "03-decisions-and-tradeoffs",
     defaultOrder: 30,
@@ -144,12 +152,18 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
 
 - Trigger **Grill Decisions** to expose hidden assumptions and unvisited branches of the design tree.`,
     autoScaffold: true,
-    blocks: ["guidance-banner", "markdown-sections", "decisions-ledger", "phase-questions"],
+    blocks: [
+      "guidance-banner",
+      "markdown-sections",
+      "decisions-ledger",
+      "phase-questions",
+    ],
     actions: [
       {
         id: "verify-problem-traceability",
         label: "Check Problem Alignment",
-        description: "Verify every decision and proposed change actually solves a Discover problem.",
+        description:
+          "Verify every decision and proposed change actually solves a Discover problem.",
         signalAction: "grill",
         prompt:
           "Check every decision and solution option in Discuss & Decide against the Discover Problem Brief(s): ensure each links explicitly (`dependsOn` or `page:<slug>`) to a concrete problem it solves, and challenge any decision that does not address a real problem.",
@@ -187,7 +201,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     defaultSummary:
       "Collapsible mindmap of design-tree topics, frontiers, and settled branches.",
     guidance:
-      "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]` — NEVER pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and publish structured Open Questions via `atelier upsert-question` for each active branch. Every question prompt MUST include concrete problem context and before/after examples so the human can decide without asking for clarification.",
+      "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]`. Never pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and publish structured Open Questions via `atelier record upsert --collection questions` for each active branch. Every question prompt must include concrete problem context and before/after examples so the human can decide without asking for clarification.",
     initialBody: `## Problem & Scope
 
 - [frontier] **Core user workflow**: What is the primary end-to-end flow we must get right first?
@@ -200,10 +214,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
   - [open] **Reversal cost**: Which choices are one-way doors vs cheap defaults?
 - [open] **Integration contracts**: External APIs, events, or invariants that cannot break.`,
     autoScaffold: true,
-    blocks: [
-      "guidance-banner",
-      "grilling-tree",
-    ],
+    blocks: ["guidance-banner", "grilling-tree"],
     actions: [
       {
         id: "map-design-tree",
@@ -221,7 +232,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
           "Publish structured questions for every [frontier] branch whose prerequisites are settled.",
         signalAction: "grill",
         prompt:
-          "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, publish structured Atelier questions (`upsert-question`) for genuine decisions, and update branch tags as verdicts settle.",
+          "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, publish structured Atelier questions via `atelier record upsert --collection questions` for genuine decisions, and update branch tags as verdicts settle.",
       },
     ],
     capabilities: {
@@ -277,7 +288,8 @@ Create only the levels that clarify boundaries for this initiative:
     defaultOrder: 36,
     defaultParentSlug: "04-c4-architecture",
     defaultTitle: "C1: System Context",
-    defaultSummary: "Focused C4 view showing boundaries, actors/containers, and protocols.",
+    defaultSummary:
+      "Focused C4 view showing boundaries, actors/containers, and protocols.",
     guidance:
       "Lead with a clean diagram (`[[diagram:<id>]]` or inline ```mermaid```). Follow only with boundary responsibilities and protocol constraints not already visible in the diagram.",
     initialBody: `## Diagram
@@ -359,7 +371,8 @@ Link each core model to its own \`domain-entity\` page (e.g. \`[Model Name](page
     defaultOrder: 45,
     defaultParentSlug: "04-domain-model-and-invariants",
     defaultTitle: "Model: Entity Name",
-    defaultSummary: "Schema, invariants, state transitions, and usage snippets for one core domain model.",
+    defaultSummary:
+      "Schema, invariants, state transitions, and usage snippets for one core domain model.",
     guidance:
       "Keep one page per core domain model so reviewers can read and edit its schema, invariants, and code snippets in isolation using the repository's native language (or pseudocode). Link back to the main Domain Model index via `[Domain Model](page:04-domain-model-and-invariants)`.",
     initialBody: `## Purpose
@@ -578,7 +591,8 @@ Dependencies point strictly inward: adapters -> application/ports -> domain mode
     defaultOrder: 51,
     defaultParentSlug: "05-use-cases-and-boundaries",
     defaultTitle: "Module / Component: Name",
-    defaultSummary: "Folder/package structure, owned responsibilities, and contracts (no implementation code).",
+    defaultSummary:
+      "Folder/package structure, owned responsibilities, and contracts (no implementation code).",
     guidance:
       "Do NOT paste implementation code here. Show only the folder/module/component hierarchy, what each part is responsible for, and the domain models, interfaces, or contracts it owns.",
     initialBody: `## Structure
@@ -651,7 +665,8 @@ Link each ADR child page (\`[ADR-001: Title](page:05d-adr-001)\`) below with sta
     defaultOrder: 56,
     defaultParentSlug: "05d-decisions-and-adrs",
     defaultTitle: "ADR: Decision Title",
-    defaultSummary: "Context, options compared, chosen verdict, and consequences for an architectural decision.",
+    defaultSummary:
+      "Context, options compared, chosen verdict, and consequences for an architectural decision.",
     guidance:
       "Create an ADR page only when a decision is hard to reverse, surprising without context, and a genuine tradeoff between viable options.",
     initialBody: `## Context
@@ -679,7 +694,8 @@ What forced this decision.
   {
     id: "executable-plan",
     label: "Executable Plan",
-    description: "Self-contained build spec: intent, constraints, invariants, and deterministic checks.",
+    description:
+      "Self-contained build spec: intent, constraints, invariants, and deterministic checks.",
     defaultPhase: "plan",
     defaultSlug: "06-executable-plan",
     defaultOrder: 60,
@@ -687,7 +703,7 @@ What forced this decision.
     defaultSummary:
       "Self-contained build specification: intent, invariants, constraints, and deterministic checks.",
     guidance:
-      "Keep the active Executable Plan minimal: list ONLY unexecuted (upcoming or on-hold) slices, plus ongoing invariants and verification checks. Mark deferred items `on-hold` so the agent skips them. Once work is executed and verified, archive completed steps (`atelier submit-report` with `status: passed` or `atelier archive-done-steps`) and prune completed narrative from this page.",
+      "Keep the active Executable Plan minimal: list only unexecuted (upcoming or on-hold) slices, plus ongoing invariants, documentation updates, and verification checks. Always account for updating affected project documentation (README, docs/, references, API/CLI docs) when behavior or architecture changes. Mark deferred items `on-hold` so the agent skips them. Once work is executed and verified, archive completed steps and submit the build report via `atelier record upsert --collection report --id default`.",
     initialBody: `## Intent & Scope
 
 State the exact outcome and why it matters.
@@ -698,28 +714,39 @@ State the exact outcome and why it matters.
 
 ## Implementation Slices
 
-1. Slice 1 — core domain behavior & invariants
-2. Slice 2 — primary workflows & component boundaries
-3. Slice 3 — integrations, wiring & end-to-end verification
+1. Slice 1: core domain behavior and invariants
+2. Slice 2: primary workflows and component boundaries
+3. Slice 3: integrations, wiring, and end-to-end verification
+4. Slice 4: update affected project documentation (README, docs/, references, CLI/API docs)
+
+## Documentation Impact
+
+- List every project doc affected by this change (or explicitly note why no docs need updating).
 
 ## Deterministic Verification Checks
 
 - Unit / invariant tests:
 - Architectural fitness functions:
+- Documentation lint/format checks:
 - Acceptance & hypothesis instrumentation checks:
 
 ## Mandatory Post-Build Report
 
-After all verification checks pass, submit the build report via \`atelier submit-report\`.`,
+After all verification checks pass and affected project docs are updated, submit the build report via \`atelier record upsert --collection report --id default --json '...'\`.`,
     autoScaffold: true,
-    blocks: ["guidance-banner", "markdown-sections", "executable-plan-spec", "phase-questions"],
+    blocks: [
+      "guidance-banner",
+      "markdown-sections",
+      "executable-plan-spec",
+      "phase-questions",
+    ],
     actions: [
       {
         id: "synthesize-plan",
         label: "Synthesize Plan from Upstream Docs",
         signalAction: "update-downstream",
         prompt:
-          "Synthesize and update the structured Executable Plan (intent, invariants, steps, deterministic checks, hypothesis measures) from all upstream Discover, Discuss, and Model documents.",
+          "Synthesize and update the structured Executable Plan (intent, invariants, steps, documentation updates, deterministic checks, hypothesis measures) from all upstream Discover, Discuss, and Model documents. Explicitly include updating affected project documentation (README, docs/, references, CLI/API docs) whenever behavior or architecture changes.",
         style: "primary",
       },
     ],
@@ -732,7 +759,8 @@ After all verification checks pass, submit the build report via \`atelier submit
   {
     id: "note",
     label: "Freeform Note",
-    description: "General collaborative Markdown document for working notes, spikes, or references.",
+    description:
+      "General collaborative Markdown document for working notes, spikes, or references.",
     defaultPhase: "discover",
     defaultSlug: "note",
     defaultOrder: 100,
@@ -753,4 +781,5 @@ Capture context, notes, or spike findings here.`,
   },
 ];
 
-export const HYPERAGENTIC_DOCUMENT_TEMPLATES: readonly DocumentTemplate[] = DEFAULT_DOCUMENT_TEMPLATES;
+export const HYPERAGENTIC_DOCUMENT_TEMPLATES: readonly DocumentTemplate[] =
+  DEFAULT_DOCUMENT_TEMPLATES;

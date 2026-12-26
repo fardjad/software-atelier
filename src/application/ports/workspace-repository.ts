@@ -1,15 +1,12 @@
 import type {
   ArchivedIteration,
-  BuildReport,
+  CollectionRecord,
+  CollectionRecordsMap,
+  CollectionSpec,
   Comment,
-  Decision,
   DependencyBaseline,
-  Diagram,
-  DiscoverySource,
   DocumentTemplate,
   EvaluatedImpactReport,
-  ExecutablePlan,
-  GlossaryTerm,
   ImpactReportDocument,
   InboxEntry,
   InitiativeDriftReport,
@@ -17,7 +14,7 @@ import type {
   IterationState,
   PageDocument,
   Playbook,
-  Question,
+  PlaybookBundle,
   Signal,
   WorkspaceConfig,
   WorkspaceValidationReport,
@@ -31,16 +28,18 @@ export interface WorkspaceSnapshot {
   readonly playbook: Playbook;
   readonly templates: readonly DocumentTemplate[];
   readonly pages: readonly PageDocument[];
-  readonly sources: readonly DiscoverySource[];
-  readonly decisions: readonly Decision[];
-  readonly glossary: readonly GlossaryTerm[];
-  readonly diagrams: readonly Diagram[];
-  readonly questions: readonly Question[];
+  /** Playbook-declared typed collections persisted through Core's storage-agnostic port. */
+  readonly records: CollectionRecordsMap;
+  readonly collections: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly cardinality: "list" | "singleton";
+    readonly phase?: string;
+    readonly count: number;
+  }[];
   readonly comments: readonly Comment[];
   readonly inbox: readonly InboxEntry[];
   readonly signals: readonly Signal[];
-  readonly plan: ExecutablePlan | null;
-  readonly report: BuildReport | null;
   readonly drift: InitiativeDriftReport;
   readonly iterationStates: Readonly<Record<string, IterationState>>;
   readonly iterations: readonly ArchivedIteration[];
@@ -49,6 +48,9 @@ export interface WorkspaceSnapshot {
 }
 
 export interface WorkspaceRepository {
+  /** Injects registered PlaybookBundles (Embedded + Extensions) so the repository stays Playbook-agnostic. */
+  setPlaybookBundles?(bundles: readonly PlaybookBundle[]): void;
+
   ensureInitialized(
     title?: string,
     goal?: string,
@@ -66,35 +68,24 @@ export interface WorkspaceRepository {
   }): Promise<WorkspaceConfig>;
   deleteInitiative(id: string): Promise<void>;
 
-  listCustomPlaybooks(): Promise<readonly Playbook[]>;
-  saveCustomPlaybook(playbook: Playbook): Promise<void>;
-  deleteCustomPlaybook(id: string): Promise<void>;
+  listExtensionPlaybooks(): Promise<readonly Playbook[]>;
+  listExtensionTemplatesByPlaybook(): Promise<
+    Readonly<Record<string, readonly DocumentTemplate[]>>
+  >;
 
   getConfig(): Promise<WorkspaceConfig>;
   saveConfig(config: WorkspaceConfig): Promise<void>;
-
-  listCustomTemplates(): Promise<readonly DocumentTemplate[]>;
-  saveCustomTemplate(template: DocumentTemplate): Promise<void>;
-  deleteCustomTemplate(id: string): Promise<void>;
 
   listPages(): Promise<readonly PageDocument[]>;
   savePage(page: PageDocument): Promise<void>;
   deletePage(slug: string): Promise<void>;
 
-  listSources(): Promise<readonly DiscoverySource[]>;
-  saveSources(sources: readonly DiscoverySource[]): Promise<void>;
-
-  listDecisions(): Promise<readonly Decision[]>;
-  saveDecisions(decisions: readonly Decision[]): Promise<void>;
-
-  listGlossary(): Promise<readonly GlossaryTerm[]>;
-  saveGlossary(terms: readonly GlossaryTerm[]): Promise<void>;
-
-  listDiagrams(): Promise<readonly Diagram[]>;
-  saveDiagrams(diagrams: readonly Diagram[]): Promise<void>;
-
-  listQuestions(): Promise<readonly Question[]>;
-  saveQuestions(questions: readonly Question[]): Promise<void>;
+  /** Generic per-record persistence for any Playbook-declared CollectionSpec. */
+  listCollectionNames(): Promise<readonly string[]>;
+  listRecords(collection: string): Promise<readonly CollectionRecord[]>;
+  getRecord(collection: string, id: string): Promise<CollectionRecord | null>;
+  saveRecord(collection: string, record: CollectionRecord): Promise<void>;
+  deleteRecord(collection: string, id: string): Promise<void>;
 
   listComments(): Promise<readonly Comment[]>;
   saveComments(comments: readonly Comment[]): Promise<void>;
@@ -105,12 +96,6 @@ export interface WorkspaceRepository {
   listSignals(): Promise<readonly Signal[]>;
   saveSignals(signals: readonly Signal[]): Promise<void>;
 
-  getPlan(): Promise<ExecutablePlan | null>;
-  savePlan(plan: ExecutablePlan): Promise<void>;
-
-  getReport(): Promise<BuildReport | null>;
-  saveReport(report: BuildReport): Promise<void>;
-
   getDependencyBaseline(): Promise<DependencyBaseline>;
   saveDependencyBaseline(baseline: DependencyBaseline): Promise<void>;
 
@@ -120,3 +105,5 @@ export interface WorkspaceRepository {
   listIterations(): Promise<readonly ArchivedIteration[]>;
   saveIteration(iteration: ArchivedIteration): Promise<void>;
 }
+
+export type { CollectionSpec };

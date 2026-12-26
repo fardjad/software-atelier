@@ -1,0 +1,190 @@
+import type { CollectionSpec } from "../../model/index.ts";
+import {
+  type BuildReport,
+  type Decision,
+  type Diagram,
+  type DiscoverySource,
+  decisionSchema,
+  diagramSchema,
+  type ExecutablePlan,
+  type GlossaryTerm,
+  glossarySchema,
+  planSchema,
+  type Question,
+  questionSchema,
+  reportSchema,
+  sourceSchema,
+} from "./schemas.ts";
+
+export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
+  {
+    id: "decisions",
+    label: "Decisions",
+    cardinality: "list",
+    phase: "discuss",
+    archiveRelevance: "referenced-by-pages",
+    validate: (data) =>
+      decisionSchema.parse(data) as unknown as Record<string, unknown>,
+    summarize: (raw) => {
+      const d = raw as unknown as Decision;
+      return {
+        title: d.title ?? d.id,
+        searchText: [d.title, d.verdict, d.rationale, d.reversalCost, d.status]
+          .filter(Boolean)
+          .join("\n"),
+        phase: d.linkedPhases?.[0] ?? "discuss",
+        dependsOn: d.dependsOn ?? [],
+        driftWeight: d.reversalCost === "hard" ? "hard" : "normal",
+        sectionTitle: d.reversalCost === "hard" ? "One-way door" : "Cheap door",
+      };
+    },
+  },
+  {
+    id: "questions",
+    label: "Open Questions",
+    cardinality: "list",
+    phase: "discuss",
+    archiveRelevance: "none",
+    validate: (data) =>
+      questionSchema.parse(data) as unknown as Record<string, unknown>,
+    summarize: (raw) => {
+      const q = raw as unknown as Question;
+      return {
+        title: q.title ?? q.id,
+        searchText: [
+          q.title,
+          q.prompt,
+          ...(q.options ?? []).map((o) => `${o.label} ${o.description ?? ""}`),
+          q.answer?.freeText ?? "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        phase: q.phase ?? "discuss",
+        sectionTitle: q.status === "open" ? "Open" : "Answered",
+      };
+    },
+  },
+  {
+    id: "glossary",
+    label: "Glossary",
+    cardinality: "list",
+    phase: "model",
+    archiveRelevance: "none",
+    validate: (data) =>
+      glossarySchema.parse(data) as unknown as Record<string, unknown>,
+    summarize: (raw) => {
+      const g = raw as unknown as GlossaryTerm;
+      return {
+        title: g.term ?? g.id,
+        searchText: [
+          g.term,
+          g.area,
+          g.definition,
+          ...(g.aliases ?? []),
+          ...(g.invariants ?? []),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        phase: "model",
+        sectionTitle: g.area ?? "core",
+      };
+    },
+  },
+  {
+    id: "diagrams",
+    label: "Diagrams",
+    cardinality: "list",
+    phase: "model",
+    archiveRelevance: "referenced-by-pages",
+    validate: (data) =>
+      diagramSchema.parse(data) as unknown as Record<string, unknown>,
+    summarize: (raw) => {
+      const diag = raw as unknown as Diagram;
+      const nodeText = (diag.svgSpec?.nodes ?? [])
+        .map((n) => `${n.label} ${n.subtitle ?? ""}`)
+        .join(" ");
+      return {
+        title: diag.title ?? diag.id,
+        searchText: [
+          diag.title,
+          diag.description,
+          nodeText,
+          diag.mermaidSource ?? "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        phase: diag.phase ?? "model",
+        sectionTitle: diag.kind,
+      };
+    },
+  },
+  {
+    id: "sources",
+    label: "Sources",
+    cardinality: "list",
+    phase: "discover",
+    archiveRelevance: "none",
+    validate: (data) =>
+      sourceSchema.parse(data) as unknown as Record<string, unknown>,
+    summarize: (raw) => {
+      const s = raw as unknown as DiscoverySource;
+      return {
+        title: s.title ?? s.id,
+        searchText: [s.title, s.content, s.url ?? ""]
+          .filter(Boolean)
+          .join("\n"),
+        phase: "discover",
+        sectionTitle: s.kind,
+      };
+    },
+  },
+  {
+    id: "plan",
+    label: "Executable Plan",
+    cardinality: "singleton",
+    phase: "plan",
+    archiveRelevance: "none",
+    validate: (data) =>
+      planSchema.parse(data) as unknown as Record<string, unknown>,
+    summarize: (raw) => {
+      const p = raw as unknown as ExecutablePlan;
+      return {
+        title: p.title ?? "Executable Plan",
+        searchText: [
+          p.title,
+          p.intent,
+          ...(p.constraints ?? []),
+          ...(p.invariants ?? []),
+          ...(p.steps ?? []).map((s) => `${s.id} ${s.title} ${s.description}`),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        phase: "plan",
+      };
+    },
+  },
+  {
+    id: "report",
+    label: "Build Report",
+    cardinality: "singleton",
+    phase: "plan",
+    archiveRelevance: "none",
+    validate: (data) =>
+      reportSchema.parse(data) as unknown as Record<string, unknown>,
+    summarize: (raw) => {
+      const r = raw as unknown as BuildReport;
+      return {
+        title: `Build Report (${r.status ?? "pending"})`,
+        searchText: [
+          r.summary,
+          ...(r.builtItems ?? []),
+          ...(r.blockers ?? []),
+          ...(r.machineryImprovements ?? []),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        phase: "plan",
+      };
+    },
+  },
+];

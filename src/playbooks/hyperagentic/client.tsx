@@ -1,0 +1,2864 @@
+import {
+  AlertTriangle,
+  Archive,
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  Clock,
+  FileText,
+  Flame,
+  Folder,
+  Inbox,
+  Link2,
+  Maximize2,
+  Minimize2,
+  Paperclip,
+  PauseCircle,
+  Pencil,
+  Play,
+  PlayCircle,
+  Plus,
+  Save,
+  Scale,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Trash2,
+  X,
+  XCircle,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
+import {
+  type CustomBlockRenderProps,
+  deleteRecord,
+  emitSignal,
+  extensionApiUrl,
+  type ImpactMeasureHint,
+  ImpactReportView,
+  type InlineEmbedRenderProps,
+  isStaticReadOnlyMode,
+  MarkdownViewer,
+  type PlaybookViewsSpec,
+  type SidebarViewRenderProps,
+  type SidebarViewSpec,
+  upsertRecord,
+  type WorkspaceClientExtension,
+} from "../../client.ts";
+import {
+  type CollectionRecord,
+  type Comment,
+  evaluatePhaseCompletion,
+  selectRelevantCollectionRecords,
+} from "../../model/index.ts";
+import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
+import type {
+  Decision,
+  Diagram,
+  DiscoverySource,
+  ExecutablePlan,
+  GlossaryTerm,
+  PlanStep,
+  PlanStepStatus,
+  Question,
+  SourceAttachment,
+} from "./schemas.ts";
+
+const PLAYBOOK_ID = "hyperagentic-software";
+
+// --- 1. Inline SVG / Mermaid Diagram Canvas (used by [[diagram:<id>]] embed & Diagrams sidebar view) ---
+
+const NEUTRAL_DIAGRAM_TONE = {
+  fill: "var(--bg-surface)",
+  stroke: "var(--border-default)",
+  text: "var(--text-default)",
+  regionFill: "var(--bg-surface)",
+} as const;
+
+const DIAGRAM_TONES: Record<
+  string,
+  {
+    readonly fill: string;
+    readonly stroke: string;
+    readonly text: string;
+    readonly regionFill: string;
+  }
+> = {
+  neutral: NEUTRAL_DIAGRAM_TONE,
+  accent: {
+    fill: "var(--accent-subtle)",
+    stroke: "var(--accent-bg)",
+    text: "var(--accent-text)",
+    regionFill: "var(--accent-subtle)",
+  },
+  success: {
+    fill: "var(--positive-subtle)",
+    stroke: "var(--positive-border)",
+    text: "var(--positive-text)",
+    regionFill: "var(--positive-subtle)",
+  },
+  warning: {
+    fill: "var(--warn-subtle)",
+    stroke: "var(--warn-border)",
+    text: "var(--warn-text)",
+    regionFill: "var(--warn-subtle)",
+  },
+};
+
+function rectBorderPoint(
+  node: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  },
+  target: { readonly x: number; readonly y: number },
+  pad = 0,
+): { readonly x: number; readonly y: number } {
+  const cx = node.x + node.width / 2;
+  const cy = node.y + node.height / 2;
+  const dx = target.x - cx;
+  const dy = target.y - cy;
+  if (dx === 0 && dy === 0) return { x: cx, y: cy };
+  const hw = node.width / 2 + pad;
+  const hh = node.height / 2 + pad;
+  const tx = dx !== 0 ? hw / Math.abs(dx) : Number.POSITIVE_INFINITY;
+  const ty = dy !== 0 ? hh / Math.abs(dy) : Number.POSITIVE_INFINITY;
+  const t = Math.min(tx, ty);
+  return { x: cx + dx * t, y: cy + dy * t };
+}
+
+function HyperagenticDiagramView({
+  diagram,
+  comments = [],
+  onSelectTarget,
+  onNavigatePage,
+}: {
+  readonly diagram: Diagram;
+  readonly comments?: readonly Comment[];
+  readonly onSelectTarget?: InlineEmbedRenderProps["onSelectTarget"];
+  readonly onNavigatePage?: (slug: string) => void;
+}) {
+  const [zoom, setZoom] = useState(1);
+  const [expanded, setExpanded] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const countFor = (id: string) =>
+    comments.filter(
+      (c) =>
+        c.status !== "resolved" &&
+        (c.target.id === `${diagram.id}:${id}` || c.target.id === id),
+    ).length;
+
+  const selectItem = (
+    kind: "diagram" | "diagram-node" | "diagram-edge" | "diagram-region",
+    id: string,
+    label: string,
+  ) => {
+    setSelectedId(id);
+    onSelectTarget?.({
+      kind,
+      id: `${diagram.id}:${id}`,
+      label: `${diagram.title} → ${label}`,
+    });
+  };
+
+  if (diagram.kind === "mermaid" && diagram.mermaidSource) {
+    return (
+      <div
+        className={`at-surface border ${
+          expanded ? "fixed inset-6 z-40 flex flex-col" : ""
+        }`}
+        data-atelier-component="diagram-card"
+      >
+        <div className="at-border-subtle flex items-center justify-between border-b px-4 py-3">
+          <div>
+            <h3 className="text-sm font-semibold">{diagram.title}</h3>
+            {diagram.description && (
+              <p className="at-text-support text-xs">{diagram.description}</p>
+            )}
+          </div>
+          <span className="at-subtle border px-1.5 py-0.5 font-mono text-[10px]">
+            {diagram.id}
+          </span>
+        </div>
+        <div className="p-4">
+          <MarkdownViewer
+            content={`\`\`\`mermaid\n${diagram.mermaidSource}\n\`\`\``}
+            {...(onNavigatePage ? { onNavigatePage } : {})}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const spec = diagram.svgSpec;
+  if (!spec) {
+    return (
+      <div className="at-subtle border p-3 text-xs">
+        Diagram <code>{diagram.id}</code> has no spec.
+      </div>
+    );
+  }
+  const { width, height } = spec.viewBox;
+  const nodeMap = new Map(spec.nodes.map((n) => [n.id, n]));
+
+  return (
+    <div
+      className={`at-surface border ${
+        expanded ? "fixed inset-6 z-40 flex flex-col" : ""
+      }`}
+      data-atelier-component="diagram-card"
+      data-atelier-target={`diagram:${diagram.id}`}
+    >
+      <div className="at-border-subtle flex items-center justify-between gap-2 border-b px-4 py-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold">{diagram.title}</h3>
+          {diagram.description && (
+            <p className="at-text-support text-xs">{diagram.description}</p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))
+            }
+            className="at-btn-secondary p-1.5"
+            title="Zoom out"
+          >
+            <ZoomOut className="h-3.5 w-3.5" />
+          </button>
+          <span className="at-text-support w-11 text-center font-mono text-xs font-medium">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              setZoom((z) => Math.min(2, Number((z + 0.15).toFixed(2))))
+            }
+            className="at-btn-secondary p-1.5"
+            title="Zoom in"
+          >
+            <ZoomIn className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setExpanded((e) => !e)}
+            className="at-btn-secondary p-1.5"
+            title={expanded ? "Collapse" : "Expand"}
+          >
+            {expanded ? (
+              <Minimize2 className="h-3.5 w-3.5" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" />
+            )}
+          </button>
+        </div>
+      </div>
+      <div
+        className={`at-subtle overflow-auto p-4 ${expanded ? "min-h-0 flex-1" : ""}`}
+        data-atelier-component="diagram-canvas"
+      >
+        <div style={{ width: `${Math.round(zoom * 100)}%`, minWidth: "100%" }}>
+          <svg
+            viewBox={`-16 -16 ${width + 32} ${height + 32}`}
+            className="block h-auto w-full select-none"
+            role="img"
+            aria-label={diagram.title}
+          >
+            <defs>
+              <marker
+                id={`arrow-${diagram.id}`}
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="var(--text-muted)" />
+              </marker>
+              <marker
+                id={`arrow-selected-${diagram.id}`}
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="var(--accent-bg)" />
+              </marker>
+            </defs>
+
+            {spec.regions.map((r) => {
+              const tone =
+                DIAGRAM_TONES[r.tone ?? "neutral"] ?? NEUTRAL_DIAGRAM_TONE;
+              const isSelected = selectedId === r.id;
+              const pinCount = countFor(r.id);
+              return (
+                // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be a <button>
+                <g
+                  key={r.id}
+                  data-id={r.id}
+                  role="button"
+                  tabIndex={0}
+                  className="cursor-pointer"
+                  onKeyDown={(ev) => {
+                    if (ev.key === "Enter" || ev.key === " ") {
+                      selectItem("diagram-region", r.id, r.label);
+                    }
+                  }}
+                  onClick={() => selectItem("diagram-region", r.id, r.label)}
+                >
+                  <rect
+                    x={r.x}
+                    y={r.y}
+                    width={r.width}
+                    height={r.height}
+                    fill={tone.regionFill}
+                    fillOpacity={0.35}
+                    stroke={isSelected ? "var(--accent-bg)" : tone.stroke}
+                    strokeWidth={isSelected ? 2 : 1.25}
+                    strokeDasharray="6 4"
+                  />
+                  <clipPath id={`clip-${diagram.id}-${r.id}`}>
+                    <rect
+                      x={r.x + 8}
+                      y={r.y}
+                      width={Math.max(24, r.width - 24)}
+                      height={28}
+                    />
+                  </clipPath>
+                  <text
+                    x={r.x + 12}
+                    y={r.y + 20}
+                    fill={tone.text}
+                    fontSize={11}
+                    fontWeight={700}
+                    letterSpacing="0.02em"
+                    clipPath={`url(#clip-${diagram.id}-${r.id})`}
+                  >
+                    {r.label}
+                  </text>
+                  {pinCount > 0 && (
+                    <g
+                      transform={`translate(${r.x + r.width - 14}, ${r.y + 14})`}
+                    >
+                      <rect
+                        x={-10}
+                        y={-9}
+                        width={20}
+                        height={18}
+                        fill="var(--accent-bg)"
+                      />
+                      <text
+                        textAnchor="middle"
+                        y={4}
+                        fill="#ffffff"
+                        fontSize={10}
+                        fontWeight={700}
+                      >
+                        {pinCount}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+
+            {spec.nodes.map((n) => {
+              const tone =
+                DIAGRAM_TONES[n.tone ?? "neutral"] ?? NEUTRAL_DIAGRAM_TONE;
+              const isSelected = selectedId === n.id;
+              const pinCount = countFor(n.id);
+              const centerY = n.y + n.height / 2;
+              return (
+                // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be a <button>
+                <g
+                  key={n.id}
+                  data-id={n.id}
+                  role="button"
+                  tabIndex={0}
+                  className="cursor-pointer"
+                  onKeyDown={(ev) => {
+                    if (ev.key === "Enter" || ev.key === " ") {
+                      selectItem("diagram-node", n.id, n.label);
+                    }
+                  }}
+                  onClick={() => selectItem("diagram-node", n.id, n.label)}
+                >
+                  <rect
+                    x={n.x}
+                    y={n.y}
+                    width={n.width}
+                    height={n.height}
+                    fill={tone.fill}
+                    stroke={isSelected ? "var(--accent-bg)" : tone.stroke}
+                    strokeWidth={isSelected ? 2.25 : 1.5}
+                  />
+                  <text
+                    x={n.x + n.width / 2}
+                    y={n.subtitle ? centerY - 4 : centerY + 4}
+                    textAnchor="middle"
+                    fill={tone.text}
+                    fontSize={13}
+                    fontWeight={600}
+                  >
+                    {n.label}
+                  </text>
+                  {n.subtitle && (
+                    <text
+                      x={n.x + n.width / 2}
+                      y={centerY + 14}
+                      textAnchor="middle"
+                      fill="var(--text-support)"
+                      fontSize={11}
+                    >
+                      {n.subtitle}
+                    </text>
+                  )}
+                  {pinCount > 0 && (
+                    <g
+                      transform={`translate(${n.x + n.width - 6}, ${n.y + 6})`}
+                    >
+                      <rect
+                        x={-10}
+                        y={-9}
+                        width={20}
+                        height={18}
+                        fill="var(--accent-bg)"
+                      />
+                      <text
+                        textAnchor="middle"
+                        y={4}
+                        fill="#ffffff"
+                        fontSize={10}
+                        fontWeight={700}
+                      >
+                        {pinCount}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+
+            {spec.edges.map((e) => {
+              const from = nodeMap.get(e.from);
+              const to = nodeMap.get(e.to);
+              if (!from || !to) return null;
+              const fromCenter = {
+                x: from.x + from.width / 2,
+                y: from.y + from.height / 2,
+              };
+              const toCenter = {
+                x: to.x + to.width / 2,
+                y: to.y + to.height / 2,
+              };
+              const a = rectBorderPoint(from, toCenter, 1);
+              const b = rectBorderPoint(to, fromCenter, 3);
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const isMostlyVertical = Math.abs(dy) > Math.abs(dx) * 1.4;
+              const midX = (a.x + b.x) / 2;
+              const midY = (a.y + b.y) / 2;
+              const isSelected = selectedId === e.id;
+              const labelText = e.label ?? "";
+              const labelWidth = Math.max(36, labelText.length * 6.2 + 12);
+              const labelX = isMostlyVertical
+                ? midX + labelWidth / 2 + 8
+                : midX;
+              const labelY = isMostlyVertical ? midY - 2 : midY;
+              return (
+                // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be a <button>
+                <g
+                  key={e.id}
+                  data-id={e.id}
+                  role="button"
+                  tabIndex={0}
+                  className="cursor-pointer"
+                  onKeyDown={(ev) => {
+                    if (ev.key === "Enter" || ev.key === " ") {
+                      selectItem(
+                        "diagram-edge",
+                        e.id,
+                        e.label ?? `${e.from} → ${e.to}`,
+                      );
+                    }
+                  }}
+                  onClick={() =>
+                    selectItem(
+                      "diagram-edge",
+                      e.id,
+                      e.label ?? `${e.from} → ${e.to}`,
+                    )
+                  }
+                >
+                  <line
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke="transparent"
+                    strokeWidth={12}
+                  />
+                  <line
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke={
+                      isSelected ? "var(--accent-bg)" : "var(--text-muted)"
+                    }
+                    strokeWidth={isSelected ? 2.5 : 1.6}
+                    strokeDasharray={e.dashed ? "5 4" : undefined}
+                    markerEnd={`url(#${isSelected ? "arrow-selected" : "arrow"}-${diagram.id})`}
+                  />
+                  {labelText && (
+                    <g transform={`translate(${labelX}, ${labelY})`}>
+                      <rect
+                        x={-labelWidth / 2}
+                        y={-9}
+                        width={labelWidth}
+                        height={18}
+                        fill="var(--bg-page)"
+                        stroke="var(--border-subtle)"
+                        strokeWidth={1}
+                      />
+                      <text
+                        textAnchor="middle"
+                        y={3.5}
+                        fill="var(--text-support)"
+                        fontSize={10}
+                        fontWeight={500}
+                      >
+                        {labelText}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- 2. Open Questions Block ---
+
+function QuestionCardList({
+  questions,
+  onReload,
+}: {
+  readonly questions: readonly Question[];
+  readonly onReload: () => void;
+}) {
+  const [picks, setPicks] = useState<Record<string, string[]>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+
+  if (questions.length === 0) return null;
+
+  const submitAnswer = async (q: Question) => {
+    const selectedOptionIds = picks[q.id] ?? [];
+    const freeText = notes[q.id] ?? "";
+    await fetch(extensionApiUrl(PLAYBOOK_ID, `questions/${q.id}/answer`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ selectedOptionIds, freeText, emitSignal: true }),
+    });
+    onReload();
+  };
+
+  return (
+    <div className="space-y-3">
+      {questions.map((q) => {
+        const chosen = picks[q.id] ?? [];
+        const isMulti = q.kind === "multi-choice";
+        return (
+          <div key={q.id} className="at-surface space-y-2.5 border p-4 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold">{q.title}</span>
+              <span
+                className="border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                style={
+                  q.reversalCost === "hard"
+                    ? {
+                        backgroundColor: "var(--danger-subtle)",
+                        borderColor: "var(--danger-border)",
+                        color: "var(--danger-text)",
+                      }
+                    : {
+                        backgroundColor: "var(--bg-subtle)",
+                        borderColor: "var(--border-default)",
+                        color: "var(--text-support)",
+                      }
+                }
+              >
+                {q.reversalCost === "hard" ? "One-way door" : "Cheap"}
+              </span>
+            </div>
+            {q.prompt && <p className="at-text-support">{q.prompt}</p>}
+            {q.options.length > 0 && (
+              <div className="space-y-1.5">
+                {q.options.map((opt) => {
+                  const checked = chosen.includes(opt.id);
+                  return (
+                    <label
+                      key={opt.id}
+                      className="at-subtle flex cursor-pointer items-start gap-2 border p-2"
+                    >
+                      <input
+                        type={isMulti ? "checkbox" : "radio"}
+                        name={`q-${q.id}`}
+                        checked={checked}
+                        onChange={() => {
+                          setPicks((prev) => {
+                            const cur = prev[q.id] ?? [];
+                            if (isMulti) {
+                              return {
+                                ...prev,
+                                [q.id]: checked
+                                  ? cur.filter((x) => x !== opt.id)
+                                  : [...cur, opt.id],
+                              };
+                            }
+                            return { ...prev, [q.id]: [opt.id] };
+                          });
+                        }}
+                      />
+                      <div>
+                        <div className="font-semibold">{opt.label}</div>
+                        {opt.description && (
+                          <div className="at-text-muted mt-0.5 text-[11px]">
+                            {opt.description}
+                          </div>
+                        )}
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={notes[q.id] ?? ""}
+                onChange={(e) =>
+                  setNotes((prev) => ({ ...prev, [q.id]: e.target.value }))
+                }
+                placeholder="Optional note or custom answer…"
+                className="at-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => void submitAnswer(q)}
+                className="at-btn-primary px-3 py-1.5 text-xs font-semibold"
+              >
+                Answer &amp; Signal
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PhaseQuestionsBlock({
+  page,
+  snapshot,
+  onReload,
+}: CustomBlockRenderProps) {
+  const openQs = (snapshot.records.questions ?? [])
+    .map((r) => r.data as unknown as Question)
+    .filter((q) => q.phase === page.phase && q.status === "open");
+  if (openQs.length === 0) return null;
+
+  return (
+    <div className="space-y-3" data-atelier-component="phase-questions-block">
+      <h3 className="at-text-muted font-mono text-xs font-bold tracking-wider uppercase">
+        Open Questions ({openQs.length})
+      </h3>
+      <QuestionCardList questions={openQs} onReload={onReload} />
+    </div>
+  );
+}
+
+// --- 3. Grilling Tree Block ---
+
+function GrillingTreeBlock(props: CustomBlockRenderProps) {
+  return (
+    <HyperagenticGrillingTreeBlock
+      {...props}
+      renderQuestions={(qs) => (
+        <QuestionCardList questions={qs} onReload={props.onReload} />
+      )}
+    />
+  );
+}
+
+// --- 4. Executable Plan Block ---
+
+const PLAN_STEP_BADGE: Record<
+  PlanStepStatus,
+  {
+    readonly label: string;
+    readonly bg: string;
+    readonly fg: string;
+    readonly border: string;
+  }
+> = {
+  done: {
+    label: "Done",
+    bg: "var(--positive-subtle)",
+    fg: "var(--positive-text)",
+    border: "var(--positive-text)",
+  },
+  "in-progress": {
+    label: "In progress",
+    bg: "var(--accent-subtle)",
+    fg: "var(--accent-text)",
+    border: "var(--accent-bg)",
+  },
+  "on-hold": {
+    label: "On Hold",
+    bg: "var(--warn-subtle)",
+    fg: "var(--warn-text)",
+    border: "var(--warn-border)",
+  },
+  blocked: {
+    label: "Blocked",
+    bg: "var(--danger-subtle)",
+    fg: "var(--danger-text)",
+    border: "var(--danger-text)",
+  },
+  pending: {
+    label: "Todo",
+    bg: "var(--bg-subtle)",
+    fg: "var(--text-muted)",
+    border: "var(--border-subtle)",
+  },
+};
+
+function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
+  const plan = snapshot.records.plan?.[0]?.data as unknown as
+    | ExecutablePlan
+    | undefined;
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [launching, setLaunching] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const readOnly = isStaticReadOnlyMode();
+
+  if (!plan) {
+    return (
+      <div id="section-plan" className="at-surface scroll-mt-20 border p-6">
+        <h3 className="text-sm font-semibold">Executable Plan</h3>
+        <p className="at-text-support mt-2 text-xs">
+          No executable plan saved yet. Compile the plan via{" "}
+          <code>atelier record upsert --collection plan --id default</code>.
+        </p>
+      </div>
+    );
+  }
+
+  const totalSteps = plan.steps.length;
+  const doneSteps = plan.steps.filter(
+    (s) => (s.status ?? "pending") === "done",
+  ).length;
+  const onHoldSteps = plan.steps.filter((s) => s.status === "on-hold").length;
+  const blockedSteps = plan.steps.filter((s) => s.status === "blocked").length;
+  const actionableSteps = plan.steps.filter((s) => {
+    const st = s.status ?? "pending";
+    return st === "pending" || st === "in-progress";
+  });
+  const archivedSteps = plan.archivedSteps ?? [];
+  const pct =
+    totalSteps === 0 ? 100 : Math.round((doneSteps / totalSteps) * 100);
+
+  const patchStep = async (stepId: string, status: PlanStepStatus) => {
+    setBusyId(stepId);
+    try {
+      await fetch(
+        extensionApiUrl(
+          PLAYBOOK_ID,
+          `plan/steps/${encodeURIComponent(stepId)}`,
+        ),
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        },
+      );
+      onReload();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const toggleStep = (step: PlanStep) => {
+    const next: PlanStepStatus =
+      (step.status ?? "pending") === "done" ? "pending" : "done";
+    return patchStep(step.id, next);
+  };
+
+  const toggleHold = (step: PlanStep) => {
+    const next: PlanStepStatus =
+      step.status === "on-hold" ? "pending" : "on-hold";
+    return patchStep(step.id, next);
+  };
+
+  const runSteps = async (stepIds?: readonly string[]) => {
+    setLaunching(true);
+    try {
+      await fetch(extensionApiUrl(PLAYBOOK_ID, "plan/execute"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(stepIds ? { stepIds } : {}),
+      });
+      onReload();
+    } finally {
+      setLaunching(false);
+    }
+  };
+
+  const handleArchiveDone = async () => {
+    setArchiving(true);
+    try {
+      await fetch(extensionApiUrl(PLAYBOOK_ID, "plan/archive-done"), {
+        method: "POST",
+      });
+      onReload();
+    } finally {
+      setArchiving(false);
+    }
+  };
+
+  const handleClearArchive = async () => {
+    setArchiving(true);
+    try {
+      await fetch(extensionApiUrl(PLAYBOOK_ID, "plan/archived"), {
+        method: "DELETE",
+      });
+      setHistoryOpen(false);
+      onReload();
+    } finally {
+      setArchiving(false);
+    }
+  };
+
+  return (
+    <div
+      id="section-plan"
+      className="space-y-5 scroll-mt-20"
+      data-atelier-component="plan-execution-panel"
+    >
+      {/* Header + Progress + Archive Done + Execute Actionable */}
+      <div className="at-surface border p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <div className="at-text-muted font-mono text-[11px] uppercase tracking-wider">
+              Executable Plan · Implementation Checklist
+            </div>
+            <h3 className="mt-1 text-base font-bold tracking-tight">
+              {plan.title}
+            </h3>
+            <p className="at-text-support mt-1.5 text-sm leading-relaxed">
+              {plan.intent}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {!readOnly && doneSteps > 0 && (
+              <button
+                type="button"
+                disabled={archiving}
+                onClick={() => void handleArchiveDone()}
+                data-atelier-component="archive-done-btn"
+                title="Move verified completed steps out of the active plan into history"
+                className="at-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold disabled:opacity-50"
+              >
+                <Archive className="h-3.5 w-3.5" />
+                {archiving ? "Archiving…" : `Archive Done (${doneSteps})`}
+              </button>
+            )}
+            {actionableSteps.length > 0 ? (
+              <button
+                type="button"
+                disabled={readOnly || launching}
+                onClick={() => void runSteps()}
+                data-atelier-component="execute-plan-btn"
+                className="at-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {launching
+                  ? "Signaling Agent…"
+                  : `Execute Actionable (${actionableSteps.length})`}
+              </button>
+            ) : (
+              <span
+                className="inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold"
+                style={{
+                  backgroundColor: "var(--positive-subtle)",
+                  borderColor: "var(--positive-text)",
+                  color: "var(--positive-text)",
+                }}
+              >
+                <Check className="h-3.5 w-3.5" />
+                {totalSteps === 0
+                  ? "Active Queue Clear"
+                  : doneSteps === totalSteps
+                    ? `All ${totalSteps} Steps Completed`
+                    : onHoldSteps > 0 && blockedSteps > 0
+                      ? `${onHoldSteps} On Hold · ${blockedSteps} Blocked`
+                      : onHoldSteps > 0
+                        ? `${onHoldSteps} On Hold · Queue Clear`
+                        : `${blockedSteps} Blocked · Queue Clear`}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="mt-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium">
+              Active Plan · {actionableSteps.length} actionable
+              {onHoldSteps > 0 ? ` · ${onHoldSteps} on hold` : ""}
+              {blockedSteps > 0 ? ` · ${blockedSteps} blocked` : ""}
+              {doneSteps > 0 ? ` · ${doneSteps} done (ready to archive)` : ""}
+              {archivedSteps.length > 0
+                ? ` · ${archivedSteps.length} archived`
+                : ""}
+            </span>
+            <span className="at-text-muted font-mono">{pct}%</span>
+          </div>
+          <div className="at-subtle h-2 w-full overflow-hidden">
+            <div
+              className="h-full transition-all"
+              style={{
+                width: `${pct}%`,
+                backgroundColor:
+                  actionableSteps.length === 0
+                    ? "var(--positive-text)"
+                    : "var(--accent-bg)",
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive Todo Checklist */}
+      {plan.steps.length > 0 && (
+        <div id="plan-steps" className="at-surface scroll-mt-20 border p-6">
+          <div>
+            <h4 className="text-sm font-semibold">
+              Implementation Todo List ({doneSteps}/{totalSteps})
+            </h4>
+            <p className="at-text-muted mt-0.5 text-xs">
+              Check off manually, hold/resume, or send any step to the agent.
+            </p>
+          </div>
+
+          <div className="at-border-subtle mt-4 divide-y">
+            {plan.steps.map((step, idx) => {
+              const status: PlanStepStatus = step.status ?? "pending";
+              const isDone = status === "done";
+              const badge = PLAN_STEP_BADGE[status] ?? PLAN_STEP_BADGE.pending;
+              return (
+                <div
+                  key={step.id}
+                  className="at-border-subtle flex items-start gap-3 py-3.5 first:pt-0 last:pb-0"
+                >
+                  <button
+                    type="button"
+                    disabled={readOnly || busyId === step.id}
+                    onClick={() => void toggleStep(step)}
+                    aria-label={
+                      isDone
+                        ? `Mark ${step.title} pending`
+                        : `Mark ${step.title} done`
+                    }
+                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border transition"
+                    style={
+                      isDone
+                        ? {
+                            backgroundColor: "var(--positive-subtle)",
+                            borderColor: "var(--positive-text)",
+                            color: "var(--positive-text)",
+                          }
+                        : {
+                            backgroundColor: "var(--bg-subtle)",
+                            borderColor: "var(--border-default)",
+                            color: "var(--text-muted)",
+                          }
+                    }
+                  >
+                    {isDone ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : status === "on-hold" ? (
+                      <PauseCircle className="h-3.5 w-3.5" />
+                    ) : status === "in-progress" ? (
+                      <Clock className="h-3 w-3" />
+                    ) : status === "blocked" ? (
+                      <XCircle className="h-3 w-3" />
+                    ) : (
+                      <Circle className="h-2.5 w-2.5 opacity-30" />
+                    )}
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="at-text-muted font-mono text-[11px]">
+                          #{idx + 1}
+                        </span>
+                        <span
+                          className={`text-sm font-medium ${
+                            isDone
+                              ? "line-through opacity-65"
+                              : status === "on-hold"
+                                ? "opacity-75"
+                                : ""
+                          }`}
+                          style={{ color: "var(--text-default)" }}
+                        >
+                          {step.title}
+                        </span>
+                        <span
+                          className="border px-1.5 py-0.5 text-[10px] font-semibold"
+                          style={{
+                            backgroundColor: badge.bg,
+                            color: badge.fg,
+                            borderColor: badge.border,
+                          }}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+
+                      {!readOnly && !isDone && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busyId === step.id}
+                            onClick={() => void toggleHold(step)}
+                            data-atelier-component="toggle-step-hold-btn"
+                            title={
+                              status === "on-hold"
+                                ? "Resume step so the agent can execute it"
+                                : "Put step on hold so the agent skips it during execution"
+                            }
+                            className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
+                          >
+                            {status === "on-hold" ? (
+                              <>
+                                <PlayCircle className="h-3 w-3" />
+                                Resume
+                              </>
+                            ) : (
+                              <>
+                                <PauseCircle className="h-3 w-3" />
+                                Hold
+                              </>
+                            )}
+                          </button>
+                          {status !== "on-hold" && (
+                            <button
+                              type="button"
+                              disabled={launching}
+                              onClick={() => void runSteps([step.id])}
+                              className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
+                            >
+                              <Sparkles
+                                className="h-3 w-3"
+                                style={{ color: "var(--accent-text)" }}
+                              />
+                              Run Step
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {step.description && (
+                      <p className="at-text-support mt-1 text-xs leading-relaxed">
+                        {step.description}
+                      </p>
+                    )}
+                    {step.note && (
+                      <p className="at-text-muted mt-1 text-[11px]">
+                        Note: {step.note}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Completed History Archive */}
+      {archivedSteps.length > 0 && (
+        <div
+          id="plan-archive"
+          data-atelier-component="plan-archive-panel"
+          className="at-surface scroll-mt-20 border p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setHistoryOpen((o) => !o)}
+              className="flex items-center gap-2 text-left text-xs font-semibold"
+            >
+              {historyOpen ? (
+                <ChevronDown className="at-text-muted h-4 w-4" />
+              ) : (
+                <ChevronRight className="at-text-muted h-4 w-4" />
+              )}
+              <Archive className="at-text-muted h-3.5 w-3.5" />
+              <span>Completed History ({archivedSteps.length})</span>
+            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                disabled={archiving}
+                onClick={() => void handleClearArchive()}
+                className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
+                title="Clear archived history (does not affect active steps, checks, or measures)"
+              >
+                <Trash2 className="h-3 w-3" />
+                Clear History
+              </button>
+            )}
+          </div>
+          {historyOpen && (
+            <div className="at-border-subtle mt-3 divide-y">
+              {archivedSteps.map((step) => (
+                <div
+                  key={step.id}
+                  className="at-border-subtle flex items-start justify-between gap-3 py-2.5 text-xs first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium line-through opacity-75">
+                      {step.title}
+                    </div>
+                    {step.description && (
+                      <p className="at-text-muted mt-0.5 text-[11px]">
+                        {step.description}
+                      </p>
+                    )}
+                    {step.note && (
+                      <p className="at-text-muted mt-0.5 text-[11px]">
+                        Note: {step.note}
+                      </p>
+                    )}
+                  </div>
+                  {step.completedAt && (
+                    <span className="at-text-muted shrink-0 font-mono text-[10px]">
+                      {step.completedAt.slice(0, 10)}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Domain Invariants */}
+      {plan.invariants.length > 0 && (
+        <div
+          id="plan-invariants"
+          className="at-surface scroll-mt-20 border p-6"
+        >
+          <h4 className="flex items-center gap-2 text-sm font-semibold">
+            <ShieldCheck
+              className="h-4 w-4"
+              style={{ color: "var(--accent-text)" }}
+            />
+            Domain Invariants ({plan.invariants.length})
+          </h4>
+          <p className="at-text-muted mt-0.5 text-xs">
+            Rules that must always hold true — never break these when
+            implementing or refactoring.
+          </p>
+          <ol className="at-border-subtle mt-4 divide-y">
+            {plan.invariants.map((inv, idx) => (
+              <li
+                key={inv}
+                className="at-border-subtle flex items-start gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <span className="at-subtle at-text-muted mt-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center border px-1 font-mono text-[10px] font-semibold">
+                  {idx + 1}
+                </span>
+                <p
+                  className="text-[13.5px] leading-relaxed"
+                  style={{ color: "var(--text-default)" }}
+                >
+                  {inv}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {/* Verification Checks */}
+      {plan.checks.length > 0 && (
+        <div id="plan-checks" className="at-surface scroll-mt-20 border p-6">
+          <h4 className="flex items-center gap-2 text-sm font-semibold">
+            <Terminal
+              className="h-4 w-4"
+              style={{ color: "var(--accent-text)" }}
+            />
+            Verification Checks ({plan.checks.length})
+          </h4>
+          <p className="at-text-muted mt-0.5 text-xs">
+            Deterministic commands that must pass before the build report can be
+            marked passed.
+          </p>
+          <div className="at-border-subtle mt-4 divide-y">
+            {plan.checks.map((chk) => (
+              <div
+                key={chk.id}
+                className="at-border-subtle flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <span
+                    className="at-subtle inline-block border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                    style={{ color: "var(--accent-text)" }}
+                  >
+                    {chk.kind}
+                  </span>
+                  <p
+                    className="mt-1.5 text-[13.5px] leading-relaxed"
+                    style={{ color: "var(--text-default)" }}
+                  >
+                    {chk.description ?? chk.label ?? chk.id}
+                  </p>
+                </div>
+                {chk.command && (
+                  <code className="at-subtle shrink-0 border px-2.5 py-1 font-mono text-xs">
+                    {chk.command}
+                  </code>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- 5. Four Playbook-Owned Collection Link-Strip Blocks (`dec-core-link-strips-in-playbook`) ---
+
+function CollectionLinkStrip({
+  label,
+  collection,
+  viewId,
+  snapshot,
+  onNavigateView,
+}: {
+  readonly label: string;
+  readonly collection: string;
+  readonly viewId: string;
+  readonly snapshot: CustomBlockRenderProps["snapshot"];
+  readonly onNavigateView?: CustomBlockRenderProps["onNavigateView"];
+}) {
+  const count = snapshot.records[collection]?.length ?? 0;
+  return (
+    <div className="at-surface flex items-center justify-between gap-3 border px-4 py-3 text-xs">
+      <span className="at-text-support">
+        <strong style={{ color: "var(--text-default)" }}>{label}</strong> ·{" "}
+        {count} recorded
+      </span>
+      <button
+        type="button"
+        onClick={() => onNavigateView?.(viewId)}
+        className="at-btn-secondary px-2.5 py-1 text-xs font-semibold"
+      >
+        Open {label}
+      </button>
+    </div>
+  );
+}
+
+// --- 6. Sidebar Artifact Views ---
+
+const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
+  {
+    id: "questions",
+    label: "Open Questions",
+    collection: "questions",
+    order: 60,
+    phaseBadgeCount: (phase, snap) => {
+      const count = (snap.records.questions ?? []).filter((r) => {
+        const q = r.data as unknown as Question;
+        return q.phase === phase && q.status === "open";
+      }).length;
+      return count > 0 ? count : null;
+    },
+    render: ({ records }) => {
+      const qs = records.map((r) => r.data as unknown as Question);
+      return (
+        <div className="mx-auto max-w-4xl space-y-3 pb-8">
+          <h2 className="text-base font-bold">Open Questions ({qs.length})</h2>
+          {qs.map((q) => (
+            <div key={q.id} className="at-surface border p-4 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{q.title}</span>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                    style={
+                      q.status === "open"
+                        ? {
+                            backgroundColor: "var(--warn-subtle)",
+                            borderColor: "var(--warn-border)",
+                            color: "var(--warn-text)",
+                          }
+                        : {
+                            backgroundColor: "var(--positive-subtle)",
+                            borderColor: "var(--positive-border)",
+                            color: "var(--positive-text)",
+                          }
+                    }
+                  >
+                    {q.status} · {q.phase}
+                  </span>
+                  {q.reversalCost === "hard" && (
+                    <span
+                      className="border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                      style={{
+                        backgroundColor: "var(--danger-subtle)",
+                        borderColor: "var(--danger-border)",
+                        color: "var(--danger-text)",
+                      }}
+                    >
+                      One-way
+                    </span>
+                  )}
+                </div>
+              </div>
+              {q.prompt && <p className="at-text-support mt-1">{q.prompt}</p>}
+              {q.answer && (
+                <p className="mt-2 font-medium">
+                  Answer: {q.answer.selectedOptionIds.join(", ")}{" "}
+                  {q.answer.freeText}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    },
+  },
+  {
+    id: "decisions",
+    label: "Living Decisions",
+    phase: "discuss",
+    collection: "decisions",
+    order: 20,
+    render: LivingDecisionsView,
+  },
+  {
+    id: "diagrams",
+    label: "Diagrams",
+    phase: "model",
+    collection: "diagrams",
+    order: 30,
+    render: ({ records, comments, onSelectTarget, onNavigatePage }) => {
+      const list = records.map((r) => r.data as unknown as Diagram);
+      return (
+        <div className="mx-auto max-w-5xl space-y-5 pb-8">
+          <h2 className="text-base font-bold">
+            Interactive Diagrams ({list.length})
+          </h2>
+          {list.map((d) => (
+            <HyperagenticDiagramView
+              key={d.id}
+              diagram={d}
+              comments={comments}
+              onSelectTarget={onSelectTarget}
+              onNavigatePage={onNavigatePage}
+            />
+          ))}
+        </div>
+      );
+    },
+  },
+  {
+    id: "glossary",
+    label: "Glossary",
+    phase: "model",
+    collection: "glossary",
+    order: 40,
+    render: LivingGlossaryView,
+  },
+  {
+    id: "sources",
+    label: "Discovery Sources",
+    phase: "discover",
+    collection: "sources",
+    order: 50,
+    render: DiscoverySourcesView,
+  },
+];
+
+function LivingDecisionsView({
+  records,
+  snapshot,
+  onNavigatePage,
+}: SidebarViewRenderProps) {
+  const [filter, setFilter] = useState<"all" | "hard" | "cheap" | "unaligned">(
+    "all",
+  );
+  const [search, setSearch] = useState("");
+  const all = records
+    .map((r) => r.data as unknown as Decision)
+    .sort((a, b) =>
+      a.reversalCost === b.reversalCost
+        ? a.id.localeCompare(b.id)
+        : a.reversalCost === "hard"
+          ? -1
+          : 1,
+    );
+
+  const isDrifted = (id: string) =>
+    snapshot.drift.nodes.some(
+      (n) =>
+        n.drifted &&
+        (n.id === `decision:${id}` || n.id === `record:decisions:${id}`),
+    );
+
+  const q = search.trim().toLowerCase();
+  const filtered = all.filter((dec) => {
+    if (filter === "hard" && dec.reversalCost !== "hard") return false;
+    if (filter === "cheap" && dec.reversalCost !== "cheap") return false;
+    if (filter === "unaligned" && !isDrifted(dec.id)) return false;
+    if (q) {
+      const hay =
+        `${dec.id} ${dec.title} ${dec.verdict} ${dec.rationale ?? ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-3 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-bold">
+          Living Decisions ({filtered.length}/{all.length})
+        </h2>
+        <div className="flex items-center gap-1">
+          {(["all", "hard", "cheap", "unaligned"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFilter(f)}
+              className={`px-2 py-1 text-[10px] font-semibold uppercase ${
+                filter === f ? "at-btn-primary" : "at-btn-secondary"
+              }`}
+            >
+              {f === "hard" ? "One-way" : f}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {all.length > 0 && (
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search decisions by ID, title, verdict, or rationale…"
+          className="at-input w-full px-3 py-1.5 text-xs"
+        />
+      )}
+
+      {filtered.length === 0 ? (
+        <p className="at-surface at-text-muted border border-dashed p-5 text-xs">
+          {all.length === 0
+            ? "No decisions recorded yet."
+            : "No matching decisions."}
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((dec) => (
+            <div
+              key={dec.id}
+              id={`decision-${dec.id}`}
+              data-atelier-target={`decision:${dec.id}`}
+              className="at-surface scroll-mt-20 border p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold">
+                  {dec.id}: {dec.title}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {isDrifted(dec.id) && (
+                    <span
+                      className="inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: "var(--warn-subtle)",
+                        borderColor: "var(--warn-border)",
+                        color: "var(--warn-text)",
+                      }}
+                    >
+                      <AlertTriangle className="h-3 w-3" />
+                      Unaligned
+                    </span>
+                  )}
+                  <span
+                    className="border px-2 py-0.5 text-[11px] font-medium"
+                    style={
+                      dec.reversalCost === "hard"
+                        ? {
+                            backgroundColor: "var(--danger-subtle)",
+                            borderColor: "var(--danger-border)",
+                            color: "var(--danger-text)",
+                          }
+                        : {
+                            backgroundColor: "var(--bg-subtle)",
+                            borderColor: "var(--border-default)",
+                            color: "var(--text-support)",
+                          }
+                    }
+                  >
+                    {dec.reversalCost === "hard"
+                      ? "One-way door"
+                      : "Cheap to reverse"}
+                  </span>
+                </div>
+              </div>
+              <div className="mt-2 text-sm font-medium leading-relaxed">
+                <MarkdownViewer
+                  content={dec.verdict}
+                  inline
+                  onNavigatePage={onNavigatePage}
+                />
+              </div>
+              {dec.rationale && (
+                <div className="at-text-support mt-1 text-xs leading-relaxed">
+                  <MarkdownViewer
+                    content={dec.rationale}
+                    inline
+                    onNavigatePage={onNavigatePage}
+                  />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LivingGlossaryView({
+  records,
+  onNavigatePage,
+}: SidebarViewRenderProps) {
+  const [search, setSearch] = useState("");
+  const [areaFilter, setAreaFilter] = useState("all");
+  const all = records.map((r) => r.data as unknown as GlossaryTerm);
+  const areas = Array.from(new Set(all.map((t) => t.area))).sort();
+  const q = search.trim().toLowerCase();
+  const filtered = all.filter((t) => {
+    if (areaFilter !== "all" && t.area !== areaFilter) return false;
+    if (q) {
+      const hay =
+        `${t.term} ${t.area} ${t.definition} ${(t.aliases ?? []).join(" ")}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  return (
+    <div className="at-surface mx-auto max-w-4xl border p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <BookOpen className="at-text-muted h-4 w-4" />
+          <h2 className="text-sm font-semibold">
+            Living Glossary ({filtered.length}/{all.length})
+          </h2>
+        </div>
+      </div>
+      {all.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search terms, aliases, or definitions…"
+            className="at-input min-w-44 flex-1 px-2.5 py-1.5 text-xs"
+          />
+          <select
+            aria-label="Filter glossary by bounded context area"
+            value={areaFilter}
+            onChange={(e) => setAreaFilter(e.target.value)}
+            className="at-input px-2 py-1.5 text-xs"
+          >
+            <option value="all">All areas ({all.length})</option>
+            {areas.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {filtered.length === 0 ? (
+        <p className="at-text-muted text-xs">
+          {all.length === 0 ? "No terms yet." : "No matching terms."}
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {filtered.map((t) => (
+            <div
+              key={t.id}
+              id={`term-${t.id}`}
+              data-atelier-target={`glossary-term:${t.id}`}
+              className="at-subtle scroll-mt-20 border p-3 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-semibold">{t.term}</span>
+                <span className="at-surface at-text-support border px-2 py-0.5 font-mono text-[10px]">
+                  {t.area}
+                </span>
+              </div>
+              <div className="at-text-support mt-1 leading-relaxed">
+                <MarkdownViewer
+                  content={t.definition}
+                  inline
+                  onNavigatePage={onNavigatePage}
+                />
+              </div>
+              {t.aliases && t.aliases.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px]">
+                  <span className="at-text-muted">Aliases:</span>
+                  {t.aliases.map((alias) => (
+                    <span
+                      key={alias}
+                      className="at-surface at-text-support border px-1.5 py-0.5 font-mono text-[10px]"
+                    >
+                      {alias}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {t.invariants && t.invariants.length > 0 && (
+                <ul className="at-text-support mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] leading-relaxed">
+                  {t.invariants.map((inv) => (
+                    <li key={`${t.id}-inv-${inv}`}>
+                      <MarkdownViewer
+                        content={inv}
+                        inline
+                        onNavigatePage={onNavigatePage}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DiscoverySourcesView({
+  records,
+  onNavigatePage,
+  onReload,
+}: SidebarViewRenderProps) {
+  const list = records.map((r) => r.data as unknown as DiscoverySource);
+  const [content, setContent] = useState("");
+  const [attachments, setAttachments] = useState<SourceAttachment[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [kindFilter, setKindFilter] = useState("all");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editUrl, setEditUrl] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const readOnly = isStaticReadOnlyMode();
+
+  const readFiles = async (files: FileList | File[]) => {
+    const loaded = await Promise.all(
+      Array.from(files).map(
+        (file) =>
+          new Promise<SourceAttachment>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () =>
+              resolve({
+                id: `att-${crypto.randomUUID().slice(0, 8)}`,
+                name: file.name,
+                mimeType: file.type || "application/octet-stream",
+                size: file.size,
+                dataUrl: String(reader.result ?? ""),
+              });
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+          }),
+      ),
+    );
+    setAttachments((prev) => [...prev, ...loaded]);
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      void readFiles(e.target.files);
+      e.target.value = "";
+    }
+  };
+
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      void readFiles(e.dataTransfer.files);
+    }
+  };
+
+  const handleSend = async () => {
+    const raw = content.trim();
+    if (!raw && attachments.length === 0) return;
+
+    const urlMatch = raw.match(/^https?:\/\/\S+$/i);
+    const detectedUrl = urlMatch ? urlMatch[0] : undefined;
+    const derivedTitle =
+      raw
+        .split("\n")
+        .map((l) => l.replace(/^#+\s*/, "").trim())
+        .find((l) => l.length > 0)
+        ?.slice(0, 72) ||
+      attachments[0]?.name ||
+      "Discovery note";
+    const derivedKind: DiscoverySource["kind"] =
+      attachments.length > 0 ? "upload" : detectedUrl ? "link" : "note";
+
+    setBusy(true);
+    try {
+      const id = `src-${crypto.randomUUID().slice(0, 8)}`;
+      await upsertRecord(
+        "sources",
+        {
+          id,
+          title: derivedTitle,
+          kind: derivedKind,
+          content: raw,
+          ...(detectedUrl ? { url: detectedUrl } : {}),
+          ...(attachments.length > 0 ? { attachments } : {}),
+          addedAt: new Date().toISOString(),
+        },
+        id,
+      );
+
+      await emitSignal({
+        mode: "single",
+        signalTarget: "workspace",
+        items: [
+          {
+            action: "fetch-source",
+            phase: "discover",
+            target: { kind: "source", id, label: derivedTitle },
+            message:
+              raw ||
+              `Process discovery source "${derivedTitle}" (${attachments.length} file(s))`,
+            metadata: {
+              sourceId: id,
+              ...(detectedUrl ? { url: detectedUrl } : {}),
+              ...(attachments.length > 0
+                ? { attachmentNames: attachments.map((a) => a.name) }
+                : {}),
+            },
+          },
+        ],
+      });
+
+      setContent("");
+      setAttachments([]);
+      onReload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startEdit = (src: DiscoverySource) => {
+    setEditingId(src.id);
+    setEditTitle(src.title);
+    setEditUrl(src.url ?? "");
+    setEditContent(src.content ?? "");
+  };
+
+  const saveEdit = async (src: DiscoverySource) => {
+    setSavingEdit(true);
+    try {
+      const nextTitle = editTitle.trim() || src.title;
+      const nextUrl = editUrl.trim();
+      await upsertRecord(
+        "sources",
+        {
+          ...src,
+          title: nextTitle,
+          content: editContent,
+          ...(nextUrl ? { url: nextUrl } : { url: undefined }),
+        },
+        src.id,
+      );
+      setEditingId(null);
+      onReload();
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleRemove = async (id: string) => {
+    setRemovingId(id);
+    try {
+      await deleteRecord("sources", id);
+      if (editingId === id) setEditingId(null);
+      onReload();
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
+  const kinds = Array.from(new Set(list.map((s) => s.kind)));
+  const q = search.trim().toLowerCase();
+  const filtered = list.filter((src) => {
+    if (kindFilter !== "all" && src.kind !== kindFilter) return false;
+    if (q) {
+      const hay =
+        `${src.title} ${src.content} ${src.url ?? ""} ${src.kind}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  return (
+    <div
+      className="at-surface mx-auto max-w-4xl space-y-5 border p-5"
+      data-atelier-component="discovery-sources-view"
+    >
+      <div>
+        <h2 className="text-sm font-semibold">
+          Discovery Sources ({list.length})
+        </h2>
+        <p className="at-text-muted mt-0.5 text-xs">
+          Drop notes, URLs, issue refs, or files — the agent will process and
+          ground Discover pages automatically.
+        </p>
+      </div>
+
+      {!readOnly && (
+        <section
+          aria-label="Add discovery source"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          className="at-subtle border p-3 transition"
+          style={
+            isDragging
+              ? {
+                  borderColor: "var(--accent-bg)",
+                  backgroundColor: "var(--accent-subtle)",
+                }
+              : undefined
+          }
+        >
+          <textarea
+            rows={4}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            onPaste={(e) => {
+              if (e.clipboardData.files.length > 0) {
+                void readFiles(e.clipboardData.files);
+              }
+            }}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                void handleSend();
+              }
+            }}
+            placeholder="Write anything, paste URLs, issue/doc refs, or paste/drop images & files…"
+            className="w-full resize-y bg-transparent text-sm focus:outline-none"
+          />
+
+          {attachments.length > 0 && (
+            <div className="at-border-subtle mt-2 flex flex-wrap gap-2 border-t pt-2">
+              {attachments.map((att) => (
+                <div
+                  key={att.id}
+                  className="at-surface relative flex items-center gap-2 border p-1.5 pr-7 text-xs"
+                >
+                  {att.mimeType.startsWith("image/") ? (
+                    <img
+                      src={att.dataUrl}
+                      alt={att.name}
+                      className="h-10 w-10 object-cover"
+                    />
+                  ) : (
+                    <FileText className="at-text-muted h-5 w-5" />
+                  )}
+                  <div className="max-w-36 truncate">
+                    <div className="truncate font-medium">{att.name}</div>
+                    <div className="at-text-muted text-[10px]">
+                      {Math.max(1, Math.round(att.size / 1024))} KB
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAttachments((prev) =>
+                        prev.filter((a) => a.id !== att.id),
+                      )
+                    }
+                    aria-label={`Remove ${att.name}`}
+                    className="at-text-muted absolute top-1 right-1 p-0.5 hover:opacity-75"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="at-border-subtle mt-2 flex items-center justify-between border-t pt-2">
+            <div className="flex items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept="image/*,.pdf,.md,.txt,.json,.yaml,.yml,.csv"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="at-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium"
+              >
+                <Paperclip className="h-3.5 w-3.5" />
+                Attach files or images
+              </button>
+              <span className="at-text-muted hidden text-[11px] sm:inline">
+                or drag &amp; drop / paste · ⌘↵ to send
+              </span>
+            </div>
+
+            <button
+              type="button"
+              disabled={busy || (!content.trim() && attachments.length === 0)}
+              onClick={() => void handleSend()}
+              className="at-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Send to Agent
+            </button>
+          </div>
+        </section>
+      )}
+
+      {list.length > 0 && (
+        <div className="at-border-subtle space-y-3 border-t pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={`Search ${list.length} sources…`}
+              className="at-input min-w-44 flex-1 px-2.5 py-1.5 text-xs"
+            />
+            {kinds.length > 1 && (
+              <select
+                aria-label="Filter sources by kind"
+                value={kindFilter}
+                onChange={(e) => setKindFilter(e.target.value)}
+                className="at-input px-2 py-1.5 font-mono text-xs uppercase"
+              >
+                <option value="all">All kinds ({list.length})</option>
+                {kinds.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {filtered.length === 0 ? (
+            <p className="at-text-muted text-xs">No matching sources.</p>
+          ) : (
+            <ul className="space-y-3">
+              {filtered.map((src) => {
+                const isEditing = editingId === src.id;
+                return (
+                  <li
+                    key={src.id}
+                    id={`source-${src.id}`}
+                    className="at-subtle scroll-mt-20 border p-3.5 text-xs"
+                  >
+                    {isEditing ? (
+                      <div className="space-y-2.5">
+                        <input
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          placeholder="Source title"
+                          className="at-input w-full px-2.5 py-1.5 text-xs font-semibold"
+                        />
+                        <input
+                          type="url"
+                          value={editUrl}
+                          onChange={(e) => setEditUrl(e.target.value)}
+                          placeholder="URL (optional)"
+                          className="at-input w-full px-2.5 py-1.5 text-xs"
+                        />
+                        <textarea
+                          rows={6}
+                          value={editContent}
+                          onChange={(e) => setEditContent(e.target.value)}
+                          placeholder="Markdown notes…"
+                          className="at-input w-full p-2.5 font-mono text-xs leading-relaxed"
+                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            className="at-btn-secondary px-2.5 py-1 text-xs"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingEdit}
+                            onClick={() => void saveEdit(src)}
+                            className="at-btn-primary inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold disabled:opacity-40"
+                          >
+                            <Save className="h-3 w-3" />
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-[13px] font-semibold">
+                            {src.title}
+                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="at-surface at-text-support border px-2 py-0.5 font-mono text-[10px] font-medium uppercase">
+                              {src.kind}
+                            </span>
+                            {!readOnly && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(src)}
+                                  title={`Edit "${src.title}"`}
+                                  aria-label={`Edit source ${src.title}`}
+                                  className="at-btn-secondary inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={removingId === src.id}
+                                  onClick={() => void handleRemove(src.id)}
+                                  title={`Remove "${src.title}"`}
+                                  aria-label={`Remove source ${src.title}`}
+                                  className="at-btn-secondary inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium disabled:opacity-40"
+                                  style={{ color: "var(--danger-text)" }}
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        {src.url && (
+                          <a
+                            href={src.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1 inline-flex items-center gap-1 hover:underline"
+                            style={{ color: "var(--accent-text)" }}
+                          >
+                            <Link2 className="h-3 w-3" />
+                            {src.url}
+                          </a>
+                        )}
+                        {src.content && (
+                          <div
+                            data-atelier-component="source-content"
+                            className="at-text-support mt-2 text-xs leading-relaxed"
+                          >
+                            <MarkdownViewer
+                              content={src.content}
+                              onNavigatePage={onNavigatePage}
+                            />
+                          </div>
+                        )}
+                        {src.attachments && src.attachments.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {src.attachments.map((att) =>
+                              att.mimeType.startsWith("image/") ? (
+                                <a
+                                  key={att.id}
+                                  href={att.dataUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="at-surface overflow-hidden border"
+                                >
+                                  <img
+                                    src={att.dataUrl}
+                                    alt={att.name}
+                                    className="h-24 w-32 object-cover"
+                                  />
+                                </a>
+                              ) : (
+                                <a
+                                  key={att.id}
+                                  href={att.dataUrl}
+                                  download={att.name}
+                                  className="at-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1"
+                                >
+                                  <FileText className="at-text-muted h-3.5 w-3.5" />
+                                  {att.name}
+                                </a>
+                              ),
+                            )}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- 7. Playbook-Owned Top-Level Views (`dec-core-playbook-owned-views`) ---
+
+const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
+  initiativeHome: ({ snapshot, onOpenPhase, onOpenImpact }) => {
+    const enabledSet = new Set(snapshot.config.enabledPhases);
+    const activePhases = [...snapshot.playbook.phases]
+      .sort((a, b) => a.order - b.order)
+      .filter((p) => enabledSet.has(p.id));
+    const phaseStats = activePhases.map((ph) => ({
+      phase: ph,
+      docs: snapshot.pages.filter((p) => p.phase === ph.id).length,
+      completion: evaluatePhaseCompletion(ph, {
+        phase: ph.id,
+        pages: snapshot.pages,
+        records: snapshot.records,
+      }),
+    }));
+    const totalMet = phaseStats.reduce(
+      (sum, s) => sum + s.completion.metCount,
+      0,
+    );
+    const totalCriteria = phaseStats.reduce(
+      (sum, s) => sum + s.completion.totalCount,
+      0,
+    );
+    const overallPct =
+      totalCriteria === 0 ? 0 : Math.round((totalMet / totalCriteria) * 100);
+
+    return (
+      <div className="mx-auto max-w-4xl space-y-5 pb-8">
+        <div className="at-surface border p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="at-text-muted font-mono text-[10px] tracking-wider uppercase">
+                Initiative · {snapshot.playbook.name}
+              </div>
+              <h1 className="mt-1 text-xl font-bold tracking-tight">
+                {snapshot.config.title}
+              </h1>
+              {snapshot.config.goal && (
+                <p className="at-text-support mt-2 text-sm leading-relaxed">
+                  {snapshot.config.goal}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onOpenImpact}
+              className="at-btn-primary inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              Atelier Impact ({snapshot.impactReport.metCount}/
+              {snapshot.impactReport.evaluatedCount})
+            </button>
+          </div>
+
+          <div className="mt-5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold">Initiative Completion</span>
+              <span className="at-text-muted font-mono">
+                {totalMet}/{totalCriteria} criteria ({overallPct}%)
+              </span>
+            </div>
+            <div className="at-subtle h-2 w-full overflow-hidden">
+              <div
+                className="h-full transition-all"
+                style={{
+                  width: `${overallPct}%`,
+                  backgroundColor:
+                    overallPct === 100
+                      ? "var(--positive-text)"
+                      : "var(--accent-bg)",
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {snapshot.drift.driftedCount > 0 && (
+          <div
+            data-atelier-component="initiative-drift-panel"
+            className="flex flex-wrap items-center justify-between gap-3 border p-4 text-xs"
+            style={{
+              backgroundColor: "var(--warn-subtle)",
+              borderColor: "var(--warn-border)",
+              color: "var(--warn-text)",
+            }}
+          >
+            <div className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>
+                Cross-Phase Dependency Drift · {snapshot.drift.driftedCount} of{" "}
+                {snapshot.drift.totalCount} artifacts need alignment
+              </span>
+            </div>
+            <span className="font-mono text-[11px] opacity-85">
+              Use the top-bar Align button to preview &amp; reconcile
+            </span>
+          </div>
+        )}
+
+        <div>
+          <div className="at-text-muted mb-2.5 font-mono text-[10px] font-bold tracking-wider uppercase">
+            Phases in this initiative ({activePhases.length} active)
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {phaseStats.map(({ phase, docs, completion }) => (
+              <button
+                key={phase.id}
+                type="button"
+                onClick={() => onOpenPhase(phase.id)}
+                className="at-surface flex cursor-pointer flex-col justify-between border p-5 text-left transition hover:opacity-90"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-sm font-bold">
+                      <Folder
+                        className="h-4 w-4"
+                        style={{ color: "var(--accent-text)" }}
+                      />
+                      {phase.label}
+                    </span>
+                    <ArrowRight className="at-text-muted h-3.5 w-3.5 shrink-0" />
+                  </div>
+                  <p className="at-text-support mt-2 text-xs leading-relaxed">
+                    {phase.frontPage.goal}
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center justify-between text-xs">
+                  <span className="at-text-muted font-mono">
+                    {docs} {docs === 1 ? "doc" : "docs"}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                    style={
+                      completion.percent === 100
+                        ? {
+                            backgroundColor: "var(--positive-subtle)",
+                            borderColor: "var(--positive-border)",
+                            color: "var(--positive-text)",
+                          }
+                        : {
+                            backgroundColor: "var(--bg-subtle)",
+                            borderColor: "var(--border-default)",
+                            color: "var(--text-support)",
+                          }
+                    }
+                  >
+                    <CheckCircle2 className="h-3 w-3" />
+                    {completion.metCount}/{completion.totalCount} (
+                    {completion.percent}%)
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <details className="at-surface border px-5 py-3.5 text-xs">
+          <summary className="cursor-pointer font-semibold select-none">
+            Playbook &amp; Plan Compilation Rules ({snapshot.playbook.name})
+          </summary>
+          <p className="at-text-support mt-2 leading-relaxed">
+            Keep the Executable Plan minimal and strictly focused on unexecuted
+            (actionable or on-hold) work. Frame it around intent, falsifiable
+            domain invariants, explicit constraints, hypothesis measures,
+            deterministic verification checks, and the mandatory post-build
+            report contract.
+          </p>
+          <ul className="at-text-muted mt-2 list-disc space-y-1 pl-4">
+            <li>
+              Every proposed solution and decision traces back to a Discover
+              problem.
+            </li>
+            <li>
+              Settle hard-to-reverse (one-way door) decisions before compiling
+              the Executable Plan.
+            </li>
+            <li>
+              Every domain invariant and boundary needs a deterministic,
+              non-vacuous verification check.
+            </li>
+            <li>
+              Archive completed plan steps and close settled iterations to keep
+              active phases crisp.
+            </li>
+          </ul>
+        </details>
+      </div>
+    );
+  },
+
+  phaseCover: ({
+    phase,
+    snapshot,
+    pages,
+    onOpenPage,
+    onNewPage,
+    onOpenView,
+  }) => {
+    const completion = evaluatePhaseCompletion(phase, {
+      phase: phase.id,
+      pages: snapshot.pages,
+      records: snapshot.records,
+    });
+    const sourcesCount = snapshot.records.sources?.length ?? 0;
+
+    return (
+      <div className="mx-auto max-w-4xl space-y-5 pb-8">
+        <div className="at-surface border p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="at-text-muted font-mono text-[10px] tracking-wider uppercase">
+                Phase Cover Page
+              </div>
+              <h2 className="mt-0.5 text-lg font-bold">{phase.label}</h2>
+              <p className="at-text-support mt-1.5 text-sm">
+                {phase.frontPage.goal}
+              </p>
+            </div>
+            {!isStaticReadOnlyMode() && (
+              <button
+                type="button"
+                onClick={onNewPage}
+                className="at-btn-primary inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Document
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <div className="at-text-muted mb-2 font-mono text-[10px] font-bold tracking-wider uppercase">
+            Documents ({pages.length})
+          </div>
+          {pages.length === 0 ? (
+            <div className="at-subtle at-text-muted border border-dashed p-5 text-xs">
+              No documents in this phase yet. Click{" "}
+              <strong>New Document</strong> to start.
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {pages.map((p) => (
+                <button
+                  key={p.slug}
+                  type="button"
+                  onClick={() => onOpenPage(p.slug)}
+                  className="at-surface cursor-pointer border p-4 text-left hover:opacity-90"
+                >
+                  <div className="text-sm font-semibold">{p.title}</div>
+                  <p className="at-text-support mt-1 text-xs">{p.summary}</p>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {phase.id === "discover" && (
+          <div>
+            <div className="at-text-muted mb-2 font-mono text-[10px] font-bold tracking-wider uppercase">
+              Artifacts
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenView("sources")}
+              className="at-surface flex w-full max-w-md cursor-pointer items-center justify-between gap-3 border p-4 text-left hover:opacity-90"
+            >
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
+                  <Inbox className="h-4 w-4 opacity-80" />
+                  Discovery Sources
+                </div>
+                <p className="at-text-muted mt-1 text-xs">
+                  {sourcesCount} source{sourcesCount === 1 ? "" : "s"} captured.
+                  Add or remove notes, URLs, and files.
+                </p>
+              </div>
+              <ArrowRight className="at-text-muted h-4 w-4 shrink-0" />
+            </button>
+          </div>
+        )}
+
+        <div className="at-surface border p-5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="at-text-muted font-mono text-[10px] font-bold tracking-wider uppercase">
+              Completion Criteria
+            </span>
+            <span className="font-mono font-semibold">
+              {completion.metCount}/{completion.totalCount} (
+              {completion.percent}%)
+            </span>
+          </div>
+          <div className="at-subtle mt-2 h-1.5 w-full overflow-hidden">
+            <div
+              className="h-full transition-all"
+              style={{
+                width: `${completion.percent}%`,
+                backgroundColor:
+                  completion.percent === 100
+                    ? "var(--positive-text)"
+                    : "var(--accent-bg)",
+              }}
+            />
+          </div>
+          <div className="mt-4 space-y-2">
+            {completion.criteria.map((c) => (
+              <div
+                key={c.id}
+                className="at-subtle flex items-center justify-between gap-2 border px-3 py-2 text-xs"
+              >
+                <span className="inline-flex items-center gap-2">
+                  {c.met ? (
+                    <CheckCircle2
+                      className="h-3.5 w-3.5"
+                      style={{ color: "var(--positive-text)" }}
+                    />
+                  ) : (
+                    <Circle className="at-text-muted h-3.5 w-3.5" />
+                  )}
+                  {c.label}
+                </span>
+                <span className="at-text-muted font-mono text-[10px]">
+                  {c.detail}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  },
+
+  impactView: ({ report, snapshot, onReload }) => {
+    const decisions = (snapshot.records.decisions ?? []).map(
+      (r) => r.data as unknown as Decision,
+    );
+    const hardTotal = decisions.filter((d) => d.reversalCost === "hard").length;
+    const hardAccepted = decisions.filter(
+      (d) => d.reversalCost === "hard" && d.status === "accepted",
+    ).length;
+    const hardOpen = hardTotal - hardAccepted;
+    const plan = snapshot.records.plan?.[0]?.data as unknown as
+      | ExecutablePlan
+      | undefined;
+    const measureHints = new Map<string, ImpactMeasureHint>(
+      (plan?.measures ?? []).map((pm) => [
+        pm.id,
+        {
+          ...(pm.dataSource ? { dataSource: pm.dataSource } : {}),
+          ...(pm.extractionTool ? { extractionTool: pm.extractionTool } : {}),
+        },
+      ]),
+    );
+
+    return (
+      <ImpactReportView
+        initiativeTitle={snapshot.config.title}
+        report={report}
+        playbook={snapshot.playbook}
+        extraTelemetryTiles={[
+          {
+            label: "One-Way Doors",
+            value: `${hardAccepted}/${hardTotal}`,
+            detail:
+              hardOpen === 0 ? "All settled" : `${hardOpen} open or unaligned`,
+          },
+        ]}
+        measureHints={measureHints}
+        onSaved={onReload}
+      />
+    );
+  },
+
+  archiveStageExtras: ({
+    iteration,
+    phaseId,
+    records,
+    allPages,
+    hoveredKey,
+    hoveredPage,
+    onHover,
+  }) => {
+    if (phaseId !== "discuss") return null;
+    const decIds = iteration.collections?.decisions ?? [];
+    if (decIds.length === 0) return null;
+    const recById = new Map((records.decisions ?? []).map((r) => [r.id, r]));
+    const resolvedRecords = decIds
+      .map((id) => recById.get(id))
+      .filter((r): r is CollectionRecord => Boolean(r));
+    if (resolvedRecords.length === 0) return null;
+
+    const resolved = resolvedRecords
+      .map((rec) => ({ rec, d: rec.data as unknown as Decision }))
+      .sort((a, b) => {
+        if (a.d.reversalCost !== b.d.reversalCost) {
+          return a.d.reversalCost === "hard" ? -1 : 1;
+        }
+        return a.d.id.localeCompare(b.d.id);
+      });
+
+    // Compute per-decision connected archived pages & sibling decisions
+    const idSet = new Set(resolved.map((x) => x.d.id));
+    const linkedPagesByDec = new Map<string, readonly string[]>();
+    const linkedDecsByDec = new Map<string, Set<string>>();
+    const normalizeDecRef = (ref: string): string => {
+      if (ref.startsWith("decision:")) return ref.slice(9);
+      if (ref.startsWith("decisions:")) return ref.slice(10);
+      return ref;
+    };
+
+    for (const { rec, d } of resolved) {
+      const slugs = allPages
+        .filter((p) => selectRelevantCollectionRecords([rec], [p]).length > 0)
+        .map((p) => p.slug);
+      linkedPagesByDec.set(d.id, slugs);
+      for (const dep of d.dependsOn ?? []) {
+        const targetId = normalizeDecRef(dep);
+        if (!idSet.has(targetId) || targetId === d.id) continue;
+        let aSet = linkedDecsByDec.get(d.id);
+        if (!aSet) {
+          aSet = new Set();
+          linkedDecsByDec.set(d.id, aSet);
+        }
+        let bSet = linkedDecsByDec.get(targetId);
+        if (!bSet) {
+          bSet = new Set();
+          linkedDecsByDec.set(targetId, bSet);
+        }
+        aSet.add(targetId);
+        bSet.add(d.id);
+      }
+    }
+
+    const hoveredDecId = hoveredKey?.startsWith("decision:")
+      ? hoveredKey.slice(9)
+      : null;
+    const relevantToHoveredPage = hoveredPage
+      ? new Set(
+          selectRelevantCollectionRecords(resolvedRecords, [hoveredPage]).map(
+            (r) => r.id,
+          ),
+        )
+      : new Set<string>();
+    const connectedDecs = hoveredDecId
+      ? (linkedDecsByDec.get(hoveredDecId) ?? new Set<string>())
+      : relevantToHoveredPage;
+
+    return (
+      <div className="space-y-2">
+        <div className="at-text-muted inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase">
+          <Scale className="h-3 w-3" />
+          Relevant Decisions ({resolved.length})
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {resolved.map(({ d }) => {
+            const pageSlugs = linkedPagesByDec.get(d.id) ?? [];
+            const decCount = linkedDecsByDec.get(d.id)?.size ?? 0;
+            const totalLinks = pageSlugs.length + decCount;
+            const isSelected = hoveredDecId === d.id;
+            const isConnected = connectedDecs.has(d.id);
+
+            return (
+              <article
+                key={d.id}
+                data-atelier-component="archive-decision-card"
+                onMouseEnter={() => onHover(`decision:${d.id}`, pageSlugs)}
+                onMouseLeave={() => onHover(null)}
+                className="at-subtle flex flex-col justify-between border p-2.5 text-xs transition"
+                style={
+                  isSelected
+                    ? {
+                        borderColor: "var(--accent-bg)",
+                        backgroundColor: "var(--accent-subtle)",
+                        boxShadow: "0 0 0 1px var(--accent-bg)",
+                      }
+                    : isConnected
+                      ? {
+                          borderColor: "var(--positive-border)",
+                          backgroundColor: "var(--positive-subtle)",
+                        }
+                      : undefined
+                }
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-semibold">
+                      <span className="at-text-muted mr-1 font-mono text-[10px]">
+                        {d.id}
+                      </span>
+                      {d.title}
+                    </div>
+                    {d.reversalCost === "hard" && (
+                      <span
+                        className="shrink-0 border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase"
+                        style={{
+                          backgroundColor: "var(--warn-subtle)",
+                          borderColor: "var(--warn-border)",
+                          color: "var(--warn-text)",
+                        }}
+                      >
+                        One-way
+                      </span>
+                    )}
+                  </div>
+                  <p className="at-text-support mt-0.5 text-[11px]">
+                    {d.verdict}
+                  </p>
+                </div>
+                {totalLinks > 0 && (
+                  <div className="at-text-muted mt-1.5 flex items-center justify-end font-mono text-[10px]">
+                    <span className="inline-flex items-center gap-0.5">
+                      <Link2 className="h-2.5 w-2.5" />
+                      {totalLinks}
+                    </span>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    );
+  },
+
+  contextActions: ({ scope, snapshot, onReload }) => {
+    if (scope.kind === "phase") {
+      const pbPhase = snapshot.playbook.phases.find(
+        (p) => p.id === scope.phase,
+      );
+      const phaseLabel = pbPhase?.label ?? scope.label;
+      return [
+        {
+          id: "grill-phase",
+          label: `Grill "${scope.label}"`,
+          icon: <Flame className="h-3.5 w-3.5 shrink-0 text-orange-500" />,
+          onSelect: async () => {
+            await emitSignal({
+              mode: "single",
+              signalTarget: "workspace",
+              items: [
+                {
+                  action: "grill",
+                  phase: scope.phase,
+                  target: {
+                    kind: "page",
+                    id: scope.phase,
+                    label: phaseLabel,
+                  },
+                  message: `Grill the "${phaseLabel}" phase to surface hidden assumptions, contradictions, gaps, and edge cases.`,
+                  metadata: { scope: "phase", phase: scope.phase },
+                },
+              ],
+            });
+            onReload();
+          },
+        },
+      ];
+    }
+    const { page } = scope;
+    const pbPhase = snapshot.playbook.phases.find((p) => p.id === page.phase);
+    const phaseLabel = pbPhase?.label ?? page.phase;
+    return [
+      {
+        id: "grill-page",
+        label: `Grill "${page.title}"`,
+        icon: <Flame className="h-3.5 w-3.5 shrink-0 text-orange-500" />,
+        onSelect: async () => {
+          await emitSignal({
+            mode: "single",
+            signalTarget: "workspace",
+            items: [
+              {
+                action: "grill",
+                phase: page.phase,
+                target: { kind: "page", id: page.slug, label: page.title },
+                message: `Grill the page "${page.title}" (${page.slug}) in phase "${phaseLabel}" to surface hidden assumptions, contradictions, gaps, and edge cases.`,
+                metadata: {
+                  scope: "page",
+                  pageSlug: page.slug,
+                  docType: page.docType,
+                },
+              },
+            ],
+          });
+          onReload();
+        },
+      },
+    ];
+  },
+
+  formatSignalLabel: (sig) => {
+    const first = sig.items[0];
+    if (!first) return null;
+    const targetLabel = first.target?.label ? ` · ${first.target.label}` : "";
+    switch (first.action) {
+      case "grill":
+        return `Grilling${targetLabel}`;
+      case "fetch-source":
+        return `Grounding source${targetLabel}`;
+      case "answer-question":
+        return `Processing answer${targetLabel}`;
+      case "execute-plan":
+        return `Executing plan${targetLabel}`;
+      case "fix-machinery":
+        return `Fixing machinery${targetLabel}`;
+      default:
+        return null;
+    }
+  },
+};
+
+export const HYPERAGENTIC_CLIENT_EXTENSION: WorkspaceClientExtension = {
+  id: PLAYBOOK_ID,
+  playbookId: PLAYBOOK_ID,
+  blocks: {
+    "phase-questions": PhaseQuestionsBlock,
+    "grilling-tree": GrillingTreeBlock,
+    "executable-plan-spec": ExecutablePlanBlock,
+    "codebase-explorer": () => (
+      <div className="at-subtle border p-3 text-xs">
+        Codebase Explorer (registered by Hyperagentic Playbook).
+      </div>
+    ),
+    "decisions-ledger": (props) => (
+      <CollectionLinkStrip
+        label="Living Decisions"
+        collection="decisions"
+        viewId="decisions"
+        snapshot={props.snapshot}
+        onNavigateView={props.onNavigateView}
+      />
+    ),
+    "discovery-input": (props) => (
+      <CollectionLinkStrip
+        label="Discovery Sources"
+        collection="sources"
+        viewId="sources"
+        snapshot={props.snapshot}
+        onNavigateView={props.onNavigateView}
+      />
+    ),
+    "diagrams-canvas": (props) => (
+      <CollectionLinkStrip
+        label="Interactive Diagrams"
+        collection="diagrams"
+        viewId="diagrams"
+        snapshot={props.snapshot}
+        onNavigateView={props.onNavigateView}
+      />
+    ),
+    "glossary-table": (props) => (
+      <CollectionLinkStrip
+        label="Living Glossary"
+        collection="glossary"
+        viewId="glossary"
+        snapshot={props.snapshot}
+        onNavigateView={props.onNavigateView}
+      />
+    ),
+  },
+  inlineEmbeds: {
+    diagram: ({
+      id,
+      snapshot,
+      comments,
+      onSelectTarget,
+      onNavigatePage,
+    }: InlineEmbedRenderProps) => {
+      const rec = (snapshot?.records.diagrams ?? []).find((r) => r.id === id);
+      if (!rec) {
+        return (
+          <div className="at-subtle at-text-muted border px-3 py-2 font-mono text-xs">
+            Embedded diagram not found: <code>{id}</code>
+          </div>
+        );
+      }
+      return (
+        <HyperagenticDiagramView
+          diagram={rec.data as unknown as Diagram}
+          comments={comments ?? snapshot?.comments ?? []}
+          onSelectTarget={onSelectTarget}
+          {...(onNavigatePage ? { onNavigatePage } : {})}
+        />
+      );
+    },
+  },
+  sidebarViews: HYPERAGENTIC_SIDEBAR_VIEWS,
+  views: HYPERAGENTIC_VIEWS,
+};
+
+// Re-export emitSignal reference so unused import warning never trips if extended
+void emitSignal;

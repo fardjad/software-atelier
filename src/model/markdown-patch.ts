@@ -20,12 +20,20 @@ export interface MarkdownPatchResult {
 }
 
 function normalizeHeading(raw: string): string {
-  return raw.trim().replace(/^#+\s*/, "").trim().toLowerCase();
+  return raw
+    .trim()
+    .replace(/^#+\s*/, "")
+    .trim()
+    .toLowerCase();
 }
 
 function applySectionHunk(
   markdown: string,
-  hunk: { readonly section: string; readonly body?: string; readonly append?: string },
+  hunk: {
+    readonly section: string;
+    readonly body?: string;
+    readonly append?: string;
+  },
 ): string {
   const lines = markdown.split(/\r?\n/);
   const targetNorm = normalizeHeading(hunk.section);
@@ -63,22 +71,38 @@ function applySectionHunk(
   const after = lines.slice(endIdx);
 
   if (hunk.body !== undefined) {
-    const replacementLines = hunk.body.trim().length > 0 ? ["", ...hunk.body.trim().split(/\r?\n/), ""] : [""];
-    return [...before, headingLine, ...replacementLines, ...after].join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  }
-
-  if (hunk.append !== undefined) {
-    const existingContent = lines.slice(startIdx + 1, endIdx).join("\n").trimEnd();
-    const appended = existingContent
-      ? `${existingContent}\n${hunk.append}`
-      : `\n${hunk.append}`;
-    return [...before, headingLine, ...appended.split(/\r?\n/), ...(after.length > 0 ? ["", ...after] : [])]
+    const replacementLines =
+      hunk.body.trim().length > 0
+        ? ["", ...hunk.body.trim().split(/\r?\n/), ""]
+        : [""];
+    return [...before, headingLine, ...replacementLines, ...after]
       .join("\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
   }
 
-  throw new Error(`Section hunk for "${hunk.section}" must specify either "body" or "append".`);
+  if (hunk.append !== undefined) {
+    const existingContent = lines
+      .slice(startIdx + 1, endIdx)
+      .join("\n")
+      .trimEnd();
+    const appended = existingContent
+      ? `${existingContent}\n${hunk.append}`
+      : `\n${hunk.append}`;
+    return [
+      ...before,
+      headingLine,
+      ...appended.split(/\r?\n/),
+      ...(after.length > 0 ? ["", ...after] : []),
+    ]
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  throw new Error(
+    `Section hunk for "${hunk.section}" must specify either "body" or "append".`,
+  );
 }
 
 function applyFindReplaceHunk(
@@ -90,7 +114,9 @@ function applyFindReplaceHunk(
   }
   const firstIdx = markdown.indexOf(hunk.find);
   if (firstIdx === -1) {
-    throw new Error(`Find snippet not found in page body: ${JSON.stringify(hunk.find.slice(0, 80))}`);
+    throw new Error(
+      `Find snippet not found in page body: ${JSON.stringify(hunk.find.slice(0, 80))}`,
+    );
   }
   const secondIdx = markdown.indexOf(hunk.find, firstIdx + hunk.find.length);
   if (secondIdx !== -1) {
@@ -134,7 +160,7 @@ export function extractPageHeadings(markdown: string): readonly string[] {
   const headings: string[] = [];
   for (const line of markdown.split(/\r?\n/)) {
     const m = line.match(/^(#{1,3})\s+(.+?)\s*$/);
-    if (m && m[2]) {
+    if (m?.[2]) {
       headings.push(`${m[1]} ${m[2].trim()}`);
     }
   }

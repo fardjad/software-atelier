@@ -1,0 +1,354 @@
+import { z } from "zod";
+import type { PhaseId } from "../../model/index.ts";
+
+// --- Decisions ---
+export type ReversalCost = "cheap" | "hard";
+export type DecisionStatus = "proposed" | "accepted";
+
+export interface Decision {
+  readonly id: string;
+  readonly title: string;
+  readonly verdict: string;
+  readonly rationale: string;
+  readonly reversalCost: ReversalCost;
+  readonly status: DecisionStatus;
+  readonly dependsOn: readonly string[];
+  readonly linkedPhases: readonly PhaseId[];
+  readonly updatedAt: string;
+}
+
+export const decisionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  verdict: z.string().min(1),
+  rationale: z.string().default(""),
+  reversalCost: z.enum(["cheap", "hard"]).default("cheap"),
+  status: z.enum(["proposed", "accepted"]).default("accepted"),
+  dependsOn: z.array(z.string()).default([]),
+  linkedPhases: z.array(z.string()).default(["discuss"]),
+  updatedAt: z.string().default(() => new Date().toISOString()),
+});
+
+// --- Questions ---
+export type QuestionKind =
+  | "single-choice"
+  | "multi-choice"
+  | "diagram-compare"
+  | "tradeoff"
+  | "free-text";
+
+export interface QuestionOption {
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string;
+  readonly diagramId?: string;
+  readonly recommended?: boolean;
+}
+
+export interface Question {
+  readonly id: string;
+  readonly phase: PhaseId;
+  readonly title: string;
+  readonly prompt: string;
+  readonly kind: QuestionKind;
+  readonly reversalCost: "cheap" | "hard";
+  readonly options: readonly QuestionOption[];
+  readonly status: "open" | "answered";
+  readonly answer?: {
+    readonly selectedOptionIds: readonly string[];
+    readonly freeText: string;
+    readonly answeredAt: string;
+  };
+  readonly createdAt: string;
+  readonly updatedAt?: string;
+}
+
+export const questionSchema = z.object({
+  id: z.string().min(1),
+  phase: z.string().min(1).default("discuss"),
+  title: z.string().min(1),
+  prompt: z.string().default(""),
+  kind: z
+    .enum([
+      "single-choice",
+      "multi-choice",
+      "diagram-compare",
+      "tradeoff",
+      "free-text",
+    ])
+    .default("single-choice"),
+  reversalCost: z.enum(["cheap", "hard"]).default("cheap"),
+  options: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().min(1),
+        description: z.string().optional(),
+        diagramId: z.string().optional(),
+        recommended: z.boolean().optional(),
+      }),
+    )
+    .default([]),
+  status: z.enum(["open", "answered"]).default("open"),
+  answer: z
+    .object({
+      selectedOptionIds: z.array(z.string()),
+      freeText: z.string().default(""),
+      answeredAt: z.string(),
+    })
+    .optional(),
+  createdAt: z.string().default(() => new Date().toISOString()),
+  updatedAt: z.string().optional(),
+});
+
+// --- Glossary ---
+export interface GlossaryTerm {
+  readonly id: string;
+  readonly area: string;
+  readonly term: string;
+  readonly definition: string;
+  readonly aliases: readonly string[];
+  readonly invariants: readonly string[];
+  readonly updatedAt: string;
+}
+
+export const glossarySchema = z.object({
+  id: z.string().min(1),
+  area: z.string().default("core"),
+  term: z.string().min(1),
+  definition: z.string().min(1),
+  aliases: z.array(z.string()).default([]),
+  invariants: z.array(z.string()).default([]),
+  updatedAt: z.string().default(() => new Date().toISOString()),
+});
+
+// --- Diagrams ---
+export type DiagramKind = "svg-declarative" | "mermaid";
+
+export interface DiagramRegion {
+  readonly id: string;
+  readonly label: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly tone?: "neutral" | "accent" | "warning" | "success";
+}
+
+export interface DiagramNode {
+  readonly id: string;
+  readonly label: string;
+  readonly subtitle?: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly tone?: "neutral" | "accent" | "warning" | "success";
+}
+
+export interface DiagramEdge {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly label?: string;
+  readonly dashed?: boolean;
+}
+
+export interface DeclarativeSvgSpec {
+  readonly viewBox: { readonly width: number; readonly height: number };
+  readonly regions: readonly DiagramRegion[];
+  readonly nodes: readonly DiagramNode[];
+  readonly edges: readonly DiagramEdge[];
+}
+
+export interface Diagram {
+  readonly id: string;
+  readonly phase: PhaseId;
+  readonly title: string;
+  readonly description: string;
+  readonly kind: DiagramKind;
+  readonly svgSpec?: DeclarativeSvgSpec;
+  readonly mermaidSource?: string;
+  readonly updatedAt: string;
+}
+
+export const diagramSchema = z.object({
+  id: z.string().min(1),
+  phase: z.string().min(1).default("model"),
+  title: z.string().min(1),
+  description: z.string().default(""),
+  kind: z.enum(["svg-declarative", "mermaid"]).default("svg-declarative"),
+  svgSpec: z
+    .object({
+      viewBox: z.object({ width: z.number(), height: z.number() }),
+      regions: z.array(z.any()).default([]),
+      nodes: z.array(z.any()).default([]),
+      edges: z.array(z.any()).default([]),
+    })
+    .optional(),
+  mermaidSource: z.string().optional(),
+  updatedAt: z.string().default(() => new Date().toISOString()),
+});
+
+// --- Discovery Sources ---
+export interface SourceAttachment {
+  readonly id: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly size: number;
+  readonly dataUrl: string;
+}
+
+export interface DiscoverySource {
+  readonly id: string;
+  readonly title: string;
+  readonly kind: "note" | "link" | "upload" | "agent-fetch" | "hypothesis";
+  readonly content: string;
+  readonly url?: string;
+  readonly attachments?: readonly SourceAttachment[];
+  readonly addedAt: string;
+  readonly updatedAt?: string;
+}
+
+export const sourceSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  kind: z
+    .enum(["note", "link", "upload", "agent-fetch", "hypothesis"])
+    .default("note"),
+  content: z.string().default(""),
+  url: z.string().optional(),
+  attachments: z.array(z.any()).optional(),
+  addedAt: z.string().default(() => new Date().toISOString()),
+  updatedAt: z.string().optional(),
+});
+
+// --- Executable Plan & Build Report ---
+export type PlanStepStatus =
+  "pending" | "in-progress" | "on-hold" | "done" | "blocked";
+
+export interface PlanStep {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly status?: PlanStepStatus;
+  readonly completedAt?: string;
+  readonly note?: string;
+}
+
+export interface PlanCheck {
+  readonly id: string;
+  readonly label?: string;
+  readonly description?: string;
+  readonly command?: string;
+  readonly kind: "invariant" | "fitness-function" | "acceptance" | "property";
+}
+
+export interface HypothesisMeasure {
+  readonly id: string;
+  readonly metric: string;
+  readonly target: string;
+  readonly timeframe: string;
+  readonly dataSource?: string;
+  readonly extractionTool?: string;
+}
+
+export interface ExecutablePlan {
+  readonly title: string;
+  readonly intent: string;
+  readonly constraints: readonly string[];
+  readonly invariants: readonly string[];
+  readonly steps: readonly PlanStep[];
+  readonly archivedSteps?: readonly PlanStep[];
+  readonly checks: readonly PlanCheck[];
+  readonly measures: readonly HypothesisMeasure[];
+  readonly reportInstruction: string;
+  readonly updatedAt: string;
+}
+
+export const planSchema = z.object({
+  title: z.string().min(1),
+  intent: z.string().default(""),
+  constraints: z.array(z.string()).default([]),
+  invariants: z.array(z.string()).default([]),
+  steps: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        title: z.string().min(1),
+        description: z.string().default(""),
+        status: z
+          .enum(["pending", "in-progress", "on-hold", "done", "blocked"])
+          .default("pending"),
+        completedAt: z.string().optional(),
+        note: z.string().optional(),
+      }),
+    )
+    .default([]),
+  archivedSteps: z.array(z.any()).optional(),
+  checks: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().optional(),
+        description: z.string().optional(),
+        command: z.string().optional(),
+        kind: z
+          .enum(["invariant", "fitness-function", "acceptance", "property"])
+          .default("acceptance"),
+      }),
+    )
+    .default([]),
+  measures: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        metric: z.string().min(1),
+        target: z.string().default(""),
+        timeframe: z.string().default(""),
+        dataSource: z.string().optional(),
+        extractionTool: z.string().optional(),
+      }),
+    )
+    .default([]),
+  reportInstruction: z.string().default(""),
+  updatedAt: z.string().default(() => new Date().toISOString()),
+});
+
+export interface BuildReport {
+  readonly status: "pending" | "passed" | "partial" | "blocked";
+  readonly summary: string;
+  readonly builtItems: readonly string[];
+  readonly checkResults: readonly {
+    readonly checkId: string;
+    readonly passed: boolean;
+    readonly details: string;
+  }[];
+  readonly blockers: readonly string[];
+  readonly deviations: readonly string[];
+  readonly remainingWork: readonly string[];
+  readonly machineryImprovements: readonly string[];
+  readonly updatedAt: string;
+}
+
+export const reportSchema = z.object({
+  status: z
+    .enum(["pending", "passed", "partial", "blocked"])
+    .default("pending"),
+  summary: z.string().default(""),
+  builtItems: z.array(z.string()).default([]),
+  checkResults: z
+    .array(
+      z.object({
+        checkId: z.string(),
+        passed: z.boolean(),
+        details: z.string().default(""),
+      }),
+    )
+    .default([]),
+  blockers: z.array(z.string()).default([]),
+  deviations: z.array(z.string()).default([]),
+  remainingWork: z.array(z.string()).default([]),
+  machineryImprovements: z.array(z.string()).default([]),
+  updatedAt: z.string().default(() => new Date().toISOString()),
+});

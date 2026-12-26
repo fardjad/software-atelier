@@ -71,16 +71,72 @@ const RUNTIME_CLIENT_SHIM = `
 const C = globalThis.__ATELIER_RUNTIME__?.atelierClient;
 if (!C) throw new Error("Atelier client runtime is not initialized.");
 export const {
+  HoverTip,
+  ImpactReportView,
   MarkdownViewer,
+  addComment,
+  closeIteration,
+  deleteRecord,
   emitSignal,
-  fetchCodebaseExplorer,
+  extensionApiUrl,
+  fetchDocsExplorer,
   fetchSnapshot,
   fetchValidation,
+  flushComments,
   isStaticReadOnlyMode,
+  listRecords,
   listRegisteredCustomBlocks,
+  listRegisteredInlineEmbeds,
+  listRegisteredSidebarViews,
+  reconcileArtifacts,
+  registerBlocks,
   registerCustomBlocks,
+  registerInlineEmbed,
+  registerPlaybookClient,
+  registerPlaybookViews,
+  registerSidebarViews,
   resolveCustomBlock,
+  resolveInlineEmbed,
+  resolvePlaybookViews,
+  resolveSidebarView,
+  saveImpactReport,
+  savePage,
+  searchWorkspace,
+  upsertRecord,
 } = C;
+`;
+
+const RUNTIME_MODEL_SHIM = `
+const M = globalThis.__ATELIER_RUNTIME__?.atelierModel;
+if (!M) throw new Error("Atelier model runtime is not initialized.");
+export const {
+  AtelierSearchIndex,
+  FALLBACK_NOTE_TEMPLATE,
+  applyMarkdownPatches,
+  buildDependencyGraph,
+  buildSearchRecords,
+  compareVersions,
+  computeContentHash,
+  deriveIterationStates,
+  evaluateImpactReport,
+  evaluatePhaseCompletion,
+  evaluateWorkspaceValidation,
+  extractMermaidBlocks,
+  extractPageHeadings,
+  isCoreBlockKind,
+  listArchivedIterationPages,
+  listDriftedArtifactsInPhaseOrder,
+  mergePlaybooks,
+  normalizeEnabledPhases,
+  pageArtifactId,
+  planWorkspaceMigration,
+  recordArtifactBaseline,
+  recordArtifactId,
+  resolveDocumentTemplate,
+  resolvePlaybook,
+  selectRelevantCollectionRecords,
+  toArchivedIterationPage,
+} = M;
 `;
 
 const runtimeBridgePlugin: Bun.BunPlugin = {
@@ -98,6 +154,10 @@ const runtimeBridgePlugin: Bun.BunPlugin = {
       path: "software-atelier/client",
       namespace: "atelier-runtime",
     }));
+    build.onResolve({ filter: /^software-atelier\/model$/ }, () => ({
+      path: "software-atelier/model",
+      namespace: "atelier-runtime",
+    }));
 
     build.onLoad({ filter: /.*/, namespace: "atelier-runtime" }, (args) => {
       if (args.path === "react") {
@@ -108,6 +168,9 @@ const runtimeBridgePlugin: Bun.BunPlugin = {
       }
       if (args.path === "software-atelier/client") {
         return { contents: RUNTIME_CLIENT_SHIM, loader: "js" };
+      }
+      if (args.path === "software-atelier/model") {
+        return { contents: RUNTIME_MODEL_SHIM, loader: "js" };
       }
       return undefined;
     });

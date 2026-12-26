@@ -142,6 +142,7 @@ import skillMd from "../SKILL.md" with { type: "text" };
 import thirdPartyLicensesMd from "../THIRD_PARTY_LICENSES.md" with { type: "text" };
 import { runCli } from "../src/cli.ts";
 import { setEmbeddedAssets } from "../src/embedded-assets.ts";
+import { BUILTIN_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 
 setEmbeddedAssets({
   name: pkg.name ?? "software-atelier",
@@ -154,7 +155,7 @@ setEmbeddedAssets({
   tailwindUtilitiesCss,
 });
 
-await runCli(Bun.argv.slice(2));
+await runCli(Bun.argv.slice(2), { playbooks: BUILTIN_PLAYBOOK_BUNDLES });
 `,
   );
 

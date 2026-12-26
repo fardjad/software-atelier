@@ -1,56 +1,53 @@
 import {
-  type ArtifactId,
-  type BuildReport,
-  type Comment,
-  type CommentTarget,
-  type Decision,
-  type Diagram,
-  type DiscoverySource,
-  applyMarkdownPatches,
-  extractPageHeadings,
-  type MarkdownPatchHunk,
   type ArchivedIteration,
   type ArchivedIterationPage,
+  type ArchivedPhaseSnapshot,
+  type ArtifactId,
+  AtelierSearchIndex,
+  applyMarkdownPatches,
+  buildSearchRecords,
+  type CollectionRecord,
+  type CollectionSpec,
+  type Comment,
+  type CommentContext,
+  type CommentTarget,
+  compareVersions,
+  type DocsExplorerReport,
   type DocumentTemplate,
   type DocumentType,
-  decisionArtifactId,
-  diagramArtifactId,
-  type EvaluatedImpactReport,
-  type ExecutablePlan,
-  evaluateDependencyDrift,
   evaluateWorkspaceValidation,
   extractMermaidBlocks,
-  type GlossaryTerm,
+  extractPageHeadings,
   type ImpactReportDocument,
   type ImpactVerdict,
-  type InboxEntry,
-  type InitiativeDriftReport,
   type InitiativeSummary,
-  listDriftedArtifactsInPhaseOrder,
-  mergePlaybooks,
+  type LogicalMigrationContext,
+  type MarkdownPatchHunk,
   type MigrationPlan,
   normalizeEnabledPhases,
   type PageDocument,
-  planWorkspaceMigration,
   type PhaseId,
-  type PlanStep,
-  type PlanStepStatus,
   type Playbook,
+  type PlaybookBundle,
   pageArtifactId,
-  type Question,
+  planWorkspaceMigration,
   type RecordedImpactMeasure,
   recordArtifactBaseline,
+  recordArtifactId,
   resolveDocumentTemplate,
-  resolvePlaybook,
+  type SearchHit,
+  type SearchResultGroup,
+  type SearchScopeFilter,
   type Signal,
   type SignalItem,
   type SignalMode,
   type SignalTarget,
-  validateSingleDiagram,
+  selectRelevantCollectionRecords,
+  toArchivedIterationPage,
   type WorkspaceConfig,
   type WorkspaceValidationReport,
 } from "../model/index.ts";
-import { BUILTIN_PLAYBOOKS, DEFAULT_PLAYBOOK_ID } from "../playbooks/index.ts";
+import { PlaybookRegistry } from "./playbook-registry.ts";
 import type { DiagramSyntaxValidator } from "./ports/diagram-validator.ts";
 import type { EventBus } from "./ports/event-bus.ts";
 import type {
@@ -58,39 +55,287 @@ import type {
   WorkspaceSnapshot,
 } from "./ports/workspace-repository.ts";
 
+function makeId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
 function nowIso(): string {
   return new Date().toISOString();
 }
 
-function makeId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+export interface CompactOutline {
+  readonly initiative: {
+    readonly id: string;
+    readonly title: string;
+    readonly goal: string;
+    readonly playbookId: string;
+    readonly playbookVersion?: string;
+    readonly enabledPhases: readonly PhaseId[];
+  };
+  readonly pages: readonly {
+    readonly slug: string;
+    readonly phase: PhaseId;
+    readonly docType: DocumentType;
+    readonly title: string;
+    readonly summary: string;
+    readonly state: string;
+  }[];
+  readonly collections: Readonly<Record<string, number>>;
+  readonly drift: {
+    readonly driftedCount: number;
+    readonly freshCount: number;
+  };
+  readonly archivedIterations: number;
+}
+
+export interface SignalContextBundle {
+  readonly targetSlug?: string;
+  readonly targetTitle?: string;
+  readonly targetSummary?: string;
+  readonly targetHeadings?: readonly string[];
+  readonly directUpstreams?: readonly string[];
+  readonly directDownstreams?: readonly string[];
+}
+
+export interface AutoMigrationResult {
+  readonly ran: boolean;
+  readonly fromVersion: string;
+  readonly toVersion: string;
+  readonly appliedDeterministic: readonly string[];
+  readonly emittedMigrateSignalId?: string;
 }
 
 export class AtelierService {
   readonly #repo: WorkspaceRepository;
   readonly #events: EventBus;
   readonly #diagramValidator: DiagramSyntaxValidator | undefined;
+  readonly #registry: PlaybookRegistry;
+  readonly #autoMigratedInitiatives = new Set<string>();
 
   constructor(
     repo: WorkspaceRepository,
     events: EventBus,
-    diagramValidator?: DiagramSyntaxValidator,
+    optionsOrValidator?:
+      | DiagramSyntaxValidator
+      | {
+          readonly diagramValidator?: DiagramSyntaxValidator;
+          readonly playbooks?: readonly PlaybookBundle[];
+          readonly registry?: PlaybookRegistry;
+        },
   ) {
     this.#repo = repo;
     this.#events = events;
-    this.#diagramValidator = diagramValidator;
+    if (
+      optionsOrValidator &&
+      "validateMermaidBlocks" in optionsOrValidator &&
+      typeof optionsOrValidator.validateMermaidBlocks === "function"
+    ) {
+      this.#diagramValidator = optionsOrValidator;
+      this.#registry = new PlaybookRegistry();
+    } else {
+      const opts = optionsOrValidator as
+        | {
+            readonly diagramValidator?: DiagramSyntaxValidator;
+            readonly playbooks?: readonly PlaybookBundle[];
+            readonly registry?: PlaybookRegistry;
+          }
+        | undefined;
+      this.#diagramValidator = opts?.diagramValidator;
+      this.#registry =
+        opts?.registry ?? new PlaybookRegistry(opts?.playbooks ?? []);
+    }
+    this.#syncBundlesToRepo();
   }
 
-  async init(
+  get playbookRegistry(): PlaybookRegistry {
+    return this.#registry;
+  }
+
+  registerPlaybookBundle(bundle: PlaybookBundle): void {
+    this.#registry.register(bundle);
+    this.#syncBundlesToRepo();
+  }
+
+  #syncBundlesToRepo(): void {
+    this.#repo.setPlaybookBundles?.(this.#registry.list());
+  }
+
+  #notify(reason: string): void {
+    this.#events.publish({
+      type: "workspace-updated",
+      at: nowIso(),
+      reason,
+    });
+  }
+
+  #getActiveBundle(playbookId: string): PlaybookBundle | undefined {
+    return this.#registry.get(playbookId) ?? this.#registry.defaultBundle();
+  }
+
+  #getCollectionSpec(
+    playbookId: string,
+    collection: string,
+  ): CollectionSpec | undefined {
+    return this.#getActiveBundle(playbookId)?.collections.find(
+      (c) => c.id === collection,
+    );
+  }
+
+  async #reconcileBaseline(
+    reconciledIds: readonly ArtifactId[],
+  ): Promise<void> {
+    const snap = await this.#repo.getSnapshot();
+    const bundle = this.#getActiveBundle(snap.playbook.id);
+    const prev = await this.#repo.getDependencyBaseline();
+    const next = recordArtifactBaseline(
+      {
+        pages: snap.pages,
+        records: snap.records,
+        collections: bundle?.collections ?? [],
+        templates: snap.templates,
+        playbook: snap.playbook,
+        ...(bundle?.alignment ? { alignmentPolicy: bundle.alignment } : {}),
+      },
+      prev,
+      reconciledIds,
+      nowIso(),
+    );
+    await this.#repo.saveDependencyBaseline(next);
+  }
+
+  async ensureInitialized(
     title?: string,
     goal?: string,
     playbookId?: string,
   ): Promise<WorkspaceConfig> {
-    return this.#repo.ensureInitialized(title, goal, playbookId);
+    const defaultPbId =
+      playbookId ?? this.#registry.defaultBundle()?.manifest.id;
+    const cfg = await this.#repo.ensureInitialized(title, goal, defaultPbId);
+    await this.#maybeAutoMigrateOnOpen(cfg);
+    return this.#repo.getConfig();
+  }
+
+  /**
+   * Automatic seamless Playbook migration on workspace open (`dec-core-playbook-owned-migration`):
+   * - Detects `config.playbookVersion < bundle.manifest.version`
+   * - Runs deterministic logical migrations via storage-agnostic `LogicalMigrationContext`
+   * - Emits a `migrate` signal immediately if any `llm-assisted` step applies
+   */
+  async #maybeAutoMigrateOnOpen(
+    cfg: WorkspaceConfig,
+  ): Promise<AutoMigrationResult | null> {
+    const bundle = this.#getActiveBundle(cfg.playbookId);
+    if (!bundle) return null;
+    if (this.#autoMigratedInitiatives.has(cfg.id)) return null;
+    if (compareVersions(cfg.playbookVersion, bundle.manifest.version) >= 0) {
+      this.#autoMigratedInitiatives.add(cfg.id);
+      return null;
+    }
+    this.#autoMigratedInitiatives.add(cfg.id);
+    return this.runPlaybookMigration({
+      applyDeterministic: true,
+      emitSignal: true,
+    });
+  }
+
+  async getSnapshot(): Promise<WorkspaceSnapshot> {
+    await this.ensureInitialized();
+    return this.#repo.getSnapshot();
+  }
+
+  async getOutline(): Promise<CompactOutline> {
+    const snap = await this.getSnapshot();
+    const counts: Record<string, number> = {};
+    for (const [col, list] of Object.entries(snap.records)) {
+      counts[col] = list.length;
+    }
+    return {
+      initiative: {
+        id: snap.config.id,
+        title: snap.config.title,
+        goal: snap.config.goal,
+        playbookId: snap.config.playbookId,
+        ...(snap.config.playbookVersion
+          ? { playbookVersion: snap.config.playbookVersion }
+          : {}),
+        enabledPhases: snap.config.enabledPhases,
+      },
+      pages: snap.pages.map((p) => ({
+        slug: p.slug,
+        phase: p.phase,
+        docType: p.docType,
+        title: p.title,
+        summary: p.summary,
+        state: snap.iterationStates[p.slug] ?? "open",
+      })),
+      collections: counts,
+      drift: {
+        driftedCount: snap.drift.driftedCount,
+        freshCount: snap.drift.freshCount,
+      },
+      archivedIterations: snap.iterations.length,
+    };
+  }
+
+  async getContextFor(artifactId: string): Promise<{
+    readonly artifact: unknown;
+    readonly driftNode: unknown;
+    readonly directUpstreams: readonly string[];
+    readonly directDownstreams: readonly string[];
+    readonly relatedComments: readonly Comment[];
+  }> {
+    const snap = await this.getSnapshot();
+    const normalizedId = artifactId.includes(":")
+      ? artifactId
+      : pageArtifactId(artifactId);
+    const driftNode =
+      snap.drift.nodes.find((n) => n.id === normalizedId) ?? null;
+
+    let artifact: unknown = null;
+    if (normalizedId.startsWith("page:")) {
+      const slug = normalizedId.slice(5);
+      artifact = snap.pages.find((p) => p.slug === slug) ?? null;
+    } else if (normalizedId.startsWith("record:")) {
+      const parts = normalizedId.split(":");
+      const col = parts[1];
+      const recId = parts.slice(2).join(":");
+      if (col && recId) {
+        artifact =
+          (snap.records[col] ?? []).find((r) => r.id === recId) ?? null;
+      }
+    }
+
+    const relatedComments = snap.comments.filter(
+      (c) =>
+        c.status !== "resolved" &&
+        (c.target.id === artifactId ||
+          c.target.id === normalizedId ||
+          `page:${c.target.id}` === normalizedId),
+    );
+
+    return {
+      artifact,
+      driftNode,
+      directUpstreams: driftNode?.directUpstreams ?? [],
+      directDownstreams: driftNode?.directDownstreams ?? [],
+      relatedComments,
+    };
+  }
+
+  // --- Initiatives & Playbooks ---
+
+  async listPlaybooks(): Promise<readonly Playbook[]> {
+    const snap = await this.getSnapshot();
+    return snap.playbooks;
+  }
+
+  async listTemplates(): Promise<readonly DocumentTemplate[]> {
+    const snap = await this.getSnapshot();
+    return snap.templates;
   }
 
   async listInitiatives(): Promise<readonly InitiativeSummary[]> {
-    await this.#repo.ensureInitialized();
+    await this.ensureInitialized();
     return this.#repo.listInitiatives();
   }
 
@@ -99,590 +344,86 @@ export class AtelierService {
     readonly goal?: string;
     readonly playbookId?: string;
   }): Promise<WorkspaceConfig> {
+    await this.ensureInitialized();
+    const defaultPbId =
+      input.playbookId ??
+      this.#registry.defaultBundle()?.manifest.id ??
+      "default";
     const cfg = await this.#repo.createInitiative({
       title: input.title,
-      goal:
-        input.goal ??
-        "Understand the problem, model the domain, and produce an executable plan.",
-      playbookId: input.playbookId ?? DEFAULT_PLAYBOOK_ID,
+      goal: input.goal ?? "",
+      playbookId: defaultPbId,
     });
-    this.#notify("initiative-created");
+    this.#notify("workspace-updated");
     return cfg;
   }
 
   async switchInitiative(id: string): Promise<WorkspaceConfig> {
+    await this.ensureInitialized();
     await this.#repo.setActiveInitiativeId(id);
     const cfg = await this.#repo.getConfig();
-    this.#notify("initiative-switched");
-    return cfg;
+    await this.#maybeAutoMigrateOnOpen(cfg);
+    this.#notify("workspace-updated");
+    return this.#repo.getConfig();
   }
 
   async deleteInitiative(id: string): Promise<void> {
+    await this.ensureInitialized();
     await this.#repo.deleteInitiative(id);
-    this.#notify("initiative-deleted");
-  }
-
-  async listPlaybooks(): Promise<readonly Playbook[]> {
-    await this.#repo.ensureInitialized();
-    const [customPlaybooks, customTemplates] = await Promise.all([
-      this.#repo.listCustomPlaybooks(),
-      this.#repo.listCustomTemplates(),
-    ]);
-    return mergePlaybooks(BUILTIN_PLAYBOOKS, customPlaybooks, customTemplates);
-  }
-
-  async upsertPlaybook(input: Omit<Playbook, "source">): Promise<Playbook> {
-    await this.#repo.ensureInitialized();
-    const playbook: Playbook = { ...input, source: "custom" };
-    await this.#repo.saveCustomPlaybook(playbook);
-    this.#notify("playbook-updated");
-    return playbook;
-  }
-
-  async deletePlaybook(id: string): Promise<void> {
-    await this.#repo.ensureInitialized();
-    await this.#repo.deleteCustomPlaybook(id);
-    this.#notify("playbook-deleted");
-  }
-
-  /**
-   * Moves a page to a target phase, optional parent page, and 0-based sibling position.
-   * Prevents circular parent chains, moves descendant subtrees when changing phase,
-   * and re-numbers sibling `order` values cleanly (10, 20, 30, ...).
-   */
-  async movePage(input: {
-    readonly slug: string;
-    readonly phase: PhaseId;
-    readonly parentSlug?: string | null;
-    readonly position: number;
-  }): Promise<PageDocument> {
-    await this.#repo.ensureInitialized();
-    const pages = await this.#repo.listPages();
-    const bySlug = new Map(pages.map((p) => [p.slug, p]));
-    const target = bySlug.get(input.slug);
-    if (!target) {
-      throw new Error(`Page "${input.slug}" not found`);
-    }
-
-    const nextParentSlug = input.parentSlug ?? undefined;
-    if (nextParentSlug === target.slug) {
-      throw new Error(`Page "${target.slug}" cannot be its own parent`);
-    }
-
-    // Collect all descendants of target to prevent cycles and keep subtrees in sync on phase moves
-    const descendants = new Set<string>();
-    const collectDescendants = (parentSlug: string) => {
-      for (const p of pages) {
-        if (p.parentSlug === parentSlug && !descendants.has(p.slug)) {
-          descendants.add(p.slug);
-          collectDescendants(p.slug);
-        }
-      }
-    };
-    collectDescendants(target.slug);
-
-    if (nextParentSlug && descendants.has(nextParentSlug)) {
-      throw new Error(
-        `Cannot move "${target.slug}" inside its own descendant "${nextParentSlug}"`,
-      );
-    }
-
-    let nextPhase: PhaseId = input.phase;
-    if (nextParentSlug) {
-      const parentPage = bySlug.get(nextParentSlug);
-      if (!parentPage) {
-        throw new Error(`Parent page "${nextParentSlug}" not found`);
-      }
-      nextPhase = parentPage.phase;
-    }
-
-    const now = nowIso();
-    const touchedIds: ArtifactId[] = [];
-
-    // Update phase on all descendants if the page moved across phases
-    if (nextPhase !== target.phase && descendants.size > 0) {
-      for (const descSlug of descendants) {
-        const desc = bySlug.get(descSlug);
-        if (!desc) continue;
-        const updatedDesc: PageDocument = {
-          ...desc,
-          phase: nextPhase,
-          updatedAt: now,
-        };
-        await this.#repo.savePage(updatedDesc);
-        bySlug.set(descSlug, updatedDesc);
-        touchedIds.push(pageArtifactId(descSlug));
-      }
-    }
-
-    // Gather target sibling list (excluding target itself), sorted by current order/slug
-    const siblings = Array.from(bySlug.values())
-      .filter(
-        (p) =>
-          p.slug !== target.slug &&
-          p.phase === nextPhase &&
-          (p.parentSlug ?? undefined) === nextParentSlug,
-      )
-      .sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
-
-    const clampedPos = Math.max(0, Math.min(input.position, siblings.length));
-    const { parentSlug: _oldParent, ...targetWithoutParent } = target;
-    const movedBase: PageDocument = {
-      ...targetWithoutParent,
-      phase: nextPhase,
-      ...(nextParentSlug ? { parentSlug: nextParentSlug } : {}),
-      updatedAt: now,
-    };
-
-    // Sparse midpoint ordering (dec-storage-per-record): only rewrite the moved page
-    // unless adjacent neighbors have no integer gap left, in which case rebalance sparsely.
-    const prev = clampedPos > 0 ? siblings[clampedPos - 1] : undefined;
-    const next =
-      clampedPos < siblings.length ? siblings[clampedPos] : undefined;
-
-    let midpointOrder: number | null = null;
-    if (!prev && !next) {
-      midpointOrder = 1000;
-    } else if (!prev && next) {
-      midpointOrder =
-        next.order > 1 ? Math.floor(next.order / 2) : next.order - 1000;
-    } else if (prev && !next) {
-      midpointOrder = prev.order + 1000;
-    } else if (prev && next && next.order - prev.order > 1) {
-      midpointOrder = Math.floor((prev.order + next.order) / 2);
-    }
-
-    let savedMoved: PageDocument = movedBase;
-    if (midpointOrder !== null) {
-      savedMoved = {
-        ...movedBase,
-        order: midpointOrder,
-        updatedAt: now,
-      };
-      await this.#repo.savePage(savedMoved);
-      touchedIds.push(pageArtifactId(savedMoved.slug));
-    } else {
-      const orderedSiblings: PageDocument[] = [
-        ...siblings.slice(0, clampedPos),
-        movedBase,
-        ...siblings.slice(clampedPos),
-      ];
-      for (let i = 0; i < orderedSiblings.length; i++) {
-        const item = orderedSiblings[i]!;
-        const nextOrder = (i + 1) * 1000;
-        if (item.slug === target.slug || item.order !== nextOrder) {
-          const nextDoc: PageDocument = {
-            ...item,
-            order: nextOrder,
-            updatedAt: now,
-          };
-          await this.#repo.savePage(nextDoc);
-          touchedIds.push(pageArtifactId(nextDoc.slug));
-          if (nextDoc.slug === target.slug) {
-            savedMoved = nextDoc;
-          }
-        }
-      }
-    }
-
-    await this.#recordBaseline(touchedIds);
-    this.#notify("page-updated");
-    return savedMoved;
-  }
-
-  async closeIteration(summary?: string): Promise<ArchivedIteration> {
-    await this.#repo.ensureInitialized();
-    const snapshot = await this.#repo.getSnapshot();
-    const settledPages = snapshot.pages.filter(
-      (p) => snapshot.iterationStates[p.slug] === "settled",
-    );
-    if (settledPages.length === 0) {
-      throw new Error(
-        "No settled pages ready to archive. Complete plan execution and record success-criteria measurements first.",
-      );
-    }
-
-    const toArchivedPage = (p: PageDocument): ArchivedIterationPage => ({
-      slug: p.slug,
-      phase: p.phase,
-      title: p.title,
-      summary: p.summary,
-      body: p.body,
-    });
-
-    const nextNumber =
-      snapshot.iterations.reduce((max, it) => Math.max(max, it.number), 0) + 1;
-    const closedAt = nowIso();
-    const iteration: ArchivedIteration = {
-      id: makeId("iter"),
-      number: nextNumber,
-      closedAt,
-      summary:
-        summary?.trim() ||
-        `Iteration #${nextNumber} (${settledPages.length} settled page${settledPages.length === 1 ? "" : "s"})`,
-      problems: settledPages
-        .filter((p) => p.phase === "discover")
-        .map(toArchivedPage),
-      decisionsAndBets: settledPages
-        .filter((p) => p.phase === "discuss")
-        .map(toArchivedPage),
-      modelAndDesign: settledPages
-        .filter((p) => p.phase === "model")
-        .map(toArchivedPage),
-      executedPlan: settledPages
-        .filter((p) => p.phase === "plan")
-        .map(toArchivedPage),
-      decisionIds: snapshot.decisions.map((d) => d.id),
-      executedStepTitles: (snapshot.plan?.steps ?? [])
-        .filter((s) => s.status === "done")
-        .map((s) => s.title),
-      ...(snapshot.report
-        ? {
-            reportStatus: snapshot.report.status,
-            reportSummary: snapshot.report.summary,
-          }
-        : {}),
-      ...(snapshot.impactReport.summary
-        ? { impactSummary: snapshot.impactReport.summary }
-        : {}),
-    };
-
-    await this.#repo.saveIteration(iteration);
-    for (const p of settledPages) {
-      await this.#repo.deletePage(p.slug);
-    }
-    if (snapshot.plan && snapshot.plan.steps.some((s) => s.status === "done")) {
-      const remainingSteps = snapshot.plan.steps.filter(
-        (s) => s.status !== "done",
-      );
-      await this.#repo.savePlan({
-        ...snapshot.plan,
-        steps: remainingSteps,
-        updatedAt: closedAt,
-      });
-    }
-    await this.#appendInbox(
-      `Closed Iteration #${nextNumber}: archived ${settledPages.length} settled page${settledPages.length === 1 ? "" : "s"}`,
-      "plan",
-      iteration.id,
-    );
-    this.#notify("iteration-closed");
-    return iteration;
-  }
-
-  /**
-   * Emits a signal asking the agent to absorb durable knowledge from the given page(s)
-   * using each phase's playbook `absorbGuidance`, update incoming links, and then delete them.
-   */
-  async emitAbsorbPagesSignal(slugs: readonly string[]): Promise<Signal | null> {
-    await this.#repo.ensureInitialized();
-    const [pages, snap] = await Promise.all([
-      this.#repo.listPages(),
-      this.#repo.getSnapshot(),
-    ]);
-    const bySlug = new Map(pages.map((p) => [p.slug, p]));
-    const targets = [...new Set(slugs)]
-      .map((s) => bySlug.get(s))
-      .filter((p): p is PageDocument => p !== undefined);
-    if (targets.length === 0) return null;
-
-    const phaseById = new Map(snap.playbook.phases.map((ph) => [ph.id, ph]));
-    const sections = targets.map((p) => {
-      const phaseSpec = phaseById.get(p.phase);
-      const guidance =
-        phaseSpec?.absorbGuidance ??
-        "Preserve any durable decisions, invariants, or facts in canonical documents, update incoming `page:` links, then delete the page via `atelier delete-page` and run `atelier validate`.";
-      return `- **${p.title}** (\`page:${p.slug}\`, phase: \`${p.phase}\`): ${guidance}`;
-    });
-
-    const deleteCmds = targets
-      .map((p) => `\`atelier delete-page --slug ${p.slug}\``)
-      .join(", ");
-
-    return this.emitSignal({
-      mode: targets.length > 1 ? "batch" : "single",
-      signalTarget: "workspace",
-      items: [
-        {
-          action: "update-downstream",
-          phase: targets[0]!.phase,
-          target: {
-            kind: "page",
-            id: targets.length === 1 ? targets[0]!.slug : "absorb-pages",
-            label:
-              targets.length === 1
-                ? `Absorb & remove "${targets[0]!.title}"`
-                : `Absorb & remove ${targets.length} pages`,
-          },
-          message:
-            `Absorb & Remove the following page(s) cleanly without losing durable knowledge:\n${sections.join("\n")}\n\n` +
-            `After absorbing relevant content and updating any incoming \`page:\` links, delete the page(s) (${deleteCmds}) and run \`atelier validate\` to confirm 0 broken links.`,
-          metadata: {
-            mode: "absorb-and-remove",
-            slugs: targets.map((p) => p.slug),
-          },
-        },
-      ],
-    });
-  }
-
-  /**
-   * Emits a signal asking the agent to merge multiple selected pages into one cohesive document,
-   * repoint incoming links/parentSlug/dependsOn references, delete the merged-away pages, and validate.
-   */
-  async emitMergePagesSignal(
-    slugs: readonly string[],
-    targetSlug?: string,
-  ): Promise<Signal | null> {
-    await this.#repo.ensureInitialized();
-    const pages = await this.#repo.listPages();
-    const bySlug = new Map(pages.map((p) => [p.slug, p]));
-    const targets = [...new Set(slugs)]
-      .map((s) => bySlug.get(s))
-      .filter((p): p is PageDocument => p !== undefined);
-    if (targets.length < 2) return null;
-
-    const primary =
-      (targetSlug ? bySlug.get(targetSlug) : undefined) ?? targets[0]!;
-    const secondary = targets.filter((p) => p.slug !== primary.slug);
-    const listLines = targets.map(
-      (p) =>
-        `- **${p.title}** (\`page:${p.slug}\`, phase: \`${p.phase}\`)${p.slug === primary.slug ? " ← primary destination" : ""}`,
-    );
-    const deleteCmds = secondary
-      .map((p) => `\`atelier delete-page --slug ${p.slug}\``)
-      .join(", ");
-
-    return this.emitSignal({
-      mode: "batch",
-      signalTarget: "workspace",
-      items: [
-        {
-          action: "update-downstream",
-          phase: primary.phase,
-          target: {
-            kind: "page",
-            id: primary.slug,
-            label: `Merge ${targets.length} pages into "${primary.title}"`,
-          },
-          message:
-            `Merge the following ${targets.length} pages into a single cohesive document (\`page:${primary.slug}\`):\n${listLines.join("\n")}\n\n` +
-            `Steps:\n` +
-            `1. Synthesize and deduplicate all durable content, invariants, diagrams, and links into \`page:${primary.slug}\` (updating its title/summary if needed via \`atelier upsert-page\`).\n` +
-            `2. Repoint any incoming \`page:\` links, \`parentSlug\`, and \`dependsOn\` references across other pages from the merged-away slugs to \`${primary.slug}\`.\n` +
-            `3. Delete the merged-away page(s) (${deleteCmds}).\n` +
-            `4. Run \`atelier validate\` to confirm 0 broken links or orphans.`,
-          metadata: {
-            mode: "merge-pages",
-            slugs: targets.map((p) => p.slug),
-            targetSlug: primary.slug,
-          },
-        },
-      ],
-    });
-  }
-
-  async deletePage(slug: string): Promise<void> {
-    await this.#repo.ensureInitialized();
-    await this.#repo.deletePage(slug);
-    this.#notify("page-deleted");
-  }
-
-  async getSnapshot(): Promise<WorkspaceSnapshot> {
-    await this.#repo.ensureInitialized();
-    return this.#repo.getSnapshot();
+    this.#notify("workspace-updated");
   }
 
   async updateConfig(patch: {
-    title?: string;
-    goal?: string;
-    enabledPhases?: readonly PhaseId[];
+    readonly title?: string;
+    readonly goal?: string;
+    readonly enabledPhases?: readonly PhaseId[];
   }): Promise<WorkspaceConfig> {
-    const current = await this.#repo.ensureInitialized();
-    const next: WorkspaceConfig = {
-      ...current,
-      title: patch.title ?? current.title,
-      goal: patch.goal ?? current.goal,
-      enabledPhases: patch.enabledPhases
-        ? normalizeEnabledPhases(patch.enabledPhases)
-        : current.enabledPhases,
+    const snap = await this.getSnapshot();
+    const orderedPhases = [...snap.playbook.phases]
+      .sort((a, b) => a.order - b.order)
+      .map((p) => p.id);
+    const nextEnabled = patch.enabledPhases
+      ? normalizeEnabledPhases(
+          patch.enabledPhases,
+          orderedPhases,
+          snap.playbook.requiredPhases ?? [],
+        )
+      : snap.config.enabledPhases;
+
+    const updated: WorkspaceConfig = {
+      ...snap.config,
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.goal !== undefined ? { goal: patch.goal } : {}),
+      enabledPhases: nextEnabled,
       updatedAt: nowIso(),
     };
-    await this.#repo.saveConfig(next);
-    this.#notify("config-updated");
-    return next;
-  }
-
-  async upsertPage(input: {
-    slug: string;
-    phase: PhaseId;
-    docType?: DocumentType;
-    order?: number;
-    parentSlug?: string | null;
-    dependsOn?: readonly string[];
-    title: string;
-    summary: string;
-    guidance?: string;
-    body: string;
-  }): Promise<PageDocument> {
-    await this.#repo.ensureInitialized();
-    const existing = (await this.#repo.listPages()).find(
-      (p) => p.slug === input.slug,
-    );
-    const resolvedParent =
-      input.parentSlug === null
-        ? undefined
-        : (input.parentSlug ?? existing?.parentSlug);
-    const resolvedDependsOn =
-      input.dependsOn !== undefined ? input.dependsOn : existing?.dependsOn;
-    const page: PageDocument = {
-      slug: input.slug,
-      phase: input.phase,
-      docType: input.docType ?? existing?.docType ?? "note",
-      order: input.order ?? existing?.order ?? 100,
-      ...(resolvedParent ? { parentSlug: resolvedParent } : {}),
-      ...(resolvedDependsOn && resolvedDependsOn.length > 0
-        ? { dependsOn: [...resolvedDependsOn] }
-        : {}),
-      title: input.title,
-      summary: input.summary,
-      ...(input.guidance !== undefined
-        ? { guidance: input.guidance }
-        : existing?.guidance
-          ? { guidance: existing.guidance }
-          : {}),
-      body: input.body,
-      updatedAt: nowIso(),
-    };
-    const intrinsicErrors = evaluateWorkspaceValidation({
-      pages: [page],
-      diagrams: [],
-      templates: await this.listTemplates(),
-    }).issues.filter(
-      (i) =>
-        i.severity === "error" &&
-        (i.code === "page-invalid-slug" ||
-          i.code === "page-empty-title" ||
-          i.code === "page-invalid-phase" ||
-          i.code === "page-invalid-status" ||
-          i.code === "page-unclosed-code-fence" ||
-          i.code === "diagram-missing-source"),
-    );
-    if (intrinsicErrors.length > 0) {
-      throw new Error(
-        `Invalid page "${page.slug}": ${intrinsicErrors.map((e) => e.message).join("; ")}`,
-      );
-    }
-    if (this.#diagramValidator) {
-      const mermaidBlocks = extractMermaidBlocks([page], []);
-      const failures = await this.#diagramValidator.validateMermaidBlocks(mermaidBlocks);
-      if (failures.length > 0) {
-        throw new Error(
-          `Invalid Mermaid diagram in page "${page.slug}": ${failures.map((f) => `${f.location}: ${f.message}`).join("; ")}`,
-        );
-      }
-    }
-    await this.#repo.savePage(page);
-    await this.#recordBaseline([pageArtifactId(page.slug)]);
-    await this.#appendInbox(
-      `Updated document "${page.title}"`,
-      page.phase,
-      page.slug,
-    );
-    this.#notify("page-updated");
-    return page;
-  }
-
-  async listTemplates(): Promise<readonly DocumentTemplate[]> {
-    const config = await this.#repo.ensureInitialized();
-    const playbooks = await this.listPlaybooks();
-    return resolvePlaybook(config.playbookId, playbooks).templates;
-  }
-
-  async upsertTemplate(
-    input: Omit<DocumentTemplate, "source">,
-  ): Promise<DocumentTemplate> {
-    await this.#repo.ensureInitialized();
-    const template: DocumentTemplate = { ...input, source: "custom" };
-    await this.#repo.saveCustomTemplate(template);
-    await this.#appendInbox(
-      `Saved document template "${template.label}" (${template.id})`,
-      template.defaultPhase,
-      template.id,
-    );
-    this.#notify("template-updated");
-    return template;
-  }
-
-  async deleteTemplate(id: string): Promise<void> {
-    await this.#repo.ensureInitialized();
-    await this.#repo.deleteCustomTemplate(id);
-    this.#notify("template-deleted");
-  }
-
-  async createPageFromTemplate(input: {
-    templateId: DocumentType;
-    phase?: PhaseId;
-    title?: string;
-    slug?: string;
-  }): Promise<PageDocument> {
-    await this.#repo.ensureInitialized();
-    const templates = await this.listTemplates();
-    const tpl = resolveDocumentTemplate(input.templateId, templates);
-    const phase = input.phase ?? tpl.defaultPhase;
-    const title = (input.title ?? tpl.defaultTitle).trim() || tpl.defaultTitle;
-    const baseSlug =
-      input.slug ??
-      `${phase}-${title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 48)}-${Date.now().toString(36).slice(-4)}`;
-    return this.upsertPage({
-      slug: baseSlug,
-      phase,
-      docType: tpl.id,
-      order: tpl.defaultOrder,
-      ...(tpl.defaultParentSlug ? { parentSlug: tpl.defaultParentSlug } : {}),
-      title,
-      summary: tpl.defaultSummary,
-      ...(tpl.guidance ? { guidance: tpl.guidance } : {}),
-      body: tpl.initialBody,
-    });
+    await this.#repo.saveConfig(updated);
+    this.#notify("workspace-updated");
+    return updated;
   }
 
   async scaffoldMissingTemplates(
-    phase?: PhaseId,
+    phaseFilter?: PhaseId,
   ): Promise<readonly PageDocument[]> {
-    await this.#repo.ensureInitialized();
-    const [existing, templates] = await Promise.all([
-      this.#repo.listPages(),
-      this.listTemplates(),
-    ]);
-    const existingTypes = new Set(
-      existing.map((p) => `${p.phase}:${p.docType}`),
-    );
-    const existingSlugs = new Set(existing.map((p) => p.slug));
+    const snap = await this.getSnapshot();
+    const existingSlugs = new Set(snap.pages.map((p) => p.slug));
+    const enabled = new Set(snap.config.enabledPhases);
     const created: PageDocument[] = [];
     const now = nowIso();
 
-    for (const tpl of templates) {
+    for (const tpl of snap.templates) {
       if (!tpl.autoScaffold) continue;
-      if (phase && tpl.defaultPhase !== phase) continue;
-      if (
-        existingSlugs.has(tpl.defaultSlug) ||
-        existingTypes.has(`${tpl.defaultPhase}:${tpl.id}`)
-      ) {
-        continue;
-      }
+      if (phaseFilter && tpl.defaultPhase !== phaseFilter) continue;
+      if (!phaseFilter && !enabled.has(tpl.defaultPhase)) continue;
+      if (existingSlugs.has(tpl.defaultSlug)) continue;
       const page: PageDocument = {
         slug: tpl.defaultSlug,
         phase: tpl.defaultPhase,
         docType: tpl.id,
         order: tpl.defaultOrder,
+        ...(tpl.defaultParentSlug ? { parentSlug: tpl.defaultParentSlug } : {}),
         title: tpl.defaultTitle,
         summary: tpl.defaultSummary,
-        ...(tpl.guidance ? { guidance: tpl.guidance } : {}),
         body: tpl.initialBody,
         updatedAt: now,
       };
@@ -691,356 +432,228 @@ export class AtelierService {
     }
 
     if (created.length > 0) {
-      this.#notify("templates-scaffolded");
+      await this.#reconcileBaseline(created.map((p) => pageArtifactId(p.slug)));
+      this.#notify("page-updated");
     }
     return created;
   }
 
-  async addSource(input: {
-    title: string;
-    kind: DiscoverySource["kind"];
-    content: string;
-    url?: string;
-    attachments?: DiscoverySource["attachments"];
-  }): Promise<DiscoverySource> {
-    await this.#repo.ensureInitialized();
-    const sources = await this.#repo.listSources();
-    const item: DiscoverySource = {
-      id: makeId("src"),
-      title: input.title,
-      kind: input.kind,
-      content: input.content,
-      ...(input.url ? { url: input.url } : {}),
-      ...(input.attachments && input.attachments.length > 0
-        ? { attachments: input.attachments }
-        : {}),
-      addedAt: nowIso(),
-    };
-    await this.#repo.saveSources([...sources, item]);
-    await this.#recordBaseline(["sources"]);
-    await this.#appendInbox(
-      `Added discovery source "${item.title}"`,
-      "discover",
-      item.id,
-    );
-    this.#notify("source-added");
-    return item;
+  // --- Pages (Core Primitive) ---
+
+  async listPages(phase?: PhaseId): Promise<readonly PageDocument[]> {
+    const snap = await this.getSnapshot();
+    return phase ? snap.pages.filter((p) => p.phase === phase) : snap.pages;
   }
 
-  async upsertDecision(input: {
-    id?: string;
-    title: string;
-    verdict: string;
-    rationale: string;
-    reversalCost: "cheap" | "hard";
-    status?: "proposed" | "accepted";
-    dependsOn?: readonly string[];
-    linkedPhases?: readonly PhaseId[];
-  }): Promise<Decision> {
-    await this.#repo.ensureInitialized();
-    const now = nowIso();
-    const existing = await this.#repo.listDecisions();
-    const id = input.id ?? makeId("dec");
-    const isEdit = existing.some((d) => d.id === id);
+  async getPage(slug: string): Promise<PageDocument | null> {
+    const snap = await this.getSnapshot();
+    return snap.pages.find((p) => p.slug === slug) ?? null;
+  }
 
-    const decision: Decision = {
-      id,
+  async upsertPage(input: {
+    readonly slug: string;
+    readonly phase: PhaseId;
+    readonly docType?: DocumentType;
+    readonly order?: number;
+    readonly parentSlug?: string | null;
+    readonly dependsOn?: readonly string[];
+    readonly title: string;
+    readonly summary: string;
+    readonly guidance?: string;
+    readonly body: string;
+  }): Promise<PageDocument> {
+    const snap = await this.getSnapshot();
+    const existing = snap.pages.find((p) => p.slug === input.slug);
+    const nextParent =
+      input.parentSlug === null
+        ? undefined
+        : (input.parentSlug ?? existing?.parentSlug);
+    const nextDeps =
+      input.dependsOn !== undefined ? input.dependsOn : existing?.dependsOn;
+
+    const page: PageDocument = {
+      slug: input.slug,
+      phase: input.phase,
+      docType: input.docType ?? existing?.docType ?? "note",
+      order: input.order ?? existing?.order ?? 100,
+      ...(nextParent ? { parentSlug: nextParent } : {}),
+      ...(nextDeps && nextDeps.length > 0 ? { dependsOn: nextDeps } : {}),
       title: input.title,
-      verdict: input.verdict,
-      rationale: input.rationale,
-      reversalCost: input.reversalCost,
-      status: input.status ?? "accepted",
-      dependsOn: input.dependsOn ?? [],
-      linkedPhases: input.linkedPhases ?? ["discuss"],
+      summary: input.summary,
+      ...(input.guidance !== undefined
+        ? input.guidance
+          ? { guidance: input.guidance }
+          : {}
+        : existing?.guidance
+          ? { guidance: existing.guidance }
+          : {}),
+      body: input.body,
+      updatedAt: nowIso(),
+    };
+
+    await this.#repo.savePage(page);
+    await this.#reconcileBaseline([pageArtifactId(page.slug)]);
+    this.#notify("page-updated");
+    return page;
+  }
+
+  async patchPage(
+    slug: string,
+    hunks: readonly MarkdownPatchHunk[],
+  ): Promise<{
+    readonly page: PageDocument;
+    readonly applied: number;
+  }> {
+    const existing = await this.getPage(slug);
+    if (!existing) {
+      throw new Error(`Page "${slug}" not found`);
+    }
+    const result = applyMarkdownPatches(existing.body, hunks);
+    const saved = await this.upsertPage({
+      slug: existing.slug,
+      phase: existing.phase,
+      docType: existing.docType,
+      order: existing.order,
+      parentSlug: existing.parentSlug ?? null,
+      dependsOn: existing.dependsOn ?? [],
+      title: existing.title,
+      summary: existing.summary,
+      ...(existing.guidance ? { guidance: existing.guidance } : {}),
+      body: result.body,
+    });
+    return { page: saved, applied: result.hunksApplied };
+  }
+
+  async movePage(input: {
+    readonly slug: string;
+    readonly phase: PhaseId;
+    readonly parentSlug?: string | null;
+    readonly order?: number;
+  }): Promise<PageDocument> {
+    const existing = await this.getPage(input.slug);
+    if (!existing) throw new Error(`Page "${input.slug}" not found`);
+    return this.upsertPage({
+      slug: existing.slug,
+      phase: input.phase,
+      docType: existing.docType,
+      order: input.order ?? existing.order,
+      parentSlug:
+        input.parentSlug !== undefined
+          ? input.parentSlug
+          : (existing.parentSlug ?? null),
+      dependsOn: existing.dependsOn ?? [],
+      title: existing.title,
+      summary: existing.summary,
+      ...(existing.guidance ? { guidance: existing.guidance } : {}),
+      body: existing.body,
+    });
+  }
+
+  async deletePage(slug: string): Promise<void> {
+    await this.ensureInitialized();
+    await this.#repo.deletePage(slug);
+    this.#notify("page-updated");
+  }
+
+  // --- Uniform Playbook Record Collections (Core Primitive) ---
+
+  async listRecords(
+    collection: string,
+    phase?: PhaseId,
+  ): Promise<readonly CollectionRecord[]> {
+    const snap = await this.getSnapshot();
+    const list = snap.records[collection] ?? [];
+    if (!phase) return list;
+    const spec = this.#getCollectionSpec(snap.playbook.id, collection);
+    return list.filter((rec) => {
+      const recPhase =
+        spec?.summarize(rec.data, rec.id).phase ??
+        (typeof rec.data.phase === "string" ? rec.data.phase : undefined);
+      return recPhase === phase;
+    });
+  }
+
+  async getRecord(
+    collection: string,
+    id: string,
+  ): Promise<CollectionRecord | null> {
+    await this.ensureInitialized();
+    return this.#repo.getRecord(collection, id);
+  }
+
+  async upsertRecord(
+    collection: string,
+    data: Readonly<Record<string, unknown>>,
+    explicitId?: string,
+  ): Promise<CollectionRecord> {
+    const snap = await this.getSnapshot();
+    const spec = this.#getCollectionSpec(snap.playbook.id, collection);
+
+    const id =
+      spec?.cardinality === "singleton"
+        ? (explicitId ?? "default")
+        : (explicitId ??
+          (typeof data.id === "string" && data.id.trim()
+            ? data.id.trim()
+            : makeId(collection.slice(0, 4))));
+
+    const now = nowIso();
+    const candidateData: Record<string, unknown> = {
+      ...data,
+      ...(spec?.cardinality !== "singleton" && !data.id ? { id } : {}),
+      updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : now,
+    };
+
+    const validatedData = spec ? spec.validate(candidateData) : candidateData;
+    const record: CollectionRecord = {
+      id,
+      collection,
+      data: validatedData,
       updatedAt: now,
     };
 
-    const next: readonly Decision[] = isEdit
-      ? existing.map((d) => (d.id === id ? decision : d))
-      : [...existing, decision];
-
-    await this.#repo.saveDecisions(next);
-    await this.#recordBaseline([decisionArtifactId(decision.id)]);
-    await this.#appendInbox(
-      `${isEdit ? "Updated" : "Recorded"} decision "${decision.title}"`,
-      "discuss",
-      decision.id,
-    );
-    this.#notify("decision-upserted");
-    return decision;
+    await this.#repo.saveRecord(collection, record);
+    await this.#reconcileBaseline([recordArtifactId(collection, id)]);
+    this.#notify("workspace-updated");
+    return record;
   }
 
-  async upsertGlossaryTerm(input: {
-    id?: string;
-    area: string;
-    term: string;
-    definition: string;
-    aliases?: readonly string[];
-    invariants?: readonly string[];
-  }): Promise<GlossaryTerm> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.listGlossary();
-    const id = input.id ?? makeId("term");
-    const term: GlossaryTerm = {
-      id,
-      area: input.area || "core",
-      term: input.term,
-      definition: input.definition,
-      aliases: input.aliases ?? [],
-      invariants: input.invariants ?? [],
-      updatedAt: nowIso(),
-    };
-    const exists = existing.some((t) => t.id === id);
-    const next = exists
-      ? existing.map((t) => (t.id === id ? term : t))
-      : [...existing, term];
-    await this.#repo.saveGlossary(next);
-    await this.#recordBaseline(["glossary"]);
-    await this.#appendInbox(
-      `Updated glossary term "${term.term}" (${term.area})`,
-      "model",
-      term.id,
-    );
-    this.#notify("glossary-updated");
-    return term;
-  }
-
-  async deleteGlossaryTerm(
+  async deleteRecord(
+    collection: string,
     id: string,
-  ): Promise<{ deleted: boolean; id: string }> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.listGlossary();
-    const target = existing.find((t) => t.id === id);
-    if (!target) {
-      return { deleted: false, id };
-    }
-    const next = existing.filter((t) => t.id !== id);
-    await this.#repo.saveGlossary(next);
-    await this.#recordBaseline(["glossary"]);
-    await this.#appendInbox(
-      `Removed glossary term "${target.term}" (${target.area})`,
-      "model",
-      id,
-    );
-    this.#notify("glossary-updated");
-    return { deleted: true, id };
+  ): Promise<{ readonly deleted: boolean }> {
+    await this.ensureInitialized();
+    const existing = await this.#repo.getRecord(collection, id);
+    if (!existing) return { deleted: false };
+    await this.#repo.deleteRecord(collection, id);
+    this.#notify("workspace-updated");
+    return { deleted: true };
   }
 
-  async upsertDiagram(input: Omit<Diagram, "updatedAt">): Promise<Diagram> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.listDiagrams();
-    const diagram: Diagram = { ...input, updatedAt: nowIso() };
-    const structuralErrors = validateSingleDiagram(diagram).filter(
-      (i) => i.severity === "error",
-    );
-    if (structuralErrors.length > 0) {
-      throw new Error(
-        `Invalid diagram "${diagram.id}": ${structuralErrors.map((e) => e.message).join("; ")}`,
-      );
-    }
-    if (this.#diagramValidator && diagram.kind === "mermaid") {
-      const mermaidBlocks = extractMermaidBlocks([], [diagram]);
-      const failures = await this.#diagramValidator.validateMermaidBlocks(mermaidBlocks);
-      if (failures.length > 0) {
-        throw new Error(
-          `Invalid Mermaid diagram "${diagram.id}": ${failures.map((f) => f.message).join("; ")}`,
-        );
-      }
-    }
-    const exists = existing.some((d) => d.id === diagram.id);
-    const next = exists
-      ? existing.map((d) => (d.id === diagram.id ? diagram : d))
-      : [...existing, diagram];
-    await this.#repo.saveDiagrams(next);
-    await this.#recordBaseline([diagramArtifactId(diagram.id)]);
-    await this.#appendInbox(
-      `Updated diagram "${diagram.title}"`,
-      diagram.phase,
-      diagram.id,
-    );
-    this.#notify("diagram-updated");
-    return diagram;
-  }
-
-  async upsertQuestion(input: {
-    id?: string;
-    phase: PhaseId;
-    title: string;
-    prompt: string;
-    kind: Question["kind"];
-    reversalCost: "cheap" | "hard";
-    options?: Question["options"];
-  }): Promise<Question> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.listQuestions();
-    const id = input.id ?? makeId("q");
-    const question: Question = {
-      id,
-      phase: input.phase,
-      title: input.title,
-      prompt: input.prompt ?? "",
-      kind: input.kind ?? "single-choice",
-      reversalCost: input.reversalCost ?? "cheap",
-      options: input.options ?? [],
-      status: "open",
-      createdAt: nowIso(),
-    };
-    const exists = existing.some((q) => q.id === id);
-    const next = exists
-      ? existing.map((q) => (q.id === id ? question : q))
-      : [...existing, question];
-    await this.#repo.saveQuestions(next);
-    await this.#appendInbox(
-      `New question: "${question.title}"`,
-      question.phase,
-      question.id,
-    );
-    this.#notify("question-upserted");
-    return question;
-  }
-
-  async answerQuestion(
-    id: string,
-    selectedOptionIds: readonly string[],
-    freeText: string,
-    emitSignal = true,
-  ): Promise<Question> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.listQuestions();
-    const found = existing.find((q) => q.id === id);
-    if (!found) {
-      throw new Error(`Question not found: ${id}`);
-    }
-    const updated: Question = {
-      ...found,
-      status: "answered",
-      answer: {
-        selectedOptionIds,
-        freeText,
-        answeredAt: nowIso(),
-      },
-    };
-    await this.#repo.saveQuestions(
-      existing.map((q) => (q.id === id ? updated : q)),
-    );
-    if (emitSignal) {
-      await this.emitSignal({
-        mode: "single",
-        signalTarget: "workspace",
-        items: [
-          {
-            action: "answer-question",
-            phase: found.phase,
-            target: { kind: "question", id: found.id, label: found.title },
-            message: freeText || `Selected: ${selectedOptionIds.join(", ")}`,
-            metadata: { selectedOptionIds, freeText },
-          },
-        ],
-      });
-    } else {
-      this.#notify("question-answered");
-    }
-    return updated;
-  }
-
-  async answerQuestionsBatch(
-    answers: readonly {
-      readonly id: string;
-      readonly selectedOptionIds: readonly string[];
-      readonly freeText: string;
-    }[],
-    emitSignal = true,
-  ): Promise<readonly Question[]> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.listQuestions();
-    const byId = new Map(existing.map((q) => [q.id, q]));
-    const now = nowIso();
-    const updatedMap = new Map<string, Question>();
-    const updatedList: Question[] = [];
-
-    for (const item of answers) {
-      const found = byId.get(item.id);
-      if (!found) {
-        throw new Error(`Question not found: ${item.id}`);
-      }
-      const updated: Question = {
-        ...found,
-        status: "answered",
-        answer: {
-          selectedOptionIds: item.selectedOptionIds,
-          freeText: item.freeText,
-          answeredAt: now,
-        },
-      };
-      updatedMap.set(item.id, updated);
-      updatedList.push(updated);
-    }
-
-    if (updatedList.length === 0) return [];
-
-    await this.#repo.saveQuestions(
-      existing.map((q) => updatedMap.get(q.id) ?? q),
-    );
-
-    if (emitSignal) {
-      await this.emitSignal({
-        mode: updatedList.length > 1 ? "batch" : "single",
-        signalTarget: "workspace",
-        items: updatedList.map((q) => ({
-          action: "answer-question" as const,
-          phase: q.phase,
-          target: { kind: "question" as const, id: q.id, label: q.title },
-          message:
-            q.answer?.freeText ||
-            `Selected: ${(q.answer?.selectedOptionIds ?? []).join(", ")}`,
-          metadata: {
-            selectedOptionIds: q.answer?.selectedOptionIds ?? [],
-            freeText: q.answer?.freeText ?? "",
-          },
-        })),
-      });
-    } else {
-      await this.#appendInbox(
-        `Answered ${updatedList.length} question(s)`,
-        updatedList[0]?.phase ?? "discuss",
-      );
-    }
-
-    this.#notify("question-answered");
-    return updatedList;
-  }
+  // --- Comments (Core Primitive, Open Target Kinds) ---
 
   async addComment(input: {
-    phase: PhaseId;
-    target: CommentTarget;
-    author: "human" | "agent";
-    body: string;
-    status?: Comment["status"];
-    context?: Comment["context"];
+    readonly phase: PhaseId;
+    readonly target: CommentTarget;
+    readonly body: string;
+    readonly author?: "human" | "agent";
+    readonly status?: Comment["status"];
+    readonly context?: CommentContext;
   }): Promise<Comment> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.listComments();
-    const now = nowIso();
+    await this.ensureInitialized();
+    const comments = [...(await this.#repo.listComments())];
     const comment: Comment = {
       id: makeId("cmt"),
       phase: input.phase,
       target: input.target,
-      author: input.author,
+      author: input.author ?? "human",
       body: input.body,
       status: input.status ?? "queued",
-      context: input.context ?? {
-        phase: input.phase,
-        selfDev: input.target.kind === "ui-element",
-        ...(input.target.textSelection?.quote
-          ? { targetExcerpt: input.target.textSelection.quote }
-          : input.target.region?.textExcerpt
-            ? { targetExcerpt: input.target.region.textExcerpt }
-            : {}),
-      },
-      createdAt: now,
-      updatedAt: now,
+      ...(input.context ? { context: input.context } : {}),
+      createdAt: nowIso(),
     };
-    await this.#repo.saveComments([...existing, comment]);
+    comments.push(comment);
+    await this.#repo.saveComments(comments);
     this.#notify("comment-added");
     return comment;
   }
@@ -1048,81 +661,61 @@ export class AtelierService {
   async updateComment(
     id: string,
     patch: {
-      body?: string;
-      status?: Comment["status"];
-      resolutionNote?: string;
+      readonly body?: string;
+      readonly status?: Comment["status"];
+      readonly resolutionNote?: string;
     },
   ): Promise<Comment> {
-    await this.#repo.ensureInitialized();
-    const comments = await this.#repo.listComments();
-    const found = comments.find((c) => c.id === id);
-    if (!found) {
-      throw new Error(`Comment not found: ${id}`);
-    }
+    await this.ensureInitialized();
+    const comments = [...(await this.#repo.listComments())];
+    const idx = comments.findIndex((c) => c.id === id);
+    if (idx < 0) throw new Error(`Comment "${id}" not found`);
+    const prev = comments[idx];
+    if (!prev) throw new Error(`Comment "${id}" not found`);
     const now = nowIso();
-    const nextStatus = patch.status ?? found.status;
     const updated: Comment = {
-      ...found,
-      body: patch.body !== undefined ? patch.body : found.body,
-      status: nextStatus,
-      updatedAt: now,
+      ...prev,
+      ...(patch.body !== undefined ? { body: patch.body } : {}),
+      ...(patch.status !== undefined ? { status: patch.status } : {}),
       ...(patch.resolutionNote !== undefined
         ? { resolutionNote: patch.resolutionNote }
         : {}),
-      ...(nextStatus === "resolved" && !found.resolvedAt
-        ? { resolvedAt: now }
-        : {}),
+      updatedAt: now,
+      ...(patch.status === "resolved" ? { resolvedAt: now } : {}),
     };
-    await this.#repo.saveComments(
-      comments.map((c) => (c.id === id ? updated : c)),
-    );
+    comments[idx] = updated;
+    await this.#repo.saveComments(comments);
     this.#notify("comment-updated");
     return updated;
   }
 
   async deleteComment(id: string): Promise<void> {
-    await this.#repo.ensureInitialized();
-    const comments = await this.#repo.listComments();
-    const next = comments.filter((c) => c.id !== id);
-    await this.#repo.saveComments(next);
-    this.#notify("comment-deleted");
-  }
-
-  async linkCommentToSignal(
-    commentId: string,
-    signalId: string,
-  ): Promise<void> {
-    const comments = await this.#repo.listComments();
-    const next = comments.map((c) =>
-      c.id === commentId ? { ...c, signalId, updatedAt: nowIso() } : c,
+    await this.ensureInitialized();
+    const comments = (await this.#repo.listComments()).filter(
+      (c) => c.id !== id,
     );
-    await this.#repo.saveComments(next);
+    await this.#repo.saveComments(comments);
+    this.#notify("comment-updated");
   }
 
   async flushQueuedComments(
-    signalTarget: SignalTarget = "workspace",
+    target: SignalTarget = "workspace",
   ): Promise<Signal | null> {
-    await this.#repo.ensureInitialized();
-    const comments = await this.#repo.listComments();
-    const isSelfDevComment = (c: Comment) =>
-      c.target.kind === "ui-element" || c.context?.selfDev === true;
-
-    const matchesTarget = (c: Comment) =>
-      c.status === "queued" &&
-      c.author === "human" &&
-      (signalTarget === "self-dev"
-        ? isSelfDevComment(c)
-        : !isSelfDevComment(c));
-
-    const queued = comments.filter(matchesTarget);
+    await this.ensureInitialized();
+    const comments = [...(await this.#repo.listComments())];
+    const queued = comments.filter(
+      (c) =>
+        c.status === "queued" &&
+        Boolean(c.context?.selfDev) === (target === "self-dev"),
+    );
     if (queued.length === 0) return null;
 
     const signal = await this.emitSignal({
       mode: queued.length === 1 ? "single" : "batch",
-      signalTarget,
+      signalTarget: target,
       items: queued.map((c) => ({
         action:
-          signalTarget === "self-dev"
+          target === "self-dev"
             ? "self-dev-edit"
             : queued.length === 1
               ? "comment"
@@ -1139,1066 +732,510 @@ export class AtelierService {
     });
 
     const queuedIds = new Set(queued.map((c) => c.id));
-    const now = nowIso();
-    const updated = comments.map((c) =>
+    const nextComments = comments.map((c) =>
       queuedIds.has(c.id)
-        ? { ...c, status: "sent" as const, signalId: signal.id, updatedAt: now }
+        ? { ...c, status: "sent" as const, signalId: signal.id }
         : c,
     );
-    await this.#repo.saveComments(updated);
-    this.#notify("comments-flushed");
+    await this.#repo.saveComments(nextComments);
+    this.#notify("comment-updated");
     return signal;
   }
 
+  // --- Signals & Inbox (Core Primitive) ---
+
   async emitSignal(input: {
-    mode: SignalMode;
-    signalTarget: SignalTarget;
-    items: readonly SignalItem[];
+    readonly mode: SignalMode;
+    readonly signalTarget?: SignalTarget;
+    readonly items: readonly SignalItem[];
   }): Promise<Signal> {
-    await this.#repo.ensureInitialized();
-    const signals = await this.#repo.listSignals();
+    await this.ensureInitialized();
+    const signals = [...(await this.#repo.listSignals())];
     const signal: Signal = {
       id: makeId("sig"),
       mode: input.mode,
-      signalTarget: input.signalTarget,
+      signalTarget: input.signalTarget ?? "workspace",
       items: input.items,
       status: "pending",
       createdAt: nowIso(),
     };
-    await this.#repo.saveSignals([...signals, signal]);
-    this.#events.publish({ type: "signal-emitted", signal });
+    signals.push(signal);
+    await this.#repo.saveSignals(signals);
     this.#notify("signal-emitted");
     return signal;
   }
 
-  async listPendingSignals(target?: SignalTarget): Promise<readonly Signal[]> {
-    await this.#repo.ensureInitialized();
-    const signals = await this.#repo.listSignals();
-    return signals.filter(
+  async claimNextPendingSignal(target?: SignalTarget): Promise<{
+    readonly signal: Signal;
+    readonly contextBundle?: SignalContextBundle;
+  } | null> {
+    await this.ensureInitialized();
+    const signals = [...(await this.#repo.listSignals())];
+    const idx = signals.findIndex(
       (s) => s.status === "pending" && (!target || s.signalTarget === target),
     );
-  }
-
-  async acknowledgeSignal(id: string): Promise<Signal> {
-    await this.#repo.ensureInitialized();
-    const signals = await this.#repo.listSignals();
-    const found = signals.find((s) => s.id === id);
-    if (!found) {
-      throw new Error(`Signal not found: ${id}`);
-    }
-    if (found.status !== "pending") return found;
-    const acknowledged: Signal = {
-      ...found,
+    if (idx < 0) return null;
+    const prev = signals[idx];
+    if (!prev) return null;
+    const claimed: Signal = {
+      ...prev,
       status: "acknowledged",
       acknowledgedAt: nowIso(),
     };
-    await this.#repo.saveSignals(
-      signals.map((s) => (s.id === id ? acknowledged : s)),
+    signals[idx] = claimed;
+    await this.#repo.saveSignals(signals);
+    this.#notify("signal-updated");
+
+    const contextBundle = await this.#buildWarmSignalContext(claimed);
+    return contextBundle
+      ? { signal: claimed, contextBundle }
+      : { signal: claimed };
+  }
+
+  async #buildWarmSignalContext(
+    signal: Signal,
+  ): Promise<SignalContextBundle | undefined> {
+    const first = signal.items[0];
+    if (!first) return undefined;
+    const slug =
+      first.target?.textSelection?.pageSlug ??
+      (first.target?.kind === "page" ? first.target.id : undefined);
+    if (!slug) return undefined;
+    const snap = await this.#repo.getSnapshot();
+    const page = snap.pages.find((p) => p.slug === slug);
+    if (!page) return undefined;
+    const driftNode = snap.drift.nodes.find(
+      (n) => n.id === pageArtifactId(page.slug),
     );
-    this.#notify("signal-acknowledged");
-    return acknowledged;
+    return {
+      targetSlug: page.slug,
+      targetTitle: page.title,
+      targetSummary: page.summary,
+      targetHeadings: extractPageHeadings(page.body),
+      directUpstreams: driftNode?.directUpstreams ?? [],
+      directDownstreams: driftNode?.directDownstreams ?? [],
+    };
   }
 
-  async cancelSignal(
-    id: string,
-    reason = "Cancelled by user",
-  ): Promise<Signal> {
-    return this.completeSignal(id, reason);
-  }
-
-  async completeSignal(id: string, agentSummary: string): Promise<Signal> {
-    await this.#repo.ensureInitialized();
-    const signals = await this.#repo.listSignals();
-    const found = signals.find((s) => s.id === id);
-    if (!found) {
-      throw new Error(`Signal not found: ${id}`);
-    }
+  async acknowledgeSignal(id: string, summary: string): Promise<Signal> {
+    await this.ensureInitialized();
+    const signals = [...(await this.#repo.listSignals())];
+    const idx = signals.findIndex((s) => s.id === id);
+    if (idx < 0) throw new Error(`Signal "${id}" not found`);
+    const prev = signals[idx];
+    if (!prev) throw new Error(`Signal "${id}" not found`);
     const now = nowIso();
     const completed: Signal = {
-      ...found,
+      ...prev,
       status: "completed",
+      acknowledgedAt: prev.acknowledgedAt ?? now,
       completedAt: now,
-      agentSummary,
+      agentSummary: summary,
     };
-    // Prune addressed signals so signals.json stays clean (summary is preserved in inbox).
-    await this.#repo.saveSignals(
-      signals.filter((s) => s.id !== id && s.status !== "completed"),
-    );
+    signals[idx] = completed;
+    await this.#repo.saveSignals(signals);
 
-    // Auto-clean linked self-dev comments (ui-element / screen-region) and resolve workspace comments.
-    const referencedCommentIds = new Set<string>();
-    for (const item of found.items) {
+    // Auto-resolve comments linked to this signal
+    const linkedCommentIds = new Set<string>();
+    for (const item of prev.items) {
       const cid = item.metadata?.commentId;
-      if (typeof cid === "string") referencedCommentIds.add(cid);
+      if (typeof cid === "string") linkedCommentIds.add(cid);
     }
     const comments = await this.#repo.listComments();
-    let commentsChanged = false;
-    const updatedComments = [];
-    for (const c of comments) {
-      if (referencedCommentIds.has(c.id) || c.signalId === id) {
-        commentsChanged = true;
-        if (
-          c.target.kind === "ui-element" ||
-          c.target.kind === "screen-region"
-        ) {
-          continue;
-        }
-        updatedComments.push({
+    let changedComments = false;
+    const nextComments = comments.map((c) => {
+      if (c.signalId === id || linkedCommentIds.has(c.id)) {
+        changedComments = true;
+        return {
           ...c,
           status: "resolved" as const,
-          resolutionNote: agentSummary,
+          resolutionNote: summary,
           resolvedAt: now,
-          updatedAt: now,
-        });
-      } else {
-        updatedComments.push(c);
+        };
       }
-    }
-    if (commentsChanged) {
-      await this.#repo.saveComments(updatedComments);
+      return c;
+    });
+    if (changedComments) {
+      await this.#repo.saveComments(nextComments);
     }
 
-    await this.#appendInbox(
-      agentSummary,
-      found.items[0]?.phase ?? "discover",
-      id,
-    );
-    this.#notify("signal-completed");
+    // Add inbox entry
+    const inbox = [...(await this.#repo.listInbox())];
+    const phase = prev.items[0]?.phase ?? "default";
+    inbox.unshift({
+      id: makeId("inb"),
+      summary,
+      phase,
+      ...(prev.items[0]?.target?.id
+        ? { targetId: prev.items[0].target.id }
+        : {}),
+      read: false,
+      createdAt: now,
+    });
+    await this.#repo.saveInbox(inbox.slice(0, 50));
+    this.#notify("signal-acknowledged");
     return completed;
   }
 
   async markInboxRead(id?: string): Promise<void> {
-    await this.#repo.ensureInitialized();
-    const entries = await this.#repo.listInbox();
-    const next = entries.map((e) =>
+    await this.ensureInitialized();
+    const inbox = (await this.#repo.listInbox()).map((e) =>
       !id || e.id === id ? { ...e, read: true } : e,
     );
-    await this.#repo.saveInbox(next);
-    this.#notify("inbox-updated");
+    await this.#repo.saveInbox(inbox);
+    this.#notify("workspace-updated");
   }
 
-  async deleteInbox(id?: string): Promise<void> {
-    await this.#repo.ensureInitialized();
-    const next = id
-      ? (await this.#repo.listInbox()).filter((e) => e.id !== id)
-      : [];
-    await this.#repo.saveInbox(next);
-    this.#notify("inbox-updated");
+  async deleteInboxItem(id: string): Promise<void> {
+    await this.ensureInitialized();
+    const inbox = (await this.#repo.listInbox()).filter((e) => e.id !== id);
+    await this.#repo.saveInbox(inbox);
+    this.#notify("workspace-updated");
   }
 
-  async savePlan(
-    plan: Omit<ExecutablePlan, "updatedAt">,
-  ): Promise<ExecutablePlan> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.getPlan();
-    const existingById = new Map((existing?.steps ?? []).map((s) => [s.id, s]));
-    const mergedSteps: PlanStep[] = plan.steps.map((step) => {
-      if (step.status !== undefined) {
-        return {
-          ...step,
-          ...(step.status === "done" && !step.completedAt
-            ? { completedAt: nowIso() }
-            : {}),
-        };
-      }
-      const prev = existingById.get(step.id);
-      if (
-        prev &&
-        prev.title === step.title &&
-        prev.description === step.description
-      ) {
-        return {
-          ...step,
-          status: prev.status ?? "pending",
-          ...(prev.completedAt ? { completedAt: prev.completedAt } : {}),
-          ...(prev.note ? { note: prev.note } : {}),
-        };
-      }
-      return { ...step, status: "pending" };
-    });
-
-    const preservedArchive =
-      plan.archivedSteps !== undefined
-        ? plan.archivedSteps
-        : existing?.archivedSteps;
-    const saved: ExecutablePlan = {
-      ...plan,
-      steps: mergedSteps,
-      ...(preservedArchive && preservedArchive.length > 0
-        ? { archivedSteps: preservedArchive }
-        : {}),
-      updatedAt: nowIso(),
-    };
-    await this.#repo.savePlan(saved);
-    await this.#recordBaseline(["plan"]);
-    await this.#appendInbox(
-      `Updated executable plan "${saved.title}"`,
-      "plan",
-      "plan",
-    );
-    this.#notify("plan-updated");
-    return saved;
+  async clearInbox(): Promise<void> {
+    await this.ensureInitialized();
+    await this.#repo.saveInbox([]);
+    this.#notify("workspace-updated");
   }
 
-  async updatePlanStepStatus(
-    stepId: string,
-    status: PlanStepStatus,
-    note?: string,
-  ): Promise<ExecutablePlan> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.getPlan();
-    if (!existing) throw new Error("No executable plan saved yet");
-    let found = false;
-    const now = nowIso();
-    const steps: PlanStep[] = existing.steps.map((step) => {
-      if (step.id !== stepId) return step;
-      found = true;
-      const nextNote = note !== undefined ? note : step.note;
-      return {
-        id: step.id,
-        title: step.title,
-        description: step.description,
-        status,
-        ...(status === "done" ? { completedAt: now } : {}),
-        ...(nextNote ? { note: nextNote } : {}),
-      };
-    });
-    if (!found) throw new Error(`Plan step not found: ${stepId}`);
-    const saved: ExecutablePlan = { ...existing, steps, updatedAt: now };
-    await this.#repo.savePlan(saved);
-    this.#notify("plan-step-updated");
-    return saved;
-  }
+  // --- Drift & Alignment (Core Primitive + Playbook Policy) ---
 
-  async emitExecutePlanSignal(
-    stepIds?: readonly string[],
-  ): Promise<Signal | null> {
-    await this.#repo.ensureInitialized();
-    const plan = await this.#repo.getPlan();
-    if (!plan) throw new Error("No executable plan saved yet");
-    const isActionable = (s: PlanStep) => {
-      const st = s.status ?? "pending";
-      return st === "pending" || st === "in-progress";
-    };
-    const targetSteps =
-      stepIds && stepIds.length > 0
-        ? plan.steps.filter(
-            (s) => stepIds.includes(s.id) && (s.status ?? "pending") !== "on-hold",
-          )
-        : plan.steps.filter(isActionable);
-    if (targetSteps.length === 0) return null;
-
-    const onHoldSteps = plan.steps.filter((s) => s.status === "on-hold");
-    const onHoldNotice =
-      onHoldSteps.length > 0
-        ? `\n\nDo NOT execute these ON-HOLD step(s) (explicitly deferred):\n${onHoldSteps
-            .map(
-              (s) =>
-                `- [${s.id}] ${s.title}${s.note ? ` (${s.note})` : ""}`,
-            )
-            .join("\n")}`
-        : "";
-
-    const lines = targetSteps.map(
-      (s) => `- [${s.id}] ${s.title}: ${s.description}`,
-    );
-    const checks = plan.checks
-      .map((c) => `- ${c.description}${c.command ? ` (\`${c.command}\`)` : ""}`)
-      .join("\n");
-
-    return this.emitSignal({
-      mode: targetSteps.length > 1 ? "batch" : "single",
-      signalTarget: "workspace",
-      items: [
-        {
-          action: "execute-plan",
-          phase: "plan",
-          target: {
-            kind: "plan-step",
-            id: targetSteps.length === 1 ? targetSteps[0]!.id : "plan-todos",
-            label:
-              targetSteps.length === 1
-                ? targetSteps[0]!.title
-                : `${targetSteps.length} actionable plan steps`,
-          },
-          message:
-            `Execute the following actionable plan step(s) in the codebase:\n${lines.join("\n")}` +
-            `${onHoldNotice}\n\n` +
-            `Verification checks to pass:\n${checks}\n\n` +
-            `As each step completes, mark it done via \`atelier complete-step <step-id> --status done\`. After verification passes, submit the build report via \`atelier submit-report\` (which automatically archives completed steps out of the active plan) or run \`atelier archive-done-steps\`.`,
-          metadata: {
-            planTitle: plan.title,
-            stepIds: targetSteps.map((s) => s.id),
-            onHoldStepIds: onHoldSteps.map((s) => s.id),
-          },
-        },
-      ],
-    });
-  }
-
-  /**
-   * Moves all `done` steps out of active `plan.steps` into `plan.archivedSteps`
-   * so the executable plan stays minimal and focused strictly on remaining + on-hold work.
-   */
-  async archiveCompletedPlanSteps(): Promise<{
-    readonly plan: ExecutablePlan;
-    readonly archivedCount: number;
+  async markArtifactsReconciled(ids?: readonly ArtifactId[]): Promise<{
+    readonly reconciled: readonly ArtifactId[];
+    readonly driftedCount: number;
+    readonly freshCount: number;
   }> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.getPlan();
-    if (!existing) throw new Error("No executable plan saved yet");
+    const snap = await this.getSnapshot();
+    const targetIds =
+      ids && ids.length > 0 ? ids : snap.drift.nodes.map((n) => n.id);
+    await this.#reconcileBaseline(targetIds);
+    const updated = await this.#repo.getSnapshot();
+    this.#notify("workspace-updated");
+    return {
+      reconciled: targetIds,
+      driftedCount: updated.drift.driftedCount,
+      freshCount: updated.drift.freshCount,
+    };
+  }
 
-    const now = nowIso();
-    const doneSteps = existing.steps
-      .filter((s) => s.status === "done")
-      .map((s) => (s.completedAt ? s : { ...s, completedAt: now }));
-    if (doneSteps.length === 0) {
-      return { plan: existing, archivedCount: 0 };
+  // --- Core Archive Lifecycle Contract (Replaces legacy Absorb & Remove) ---
+
+  async closeIteration(summary?: string): Promise<ArchivedIteration> {
+    const snap = await this.getSnapshot();
+    const bundle = this.#getActiveBundle(snap.playbook.id);
+    const archivePolicy = bundle?.archive ?? snap.playbook.archive;
+
+    const settledPages = snap.pages.filter((p) => {
+      if (snap.iterationStates[p.slug] !== "settled") return false;
+      const tpl = resolveDocumentTemplate(p.docType, snap.templates);
+      return (tpl.archivePolicy ?? "archive-on-close") === "archive-on-close";
+    });
+
+    if (settledPages.length === 0) {
+      throw new Error(
+        "No settled archivable pages ready to close. Align pages and satisfy the active Playbook's settlement policy first.",
+      );
     }
 
-    const remainingSteps = existing.steps.filter((s) => s.status !== "done");
-    const priorArchive = existing.archivedSteps ?? [];
-    const archivedById = new Map<string, PlanStep>();
-    for (const s of priorArchive) archivedById.set(s.id, s);
-    for (const s of doneSteps) archivedById.set(s.id, s);
+    const pagesByPhase: Record<PhaseId, ArchivedIterationPage[]> = {};
+    for (const p of settledPages) {
+      const bucket = pagesByPhase[p.phase] ?? [];
+      bucket.push(toArchivedIterationPage(p));
+      pagesByPhase[p.phase] = bucket;
+    }
 
-    const saved: ExecutablePlan = {
-      ...existing,
-      steps: remainingSteps,
-      archivedSteps: [...archivedById.values()],
-      updatedAt: now,
-    };
-    await this.#repo.savePlan(saved);
-    await this.#recordBaseline(["plan"]);
-    await this.#appendInbox(
-      `Archived ${doneSteps.length} completed plan step${doneSteps.length === 1 ? "" : "s"}`,
-      "plan",
-      "plan",
-    );
-    this.#notify("plan-updated");
-    return { plan: saved, archivedCount: doneSteps.length };
-  }
+    const phaseSnapshots: ArchivedPhaseSnapshot[] = [...snap.playbook.phases]
+      .sort((a, b) => a.order - b.order)
+      .map((ph) => ({
+        id: ph.id,
+        label: ph.label,
+        order: ph.order,
+        ...(archivePolicy?.stageConnectors?.[ph.id]
+          ? { connectorLabel: archivePolicy.stageConnectors[ph.id] }
+          : {}),
+      }));
 
-  /**
-   * Clears `archivedSteps` history from the plan without affecting active steps, checks, or measures.
-   */
-  async clearArchivedPlanSteps(): Promise<ExecutablePlan> {
-    await this.#repo.ensureInitialized();
-    const existing = await this.#repo.getPlan();
-    if (!existing) throw new Error("No executable plan saved yet");
-    const { archivedSteps: _removed, ...rest } = existing;
-    const saved: ExecutablePlan = {
-      ...rest,
-      updatedAt: nowIso(),
-    };
-    await this.#repo.savePlan(saved);
-    await this.#recordBaseline(["plan"]);
-    this.#notify("plan-updated");
-    return saved;
-  }
-
-  async saveReport(
-    report: Omit<BuildReport, "updatedAt">,
-    options?: { readonly keepDoneSteps?: boolean },
-  ): Promise<BuildReport> {
-    await this.#repo.ensureInitialized();
-    const saved: BuildReport = { ...report, updatedAt: nowIso() };
-    await this.#repo.saveReport(saved);
-    if (saved.status === "passed" && !options?.keepDoneSteps) {
-      const plan = await this.#repo.getPlan();
-      if (plan && plan.steps.some((s) => s.status === "done")) {
-        await this.archiveCompletedPlanSteps();
+    // Declarative collection auto-snapshot by page relevance
+    const collectionsSnapshot: Record<string, readonly string[]> = {};
+    const specs = bundle?.collections ?? [];
+    const requestedCols = new Set<string>([
+      ...(archivePolicy?.snapshotCollections ?? []),
+      ...specs
+        .filter((s) => s.archiveRelevance && s.archiveRelevance !== "none")
+        .map((s) => s.id),
+    ]);
+    for (const colId of requestedCols) {
+      const spec = specs.find((s) => s.id === colId);
+      const list = snap.records[colId] ?? [];
+      const mode = spec?.archiveRelevance ?? "referenced-by-pages";
+      if (mode === "all") {
+        collectionsSnapshot[colId] = list.map((r) => r.id);
+      } else if (mode === "referenced-by-pages") {
+        collectionsSnapshot[colId] = selectRelevantCollectionRecords(
+          list,
+          settledPages,
+          spec?.summarize,
+        ).map((r) => r.id);
       }
     }
-    await this.#recordBaseline(["report"]);
-    await this.#appendInbox(
-      `Submitted build report (${saved.status})`,
-      "plan",
-      "report",
-    );
-    this.#notify("report-updated");
-    return saved;
+
+    // Optional Playbook onCloseIteration hook (deterministic cleanup / custom artifacts)
+    let customArtifacts: Readonly<Record<string, unknown>> | undefined;
+    if (archivePolicy?.onCloseIteration) {
+      const hookResult = await archivePolicy.onCloseIteration({
+        pagesToArchive: settledPages,
+        records: snap.records,
+        collections: specs,
+        playbook: snap.playbook,
+        upsertRecord: async (col, id, data) => {
+          await this.upsertRecord(col, data, id);
+        },
+        deleteRecord: async (col, id) => {
+          await this.deleteRecord(col, id);
+        },
+      });
+      if (hookResult.collections) {
+        Object.assign(collectionsSnapshot, hookResult.collections);
+      }
+      if (hookResult.artifacts) {
+        customArtifacts = hookResult.artifacts;
+      }
+    }
+
+    const nextNumber =
+      snap.iterations.reduce((max, it) => Math.max(max, it.number), 0) + 1;
+    const closedAt = nowIso();
+    const iteration: ArchivedIteration = {
+      id: makeId("iter"),
+      number: nextNumber,
+      closedAt,
+      summary:
+        summary?.trim() ||
+        `Iteration #${nextNumber} (${settledPages.length} settled page${settledPages.length === 1 ? "" : "s"})`,
+      pagesByPhase,
+      phaseSnapshots,
+      ...(Object.keys(collectionsSnapshot).length > 0
+        ? { collections: collectionsSnapshot }
+        : {}),
+      ...(customArtifacts ? { artifacts: customArtifacts } : {}),
+      ...(snap.impactReport.summary
+        ? { impactSummary: snap.impactReport.summary }
+        : {}),
+    };
+
+    await this.#repo.saveIteration(iteration);
+    for (const p of settledPages) {
+      await this.#repo.deletePage(p.slug);
+    }
+
+    this.#notify("workspace-updated");
+    return iteration;
   }
 
-  async getImpactReport(): Promise<EvaluatedImpactReport> {
-    const snap = await this.#repo.getSnapshot();
-    return snap.impactReport;
+  async listIterations(): Promise<readonly ArchivedIteration[]> {
+    const snap = await this.getSnapshot();
+    return snap.iterations;
   }
+
+  // --- Impact (Core Raw Telemetry + Recorded Measures Store) ---
 
   async saveImpactReport(input: {
     readonly summary: string;
     readonly overallVerdict?: ImpactVerdict | null;
     readonly recordedMeasures: readonly RecordedImpactMeasure[];
-  }): Promise<EvaluatedImpactReport> {
-    await this.#repo.ensureInitialized();
+  }): Promise<ImpactReportDocument> {
+    await this.ensureInitialized();
     const doc: ImpactReportDocument = {
       summary: input.summary,
       ...(input.overallVerdict ? { overallVerdict: input.overallVerdict } : {}),
-      recordedMeasures: [...input.recordedMeasures],
+      recordedMeasures: input.recordedMeasures,
       updatedAt: nowIso(),
     };
     await this.#repo.saveImpactReport(doc);
-    await this.#appendInbox(
-      "Updated Atelier Impact report",
-      "plan",
-      "impact-report",
-    );
-    this.#notify("impact-report-updated");
-    const snap = await this.#repo.getSnapshot();
-    return snap.impactReport;
+    this.#notify("workspace-updated");
+    return doc;
   }
 
-  async getDriftReport(): Promise<InitiativeDriftReport> {
-    await this.#repo.ensureInitialized();
-    const [
-      pages,
-      sources,
-      decisions,
-      glossary,
-      diagrams,
-      plan,
-      report,
-      baseline,
-      templates,
-    ] = await Promise.all([
-      this.#repo.listPages(),
-      this.#repo.listSources(),
-      this.#repo.listDecisions(),
-      this.#repo.listGlossary(),
-      this.#repo.listDiagrams(),
-      this.#repo.getPlan(),
-      this.#repo.getReport(),
-      this.#repo.getDependencyBaseline(),
-      this.listTemplates(),
-    ]);
-    return evaluateDependencyDrift(
-      {
-        pages,
-        sources,
-        decisions,
-        glossary,
-        diagrams,
-        plan,
-        report,
-        templates,
-      },
-      baseline,
-    );
-  }
+  // --- Validation (Core + Playbook Validators + Optional Mermaid Parser) ---
 
-  /**
-   * Marks specific artifacts (or all drifted artifacts when omitted) as freshly reconciled
-   * against their current upstream content hashes.
-   */
-  async markArtifactsReconciled(
-    artifactIds?: readonly ArtifactId[],
-  ): Promise<InitiativeDriftReport> {
-    await this.#repo.ensureInitialized();
-    const [
-      pages,
-      sources,
-      decisions,
-      glossary,
-      diagrams,
-      plan,
-      report,
-      previous,
-      templates,
-    ] = await Promise.all([
-      this.#repo.listPages(),
-      this.#repo.listSources(),
-      this.#repo.listDecisions(),
-      this.#repo.listGlossary(),
-      this.#repo.listDiagrams(),
-      this.#repo.getPlan(),
-      this.#repo.getReport(),
-      this.#repo.getDependencyBaseline(),
-      this.listTemplates(),
-    ]);
-    const baseInput = {
-      pages,
-      sources,
-      decisions,
-      glossary,
-      diagrams,
-      plan,
-      report,
-      templates,
-    };
-    const idsToReconcile =
-      artifactIds && artifactIds.length > 0
-        ? artifactIds
-        : evaluateDependencyDrift(baseInput, previous).nodes.map((n) => n.id);
-    const now = nowIso();
-    const evalInput = {
-      pages,
-      sources,
-      decisions,
-      glossary,
-      diagrams,
-      plan,
-      report,
-      templates,
-    };
-    const nextBaseline = recordArtifactBaseline(
-      evalInput,
-      previous,
-      idsToReconcile,
-      now,
-    );
-    await this.#repo.saveDependencyBaseline(nextBaseline);
-    this.#notify("dependencies-reconciled");
-    return evaluateDependencyDrift(evalInput, nextBaseline);
-  }
-
-  /**
-   * Runs full workspace integrity & diagram validation (structural, referential, SVG layout,
-   * and headless Mermaid v11 syntax parsing when a DiagramSyntaxValidator is configured).
-   */
   async validateWorkspace(): Promise<WorkspaceValidationReport> {
-    await this.#repo.ensureInitialized();
-    const [pages, diagrams, decisions, comments, questions, templates] =
-      await Promise.all([
-        this.#repo.listPages(),
-        this.#repo.listDiagrams(),
-        this.#repo.listDecisions(),
-        this.#repo.listComments(),
-        this.#repo.listQuestions(),
-        this.listTemplates(),
-      ]);
-    const mermaidBlocks = extractMermaidBlocks(pages, diagrams);
-    const mermaidFailures = this.#diagramValidator
-      ? await this.#diagramValidator.validateMermaidBlocks(mermaidBlocks)
-      : [];
-    return evaluateWorkspaceValidation(
-      {
-        pages,
-        diagrams,
-        templates,
-        decisions,
-        comments,
-        questions,
-        mermaidFailures,
-      },
-      nowIso(),
-    );
+    const snap = await this.getSnapshot();
+    const bundle = this.#getActiveBundle(snap.playbook.id);
+    const mermaidBlocks = extractMermaidBlocks(snap.pages);
+    const mermaidFailures =
+      this.#diagramValidator && mermaidBlocks.length > 0
+        ? await this.#diagramValidator.validateMermaidBlocks(mermaidBlocks)
+        : [];
+
+    return evaluateWorkspaceValidation({
+      pages: snap.pages,
+      templates: snap.templates,
+      playbook: snap.playbook,
+      records: snap.records,
+      collections: bundle?.collections ?? [],
+      comments: snap.comments,
+      mermaidFailures,
+      ...(bundle?.validators ? { extraValidators: bundle.validators } : {}),
+    });
   }
 
-  /**
-   * Emits a deterministic signal asking the agent to repair workspace validation issues
-   * (broken links, invalid/overlapping diagrams, missing embeds, cycles, etc.).
-   */
+  // --- Search (Core: Docs + Pages + Generic Collections + Comments + Archive) ---
+
+  async search(
+    query: string,
+    filter: SearchScopeFilter = {},
+    docsReport?: DocsExplorerReport | null,
+  ): Promise<{
+    readonly hits: readonly SearchHit[];
+    readonly groups: readonly SearchResultGroup[];
+  }> {
+    const snap = await this.getSnapshot();
+    const bundle = this.#getActiveBundle(snap.playbook.id);
+    const records = buildSearchRecords({
+      docs: docsReport ?? null,
+      workspace: {
+        initiativeId: snap.activeInitiativeId,
+        pages: snap.pages,
+        records: snap.records,
+        collections: bundle?.collections ?? [],
+        comments: snap.comments,
+        iterations: snap.iterations,
+      },
+    });
+    const index = new AtelierSearchIndex(records);
+    return {
+      hits: index.search(query, filter),
+      groups: index.searchGrouped(query, filter),
+    };
+  }
+
+  // --- Storage-Agnostic Playbook Migrations ---
+
   async planMigration(): Promise<MigrationPlan> {
-    const [snapshot, validation] = await Promise.all([
-      this.getSnapshot(),
-      this.validateWorkspace(),
-    ]);
-    const playbooks = await this.listPlaybooks();
-    const playbook =
-      playbooks.find((p) => p.id === snapshot.config.playbookId) ??
-      BUILTIN_PLAYBOOKS[0]!;
-    return planWorkspaceMigration(snapshot, validation, playbook);
-  }
-
-  async applyDeterministicMigrations(): Promise<{
-    readonly appliedCount: number;
-    readonly appliedIds: readonly string[];
-    readonly remainingPlan: MigrationPlan;
-  }> {
-    const initial = await this.planMigration();
-    const appliedIds: string[] = [];
-
-    for (const item of initial.deterministic) {
-      const action = item.action;
-      if (!action) continue;
-      if (action.op === "prune-invalid-phases") {
-        await this.updateConfig({ enabledPhases: action.nextEnabledPhases });
-        appliedIds.push(item.id);
-      } else if (action.op === "remap-page-phase") {
-        const pages = await this.#repo.listPages();
-        const page = pages.find((p) => p.slug === action.slug);
-        if (page) {
-          await this.upsertPage({
-            slug: page.slug,
-            phase: action.toPhase,
-            docType: page.docType,
-            order: page.order,
-            parentSlug: page.parentSlug ?? null,
-            title: page.title,
-            summary: page.summary,
-            body: page.body,
-            ...(page.guidance ? { guidance: page.guidance } : {}),
-            ...(page.dependsOn ? { dependsOn: page.dependsOn } : {}),
-          });
-          appliedIds.push(item.id);
-        }
-      } else if (action.op === "remap-page-doctype") {
-        const pages = await this.#repo.listPages();
-        const page = pages.find((p) => p.slug === action.slug);
-        if (page) {
-          await this.upsertPage({
-            slug: page.slug,
-            phase: page.phase,
-            docType: action.toDocType,
-            order: page.order,
-            parentSlug: page.parentSlug ?? null,
-            title: page.title,
-            summary: page.summary,
-            body: page.body,
-            ...(page.guidance ? { guidance: page.guidance } : {}),
-            ...(page.dependsOn ? { dependsOn: page.dependsOn } : {}),
-          });
-          appliedIds.push(item.id);
-        }
-      }
-    }
-
-    const remainingPlan = await this.planMigration();
-    return {
-      appliedCount: appliedIds.length,
-      appliedIds,
-      remainingPlan,
-    };
-  }
-
-  async emitMigrationSignal(): Promise<Signal | null> {
-    const plan = await this.planMigration();
-    if (!plan.llmPrompt || plan.llmAssisted.length === 0) return null;
-    return this.emitSignal({
-      mode: plan.llmAssisted.length > 1 ? "batch" : "single",
-      signalTarget: "workspace",
-      items: [
-        {
-          action: "update-downstream",
-          target: {
-            kind: "page",
-            id: "workspace-migration",
-            label: `Migrate ${plan.llmAssisted.length} workspace item(s)`,
-          },
-          message: plan.llmPrompt,
-          metadata: {
-            mode: "workspace-migration",
-            itemIds: plan.llmAssisted.map((i) => i.id),
-          },
-        },
-      ],
-    });
-  }
-
-  async emitFixValidationSignal(
-    artifactId?: ArtifactId,
-  ): Promise<Signal | null> {
-    const report = await this.validateWorkspace();
-    const relevant = artifactId
-      ? report.issues.filter((i) => i.artifactId === artifactId)
-      : report.issues;
-    if (relevant.length === 0) return null;
-
-    const lines = relevant.map(
-      (i) =>
-        `- [${i.severity.toUpperCase()} · ${i.code}] ${i.location}: ${i.message}${i.suggestion ? ` (${i.suggestion})` : ""}`,
-    );
-
-    return this.emitSignal({
-      mode: relevant.length > 1 ? "batch" : "single",
-      signalTarget: "workspace",
-      items: [
-        {
-          action: "update-downstream",
-          target: {
-            kind: artifactId?.startsWith("diagram:") ? "diagram" : "page",
-            id: artifactId ?? "workspace-validation",
-            label: artifactId
-              ? `Fix validation issues in ${artifactId}`
-              : `Fix ${relevant.length} workspace validation issue(s)`,
-          },
-          message: `Fix the following Atelier workspace integrity and diagram validation issues, then run \`atelier validate\` to confirm 0 errors:\n${lines.join("\n")}`,
-          metadata: {
-            issueCount: relevant.length,
-            errorCount: relevant.filter((i) => i.severity === "error").length,
-            warningCount: relevant.filter((i) => i.severity === "warning").length,
-            codes: [...new Set(relevant.map((i) => i.code))],
-          },
-        },
-      ],
-    });
-  }
-
-  /**
-   * Emits a deterministic `update-downstream` signal enumerating every drifted artifact
-   * in topological phase order along with the exact upstream changes that caused drift.
-   */
-  async emitReconcileSignal(
-    targetArtifactIds?: readonly ArtifactId[],
-  ): Promise<Signal | null> {
-    const report = await this.getDriftReport();
-    const filterSet =
-      targetArtifactIds && targetArtifactIds.length > 0
-        ? new Set(targetArtifactIds)
-        : null;
-    const drifted = listDriftedArtifactsInPhaseOrder(report).filter(
-      (n) => !filterSet || filterSet.has(n.id),
-    );
-    if (drifted.length === 0) return null;
-
-    const summaryLines = drifted.map((node) => {
-      const upList = node.staleReasons
-        .map((r) => `${r.upstreamLabel} (${r.upstreamId}: ${r.reason})`)
-        .join("; ");
-      return `- [${node.phase}] ${node.label} (${node.id}) <- changed upstreams: ${upList}`;
-    });
-
-    return this.emitSignal({
-      mode: drifted.length > 1 ? "batch" : "single",
-      signalTarget: "workspace",
-      items: [
-        {
-          action: "update-downstream",
-          phase: drifted[0]!.phase,
-          target: {
-            kind: "page",
-            id: drifted.length === 1 ? drifted[0]!.id : "initiative-drift",
-            label:
-              drifted.length === 1
-                ? drifted[0]!.label
-                : `${drifted.length} drifted artifacts across initiative`,
-          },
-          message: `Reconcile drifted downstream artifacts in phase order so the initiative stays consistent:\n${summaryLines.join("\n")}\n\nAfter updating each artifact (or verifying no content change is needed), run \`atelier reconcile\` for any verified unchanged artifacts.`,
-          metadata: {
-            driftedArtifactIds: drifted.map((n) => n.id),
-            staleReasonsByArtifact: Object.fromEntries(
-              drifted.map((n) => [n.id, n.staleReasons]),
-            ),
-          },
-        },
-      ],
-    });
-  }
-
-  async #recordBaseline(reconciledIds: readonly ArtifactId[]): Promise<void> {
-    const [
-      pages,
-      sources,
-      decisions,
-      glossary,
-      diagrams,
-      plan,
-      report,
-      previous,
-      templates,
-    ] = await Promise.all([
-      this.#repo.listPages(),
-      this.#repo.listSources(),
-      this.#repo.listDecisions(),
-      this.#repo.listGlossary(),
-      this.#repo.listDiagrams(),
-      this.#repo.getPlan(),
-      this.#repo.getReport(),
-      this.#repo.getDependencyBaseline(),
-      this.listTemplates(),
-    ]);
-    const nextBaseline = recordArtifactBaseline(
+    const snap = await this.#repo.getSnapshot();
+    const bundle = this.#getActiveBundle(snap.playbook.id);
+    return planWorkspaceMigration(
       {
-        pages,
-        sources,
-        decisions,
-        glossary,
-        diagrams,
-        plan,
-        report,
-        templates,
+        config: snap.config,
+        pages: snap.pages,
+        templates: snap.templates,
+        iterations: snap.iterations,
+        records: snap.records,
       },
-      previous,
-      reconciledIds,
-      nowIso(),
+      snap.validation,
+      snap.playbook,
+      bundle?.migrations ?? [],
     );
-    await this.#repo.saveDependencyBaseline(nextBaseline);
   }
 
-  async #appendInbox(
-    summary: string,
-    phase: PhaseId,
-    targetId?: string,
-  ): Promise<void> {
-    const entries = await this.#repo.listInbox();
-    const entry: InboxEntry = {
-      id: makeId("inb"),
-      summary,
-      phase,
-      ...(targetId ? { targetId } : {}),
-      read: false,
-      createdAt: nowIso(),
-    };
-    await this.#repo.saveInbox([entry, ...entries].slice(0, 100));
-  }
-
-  async patchPage(
-    slug: string,
-    hunks: readonly MarkdownPatchHunk[],
-    meta?: { readonly title?: string; readonly summary?: string },
-  ): Promise<{ readonly page: PageDocument; readonly hunksApplied: number }> {
-    await this.#repo.ensureInitialized();
-    const pages = await this.#repo.listPages();
-    const existing = pages.find((p) => p.slug === slug);
-    if (!existing) {
-      throw new Error(`Page not found: ${slug}`);
-    }
-    const { body, hunksApplied } = applyMarkdownPatches(existing.body, hunks);
-    const saved = await this.upsertPage({
-      slug: existing.slug,
-      phase: existing.phase,
-      docType: existing.docType,
-      order: existing.order,
-      parentSlug: existing.parentSlug ?? null,
-      ...(existing.dependsOn ? { dependsOn: existing.dependsOn } : {}),
-      title: meta?.title ?? existing.title,
-      summary: meta?.summary ?? existing.summary,
-      ...(existing.guidance ? { guidance: existing.guidance } : {}),
-      body,
-    });
-    return { page: saved, hunksApplied };
-  }
-
-  async getPage(slug: string): Promise<PageDocument | null> {
-    await this.#repo.ensureInitialized();
-    const pages = await this.#repo.listPages();
-    return pages.find((p) => p.slug === slug) ?? null;
-  }
-
-  async listPages(phase?: PhaseId): Promise<readonly PageDocument[]> {
-    await this.#repo.ensureInitialized();
-    const pages = await this.#repo.listPages();
-    return phase ? pages.filter((p) => p.phase === phase) : pages;
-  }
-
-  async listDecisions(filter?: {
-    readonly cost?: "cheap" | "hard";
-    readonly status?: "proposed" | "accepted";
-  }): Promise<readonly Decision[]> {
-    await this.#repo.ensureInitialized();
-    let decisions = await this.#repo.listDecisions();
-    if (filter?.cost) {
-      decisions = decisions.filter((d) => d.reversalCost === filter.cost);
-    }
-    if (filter?.status) {
-      decisions = decisions.filter((d) => d.status === filter.status);
-    }
-    return decisions;
-  }
-
-  async listQuestions(filter?: {
-    readonly phase?: PhaseId;
-    readonly status?: "open" | "answered";
-  }): Promise<readonly Question[]> {
-    await this.#repo.ensureInitialized();
-    let questions = await this.#repo.listQuestions();
-    if (filter?.phase) {
-      questions = questions.filter((q) => q.phase === filter.phase);
-    }
-    if (filter?.status) {
-      questions = questions.filter((q) => q.status === filter.status);
-    }
-    return questions;
-  }
-
-  async listIterations(): Promise<readonly ArchivedIteration[]> {
-    await this.#repo.ensureInitialized();
-    return this.#repo.listIterations();
-  }
-
-  async getIteration(id: string): Promise<ArchivedIteration | null> {
-    await this.#repo.ensureInitialized();
-    const all = await this.#repo.listIterations();
-    return all.find((it) => it.id === id) ?? null;
-  }
-
-  async getPlanDirect(): Promise<ExecutablePlan | null> {
-    await this.#repo.ensureInitialized();
-    return this.#repo.getPlan();
-  }
-
-  async getOutline(): Promise<{
-    readonly initiative: { readonly id: string; readonly title: string; readonly goal: string };
-    readonly pages: readonly {
-      readonly slug: string;
-      readonly phase: PhaseId;
-      readonly title: string;
-      readonly summary: string;
-      readonly state: string;
-    }[];
-    readonly openQuestions: readonly { readonly id: string; readonly phase: PhaseId; readonly title: string }[];
-    readonly hardDecisions: readonly { readonly id: string; readonly title: string; readonly status: string }[];
-    readonly driftCount: number;
-    readonly plan: { readonly title: string; readonly done: number; readonly total: number } | null;
-    readonly archivedIterations: number;
-  }> {
-    await this.#repo.ensureInitialized();
+  async runPlaybookMigration(
+    options: {
+      readonly applyDeterministic?: boolean;
+      readonly emitSignal?: boolean;
+    } = {},
+  ): Promise<AutoMigrationResult> {
     const snap = await this.#repo.getSnapshot();
-    return {
-      initiative: {
-        id: snap.activeInitiativeId,
-        title: snap.config.title,
-        goal: snap.config.goal,
-      },
-      pages: snap.pages.map((p) => ({
-        slug: p.slug,
-        phase: p.phase,
-        title: p.title,
-        summary: p.summary,
-        state: snap.iterationStates[p.slug] ?? "open",
-      })),
-      openQuestions: snap.questions
-        .filter((q) => q.status === "open")
-        .map((q) => ({ id: q.id, phase: q.phase, title: q.title })),
-      hardDecisions: snap.decisions
-        .filter((d) => d.reversalCost === "hard")
-        .map((d) => ({ id: d.id, title: d.title, status: d.status })),
-      driftCount: snap.drift.driftedCount,
-      plan: snap.plan
-        ? {
-            title: snap.plan.title,
-            done: snap.plan.steps.filter((s) => s.status === "done").length,
-            total: snap.plan.steps.length,
-          }
-        : null,
-      archivedIterations: snap.iterations.length,
-    };
-  }
+    const bundle = this.#getActiveBundle(snap.playbook.id);
+    const plan = await this.planMigration();
+    const appliedDeterministic: string[] = [];
 
-  async getContextFor(artifactId: string): Promise<{
-    readonly targetId: string;
-    readonly target: unknown;
-    readonly directUpstreams: readonly { readonly id: string; readonly label: string; readonly summary?: string }[];
-    readonly directDownstreams: readonly { readonly id: string; readonly label: string }[];
-    readonly linkedDecisions: readonly { readonly id: string; readonly title: string; readonly verdict: string }[];
-    readonly openQuestions: readonly { readonly id: string; readonly title: string }[];
-  }> {
-    await this.#repo.ensureInitialized();
-    const snap = await this.#repo.getSnapshot();
-    const normalizedId = artifactId.includes(":") ? artifactId : `page:${artifactId}`;
-    const node = snap.drift.nodes.find((n) => n.id === normalizedId);
-    const pageBySlug = new Map(snap.pages.map((p) => [p.slug, p]));
-    const decById = new Map(snap.decisions.map((d) => [d.id, d]));
-
-    let target: unknown = null;
-    let targetPhase: PhaseId | undefined;
-    if (normalizedId.startsWith("page:")) {
-      const p = pageBySlug.get(normalizedId.slice(5));
-      if (p) {
-        target = {
-          slug: p.slug,
-          phase: p.phase,
-          title: p.title,
-          summary: p.summary,
-          headings: extractPageHeadings(p.body),
-          body: p.body,
-        };
-        targetPhase = p.phase;
+    if (options.applyDeterministic) {
+      // 1. Core container deterministic fixes
+      for (const item of plan.deterministic) {
+        if (item.action?.op === "prune-invalid-phases") {
+          const cfg = await this.#repo.getConfig();
+          await this.#repo.saveConfig({
+            ...cfg,
+            enabledPhases: item.action.nextEnabledPhases,
+            updatedAt: nowIso(),
+          });
+          appliedDeterministic.push(item.id);
+        }
       }
-    } else if (normalizedId.startsWith("decision:")) {
-      target = decById.get(normalizedId.slice(9)) ?? null;
-    } else if (normalizedId === "plan") {
-      target = snap.plan;
-      targetPhase = "plan";
-    }
 
-    const directUpstreams = (node?.directUpstreams ?? []).map((uid) => {
-      const upNode = snap.drift.nodes.find((n) => n.id === uid);
-      const p = uid.startsWith("page:") ? pageBySlug.get(uid.slice(5)) : undefined;
-      return {
-        id: uid,
-        label: upNode?.label ?? uid,
-        ...(p?.summary ? { summary: p.summary } : {}),
+      // 2. Playbook storage-agnostic logical migrations
+      const migCtx: LogicalMigrationContext = {
+        config: await this.#repo.getConfig(),
+        pages: await this.#repo.listPages(),
+        iterations: await this.#repo.listIterations(),
+        listRecords: (col) => this.#repo.listRecords(col),
+        upsertRecord: async (col, id, data) => {
+          await this.#repo.saveRecord(col, {
+            id,
+            collection: col,
+            data,
+            updatedAt: nowIso(),
+          });
+        },
+        deleteRecord: (col, id) => this.#repo.deleteRecord(col, id),
+        savePage: (page) => this.#repo.savePage(page),
+        saveIteration: (iter) => this.#repo.saveIteration(iter),
+        updateConfig: async (patch) => {
+          const cur = await this.#repo.getConfig();
+          await this.#repo.saveConfig({
+            ...cur,
+            ...patch,
+            updatedAt: nowIso(),
+          });
+        },
       };
-    });
 
-    const directDownstreams = (node?.directDownstreams ?? []).map((did) => {
-      const dnNode = snap.drift.nodes.find((n) => n.id === did);
-      return { id: did, label: dnNode?.label ?? did };
-    });
+      for (const item of plan.deterministic) {
+        if (!item.playbookStepId) continue;
+        const step = bundle?.migrations?.find(
+          (s) => s.id === item.playbookStepId,
+        );
+        if (step?.apply) {
+          await step.apply(migCtx);
+          appliedDeterministic.push(item.id);
+        }
+      }
 
-    const linkedDecisions = snap.decisions
-      .filter(
-        (d) =>
-          (node?.directUpstreams.includes(`decision:${d.id}`) ?? false) ||
-          (targetPhase ? d.linkedPhases.includes(targetPhase) : false),
-      )
-      .slice(0, 12)
-      .map((d) => ({ id: d.id, title: d.title, verdict: d.verdict }));
-
-    const openQuestions = snap.questions
-      .filter((q) => q.status === "open" && (!targetPhase || q.phase === targetPhase))
-      .map((q) => ({ id: q.id, title: q.title }));
-
-    return {
-      targetId: normalizedId,
-      target,
-      directUpstreams,
-      directDownstreams,
-      linkedDecisions,
-      openQuestions,
-    };
-  }
-
-  async buildWarmSignalPayload(signal: Signal): Promise<Record<string, unknown>> {
-    await this.#repo.ensureInitialized();
-    const isUiSignal =
-      signal.signalTarget === "self-dev" ||
-      signal.items.some(
-        (it) =>
-          it.target?.kind === "ui-element" ||
-          it.target?.kind === "screen-region",
-      );
-
-    // Strip noisy viewport only on plain workspace signals; always keep for UI/region signals
-    const cleanedItems = signal.items.map((it) => {
-      if (isUiSignal) return it;
-      const meta = it.metadata as Record<string, unknown> | undefined;
-      const ctx = meta?.context as Record<string, unknown> | undefined;
-      if (!ctx || !("viewport" in ctx)) return it;
-      const { viewport: _dropped, ...restCtx } = ctx;
-      return {
-        ...it,
-        metadata: { ...meta, context: restCtx },
-      };
-    });
-
-    // Build compact warm context bundle for the primary target page if present
-    let contextBundle: Record<string, unknown> | undefined;
-    const firstItem = signal.items[0];
-    const targetSlug =
-      firstItem?.target?.kind === "page"
-        ? firstItem.target.id
-        : firstItem?.target?.kind === "text-selection"
-          ? firstItem.target.textSelection?.pageSlug
-          : undefined;
-
-    if (targetSlug && !isUiSignal) {
-      const page = await this.getPage(targetSlug);
-      if (page) {
-        const decisions = await this.#repo.listDecisions();
-        contextBundle = {
-          targetSlug: page.slug,
-          targetTitle: page.title,
-          targetSummary: page.summary,
-          targetHeadings: extractPageHeadings(page.body).slice(0, 12),
-          directUpstreams: page.dependsOn ?? [],
-          linkedDecisionIds: decisions
-            .filter((d) => d.linkedPhases.includes(page.phase))
-            .map((d) => d.id)
-            .slice(0, 10),
-        };
+      // Stamp Playbook version once deterministic steps complete
+      if (bundle) {
+        const cur = await this.#repo.getConfig();
+        if (compareVersions(cur.playbookVersion, bundle.manifest.version) < 0) {
+          await this.#repo.saveConfig({
+            ...cur,
+            playbookVersion: bundle.manifest.version,
+            updatedAt: nowIso(),
+          });
+        }
       }
     }
 
-    return {
-      ...signal,
-      items: cleanedItems,
-      ...(contextBundle ? { contextBundle } : {}),
-    };
-  }
+    let emittedMigrateSignalId: string | undefined;
+    if (options.emitSignal && plan.llmPrompt) {
+      const sig = await this.emitSignal({
+        mode: "single",
+        signalTarget: "workspace",
+        items: [
+          {
+            action: "migrate",
+            message: plan.llmPrompt,
+            metadata: {
+              playbookId: plan.playbookId,
+              fromVersion: plan.fromVersion,
+              toVersion: plan.toVersion,
+              itemCount: plan.llmAssisted.length,
+            },
+          },
+        ],
+      });
+      emittedMigrateSignalId = sig.id;
+    }
 
-  #notify(reason: string): void {
-    this.#events.publish({ type: "workspace-updated", at: nowIso(), reason });
+    if (appliedDeterministic.length > 0) {
+      this.#notify("workspace-updated");
+    }
+
+    return {
+      ran: appliedDeterministic.length > 0 || Boolean(emittedMigrateSignalId),
+      fromVersion: plan.fromVersion,
+      toVersion: plan.toVersion,
+      appliedDeterministic,
+      ...(emittedMigrateSignalId ? { emittedMigrateSignalId } : {}),
+    };
   }
 }

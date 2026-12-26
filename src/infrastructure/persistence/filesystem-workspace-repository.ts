@@ -1,3 +1,4 @@
+import { existsSync, statSync } from "node:fs";
 import { mkdir, readdir, rename, rm, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import YAML from "yaml";
@@ -6,42 +7,30 @@ import type {
   WorkspaceSnapshot,
 } from "../../application/ports/workspace-repository.ts";
 import {
-  type BuildReport,
-  type Comment,
-  DEFAULT_ENABLED_PHASES,
-  type Decision,
-  type DependencyBaseline,
-  type Diagram,
-  type DiscoverySource,
   type ArchivedIteration,
-  deriveIterationStates,
+  type CollectionRecord,
+  type Comment,
+  type DependencyBaseline,
   type DocumentTemplate,
   type DocumentType,
-  type ExecutablePlan,
+  deriveIterationStates,
   emptyDependencyBaseline,
   evaluateDependencyDrift,
   evaluateImpactReport,
   evaluateWorkspaceValidation,
-  type GlossaryTerm,
   type ImpactReportDocument,
   type InboxEntry,
   type InitiativeSummary,
-  mergeDocumentTemplates,
   mergePlaybooks,
+  normalizeEnabledPhases,
   type PageDocument,
   type PhaseId,
   type Playbook,
-  type Question,
+  type PlaybookBundle,
   resolvePlaybook,
   type Signal,
   type WorkspaceConfig,
 } from "../../model/index.ts";
-import {
-  BUILTIN_PLAYBOOKS,
-  DEFAULT_DOCUMENT_TEMPLATES,
-  DEFAULT_HYPERAGENTIC_PLAYBOOK,
-  DEFAULT_PLAYBOOK_ID,
-} from "../../playbooks/index.ts";
 
 function formatMarkdownPage(page: PageDocument): string {
   const frontmatter = YAML.stringify({
@@ -61,12 +50,16 @@ function formatMarkdownPage(page: PageDocument): string {
   return `---\n${frontmatter}\n---\n\n${page.body.trimEnd()}\n`;
 }
 
-function parseMarkdownPage(raw: string, fallbackSlug: string): PageDocument {
+function parseMarkdownPage(
+  raw: string,
+  fallbackSlug: string,
+  defaultPhase: PhaseId,
+): PageDocument {
   const match = raw.match(/^---\n([\s\S]*?)\n---\n*([\s\S]*)$/);
   if (!match) {
     return {
       slug: fallbackSlug,
-      phase: "discover",
+      phase: defaultPhase,
       docType: "note",
       order: 100,
       title: fallbackSlug,
@@ -80,7 +73,7 @@ function parseMarkdownPage(raw: string, fallbackSlug: string): PageDocument {
   };
   return {
     slug: meta.slug ?? fallbackSlug,
-    phase: (meta.phase as PhaseId | undefined) ?? "discover",
+    phase: meta.phase ?? defaultPhase,
     docType: meta.type ?? meta.docType ?? "note",
     order: typeof meta.order === "number" ? meta.order : 100,
     ...(meta.parentSlug ? { parentSlug: meta.parentSlug } : {}),
@@ -99,290 +92,541 @@ interface WorkspaceIndexFile {
   readonly activeInitiativeId: string;
 }
 
-const LEGACY_ENTRIES = [
-  "workspace.json",
-  "pages",
-  "sources.json",
-  "decisions.json",
-  "glossary.json",
-  "diagrams.json",
-  "questions.json",
-  "comments.json",
-  "inbox.json",
-  "plan.json",
-  "report.json",
-] as const;
-
-function makeSampleDiagram(now: string): Diagram {
-  return {
-    id: "diag-context",
-    phase: "model",
-    title: "System Context (Sample)",
-    description:
-      "Click any region, node, or edge to attach a targeted comment.",
-    kind: "svg-declarative",
-    svgSpec: {
-      viewBox: { width: 760, height: 320 },
-      regions: [
-        {
-          id: "reg-core",
-          label: "System Boundary",
-          x: 240,
-          y: 30,
-          width: 280,
-          height: 240,
-          tone: "accent",
-        },
-      ],
-      nodes: [
-        {
-          id: "node-actor",
-          label: "User / Client",
-          subtitle: "Requests & feedback",
-          x: 30,
-          y: 110,
-          width: 150,
-          height: 72,
-          tone: "neutral",
-        },
-        {
-          id: "node-usecase",
-          label: "Core Workflows",
-          subtitle: "Entrypoints & orchestration",
-          x: 280,
-          y: 75,
-          width: 200,
-          height: 64,
-          tone: "accent",
-        },
-        {
-          id: "node-domain",
-          label: "Core Rules & State",
-          subtitle: "Invariants & data",
-          x: 280,
-          y: 175,
-          width: 200,
-          height: 64,
-          tone: "success",
-        },
-        {
-          id: "node-adapter",
-          label: "External Systems",
-          subtitle: "Storage & integrations",
-          x: 575,
-          y: 110,
-          width: 160,
-          height: 72,
-          tone: "warning",
-        },
-      ],
-      edges: [
-        {
-          id: "edge-1",
-          from: "node-actor",
-          to: "node-usecase",
-          label: "invokes",
-        },
-        {
-          id: "edge-2",
-          from: "node-usecase",
-          to: "node-domain",
-          label: "validates",
-        },
-        {
-          id: "edge-3",
-          from: "node-usecase",
-          to: "node-adapter",
-          label: "integrates",
-          dashed: true,
-        },
-      ],
-    },
-    updatedAt: now,
-  };
+function safeRecordFilename(id: string): string {
+  return `${id.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`;
 }
 
+const VALID_COLLECTION_RE = /^[a-z0-9][a-z0-9_-]*$/;
+
+/**
+ * Legacy v1 per-initiative directories/files that this Filesystem adapter transparently
+ * upgrades into `records/<collection>/<id>.json` (adapter-private physical storage upgrade).
+ */
+const LEGACY_V1_LIST_COLLECTIONS = [
+  "decisions",
+  "questions",
+  "glossary",
+  "diagrams",
+  "sources",
+] as const;
+
 export class FilesystemWorkspaceRepository implements WorkspaceRepository {
-  readonly #rootDir: string;
+  readonly #dir: string;
+  #bundles: readonly PlaybookBundle[];
+  #storageUpgraded = false;
 
-  constructor(rootDir: string) {
-    this.#rootDir = rootDir;
+  constructor(
+    workspaceDir: string,
+    playbookBundles: readonly PlaybookBundle[] = [],
+  ) {
+    this.#dir = workspaceDir;
+    this.#bundles = [...playbookBundles];
   }
 
-  get rootDir(): string {
-    return this.#rootDir;
+  setPlaybookBundles(bundles: readonly PlaybookBundle[]): void {
+    this.#bundles = [...bundles];
   }
 
-  #initiativesRoot(): string {
-    return join(this.#rootDir, "initiatives");
+  get dir(): string {
+    return this.#dir;
   }
 
-  #initiativeDir(id: string): string {
-    const safeId = id.replace(/[^a-zA-Z0-9._-]/g, "-");
-    return join(this.#initiativesRoot(), safeId);
+  #initiativesDir(): string {
+    return join(this.#dir, "initiatives");
+  }
+
+  #extensionsDir(): string {
+    return join(this.#dir, "extensions");
+  }
+
+  #localDir(): string {
+    return join(this.#dir, ".local");
   }
 
   #localStatePath(): string {
     return join(this.#localDir(), "state.json");
   }
 
-  async #readActiveInitiativeIdFromDisk(): Promise<string | undefined> {
-    const localStateFile = Bun.file(this.#localStatePath());
-    if (await localStateFile.exists()) {
-      const state = (await localStateFile.json()) as Partial<WorkspaceIndexFile>;
-      if (state.activeInitiativeId) return state.activeInitiativeId;
-    }
-    const legacyIndexFile = Bun.file(join(this.#rootDir, "index.json"));
-    if (await legacyIndexFile.exists()) {
-      const idx = (await legacyIndexFile.json()) as Partial<WorkspaceIndexFile>;
-      if (idx.activeInitiativeId) return idx.activeInitiativeId;
-    }
-    return undefined;
+  #legacyIndexPath(): string {
+    return join(this.#dir, "index.json");
   }
 
-  async #writeActiveInitiativeIdToLocal(id: string): Promise<void> {
-    await this.#ensureLocalGitignore();
-    await this.#writeJsonInDir(this.#localDir(), "state.json", {
-      activeInitiativeId: id,
-    } satisfies WorkspaceIndexFile);
-    // Auto-migrate: remove superseded legacy .atelier/index.json on write
-    const legacyIndexPath = join(this.#rootDir, "index.json");
-    if (await Bun.file(legacyIndexPath).exists()) {
-      await unlink(legacyIndexPath).catch(() => {});
+  #localInitiativeDir(id: string): string {
+    return join(this.#localDir(), "initiatives", id);
+  }
+
+  #initiativeDir(id: string): string {
+    return join(this.#initiativesDir(), id);
+  }
+
+  #pagesDir(id: string): string {
+    return join(this.#initiativeDir(id), "pages");
+  }
+
+  #recordsRootDir(id: string): string {
+    return join(this.#initiativeDir(id), "records");
+  }
+
+  #collectionDir(id: string, collection: string): string {
+    if (!VALID_COLLECTION_RE.test(collection)) {
+      throw new Error(
+        `Invalid collection name "${collection}": must match /^[a-z0-9][a-z0-9_-]*$/.`,
+      );
+    }
+    return join(this.#recordsRootDir(id), collection);
+  }
+
+  #commentsDir(id: string): string {
+    return join(this.#initiativeDir(id), "comments");
+  }
+
+  #iterationsDir(id: string): string {
+    return join(this.#initiativeDir(id), "iterations");
+  }
+
+  #impactDir(id: string): string {
+    return join(this.#initiativeDir(id), "impact");
+  }
+
+  #impactMeasuresDir(id: string): string {
+    return join(this.#impactDir(id), "measures");
+  }
+
+  async #readJson<T>(path: string, fallback: T): Promise<T> {
+    const file = Bun.file(path);
+    if (!(await file.exists())) return fallback;
+    const text = await file.text();
+    if (!text.trim()) return fallback;
+    return JSON.parse(text) as T;
+  }
+
+  async #writeJson(path: string, value: unknown): Promise<void> {
+    const parent = join(path, "..");
+    await mkdir(parent, { recursive: true });
+    await Bun.write(path, `${JSON.stringify(value, null, 2)}\n`);
+  }
+
+  async #ensureLocalGitignore(): Promise<void> {
+    await mkdir(this.#localDir(), { recursive: true });
+    const gitignorePath = join(this.#localDir(), ".gitignore");
+    if (!(await Bun.file(gitignorePath).exists())) {
+      await Bun.write(gitignorePath, "*\n!.gitignore\n");
     }
   }
 
-  async #migrateLegacyIfNeeded(): Promise<void> {
-    const legacyConfigFile = Bun.file(join(this.#rootDir, "workspace.json"));
-    const existingActive = await this.#readActiveInitiativeIdFromDisk();
-    if (!(await legacyConfigFile.exists()) || existingActive) {
-      return;
+  async #writeRecordDir<T extends { readonly id: string }>(
+    dir: string,
+    items: readonly T[],
+  ): Promise<void> {
+    await mkdir(dir, { recursive: true });
+    const desired = new Set<string>();
+    for (const item of items) {
+      const name = safeRecordFilename(item.id);
+      desired.add(name);
+      await this.#writeJson(join(dir, name), item);
     }
-
-    const rawConfig =
-      (await legacyConfigFile.json()) as Partial<WorkspaceConfig>;
-    const initId = rawConfig.id ?? `init-${crypto.randomUUID().slice(0, 8)}`;
-    const destDir = this.#initiativeDir(initId);
-    await mkdir(destDir, { recursive: true });
-
-    for (const entry of LEGACY_ENTRIES) {
-      const src = join(this.#rootDir, entry);
-      const dst = join(destDir, entry);
-      try {
-        await rename(src, dst);
-      } catch {
-        // Entry may not exist; skip cleanly.
+    const existing = await readdir(dir).catch(() => [] as string[]);
+    for (const file of existing) {
+      if (file.endsWith(".json") && !desired.has(file)) {
+        await unlink(join(dir, file)).catch(() => {});
       }
     }
+  }
 
-    const migratedConfig: WorkspaceConfig = {
-      id: initId,
-      title: rawConfig.title ?? "Atelier Initiative",
-      goal:
-        rawConfig.goal ??
-        "Understand the problem, model the domain, and produce an executable plan.",
-      playbookId: rawConfig.playbookId ?? DEFAULT_PLAYBOOK_ID,
-      enabledPhases: rawConfig.enabledPhases ?? [...DEFAULT_ENABLED_PHASES],
-      createdAt: rawConfig.createdAt ?? new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    await Bun.write(
-      join(destDir, "workspace.json"),
-      `${JSON.stringify(migratedConfig, null, 2)}\n`,
+  async #readRecordDir<T>(dir: string): Promise<T[]> {
+    const files = (await readdir(dir).catch(() => [] as string[]))
+      .filter((f) => f.endsWith(".json"))
+      .sort();
+    const out: T[] = [];
+    for (const f of files) {
+      const parsed = await this.#readJson<T | null>(join(dir, f), null);
+      if (parsed !== null) out.push(parsed);
+    }
+    return out;
+  }
+
+  /**
+   * Storage-adapter-private v1 -> v2 physical upgrade:
+   * - Moves legacy workspace-root `playbooks/*.yaml` and `templates/*.yaml` into `extensions/legacy-overrides/`
+   * - Moves legacy per-initiative `decisions/`, `questions/`, `glossary/`, `diagrams/`, `sources/`, `plan/`, `report.json`
+   *   (and even older monolithic `*.json` arrays) into `records/<collection>/<id>.json`
+   * - Moves legacy `index.json` activeInitiativeId into `.local/state.json`
+   * - Moves legacy per-initiative `dependencies.json` into `.local/initiatives/<id>/dependencies.json`
+   * Playbooks never see this physical upgrade.
+   */
+  async #ensurePhysicalStorageUpgraded(): Promise<void> {
+    if (this.#storageUpgraded) return;
+    this.#storageUpgraded = true;
+
+    if (!existsSync(this.#dir)) return;
+
+    // 1. Fold legacy `.atelier/playbooks/*.yaml` and `.atelier/templates/*.yaml` into `.atelier/extensions/`
+    const legacyPlaybooksDir = join(this.#dir, "playbooks");
+    if (
+      existsSync(legacyPlaybooksDir) &&
+      statSync(legacyPlaybooksDir).isDirectory()
+    ) {
+      const files = (
+        await readdir(legacyPlaybooksDir).catch(() => [] as string[])
+      ).filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"));
+      for (const f of files) {
+        const slug = f
+          .replace(/\.(yaml|yml)$/i, "")
+          .replace(/[^a-z0-9-]/gi, "-")
+          .toLowerCase();
+        const targetDir = join(this.#extensionsDir(), slug);
+        await mkdir(targetDir, { recursive: true });
+        const raw = await Bun.file(join(legacyPlaybooksDir, f)).text();
+        await Bun.write(join(targetDir, "playbook.yaml"), raw);
+        await unlink(join(legacyPlaybooksDir, f)).catch(() => {});
+      }
+      await rm(legacyPlaybooksDir, { recursive: true, force: true }).catch(
+        () => {},
+      );
+    }
+
+    const legacyTemplatesDir = join(this.#dir, "templates");
+    if (
+      existsSync(legacyTemplatesDir) &&
+      statSync(legacyTemplatesDir).isDirectory()
+    ) {
+      const files = (
+        await readdir(legacyTemplatesDir).catch(() => [] as string[])
+      ).filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"));
+      if (files.length > 0) {
+        const defaultPbId = this.#bundles[0]?.manifest.id ?? "default";
+        const extDir = join(this.#extensionsDir(), "workspace-templates");
+        const tplDir = join(extDir, "templates");
+        await mkdir(tplDir, { recursive: true });
+        const pbFile = join(extDir, "playbook.yaml");
+        if (!(await Bun.file(pbFile).exists())) {
+          await Bun.write(
+            pbFile,
+            YAML.stringify({
+              id: "workspace-templates",
+              extendsPlaybookId: defaultPbId,
+              name: "Workspace Templates",
+              description: "Migrated from legacy .atelier/templates/",
+              version: "1.0.0",
+              phases: [],
+              templates: [],
+            }),
+          );
+        }
+        for (const f of files) {
+          const raw = await Bun.file(join(legacyTemplatesDir, f)).text();
+          await Bun.write(join(tplDir, f), raw);
+          await unlink(join(legacyTemplatesDir, f)).catch(() => {});
+        }
+      }
+      await rm(legacyTemplatesDir, { recursive: true, force: true }).catch(
+        () => {},
+      );
+    }
+
+    // 2. Migrate legacy index.json -> .local/state.json
+    if (await Bun.file(this.#legacyIndexPath()).exists()) {
+      const legacyIdx = await this.#readJson<WorkspaceIndexFile | null>(
+        this.#legacyIndexPath(),
+        null,
+      );
+      if (
+        legacyIdx?.activeInitiativeId &&
+        !(await Bun.file(this.#localStatePath()).exists())
+      ) {
+        await this.#ensureLocalGitignore();
+        await this.#writeJson(this.#localStatePath(), legacyIdx);
+      }
+      await unlink(this.#legacyIndexPath()).catch(() => {});
+    }
+
+    // 3. Upgrade each initiative directory
+    const initIds = await readdir(this.#initiativesDir()).catch(
+      () => [] as string[],
     );
-    await this.#writeActiveInitiativeIdToLocal(initId);
-  }
+    for (const initId of initIds) {
+      const initDir = this.#initiativeDir(initId);
+      if (!existsSync(initDir) || !statSync(initDir).isDirectory()) continue;
 
-  async #resolveActiveDir(): Promise<{ id: string; dir: string }> {
-    await this.#migrateLegacyIfNeeded();
-    const activeId = await this.#readActiveInitiativeIdFromDisk();
-    if (activeId) {
-      const dir = this.#initiativeDir(activeId);
-      if (await Bun.file(join(dir, "workspace.json")).exists()) {
-        return { id: activeId, dir };
+      // 3a. Legacy monolithic comments.json -> comments/<id>.json
+      const legacyCommentsFile = join(initDir, "comments.json");
+      if (await Bun.file(legacyCommentsFile).exists()) {
+        const items = await this.#readJson<Comment[]>(legacyCommentsFile, []);
+        if (items.length > 0) {
+          await this.#writeRecordDir(this.#commentsDir(initId), items);
+        }
+        await unlink(legacyCommentsFile).catch(() => {});
+      }
+
+      // 3b. Legacy monolithic impact-report.json -> impact/meta.json + impact/measures/*.json
+      const legacyImpactFile = join(initDir, "impact-report.json");
+      if (await Bun.file(legacyImpactFile).exists()) {
+        const doc = await this.#readJson<ImpactReportDocument | null>(
+          legacyImpactFile,
+          null,
+        );
+        if (doc) {
+          await this.#saveImpactReportFor(initId, doc);
+        }
+        await unlink(legacyImpactFile).catch(() => {});
+      }
+
+      // 3c. Legacy dependencies.json -> .local/initiatives/<id>/dependencies.json
+      const legacyDepFile = join(initDir, "dependencies.json");
+      if (await Bun.file(legacyDepFile).exists()) {
+        const localDepFile = join(
+          this.#localInitiativeDir(initId),
+          "dependencies.json",
+        );
+        if (!(await Bun.file(localDepFile).exists())) {
+          const base = await this.#readJson<DependencyBaseline>(
+            legacyDepFile,
+            emptyDependencyBaseline(),
+          );
+          await this.#writeJson(localDepFile, base);
+        }
+        await unlink(legacyDepFile).catch(() => {});
+      }
+
+      // 3d. Legacy v1 list collections (both `<col>/` per-record dir and `<col>.json` monolithic array) -> `records/<col>/<id>.json`
+      for (const col of LEGACY_V1_LIST_COLLECTIONS) {
+        const legacyColDir = join(initDir, col);
+        const legacyColFile = join(initDir, `${col}.json`);
+        const targetDir = this.#collectionDir(initId, col);
+
+        if (existsSync(legacyColDir) && statSync(legacyColDir).isDirectory()) {
+          const files = (
+            await readdir(legacyColDir).catch(() => [] as string[])
+          ).filter((f) => f.endsWith(".json"));
+          await mkdir(targetDir, { recursive: true });
+          for (const f of files) {
+            const rawObj = await this.#readJson<Record<string, unknown> | null>(
+              join(legacyColDir, f),
+              null,
+            );
+            if (!rawObj) continue;
+            const recId =
+              typeof rawObj.id === "string" && rawObj.id
+                ? rawObj.id
+                : f.replace(/\.json$/, "");
+            const updatedAt =
+              typeof rawObj.updatedAt === "string"
+                ? rawObj.updatedAt
+                : typeof rawObj.createdAt === "string"
+                  ? rawObj.createdAt
+                  : typeof rawObj.addedAt === "string"
+                    ? rawObj.addedAt
+                    : new Date().toISOString();
+            const wrapped: CollectionRecord = {
+              id: recId,
+              collection: col,
+              data: rawObj,
+              updatedAt,
+            };
+            await this.#writeJson(
+              join(targetDir, safeRecordFilename(recId)),
+              wrapped,
+            );
+          }
+          await rm(legacyColDir, { recursive: true, force: true }).catch(
+            () => {},
+          );
+        } else if (await Bun.file(legacyColFile).exists()) {
+          const arr = await this.#readJson<Record<string, unknown>[]>(
+            legacyColFile,
+            [],
+          );
+          if (arr.length > 0) {
+            await mkdir(targetDir, { recursive: true });
+            for (const rawObj of arr) {
+              const recId =
+                typeof rawObj.id === "string" && rawObj.id
+                  ? rawObj.id
+                  : `rec-${crypto.randomUUID().slice(0, 8)}`;
+              const updatedAt =
+                typeof rawObj.updatedAt === "string"
+                  ? rawObj.updatedAt
+                  : typeof rawObj.createdAt === "string"
+                    ? rawObj.createdAt
+                    : typeof rawObj.addedAt === "string"
+                      ? rawObj.addedAt
+                      : new Date().toISOString();
+              const wrapped: CollectionRecord = {
+                id: recId,
+                collection: col,
+                data: rawObj,
+                updatedAt,
+              };
+              await this.#writeJson(
+                join(targetDir, safeRecordFilename(recId)),
+                wrapped,
+              );
+            }
+          }
+          await unlink(legacyColFile).catch(() => {});
+        }
+      }
+
+      // 3e. Legacy v1 split `plan/` or monolithic `plan.json` -> `records/plan/default.json`
+      const legacyPlanDir = join(initDir, "plan");
+      const legacyPlanFile = join(initDir, "plan.json");
+      if (existsSync(legacyPlanDir) && statSync(legacyPlanDir).isDirectory()) {
+        const meta = await this.#readJson<Record<string, unknown> | null>(
+          join(legacyPlanDir, "meta.json"),
+          null,
+        );
+        if (meta) {
+          const steps = await this.#readRecordDir<Record<string, unknown>>(
+            join(legacyPlanDir, "steps"),
+          );
+          const checks = await this.#readRecordDir<Record<string, unknown>>(
+            join(legacyPlanDir, "checks"),
+          );
+          const measures = await this.#readRecordDir<Record<string, unknown>>(
+            join(legacyPlanDir, "measures"),
+          );
+          const stepOrder = Array.isArray(meta.stepOrder)
+            ? (meta.stepOrder as string[])
+            : [];
+          const rankMap = new Map(stepOrder.map((s, idx) => [s, idx]));
+          const orderedSteps = [...steps].sort(
+            (a, b) =>
+              (rankMap.get(String(a.id)) ?? 999) -
+              (rankMap.get(String(b.id)) ?? 999),
+          );
+          const planData: Record<string, unknown> = {
+            ...meta,
+            steps: orderedSteps,
+            checks,
+            measures,
+          };
+          delete planData.stepOrder;
+          const wrapped: CollectionRecord = {
+            id: "default",
+            collection: "plan",
+            data: planData,
+            updatedAt:
+              typeof meta.updatedAt === "string"
+                ? meta.updatedAt
+                : new Date().toISOString(),
+          };
+          await this.#writeJson(
+            join(this.#collectionDir(initId, "plan"), "default.json"),
+            wrapped,
+          );
+        }
+        await rm(legacyPlanDir, { recursive: true, force: true }).catch(
+          () => {},
+        );
+      } else if (await Bun.file(legacyPlanFile).exists()) {
+        const planData = await this.#readJson<Record<string, unknown> | null>(
+          legacyPlanFile,
+          null,
+        );
+        if (planData) {
+          const wrapped: CollectionRecord = {
+            id: "default",
+            collection: "plan",
+            data: planData,
+            updatedAt:
+              typeof planData.updatedAt === "string"
+                ? planData.updatedAt
+                : new Date().toISOString(),
+          };
+          await this.#writeJson(
+            join(this.#collectionDir(initId, "plan"), "default.json"),
+            wrapped,
+          );
+        }
+        await unlink(legacyPlanFile).catch(() => {});
+      }
+
+      // 3f. Legacy v1 `report.json` -> `records/report/default.json`
+      const legacyReportFile = join(initDir, "report.json");
+      if (await Bun.file(legacyReportFile).exists()) {
+        const reportData = await this.#readJson<Record<string, unknown> | null>(
+          legacyReportFile,
+          null,
+        );
+        if (reportData) {
+          const wrapped: CollectionRecord = {
+            id: "default",
+            collection: "report",
+            data: reportData,
+            updatedAt:
+              typeof reportData.updatedAt === "string"
+                ? reportData.updatedAt
+                : new Date().toISOString(),
+          };
+          await this.#writeJson(
+            join(this.#collectionDir(initId, "report"), "default.json"),
+            wrapped,
+          );
+        }
+        await unlink(legacyReportFile).catch(() => {});
       }
     }
-    const existing = await this.listInitiatives();
-    if (existing[0]) {
-      await this.setActiveInitiativeId(existing[0].id);
-      return { id: existing[0].id, dir: this.#initiativeDir(existing[0].id) };
-    }
-    const created = await this.createInitiative({
-      title: "Atelier Workspace",
-      goal: "Understand the problem, model the domain, and produce an executable plan.",
-      playbookId: DEFAULT_PLAYBOOK_ID,
-    });
-    return { id: created.id, dir: this.#initiativeDir(created.id) };
+  }
+
+  async #listAllPlaybooks(): Promise<readonly Playbook[]> {
+    const extPlaybooks = await this.listExtensionPlaybooks();
+    const extTemplates = await this.listExtensionTemplatesByPlaybook();
+    return mergePlaybooks(
+      this.#bundles.map((b) => b.manifest),
+      extPlaybooks,
+      extTemplates,
+    );
   }
 
   async ensureInitialized(
-    title?: string,
-    goal?: string,
+    title = "Untitled Initiative",
+    goal = "Explore the problem, make explicit decisions, model the domain, and build an executable plan.",
     playbookId?: string,
   ): Promise<WorkspaceConfig> {
-    await mkdir(this.#rootDir, { recursive: true });
-    await this.#migrateLegacyIfNeeded();
-    const activeId = await this.#readActiveInitiativeIdFromDisk();
-    const existing = activeId ? [] : await this.listInitiatives();
-    if (activeId || existing.length > 0) {
-      const { dir } = await this.#resolveActiveDir();
-      const raw = (await Bun.file(
-        join(dir, "workspace.json"),
-      ).json()) as Partial<WorkspaceConfig>;
-      return {
-        id: raw.id ?? "init-default",
-        title: raw.title ?? "Atelier Workspace",
-        goal: raw.goal ?? "",
-        playbookId: raw.playbookId ?? DEFAULT_PLAYBOOK_ID,
-        enabledPhases: raw.enabledPhases ?? [...DEFAULT_ENABLED_PHASES],
-        createdAt: raw.createdAt ?? new Date().toISOString(),
-        updatedAt: raw.updatedAt ?? new Date().toISOString(),
-      };
+    await mkdir(this.#initiativesDir(), { recursive: true });
+    await this.#ensureLocalGitignore();
+    await this.#ensurePhysicalStorageUpgraded();
+
+    // Migrate legacy single-initiative root layout if workspace.json exists at root
+    const legacyRootWs = join(this.#dir, "workspace.json");
+    if (await Bun.file(legacyRootWs).exists()) {
+      const legacyConfig = await this.#readJson<WorkspaceConfig | null>(
+        legacyRootWs,
+        null,
+      );
+      if (legacyConfig) {
+        const initDir = this.#initiativeDir(legacyConfig.id);
+        await mkdir(initDir, { recursive: true });
+        await rename(legacyRootWs, join(initDir, "workspace.json")).catch(
+          () => {},
+        );
+        await this.#writeJson(this.#localStatePath(), {
+          activeInitiativeId: legacyConfig.id,
+        });
+        this.#storageUpgraded = false;
+        await this.#ensurePhysicalStorageUpgraded();
+      }
     }
 
+    const existing = await this.listInitiatives();
+    if (existing.length > 0) {
+      const activeId = await this.getActiveInitiativeId();
+      const targetId = existing.some((i) => i.id === activeId)
+        ? activeId
+        : (existing[0]?.id ?? activeId);
+      if (targetId !== activeId) {
+        await this.setActiveInitiativeId(targetId);
+      }
+      return this.#readConfigFor(targetId);
+    }
+
+    const resolvedPlaybookId =
+      playbookId ?? this.#bundles[0]?.manifest.id ?? "default";
     return this.createInitiative({
-      title: title ?? "Atelier Workspace",
-      goal:
-        goal ??
-        "Understand the problem, model the domain, and produce an executable plan.",
-      playbookId: playbookId ?? DEFAULT_PLAYBOOK_ID,
+      title,
+      goal,
+      playbookId: resolvedPlaybookId,
     });
-  }
-
-  async listInitiatives(): Promise<readonly InitiativeSummary[]> {
-    await this.#migrateLegacyIfNeeded();
-    const root = this.#initiativesRoot();
-    await mkdir(root, { recursive: true });
-    const entries = await readdir(root, { withFileTypes: true });
-    const items: InitiativeSummary[] = [];
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const cfgFile = Bun.file(join(root, entry.name, "workspace.json"));
-      if (!(await cfgFile.exists())) continue;
-      const cfg = (await cfgFile.json()) as Partial<WorkspaceConfig>;
-      items.push({
-        id: cfg.id ?? entry.name,
-        title: cfg.title ?? entry.name,
-        goal: cfg.goal ?? "",
-        playbookId: cfg.playbookId ?? DEFAULT_PLAYBOOK_ID,
-        createdAt: cfg.createdAt ?? new Date().toISOString(),
-        updatedAt: cfg.updatedAt ?? new Date().toISOString(),
-      });
-    }
-    return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  }
-
-  async getActiveInitiativeId(): Promise<string> {
-    const { id } = await this.#resolveActiveDir();
-    return id;
-  }
-
-  async setActiveInitiativeId(id: string): Promise<void> {
-    const dir = this.#initiativeDir(id);
-    if (!(await Bun.file(join(dir, "workspace.json")).exists())) {
-      throw new Error(`Initiative not found: ${id}`);
-    }
-    await this.#writeActiveInitiativeIdToLocal(id);
   }
 
   async createInitiative(input: {
@@ -390,832 +634,574 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     readonly goal: string;
     readonly playbookId: string;
   }): Promise<WorkspaceConfig> {
-    await mkdir(this.#initiativesRoot(), { recursive: true });
-    const [customPlaybooks, customTemplates] = await Promise.all([
-      this.listCustomPlaybooks(),
-      this.listCustomTemplates(),
-    ]);
-    const playbooks = mergePlaybooks(
-      BUILTIN_PLAYBOOKS,
-      customPlaybooks,
-      customTemplates,
-    );
-    const playbook = resolvePlaybook(
-      input.playbookId,
-      playbooks,
-      DEFAULT_HYPERAGENTIC_PLAYBOOK,
-    );
-
-    const slugPart = input.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 28);
-    const id = `init-${slugPart || "work"}-${crypto.randomUUID().slice(0, 6)}`;
-    const dir = this.#initiativeDir(id);
-    await mkdir(join(dir, "pages"), { recursive: true });
-
+    await mkdir(this.#initiativesDir(), { recursive: true });
+    await this.#ensureLocalGitignore();
     const now = new Date().toISOString();
-    const enabledPhases = playbook.phases
+    const id = `ws-${crypto.randomUUID().slice(0, 8)}`;
+    const playbooks = await this.#listAllPlaybooks();
+    const playbook = resolvePlaybook(input.playbookId, playbooks);
+    const orderedPhaseIds = [...playbook.phases]
+      .sort((a, b) => a.order - b.order)
+      .map((p) => p.id);
+    const defaultEnabled = playbook.phases
       .filter((p) => p.defaultEnabled)
       .map((p) => p.id);
+    const enabledPhases = normalizeEnabledPhases(
+      defaultEnabled.length > 0 ? defaultEnabled : orderedPhaseIds.slice(0, 2),
+      orderedPhaseIds,
+      playbook.requiredPhases ?? [],
+    );
+
     const config: WorkspaceConfig = {
       id,
       title: input.title,
       goal: input.goal,
       playbookId: playbook.id,
-      enabledPhases:
-        enabledPhases.length > 0 ? enabledPhases : [...DEFAULT_ENABLED_PHASES],
+      playbookVersion: playbook.version,
+      enabledPhases,
       createdAt: now,
       updatedAt: now,
     };
 
-    await Bun.write(
-      join(dir, "workspace.json"),
-      `${JSON.stringify(config, null, 2)}\n`,
+    await mkdir(this.#pagesDir(id), { recursive: true });
+    await this.#writeJson(
+      join(this.#initiativeDir(id), "workspace.json"),
+      config,
     );
-    await this.#writeActiveInitiativeIdToLocal(id);
 
-    // Scaffold auto-scaffold documents from the chosen Playbook
+    // Auto-scaffold templates from active Playbook for enabled phases
+    const enabledSet = new Set(enabledPhases);
     for (const tpl of playbook.templates) {
-      if (!tpl.autoScaffold) continue;
+      if (!tpl.autoScaffold || !enabledSet.has(tpl.defaultPhase)) continue;
       const page: PageDocument = {
         slug: tpl.defaultSlug,
         phase: tpl.defaultPhase,
         docType: tpl.id,
         order: tpl.defaultOrder,
+        ...(tpl.defaultParentSlug ? { parentSlug: tpl.defaultParentSlug } : {}),
         title: tpl.defaultTitle,
         summary: tpl.defaultSummary,
-        ...(tpl.guidance ? { guidance: tpl.guidance } : {}),
         body: tpl.initialBody,
         updatedAt: now,
       };
-      const safeSlug = page.slug.replace(/[^a-zA-Z0-9._-]/g, "-");
       await Bun.write(
-        join(dir, "pages", `${safeSlug}.md`),
+        join(this.#pagesDir(id), `${page.slug}.md`),
         formatMarkdownPage(page),
       );
     }
 
-    await this.#writeRecordDirIn(
-      dir,
-      "diagrams",
-      "diagrams.json",
-      [makeSampleDiagram(now)],
-    );
-
+    await this.setActiveInitiativeId(id);
     return config;
   }
 
   async deleteInitiative(id: string): Promise<void> {
-    const all = await this.listInitiatives();
-    if (all.length <= 1) {
-      throw new Error("Cannot delete the last remaining initiative.");
-    }
-    const dir = this.#initiativeDir(id);
-    await rm(dir, { recursive: true, force: true });
-    await rm(join(this.#localDir(), "initiatives", id), {
-      recursive: true,
-      force: true,
-    }).catch(() => {});
+    await rm(this.#initiativeDir(id), { recursive: true, force: true });
+    await rm(this.#localInitiativeDir(id), { recursive: true, force: true });
     const remaining = await this.listInitiatives();
-    const current = await this.#readActiveInitiativeIdFromDisk();
-    if (current === id && remaining[0]) {
-      await this.setActiveInitiativeId(remaining[0].id);
-    }
-  }
-
-  async listCustomPlaybooks(): Promise<readonly Playbook[]> {
-    const dir = join(this.#rootDir, "playbooks");
-    await mkdir(dir, { recursive: true });
-    const entries = await readdir(dir);
-    const files = entries
-      .filter(
-        (f) => f.endsWith(".yaml") || f.endsWith(".yml") || f.endsWith(".json"),
-      )
-      .sort();
-    const loaded: Playbook[] = [];
-    for (const filename of files) {
-      const raw = await Bun.file(join(dir, filename)).text();
-      const parsed = (
-        filename.endsWith(".json") ? JSON.parse(raw) : YAML.parse(raw)
-      ) as Partial<Playbook> | null;
-      if (!parsed || typeof parsed !== "object") continue;
-      const fallbackId = filename.replace(/\.(yaml|yml|json)$/, "");
-      const id = (parsed.id ?? fallbackId).trim();
-      if (!id) continue;
-      loaded.push({
-        id,
-        name: parsed.name ?? id,
-        description: parsed.description ?? "",
-        version: parsed.version ?? "1.0.0",
-        planCompiler:
-          parsed.planCompiler ?? DEFAULT_HYPERAGENTIC_PLAYBOOK.planCompiler,
-        phases:
-          Array.isArray(parsed.phases) && parsed.phases.length > 0
-            ? parsed.phases
-            : DEFAULT_HYPERAGENTIC_PLAYBOOK.phases,
-        templates:
-          Array.isArray(parsed.templates) && parsed.templates.length > 0
-            ? parsed.templates
-            : DEFAULT_DOCUMENT_TEMPLATES,
-        source: "custom",
-      });
-    }
-    return loaded;
-  }
-
-  async saveCustomPlaybook(playbook: Playbook): Promise<void> {
-    const dir = join(this.#rootDir, "playbooks");
-    await mkdir(dir, { recursive: true });
-    const safeId = playbook.id.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const { source: _source, ...serializable } = playbook;
-    await Bun.write(join(dir, `${safeId}.yaml`), YAML.stringify(serializable));
-  }
-
-  async deleteCustomPlaybook(id: string): Promise<void> {
-    const dir = join(this.#rootDir, "playbooks");
-    const safeId = id.replace(/[^a-zA-Z0-9._-]/g, "-");
-    for (const ext of [".yaml", ".yml", ".json"]) {
-      const path = join(dir, `${safeId}${ext}`);
-      if (await Bun.file(path).exists()) {
-        await unlink(path);
+    if (remaining.length > 0) {
+      const current = await this.getActiveInitiativeId();
+      if (current === id && remaining[0]) {
+        await this.setActiveInitiativeId(remaining[0].id);
       }
     }
   }
 
-  async getSnapshot(): Promise<WorkspaceSnapshot> {
-    const config = await this.ensureInitialized();
-    const [
-      initiatives,
-      customPlaybooks,
-      customTemplates,
-      pages,
-      sources,
-      decisions,
-      glossary,
-      diagrams,
-      questions,
-      comments,
-      inbox,
-      signals,
-      plan,
-      report,
-      baseline,
-      storedImpactReport,
-      iterations,
-    ] = await Promise.all([
-      this.listInitiatives(),
-      this.listCustomPlaybooks(),
-      this.listCustomTemplates(),
-      this.listPages(),
-      this.listSources(),
-      this.listDecisions(),
-      this.listGlossary(),
-      this.listDiagrams(),
-      this.listQuestions(),
-      this.listComments(),
-      this.listInbox(),
-      this.listSignals(),
-      this.getPlan(),
-      this.getReport(),
-      this.getDependencyBaseline(),
-      this.getImpactReport(),
-      this.listIterations(),
-    ]);
+  async listInitiatives(): Promise<readonly InitiativeSummary[]> {
+    const entries = await readdir(this.#initiativesDir()).catch(
+      () => [] as string[],
+    );
+    const list: InitiativeSummary[] = [];
+    for (const entry of entries) {
+      const wsPath = join(this.#initiativeDir(entry), "workspace.json");
+      const cfg = await this.#readJson<WorkspaceConfig | null>(wsPath, null);
+      if (cfg) {
+        list.push({
+          id: cfg.id,
+          title: cfg.title,
+          goal: cfg.goal,
+          playbookId: cfg.playbookId,
+          ...(cfg.playbookVersion
+            ? { playbookVersion: cfg.playbookVersion }
+            : {}),
+          createdAt: cfg.createdAt,
+          updatedAt: cfg.updatedAt,
+        });
+      }
+    }
+    return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
 
-    const playbooks = mergePlaybooks(
-      BUILTIN_PLAYBOOKS,
-      customPlaybooks,
-      customTemplates,
+  async getActiveInitiativeId(): Promise<string> {
+    const state = await this.#readJson<WorkspaceIndexFile | null>(
+      this.#localStatePath(),
+      null,
     );
-    const playbook = resolvePlaybook(
-      config.playbookId,
-      playbooks,
-      DEFAULT_HYPERAGENTIC_PLAYBOOK,
-    );
-    const drift = evaluateDependencyDrift(
-      {
-        pages,
-        sources,
-        decisions,
-        glossary,
-        diagrams,
-        plan,
-        report,
-        templates: playbook.templates,
-      },
-      baseline,
-    );
-    const impactReport = evaluateImpactReport({
-      pages,
-      decisions,
-      comments,
-      signals,
-      questions,
-      plan,
-      report,
-      drift,
-      stored: storedImpactReport,
-    });
-    const iterationStates = deriveIterationStates({
-      pages,
-      drift,
-      plan,
-      report,
-      impactReport: storedImpactReport,
-    });
-    const validation = evaluateWorkspaceValidation({
-      pages,
-      diagrams,
-      templates: playbook.templates,
-      decisions,
-    });
+    if (state?.activeInitiativeId) return state.activeInitiativeId;
+    const all = await this.listInitiatives();
+    return all[0]?.id ?? "";
+  }
 
-    return {
-      config,
-      activeInitiativeId: config.id,
-      initiatives,
-      playbooks,
-      playbook,
-      templates: playbook.templates,
-      pages,
-      sources,
-      decisions,
-      glossary,
-      diagrams,
-      questions,
-      comments,
-      inbox,
-      signals,
-      plan,
-      report,
-      drift,
-      iterationStates,
-      iterations,
-      impactReport,
-      validation,
-    };
+  async setActiveInitiativeId(id: string): Promise<void> {
+    await this.#ensureLocalGitignore();
+    await this.#writeJson(this.#localStatePath(), { activeInitiativeId: id });
+  }
+
+  async #readConfigFor(id: string): Promise<WorkspaceConfig> {
+    const wsPath = join(this.#initiativeDir(id), "workspace.json");
+    const cfg = await this.#readJson<WorkspaceConfig | null>(wsPath, null);
+    if (!cfg) {
+      throw new Error(`Initiative "${id}" not found`);
+    }
+    return cfg;
   }
 
   async getConfig(): Promise<WorkspaceConfig> {
-    return this.ensureInitialized();
+    const activeId = await this.getActiveInitiativeId();
+    return this.#readConfigFor(activeId);
   }
 
   async saveConfig(config: WorkspaceConfig): Promise<void> {
-    const { dir } = await this.#resolveActiveDir();
-    await this.#writeJsonInDir(dir, "workspace.json", config);
+    await this.#writeJson(
+      join(this.#initiativeDir(config.id), "workspace.json"),
+      config,
+    );
   }
 
-  async listCustomTemplates(): Promise<readonly DocumentTemplate[]> {
-    const dir = join(this.#rootDir, "templates");
-    await mkdir(dir, { recursive: true });
-    const entries = await readdir(dir);
-    const files = entries
-      .filter(
-        (f) => f.endsWith(".yaml") || f.endsWith(".yml") || f.endsWith(".json"),
-      )
-      .sort();
-    const loaded: DocumentTemplate[] = [];
-    for (const filename of files) {
-      const raw = await Bun.file(join(dir, filename)).text();
-      const parsed = (
-        filename.endsWith(".json") ? JSON.parse(raw) : YAML.parse(raw)
-      ) as Partial<DocumentTemplate> | null;
+  /**
+   * Unified `.atelier/extensions/<name>/` discovery for declarative playbooks (`playbook.yaml`)
+   * and split templates (`templates/*.yaml`).
+   */
+  async listExtensionPlaybooks(): Promise<readonly Playbook[]> {
+    const root = this.#extensionsDir();
+    if (!existsSync(root) || !statSync(root).isDirectory()) return [];
+    const entries = (await readdir(root).catch(() => [] as string[])).sort();
+    const out: Playbook[] = [];
+
+    for (const entry of entries) {
+      if (entry.startsWith(".")) continue;
+      const extDir = join(root, entry);
+      if (!existsSync(extDir) || !statSync(extDir).isDirectory()) continue;
+
+      const pbPath = join(extDir, "playbook.yaml");
+      if (!(await Bun.file(pbPath).exists())) continue;
+      const raw = await Bun.file(pbPath).text();
+      const parsed = YAML.parse(raw) as Partial<Playbook> | null;
       if (!parsed || typeof parsed !== "object") continue;
-      const fallbackId = filename.replace(/\.(yaml|yml|json)$/, "");
-      const id = (parsed.id ?? fallbackId).trim();
-      if (!id) continue;
-      const fallback = DEFAULT_DOCUMENT_TEMPLATES.find((t) => t.id === id);
-      loaded.push({
-        id,
-        label: parsed.label ?? fallback?.label ?? id,
-        description: parsed.description ?? fallback?.description ?? "",
-        defaultPhase:
-          (parsed.defaultPhase as PhaseId | undefined) ??
-          fallback?.defaultPhase ??
-          "discover",
-        defaultSlug: parsed.defaultSlug ?? fallback?.defaultSlug ?? id,
-        defaultOrder:
-          typeof parsed.defaultOrder === "number"
-            ? parsed.defaultOrder
-            : (fallback?.defaultOrder ?? 90),
-        defaultTitle:
-          parsed.defaultTitle ?? fallback?.defaultTitle ?? parsed.label ?? id,
-        defaultSummary: parsed.defaultSummary ?? fallback?.defaultSummary ?? "",
-        guidance: parsed.guidance ?? fallback?.guidance ?? "",
-        initialBody:
-          parsed.initialBody ?? fallback?.initialBody ?? "## Overview\n\n",
-        autoScaffold: parsed.autoScaffold ?? fallback?.autoScaffold ?? false,
-        ...(parsed.phaseFlow
-          ? { phaseFlow: parsed.phaseFlow }
-          : fallback?.phaseFlow
-            ? { phaseFlow: fallback.phaseFlow }
-            : {}),
-        blocks:
-          Array.isArray(parsed.blocks) && parsed.blocks.length > 0
-            ? parsed.blocks
-            : (fallback?.blocks ?? ["guidance-banner", "markdown-sections"]),
-        actions: Array.isArray(parsed.actions)
-          ? parsed.actions
-          : (fallback?.actions ?? []),
-        capabilities: {
-          editableMarkdown:
-            parsed.capabilities?.editableMarkdown ??
-            fallback?.capabilities.editableMarkdown ??
-            true,
-          sectionComments:
-            parsed.capabilities?.sectionComments ??
-            fallback?.capabilities.sectionComments ??
-            true,
-        },
+
+      const splitTemplates = await this.#readTemplatesDir(
+        join(extDir, "templates"),
+      );
+      const inlineTemplates = Array.isArray(parsed.templates)
+        ? parsed.templates.map((t) => ({ ...t, source: "custom" as const }))
+        : [];
+
+      out.push({
+        id: parsed.id ?? entry,
+        name: parsed.name ?? entry,
+        description: parsed.description ?? "",
+        version: parsed.version ?? "1.0.0",
+        ...(parsed.extendsPlaybookId
+          ? { extendsPlaybookId: parsed.extendsPlaybookId }
+          : {}),
+        ...(parsed.requiredPhases
+          ? { requiredPhases: parsed.requiredPhases }
+          : {}),
+        ...(parsed.highLeveragePhases
+          ? { highLeveragePhases: parsed.highLeveragePhases }
+          : {}),
+        ...(parsed.templateDependencies
+          ? { templateDependencies: parsed.templateDependencies }
+          : {}),
+        phases: Array.isArray(parsed.phases) ? parsed.phases : [],
+        templates: [...inlineTemplates, ...splitTemplates],
+        ...(parsed.sidebarViews ? { sidebarViews: parsed.sidebarViews } : {}),
+        ...(parsed.alignment ? { alignment: parsed.alignment } : {}),
+        ...(parsed.archive ? { archive: parsed.archive } : {}),
+        ...(parsed.skillFragment
+          ? { skillFragment: parsed.skillFragment }
+          : {}),
         source: "custom",
       });
     }
-    return loaded;
+
+    return out;
   }
 
-  async saveCustomTemplate(template: DocumentTemplate): Promise<void> {
-    const dir = join(this.#rootDir, "templates");
-    await mkdir(dir, { recursive: true });
-    const safeId = template.id.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const { source: _source, ...serializable } = template;
-    await Bun.write(join(dir, `${safeId}.yaml`), YAML.stringify(serializable));
-  }
-
-  async deleteCustomTemplate(id: string): Promise<void> {
-    const dir = join(this.#rootDir, "templates");
-    const safeId = id.replace(/[^a-zA-Z0-9._-]/g, "-");
-    for (const ext of [".yaml", ".yml", ".json"]) {
-      const path = join(dir, `${safeId}${ext}`);
-      if (await Bun.file(path).exists()) {
-        await unlink(path);
+  async #readTemplatesDir(dir: string): Promise<DocumentTemplate[]> {
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
+    const files = (await readdir(dir).catch(() => [] as string[]))
+      .filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"))
+      .sort();
+    const out: DocumentTemplate[] = [];
+    for (const f of files) {
+      const raw = await Bun.file(join(dir, f)).text();
+      const parsed = YAML.parse(raw) as Omit<DocumentTemplate, "source"> | null;
+      if (parsed && typeof parsed.id === "string") {
+        out.push({ ...parsed, source: "custom" });
       }
     }
+    return out;
+  }
+
+  async listExtensionTemplatesByPlaybook(): Promise<
+    Readonly<Record<string, readonly DocumentTemplate[]>>
+  > {
+    const extPlaybooks = await this.listExtensionPlaybooks();
+    const map: Record<string, DocumentTemplate[]> = {};
+    for (const pb of extPlaybooks) {
+      const target = pb.extendsPlaybookId ?? pb.id;
+      const list = map[target] ?? [];
+      list.push(...pb.templates);
+      map[target] = list;
+    }
+    return map;
   }
 
   async listPages(): Promise<readonly PageDocument[]> {
-    const { dir } = await this.#resolveActiveDir();
-    const pagesDir = join(dir, "pages");
-    await mkdir(pagesDir, { recursive: true });
-    const entries = await readdir(pagesDir);
-    const mdFiles = entries.filter((f) => f.endsWith(".md")).sort();
-    const pages = await Promise.all(
-      mdFiles.map(async (filename) => {
-        const raw = await Bun.file(join(pagesDir, filename)).text();
-        return parseMarkdownPage(raw, filename.replace(/\.md$/, ""));
-      }),
-    );
+    const activeId = await this.getActiveInitiativeId();
+    const config = await this.#readConfigFor(activeId);
+    const defaultPhase = config.enabledPhases[0] ?? "default";
+    const dir = this.#pagesDir(activeId);
+    const files = (await readdir(dir).catch(() => [] as string[]))
+      .filter((f) => f.endsWith(".md"))
+      .sort();
+    const pages: PageDocument[] = [];
+    for (const f of files) {
+      const raw = await Bun.file(join(dir, f)).text();
+      pages.push(parseMarkdownPage(raw, f.replace(/\.md$/, ""), defaultPhase));
+    }
     return pages.sort(
       (a, b) => a.order - b.order || a.slug.localeCompare(b.slug),
     );
   }
 
   async savePage(page: PageDocument): Promise<void> {
-    const { dir } = await this.#resolveActiveDir();
-    const pagesDir = join(dir, "pages");
-    await mkdir(pagesDir, { recursive: true });
-    const safeSlug = page.slug.replace(/[^a-zA-Z0-9._-]/g, "-");
-    await Bun.write(join(pagesDir, `${safeSlug}.md`), formatMarkdownPage(page));
+    const activeId = await this.getActiveInitiativeId();
+    await mkdir(this.#pagesDir(activeId), { recursive: true });
+    await Bun.write(
+      join(this.#pagesDir(activeId), `${page.slug}.md`),
+      formatMarkdownPage(page),
+    );
   }
 
   async deletePage(slug: string): Promise<void> {
-    const { dir } = await this.#resolveActiveDir();
-    const safeSlug = slug.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const path = join(dir, "pages", `${safeSlug}.md`);
-    if (await Bun.file(path).exists()) {
-      await unlink(path);
-    }
+    const activeId = await this.getActiveInitiativeId();
+    await unlink(join(this.#pagesDir(activeId), `${slug}.md`)).catch(() => {});
   }
 
-  #safeRecordFilename(id: string): string {
-    return `${id.replace(/[^a-zA-Z0-9._-]/g, "-")}.json`;
+  async listCollectionNames(): Promise<readonly string[]> {
+    const activeId = await this.getActiveInitiativeId();
+    const root = this.#recordsRootDir(activeId);
+    if (!existsSync(root) || !statSync(root).isDirectory()) return [];
+    const entries = (await readdir(root).catch(() => [] as string[])).sort();
+    return entries.filter((e) => {
+      const p = join(root, e);
+      return existsSync(p) && statSync(p).isDirectory();
+    });
   }
 
-  async #readRecordDir<T extends { readonly id: string }>(
-    subDir: string,
-    legacyFilename: string,
-    sortFn?: (a: T, b: T) => number,
-  ): Promise<readonly T[]> {
-    const { dir } = await this.#resolveActiveDir();
-    const recordDir = join(dir, subDir);
-    try {
-      const entries = await readdir(recordDir);
-      const jsonFiles = entries.filter((f) => f.endsWith(".json")).sort();
-      const records = await Promise.all(
-        jsonFiles.map(async (f) => (await Bun.file(join(recordDir, f)).json()) as T),
-      );
-      if (sortFn) {
-        return records.sort(sortFn);
+  async listRecords(collection: string): Promise<readonly CollectionRecord[]> {
+    const activeId = await this.getActiveInitiativeId();
+    const dir = this.#collectionDir(activeId, collection);
+    const files = (await readdir(dir).catch(() => [] as string[]))
+      .filter((f) => f.endsWith(".json"))
+      .sort();
+    const out: CollectionRecord[] = [];
+    for (const f of files) {
+      const parsed = await this.#readJson<
+        CollectionRecord | Record<string, unknown> | null
+      >(join(dir, f), null);
+      if (!parsed || typeof parsed !== "object") continue;
+      if (
+        "collection" in parsed &&
+        "data" in parsed &&
+        typeof parsed.id === "string" &&
+        typeof parsed.data === "object" &&
+        parsed.data !== null
+      ) {
+        out.push(parsed as CollectionRecord);
+      } else {
+        const recId =
+          typeof parsed.id === "string" && parsed.id
+            ? parsed.id
+            : f.replace(/\.json$/, "");
+        out.push({
+          id: recId,
+          collection,
+          data: parsed as Record<string, unknown>,
+          updatedAt:
+            typeof parsed.updatedAt === "string"
+              ? parsed.updatedAt
+              : new Date().toISOString(),
+        });
       }
-      return records.sort((a, b) => a.id.localeCompare(b.id));
-    } catch {
-      // Directory doesn't exist yet — dual-read legacy monolithic JSON file
-      return this.#readJsonInDir<readonly T[]>(dir, legacyFilename, []);
     }
+    return out;
   }
 
-  async #writeRecordDirIn<T extends { readonly id: string }>(
-    dir: string,
-    subDir: string,
-    legacyFilename: string,
-    items: readonly T[],
+  async getRecord(
+    collection: string,
+    id: string,
+  ): Promise<CollectionRecord | null> {
+    const activeId = await this.getActiveInitiativeId();
+    const path = join(
+      this.#collectionDir(activeId, collection),
+      safeRecordFilename(id),
+    );
+    const parsed = await this.#readJson<CollectionRecord | null>(path, null);
+    return parsed;
+  }
+
+  async saveRecord(
+    collection: string,
+    record: CollectionRecord,
   ): Promise<void> {
-    const recordDir = join(dir, subDir);
-    await mkdir(recordDir, { recursive: true });
-    const desiredFiles = new Set<string>();
-    for (const item of items) {
-      const filename = this.#safeRecordFilename(item.id);
-      desiredFiles.add(filename);
-      const filePath = join(recordDir, filename);
-      const serialized = `${JSON.stringify(item, null, 2)}\n`;
-      const existingFile = Bun.file(filePath);
-      if (await existingFile.exists()) {
-        const current = await existingFile.text();
-        if (current === serialized) continue;
-      }
-      await Bun.write(filePath, serialized);
-    }
-    const existingEntries = await readdir(recordDir);
-    for (const entry of existingEntries) {
-      if (entry.endsWith(".json") && !desiredFiles.has(entry)) {
-        await unlink(join(recordDir, entry)).catch(() => {});
-      }
-    }
-    // Auto-migrate: remove superseded legacy monolithic file on write
-    const legacyPath = join(dir, legacyFilename);
-    if (await Bun.file(legacyPath).exists()) {
-      await unlink(legacyPath).catch(() => {});
-    }
+    const activeId = await this.getActiveInitiativeId();
+    const dir = this.#collectionDir(activeId, collection);
+    await mkdir(dir, { recursive: true });
+    await this.#writeJson(join(dir, safeRecordFilename(record.id)), {
+      ...record,
+      collection,
+    });
   }
 
-  async #writeRecordDir<T extends { readonly id: string }>(
-    subDir: string,
-    legacyFilename: string,
-    items: readonly T[],
-  ): Promise<void> {
-    const { dir } = await this.#resolveActiveDir();
-    await this.#writeRecordDirIn(dir, subDir, legacyFilename, items);
-  }
-
-  async listSources(): Promise<readonly DiscoverySource[]> {
-    return this.#readRecordDir<DiscoverySource>(
-      "sources",
-      "sources.json",
-      (a, b) => a.addedAt.localeCompare(b.addedAt) || a.id.localeCompare(b.id),
+  async deleteRecord(collection: string, id: string): Promise<void> {
+    const activeId = await this.getActiveInitiativeId();
+    const path = join(
+      this.#collectionDir(activeId, collection),
+      safeRecordFilename(id),
     );
-  }
-
-  async saveSources(sources: readonly DiscoverySource[]): Promise<void> {
-    await this.#writeRecordDir("sources", "sources.json", sources);
-  }
-
-  async listDecisions(): Promise<readonly Decision[]> {
-    return this.#readRecordDir<Decision>("decisions", "decisions.json");
-  }
-
-  async saveDecisions(decisions: readonly Decision[]): Promise<void> {
-    await this.#writeRecordDir("decisions", "decisions.json", decisions);
-  }
-
-  async listGlossary(): Promise<readonly GlossaryTerm[]> {
-    return this.#readRecordDir<GlossaryTerm>(
-      "glossary",
-      "glossary.json",
-      (a, b) => a.term.localeCompare(b.term) || a.id.localeCompare(b.id),
-    );
-  }
-
-  async saveGlossary(terms: readonly GlossaryTerm[]): Promise<void> {
-    await this.#writeRecordDir("glossary", "glossary.json", terms);
-  }
-
-  async listDiagrams(): Promise<readonly Diagram[]> {
-    return this.#readRecordDir<Diagram>("diagrams", "diagrams.json");
-  }
-
-  async saveDiagrams(diagrams: readonly Diagram[]): Promise<void> {
-    await this.#writeRecordDir("diagrams", "diagrams.json", diagrams);
-  }
-
-  async listQuestions(): Promise<readonly Question[]> {
-    return this.#readRecordDir<Question>(
-      "questions",
-      "questions.json",
-      (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
-    );
-  }
-
-  async saveQuestions(questions: readonly Question[]): Promise<void> {
-    await this.#writeRecordDir("questions", "questions.json", questions);
+    await unlink(path).catch(() => {});
   }
 
   async listComments(): Promise<readonly Comment[]> {
-    return this.#readRecordDir<Comment>(
-      "comments",
-      "comments.json",
-      (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+    const activeId = await this.getActiveInitiativeId();
+    const items = await this.#readRecordDir<Comment>(
+      this.#commentsDir(activeId),
     );
+    return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   async saveComments(comments: readonly Comment[]): Promise<void> {
-    await this.#writeRecordDir("comments", "comments.json", comments);
-  }
-
-  #localDir(): string {
-    return join(this.#rootDir, ".local");
-  }
-
-  async #ensureLocalGitignore(): Promise<void> {
-    const localDir = this.#localDir();
-    const gi = Bun.file(join(localDir, ".gitignore"));
-    if (!(await gi.exists())) {
-      await mkdir(localDir, { recursive: true });
-      await Bun.write(join(localDir, ".gitignore"), "*\n");
-    }
+    const activeId = await this.getActiveInitiativeId();
+    await this.#writeRecordDir(this.#commentsDir(activeId), comments);
   }
 
   async listInbox(): Promise<readonly InboxEntry[]> {
-    const { id, dir } = await this.#resolveActiveDir();
-    const localInboxDir = join(this.#localDir(), "initiatives", id);
-    const localFile = Bun.file(join(localInboxDir, "inbox.json"));
-    if (await localFile.exists()) {
-      return (await localFile.json()) as InboxEntry[];
-    }
-    // One-time transparent migration from legacy .atelier/initiatives/<id>/inbox.json
-    const legacyFile = Bun.file(join(dir, "inbox.json"));
-    if (await legacyFile.exists()) {
-      const legacy = (await legacyFile.json()) as InboxEntry[];
-      await this.saveInbox(legacy);
-      await unlink(join(dir, "inbox.json")).catch(() => {});
-      return legacy;
-    }
-    return [];
-  }
-
-  async saveInbox(entries: readonly InboxEntry[]): Promise<void> {
-    const { id } = await this.#resolveActiveDir();
     await this.#ensureLocalGitignore();
-    await this.#writeJsonInDir(
-      join(this.#localDir(), "initiatives", id),
-      "inbox.json",
-      entries,
+    return this.#readJson<InboxEntry[]>(
+      join(this.#localDir(), "inbox.json"),
+      [],
     );
   }
 
-  // Signals stay workspace-wide under .atelier/.local/ so `atelier listen` receives signals
-  // regardless of active initiative while keeping shareable .atelier/ artifacts clean.
+  async saveInbox(entries: readonly InboxEntry[]): Promise<void> {
+    await this.#ensureLocalGitignore();
+    await this.#writeJson(join(this.#localDir(), "inbox.json"), entries);
+  }
+
   async listSignals(): Promise<readonly Signal[]> {
-    const localFile = Bun.file(join(this.#localDir(), "signals.json"));
-    if (await localFile.exists()) {
-      return (await localFile.json()) as Signal[];
-    }
-    // One-time transparent migration from legacy .atelier/signals.json
-    const legacyFile = Bun.file(join(this.#rootDir, "signals.json"));
-    if (await legacyFile.exists()) {
-      const legacy = (await legacyFile.json()) as Signal[];
-      await this.saveSignals(legacy);
-      await unlink(join(this.#rootDir, "signals.json")).catch(() => {});
-      return legacy;
-    }
-    return [];
+    await this.#ensureLocalGitignore();
+    return this.#readJson<Signal[]>(join(this.#localDir(), "signals.json"), []);
   }
 
   async saveSignals(signals: readonly Signal[]): Promise<void> {
     await this.#ensureLocalGitignore();
-    await this.#writeJsonInDir(this.#localDir(), "signals.json", signals);
-  }
-
-  async getPlan(): Promise<ExecutablePlan | null> {
-    const { dir } = await this.#resolveActiveDir();
-    const metaFile = Bun.file(join(dir, "plan", "meta.json"));
-    if (await metaFile.exists()) {
-      const meta = (await metaFile.json()) as Omit<
-        ExecutablePlan,
-        "steps" | "archivedSteps"
-      > & {
-        readonly stepOrder?: readonly string[];
-        readonly archivedStepOrder?: readonly string[];
-      };
-      const { stepOrder, archivedStepOrder, ...rest } = meta;
-      const stepsRaw = await this.#readRecordDir<ExecutablePlan["steps"][number]>(
-        join("plan", "steps"),
-        "__no_legacy__",
-      );
-      const archivedRaw = await this.#readRecordDir<
-        ExecutablePlan["steps"][number]
-      >(join("plan", "archive"), "__no_legacy__");
-      const orderBy = <T extends { readonly id: string }>(
-        items: readonly T[],
-        order?: readonly string[],
-      ): readonly T[] => {
-        if (!order || order.length === 0) return items;
-        const idx = new Map(order.map((id, i) => [id, i]));
-        return [...items].sort(
-          (a, b) =>
-            (idx.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-              (idx.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
-            a.id.localeCompare(b.id),
-        );
-      };
-      const steps = orderBy(stepsRaw, stepOrder);
-      const archivedSteps = orderBy(archivedRaw, archivedStepOrder);
-      return {
-        ...rest,
-        steps,
-        ...(archivedSteps.length > 0 ? { archivedSteps } : {}),
-      };
-    }
-    return this.#readJsonInDir<ExecutablePlan | null>(dir, "plan.json", null);
-  }
-
-  async savePlan(plan: ExecutablePlan): Promise<void> {
-    const { dir } = await this.#resolveActiveDir();
-    const { steps, archivedSteps, ...rest } = plan;
-    const meta = {
-      ...rest,
-      stepOrder: steps.map((s) => s.id),
-      ...(archivedSteps && archivedSteps.length > 0
-        ? { archivedStepOrder: archivedSteps.map((s) => s.id) }
-        : {}),
-    };
-    await this.#writeJsonInDir(join(dir, "plan"), "meta.json", meta);
-    await this.#writeRecordDirIn(
-      dir,
-      join("plan", "steps"),
-      "__no_legacy__",
-      steps,
-    );
-    await this.#writeRecordDirIn(
-      dir,
-      join("plan", "archive"),
-      "__no_legacy__",
-      archivedSteps ?? [],
-    );
-    const legacyPlanPath = join(dir, "plan.json");
-    if (await Bun.file(legacyPlanPath).exists()) {
-      await unlink(legacyPlanPath).catch(() => {});
-    }
-  }
-
-  async getReport(): Promise<BuildReport | null> {
-    return this.#readActiveJson<BuildReport | null>("report.json", null);
-  }
-
-  async saveReport(report: BuildReport): Promise<void> {
-    await this.#writeActiveJson("report.json", report);
+    await this.#writeJson(join(this.#localDir(), "signals.json"), signals);
   }
 
   async getDependencyBaseline(): Promise<DependencyBaseline> {
-    const { id, dir } = await this.#resolveActiveDir();
-    const localPath = join(this.#localDir(), "initiatives", id, "dependencies.json");
-    const localFile = Bun.file(localPath);
-    if (await localFile.exists()) {
-      return (await localFile.json()) as DependencyBaseline;
-    }
-    // Dual-read legacy .atelier/initiatives/<id>/dependencies.json
-    const legacyFile = Bun.file(join(dir, "dependencies.json"));
-    if (await legacyFile.exists()) {
-      return (await legacyFile.json()) as DependencyBaseline;
-    }
-    return emptyDependencyBaseline();
+    const activeId = await this.getActiveInitiativeId();
+    await this.#ensureLocalGitignore();
+    return this.#readJson<DependencyBaseline>(
+      join(this.#localInitiativeDir(activeId), "dependencies.json"),
+      emptyDependencyBaseline(),
+    );
   }
 
   async saveDependencyBaseline(baseline: DependencyBaseline): Promise<void> {
-    const { id, dir } = await this.#resolveActiveDir();
+    const activeId = await this.getActiveInitiativeId();
     await this.#ensureLocalGitignore();
-    await this.#writeJsonInDir(
-      join(this.#localDir(), "initiatives", id),
-      "dependencies.json",
+    await this.#writeJson(
+      join(this.#localInitiativeDir(activeId), "dependencies.json"),
       baseline,
     );
-    // Auto-migrate: remove superseded legacy dependencies.json on write
-    const legacyPath = join(dir, "dependencies.json");
-    if (await Bun.file(legacyPath).exists()) {
-      await unlink(legacyPath).catch(() => {});
-    }
   }
 
   async getImpactReport(): Promise<ImpactReportDocument | null> {
-    const { dir } = await this.#resolveActiveDir();
-    const metaFile = Bun.file(join(dir, "impact", "meta.json"));
-    if (await metaFile.exists()) {
-      const meta = (await metaFile.json()) as Omit<
-        ImpactReportDocument,
-        "recordedMeasures"
-      > & {
-        readonly measureOrder?: readonly string[];
-      };
-      const { measureOrder, ...rest } = meta;
-      const measuresRaw = await this.#readRecordDir<
-        ImpactReportDocument["recordedMeasures"][number]
-      >(join("impact", "measures"), "__no_legacy__");
-      const idx = new Map((measureOrder ?? []).map((id, i) => [id, i]));
-      const recordedMeasures = [...measuresRaw].sort(
-        (a, b) =>
-          (idx.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-            (idx.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
-          a.id.localeCompare(b.id),
-      );
-      return { ...rest, recordedMeasures };
-    }
-    return this.#readJsonInDir<ImpactReportDocument | null>(
-      dir,
-      "impact-report.json",
-      null,
+    const activeId = await this.getActiveInitiativeId();
+    const meta = await this.#readJson<{
+      readonly summary: string;
+      readonly overallVerdict?: ImpactReportDocument["overallVerdict"];
+      readonly updatedAt: string;
+    } | null>(join(this.#impactDir(activeId), "meta.json"), null);
+    if (!meta) return null;
+    const recordedMeasures = await this.#readRecordDir<
+      ImpactReportDocument["recordedMeasures"][number]
+    >(this.#impactMeasuresDir(activeId));
+    return {
+      summary: meta.summary,
+      ...(meta.overallVerdict ? { overallVerdict: meta.overallVerdict } : {}),
+      recordedMeasures,
+      updatedAt: meta.updatedAt,
+    };
+  }
+
+  async #saveImpactReportFor(
+    id: string,
+    doc: ImpactReportDocument,
+  ): Promise<void> {
+    await mkdir(this.#impactDir(id), { recursive: true });
+    await this.#writeJson(join(this.#impactDir(id), "meta.json"), {
+      summary: doc.summary,
+      ...(doc.overallVerdict ? { overallVerdict: doc.overallVerdict } : {}),
+      updatedAt: doc.updatedAt,
+    });
+    await this.#writeRecordDir(
+      this.#impactMeasuresDir(id),
+      doc.recordedMeasures,
     );
   }
 
   async saveImpactReport(doc: ImpactReportDocument): Promise<void> {
-    const { dir } = await this.#resolveActiveDir();
-    const { recordedMeasures, ...rest } = doc;
-    const meta = {
-      ...rest,
-      measureOrder: recordedMeasures.map((m) => m.id),
-    };
-    await this.#writeJsonInDir(join(dir, "impact"), "meta.json", meta);
-    await this.#writeRecordDirIn(
-      dir,
-      join("impact", "measures"),
-      "__no_legacy__",
-      recordedMeasures,
-    );
-    const legacyPath = join(dir, "impact-report.json");
-    if (await Bun.file(legacyPath).exists()) {
-      await unlink(legacyPath).catch(() => {});
-    }
+    const activeId = await this.getActiveInitiativeId();
+    await this.#saveImpactReportFor(activeId, doc);
   }
 
   async listIterations(): Promise<readonly ArchivedIteration[]> {
-    const { dir } = await this.#resolveActiveDir();
-    const iterDir = join(dir, "iterations");
-    let files: string[];
-    try {
-      files = (await readdir(iterDir))
-        .filter((f) => f.endsWith(".json"))
-        .sort();
-    } catch {
-      return [];
-    }
-    const out: ArchivedIteration[] = [];
-    for (const file of files) {
-      try {
-        const parsed = (await Bun.file(join(iterDir, file)).json()) as ArchivedIteration;
-        if (parsed?.id) out.push(parsed);
-      } catch {
-        // Ignore malformed iteration archive files
-      }
-    }
-    return out.sort((a, b) => b.number - a.number);
+    const activeId = await this.getActiveInitiativeId();
+    const raw = await this.#readRecordDir<ArchivedIteration>(
+      this.#iterationsDir(activeId),
+    );
+    return raw.sort((a, b) => a.number - b.number);
   }
 
   async saveIteration(iteration: ArchivedIteration): Promise<void> {
-    const { dir } = await this.#resolveActiveDir();
-    const iterDir = join(dir, "iterations");
-    await mkdir(iterDir, { recursive: true });
-    const safeId = iteration.id.replace(/[^a-zA-Z0-9._-]/g, "-");
-    await Bun.write(
-      join(iterDir, `${safeId}.json`),
-      `${JSON.stringify(iteration, null, 2)}\n`,
+    const activeId = await this.getActiveInitiativeId();
+    await mkdir(this.#iterationsDir(activeId), { recursive: true });
+    await this.#writeJson(
+      join(this.#iterationsDir(activeId), safeRecordFilename(iteration.id)),
+      iteration,
     );
   }
 
-  async #readActiveJson<T>(filename: string, fallback: T): Promise<T> {
-    const { dir } = await this.#resolveActiveDir();
-    return this.#readJsonInDir(dir, filename, fallback);
-  }
+  async getSnapshot(): Promise<WorkspaceSnapshot> {
+    await this.#ensurePhysicalStorageUpgraded();
+    const activeInitiativeId = await this.getActiveInitiativeId();
+    const [
+      initiatives,
+      config,
+      playbooks,
+      pages,
+      comments,
+      inbox,
+      signals,
+      baseline,
+      storedImpact,
+      iterations,
+      diskCollections,
+    ] = await Promise.all([
+      this.listInitiatives(),
+      this.getConfig(),
+      this.#listAllPlaybooks(),
+      this.listPages(),
+      this.listComments(),
+      this.listInbox(),
+      this.listSignals(),
+      this.getDependencyBaseline(),
+      this.getImpactReport(),
+      this.listIterations(),
+      this.listCollectionNames(),
+    ]);
 
-  async #writeActiveJson(filename: string, data: unknown): Promise<void> {
-    const { dir } = await this.#resolveActiveDir();
-    await this.#writeJsonInDir(dir, filename, data);
-  }
+    const playbook = resolvePlaybook(config.playbookId, playbooks);
+    const activeBundle = this.#bundles.find(
+      (b) => b.manifest.id === playbook.id,
+    );
+    const collectionSpecs = activeBundle?.collections ?? [];
 
-  async #readRootJson<T>(filename: string, fallback: T): Promise<T> {
-    return this.#readJsonInDir(this.#rootDir, filename, fallback);
-  }
-
-  async #writeRootJson(filename: string, data: unknown): Promise<void> {
-    await this.#writeJsonInDir(this.#rootDir, filename, data);
-  }
-
-  async #readJsonInDir<T>(
-    dir: string,
-    filename: string,
-    fallback: T,
-  ): Promise<T> {
-    const file = Bun.file(join(dir, filename));
-    if (!(await file.exists())) {
-      return fallback;
+    const allCollectionIds = new Set<string>([
+      ...collectionSpecs.map((c) => c.id),
+      ...diskCollections,
+    ]);
+    const recordsMap: Record<string, readonly CollectionRecord[]> = {};
+    for (const colId of allCollectionIds) {
+      recordsMap[colId] = await this.listRecords(colId);
     }
-    return (await file.json()) as T;
-  }
 
-  async #writeJsonInDir(
-    dir: string,
-    filename: string,
-    data: unknown,
-  ): Promise<void> {
-    await mkdir(dir, { recursive: true });
-    await Bun.write(join(dir, filename), `${JSON.stringify(data, null, 2)}\n`);
+    const alignmentPolicy = activeBundle?.alignment ?? playbook.alignment;
+    const drift = evaluateDependencyDrift(
+      {
+        pages,
+        records: recordsMap,
+        collections: collectionSpecs,
+        templates: playbook.templates,
+        playbook,
+        ...(alignmentPolicy ? { alignmentPolicy } : {}),
+      },
+      baseline,
+    );
+
+    const recordedMeasuresCount = (storedImpact?.recordedMeasures ?? []).filter(
+      (m) => m.observed.trim().length > 0,
+    ).length;
+
+    const iterationStates = deriveIterationStates({
+      pages,
+      drift,
+      records: recordsMap,
+      recordedMeasuresCount,
+      playbook,
+      ...(alignmentPolicy ? { alignmentPolicy } : {}),
+    });
+
+    const impactReport = evaluateImpactReport({
+      pages,
+      comments,
+      signals,
+      drift,
+      stored: storedImpact,
+      playbook,
+    });
+
+    const validation = evaluateWorkspaceValidation({
+      pages,
+      templates: playbook.templates,
+      playbook,
+      records: recordsMap,
+      collections: collectionSpecs,
+      comments,
+      ...(activeBundle?.validators
+        ? { extraValidators: activeBundle.validators }
+        : {}),
+    });
+
+    const collectionsMeta = collectionSpecs.map((spec) => ({
+      id: spec.id,
+      label: spec.label,
+      cardinality: spec.cardinality,
+      ...(spec.phase ? { phase: spec.phase } : {}),
+      count: (recordsMap[spec.id] ?? []).length,
+    }));
+
+    return {
+      config,
+      activeInitiativeId,
+      initiatives,
+      playbooks,
+      playbook,
+      templates: playbook.templates,
+      pages,
+      records: recordsMap,
+      collections: collectionsMeta,
+      comments,
+      inbox,
+      signals,
+      drift,
+      iterationStates,
+      iterations,
+      impactReport,
+      validation,
+    };
   }
 }

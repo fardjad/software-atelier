@@ -1,6 +1,13 @@
 import { SquareDashedMousePointer, X } from "lucide-react";
-import { type PointerEvent as ReactPointerEvent, useEffect, useState } from "react";
-import type { CommentTarget, ScreenRegionMetadata } from "../../../../model/index.ts";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useState,
+} from "react";
+import type {
+  CommentTarget,
+  ScreenRegionMetadata,
+} from "../../../../model/index.ts";
 
 interface RegionCommentOverlayProps {
   readonly active: boolean;
@@ -37,7 +44,11 @@ function detectContextUnderRect(rect: DrawnRect): DetectedRegion {
     document.querySelectorAll<Element>(
       "[data-atelier-component], svg [data-id], article, section > div, h1, h2, h3, li",
     ),
-  ).filter((el) => !el.closest("[data-region-overlay]") && !el.closest("[data-self-dev-overlay]"));
+  ).filter(
+    (el) =>
+      !el.closest("[data-region-overlay]") &&
+      !el.closest("[data-self-dev-overlay]"),
+  );
 
   const matchedComponents = new Set<string>();
   const textSnippets: string[] = [];
@@ -54,18 +65,27 @@ function detectContextUnderRect(rect: DrawnRect): DetectedRegion {
     const comp = htmlEl.dataset?.atelierComponent;
     const dataId = el.getAttribute("data-id");
 
-    if (dataId) {
-      matchedComponents.add(`diagram:${dataId}`);
+    const targetAttr = el.getAttribute("data-atelier-target");
+    if (targetAttr) {
+      matchedComponents.add(targetAttr);
+      if (primarySelector === "main") {
+        primarySelector = `[data-atelier-target="${targetAttr}"]`;
+      }
+    } else if (dataId) {
+      matchedComponents.add(`item:${dataId}`);
       if (primarySelector === "main") primarySelector = `[data-id="${dataId}"]`;
     } else if (comp && comp !== "app-shell") {
       matchedComponents.add(comp);
-      if (primarySelector === "main") primarySelector = `[data-atelier-component="${comp}"]`;
+      if (primarySelector === "main")
+        primarySelector = `[data-atelier-component="${comp}"]`;
     }
 
     const txt = el.textContent?.replace(/\s+/g, " ").trim();
     if (txt && txt.length > 0 && textSnippets.length < 4) {
       const clipped = txt.slice(0, 90);
-      if (!textSnippets.some((s) => s.includes(clipped) || clipped.includes(s))) {
+      if (
+        !textSnippets.some((s) => s.includes(clipped) || clipped.includes(s))
+      ) {
         textSnippets.push(clipped);
       }
     }
@@ -100,7 +120,9 @@ export function RegionCommentOverlay({
   onSelectRegion,
   onClose,
 }: RegionCommentOverlayProps) {
-  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
+  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(
+    null,
+  );
   const [draftRect, setDraftRect] = useState<DrawnRect | null>(null);
 
   // Freeze background dismiss/hover events while region capture is active
@@ -129,7 +151,13 @@ export function RegionCommentOverlay({
       event.stopImmediatePropagation();
     };
 
-    const blocked = ["focusout", "blur", "mouseout", "mouseleave", "pointerleave"] as const;
+    const blocked = [
+      "focusout",
+      "blur",
+      "mouseout",
+      "mouseleave",
+      "pointerleave",
+    ] as const;
     window.addEventListener("keydown", onKeyDown, true);
     for (const type of blocked) {
       window.addEventListener(type, blockOutside, true);
@@ -197,7 +225,10 @@ export function RegionCommentOverlay({
         data-region-popover
         className="at-surface fixed top-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 border px-4 py-2 text-xs"
       >
-        <SquareDashedMousePointer className="h-4 w-4" style={{ color: "var(--accent-bg)" }} />
+        <SquareDashedMousePointer
+          className="h-4 w-4"
+          style={{ color: "var(--accent-bg)" }}
+        />
         <span className="font-semibold">
           UI frozen — drag to draw a rectangle over any area (Esc to cancel)
         </span>
@@ -220,7 +251,8 @@ export function RegionCommentOverlay({
             width: draftRect.width,
             height: draftRect.height,
             borderColor: "var(--accent-bg)",
-            backgroundColor: "color-mix(in srgb, var(--accent-bg) 14%, transparent)",
+            backgroundColor:
+              "color-mix(in srgb, var(--accent-bg) 14%, transparent)",
           }}
         />
       )}
