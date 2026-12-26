@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   type ArchivedIteration,
   type ArchivedIterationPage,
@@ -27,6 +28,7 @@ import {
   type ImpactVerdict,
   type InitiativeSummary,
   isSignalClaimable,
+  isSignalClaimExpired,
   type LogicalMigrationContext,
   type MarkdownPatchHunk,
   type MigrationPlan,
@@ -119,6 +121,7 @@ export class AtelierService {
   readonly #registry: PlaybookRegistry;
   readonly #autoMigratedInitiatives = new Set<string>();
   readonly #origin: ChangeOrigin;
+  readonly #initiativeNamed = new AsyncLocalStorage<boolean>();
 
   constructor(
     repo: WorkspaceRepository,
@@ -181,8 +184,57 @@ export class AtelierService {
           `The Playbook "${playbookId}" is not loaded, so "${title}" can only be read. Fix the extension that provides it and try again.`,
         );
       }
+      await this.#assertInitiativeIsClear();
       return fn();
     });
+  }
+
+  /**
+   * Makes everything inside `fn` read and change this initiative, whichever one is open.
+   */
+  inInitiative<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    return this.#initiativeNamed.run(true, () =>
+      this.#repo.runInInitiative(id, fn),
+    );
+  }
+
+  /**
+   * Rejects a change from the CLI that does not say which initiative it means while an agent
+   * holds work from one that is not open. The change could otherwise reach the wrong initiative.
+   */
+  async #assertInitiativeIsClear(): Promise<void> {
+    if (this.#origin === "browser" || this.#initiativeNamed.getStore()) return;
+    const openId = await this.#repo.getOpenInitiativeId();
+    const now = Date.now();
+    const held = (await this.#repo.listSignals()).find(
+      (s) =>
+        s.status === "acknowledged" &&
+        !isSignalClaimExpired(s, now) &&
+        s.initiativeId !== undefined &&
+        s.initiativeId !== openId,
+    );
+    if (!held) return;
+    throw new Error(
+      `An agent holds work from initiative "${held.initiativeId}", but "${openId}" is open. Add --initiative <id> to say which one you mean. Nothing was changed.`,
+    );
+  }
+
+  /**
+   * Finds the initiative of a signal that was sent before signals recorded it: the one that has
+   * its comment, or else the open one.
+   */
+  async #initiativeOf(signal: Signal): Promise<string> {
+    if (signal.initiativeId) return signal.initiativeId;
+    const commentIds = new Set(
+      signal.items.map((item) => item.metadata?.commentId),
+    );
+    for (const { id } of await this.#repo.listInitiatives()) {
+      const comments = await this.#repo.runInInitiative(id, () =>
+        this.#repo.listComments(),
+      );
+      if (comments.some((c) => commentIds.has(c.id))) return id;
+    }
+    return this.#repo.getOpenInitiativeId();
   }
 
   async #hasPlaybook(playbookId: string | undefined): Promise<boolean> {
@@ -866,6 +918,7 @@ export class AtelierService {
         id: makeId("sig"),
         mode: input.mode,
         signalTarget: input.signalTarget ?? "workspace",
+        initiativeId: await this.#repo.getActiveInitiativeId(),
         items: input.items,
         status: "pending",
         createdAt: nowIso(),
@@ -906,6 +959,7 @@ export class AtelierService {
       const now = Date.now();
       const next: Signal = {
         ...prev,
+        initiativeId: await this.#initiativeOf(prev),
         status: "acknowledged",
         // Keep the first pickup time so an abandoned claim does not skew latency.
         acknowledgedAt: prev.acknowledgedAt ?? new Date(now).toISOString(),
@@ -919,7 +973,10 @@ export class AtelierService {
     if (!claimed) return null;
     this.#notify("signal-updated");
 
-    const contextBundle = await this.#buildWarmSignalContext(claimed);
+    const contextBundle = await this.inInitiative(
+      claimed.initiativeId ?? (await this.#initiativeOf(claimed)),
+      () => this.#buildWarmSignalContext(claimed),
+    );
     return contextBundle
       ? { signal: claimed, contextBundle }
       : { signal: claimed };
@@ -1011,8 +1068,22 @@ export class AtelierService {
     summary: string,
     claimId?: string,
   ): Promise<Signal> {
+    // The result belongs to the initiative the work came from, whichever one is open.
+    const stored = (await this.#repo.listSignals()).find((s) => s.id === id);
+    if (!stored) throw new Error(`Signal "${id}" not found`);
+    const initiativeId = await this.#initiativeOf(stored);
+    return this.inInitiative(initiativeId, () =>
+      this.#completeSignal(id, summary, initiativeId, claimId),
+    );
+  }
+
+  #completeSignal(
+    id: string,
+    summary: string,
+    initiativeId: string,
+    claimId: string | undefined,
+  ): Promise<Signal> {
     return this.#change(async () => {
-      await this.ensureInitialized();
       const { signals, idx } = await this.#requireClaim(id, claimId);
       const prev = signals[idx] as Signal;
       const now = nowIso();
@@ -1050,6 +1121,7 @@ export class AtelierService {
         id: makeId("inb"),
         summary,
         phase,
+        initiativeId,
         ...(prev.items[0]?.target?.id
           ? { targetId: prev.items[0].target.id }
           : {}),

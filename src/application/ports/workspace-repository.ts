@@ -22,7 +22,10 @@ import type {
 
 export interface WorkspaceSnapshot {
   readonly config: WorkspaceConfig;
+  /** The initiative this snapshot shows. */
   readonly activeInitiativeId: string;
+  /** The initiative that is open for everyone who does not name one. */
+  readonly openInitiativeId: string;
   readonly initiatives: readonly InitiativeSummary[];
   readonly playbooks: readonly Playbook[];
   readonly playbook: Playbook;
@@ -65,8 +68,13 @@ export interface WorkspaceRepository {
   getSnapshot(): Promise<WorkspaceSnapshot>;
 
   listInitiatives(): Promise<readonly InitiativeSummary[]>;
+  /** The named initiative inside `runInInitiative`, otherwise the open one. */
   getActiveInitiativeId(): Promise<string>;
+  getOpenInitiativeId(): Promise<string>;
+  /** Opens an initiative for everyone who does not name one. */
   setActiveInitiativeId(id: string): Promise<void>;
+  /** Makes every read and save inside `fn` use this initiative, without opening it. */
+  runInInitiative<T>(id: string, fn: () => Promise<T>): Promise<T>;
   createInitiative(input: {
     readonly title: string;
     readonly goal: string;

@@ -28,6 +28,8 @@ export interface Signal {
   readonly id: string;
   readonly mode: SignalMode;
   readonly signalTarget: SignalTarget;
+  /** The initiative the work belongs to. Signals from before this field was added lack it. */
+  readonly initiativeId?: string;
   readonly items: readonly SignalItem[];
   readonly status: "pending" | "acknowledged" | "completed";
   readonly createdAt: string;

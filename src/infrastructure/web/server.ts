@@ -31,8 +31,8 @@ import {
   registerExtensionPlaybooks,
   registerWorkspaceServerExtensions,
 } from "../extensions/workspace-extensions.ts";
-
 import { parseNavigationUrl } from "./client/navigation.ts";
+import { INITIATIVE_HEADER } from "./client/shown-initiative.ts";
 import {
   type ClientAssets,
   createLiveClientAssets,
@@ -191,6 +191,13 @@ export function createAtelierApp(options: ServerOptions): Hono {
   app.use("*", async (c, next) => {
     c.header("X-Content-Type-Options", "nosniff");
     await next();
+  });
+
+  // A browser tab names the initiative it shows, so it never changes another one.
+  app.use("/api/*", async (c, next) => {
+    const initiativeId = c.req.header(INITIATIVE_HEADER);
+    if (initiativeId) await service.inInitiative(initiativeId, next);
+    else await next();
   });
 
   const compressResponse = compress();

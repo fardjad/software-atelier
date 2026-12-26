@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, readdir, rename, rm, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -131,6 +132,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   #bundles: readonly PlaybookBundle[];
   #storageUpgraded = false;
   #lock: WorkspaceLock | undefined;
+  readonly #namedInitiative = new AsyncLocalStorage<string>();
 
   constructor(
     workspaceDir: string,
@@ -633,7 +635,9 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
 
     const existing = await this.listInitiatives();
     if (existing.length > 0) {
-      const activeId = await this.getActiveInitiativeId();
+      const named = this.#namedInitiative.getStore();
+      if (named !== undefined) return this.#readConfigFor(named);
+      const activeId = await this.getOpenInitiativeId();
       const targetId = existing.some((i) => i.id === activeId)
         ? activeId
         : (existing[0]?.id ?? activeId);
@@ -722,7 +726,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     await rm(this.#localInitiativeDir(id), { recursive: true, force: true });
     const remaining = await this.listInitiatives();
     if (remaining.length > 0) {
-      const current = await this.getActiveInitiativeId();
+      const current = await this.getOpenInitiativeId();
       if (current === id && remaining[0]) {
         await this.setActiveInitiativeId(remaining[0].id);
       }
@@ -754,7 +758,19 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
+  async runInInitiative<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    const known = await this.listInitiatives();
+    if (!known.some((i) => i.id === id)) {
+      throw new Error(`Initiative "${id}" not found`);
+    }
+    return this.#namedInitiative.run(id, fn);
+  }
+
   async getActiveInitiativeId(): Promise<string> {
+    return this.#namedInitiative.getStore() ?? this.getOpenInitiativeId();
+  }
+
+  async getOpenInitiativeId(): Promise<string> {
     const state = await this.#readJson<WorkspaceIndexFile | null>(
       this.#localStatePath(),
       null,
@@ -1127,6 +1143,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   async getSnapshot(): Promise<WorkspaceSnapshot> {
     await this.#ensurePhysicalStorageUpgraded();
     const activeInitiativeId = await this.getActiveInitiativeId();
+    const openInitiativeId = await this.getOpenInitiativeId();
     const [
       initiatives,
       config,
@@ -1227,6 +1244,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return {
       config,
       activeInitiativeId,
+      openInitiativeId,
       initiatives,
       playbooks,
       playbook,

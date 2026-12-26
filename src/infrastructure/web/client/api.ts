@@ -18,6 +18,7 @@ import type {
   SignalAction,
   WorkspaceValidationReport,
 } from "../../../model/index.ts";
+import { getShownInitiative, setShownInitiative } from "./shown-initiative.ts";
 
 export interface ClientSnapshot extends WorkspaceSnapshot {
   readonly selfDev: boolean;
@@ -84,8 +85,18 @@ export async function fetchSnapshot(): Promise<ClientSnapshot> {
   if (staticPayload?.snapshot) {
     return staticPayload.snapshot;
   }
-  const res = await requestJson("/api/snapshot", { cache: "no-store" });
-  return (await res.json()) as ClientSnapshot;
+  const requested = getShownInitiative();
+  const res = await requestJson("/api/snapshot", { cache: "no-store" }).catch(
+    (err: unknown) => {
+      // Someone deleted the initiative this tab shows, so show the open one.
+      if (!requested || !/Initiative .* not found/.test(String(err))) throw err;
+      if (getShownInitiative() === requested) setShownInitiative(null);
+      return requestJson("/api/snapshot", { cache: "no-store" });
+    },
+  );
+  const snapshot = (await res.json()) as ClientSnapshot;
+  if (!getShownInitiative()) setShownInitiative(snapshot.activeInitiativeId);
+  return snapshot;
 }
 
 export async function fetchValidation(): Promise<WorkspaceValidationReport> {
@@ -158,17 +169,19 @@ export async function createInitiative(input: {
   readonly goal?: string;
   readonly playbookId?: string;
 }): Promise<void> {
-  await requestJson("/api/initiatives", {
+  const res = await requestJson("/api/initiatives", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
+  setShownInitiative(((await res.json()) as { readonly id: string }).id);
 }
 
 export async function activateInitiative(id: string): Promise<void> {
   await requestJson(`/api/initiatives/${encodeURIComponent(id)}/activate`, {
     method: "POST",
   });
+  setShownInitiative(id);
 }
 
 export async function deleteInitiative(id: string): Promise<void> {

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import * as atelierClient from "../../../client.ts";
 import * as atelierModel from "../../../model/index.ts";
 import { App } from "./App.tsx";
+import { nameInitiativeInRequests } from "./shown-initiative.ts";
 
 Reflect.set(globalThis, "__ATELIER_RUNTIME__", {
   React,
@@ -11,6 +12,8 @@ Reflect.set(globalThis, "__ATELIER_RUNTIME__", {
   atelierClient,
   atelierModel,
 });
+
+nameInitiativeInRequests();
 
 async function mount(): Promise<void> {
   const extensionsUrl = document.body?.dataset?.extensionsUrl;

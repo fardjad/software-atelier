@@ -83,6 +83,7 @@ import {
   parseNavigationUrl,
   resolveNavigationState,
 } from "./navigation.ts";
+import { getShownInitiative } from "./shown-initiative.ts";
 import { usePersistedState } from "./ui-storage.ts";
 
 /**
@@ -266,6 +267,9 @@ export function App() {
     null,
   );
   const [commentBody, setCommentBody] = useState("");
+  const [dismissedInitiativeId, setDismissedInitiativeId] = useState<
+    string | null
+  >(null);
   const [commentFilter, setCommentFilter] = useState<
     "active" | "resolved" | "all"
   >("active");
@@ -366,6 +370,12 @@ export function App() {
         fetchSnapshot(),
         fetchDocsExplorer().catch(() => null),
       ]);
+      // The user switched while this was loading, and a newer load is on its way.
+      if (
+        snap.activeInitiativeId !==
+        (getShownInitiative() ?? snap.activeInitiativeId)
+      )
+        return;
       setSnapshot(snap);
       if (docs) setDocsReport(docs);
       setNav((prev) => {
@@ -668,6 +678,21 @@ export function App() {
     }
     await load();
   };
+
+  const switchInitiative = (id: string) => {
+    navigate({ kind: "initiative-home" });
+    if (id === snapshot.activeInitiativeId) return;
+    // A comment draft belongs to the initiative it was started in.
+    setCommentTarget(null);
+    setCommentBody("");
+    void activateInitiative(id).then(() => load());
+  };
+
+  const openElsewhere =
+    snapshot.openInitiativeId !== snapshot.activeInitiativeId &&
+    snapshot.openInitiativeId !== dismissedInitiativeId
+      ? snapshot.initiatives.find((i) => i.id === snapshot.openInitiativeId)
+      : undefined;
 
   const submitComment = async (immediate: boolean) => {
     if (!commentBody.trim()) return;
@@ -1103,6 +1128,40 @@ export function App() {
         </div>
       </header>
 
+      {snapshot.config.playbookId !== snapshot.playbook.id && (
+        <p role="alert" className="at-border-subtle border-b px-4 py-2 text-xs">
+          The Playbook "{snapshot.config.playbookId}" is not loaded, so you can
+          read this initiative but not change it. Fix the extension that
+          provides it, then restart Atelier.
+        </p>
+      )}
+      {openElsewhere && !readOnly && (
+        <div
+          role="status"
+          className="at-border-subtle flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs"
+          data-atelier-component="open-elsewhere"
+        >
+          <span>
+            "{openElsewhere.title}" was opened somewhere else. This tab still
+            shows "{snapshot.config.title}".
+          </span>
+          <button
+            type="button"
+            className="at-btn-secondary px-2 py-1 font-semibold"
+            onClick={() => switchInitiative(openElsewhere.id)}
+          >
+            Switch
+          </button>
+          <button
+            type="button"
+            className="at-btn-secondary px-2 py-1"
+            onClick={() => setDismissedInitiativeId(openElsewhere.id)}
+          >
+            Stay here
+          </button>
+        </div>
+      )}
+
       {/* Live Agent Activity Bar */}
       <AgentActivityBar
         activeSignals={activeSignals}
@@ -1272,12 +1331,7 @@ export function App() {
                 },
               });
             }}
-            onSwitchInitiative={(id) => {
-              navigate({ kind: "initiative-home" });
-              if (id !== snapshot.activeInitiativeId) {
-                void activateInitiative(id).then(() => load());
-              }
-            }}
+            onSwitchInitiative={switchInitiative}
             onCreateInitiative={() => {
               setNewInitPlaybookId(snapshot.playbook.id);
               setNewInitOpen(true);
@@ -2097,6 +2151,15 @@ export function App() {
                               }
                             >
                               <span className="min-w-0 flex-1 break-words">
+                                {item.initiativeId &&
+                                  item.initiativeId !==
+                                    snapshot.activeInitiativeId && (
+                                    <span className="at-text-muted block text-[10px]">
+                                      {snapshot.initiatives.find(
+                                        (i) => i.id === item.initiativeId,
+                                      )?.title ?? "Deleted initiative"}
+                                    </span>
+                                  )}
                                 {item.summary}
                               </span>
                               {!readOnly && (

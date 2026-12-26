@@ -151,6 +151,7 @@ export interface InboxEntry {
   readonly summary: string;
   readonly phase: PhaseId;
   readonly targetId?: string;
+  readonly initiativeId?: string;
   readonly read: boolean;
   readonly createdAt: string;
 }

@@ -99,6 +99,19 @@ async function readJsonArg(value: string): Promise<unknown> {
   return JSON.parse(value);
 }
 
+/** Commands that concern the whole workspace instead of one initiative. */
+const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
+  "serve",
+  "init",
+  "listen",
+  "renew",
+  "release",
+  "list-playbooks",
+  "list-initiatives",
+  "new-initiative",
+  "use-initiative",
+]);
+
 export interface RunCliOptions {
   readonly playbooks?: readonly PlaybookBundle[];
 }
@@ -169,6 +182,7 @@ Archive, Impact, Alignment & Search (Core):
   export-static --out <dir> [--workspace <dir>]
 
 Options:
+  --initiative <id>   Read or change this initiative instead of the open one
   --skill             Print embedded agent skill instructions and exit
   --version, -V       Print version and exit
   --help, -h          Show this help
@@ -181,6 +195,7 @@ Options:
     allowPositionals: true,
     options: {
       workspace: { type: "string", short: "w" },
+      initiative: { type: "string" },
       port: { type: "string", short: "p" },
       "self-dev": { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
@@ -238,677 +253,695 @@ Options:
   const extensions = await loadWorkspaceExtensions(workspaceDir);
   registerExtensionPlaybooks(service, extensions);
 
-  switch (command) {
-    case "serve": {
-      const port = values.port ? Number(values.port) : 4173;
-      const selfDev = Boolean(values["self-dev"]);
-      const { server } = await startAtelierServer({
-        service,
-        events,
-        workspaceDir,
-        port,
-        selfDev,
-        extensions,
-      });
-      console.log(
-        `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,
-      );
-      await new Promise(() => {});
-      break;
-    }
+  if (values.initiative === undefined) return execute();
+  if (command && WORKSPACE_COMMANDS.has(command)) {
+    throw new Error(`"${command}" does not take --initiative.`);
+  }
+  return service.inInitiative(values.initiative, execute);
 
-    case "listen": {
-      const target = values.target as SignalTarget | undefined;
-      const once = Boolean(values.once);
-      const leaseMs = parseLeaseMs(values.lease);
-      for (;;) {
-        const claimed = await service.claimNextPendingSignal(target, leaseMs);
-        if (claimed) {
-          const payload = {
-            ...claimed.signal,
-            ...(claimed.contextBundle
-              ? { contextBundle: claimed.contextBundle }
-              : {}),
-            nextStep: {
-              ack: `atelier ack ${claimed.signal.id} --claim ${claimed.signal.claimId} --summary "..."`,
-              renew: `atelier renew ${claimed.signal.id} --claim ${claimed.signal.claimId}`,
-              rearm: buildRearmListenerCommand(values.workspace, target),
-            },
-          };
-          console.log(JSON.stringify(payload));
-          if (once) return;
-        }
-        await Bun.sleep(400);
-      }
-    }
-
-    case "ack": {
-      const id = positionals[0];
-      if (!id || !values.summary) {
-        throw new Error("Usage: atelier ack <signal-id> --summary <text>");
-      }
-      const completed = await service.acknowledgeSignal(
-        id,
-        values.summary,
-        values.claim,
-      );
-      const rearm = buildRearmListenerCommand(values.workspace);
-      if (verbose) {
+  async function execute(): Promise<void> {
+    switch (command) {
+      case "serve": {
+        const port = values.port ? Number(values.port) : 4173;
+        const selfDev = Boolean(values["self-dev"]);
+        const { server } = await startAtelierServer({
+          service,
+          events,
+          workspaceDir,
+          port,
+          selfDev,
+          extensions,
+        });
         console.log(
-          JSON.stringify({ ...completed, nextStep: { rearm } }, null, 2),
+          `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,
         );
-      } else {
-        console.log(
-          JSON.stringify({
-            ok: true,
-            id: completed.id,
-            status: completed.status,
-            rearm,
-          }),
-        );
+        await new Promise(() => {});
+        break;
       }
-      break;
-    }
 
-    case "renew": {
-      const id = positionals[0];
-      if (!id || !values.claim) {
-        throw new Error("Usage: atelier renew <signal-id> --claim <claim-id>");
-      }
-      const renewed = await service.renewSignalClaim(
-        id,
-        values.claim,
-        parseLeaseMs(values.lease),
-      );
-      console.log(
-        JSON.stringify({
-          ok: true,
-          id: renewed.id,
-          claimExpiresAt: renewed.claimExpiresAt,
-        }),
-      );
-      break;
-    }
-
-    case "release": {
-      const id = positionals[0];
-      if (!id) throw new Error("Usage: atelier release <signal-id>");
-      const released = await service.releaseSignal(id, values.claim);
-      console.log(
-        JSON.stringify({ ok: true, id: released.id, status: released.status }),
-      );
-      break;
-    }
-
-    case "init": {
-      const cfg = await service.ensureInitialized(
-        values.title,
-        values.goal,
-        values.playbook,
-      );
-      console.log(JSON.stringify(cfg, null, 2));
-      break;
-    }
-
-    case "update-config": {
-      const cfg = await service.updateConfig({
-        ...(values.title ? { title: values.title } : {}),
-        ...(values.goal ? { goal: values.goal } : {}),
-        ...(values.phases
-          ? {
-              enabledPhases: values.phases
-                .split(",")
-                .map((p) => p.trim())
-                .filter(Boolean),
-            }
-          : {}),
-      });
-      console.log(JSON.stringify(cfg, null, 2));
-      break;
-    }
-
-    case "list-playbooks": {
-      const list = await service.listPlaybooks();
-      console.log(JSON.stringify({ playbooks: list }, null, 2));
-      break;
-    }
-
-    case "list-templates": {
-      const list = await service.listTemplates();
-      console.log(JSON.stringify({ templates: list }, null, 2));
-      break;
-    }
-
-    case "list-initiatives": {
-      const list = await service.listInitiatives();
-      console.log(JSON.stringify({ initiatives: list }, null, 2));
-      break;
-    }
-
-    case "new-initiative": {
-      if (!values.title) throw new Error("Required: --title <title>");
-      const cfg = await service.createInitiative({
-        title: values.title,
-        ...(values.goal ? { goal: values.goal } : {}),
-        ...(values.playbook ? { playbookId: values.playbook } : {}),
-      });
-      console.log(JSON.stringify(cfg, null, 2));
-      break;
-    }
-
-    case "use-initiative": {
-      const id = values.id ?? positionals[0];
-      if (!id) throw new Error("Required: --id <initiative-id>");
-      const cfg = await service.switchInitiative(id);
-      console.log(JSON.stringify(cfg, null, 2));
-      break;
-    }
-
-    case "scaffold-docs": {
-      const created = await service.scaffoldMissingTemplates(
-        values.phase as PhaseId | undefined,
-      );
-      console.log(
-        JSON.stringify(
-          verbose
-            ? { created }
-            : { ok: true, createdSlugs: created.map((p) => p.slug) },
-          null,
-          2,
-        ),
-      );
-      break;
-    }
-
-    case "outline": {
-      const outline = await service.getOutline();
-      console.log(JSON.stringify(outline));
-      break;
-    }
-
-    case "context": {
-      const targetId = values.for ?? positionals[0];
-      if (!targetId) throw new Error("Required: --for <artifact-id>");
-      const ctx = await service.getContextFor(targetId);
-      console.log(JSON.stringify(ctx, null, 2));
-      break;
-    }
-
-    case "snapshot": {
-      const snap = await service.getSnapshot();
-      console.log(JSON.stringify(snap, null, 2));
-      break;
-    }
-
-    case "list-pages": {
-      const pages = await service.listPages(values.phase);
-      const compact = pages.map((p) => ({
-        slug: p.slug,
-        phase: p.phase,
-        docType: p.docType,
-        order: p.order,
-        ...(p.parentSlug ? { parentSlug: p.parentSlug } : {}),
-        title: p.title,
-        summary: p.summary,
-      }));
-      console.log(JSON.stringify(verbose ? pages : compact, null, 2));
-      break;
-    }
-
-    case "get-page": {
-      const slug = positionals[0] ?? values.slug;
-      if (!slug) throw new Error("Usage: atelier get-page <slug>");
-      const page = await service.getPage(slug);
-      if (!page) throw new Error(`Page "${slug}" not found`);
-      const out = values["no-guidance"]
-        ? { ...page, guidance: undefined }
-        : page;
-      console.log(JSON.stringify(out, null, 2));
-      break;
-    }
-
-    case "upsert-page": {
-      if (!values.slug || !values.phase || !values.title) {
-        throw new Error("Required: --slug, --phase, --title");
-      }
-      const page = await service.upsertPage({
-        slug: values.slug,
-        phase: values.phase,
-        ...(values.type ? { docType: values.type as DocumentType } : {}),
-        ...(values.order !== undefined ? { order: Number(values.order) } : {}),
-        ...(values.parent !== undefined
-          ? { parentSlug: values.parent || null }
-          : {}),
-        ...(values["depends-on"]
-          ? {
-              dependsOn: values["depends-on"]
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean),
-            }
-          : {}),
-        title: values.title,
-        summary: values.summary ?? "",
-        body: values.body ?? "",
-        ...(ifRevision !== undefined ? { ifRevision } : {}),
-      });
-      if (verbose) {
-        console.log(JSON.stringify(page, null, 2));
-      } else {
-        console.log(
-          JSON.stringify({
-            ok: true,
-            slug: page.slug,
-            phase: page.phase,
-            updatedAt: page.updatedAt,
-            revision: page.revision,
-          }),
-        );
-      }
-      break;
-    }
-
-    case "patch-page": {
-      const slug = positionals[0] ?? values.slug;
-      if (!slug) {
-        throw new Error(
-          "Usage: atelier patch-page <slug> (--find <old> --replace <new> | --section <h> --replace <text> | --json <hunks>)",
-        );
-      }
-      let hunks: MarkdownPatchHunk[];
-      if (values.json) {
-        const parsed = await readJsonArg(values.json);
-        if (!Array.isArray(parsed)) {
-          throw new Error(
-            "--json for patch-page must be an array of patch hunks.",
-          );
+      case "listen": {
+        const target = values.target as SignalTarget | undefined;
+        const once = Boolean(values.once);
+        const leaseMs = parseLeaseMs(values.lease);
+        for (;;) {
+          const claimed = await service.claimNextPendingSignal(target, leaseMs);
+          if (claimed) {
+            const payload = {
+              ...claimed.signal,
+              ...(claimed.contextBundle
+                ? { contextBundle: claimed.contextBundle }
+                : {}),
+              nextStep: {
+                initiative: `Add --initiative ${claimed.signal.initiativeId} to every command that reads or changes this initiative.`,
+                ack: `atelier ack ${claimed.signal.id} --claim ${claimed.signal.claimId} --summary "..."`,
+                renew: `atelier renew ${claimed.signal.id} --claim ${claimed.signal.claimId}`,
+                rearm: buildRearmListenerCommand(values.workspace, target),
+              },
+            };
+            console.log(JSON.stringify(payload));
+            if (once) return;
+          }
+          await Bun.sleep(400);
         }
-        hunks = parsed as MarkdownPatchHunk[];
-      } else if (values.section) {
-        hunks = [
-          {
-            section: values.section,
-            ...(values.append
-              ? { append: values.replace ?? "" }
-              : { body: values.replace ?? "" }),
-          },
-        ];
-      } else if (values.find !== undefined) {
-        hunks = [{ find: values.find, replace: values.replace ?? "" }];
-      } else {
-        throw new Error("Provide --json, --section, or --find/--replace.");
       }
-      const res = await service.patchPage(
-        slug,
-        hunks,
-        ifRevision !== undefined ? { ifRevision } : {},
-      );
-      if (verbose) {
-        console.log(JSON.stringify(res, null, 2));
-      } else {
-        console.log(
-          JSON.stringify({
-            ok: true,
-            slug: res.page.slug,
-            applied: res.applied,
-            updatedAt: res.page.updatedAt,
-            revision: res.page.revision,
-          }),
+
+      case "ack": {
+        const id = positionals[0];
+        if (!id || !values.summary) {
+          throw new Error("Usage: atelier ack <signal-id> --summary <text>");
+        }
+        const completed = await service.acknowledgeSignal(
+          id,
+          values.summary,
+          values.claim,
         );
-      }
-      break;
-    }
-
-    case "delete-page": {
-      const slug = values.slug ?? positionals[0];
-      if (!slug) throw new Error("Required: --slug <slug>");
-      await service.deletePage(slug);
-      console.log(JSON.stringify({ ok: true, slug }));
-      break;
-    }
-
-    case "record": {
-      const sub = positionals[0];
-      const collection = values.collection;
-      if (!sub || !collection) {
-        throw new Error(
-          "Usage: atelier record <list|get|upsert|delete> [id] --collection <name> [--json <data>]",
-        );
-      }
-      switch (sub) {
-        case "list": {
-          const list = await service.listRecords(collection, values.phase);
-          if (verbose) {
-            console.log(JSON.stringify(list, null, 2));
-          } else {
-            console.log(
-              JSON.stringify(
-                list.map((r) => ({
-                  id: r.id,
-                  collection: r.collection,
-                  updatedAt: r.updatedAt,
-                  revision: r.revision,
-                  data: r.data,
-                })),
-                null,
-                2,
-              ),
-            );
-          }
-          break;
-        }
-        case "get": {
-          const recId = positionals[1] ?? values.id;
-          if (!recId) {
-            throw new Error(
-              "Usage: atelier record get <id> --collection <name>",
-            );
-          }
-          const rec = await service.getRecord(collection, recId);
-          if (!rec) {
-            throw new Error(
-              `Record "${recId}" not found in collection "${collection}"`,
-            );
-          }
-          console.log(JSON.stringify(rec, null, 2));
-          break;
-        }
-        case "upsert": {
-          if (!values.json) {
-            throw new Error("Required: --json <path-or-json>");
-          }
-          const raw = (await readJsonArg(values.json)) as Record<
-            string,
-            unknown
-          >;
-          const rec = await service.upsertRecord(
-            collection,
-            raw,
-            values.id ?? positionals[1],
-            ifRevision !== undefined ? { ifRevision } : {},
-          );
-          if (verbose) {
-            console.log(JSON.stringify(rec, null, 2));
-          } else {
-            console.log(
-              JSON.stringify({
-                ok: true,
-                collection: rec.collection,
-                id: rec.id,
-                updatedAt: rec.updatedAt,
-                revision: rec.revision,
-              }),
-            );
-          }
-          break;
-        }
-        case "delete": {
-          const recId = positionals[1] ?? values.id;
-          if (!recId) {
-            throw new Error(
-              "Usage: atelier record delete <id> --collection <name>",
-            );
-          }
-          const res = await service.deleteRecord(collection, recId);
-          console.log(
-            JSON.stringify({ ok: true, collection, id: recId, ...res }),
-          );
-          break;
-        }
-        default:
-          throw new Error(
-            `Unknown record subcommand "${sub}". Expected list, get, upsert, or delete.`,
-          );
-      }
-      break;
-    }
-
-    case "archive": {
-      const sub = positionals[0] ?? "close";
-      if (sub === "close") {
-        const iter = await service.closeIteration(values.summary);
+        const rearm = buildRearmListenerCommand(values.workspace);
         if (verbose) {
-          console.log(JSON.stringify(iter, null, 2));
+          console.log(
+            JSON.stringify({ ...completed, nextStep: { rearm } }, null, 2),
+          );
         } else {
           console.log(
             JSON.stringify({
               ok: true,
-              id: iter.id,
-              number: iter.number,
-              closedAt: iter.closedAt,
-              summary: iter.summary,
+              id: completed.id,
+              status: completed.status,
+              rearm,
             }),
           );
         }
         break;
       }
-      if (sub === "list") {
-        const list = await service.listIterations();
-        console.log(JSON.stringify(list, null, 2));
-        break;
-      }
-      throw new Error(
-        `Unknown archive subcommand "${sub}". Expected close or list.`,
-      );
-    }
 
-    case "list-iterations": {
-      const list = await service.listIterations();
-      console.log(
-        JSON.stringify(
-          verbose
-            ? list
-            : list.map((it) => ({
-                id: it.id,
-                number: it.number,
-                closedAt: it.closedAt,
-                summary: it.summary,
-                phases: Object.keys(it.pagesByPhase),
-              })),
-          null,
-          2,
-        ),
-      );
-      break;
-    }
-
-    case "impact-report": {
-      const snap = await service.getSnapshot();
-      console.log(JSON.stringify(snap.impactReport, null, 2));
-      break;
-    }
-
-    case "save-impact-report": {
-      if (!values.json) throw new Error("Required: --json <path-or-json>");
-      const data = (await readJsonArg(values.json)) as Parameters<
-        typeof service.saveImpactReport
-      >[0];
-      const saved = await service.saveImpactReport(data);
-      const snap = await service.getSnapshot();
-      if (verbose) {
-        console.log(JSON.stringify(snap.impactReport, null, 2));
-      } else {
+      case "renew": {
+        const id = positionals[0];
+        if (!id || !values.claim) {
+          throw new Error(
+            "Usage: atelier renew <signal-id> --claim <claim-id>",
+          );
+        }
+        const renewed = await service.renewSignalClaim(
+          id,
+          values.claim,
+          parseLeaseMs(values.lease),
+        );
         console.log(
           JSON.stringify({
             ok: true,
-            verdict: snap.impactReport.verdict,
-            metCount: snap.impactReport.metCount,
-            evaluatedCount: snap.impactReport.evaluatedCount,
-            updatedAt: saved.updatedAt,
+            id: renewed.id,
+            claimExpiresAt: renewed.claimExpiresAt,
           }),
         );
+        break;
       }
-      break;
-    }
 
-    case "drift": {
-      const snap = await service.getSnapshot();
-      if (values.all || verbose) {
-        console.log(JSON.stringify(snap.drift, null, 2));
-      } else {
+      case "release": {
+        const id = positionals[0];
+        if (!id) throw new Error("Usage: atelier release <signal-id>");
+        const released = await service.releaseSignal(id, values.claim);
         console.log(
           JSON.stringify({
-            driftedCount: snap.drift.driftedCount,
-            freshCount: snap.drift.freshCount,
-            drifted: snap.drift.nodes
-              .filter((n) => n.drifted)
-              .map((n) => ({
-                id: n.id,
-                phase: n.phase,
-                label: n.label,
-                reasons: n.staleReasons.map((r) => r.upstreamId),
-              })),
+            ok: true,
+            id: released.id,
+            status: released.status,
           }),
         );
+        break;
       }
-      break;
-    }
 
-    case "reconcile": {
-      const ids = values.id
-        ? values.id
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : positionals.length > 0
-          ? positionals
-          : undefined;
-      const result = await service.markArtifactsReconciled(ids);
-      console.log(JSON.stringify({ ok: true, ...result }));
-      break;
-    }
-
-    case "validate": {
-      const report = await service.validateWorkspace();
-      const failed =
-        !report.valid || (values.strict && report.summary.warningCount > 0);
-      if (values.format === "json" || failed) {
-        console.log(JSON.stringify(report, null, 2));
-      } else {
-        console.log(
-          `Workspace valid: ${report.summary.pageCount} pages, ${report.summary.recordCount} records, ${report.summary.inlineMermaidCount} inline Mermaid blocks (${report.summary.errorCount} errors, ${report.summary.warningCount} warnings).`,
+      case "init": {
+        const cfg = await service.ensureInitialized(
+          values.title,
+          values.goal,
+          values.playbook,
         );
+        console.log(JSON.stringify(cfg, null, 2));
+        break;
       }
-      if (failed) process.exit(1);
-      break;
-    }
 
-    case "migrate": {
-      if (values.apply || values["emit-signal"]) {
-        const res = await service.runPlaybookMigration({
-          applyDeterministic: Boolean(values.apply),
-          emitSignal: Boolean(values["emit-signal"]),
+      case "update-config": {
+        const cfg = await service.updateConfig({
+          ...(values.title ? { title: values.title } : {}),
+          ...(values.goal ? { goal: values.goal } : {}),
+          ...(values.phases
+            ? {
+                enabledPhases: values.phases
+                  .split(",")
+                  .map((p) => p.trim())
+                  .filter(Boolean),
+              }
+            : {}),
         });
-        console.log(JSON.stringify(res, null, 2));
-      } else {
-        const plan = await service.planMigration();
-        console.log(JSON.stringify(plan, null, 2));
+        console.log(JSON.stringify(cfg, null, 2));
+        break;
       }
-      break;
-    }
 
-    case "search": {
-      const query = positionals.join(" ").trim();
-      const docs = scanDocsExplorer(workspaceDir);
-      const filter: SearchScopeFilter = {
-        scope:
-          (values.scope as SearchScopeFilter["scope"] | undefined) ?? "all",
-        ...(values.path ? { pathPrefix: values.path } : {}),
-        ...(values.phase ? { phase: values.phase } : {}),
-        ...(values.page ? { pageSlug: values.page } : {}),
-        ...(values.tree ? { subtreeSlug: values.tree } : {}),
-        ...(values.collection ? { collection: values.collection } : {}),
-        ...(values.kind
-          ? {
-              kinds: values.kind
-                .split(",")
-                .map((k) => k.trim())
-                .filter(Boolean) as SearchRecordKind[],
-            }
-          : {}),
-        ...(values.limit ? { limit: Number(values.limit) } : {}),
-      };
-      const res = await service.search(query, filter, docs);
-      console.log(
-        JSON.stringify(
-          {
-            query,
-            count: res.hits.length,
-            filter,
-            hits: res.hits,
-          },
-          null,
-          2,
-        ),
-      );
-      break;
-    }
+      case "list-playbooks": {
+        const list = await service.listPlaybooks();
+        console.log(JSON.stringify({ playbooks: list }, null, 2));
+        break;
+      }
 
-    case "export-static": {
-      if (!values.out) throw new Error("Required: --out <dir>");
-      const outDir = resolve(values.out);
-      const snap = await service.getSnapshot();
-      const docs = scanDocsExplorer(workspaceDir);
-      const embedded = getEmbeddedAssets();
-      const assetsDir = embedded
-        ? null
-        : (await Bun.file(join(PACKAGE_ROOT, "dist/client/client.js")).exists())
-          ? join(PACKAGE_ROOT, "dist/client")
-          : join(PACKAGE_ROOT, ".tmp");
+      case "list-templates": {
+        const list = await service.listTemplates();
+        console.log(JSON.stringify({ templates: list }, null, 2));
+        break;
+      }
 
-      const { mkdir } = await import("node:fs/promises");
-      await mkdir(join(outDir, "assets"), { recursive: true });
+      case "list-initiatives": {
+        const list = await service.listInitiatives();
+        console.log(JSON.stringify({ initiatives: list }, null, 2));
+        break;
+      }
 
-      const clientJs = embedded
-        ? embedded.clientJs
-        : await Bun.file(
-            join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "client.js"),
-          ).text();
-      const stylesCss = embedded
-        ? embedded.stylesCss
-        : await Bun.file(
-            join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "styles.css"),
-          ).text();
+      case "new-initiative": {
+        if (!values.title) throw new Error("Required: --title <title>");
+        const cfg = await service.createInitiative({
+          title: values.title,
+          ...(values.goal ? { goal: values.goal } : {}),
+          ...(values.playbook ? { playbookId: values.playbook } : {}),
+        });
+        console.log(JSON.stringify(cfg, null, 2));
+        break;
+      }
 
-      await Bun.write(join(outDir, "assets/client.js"), clientJs);
-      if (embedded) {
-        await Bun.write(
-          join(outDir, "assets/client.js.map"),
-          embedded.clientSourceMap,
+      case "use-initiative": {
+        const id = values.id ?? positionals[0];
+        if (!id) throw new Error("Required: --id <initiative-id>");
+        const cfg = await service.switchInitiative(id);
+        console.log(JSON.stringify(cfg, null, 2));
+        break;
+      }
+
+      case "scaffold-docs": {
+        const created = await service.scaffoldMissingTemplates(
+          values.phase as PhaseId | undefined,
         );
-      } else {
-        const sourceMap = Bun.file(
-          join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "client.js.map"),
+        console.log(
+          JSON.stringify(
+            verbose
+              ? { created }
+              : { ok: true, createdSlugs: created.map((p) => p.slug) },
+            null,
+            2,
+          ),
         );
-        if (await sourceMap.exists()) {
-          await Bun.write(join(outDir, "assets/client.js.map"), sourceMap);
+        break;
+      }
+
+      case "outline": {
+        const outline = await service.getOutline();
+        console.log(JSON.stringify(outline));
+        break;
+      }
+
+      case "context": {
+        const targetId = values.for ?? positionals[0];
+        if (!targetId) throw new Error("Required: --for <artifact-id>");
+        const ctx = await service.getContextFor(targetId);
+        console.log(JSON.stringify(ctx, null, 2));
+        break;
+      }
+
+      case "snapshot": {
+        const snap = await service.getSnapshot();
+        console.log(JSON.stringify(snap, null, 2));
+        break;
+      }
+
+      case "list-pages": {
+        const pages = await service.listPages(values.phase);
+        const compact = pages.map((p) => ({
+          slug: p.slug,
+          phase: p.phase,
+          docType: p.docType,
+          order: p.order,
+          ...(p.parentSlug ? { parentSlug: p.parentSlug } : {}),
+          title: p.title,
+          summary: p.summary,
+        }));
+        console.log(JSON.stringify(verbose ? pages : compact, null, 2));
+        break;
+      }
+
+      case "get-page": {
+        const slug = positionals[0] ?? values.slug;
+        if (!slug) throw new Error("Usage: atelier get-page <slug>");
+        const page = await service.getPage(slug);
+        if (!page) throw new Error(`Page "${slug}" not found`);
+        const out = values["no-guidance"]
+          ? { ...page, guidance: undefined }
+          : page;
+        console.log(JSON.stringify(out, null, 2));
+        break;
+      }
+
+      case "upsert-page": {
+        if (!values.slug || !values.phase || !values.title) {
+          throw new Error("Required: --slug, --phase, --title");
         }
+        const page = await service.upsertPage({
+          slug: values.slug,
+          phase: values.phase,
+          ...(values.type ? { docType: values.type as DocumentType } : {}),
+          ...(values.order !== undefined
+            ? { order: Number(values.order) }
+            : {}),
+          ...(values.parent !== undefined
+            ? { parentSlug: values.parent || null }
+            : {}),
+          ...(values["depends-on"]
+            ? {
+                dependsOn: values["depends-on"]
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              }
+            : {}),
+          title: values.title,
+          summary: values.summary ?? "",
+          body: values.body ?? "",
+          ...(ifRevision !== undefined ? { ifRevision } : {}),
+        });
+        if (verbose) {
+          console.log(JSON.stringify(page, null, 2));
+        } else {
+          console.log(
+            JSON.stringify({
+              ok: true,
+              slug: page.slug,
+              phase: page.phase,
+              updatedAt: page.updatedAt,
+              revision: page.revision,
+            }),
+          );
+        }
+        break;
       }
-      await Bun.write(join(outDir, "assets/styles.css"), stylesCss);
 
-      const extBundle = embedded
-        ? await buildStandaloneExtensions({
-            workspaceDir,
-            tailwindThemeCss: embedded.tailwindThemeCss,
-            tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
-            production: true,
-          }).catch(() => null)
-        : null;
-      const hasExt = Boolean(extBundle?.js);
-      if (extBundle?.js) {
-        await Bun.write(join(outDir, "assets/extensions.js"), extBundle.js);
+      case "patch-page": {
+        const slug = positionals[0] ?? values.slug;
+        if (!slug) {
+          throw new Error(
+            "Usage: atelier patch-page <slug> (--find <old> --replace <new> | --section <h> --replace <text> | --json <hunks>)",
+          );
+        }
+        let hunks: MarkdownPatchHunk[];
+        if (values.json) {
+          const parsed = await readJsonArg(values.json);
+          if (!Array.isArray(parsed)) {
+            throw new Error(
+              "--json for patch-page must be an array of patch hunks.",
+            );
+          }
+          hunks = parsed as MarkdownPatchHunk[];
+        } else if (values.section) {
+          hunks = [
+            {
+              section: values.section,
+              ...(values.append
+                ? { append: values.replace ?? "" }
+                : { body: values.replace ?? "" }),
+            },
+          ];
+        } else if (values.find !== undefined) {
+          hunks = [{ find: values.find, replace: values.replace ?? "" }];
+        } else {
+          throw new Error("Provide --json, --section, or --find/--replace.");
+        }
+        const res = await service.patchPage(
+          slug,
+          hunks,
+          ifRevision !== undefined ? { ifRevision } : {},
+        );
+        if (verbose) {
+          console.log(JSON.stringify(res, null, 2));
+        } else {
+          console.log(
+            JSON.stringify({
+              ok: true,
+              slug: res.page.slug,
+              applied: res.applied,
+              updatedAt: res.page.updatedAt,
+              revision: res.page.revision,
+            }),
+          );
+        }
+        break;
       }
-      if (extBundle?.css) {
-        await Bun.write(join(outDir, "assets/extensions.css"), extBundle.css);
+
+      case "delete-page": {
+        const slug = values.slug ?? positionals[0];
+        if (!slug) throw new Error("Required: --slug <slug>");
+        await service.deletePage(slug);
+        console.log(JSON.stringify({ ok: true, slug }));
+        break;
       }
 
-      const staticPayload = JSON.stringify({
-        readOnly: true,
-        snapshot: snap,
-        docs,
-      }).replace(/</g, "\\u003c");
+      case "record": {
+        const sub = positionals[0];
+        const collection = values.collection;
+        if (!sub || !collection) {
+          throw new Error(
+            "Usage: atelier record <list|get|upsert|delete> [id] --collection <name> [--json <data>]",
+          );
+        }
+        switch (sub) {
+          case "list": {
+            const list = await service.listRecords(collection, values.phase);
+            if (verbose) {
+              console.log(JSON.stringify(list, null, 2));
+            } else {
+              console.log(
+                JSON.stringify(
+                  list.map((r) => ({
+                    id: r.id,
+                    collection: r.collection,
+                    updatedAt: r.updatedAt,
+                    revision: r.revision,
+                    data: r.data,
+                  })),
+                  null,
+                  2,
+                ),
+              );
+            }
+            break;
+          }
+          case "get": {
+            const recId = positionals[1] ?? values.id;
+            if (!recId) {
+              throw new Error(
+                "Usage: atelier record get <id> --collection <name>",
+              );
+            }
+            const rec = await service.getRecord(collection, recId);
+            if (!rec) {
+              throw new Error(
+                `Record "${recId}" not found in collection "${collection}"`,
+              );
+            }
+            console.log(JSON.stringify(rec, null, 2));
+            break;
+          }
+          case "upsert": {
+            if (!values.json) {
+              throw new Error("Required: --json <path-or-json>");
+            }
+            const raw = (await readJsonArg(values.json)) as Record<
+              string,
+              unknown
+            >;
+            const rec = await service.upsertRecord(
+              collection,
+              raw,
+              values.id ?? positionals[1],
+              ifRevision !== undefined ? { ifRevision } : {},
+            );
+            if (verbose) {
+              console.log(JSON.stringify(rec, null, 2));
+            } else {
+              console.log(
+                JSON.stringify({
+                  ok: true,
+                  collection: rec.collection,
+                  id: rec.id,
+                  updatedAt: rec.updatedAt,
+                  revision: rec.revision,
+                }),
+              );
+            }
+            break;
+          }
+          case "delete": {
+            const recId = positionals[1] ?? values.id;
+            if (!recId) {
+              throw new Error(
+                "Usage: atelier record delete <id> --collection <name>",
+              );
+            }
+            const res = await service.deleteRecord(collection, recId);
+            console.log(
+              JSON.stringify({ ok: true, collection, id: recId, ...res }),
+            );
+            break;
+          }
+          default:
+            throw new Error(
+              `Unknown record subcommand "${sub}". Expected list, get, upsert, or delete.`,
+            );
+        }
+        break;
+      }
 
-      const html = `<!doctype html>
+      case "archive": {
+        const sub = positionals[0] ?? "close";
+        if (sub === "close") {
+          const iter = await service.closeIteration(values.summary);
+          if (verbose) {
+            console.log(JSON.stringify(iter, null, 2));
+          } else {
+            console.log(
+              JSON.stringify({
+                ok: true,
+                id: iter.id,
+                number: iter.number,
+                closedAt: iter.closedAt,
+                summary: iter.summary,
+              }),
+            );
+          }
+          break;
+        }
+        if (sub === "list") {
+          const list = await service.listIterations();
+          console.log(JSON.stringify(list, null, 2));
+          break;
+        }
+        throw new Error(
+          `Unknown archive subcommand "${sub}". Expected close or list.`,
+        );
+      }
+
+      case "list-iterations": {
+        const list = await service.listIterations();
+        console.log(
+          JSON.stringify(
+            verbose
+              ? list
+              : list.map((it) => ({
+                  id: it.id,
+                  number: it.number,
+                  closedAt: it.closedAt,
+                  summary: it.summary,
+                  phases: Object.keys(it.pagesByPhase),
+                })),
+            null,
+            2,
+          ),
+        );
+        break;
+      }
+
+      case "impact-report": {
+        const snap = await service.getSnapshot();
+        console.log(JSON.stringify(snap.impactReport, null, 2));
+        break;
+      }
+
+      case "save-impact-report": {
+        if (!values.json) throw new Error("Required: --json <path-or-json>");
+        const data = (await readJsonArg(values.json)) as Parameters<
+          typeof service.saveImpactReport
+        >[0];
+        const saved = await service.saveImpactReport(data);
+        const snap = await service.getSnapshot();
+        if (verbose) {
+          console.log(JSON.stringify(snap.impactReport, null, 2));
+        } else {
+          console.log(
+            JSON.stringify({
+              ok: true,
+              verdict: snap.impactReport.verdict,
+              metCount: snap.impactReport.metCount,
+              evaluatedCount: snap.impactReport.evaluatedCount,
+              updatedAt: saved.updatedAt,
+            }),
+          );
+        }
+        break;
+      }
+
+      case "drift": {
+        const snap = await service.getSnapshot();
+        if (values.all || verbose) {
+          console.log(JSON.stringify(snap.drift, null, 2));
+        } else {
+          console.log(
+            JSON.stringify({
+              driftedCount: snap.drift.driftedCount,
+              freshCount: snap.drift.freshCount,
+              drifted: snap.drift.nodes
+                .filter((n) => n.drifted)
+                .map((n) => ({
+                  id: n.id,
+                  phase: n.phase,
+                  label: n.label,
+                  reasons: n.staleReasons.map((r) => r.upstreamId),
+                })),
+            }),
+          );
+        }
+        break;
+      }
+
+      case "reconcile": {
+        const ids = values.id
+          ? values.id
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : positionals.length > 0
+            ? positionals
+            : undefined;
+        const result = await service.markArtifactsReconciled(ids);
+        console.log(JSON.stringify({ ok: true, ...result }));
+        break;
+      }
+
+      case "validate": {
+        const report = await service.validateWorkspace();
+        const failed =
+          !report.valid || (values.strict && report.summary.warningCount > 0);
+        if (values.format === "json" || failed) {
+          console.log(JSON.stringify(report, null, 2));
+        } else {
+          console.log(
+            `Workspace valid: ${report.summary.pageCount} pages, ${report.summary.recordCount} records, ${report.summary.inlineMermaidCount} inline Mermaid blocks (${report.summary.errorCount} errors, ${report.summary.warningCount} warnings).`,
+          );
+        }
+        if (failed) process.exit(1);
+        break;
+      }
+
+      case "migrate": {
+        if (values.apply || values["emit-signal"]) {
+          const res = await service.runPlaybookMigration({
+            applyDeterministic: Boolean(values.apply),
+            emitSignal: Boolean(values["emit-signal"]),
+          });
+          console.log(JSON.stringify(res, null, 2));
+        } else {
+          const plan = await service.planMigration();
+          console.log(JSON.stringify(plan, null, 2));
+        }
+        break;
+      }
+
+      case "search": {
+        const query = positionals.join(" ").trim();
+        const docs = scanDocsExplorer(workspaceDir);
+        const filter: SearchScopeFilter = {
+          scope:
+            (values.scope as SearchScopeFilter["scope"] | undefined) ?? "all",
+          ...(values.path ? { pathPrefix: values.path } : {}),
+          ...(values.phase ? { phase: values.phase } : {}),
+          ...(values.page ? { pageSlug: values.page } : {}),
+          ...(values.tree ? { subtreeSlug: values.tree } : {}),
+          ...(values.collection ? { collection: values.collection } : {}),
+          ...(values.kind
+            ? {
+                kinds: values.kind
+                  .split(",")
+                  .map((k) => k.trim())
+                  .filter(Boolean) as SearchRecordKind[],
+              }
+            : {}),
+          ...(values.limit ? { limit: Number(values.limit) } : {}),
+        };
+        const res = await service.search(query, filter, docs);
+        console.log(
+          JSON.stringify(
+            {
+              query,
+              count: res.hits.length,
+              filter,
+              hits: res.hits,
+            },
+            null,
+            2,
+          ),
+        );
+        break;
+      }
+
+      case "export-static": {
+        if (!values.out) throw new Error("Required: --out <dir>");
+        const outDir = resolve(values.out);
+        const snap = await service.getSnapshot();
+        const docs = scanDocsExplorer(workspaceDir);
+        const embedded = getEmbeddedAssets();
+        const assetsDir = embedded
+          ? null
+          : (await Bun.file(
+                join(PACKAGE_ROOT, "dist/client/client.js"),
+              ).exists())
+            ? join(PACKAGE_ROOT, "dist/client")
+            : join(PACKAGE_ROOT, ".tmp");
+
+        const { mkdir } = await import("node:fs/promises");
+        await mkdir(join(outDir, "assets"), { recursive: true });
+
+        const clientJs = embedded
+          ? embedded.clientJs
+          : await Bun.file(
+              join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "client.js"),
+            ).text();
+        const stylesCss = embedded
+          ? embedded.stylesCss
+          : await Bun.file(
+              join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "styles.css"),
+            ).text();
+
+        await Bun.write(join(outDir, "assets/client.js"), clientJs);
+        if (embedded) {
+          await Bun.write(
+            join(outDir, "assets/client.js.map"),
+            embedded.clientSourceMap,
+          );
+        } else {
+          const sourceMap = Bun.file(
+            join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "client.js.map"),
+          );
+          if (await sourceMap.exists()) {
+            await Bun.write(join(outDir, "assets/client.js.map"), sourceMap);
+          }
+        }
+        await Bun.write(join(outDir, "assets/styles.css"), stylesCss);
+
+        const extBundle = embedded
+          ? await buildStandaloneExtensions({
+              workspaceDir,
+              tailwindThemeCss: embedded.tailwindThemeCss,
+              tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
+              production: true,
+            }).catch(() => null)
+          : null;
+        const hasExt = Boolean(extBundle?.js);
+        if (extBundle?.js) {
+          await Bun.write(join(outDir, "assets/extensions.js"), extBundle.js);
+        }
+        if (extBundle?.css) {
+          await Bun.write(join(outDir, "assets/extensions.css"), extBundle.css);
+        }
+
+        const staticPayload = JSON.stringify({
+          readOnly: true,
+          snapshot: snap,
+          docs,
+        }).replace(/</g, "\\u003c");
+
+        const html = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -925,13 +958,14 @@ Options:
   </body>
 </html>
 `;
-      await Bun.write(join(outDir, "index.html"), html);
-      console.log(JSON.stringify({ ok: true, outDir }));
-      break;
-    }
+        await Bun.write(join(outDir, "index.html"), html);
+        console.log(JSON.stringify({ ok: true, outDir }));
+        break;
+      }
 
-    default:
-      throw new Error(`Unknown command: ${command}`);
+      default:
+        throw new Error(`Unknown command: ${command}`);
+    }
   }
 }
 
