@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import {
+  AwaitedRecordLink,
   type CustomBlockRenderProps,
   deleteRecord,
   emitSignal,
@@ -47,6 +48,7 @@ import {
   isStaticReadOnlyMode,
   MarkdownViewer,
   type PlaybookViewsSpec,
+  recordAnchor,
   type SidebarViewRenderProps,
   type SidebarViewSpec,
   upsertRecord,
@@ -56,9 +58,11 @@ import {
   type CollectionRecord,
   type Comment,
   evaluatePhaseCompletion,
+  isTaskFinal,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
+import { PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import type {
   Decision,
   Diagram,
@@ -586,7 +590,11 @@ function QuestionCardList({
         const chosen = picks[q.id] ?? [];
         const isMulti = q.kind === "multi-choice";
         return (
-          <div key={q.id} className="at-surface space-y-2.5 border p-4 text-xs">
+          <div
+            key={q.id}
+            id={recordAnchor(q.id)}
+            className="at-surface scroll-mt-20 space-y-2.5 border p-4 text-xs"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold">{q.title}</span>
               <span
@@ -743,6 +751,12 @@ const PLAN_STEP_BADGE: Record<
     fg: "var(--danger-text)",
     border: "var(--danger-text)",
   },
+  waiting: {
+    label: "Waiting for you",
+    bg: "var(--warn-subtle)",
+    fg: "var(--warn-text)",
+    border: "var(--warn-border)",
+  },
   pending: {
     label: "Todo",
     bg: "var(--bg-subtle)",
@@ -751,7 +765,11 @@ const PLAN_STEP_BADGE: Record<
   },
 };
 
-function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
+function ExecutablePlanBlock({
+  snapshot,
+  onReload,
+  onNavigateView,
+}: CustomBlockRenderProps) {
   const plan = snapshot.records.plan?.[0]?.data as unknown as
     | ExecutablePlan
     | undefined;
@@ -779,9 +797,17 @@ function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
   ).length;
   const onHoldSteps = plan.steps.filter((s) => s.status === "on-hold").length;
   const blockedSteps = plan.steps.filter((s) => s.status === "blocked").length;
+  const waitingSteps = plan.steps.filter((s) => s.status === "waiting").length;
+  const stepTasks = new Map(
+    snapshot.signals
+      .filter((s) => s.initiativeId === snapshot.activeInitiativeId)
+      .flatMap((s) => s.tasks ?? [])
+      .filter((t) => t.source?.kind === PLAN_STEP_SOURCE && !isTaskFinal(t))
+      .map((t) => [t.source?.id, t.status] as const),
+  );
   const actionableSteps = plan.steps.filter((s) => {
     const st = s.status ?? "pending";
-    return st === "pending" || st === "in-progress";
+    return (st === "pending" || st === "in-progress") && !stepTasks.has(s.id);
   });
   const archivedSteps = plan.archivedSteps ?? [];
   const pct =
@@ -920,11 +946,13 @@ function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
                   ? "Active Queue Clear"
                   : doneSteps === totalSteps
                     ? `All ${totalSteps} Steps Completed`
-                    : onHoldSteps > 0 && blockedSteps > 0
-                      ? `${onHoldSteps} On Hold · ${blockedSteps} Blocked`
-                      : onHoldSteps > 0
-                        ? `${onHoldSteps} On Hold · Queue Clear`
-                        : `${blockedSteps} Blocked · Queue Clear`}
+                    : stepTasks.size > 0
+                      ? "Sent to the agent"
+                      : onHoldSteps > 0 && blockedSteps > 0
+                        ? `${onHoldSteps} On Hold · ${blockedSteps} Blocked`
+                        : onHoldSteps > 0
+                          ? `${onHoldSteps} On Hold · Queue Clear`
+                          : `${blockedSteps} Blocked · Queue Clear`}
               </span>
             )}
           </div>
@@ -936,6 +964,10 @@ function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
             <span className="font-medium">
               Active Plan · {actionableSteps.length} actionable
               {onHoldSteps > 0 ? ` · ${onHoldSteps} on hold` : ""}
+              {stepTasks.size > waitingSteps
+                ? ` · ${stepTasks.size - waitingSteps} with the agent`
+                : ""}
+              {waitingSteps > 0 ? ` · ${waitingSteps} waiting for you` : ""}
               {blockedSteps > 0 ? ` · ${blockedSteps} blocked` : ""}
               {doneSteps > 0 ? ` · ${doneSteps} done (ready to archive)` : ""}
               {archivedSteps.length > 0
@@ -975,6 +1007,7 @@ function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
             {plan.steps.map((step, idx) => {
               const status: PlanStepStatus = step.status ?? "pending";
               const isDone = status === "done";
+              const taskStatus = stepTasks.get(step.id);
               const badge = PLAN_STEP_BADGE[status] ?? PLAN_STEP_BADGE.pending;
               return (
                 <div
@@ -1046,6 +1079,21 @@ function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
                         >
                           {badge.label}
                         </span>
+                        {(taskStatus === "running" ||
+                          taskStatus === "ready") && (
+                          <span
+                            className="border px-1.5 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: "var(--accent-subtle)",
+                              color: "var(--accent-text)",
+                              borderColor: "var(--accent-bg)",
+                            }}
+                          >
+                            {taskStatus === "running"
+                              ? "Agent working"
+                              : "Waiting for an agent"}
+                          </span>
+                        )}
                       </div>
 
                       {!readOnly && !isDone && (
@@ -1074,7 +1122,7 @@ function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
                               </>
                             )}
                           </button>
-                          {status !== "on-hold" && (
+                          {status !== "on-hold" && !taskStatus && (
                             <button
                               type="button"
                               disabled={launching}
@@ -1085,7 +1133,7 @@ function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
                                 className="h-3 w-3"
                                 style={{ color: "var(--accent-text)" }}
                               />
-                              Run Step
+                              {status === "blocked" ? "Try again" : "Run Step"}
                             </button>
                           )}
                         </div>
@@ -1098,7 +1146,16 @@ function ExecutablePlanBlock({ snapshot, onReload }: CustomBlockRenderProps) {
                     )}
                     {step.note && (
                       <p className="at-text-muted mt-1 text-[11px]">
-                        Note: {step.note}
+                        {status === "blocked" ? "Reason" : "Note"}: {step.note}
+                      </p>
+                    )}
+                    {status === "waiting" && step.waitsFor && (
+                      <p className="mt-1 text-xs">
+                        <AwaitedRecordLink
+                          snapshot={snapshot}
+                          waitsFor={step.waitsFor}
+                          onOpen={onNavigateView}
+                        />
                       </p>
                     )}
                   </div>
@@ -1311,13 +1368,27 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
       }).length;
       return count > 0 ? count : null;
     },
-    render: ({ records }) => {
-      const qs = records.map((r) => r.data as unknown as Question);
+    render: ({ records, onReload }) => {
+      const all = records.map((r) => r.data as unknown as Question);
+      const open = all.filter((q) => q.status === "open");
+      const answered = all.filter((q) => q.status !== "open");
       return (
         <div className="mx-auto max-w-4xl space-y-3 pb-8">
-          <h2 className="text-base font-bold">Open Questions ({qs.length})</h2>
-          {qs.map((q) => (
-            <div key={q.id} className="at-surface border p-4 text-xs">
+          <h2 className="text-base font-bold">
+            Open Questions ({open.length})
+          </h2>
+          <QuestionCardList questions={open} onReload={onReload} />
+          {answered.length > 0 && (
+            <h3 className="pt-4 text-sm font-bold">
+              Answered ({answered.length})
+            </h3>
+          )}
+          {answered.map((q) => (
+            <div
+              key={q.id}
+              id={recordAnchor(q.id)}
+              className="at-surface scroll-mt-20 border p-4 text-xs"
+            >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold">{q.title}</span>
                 <div className="flex items-center gap-1.5">

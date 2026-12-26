@@ -131,6 +131,18 @@ export class SignalTasks {
     );
   }
 
+  /** Ids of the sources of this kind, in this initiative, that still have an unfinished task. */
+  async unfinishedSources(kind: string): Promise<readonly string[]> {
+    const initiativeId = await this.#repo.getActiveInitiativeId();
+    return (await this.#repo.listSignals()).flatMap((s) =>
+      s.initiativeId === initiativeId
+        ? (s.tasks ?? []).flatMap((t) =>
+            t.source?.kind === kind && !isTaskFinal(t) ? [t.source.id] : [],
+          )
+        : [],
+    );
+  }
+
   /**
    * Claims all work of the next signal that has any. Work of an initiative whose Playbook is not
    * loaded stays where it is, because its result could not be saved.
@@ -405,11 +417,17 @@ export class SignalTasks {
         for (const task of again) {
           const item = signal.items[signal.tasks?.indexOf(task) ?? -1];
           if (!item || (await this.#withdrawnReason(task.source))) continue;
+          if (task.source) {
+            const busy = await this.unfinishedSources(task.source.kind);
+            if (busy.includes(task.source.id)) continue;
+          }
           items.push(item);
           sent.push(task);
         }
         if (items.length === 0) {
-          throw new Error("This work is no longer wanted.");
+          throw new Error(
+            "This work is no longer wanted, or an agent already has it again.",
+          );
         }
         const next = await this.emit({
           mode: items.length === 1 ? "single" : "batch",
@@ -448,7 +466,8 @@ export class SignalTasks {
     return this.#repo.runExclusive(async () => {
       const comment = await this.#repo.getComment(commentId);
       if (!comment) throw new Error(`Comment "${commentId}" not found`);
-      if (!comment.unfinished || comment.unfinished.kind === "waiting") {
+      const busy = await this.unfinishedSources("comment");
+      if (!comment.unfinished || busy.includes(commentId)) {
         throw new Error("An agent can still finish this comment.");
       }
       for (const signal of await this.#repo.listSignals()) {
@@ -632,7 +651,7 @@ export class SignalTasks {
     if (!handler || handler.wantsResult(source.id, await this.#records())) {
       return null;
     }
-    return "The user took care of this or removed it.";
+    return "This is already done, on hold, or removed.";
   }
 
   async #refresh(signals: readonly Signal[]): Promise<Signal[]> {

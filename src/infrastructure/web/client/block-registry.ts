@@ -25,7 +25,7 @@ export interface CustomBlockRenderProps {
   readonly onSelectTarget: (target: CommentTarget) => void;
   readonly onFocusComment?: (commentId: string) => void;
   readonly onNavigatePage?: (slug: string) => void;
-  readonly onNavigateView?: (sectionId: string) => void;
+  readonly onNavigateView?: (viewId: string, anchor?: string) => void;
   readonly onReload: () => void;
 }
 

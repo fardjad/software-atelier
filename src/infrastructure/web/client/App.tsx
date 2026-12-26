@@ -858,13 +858,14 @@ export function App() {
             navigate({ kind: "page", slug: target.slug }, target.phase);
           }
         }}
-        onNavigateView={(viewId) =>
-          navigate({ kind: "sidebar-view", viewId }, activePhase)
-        }
+        onNavigateView={openView}
         onReload={() => void load()}
       />
     );
   };
+
+  const openView = (viewId: string, anchor?: string) =>
+    navigate({ kind: "sidebar-view", viewId }, activePhase, anchor);
 
   const handleSelectSearchHit = (hit: SearchHit) => {
     setSearchOpen(false);

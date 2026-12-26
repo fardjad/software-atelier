@@ -72,13 +72,14 @@
         "id": "step-plan-step-tasks",
         "title": "Give each plan step its own task",
         "description": "Execute Actionable sends one item for each step instead of one item for all steps. Steps that already have an unfinished task are not sent again. Finishing a task saves the result in its step. A step that is done shows as Done, a step that failed shows as Blocked with its reason and a button to try again, and a step that waits for you shows as Waiting with a link to its question. If a step fails or waits, the agent continues with steps it considers independent. A step that depends on a waiting step waits for the same question. A step that depends on a failed step is skipped and goes back to Todo with the reason. If the plan is replaced and a step no longer exists, its task closes without a result.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:16:15Z"
       },
       {
         "id": "step-task-ui",
         "title": "Show the result of each comment and plan step",
         "description": "The activity bar shows progress, such as 3 of 4. A failed comment stays open with its reason and a button to send it again. A waiting comment links to its question. The inbox lists the results separately instead of one summary for the whole batch. A plan step shows whether an agent is working on it, and links to the question it waits for. Every failed or skipped result in the inbox has a button to send it again, because requests such as a migration have no comment or step to send again from.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-operation-contract",
@@ -266,7 +267,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:13:56.575Z"
+    "updatedAt": "2026-12-26T19:16:15.954Z"
   },
-  "updatedAt": "2026-12-26T19:13:56.575Z"
+  "updatedAt": "2026-12-26T19:16:15.954Z"
 }

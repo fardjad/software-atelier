@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PhaseId } from "../../model/index.ts";
+import type { PhaseId, RecordRef } from "../../model/index.ts";
 
 // --- Decisions ---
 export type ReversalCost = "cheap" | "hard";
@@ -225,7 +225,7 @@ export const sourceSchema = z.object({
 
 // --- Executable Plan & Build Report ---
 export type PlanStepStatus =
-  "pending" | "in-progress" | "on-hold" | "done" | "blocked";
+  "pending" | "in-progress" | "on-hold" | "waiting" | "done" | "blocked";
 
 export interface PlanStep {
   readonly id: string;
@@ -234,6 +234,8 @@ export interface PlanStep {
   readonly status?: PlanStepStatus;
   readonly completedAt?: string;
   readonly note?: string;
+  /** The record this step waits for, such as an open question. */
+  readonly waitsFor?: RecordRef;
 }
 
 export interface PlanCheck {
@@ -278,10 +280,20 @@ export const planSchema = z.object({
         title: z.string().min(1),
         description: z.string().default(""),
         status: z
-          .enum(["pending", "in-progress", "on-hold", "done", "blocked"])
+          .enum([
+            "pending",
+            "in-progress",
+            "on-hold",
+            "waiting",
+            "done",
+            "blocked",
+          ])
           .default("pending"),
         completedAt: z.string().optional(),
         note: z.string().optional(),
+        waitsFor: z
+          .object({ collection: z.string(), id: z.string() })
+          .optional(),
       }),
     )
     .default([]),

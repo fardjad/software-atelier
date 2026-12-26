@@ -71,6 +71,7 @@ const RUNTIME_CLIENT_SHIM = `
 const C = globalThis.__ATELIER_RUNTIME__?.atelierClient;
 if (!C) throw new Error("Atelier client runtime is not initialized.");
 export const {
+  AwaitedRecordLink,
   HoverTip,
   ImpactReportView,
   MarkdownViewer,
@@ -89,6 +90,7 @@ export const {
   listRegisteredInlineEmbeds,
   listRegisteredSidebarViews,
   reconcileArtifacts,
+  recordAnchor,
   registerBlocks,
   registerCustomBlocks,
   registerInlineEmbed,
@@ -123,6 +125,7 @@ export const {
   evaluateWorkspaceValidation,
   extractMermaidBlocks,
   extractPageHeadings,
+  isTaskFinal,
   isCoreBlockKind,
   listArchivedIterationPages,
   listDriftedArtifactsInPhaseOrder,

@@ -1,6 +1,7 @@
 import type { Playbook, PlaybookBundle } from "../../model/index.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { HYPERAGENTIC_MIGRATIONS } from "./migrations.ts";
+import { planStepTasks } from "./plan-step-tasks.ts";
 import {
   HYPERAGENTIC_ALIGNMENT_POLICY,
   HYPERAGENTIC_ARCHIVE_POLICY,
@@ -279,7 +280,14 @@ Registered collections (accessed via uniform \`atelier record <list|get|upsert|d
 - \`plan\` (singleton \`--id default\`) — executable steps (including affected project documentation updates), verification checks, and hypothesis measures
 - \`report\` (singleton \`--id default\`) — post-build verification report
 
-Planning rule: every Executable Plan must account for updating affected project documentation (\`README.md\`, \`docs/\`, \`references/\`, CLI/API guides, or \`SKILL.md\`) whenever user-visible, maintainer-visible, CLI, API, or architectural behavior changes.`,
+Planning rule: every Executable Plan must account for updating affected project documentation (\`README.md\`, \`docs/\`, \`references/\`, CLI/API guides, or \`SKILL.md\`) whenever user-visible, maintainer-visible, CLI, API, or architectural behavior changes.
+
+Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
+- Read the constraints, checks, and report instruction with \`atelier record get default --collection plan\` before you start.
+- If a step fails or waits, continue with the steps that do not depend on it.
+- Let a step that depends on a waiting step wait for the same question.
+- Skip a step that depends on a failed step, and say so in the reason.
+- Submit the report when all steps have a result.`,
   source: "builtin",
 };
 
@@ -290,6 +298,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
   migrations: HYPERAGENTIC_MIGRATIONS,
   validators: HYPERAGENTIC_VALIDATORS,
+  taskSources: [planStepTasks],
   isRecordSettled: ({ collection, data }) => {
     if (collection === "questions") return data.status === "answered";
     if (collection === "decisions") return data.status !== "proposed";

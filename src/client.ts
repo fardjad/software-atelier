@@ -42,6 +42,10 @@ export {
   type SidebarViewSpec,
   type WorkspaceClientExtension,
 } from "./infrastructure/web/client/block-registry.ts";
+export {
+  AwaitedRecordLink,
+  recordAnchor,
+} from "./infrastructure/web/client/components/AwaitedRecordLink.tsx";
 export { HoverTip } from "./infrastructure/web/client/components/HoverTip.tsx";
 export {
   type ImpactMeasureHint,

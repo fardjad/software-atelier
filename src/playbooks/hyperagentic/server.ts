@@ -1,4 +1,5 @@
 import type { PlaybookServerContext } from "../../index.ts";
+import { PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import type { ExecutablePlan, PlanStepStatus, Question } from "./schemas.ts";
 
 /**
@@ -84,7 +85,7 @@ export function registerHyperagenticServerRoutes(
       if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
       const now = new Date().toISOString();
-      const nextSteps = plan.steps.map((s) =>
+      const nextSteps = plan.steps.map(({ waitsFor, ...s }) =>
         s.id === stepId
           ? {
               ...s,
@@ -92,7 +93,7 @@ export function registerHyperagenticServerRoutes(
               ...(body.note !== undefined ? { note: body.note } : {}),
               ...(body.status === "done" ? { completedAt: now } : {}),
             }
-          : s,
+          : { ...s, ...(waitsFor ? { waitsFor } : {}) },
       );
       const saved = await service.upsertRecord(
         "plan",
@@ -156,57 +157,62 @@ export function registerHyperagenticServerRoutes(
     });
   });
 
-  // Emit execute-plan signal for actionable (pending / in-progress) plan steps
+  // Send one task for each actionable (pending / in-progress) plan step
   router.post("/plan/execute", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as {
       stepIds?: readonly string[];
     };
-    const rec = await service.getRecord("plan", "default");
-    if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
-    const plan = rec.data as unknown as ExecutablePlan;
-    const selectedSet = body.stepIds ? new Set(body.stepIds) : null;
-    const actionable = plan.steps.filter((s) => {
-      const st = s.status ?? "pending";
-      const okStatus = st === "pending" || st === "in-progress";
-      return okStatus && (!selectedSet || selectedSet.has(s.id));
-    });
-    if (actionable.length === 0) {
-      return c.json({ error: "No actionable plan steps" }, 400);
-    }
-    const signal = await service.emitSignal({
-      mode: "batch",
-      signalTarget: "workspace",
-      items: [
-        {
+    return service.runExclusive(async () => {
+      const rec = await service.getRecord("plan", "default");
+      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      const plan = rec.data as unknown as ExecutablePlan;
+      const selected = body.stepIds ? new Set(body.stepIds) : null;
+      const busy = new Set(
+        await service.listUnfinishedSources(PLAN_STEP_SOURCE),
+      );
+      const steps = plan.steps.filter(({ id, status = "pending" }) => {
+        if (busy.has(id) || status === "done" || status === "on-hold") {
+          return false;
+        }
+        // A step that failed, or lost its task while it waited, runs only if the user asks for it.
+        return selected
+          ? selected.has(id)
+          : status === "pending" || status === "in-progress";
+      });
+      if (steps.length === 0) {
+        return c.json(
+          { error: "No step to execute that an agent does not already have" },
+          400,
+        );
+      }
+      const ids = new Set(steps.map((s) => s.id));
+      if (steps.some((s) => s.status === "blocked" || s.status === "waiting")) {
+        await service.upsertRecord(
+          "plan",
+          {
+            ...plan,
+            steps: plan.steps.map((s) => {
+              if (!ids.has(s.id)) return s;
+              const { note: _note, waitsFor: _waitsFor, ...rest } = s;
+              return { ...rest, status: "pending" };
+            }),
+            updatedAt: new Date().toISOString(),
+          },
+          "default",
+        );
+      }
+      const signal = await service.emitSignal({
+        mode: steps.length === 1 ? "single" : "batch",
+        signalTarget: "workspace",
+        items: steps.map((s) => ({
           action: "execute-plan",
           phase: "plan",
-          target: {
-            kind: "plan-step",
-            id: "plan-todos",
-            label: `${actionable.length} actionable plan steps`,
-          },
-          message: [
-            "Execute the following actionable plan step(s) in the codebase:",
-            ...actionable.map(
-              (s) => `- [${s.id}] ${s.title}: ${s.description}`,
-            ),
-            "",
-            "Verification checks to pass:",
-            ...plan.checks.map(
-              (chk) =>
-                `- ${chk.label ?? chk.description ?? chk.id} (\`${chk.command ?? ""}\`)`,
-            ),
-            "",
-            "Documentation & report:",
-            "- Update any affected project documentation (README, docs/, references, CLI/API docs) before submitting the post-build report (`atelier record upsert --collection report --id default`).",
-          ].join("\n"),
-          metadata: {
-            planTitle: plan.title,
-            stepIds: actionable.map((s) => s.id),
-          },
-        },
-      ],
+          target: { kind: "plan-step", id: s.id, label: s.title },
+          source: { kind: PLAN_STEP_SOURCE, id: s.id },
+          message: `Execute this step of the plan "${plan.title}": ${s.title}${s.description ? `\n${s.description}` : ""}`,
+        })),
+      });
+      return c.json({ signal }, 201);
     });
-    return c.json({ signal }, 201);
   });
 }

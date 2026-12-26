@@ -937,6 +937,11 @@ export class AtelierService {
     return this.#tasks.isAwaited({ collection, id });
   }
 
+  /** Ids of the sources of this kind that an agent has, or can still pick up. */
+  async listUnfinishedSources(kind: string): Promise<readonly string[]> {
+    return this.#tasks.unfinishedSources(kind);
+  }
+
   /**
    * Claims everything an agent can do now in the next signal: tasks that are ready, and tasks
    * whose claim expired because the agent holding them went away.
