@@ -1,0 +1,128 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PlaybookRegistry } from "./application/playbook-registry.ts";
+import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+async function workspace(extensions: Readonly<Record<string, string>> = {}) {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-operations-"));
+  dirs.push(dir);
+  for (const [name, code] of Object.entries(extensions)) {
+    await mkdir(join(dir, "extensions", name), { recursive: true });
+    await Bun.write(join(dir, "extensions", name, "server.js"), code);
+  }
+  return dir;
+}
+
+async function cli(dir: string, ...args: readonly string[]) {
+  const proc = Bun.spawn(
+    [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { stdout, stderr, code };
+}
+
+const COUNT = `
+export const operations = [{
+  name: "count-pages",
+  description: "Counts the pages.",
+  input: { type: "object", properties: { atLeast: { type: "number" } } },
+  output: { type: "object", properties: { count: { type: "number" } } },
+  run: async ({ atLeast = 0 }, ctx) => {
+    const count = (await ctx.read()).pages.length;
+    return {
+      checked: ["The number of pages"],
+      conflicts: count < atLeast ? [{ on: "pages", reason: "Not enough pages" }] : [],
+      data: { count },
+    };
+  },
+}];
+`;
+
+test("the CLI runs an operation of an extension, and the agent instructions list it", async () => {
+  const dir = await workspace({
+    count: COUNT,
+    broken: "export const operations = ;",
+    // A second operation with the same name does not replace the first one.
+    second: COUNT.replace("Counts the pages.", "Something else."),
+  });
+  const listed = await cli(dir, "operation", "list");
+  expect(listed.stderr).toContain('extension "broken" was not loaded');
+  expect(listed.stderr).toContain('already an operation named "count-pages"');
+  expect(JSON.parse(listed.stdout)).toContainEqual({
+    name: "count-pages",
+    description: "Counts the pages.",
+  });
+  const [described, passed, conflict, notAnObject, unknown, skill, plainSkill] =
+    await Promise.all([
+      cli(dir, "operation", "describe", "count-pages"),
+      cli(dir, "operation", "run", "count-pages", "--json", "{}"),
+      cli(dir, "operation", "run", "count-pages", "--json", '{"atLeast":99}'),
+      cli(dir, "operation", "run", "count-pages", "--json", "[]"),
+      cli(dir, "operation", "run", "nope", "--json", "{}"),
+      cli(dir, "--skill"),
+      cli(await workspace(), "--skill"),
+    ]);
+  expect(JSON.parse(described.stdout).output.properties.count.type).toBe(
+    "number",
+  );
+  expect(JSON.parse(passed.stdout)).toMatchObject({ ok: true, conflicts: [] });
+  expect(conflict.code).toBe(1);
+  expect(JSON.parse(conflict.stdout)).toMatchObject({
+    ok: false,
+    conflicts: [{ on: "pages" }],
+  });
+  expect(notAnObject.stderr).toContain("must be a JSON object");
+  expect(unknown.stderr).toContain("Available:");
+  expect(skill.stdout).toContain("| `count-pages` | Counts the pages. |");
+  expect(plainSkill.stdout).not.toContain("count-pages");
+}, 20_000);
+
+test("a Playbook offers its operations only to initiatives that use it", () => {
+  const [builtin] = BUILTIN_PLAYBOOK_BUNDLES;
+  if (!builtin) throw new Error("No Playbook");
+  const operation = (name: string) => ({
+    name,
+    description: "",
+    input: {},
+    output: {},
+    run: async () => ({ checked: [], conflicts: [] }),
+  });
+  const bundle = (id: string, name: string, extendsPlaybookId?: string) => ({
+    ...builtin,
+    manifest: {
+      ...builtin.manifest,
+      id,
+      ...(extendsPlaybookId ? { extendsPlaybookId } : {}),
+    },
+    operations: [operation(name)],
+  });
+  const registry = new PlaybookRegistry([
+    bundle("one", "op-one"),
+    bundle("two", "op-two"),
+    bundle("more", "op-more", "one"),
+  ]);
+  const names = (id: string) => registry.operations(id).map((op) => op.name);
+  expect(names("one")).toEqual(expect.arrayContaining(["op-one", "op-more"]));
+  expect(names("one")).not.toContain("op-two");
+  expect(() => registry.register(bundle("three", "op-one"))).toThrow(
+    "already an operation",
+  );
+  expect(() => registry.register(bundle("three", "Bad name"))).toThrow(
+    "Invalid operation name",
+  );
+  registry.register(bundle("one", "op-one"));
+});

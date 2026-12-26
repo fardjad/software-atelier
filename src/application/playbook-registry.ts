@@ -1,4 +1,4 @@
-import type { PlaybookBundle } from "../model/index.ts";
+import type { Operation, PlaybookBundle } from "../model/index.ts";
 
 /**
  * Core PlaybookRegistry: treats the Embedded Playbook and external/project Extensions
@@ -6,6 +6,7 @@ import type { PlaybookBundle } from "../model/index.ts";
  */
 export class PlaybookRegistry {
   readonly #bundles = new Map<string, PlaybookBundle>();
+  readonly #operations = new Map<string, readonly Operation[]>();
 
   constructor(initialBundles: readonly PlaybookBundle[] = []) {
     for (const bundle of initialBundles) {
@@ -20,7 +21,58 @@ export class PlaybookRegistry {
         `Invalid playbook id "${id}": must match /^[a-z0-9][a-z0-9-]*$/.`,
       );
     }
+    this.#assertNewOperations(bundle.operations ?? [], id, null);
     this.#bundles.set(id, bundle);
+  }
+
+  /** Registers operations that work with every Playbook. */
+  registerOperations(owner: string, operations: readonly Operation[]): void {
+    this.#assertNewOperations(operations, null, owner);
+    this.#operations.set(owner, operations);
+  }
+
+  /** The operations for an initiative, or for all of them if no Playbook is given. */
+  operations(playbookId?: string): readonly Operation[] {
+    return [
+      ...Array.from(this.#operations.values()).flat(),
+      ...this.list()
+        .filter(
+          ({ manifest }) =>
+            playbookId === undefined ||
+            manifest.id === playbookId ||
+            manifest.extendsPlaybookId === playbookId,
+        )
+        .flatMap((bundle) => bundle.operations ?? []),
+    ];
+  }
+
+  /** Registering the same owner again replaces its operations, so those do not count as taken. */
+  #assertNewOperations(
+    operations: readonly Operation[],
+    bundleId: string | null,
+    owner: string | null,
+  ): void {
+    const taken = new Set(
+      [
+        ...Array.from(this.#operations)
+          .filter(([id]) => id !== owner)
+          .flatMap(([, list]) => list),
+        ...this.list()
+          .filter(({ manifest }) => manifest.id !== bundleId)
+          .flatMap((bundle) => bundle.operations ?? []),
+      ].map((op) => op.name),
+    );
+    for (const { name } of operations) {
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
+        throw new Error(
+          `Invalid operation name "${name}": must match /^[a-z0-9][a-z0-9-]*$/.`,
+        );
+      }
+      if (taken.has(name)) {
+        throw new Error(`There is already an operation named "${name}".`);
+      }
+      taken.add(name);
+    }
   }
 
   get(playbookId: string): PlaybookBundle | undefined {

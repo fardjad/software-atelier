@@ -33,6 +33,8 @@ import {
   type MigrationPlan,
   missingPlaybook,
   normalizeEnabledPhases,
+  type Operation,
+  type OperationResult,
   type PageDocument,
   type PhaseId,
   type Playbook,
@@ -265,6 +267,46 @@ export class AtelierService {
   registerPlaybookBundle(bundle: PlaybookBundle): void {
     this.#registry.register(bundle);
     this.#syncBundlesToRepo();
+  }
+
+  registerOperations(owner: string, operations: readonly Operation[]): void {
+    this.#registry.registerOperations(owner, operations);
+  }
+
+  /** The operations an agent can run in this initiative. */
+  async listOperations(): Promise<readonly Operation[]> {
+    await this.ensureInitialized();
+    const { playbookId } = await this.#repo.getConfig();
+    return this.#registry.operations(playbookId);
+  }
+
+  /** Runs an operation while nobody else can change the workspace. */
+  async runOperation(name: string, input: unknown): Promise<OperationResult> {
+    return this.#change(async () => {
+      const operations = await this.listOperations();
+      const operation = operations.find((op) => op.name === name);
+      if (!operation) {
+        throw new Error(
+          `There is no operation named "${name}" here. Available: ${operations.map((op) => op.name).join(", ") || "none"}.`,
+        );
+      }
+      if (typeof input !== "object" || input === null || Array.isArray(input)) {
+        throw new Error("The input of an operation must be a JSON object.");
+      }
+      return operation.run(input as Readonly<Record<string, unknown>>, {
+        read: async () => {
+          const snap = await this.getSnapshot();
+          return {
+            config: snap.config,
+            pages: snap.pages,
+            records: snap.records,
+            drift: snap.drift,
+            validation: snap.validation,
+            iterations: snap.iterations,
+          };
+        },
+      });
+    });
   }
 
   #syncBundlesToRepo(): void {

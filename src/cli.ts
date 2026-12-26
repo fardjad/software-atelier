@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { AtelierService } from "./application/atelier-service.ts";
+import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import { getEmbeddedAssets } from "./embedded-assets.ts";
 import { scanDocsExplorer } from "./infrastructure/docs/filesystem-docs-scanner.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
@@ -17,6 +18,7 @@ import { startAtelierServer } from "./infrastructure/web/server.ts";
 import type {
   DocumentType,
   MarkdownPatchHunk,
+  Operation,
   PhaseId,
   PlaybookBundle,
   RecordRef,
@@ -32,9 +34,22 @@ function resolveWorkspaceDir(flag?: string): string {
 
 const PACKAGE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
+/** Prints the instructions for agents. With a workspace, they include what its extensions add. */
 async function printEmbeddedSkill(
   playbooks: readonly PlaybookBundle[],
+  workspaceFlag: string | undefined,
 ): Promise<void> {
+  const registry = new PlaybookRegistry(playbooks);
+  if (workspaceFlag !== undefined) {
+    registerExtensionPlaybooks(
+      {
+        registerPlaybookBundle: (bundle) => registry.register(bundle),
+        registerOperations: (owner, operations) =>
+          registry.registerOperations(owner, operations),
+      },
+      await loadWorkspaceExtensions(resolveWorkspaceDir(workspaceFlag)),
+    );
+  }
   const embedded = getEmbeddedAssets();
   let baseContent = "";
   if (embedded) {
@@ -46,9 +61,10 @@ async function printEmbeddedSkill(
     }
     baseContent = await skillFile.text();
   }
-  const fragments = playbooks
-    .map((b) => b.manifest.skillFragment?.trim())
-    .filter((f): f is string => Boolean(f));
+  const fragments = [
+    formatOperations(registry.operations()),
+    ...registry.list().map((b) => b.manifest.skillFragment?.trim()),
+  ].filter((f): f is string => Boolean(f));
   const full =
     fragments.length > 0
       ? `${baseContent.trimEnd()}\n\n${fragments.join("\n\n")}\n`
@@ -56,6 +72,22 @@ async function printEmbeddedSkill(
         ? baseContent
         : `${baseContent}\n`;
   process.stdout.write(full);
+}
+
+function formatOperations(operations: readonly Operation[]): string | null {
+  if (operations.length === 0) return null;
+  return [
+    "## Operations",
+    "",
+    "An operation does in one call what otherwise takes several. If it reports a conflict, it changed nothing. Read what the conflict is about, correct the input, and run it again.",
+    "",
+    "- Show the input and the result with `atelier operation describe <name>`.",
+    "- Run it with `atelier operation run <name> --json <path-or-json>`.",
+    "",
+    "| Operation | What it does |",
+    "| --- | --- |",
+    ...operations.map((op) => `| \`${op.name}\` | ${op.description} |`),
+  ].join("\n");
 }
 
 async function printVersion(): Promise<void> {
@@ -147,7 +179,11 @@ export async function runCli(
   const playbooks = options.playbooks ?? [];
 
   if (command === "--skill") {
-    await printEmbeddedSkill(playbooks);
+    const { values } = parseArgs({
+      args: rest,
+      options: { workspace: { type: "string", short: "w" } },
+    });
+    await printEmbeddedSkill(playbooks, values.workspace);
     return;
   }
 
@@ -193,6 +229,11 @@ Records (Uniform Playbook Collection Primitive):
   record upsert --collection <name> [--id <id>] --json <path-or-json> [--if-revision <rev>] [--verbose] [--workspace <dir>]
   record delete <id> --collection <name> [--workspace <dir>]
 
+Operations:
+  operation list [--workspace <dir>]
+  operation describe <name> [--workspace <dir>]
+  operation run <name> --json <path-or-json> [--workspace <dir>]
+
 Archive, Impact, Alignment & Search (Core):
   archive close [--summary <text>] [--workspace <dir>]
   list-iterations [--workspace <dir>]
@@ -208,7 +249,7 @@ Archive, Impact, Alignment & Search (Core):
 
 Options:
   --initiative <id>   Read or change this initiative instead of the open one
-  --skill             Print embedded agent skill instructions and exit
+  --skill             Print the instructions for agents, including extensions with --workspace
   --version, -V       Print version and exit
   --help, -h          Show this help
 `);
@@ -778,6 +819,43 @@ Options:
               `Unknown record subcommand "${sub}". Expected list, get, upsert, or delete.`,
             );
         }
+        break;
+      }
+
+      case "operation": {
+        const [sub, name] = positionals;
+        const usage =
+          "Usage: atelier operation list | describe <name> | run <name> --json <path-or-json>";
+        const operations = await service.listOperations();
+        if (sub === "list") {
+          console.log(
+            JSON.stringify(
+              operations.map((op) => ({
+                name: op.name,
+                description: op.description,
+              })),
+              null,
+              2,
+            ),
+          );
+          break;
+        }
+        if (!name) throw new Error(usage);
+        if (sub === "describe") {
+          const op = operations.find((o) => o.name === name);
+          if (!op) throw new Error(`There is no operation named "${name}".`);
+          const { run: _run, ...description } = op;
+          console.log(JSON.stringify(description, null, 2));
+          break;
+        }
+        if (sub !== "run" || !values.json) throw new Error(usage);
+        const result = await service.runOperation(
+          name,
+          await readJsonArg(values.json),
+        );
+        const ok = result.conflicts.length === 0;
+        console.log(JSON.stringify({ ok, ...result }));
+        if (!ok) process.exitCode = 1;
         break;
       }
 

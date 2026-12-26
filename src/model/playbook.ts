@@ -4,6 +4,7 @@ import type {
   CollectionSpec,
 } from "./collections.ts";
 import type { ArtifactEdge, InitiativeDriftReport } from "./dependencies.ts";
+import type { Operation } from "./operations.ts";
 import type { TaskSourceHandler } from "./tasks.ts";
 import type { DocumentTemplate, DocumentType } from "./templates.ts";
 import { mergeDocumentTemplates } from "./templates.ts";
@@ -285,6 +286,8 @@ export interface PlaybookBundle {
   readonly archive?: ArchivePolicy;
   readonly migrations?: readonly PlaybookMigrationStep[];
   readonly validators?: readonly PlaybookValidator[];
+  /** What agents can do in one call in an initiative that uses this Playbook. */
+  readonly operations?: readonly Operation[];
   /**
    * Tells Core that a record a task waits for is settled, such as an answered question.
    */

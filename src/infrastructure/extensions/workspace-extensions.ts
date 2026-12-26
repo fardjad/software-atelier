@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { Hono } from "hono";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
-import type { PlaybookBundle } from "../../model/index.ts";
+import type { Operation, PlaybookBundle } from "../../model/index.ts";
 
 const VALID_NAMESPACE_RE = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -26,6 +26,8 @@ export type WorkspaceServerExtensionContext = PlaybookServerContext;
 export interface WorkspaceServerExtension {
   readonly id?: string;
   readonly playbookBundle?: PlaybookBundle;
+  /** Operations that work with every Playbook. Others belong in the PlaybookBundle. */
+  readonly operations?: readonly Operation[];
   registerRoutes?(ctx: PlaybookServerContext): void | Promise<void>;
 }
 
@@ -169,17 +171,24 @@ export async function loadWorkspaceExtensions(
 }
 
 /**
- * Makes the Playbooks of extensions known to the service. Call this before the workspace is
+ * Makes the Playbooks and operations of extensions known to the service. Call this before the workspace is
  * opened, because an initiative can use one of them.
  */
 export function registerExtensionPlaybooks(
-  service: AtelierService,
+  service: Pick<
+    AtelierService,
+    "registerPlaybookBundle" | "registerOperations"
+  >,
   extensions: readonly LoadedWorkspaceExtension[],
 ): void {
   for (const { namespace, module } of extensions) {
-    if (!module.playbookBundle) continue;
     try {
-      service.registerPlaybookBundle(module.playbookBundle);
+      if (module.operations) {
+        service.registerOperations(namespace, module.operations);
+      }
+      if (module.playbookBundle) {
+        service.registerPlaybookBundle(module.playbookBundle);
+      }
     } catch (err) {
       reportExtensionFailure(namespace, err);
     }
