@@ -71,7 +71,7 @@ sequenceDiagram
   Agent->>Store: atelier patch-page / atelier record upsert --collection <name>
   Store-->>Server: File watch triggers SSE workspace-updated
   Server-->>Human: Live UI refresh
-  Agent->>Store: atelier ack <id> --claim <claim-id> --summary "..."
+  Agent->>Store: atelier finish <task-id> --claim <claim-id> --as done --summary "..."
   Agent->>Store: Re-arm atelier listen --once
 ```
 

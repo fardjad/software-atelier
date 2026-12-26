@@ -39,7 +39,11 @@ export function registerHyperagenticServerRoutes(
         },
         id,
       );
-      if (body.emitSignal !== false) {
+      // Work that waits for this question gets the answer with its own task.
+      if (
+        body.emitSignal !== false &&
+        !(await service.isAwaited("questions", id))
+      ) {
         await service.emitSignal({
           mode: "single",
           signalTarget: "workspace",
@@ -48,6 +52,7 @@ export function registerHyperagenticServerRoutes(
               action: "answer-question",
               phase: q.phase,
               target: { kind: "question", id, label: q.title },
+              announces: { collection: "questions", id },
               message:
                 [
                   ...(body.selectedOptionIds?.length

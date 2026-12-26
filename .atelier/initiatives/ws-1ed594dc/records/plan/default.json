@@ -65,13 +65,14 @@
         "id": "step-task-cli",
         "title": "Let agents finish tasks one by one",
         "description": "listen claims all ready tasks of a signal together and returns them. A new command finishes one or more tasks as done, failed with a reason, skipped with a reason, or waiting for a question that exists. Skipped means that nobody tried: the task closes, and a comment stays open or a plan step goes back to Todo with the reason. Finishing a task also renews the claim on the others. Related tasks can be finished together with one summary. ack finishes the remaining ready and running tasks. Atelier checks the question when a task starts waiting and on every listen, so an answer that came early, through the CLI, or through Git also counts. If a task waits for a question, its answer is delivered with the task. The separate request that an answer sends today is skipped, or withdrawn if no agent has received it yet. Tasks that wait for the same question are delivered together. listen skips work of an initiative whose Playbook cannot be loaded, prints a warning, and still delivers work from other initiatives. The skipped work is delivered once the Playbook loads.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:13:56Z"
       },
       {
         "id": "step-plan-step-tasks",
         "title": "Give each plan step its own task",
         "description": "Execute Actionable sends one item for each step instead of one item for all steps. Steps that already have an unfinished task are not sent again. Finishing a task saves the result in its step. A step that is done shows as Done, a step that failed shows as Blocked with its reason and a button to try again, and a step that waits for you shows as Waiting with a link to its question. If a step fails or waits, the agent continues with steps it considers independent. A step that depends on a waiting step waits for the same question. A step that depends on a failed step is skipped and goes back to Todo with the reason. If the plan is replaced and a step no longer exists, its task closes without a result.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-task-ui",
@@ -265,7 +266,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:12:34.178Z"
+    "updatedAt": "2026-12-26T19:13:56.575Z"
   },
-  "updatedAt": "2026-12-26T19:12:34.178Z"
+  "updatedAt": "2026-12-26T19:13:56.575Z"
 }

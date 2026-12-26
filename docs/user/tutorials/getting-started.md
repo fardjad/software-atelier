@@ -51,7 +51,7 @@ The command blocks until a signal arrives from the browser.
 Agents update workspace state through CLI subcommands rather than editing `.atelier/` files by hand. After making the requested change, acknowledge the signal and re-arm the listener:
 
 ```bash
-atelier ack <signal-id> --claim <claim-id> --summary "Updated the problem brief" --workspace .atelier
+atelier finish <task-id> --claim <claim-id> --as done --summary "Updated the problem brief" --workspace .atelier
 atelier listen --workspace .atelier --once &
 ```
 

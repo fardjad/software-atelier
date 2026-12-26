@@ -2,9 +2,11 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Hono } from "hono";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { registerHyperagenticServerRoutes } from "./playbooks/hyperagentic/server.ts";
 import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
@@ -14,14 +16,18 @@ afterEach(async () => {
   }
 });
 
-async function setup() {
+function open(dir: string, playbooks = BUILTIN_PLAYBOOK_BUNDLES) {
+  return new AtelierService(
+    new FilesystemWorkspaceRepository(dir, playbooks),
+    new InMemoryEventBus(),
+    { playbooks },
+  );
+}
+
+async function setup(playbooks = BUILTIN_PLAYBOOK_BUNDLES) {
   const dir = await mkdtemp(join(tmpdir(), "atelier-tasks-"));
   dirs.push(dir);
-  const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
-  );
+  const service = open(dir, playbooks);
   const { id: initiative } = await service.ensureInitialized("A");
   return { dir, service, initiative };
 }
@@ -369,4 +375,97 @@ test("a signal claimed by the old version can be finished", async () => {
   expect(await service.claimNextPendingSignal()).toBeNull();
   await service.acknowledgeSignal(id, "Done", "clm-old");
   expect((await commentsByBody(service)).b?.status).toBe("resolved");
+});
+
+async function cli(dir: string, ...args: readonly string[]) {
+  const proc = Bun.spawn(
+    [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  const [stdout, stderr] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { json: stdout ? JSON.parse(stdout) : null, stderr };
+}
+
+/** Answers through the web API, like the button in the browser. */
+async function answerInBrowser(service: Service) {
+  const router = new Hono();
+  registerHyperagenticServerRoutes({
+    router,
+    service,
+    namespace: "",
+    basePath: "",
+    events: new InMemoryEventBus(),
+  });
+  const body = JSON.stringify({ freeText: "10" });
+  await router.request("/questions/q1/answer", { method: "POST", body });
+}
+
+test("an agent finishes tasks one by one through the CLI", async () => {
+  const { dir, service } = await setup();
+  await sendComments(service, "a", "b", "c");
+  const { json: signal } = await cli(dir, "listen", "--once");
+  expect(signal.tasks).toBeUndefined();
+  const [a, b, c] = signal.items.map((i: { taskId: string }) => i.taskId);
+  const finish = (...args: readonly string[]) =>
+    cli(dir, "finish", ...args, "--claim", signal.claimId);
+
+  const done = await finish(a, "--as", "done", "--summary", "Did a");
+  expect(done.json.remaining).toEqual([b, c]);
+  expect((await finish(b, "--as", "failed")).stderr).toContain("Say why");
+  await finish(b, "--as", "failed", "--summary", "No log");
+
+  await askQuestion(service);
+  await finish(c, "--waits-for", "questions/q1");
+  await answerInBrowser(service);
+  const { json: next } = await cli(dir, "listen", "--once");
+  expect(next.items).toMatchObject([{ taskId: c, answer: { id: "q1" } }]);
+  // The answer came with the task, so no separate request was sent.
+  expect(await service.claimNextPendingSignal()).toBeNull();
+}, 20_000);
+
+test("an answer that came early is delivered once", async () => {
+  const { service } = await setup();
+  await sendComments(service, "a");
+  const { claimId, ids } = await claim(service);
+  await askQuestion(service);
+  await answerInBrowser(service);
+  const { answer } = await service.finishTasks({
+    taskIds: ids,
+    claimId,
+    result: "waiting",
+    waitsFor,
+  });
+  expect(answer?.id).toBe("q1");
+  expect(await service.claimNextPendingSignal()).toBeNull();
+});
+
+test("an initiative with a broken Playbook does not hold back work from others", async () => {
+  const [builtin] = BUILTIN_PLAYBOOK_BUNDLES;
+  if (!builtin) throw new Error("No Playbook");
+  const custom = {
+    ...builtin,
+    manifest: { ...builtin.manifest, id: "custom" },
+  };
+  const all = [...BUILTIN_PLAYBOOK_BUNDLES, custom];
+  const { dir, service, initiative } = await setup(all);
+  const { id } = await service.createInitiative({
+    title: "B",
+    playbookId: "custom",
+  });
+  await sendComments(service, "in B");
+  await service.switchInitiative(initiative);
+  await sendComments(service, "in A");
+
+  const skipped: string[] = [];
+  const broken = open(dir);
+  const next = await broken.claimNextPendingSignal(undefined, undefined, (i) =>
+    skipped.push(i),
+  );
+  expect(next?.items[0]?.message).toBe("in A");
+  expect(skipped).toEqual([id]);
+  expect((await claim(open(dir, all))).items[0]?.message).toBe("in B");
 });

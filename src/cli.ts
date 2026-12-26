@@ -19,9 +19,11 @@ import type {
   MarkdownPatchHunk,
   PhaseId,
   PlaybookBundle,
+  RecordRef,
   SearchRecordKind,
   SearchScopeFilter,
   SignalTarget,
+  TaskResultKind,
 } from "./model/index.ts";
 
 function resolveWorkspaceDir(flag?: string): string {
@@ -78,6 +80,26 @@ function buildRearmListenerCommand(
   return `atelier listen --workspace ${wsArg}${targetPart} --once &`;
 }
 
+function isTaskResultKind(value: string | undefined): value is TaskResultKind {
+  return (
+    value === "done" ||
+    value === "failed" ||
+    value === "skipped" ||
+    value === "waiting"
+  );
+}
+
+function parseRecordRef(value: string | undefined): RecordRef | undefined {
+  if (value === undefined) return undefined;
+  const slash = value.indexOf("/");
+  const collection = value.slice(0, slash);
+  const id = value.slice(slash + 1);
+  if (slash < 1 || !id) {
+    throw new Error("--waits-for must look like <collection>/<id>.");
+  }
+  return { collection, id };
+}
+
 function parseLeaseMs(minutes: string | undefined): number | undefined {
   if (minutes === undefined) return undefined;
   const value = Number(minutes);
@@ -104,6 +126,7 @@ const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
   "serve",
   "init",
   "listen",
+  "finish",
   "renew",
   "release",
   "list-playbooks",
@@ -141,6 +164,8 @@ Usage: atelier <command> [options]
 Core Commands:
   serve [--workspace <dir>] [--port <n>] [--self-dev]
   listen [--workspace <dir>] [--target workspace|self-dev] [--once] [--lease <minutes>]
+  finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--workspace <dir>]
+  finish <task-id>... --claim <claim-id> --waits-for <collection>/<id> [--summary <text>] [--workspace <dir>]
   ack <signal-id> --summary <text> [--claim <claim-id>] [--verbose] [--workspace <dir>]
   renew <signal-id> --claim <claim-id> [--lease <minutes>] [--workspace <dir>]
   release <signal-id> [--claim <claim-id>] [--workspace <dir>]
@@ -208,6 +233,8 @@ Options:
       target: { type: "string" },
       once: { type: "boolean", default: false },
       claim: { type: "string" },
+      as: { type: "string" },
+      "waits-for": { type: "string" },
       lease: { type: "string" },
       "if-revision": { type: "string" },
       summary: { type: "string" },
@@ -283,16 +310,39 @@ Options:
         const target = values.target as SignalTarget | undefined;
         const once = Boolean(values.once);
         const leaseMs = parseLeaseMs(values.lease);
+        const warned = new Set<string>();
         for (;;) {
-          const claimed = await service.claimNextPendingSignal(target, leaseMs);
+          const claimed = await service.claimNextPendingSignal(
+            target,
+            leaseMs,
+            (initiativeId) => {
+              if (warned.has(initiativeId)) return;
+              warned.add(initiativeId);
+              console.error(
+                `[atelier] Work from initiative "${initiativeId}" is held back because its Playbook is not loaded. Fix the extension that provides it, then start listen again.`,
+              );
+            },
+          );
           if (claimed) {
+            const { tasks: _tasks, ...signal } = claimed.signal;
             const payload = {
-              ...claimed.signal,
+              ...signal,
+              items: claimed.items,
+              ...(claimed.together.length > 0
+                ? {
+                    together: claimed.together.map((work) => ({
+                      id: work.signal.id,
+                      items: work.items,
+                    })),
+                  }
+                : {}),
               ...(claimed.contextBundle
                 ? { contextBundle: claimed.contextBundle }
                 : {}),
               nextStep: {
                 initiative: `Add --initiative ${claimed.signal.initiativeId} to every command that reads or changes this initiative.`,
+                finish: `atelier finish <taskId>... --claim ${claimed.signal.claimId} --as done|failed|skipped --summary "..."`,
+                waitForUser: `atelier finish <taskId>... --claim ${claimed.signal.claimId} --waits-for questions/<id>`,
                 ack: `atelier ack ${claimed.signal.id} --claim ${claimed.signal.claimId} --summary "..."`,
                 renew: `atelier renew ${claimed.signal.id} --claim ${claimed.signal.claimId}`,
                 rearm: buildRearmListenerCommand(values.workspace, target),
@@ -330,6 +380,43 @@ Options:
             }),
           );
         }
+        break;
+      }
+
+      case "finish": {
+        const waitsFor = parseRecordRef(values["waits-for"]);
+        const result = waitsFor ? "waiting" : values.as;
+        if (
+          positionals.length === 0 ||
+          !values.claim ||
+          (waitsFor && values.as) ||
+          !isTaskResultKind(result)
+        ) {
+          throw new Error(
+            "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> | --waits-for <collection>/<id>)",
+          );
+        }
+        const outcome = await service.finishTasks({
+          taskIds: positionals,
+          claimId: values.claim,
+          result,
+          ...(values.summary ? { summary: values.summary } : {}),
+          ...(waitsFor ? { waitsFor } : {}),
+        });
+        console.log(
+          JSON.stringify({
+            ok: true,
+            ...outcome,
+            ...(outcome.answer
+              ? {
+                  note: "This is already settled, so nothing waits for it. Continue with the answer.",
+                }
+              : {}),
+            ...(outcome.remaining.length === 0
+              ? { rearm: buildRearmListenerCommand(values.workspace) }
+              : {}),
+          }),
+        );
         break;
       }
 
