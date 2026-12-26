@@ -77,16 +77,14 @@
     ],
     "remainingWork": [
       "The commits are on main and not pushed.",
-      "Cancel in the activity bar does nothing for a signal that no agent has claimed. This was already the case.",
-      "After you fix a broken Playbook of an extension, restart the running listener to receive its work.",
-      "Text you are typing can be lost when you reload the page.",
       "If Atelier crashes while it writes a change set, a part of it can be saved.",
-      "Permissions for agents, dependencies between plan steps, and the built-in agents still need a plan."
+      "Permissions for agents, dependencies between plan steps, and the built-in agents still need a plan.",
+      "Forwarding a port from a container no longer reaches the server, because it only accepts local connections."
     ],
     "machineryImprovements": [
       "scripts/measure-agent-workflow.ts repeats the comparison. Both results are in scripts/measurements."
     ],
     "updatedAt": "2026-12-26T19:31:18.772Z"
   },
-  "updatedAt": "2026-12-26T19:31:18.772Z"
+  "updatedAt": "2026-12-26T19:48:21.827Z"
 }
