@@ -134,6 +134,7 @@ async function main(): Promise<void> {
   await Bun.write(
     entryPath,
     `import clientJs from "../dist/client/client.js" with { type: "text" };
+import clientSourceMap from "../dist/client/client.js.map" with { type: "text" };
 import stylesCss from "../dist/client/styles.css" with { type: "text" };
 import tailwindThemeCss from "../node_modules/tailwindcss/theme.css" with { type: "text" };
 import tailwindUtilitiesCss from "../node_modules/tailwindcss/utilities.css" with { type: "text" };
@@ -150,6 +151,7 @@ setEmbeddedAssets({
   skillMd,
   thirdPartyLicensesMd,
   clientJs,
+  clientSourceMap,
   stylesCss,
   tailwindThemeCss,
   tailwindUtilitiesCss,

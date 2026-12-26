@@ -1830,7 +1830,7 @@ export function App() {
                         }
                       >
                         <div className="min-w-0 truncate">
-                          <span className="font-mono text-[10px] uppercase opacity-75">
+                          <span className="font-mono text-[10px] uppercase">
                             {commentTarget
                               ? `${commentTarget.kind}: `
                               : "Target: "}

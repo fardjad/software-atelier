@@ -802,6 +802,19 @@ Options:
           ).text();
 
       await Bun.write(join(outDir, "assets/client.js"), clientJs);
+      if (embedded) {
+        await Bun.write(
+          join(outDir, "assets/client.js.map"),
+          embedded.clientSourceMap,
+        );
+      } else {
+        const sourceMap = Bun.file(
+          join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "client.js.map"),
+        );
+        if (await sourceMap.exists()) {
+          await Bun.write(join(outDir, "assets/client.js.map"), sourceMap);
+        }
+      }
       await Bun.write(join(outDir, "assets/styles.css"), stylesCss);
 
       const extBundle = embedded
@@ -831,6 +844,7 @@ Options:
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="A read-only Software Atelier workspace for exploring project plans, decisions, and progress." />
     <title>${snap.config.title} — Software Atelier</title>
     <link rel="stylesheet" href="./assets/styles.css" />
     ${extBundle?.css ? '<link rel="stylesheet" href="./assets/extensions.css" />' : ""}

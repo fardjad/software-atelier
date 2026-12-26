@@ -528,9 +528,9 @@ export function IterationsHistoryView({
                           <div className="at-border-subtle border-l-2 pl-4">
                             <div className="mb-2 flex items-center gap-2">
                               <Layers className="at-text-muted h-3.5 w-3.5" />
-                              <h4 className="font-mono text-[11px] font-bold uppercase tracking-wider">
+                              <h3 className="font-mono text-[11px] font-bold uppercase tracking-wider">
                                 {stage.label}
-                              </h4>
+                              </h3>
                               <span className="at-text-muted font-mono text-[10px]">
                                 {stage.pages.length} page
                                 {stage.pages.length === 1 ? "" : "s"}

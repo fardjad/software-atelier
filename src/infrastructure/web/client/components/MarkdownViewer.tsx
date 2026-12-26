@@ -107,7 +107,9 @@ function InlineMermaidBlock({
         >
           Mermaid render error: {error}
         </div>
-        <pre className="overflow-x-auto font-mono text-xs">{source}</pre>
+        <pre className="whitespace-pre-wrap wrap-anywhere font-mono text-xs">
+          {source}
+        </pre>
       </div>
     );
   }
@@ -271,13 +273,20 @@ const MARKDOWN_COMPONENTS: Components = {
       return <InlineMermaidBlock source={String(child.props.children ?? "")} />;
     }
     return (
-      <pre className="at-subtle my-4 overflow-x-auto border p-4 font-mono text-[13px] leading-relaxed">
+      <pre className="at-subtle my-4 whitespace-pre-wrap wrap-anywhere border p-4 font-mono text-[13px] leading-relaxed">
         {children}
       </pre>
     );
   },
   table: ({ children }) => (
-    <div className="my-4 overflow-x-auto">
+    // biome-ignore lint/a11y/useSemanticElements: A fieldset is for form controls.
+    <div
+      role="group"
+      aria-label="Scrollable table"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll wide tables.
+      tabIndex={0}
+      className="my-4 overflow-x-auto"
+    >
       <table className="at-border w-full border-collapse border text-left text-[13px] leading-relaxed">
         {children}
       </table>
@@ -456,7 +465,7 @@ export function MarkdownViewer({
             );
           }
           return (
-            <pre className="at-subtle my-4 overflow-x-auto border p-4 font-mono text-[13px] leading-relaxed">
+            <pre className="at-subtle my-4 whitespace-pre-wrap wrap-anywhere border p-4 font-mono text-[13px] leading-relaxed">
               {children}
             </pre>
           );

@@ -19,7 +19,7 @@
 
   --text-default: light-dark(#171717, #ffffff);
   --text-support: light-dark(#5e5e5e, #bababa);
-  --text-muted: light-dark(#707070, #919191);
+  --text-muted: light-dark(#6b6b6b, #919191);
   --text-inverted: light-dark(#ffffff, #121212);
 
   --border-default: light-dark(#d6d6d6, #3b3b3b);

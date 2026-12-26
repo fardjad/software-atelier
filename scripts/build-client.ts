@@ -91,7 +91,7 @@ export async function buildClient(
     naming: "client.js",
     target: "browser",
     minify: production,
-    sourcemap: production ? "none" : "inline",
+    sourcemap: production ? "linked" : "inline",
     plugins: [atelierDepsFallbackPlugin],
   });
 

@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
@@ -24,6 +26,8 @@ import {
   type StandaloneExtensionBundle,
 } from "../extensions/standalone-extension-builder.ts";
 import { registerWorkspaceServerExtensions } from "../extensions/workspace-extensions.ts";
+
+import { parseNavigationUrl } from "./client/navigation.ts";
 
 const skillRoot = dirname(
   dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
@@ -175,13 +179,23 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   const app = new Hono();
 
+  app.use("*", async (c, next) => {
+    c.header("X-Content-Type-Options", "nosniff");
+    await next();
+  });
+
+  const compressResponse = compress();
+  app.use("/assets/*", compressResponse);
+  app.use("/api/snapshot", compressResponse);
+  app.use("/api/docs", compressResponse);
+
   app.onError((err, c) => {
     const msg = err instanceof Error ? err.message : String(err);
     return c.json({ error: msg }, 400);
   });
 
   // --- Core HTML & Static Assets ---
-  const renderHtml = () => {
+  const renderHtml = (nonce: string) => {
     const hasExtJs = Boolean(extBundle?.js);
     const hasExtCss = Boolean(extBundle?.css);
     return `<!doctype html>
@@ -189,16 +203,43 @@ export function createAtelierApp(options: ServerOptions): Hono {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="A workspace for people and agents to plan, review, and track software work." />
+    <meta name="robots" content="noindex" />
     <title>Software Atelier</title>
+    <link rel="icon" href="/assets/atelier.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/styles.css" />
     ${hasExtCss ? '<link rel="stylesheet" href="/assets/extensions.css" />' : ""}
   </head>
   <body${hasExtJs ? ' data-extensions-url="/assets/extensions.js"' : ""}>
     <div id="root"></div>
-    <script type="module" src="/assets/client.js"></script>
+    <script type="module" nonce="${nonce}" src="/assets/client.js"></script>
   </body>
 </html>`;
   };
+
+  app.get("/assets/atelier.svg", (c) =>
+    c.body(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#16a8d9" d="M0 0h32v32H0z"/><path fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m6 12 10-5 10 5-10 5zm0 5 10 5 10-5M6 22l10 5 10-5"/></svg>',
+      200,
+      { "Content-Type": "image/svg+xml" },
+    ),
+  );
+
+  app.get("/robots.txt", (c) => c.text("User-agent: *\nAllow: /\n"));
+
+  app.get("/assets/client.js.map", async (c) => {
+    c.header("Cache-Control", "no-store");
+    if (embedded) {
+      return c.body(embedded.clientSourceMap, 200, {
+        "Content-Type": "application/json",
+      });
+    }
+    const file = Bun.file(join(assetsDir, "client.js.map"));
+    if (!(await file.exists())) return c.text("Not Found", 404);
+    return c.body(file.stream(), 200, {
+      "Content-Type": "application/json",
+    });
+  });
 
   app.get("/assets/client.js", async (c) => {
     c.header("Content-Type", "application/javascript; charset=utf-8");
@@ -574,8 +615,19 @@ export function createAtelierApp(options: ServerOptions): Hono {
     if (c.req.path.startsWith("/api/")) {
       return c.json({ error: `Not found: ${c.req.path}` }, 404);
     }
-    if (c.req.method === "GET") {
-      return c.html(renderHtml());
+    if (c.req.method === "GET" && parseNavigationUrl(c.req.path)) {
+      const nonce = randomBytes(18).toString("base64");
+      c.header("Cache-Control", "no-store");
+      c.header(
+        "Content-Security-Policy",
+        `script-src 'nonce-${nonce}' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,
+      );
+      c.header("Cross-Origin-Opener-Policy", "same-origin");
+      c.header("X-Frame-Options", "DENY");
+      if (new URL(c.req.url).protocol === "https:") {
+        c.header("Strict-Transport-Security", "max-age=86400");
+      }
+      return c.html(renderHtml(nonce));
     }
     return c.text("Not Found", 404);
   });

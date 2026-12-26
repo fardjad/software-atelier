@@ -4,6 +4,7 @@ export interface EmbeddedAssets {
   readonly skillMd: string;
   readonly thirdPartyLicensesMd: string;
   readonly clientJs: string;
+  readonly clientSourceMap: string;
   readonly stylesCss: string;
   readonly tailwindThemeCss: string;
   readonly tailwindUtilitiesCss: string;

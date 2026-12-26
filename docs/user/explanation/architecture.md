@@ -57,6 +57,8 @@ When `config.playbookVersion` lags behind the installed `playbook.version` on wo
 
 ```mermaid
 sequenceDiagram
+  accTitle: Human-agent signal loop
+  accDescr: The human submits feedback, the server writes a signal, and the agent claims it and updates the workspace. The server refreshes the browser and the agent acknowledges the signal before listening again.
   participant Human as Human (Browser)
   participant Server as Core Server + Scoped Playbook Routes
   participant Store as Core WorkspaceRepository
