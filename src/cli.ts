@@ -522,7 +522,7 @@ Options:
             section: values.section,
             ...(values.append
               ? { append: values.replace ?? "" }
-              : { replace: values.replace ?? "" }),
+              : { body: values.replace ?? "" }),
           },
         ];
       } else if (values.find !== undefined) {

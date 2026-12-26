@@ -74,6 +74,8 @@ A signal claim lasts 30 minutes unless `listen --lease` sets another duration. A
 | `patch-page <slug>`           | Apply targeted Markdown updates (`--section <heading> --replace <text>`, `--find <old> --replace <new>`, or atomic `--json <hunks>`, `--if-revision`, `--verbose`, `--workspace`)           |
 | `delete-page`                 | Delete a page by slug (`--slug`, `--workspace`)                                                                                                                                             |
 
+`patch-page --section <heading> --replace <text>` replaces the text under a heading. Add `--append` to keep the existing text and add to it. With `--json`, pass an array of edits that are applied together: `{"find": "...", "replace": "..."}`, `{"section": "...", "body": "..."}`, or `{"section": "...", "append": "..."}`.
+
 ## Uniform record commands
 
 Structured Playbook collections (`decisions`, `questions`, `glossary`, `diagrams`, `sources`, `plan`, `report`, or custom Extension collections) all go through the uniform Core `record` primitive.
