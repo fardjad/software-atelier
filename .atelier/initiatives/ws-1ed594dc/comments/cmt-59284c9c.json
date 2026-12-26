@@ -1,0 +1,26 @@
+{
+  "id": "cmt-59284c9c",
+  "phase": "model",
+  "target": {
+    "kind": "page",
+    "id": "model",
+    "label": "3. Model & Design"
+  },
+  "author": "human",
+  "body": "in the glossary I see some old terms that should be removed",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "urlPath": "/phases/model/glossary",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-26T00:18:32.974Z",
+  "updatedAt": "2026-12-26T00:18:56.640Z",
+  "signalId": "sig-5f16ae10",
+  "resolutionNote": "Pruned 7 old/redundant glossary terms (Hypothesis Dashboard, Decision Staleness, Fix the Machinery, Grilling Frontier, One-Way Door, Runtime Queue Isolation, and duplicate Playbook Bundle folded into Playbook), leaving 17 canonical terms aligned with the new Core/Playbook/Extension design.",
+  "resolvedAt": "2026-12-26T00:18:56.640Z"
+}

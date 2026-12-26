@@ -1,0 +1,36 @@
+{
+  "id": "cmt-ed3335b1",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3n97xw",
+    "label": "\"Table 1: All 10 UI blocks (reference)\" (Table 1: All 10 UI blocks (reference))",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "Table 1: All 10 UI blocks (reference)",
+      "suffix": "Comment section",
+      "containerComponent": "page-card",
+      "heading": "Table 1: All 10 UI blocks (reference)",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "For these, given other decisions I've made, perhaps we should do another list and only show the ones that we are not sure should be part of the template so I can make a decision",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "Table 1: All 10 UI blocks (reference)",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:51:09.434Z",
+  "updatedAt": "2026-12-25T23:52:53.193Z",
+  "signalId": "sig-e96ee790",
+  "resolutionNote": "Cleaned up Phase 2: recorded dec-core-playbook-alignment, dec-core-playbook-archive-policy, and dec-core-playbook-owned-migration; closed q-core-phase-migration; removed redundant 02b-ui-blocks-gallery; focused 02-core-vs-playbook-inventory on the 8 settled decisions, only the 5 remaining uncertain UI surfaces (q-core-uncertain-surfaces), and the 4 open contract questions.",
+  "resolvedAt": "2026-12-25T23:52:53.193Z"
+}

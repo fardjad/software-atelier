@@ -1,0 +1,35 @@
+{
+  "id": "cmt-f90cd869",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3n5adv",
+    "label": "\"Today Core hardcodes settled = plan steps done +…\" (Open calls to decide (review and answer below))",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "Today Core hardcodes settled = plan steps done + impact measures recorded. Under Playbook-controlled alignment, we need to pick the contract (declarative predicates vs. TypeScript hook vs. hybrid).",
+      "containerComponent": "markdown-viewer",
+      "heading": "Open calls to decide (review and answer below)",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "yes let's do that",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "Today Core hardcodes settled = plan steps done + impact measures recorded. Under Playbook-controlled alignment, we need to pick the contract (declarative predicates vs. TypeScript hook vs. hybrid).",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:48:05.978Z",
+  "updatedAt": "2026-12-25T23:52:53.193Z",
+  "signalId": "sig-e96ee790",
+  "resolutionNote": "Cleaned up Phase 2: recorded dec-core-playbook-alignment, dec-core-playbook-archive-policy, and dec-core-playbook-owned-migration; closed q-core-phase-migration; removed redundant 02b-ui-blocks-gallery; focused 02-core-vs-playbook-inventory on the 8 settled decisions, only the 5 remaining uncertain UI surfaces (q-core-uncertain-surfaces), and the 4 open contract questions.",
+  "resolvedAt": "2026-12-25T23:52:53.193Z"
+}

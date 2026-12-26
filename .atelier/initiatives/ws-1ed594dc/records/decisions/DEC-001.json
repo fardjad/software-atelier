@@ -1,0 +1,18 @@
+{
+  "id": "DEC-001",
+  "collection": "decisions",
+  "data": {
+    "id": "DEC-001",
+    "title": "Hexagonal Ports & Adapters Architecture",
+    "verdict": "Enforce inward-only dependencies: src/infrastructure -> src/application -> src/model, with zero framework or I/O imports in model/.",
+    "rationale": "Keeps domain invariants testable in milliseconds and makes swapping filesystem storage for SQLite/Postgres or CLI signals for MCP trivial.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-19T18:56:07.125Z"
+  },
+  "updatedAt": "2026-12-19T18:56:07.125Z"
+}

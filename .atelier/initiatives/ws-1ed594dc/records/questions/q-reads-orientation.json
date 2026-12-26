@@ -1,0 +1,40 @@
+{
+  "id": "q-reads-orientation",
+  "collection": "questions",
+  "data": {
+    "id": "q-reads-orientation",
+    "phase": "discuss",
+    "title": "Granular Reads & Orientation: primary read model",
+    "prompt": "Right now, `src/cli.ts` has NO `get-page`, `list-pages`, `list-decisions`, or `outline` command. To read even a single page or check open questions, the listening agent must run `atelier snapshot` — which dumps **335,457 bytes (~84K tokens)** of the entire workspace (including all archived iterations) and pipe it through `jq`.\n\n**Concrete example (handling a comment on 1 page):**\n- **Today**: `atelier snapshot | jq '.pages[] | select(.slug==\"...\")'` → serializes 335 KB every time; if unpiped, blows up context.\n- **Option 1 (`outline` + getters)**: `atelier outline` (~1.5 KB map of page slugs/summaries, open questions, hard decisions, drift count, plan status) + `atelier get-page <slug>` (~2 KB) + `atelier list-decisions` / `list-questions` / `list-iterations`.\n- **Option 2 (`context` only)**: `atelier context --for page:<slug>` (~4 KB pre-bundled target page + upstream summaries + linked decisions) — 1 call, but less composable when you only want 1 field.\n- **Option 3 (Both)**: `outline` + targeted getters for surgical reads, plus `context --for <artifact>` for one-shot signal handoffs.\n\nWhich read model should we build?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "both",
+        "label": "Option 3: `outline` + targeted getters + `context --for` (recommended)",
+        "description": "Best of both: <2 KB `atelier outline` + `get-page`/`list-*` for surgical reads, plus `atelier context --for page:<slug>` for 1-call neighborhood context.",
+        "recommended": true
+      },
+      {
+        "id": "outline-plus-getters",
+        "label": "Option 1: Compact `outline` + targeted getters only",
+        "description": "Smallest CLI surface: `outline`, `get-page`, `list-pages`, `list-decisions`, `list-questions`, `list-iterations` (~1.5-2 KB each). Agent chains 2 calls when it needs upstreams."
+      },
+      {
+        "id": "context-only",
+        "label": "Option 2: Single smart `atelier context` command only",
+        "description": "One command (`atelier context --for page:<slug>` or `--phase discuss`) that assembles a token-budgeted bundle. Fewer commands to learn, slightly coarser reads."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T20:16:15.797Z",
+    "answer": {
+      "selectedOptionIds": [
+        "both"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-25T20:18:32.849Z"
+    }
+  },
+  "updatedAt": "2026-12-25T20:16:15.797Z"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "term-7565d69c",
+  "collection": "glossary",
+  "data": {
+    "id": "term-7565d69c",
+    "area": "Architecture & Boundaries",
+    "term": "Archive Policy",
+    "definition": "Template and Playbook rules plugging into Core's Iteration History lifecycle: per-template archivePolicy (archive-on-close vs. keep-living), stage connector labels, collection auto-snapshot specs, optional onCloseIteration cleanup hooks, and custom archive stage renderers.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T00:09:58.868Z"
+  },
+  "updatedAt": "2026-12-26T00:09:58.868Z"
+}

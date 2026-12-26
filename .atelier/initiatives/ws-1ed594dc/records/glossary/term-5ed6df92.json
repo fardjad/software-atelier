@@ -1,0 +1,14 @@
+{
+  "id": "term-5ed6df92",
+  "collection": "glossary",
+  "data": {
+    "id": "term-5ed6df92",
+    "area": "Architecture & Boundaries",
+    "term": "Migration Policy",
+    "definition": "Versioned Playbook upgrade steps triggered automatically by Core when a workspace's recorded playbookVersion lags the installed Playbook version. Deterministic transforms run immediately on open; semantic upgrades emit a migrate signal to the listening agent.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T00:09:58.944Z"
+  },
+  "updatedAt": "2026-12-26T00:09:58.944Z"
+}

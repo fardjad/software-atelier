@@ -1,0 +1,14 @@
+{
+  "id": "term-3368a8c5",
+  "collection": "glossary",
+  "data": {
+    "id": "term-3368a8c5",
+    "area": "Dependencies & Drift",
+    "term": "Artifact Drift",
+    "definition": "A deterministic state detected by Core's drift engine comparing an artifact's reconciled upstream content hashes against current live hashes across explicit links and Playbook Alignment Policy edges. Surfaces drifted badges and targeted agent reconciliation.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T00:12:10.751Z"
+  },
+  "updatedAt": "2026-12-26T00:12:10.751Z"
+}

@@ -1,9 +1,0 @@
-{
-  "id": "term-077af38f",
-  "area": "Planning Domain",
-  "term": "Playbook",
-  "definition": "A reusable container of Phases (each with a front page and measurable completion criteria), Document Templates, and Plan Compiler rules used to instantiate Initiatives.",
-  "aliases": [],
-  "invariants": [],
-  "updatedAt": "2026-12-19T18:56:07.425Z"
-}

@@ -1,0 +1,26 @@
+{
+  "id": "cmt-a83ed4d6",
+  "phase": "model",
+  "target": {
+    "kind": "page",
+    "id": "model",
+    "label": "3. Model & Design"
+  },
+  "author": "human",
+  "body": "we should also update the glossary and diagrams and make sure they match the new design if that's not already the case",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "urlPath": "/phases/model",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-26T00:09:37.816Z",
+  "updatedAt": "2026-12-26T00:12:42.989Z",
+  "signalId": "sig-55cb2e6c",
+  "resolutionNote": "Updated all 4 diagrams (fixed diag-core-playbook-contract to svg-declarative svgSpec and refreshed diag-context, diag-domain-model, and diag-signal-sequence for the 3-layer Core/PlaybookBundle/uniform CLI/auto-migration design with 0 SVG warnings) and updated 8 outdated Glossary terms to match all 12 settled decisions.",
+  "resolvedAt": "2026-12-26T00:12:42.989Z"
+}

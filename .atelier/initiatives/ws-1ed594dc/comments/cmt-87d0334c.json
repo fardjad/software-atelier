@@ -1,0 +1,26 @@
+{
+  "id": "cmt-87d0334c",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "discuss",
+    "label": "2. Discuss & Decide"
+  },
+  "author": "human",
+  "body": "so I want to set the general direction. Before that let's talk about some terminology:\n\nthese are shipped with software-atelier:\n1. core\n2. embedded playbook (hyperagentic thing)\n--\n3. extensions (any customization that gets applied later in a project, including new templates, components, api endpoints, etc.)\n\ncore is responsible for the cli, search, general containers like what holds playbooks, initiatives, pages, phases, etc. (let's make sure we have all of these well documented in glossary), commenting (all forms), signaling and processing those signals, validation, markdown editing and rendering, documentation, impact, iteration history\n\nthere are possibly some things I got wrong and we should decide on a lot of things (what should be there)\n\nI want anyone to be able to create another playbook and anything that is embedded should be possible in those extensions too (i.e., the built-in playbook doesn't get any special internal APIs or privileges)\n\nin the playbook, phases, covers of phases, their measures, the pages under them, the components that can be used in pages, the backend (e.g. API endpoint extensions used by some components and pages) and frontend implementations should be defined.\n\nwhat atelier knows about a playbook is that it's a collection of phases and there's alignment (how we align should be controlled by the playbook)\n\nso what we are doing with the cli for hyper agentic phases and the grilling tree and the optimizations and such, I like them, but ideally core/cli should be about primitives and we should still be able to do what we're doing while templates are flexible",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/phases/discuss",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:39:55.241Z",
+  "updatedAt": "2026-12-25T23:41:22.783Z",
+  "signalId": "sig-60d41a40",
+  "resolutionNote": "Recorded zero-privilege parity decision (dec-core-no-privileged-playbook), updated Glossary with Core/Embedded Playbook/Extension/Phase/Page/Alignment Policy definitions, refreshed 02-core-vs-playbook-inventory and tree-grilling, and added structured questions on collection primitives, alignment policy, and borderline entities.",
+  "resolvedAt": "2026-12-25T23:41:22.783Z"
+}

@@ -1,9 +1,0 @@
-{
-  "id": "term-07e51ddf",
-  "area": "Decision & Review",
-  "term": "Decision Staleness",
-  "definition": "Automatic `stale` status propagated transitively to downstream decisions whenever an upstream decision listed in `dependsOn` changes its verdict.",
-  "aliases": [],
-  "invariants": [],
-  "updatedAt": "2026-12-19T18:56:07.639Z"
-}

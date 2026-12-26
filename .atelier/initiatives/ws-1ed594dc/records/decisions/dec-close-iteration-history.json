@@ -1,0 +1,20 @@
+{
+  "id": "dec-close-iteration-history",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-close-iteration-history",
+    "title": "Global Close Iteration action archives Settled work into Iterations / History",
+    "verdict": "Decouple cleanup from Delete via a global Close Iteration trigger that produces a lossless phase-by-phase archived iteration record and leaves Open/Aligned pages untouched.",
+    "rationale": "Preserves start-to-finish traceability (Problem -> Decisions -> Model & Design -> Execution -> Results) while keeping active phases clean.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-iteration-states"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T19:01:56.235Z"
+  },
+  "updatedAt": "2026-12-25T19:01:56.235Z"
+}

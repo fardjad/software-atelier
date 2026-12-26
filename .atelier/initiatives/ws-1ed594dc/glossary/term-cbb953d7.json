@@ -1,9 +1,0 @@
-{
-  "id": "term-cbb953d7",
-  "area": "Persistence",
-  "term": "Runtime Queue Isolation",
-  "definition": "Storage boundary that keeps ephemeral, machine-local runtime queues (pending agent signals and unread inbox notifications) gitignored and separate from shareable planning artifacts.",
-  "aliases": [],
-  "invariants": [],
-  "updatedAt": "2026-12-19T23:02:42.600Z"
-}

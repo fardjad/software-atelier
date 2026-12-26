@@ -1,0 +1,21 @@
+{
+  "id": "dec-core-minimal-blocks-and-entities",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-core-minimal-blocks-and-entities",
+    "title": "Minimal Core: move Question, Diagram, and CodebaseExplorer to Embedded Playbook",
+    "verdict": "Move Question (phase-questions), Diagram (diagrams-canvas and [[diagram:...]] inline embed), and CodebaseExplorer (codebase-explorer) out of Core into the Embedded Playbook alongside Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, BuildReport, and grilling-tree. Core ships only 2 document blocks (guidance-banner and markdown-sections) plus open extension points for UI blocks, sidebar views, inline Markdown embeds ([[kind:id]]), custom CommentTarget kinds, and validators.",
+    "rationale": "Achieves a genuinely minimal, methodology-agnostic Core with zero special-cased blocks or entities. Every rich interactive widget (questions, SVG diagrams, codebase explorer, grilling tree, plan execution, decisions, glossary, sources) exercises and proves the public Playbook/Extension contract.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-core-no-privileged-playbook",
+      "dec-core-move-methodology-collections"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T23:48:01.171Z"
+  },
+  "updatedAt": "2026-12-25T23:48:01.171Z"
+}

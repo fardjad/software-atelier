@@ -1,0 +1,40 @@
+{
+  "id": "q-disc-measures-proof",
+  "collection": "questions",
+  "data": {
+    "id": "q-disc-measures-proof",
+    "phase": "discover",
+    "title": "Proving the Quantifiable Measures in 02-hypotheses-and-measures",
+    "prompt": "Two targets in `02-hypotheses-and-measures` currently have no measurement mechanism:\n\n1. **Review focus (`≥ 80%` on Domain Model, Invariants, Decisions & Plan Checks)** — nothing tracks where a human spends minutes.\n2. **Signal latency (`< 5s` signal delivery)** — signal timestamps exist in `.atelier/`, so we *can* compute it, or leave it unmeasured.\n\nHow should we handle uninstrumented metrics?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "deterministic-only-plus-timing",
+        "label": "Option A — Compute proxy metrics from `.atelier/` state",
+        "description": "Derive real numbers automatically from workspace JSON (e.g. *12 of 16 human comments targeted Model/Decisions/Plan* and *median `createdAt → acknowledgedAt` = 1.2s*). No stopwatch or external analytics.",
+        "recommended": true
+      },
+      {
+        "id": "keep-qualitative",
+        "label": "Option B — Keep subjective targets as North-Star goals",
+        "description": "Keep *≥ 80% review focus* as a manual Yes/No reflection in **5. Report & Iterate**. Zero extra instrumentation code."
+      },
+      {
+        "id": "strict-automated-only",
+        "label": "Option C — Strict automated checks only",
+        "description": "Drop human-behavior metrics completely; only keep 100% deterministic assertions (e.g. `0` stale one-way-door decisions at Plan handoff, `0` hexagonal import violations in `bun test`)."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-19T19:38:16.282Z",
+    "answer": {
+      "selectedOptionIds": [
+        "deterministic-only-plus-timing"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-19T19:39:14.848Z"
+    }
+  },
+  "updatedAt": "2026-12-19T19:38:16.282Z"
+}

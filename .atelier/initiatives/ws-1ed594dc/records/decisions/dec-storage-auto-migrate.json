@@ -1,0 +1,21 @@
+{
+  "id": "dec-storage-auto-migrate",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-storage-auto-migrate",
+    "title": "Dual-read legacy monolithic JSON and auto-migrate to per-record layout on write",
+    "verdict": "FilesystemWorkspaceRepository transparently reads both legacy monolithic files (.atelier/index.json, initiatives/<id>/*.json) and the new per-record + .atelier/.local/ layout, automatically migrating each touched collection/state to the new layout on write and removing the superseded legacy file.",
+    "rationale": "Gives zero-ceremony upgrades for existing .atelier/ workspaces without requiring a manual migration command, while ensuring any workspace written by the new version converges cleanly to the conflict-free layout.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-storage-per-record",
+      "dec-storage-local-state"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T17:44:05.285Z"
+  },
+  "updatedAt": "2026-12-25T17:44:05.285Z"
+}

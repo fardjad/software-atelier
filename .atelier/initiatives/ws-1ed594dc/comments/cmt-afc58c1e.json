@@ -1,0 +1,36 @@
+{
+  "id": "cmt-afc58c1e",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3n2qr0",
+    "label": "\"If decisions, glossary, sources, plan, etc. move…\" (Open calls to decide (review and answer below))",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "If decisions, glossary, sources, plan, etc. move out of Core",
+      "suffix": "(or custom playbooks add risks, inciden",
+      "containerComponent": "markdown-viewer",
+      "heading": "Open calls to decide (review and answer below)",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "Yes, they should move out of core",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "If decisions, glossary, sources, plan, etc. move out of Core",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:46:07.220Z",
+  "updatedAt": "2026-12-25T23:46:41.510Z",
+  "signalId": "sig-83ca0580",
+  "resolutionNote": "Recorded dec-core-move-methodology-collections moving Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, and BuildReport (and their blocks/views) out of Core into Embedded Playbook; narrowed q-core-entities-picks and q-core-ui-blocks-picks to only the 3 remaining borderline primitives (Question, Diagram, CodebaseExplorer).",
+  "resolvedAt": "2026-12-25T23:46:41.510Z"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "dec-core-playbook-archive-policy",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-core-playbook-archive-policy",
+    "title": "Playbook and Template-driven Archive Policy (declarative + optional hooks)",
+    "verdict": "Core owns the Iteration History container, timeline, search indexing, and settled Page snapshots. Templates declare archivePolicy (archive-on-close vs. keep-living); Playbooks declare stage connector labels and collections to auto-snapshot by page reference, plus optional onCloseIteration hooks (deterministic cleanup or agent signals) and custom archive stage renderers.",
+    "rationale": "Gives declarative playbooks zero-code archiving while letting code Playbooks (including Embedded Hyperagentic) run custom cleanup and render Playbook-owned archived artifacts cleanly.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-core-no-privileged-playbook",
+      "dec-core-open-phases"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T00:02:25.541Z"
+  },
+  "updatedAt": "2026-12-26T00:02:25.541Z"
+}

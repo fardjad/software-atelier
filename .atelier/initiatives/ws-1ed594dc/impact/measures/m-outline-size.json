@@ -1,8 +1,0 @@
-{
-  "id": "m-outline-size",
-  "metric": "Size of atelier outline --workspace .atelier output",
-  "target": "< 2,500 bytes (~625 tokens)",
-  "observed": "3,075 bytes (~770 tokens vs. 335,457 bytes snapshot — 99.1% reduction)",
-  "status": "met",
-  "notes": "Measured via bun run src/cli.ts outline --workspace .atelier | wc -c"
-}

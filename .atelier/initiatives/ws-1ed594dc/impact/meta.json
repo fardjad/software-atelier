@@ -1,9 +1,5 @@
 {
-  "summary": "All 3 token-efficiency and discovery recall criteria verified: outline reduced snapshot from 335,457 bytes to 3,075 bytes (99.1% reduction), compact drift reduced 17,723 bytes to <530 bytes (97-99% reduction), and archived Iteration #1 is now searchable via atelier search ( iteration group hits).",
-  "updatedAt": "2026-12-25T20:43:26.289Z",
-  "measureOrder": [
-    "m-outline-size",
-    "m-compact-drift-size",
-    "m-archive-search-recall"
-  ]
+  "summary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings.",
+  "overallVerdict": "validated",
+  "updatedAt": "2026-12-26T00:50:24.578Z"
 }

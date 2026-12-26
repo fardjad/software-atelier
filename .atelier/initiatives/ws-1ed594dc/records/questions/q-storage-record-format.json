@@ -1,0 +1,40 @@
+{
+  "id": "q-storage-record-format",
+  "collection": "questions",
+  "data": {
+    "id": "q-storage-record-format",
+    "phase": "discuss",
+    "title": "Shared artifact file layout for conflict-free Git collaboration",
+    "prompt": "How should shared initiative collections (comments, decisions, glossary, diagrams, questions, sources, plan steps, impact measures) be stored to avoid Git merge conflicts?",
+    "kind": "tradeoff",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "one-file-per-record",
+        "label": "One file per record directories (recommended)",
+        "description": "Store each item in its own file (e.g. decisions/<id>.json, comments/<id>.json, plan/steps/<id>.json) plus midpoint ordering for pages. Zero merge conflicts on concurrent adds/edits/deletes of different items; fits bounded initiatives cleanly.",
+        "recommended": true
+      },
+      {
+        "id": "jsonl-append",
+        "label": "JSONL / NDJSON append logs",
+        "description": "Fewer files, but concurrent appends on two branches still conflict at EOF in Git, and editing/resolving existing records rewrites mid-file lines."
+      },
+      {
+        "id": "custom-git-merge-driver",
+        "label": "Keep monolithic JSON + custom Git merge driver",
+        "description": "Requires every contributor to install and configure a custom .gitattributes merge driver locally; breaks on GitHub web merges and fresh clones."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T17:38:55.415Z",
+    "answer": {
+      "selectedOptionIds": [
+        "one-file-per-record"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-25T17:42:03.436Z"
+    }
+  },
+  "updatedAt": "2026-12-25T17:38:55.415Z"
+}

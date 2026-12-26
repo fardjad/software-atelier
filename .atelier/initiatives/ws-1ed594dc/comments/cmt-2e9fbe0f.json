@@ -1,0 +1,37 @@
+{
+  "id": "cmt-2e9fbe0f",
+  "phase": "model",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3o689l",
+    "label": "\"├── playbooks/*.yaml # Project-local declarative…\" (Core persistence layout (.atelier/))",
+    "selector": "#page-05-cli-and-persistence-design",
+    "textSelection": {
+      "quote": "├── playbooks/*.yaml # Project-local declarative playbooks ├── templates/*.yaml # Project-local template overrides",
+      "prefix": "\"singleton\") │ └── report/default.json",
+      "suffix": "├── extensions/<name>/{server,client} #",
+      "containerComponent": "markdown-viewer",
+      "heading": "Core persistence layout (.atelier/)",
+      "pageSlug": "05-cli-and-persistence-design"
+    }
+  },
+  "author": "human",
+  "body": "should't templates be part of the playbook?",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/05-cli-and-persistence-design",
+    "targetExcerpt": "├── playbooks/*.yaml # Project-local declarative playbooks ├── templates/*.yaml # Project-local template overrides",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-26T00:16:49.506Z",
+  "updatedAt": "2026-12-26T00:17:18.580Z",
+  "signalId": "sig-2f41d43f",
+  "resolutionNote": "Recorded dec-core-unified-extension-layout: templates now always belong inside Playbooks/Extensions; removed separate top-level .atelier/playbooks/ and .atelier/templates/ in favor of unified .atelier/extensions/<name>/ (playbook.yaml, templates/*.yaml, server.ts, client.tsx), and added lossless v1->v2 migration coverage.",
+  "resolvedAt": "2026-12-26T00:17:18.580Z"
+}

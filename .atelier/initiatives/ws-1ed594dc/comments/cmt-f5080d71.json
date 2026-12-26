@@ -1,0 +1,35 @@
+{
+  "id": "cmt-f5080d71",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3ndhtj",
+    "label": "\"Move the entire Impact view UI to Playbook (Core…\" (Only uncertain UI surfaces left to decide (q-core-uncertain-surfaces))",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "Move the entire Impact view UI to Playbook (Core stores raw telemetry only).",
+      "containerComponent": "markdown-viewer",
+      "heading": "Only uncertain UI surfaces left to decide (q-core-uncertain-surfaces)",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "yes",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "Move the entire Impact view UI to Playbook (Core stores raw telemetry only).",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:54:28.861Z",
+  "updatedAt": "2026-12-25T23:58:01.951Z",
+  "signalId": "sig-f493ba86",
+  "resolutionNote": "Recorded dec-core-playbook-owned-views (Phase Cover, Impact View UI, Initiative Home owned by Playbook) and dec-core-archive-replaces-absorb (Archive contract replaces Absorb & Remove); closed q-core-uncertain-surfaces; added focused preview page 02c-collection-link-strips and q-core-collection-link-strips for the 4 one-line link strips.",
+  "resolvedAt": "2026-12-25T23:58:01.951Z"
+}

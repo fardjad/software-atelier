@@ -1,0 +1,56 @@
+{
+  "id": "default",
+  "collection": "report",
+  "data": {
+    "status": "passed",
+    "summary": "Completed all 6 steps of the Core, Uniform CLI, and Zero-Privilege Embedded Playbook Refactor (v2.0.0) plus post-audit boundary hardening and UI parity restoration. Core now owns strictly methodology-agnostic persistence, uniform atelier record CLI, open PhaseId/DocumentType/CommentTarget/SignalAction, 2 document blocks plus public client registries (including Playbook contextActions, formatSignalLabel, phase-nested SidebarViewSpec, and archiveStageExtras), namespaced /api/ext/<namespace>/ sub-routers, Archive lifecycle contract, and automatic version-skew migration dispatcher. The Embedded Hyperagentic Playbook runs 100% on the public PlaybookBundle contract with verified zero-privilege parity.",
+    "builtItems": [
+      "Minimal Core domain types (PhaseId = string, DocumentType = note | string, 2 Core blocks, generic CollectionSpec/Record, AlignmentPolicy, ArchivePolicy, LogicalMigrationContext, PlaybookBundle)",
+      "Shrunk WorkspaceRepository with generic records/<collection>/<id>.json and storage-private v1->v2 physical layout upgrade",
+      "Core automatic version-skew migration dispatcher and uniform atelier record upsert|get|list|delete CLI (src/cli.ts + src/bin.ts composition root)",
+      "Isolated Hono /api/ext/<namespace>/ sub-routers with slug validation, duplicate rejection, and storage-agnostic PlaybookServerContext (no workspaceDir)",
+      "Minimal 2-block Core React shell with public client registries (registerBlocks, registerInlineEmbed, registerSidebarViews, registerPlaybookViews, extensionApiUrl, contextActions, formatSignalLabel, archiveStageExtras) and full v2 standalone runtime bridge (__ATELIER_RUNTIME__ for React, software-atelier/client, and software-atelier/model)",
+      "Self-contained Embedded Hyperagentic PlaybookBundle (src/playbooks/hyperagentic/) with 7 collections, 16 templates, 12 blocks, [[diagram:...]] interactive color-coded SVG embed, horizontal GrillingTreeCanvas, phase-nested views, Living Decisions filter bar, single-box Discovery Sources with inline editing, bidirectional Archive hover highlighting, Alignment/Archive/Migration policies, validators, and scoped /api/ext/hyperagentic-software/* routes",
+      "7 automated architectural & runtime tests in src/atelier.test.ts (including full-tree m-core-zero-hyperagentic-refs and m-playbook-zero-privilege-parity) and updated SKILL.md + docs/"
+    ],
+    "checkResults": [
+      {
+        "checkId": "chk-typecheck",
+        "passed": true,
+        "details": "tsc --noEmit passed with 0 errors"
+      },
+      {
+        "checkId": "chk-lint-format",
+        "passed": true,
+        "details": "biome check passed across all modified/created files (0 errors, 0 warnings)"
+      },
+      {
+        "checkId": "chk-client-build",
+        "passed": true,
+        "details": "build:client:prod (dist/client) and build:client (.tmp) succeeded"
+      },
+      {
+        "checkId": "chk-full-tests",
+        "passed": true,
+        "details": "bun test passed (7 pass, 0 fail, 30 expect() calls including full-Core zero-leak scan, Playbook zero-privilege parity, custom RFC Playbook E2E, uniform CLI parity, and v1 auto-migration)"
+      },
+      {
+        "checkId": "chk-workspace-validate",
+        "passed": true,
+        "details": "Real .atelier/ workspace passed validate --strict (8 pages, 102 records, 5 inline Mermaid blocks, 0 errors, 0 warnings)"
+      }
+    ],
+    "blockers": [],
+    "deviations": [
+      "Introduced src/bin.ts as the thin CLI executable composition root so src/cli.ts stays 100% Core-pure with zero imports from src/playbooks/."
+    ],
+    "remainingWork": [],
+    "machineryImprovements": [
+      "Switched Core Hono SPA fallback from app.get(*) to app.notFound() so dynamically mounted /api/ext/<namespace>/* Playbook and Extension routes always resolve before SPA HTML fallback.",
+      "Added full-tree m-core-zero-hyperagentic-refs and m-playbook-zero-privilege-parity fitness tests in src/atelier.test.ts to permanently enforce the Core/Playbook boundary.",
+      "Synced standalone-extension-builder.ts __ATELIER_RUNTIME__ bridge with all v2 software-atelier/client and software-atelier/model exports."
+    ],
+    "updatedAt": "2026-12-26T01:37:00.000Z"
+  },
+  "updatedAt": "2026-12-26T01:37:04.368Z"
+}

@@ -1,9 +1,0 @@
-{
-  "id": "term-546ff26c",
-  "area": "Decision & Review",
-  "term": "One-Way Door",
-  "definition": "A hard-to-reverse decision (schemas, external APIs, security boundaries, core invariants) requiring deliberate human verdict before plan compilation.",
-  "aliases": [],
-  "invariants": [],
-  "updatedAt": "2026-12-19T18:56:07.601Z"
-}

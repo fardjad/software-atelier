@@ -1,0 +1,20 @@
+{
+  "id": "dec-storage-validate-orphans",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-storage-validate-orphans",
+    "title": "Detect orphaned comments and broken cross-branch references in atelier validate",
+    "verdict": "Keep per-record deletion simple without tombstones and extend validateWorkspace() / atelier validate to detect comments targeting deleted pages, diagrams, or questions alongside broken page: and dependsOn references.",
+    "rationale": "Surfaces post-merge semantic conflicts (e.g. Branch A deletes a page while Branch B comments on it) deterministically in validation and UI banners without adding distributed tombstone complexity.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-storage-per-record"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T17:51:04.599Z"
+  },
+  "updatedAt": "2026-12-25T17:51:04.599Z"
+}

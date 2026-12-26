@@ -1,0 +1,37 @@
+{
+  "id": "q-core-ui-blocks-picks",
+  "collection": "questions",
+  "data": {
+    "id": "q-core-ui-blocks-picks",
+    "phase": "discuss",
+    "title": "Which of the remaining 3 UI blocks stay in Core?",
+    "prompt": "Settled in Core: guidance-banner, markdown-sections. Settled in Embedded Playbook: grilling-tree, executable-plan-spec, decisions-ledger, discovery-input, glossary-table. Select which of the remaining 3 blocks stay in Core (see 02b-ui-blocks-gallery).",
+    "kind": "multi-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "phase-questions",
+        "label": "phase-questions (interactive Open Questions batch widget)",
+        "recommended": true
+      },
+      {
+        "id": "diagrams-canvas",
+        "label": "diagrams-canvas + [[diagram:...]] interactive SVG embeds",
+        "recommended": true
+      },
+      {
+        "id": "codebase-explorer",
+        "label": "codebase-explorer (repo codebase-layout.yaml interactive tree)",
+        "recommended": true
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T23:46:41.218Z",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "Only guidance-banner and markdown-sections stay in Core; all other 8 blocks (phase-questions, grilling-tree, executable-plan-spec, codebase-explorer, decisions-ledger, discovery-input, diagrams-canvas, glossary-table) move to the Embedded Playbook.",
+      "answeredAt": "2026-12-25T23:48:01.313Z"
+    }
+  },
+  "updatedAt": "2026-12-25T23:46:41.218Z"
+}

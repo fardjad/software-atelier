@@ -1,0 +1,21 @@
+{
+  "id": "dec-core-playbook-alignment",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-core-playbook-alignment",
+    "title": "Playbook-controlled Alignment Policy (declarative + optional TS hook)",
+    "verdict": "Core owns the generic dependency graph, content-hash baselines, drift preview, and reconcile mechanics. Playbooks control alignment via declarative defaults (ordered phaseFlow edges, templateDependencies, declarative settleRules) plus an optional pure TypeScript AlignmentPolicy hook (computePhaseFlowEdges, evaluateAlignment) for custom logic.",
+    "rationale": "Simple YAML/JSON playbooks work declaratively without code while full code Playbooks (including Embedded Hyperagentic) can implement rich settlement rules through the exact same public contract.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-core-no-privileged-playbook",
+      "dec-core-open-phases"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T00:02:18.029Z"
+  },
+  "updatedAt": "2026-12-26T00:02:18.029Z"
+}

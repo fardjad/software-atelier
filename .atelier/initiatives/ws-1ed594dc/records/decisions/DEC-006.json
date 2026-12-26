@@ -1,0 +1,18 @@
+{
+  "id": "DEC-006",
+  "collection": "decisions",
+  "data": {
+    "id": "DEC-006",
+    "title": "Flat Sharp-Corner Design System",
+    "verdict": "Adopt a flat, sharp-corner editorial design system (border-radius: 0, no drop shadows, 1px hairline borders, CSS light-dark() semantic palette) with System/Light/Dark toggle.",
+    "rationale": "High information density and crisp visual hierarchy for technical documents.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-19T20:27:22.265Z"
+  },
+  "updatedAt": "2026-12-19T20:27:22.265Z"
+}

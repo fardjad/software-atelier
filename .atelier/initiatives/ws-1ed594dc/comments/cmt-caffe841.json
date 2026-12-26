@@ -1,0 +1,35 @@
+{
+  "id": "cmt-caffe841",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3ng1ys",
+    "label": "\"1 4 collection link strips (decisions-ledger, di…\" (Only uncertain UI surfaces left to decide (q-core-uncertain-surfaces))",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "1 4 collection link strips (decisions-ledger, discovery-input, diagrams-canvas, glossary-table) Each renders a 1-line bar jumping to a sidebar view. Replace all 4 with 1 generic Core collection-link block usable by any Playbook collection. Let each Playbook register its own link-strip blocks (or drop them in favor of sidebar nav).",
+      "containerComponent": "markdown-viewer",
+      "heading": "Only uncertain UI surfaces left to decide (q-core-uncertain-surfaces)",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "I don't understand what this is about, let's show these in a page one by one so I can undertand",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "1 4 collection link strips (decisions-ledger, discovery-input, diagrams-canvas, glossary-table) Each renders a 1-line bar jumping to a sidebar view. Replace all 4 with 1 generic Core collection-link block usable by any Playbook collection. Let each Playbook register its own link-strip blocks (or drop them in favor of sidebar nav).",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:56:28.282Z",
+  "updatedAt": "2026-12-25T23:58:01.951Z",
+  "signalId": "sig-f493ba86",
+  "resolutionNote": "Recorded dec-core-playbook-owned-views (Phase Cover, Impact View UI, Initiative Home owned by Playbook) and dec-core-archive-replaces-absorb (Archive contract replaces Absorb & Remove); closed q-core-uncertain-surfaces; added focused preview page 02c-collection-link-strips and q-core-collection-link-strips for the 4 one-line link strips.",
+  "resolvedAt": "2026-12-25T23:58:01.951Z"
+}

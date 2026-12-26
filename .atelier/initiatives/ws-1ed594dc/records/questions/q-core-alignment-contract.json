@@ -1,0 +1,40 @@
+{
+  "id": "q-core-alignment-contract",
+  "collection": "questions",
+  "data": {
+    "id": "q-core-alignment-contract",
+    "phase": "discuss",
+    "title": "How should a Playbook control Alignment & Iteration settlement?",
+    "prompt": "Core owns the generic dependency graph, content-hash baselines, drift preview, and reconcile. How should a Playbook define its own phase-flow edges and open -> aligned -> settled transitions?",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "hybrid-declarative-plus-hook",
+        "label": "Declarative defaults + optional TypeScript AlignmentPolicy hook (recommended)",
+        "description": "YAML/JSON playbooks declare phaseFlow (ordered phase edges + templateDependencies) and declarative settleRules (e.g., no-drift, criteria-met, measures-recorded). Full code Playbooks (including Embedded Hyperagentic) can also supply a pure TypeScript AlignmentPolicy evaluator for custom logic.",
+        "recommended": true
+      },
+      {
+        "id": "declarative-rules-only",
+        "label": "Purely declarative YAML/JSON alignment rules",
+        "description": "All playbooks express phase-flow and settlement strictly through Core's built-in declarative rule primitives. Easy to serialize and inspect, cannot run arbitrary custom predicates."
+      },
+      {
+        "id": "ts-hook-only",
+        "label": "TypeScript AlignmentPolicy interface only",
+        "description": "Every playbook provides a JS/TS module implementing computePhaseFlowEdges() and evaluateAlignment(). Maximum power, requires code even for simple custom YAML playbooks."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T23:41:22.435Z",
+    "answer": {
+      "selectedOptionIds": [
+        "hybrid-declarative-plus-hook"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T00:01:30.558Z"
+    }
+  },
+  "updatedAt": "2026-12-25T23:41:22.435Z"
+}

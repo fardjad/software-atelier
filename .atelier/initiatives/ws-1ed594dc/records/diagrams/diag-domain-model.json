@@ -1,0 +1,175 @@
+{
+  "id": "diag-domain-model",
+  "collection": "diagrams",
+  "data": {
+    "id": "diag-domain-model",
+    "phase": "model",
+    "title": "Domain Aggregate Map — PlaybookBundle, Core Containers & Records",
+    "description": "How any PlaybookBundle (Embedded or Extension) configures a Core Initiative, open Phases, Pages, generic Record Collections, Comments, Signals, and Iteration Archives.",
+    "kind": "svg-declarative",
+    "svgSpec": {
+      "viewBox": {
+        "width": 980,
+        "height": 480
+      },
+      "regions": [
+        {
+          "id": "reg-playbook",
+          "label": "PlaybookBundle (Embedded or Extension)",
+          "x": 20,
+          "y": 20,
+          "width": 270,
+          "height": 435,
+          "tone": "accent"
+        },
+        {
+          "id": "reg-initiative",
+          "label": "Core Initiative (.atelier/initiatives/<id>/)",
+          "x": 355,
+          "y": 20,
+          "width": 605,
+          "height": 435,
+          "tone": "success"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "dom-playbook",
+          "label": "PlaybookManifest",
+          "subtitle": "open Phases, version, requiredPhases",
+          "x": 45,
+          "y": 72,
+          "width": 220,
+          "height": 68,
+          "tone": "accent"
+        },
+        {
+          "id": "dom-template",
+          "label": "DocumentTemplate",
+          "subtitle": "blocks, actions, archivePolicy",
+          "x": 45,
+          "y": 212,
+          "width": 220,
+          "height": 68,
+          "tone": "accent"
+        },
+        {
+          "id": "dom-policies",
+          "label": "Collections & Policies",
+          "subtitle": "Alignment, Archive, Migrations, UI",
+          "x": 45,
+          "y": 352,
+          "width": 220,
+          "height": 68,
+          "tone": "neutral"
+        },
+        {
+          "id": "dom-init",
+          "label": "Initiative (config.json)",
+          "subtitle": "playbookId, playbookVersion, phases",
+          "x": 385,
+          "y": 72,
+          "width": 220,
+          "height": 68,
+          "tone": "success"
+        },
+        {
+          "id": "dom-page",
+          "label": "PageDocument (pages/*.md)",
+          "subtitle": "open phase/docType, dependsOn",
+          "x": 385,
+          "y": 212,
+          "width": 220,
+          "height": 68,
+          "tone": "success"
+        },
+        {
+          "id": "dom-records",
+          "label": "CollectionRecord",
+          "subtitle": "records/<collection>/<id>.json",
+          "x": 385,
+          "y": 352,
+          "width": 220,
+          "height": 68,
+          "tone": "accent"
+        },
+        {
+          "id": "dom-comment",
+          "label": "Comment (open target kind)",
+          "subtitle": "text, section, region, custom",
+          "x": 715,
+          "y": 72,
+          "width": 220,
+          "height": 68,
+          "tone": "warning"
+        },
+        {
+          "id": "dom-signal",
+          "label": "Signal (single / batch)",
+          "subtitle": "workspace | self-dev | migrate",
+          "x": 715,
+          "y": 212,
+          "width": 220,
+          "height": 68,
+          "tone": "warning"
+        },
+        {
+          "id": "dom-archive",
+          "label": "ArchivedIteration & Impact",
+          "subtitle": "pagesByPhase, collections, telemetry",
+          "x": 715,
+          "y": 352,
+          "width": 220,
+          "height": 68,
+          "tone": "neutral"
+        }
+      ],
+      "edges": [
+        {
+          "id": "de-1",
+          "from": "dom-playbook",
+          "to": "dom-init",
+          "label": "instantiates"
+        },
+        {
+          "id": "de-2",
+          "from": "dom-template",
+          "to": "dom-page",
+          "label": "shapes"
+        },
+        {
+          "id": "de-3",
+          "from": "dom-policies",
+          "to": "dom-records",
+          "label": "validates & indexes"
+        },
+        {
+          "id": "de-4",
+          "from": "dom-init",
+          "to": "dom-page",
+          "label": "owns 0..N"
+        },
+        {
+          "id": "de-5",
+          "from": "dom-page",
+          "to": "dom-comment",
+          "label": "annotated by"
+        },
+        {
+          "id": "de-6",
+          "from": "dom-comment",
+          "to": "dom-signal",
+          "label": "flushes to"
+        },
+        {
+          "id": "de-7",
+          "from": "dom-records",
+          "to": "dom-archive",
+          "label": "snapshotted via ArchivePolicy"
+        }
+      ]
+    },
+    "updatedAt": "2026-12-26T00:12:11.340Z"
+  },
+  "updatedAt": "2026-12-26T00:12:11.340Z"
+}

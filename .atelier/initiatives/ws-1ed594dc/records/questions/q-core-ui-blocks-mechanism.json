@@ -1,0 +1,40 @@
+{
+  "id": "q-core-ui-blocks-mechanism",
+  "collection": "questions",
+  "data": {
+    "id": "q-core-ui-blocks-mechanism",
+    "phase": "discuss",
+    "title": "How should UI blocks be split between Core and Playbooks?",
+    "prompt": "Pick the registration architecture for interactive document blocks (see Table 1 in 02-core-vs-playbook-inventory).",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "playbook-block-registry",
+        "label": "Core primitives + Playbook block registry (recommended)",
+        "description": "Core renders universal blocks directly; each Playbook (including Hyperagentic) registers its methodology-specific blocks into the same block registry that workspace extensions already use.",
+        "recommended": true
+      },
+      {
+        "id": "shared-core-catalog",
+        "label": "Shared core block library (opt-in)",
+        "description": "All 10 built-in blocks stay compiled in core; playbooks pick which blocks to compose via template.blocks[]. Custom blocks still use workspace extensions."
+      },
+      {
+        "id": "minimal-core-blocks",
+        "label": "Minimal core (Markdown + guidance + questions only)",
+        "description": "Core ships only markdown-sections, guidance-banner, and phase-questions; every structured block (diagrams, plan, decisions, glossary, grilling) registers through playbooks."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T23:16:17.362Z",
+    "answer": {
+      "selectedOptionIds": [
+        "playbook-block-registry"
+      ],
+      "freeText": "Core ships only guidance-banner and markdown-sections (plus open registries for blocks, sidebar views, inline Markdown embeds like [[diagram:...]], and CommentTarget kinds); Embedded Playbook and Extensions register all other blocks through the same public registry.",
+      "answeredAt": "2026-12-25T23:48:01.376Z"
+    }
+  },
+  "updatedAt": "2026-12-25T23:16:17.362Z"
+}

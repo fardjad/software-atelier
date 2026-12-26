@@ -1,0 +1,35 @@
+{
+  "id": "cmt-7c311926",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3n61nl",
+    "label": "\"How templates and Playbooks control what gets ar…\" (Open calls to decide (review and answer below))",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "How templates and Playbooks control what gets archived (vs. kept living), how archived stages connect, and how Playbook artifacts snapshot and render in Iteration History.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Open calls to decide (review and answer below)",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "yes, let's do that too",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "How templates and Playbooks control what gets archived (vs. kept living), how archived stages connect, and how Playbook artifacts snapshot and render in Iteration History.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:48:41.320Z",
+  "updatedAt": "2026-12-25T23:52:53.193Z",
+  "signalId": "sig-e96ee790",
+  "resolutionNote": "Cleaned up Phase 2: recorded dec-core-playbook-alignment, dec-core-playbook-archive-policy, and dec-core-playbook-owned-migration; closed q-core-phase-migration; removed redundant 02b-ui-blocks-gallery; focused 02-core-vs-playbook-inventory on the 8 settled decisions, only the 5 remaining uncertain UI surfaces (q-core-uncertain-surfaces), and the 4 open contract questions.",
+  "resolvedAt": "2026-12-25T23:52:53.193Z"
+}

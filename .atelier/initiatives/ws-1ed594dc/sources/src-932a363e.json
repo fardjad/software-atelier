@@ -1,7 +1,0 @@
-{
-  "id": "src-932a363e",
-  "title": "DESIGN.md — Product & Architecture Vision",
-  "kind": "note",
-  "content": "Core product vision: replace linear chat / flat plan.md with a self-contained Agent Skill bundling an interactive HTML docbook, background signaling CLI, Playbook templates, living decisions with dependency staleness, and vendored domain-modeling + grilling guides.",
-  "addedAt": "2026-12-19T18:56:06.529Z"
-}

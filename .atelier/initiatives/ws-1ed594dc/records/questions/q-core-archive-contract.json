@@ -1,0 +1,40 @@
+{
+  "id": "q-core-archive-contract",
+  "collection": "questions",
+  "data": {
+    "id": "q-core-archive-contract",
+    "phase": "discuss",
+    "title": "How should Playbooks and Templates shape Iteration History archives?",
+    "prompt": "Core archives settled Page primitives and their page: links into a generic phase-ordered iteration record. How should Playbooks and Templates control everything beyond Core primitives (which pages archive vs. stay living, stage connector labels, which Playbook collection records snapshot, post-close cleanup, and custom archive rendering)?",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "declarative-plus-archive-hooks",
+        "label": "Template archivePolicy + Playbook stage/collection specs + optional hooks (recommended)",
+        "description": "Templates declare archivePolicy (archive-on-close vs. keep-living). Playbooks declare stage connector labels and which collections snapshot relevant record IDs (referenced by archived pages), plus optional onCloseIteration cleanup and custom archive stage renderers.",
+        "recommended": true
+      },
+      {
+        "id": "declarative-only",
+        "label": "Declarative manifest rules only (no custom archive hooks)",
+        "description": "Templates set archivePolicy and Playbooks declare stage labels and collection IDs to auto-snapshot by page reference; Core renders all archived collections with a generic card layout."
+      },
+      {
+        "id": "playbook-hook-only",
+        "label": "Full Playbook archive collector & renderer hooks",
+        "description": "Core only snapshots pages and invokes Playbook's collectArchiveArtifacts() and renderArchiveStage() hooks. Maximum flexibility, requires code even for simple custom playbooks."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T23:45:32.953Z",
+    "answer": {
+      "selectedOptionIds": [
+        "declarative-plus-archive-hooks"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T00:01:30.558Z"
+    }
+  },
+  "updatedAt": "2026-12-25T23:45:32.953Z"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "term-077af38f",
+  "collection": "glossary",
+  "data": {
+    "id": "term-077af38f",
+    "area": "Core Containers",
+    "term": "Playbook",
+    "definition": "A self-contained methodology bundle registered on Core via the public Playbook/Extension contract. Combines a manifest (open phases, templates, Record Collections, alignment/archive specs) with optional TypeScript hooks (alignment, archive, migrations, validators), scoped backend routes (/api/ext/<slug>/*), and client UI registrations (views, blocks, inline embeds). Both the Embedded Playbook and custom Extensions implement the exact same Playbook contract.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T00:18:55.915Z"
+  },
+  "updatedAt": "2026-12-26T00:18:55.915Z"
+}

@@ -1,0 +1,73 @@
+{
+  "id": "default",
+  "collection": "plan",
+  "data": {
+    "title": "Core, Uniform CLI, and Zero-Privilege Embedded Playbook Refactor",
+    "intent": "Eliminate all Hyperagentic methodology leaks from Core by introducing the three-layer architecture (Core, Embedded Playbook, Extensions) where the Embedded Playbook registers every phase, template, collection, view, block, inline embed, alignment rule, archive hook, validator, scoped route, and logical migration strictly through the same public PlaybookBundle contract available to external Extensions.",
+    "constraints": [
+      "Zero-privilege parity (dec-core-no-privileged-playbook): Embedded Playbook imports only public Core contracts and gets zero internal Core APIs.",
+      "Storage-agnostic Playbooks (dec-core-storage-agnostic-playbooks): Playbooks and Extensions never receive workspace filesystem paths or assume files vs. database; all routes, hooks, and Playbook migrations use Core logical ports only.",
+      "Uniform Core CLI only (dec-core-generic-collection-cli): all structured Playbook data uses atelier record upsert|get|list|delete --collection <name> with zero per-playbook CLI subcommands, preserving <3 KB outline, context --for, patch-page, compact ~90B acks, and warm listen --once.",
+      "Namespaced backend routes (dec-core-namespaced-ext-routes): Core passes an isolated Hono sub-router mounted strictly at /api/ext/<namespace>/ with slug validation and duplicate-namespace rejection at boot.",
+      "Unified .atelier/extensions/<name>/ layout (dec-core-unified-extension-layout): remove standalone top-level .atelier/playbooks/ and .atelier/templates/; templates always belong to a Playbook or Extension.",
+      "Non-goal: no remote plugin marketplace or dynamic npm package installer in this iteration."
+    ],
+    "invariants": [
+      "Core (src/model/, src/application/, src/cli.ts, Core web shell) has 0 imports from src/playbooks/ and 0 Hyperagentic template IDs, entity names, or fixed 4-phase unions.",
+      "Core ships only 2 document blocks (guidance-banner, markdown-sections) plus open client registries (blocks, sidebar views, top-level views, inline embeds [[kind:id]], open CommentTarget.kind).",
+      "Core Archive lifecycle contract replaces legacy Absorb & Remove; Playbooks control archive side effects, collection snapshots, stage connectors, and custom archive rendering.",
+      "Opening a workspace with config.playbookVersion < playbook.version automatically runs Core adapter storage upgrades followed by deterministic Playbook logical migrations and emits a migrate signal for any LLM-assisted step.",
+      "Standalone compiled binary client bridge (__ATELIER_RUNTIME__) loads Embedded Playbook and workspace Extension client bundles identically to Bun/npm installs."
+    ],
+    "steps": [],
+    "archivedSteps": [
+      {
+        "id": "step-core-contracts-and-open-types",
+        "title": "Define minimal Core domain types and public PlaybookBundle contract",
+        "description": "Make PhaseId an open string, strip BuiltinDocumentType literals (keep only \"note\" + open string), widen TemplateBlockKind to guidance-banner | markdown-sections | open string, widen CommentTarget.kind and SignalAction, generalize ArchivedIteration to pagesByPhase/phaseSnapshots/collections/artifacts, and define CollectionSpec, AlignmentPolicy, ArchivePolicy, PlaybookMigrationStep, and PlaybookBundle in src/model/.",
+        "status": "done",
+        "completedAt": "2026-12-26T00:50:24Z"
+      },
+      {
+        "id": "step-core-persistence-and-migrations",
+        "title": "Shrink WorkspaceRepository to generic collections and add automatic version-skew migration",
+        "description": "Replace 7 entity-specific repository CRUD groups with generic records(collection) methods on WorkspaceRepository; implement storage-private v1->v2 physical layout upgrade in FilesystemWorkspaceRepository (legacy entity dirs -> records/<collection>/, legacy playbooks/ & templates/ -> extensions/); implement Core's automatic migration dispatcher invoking Playbook logical migrations via storage-agnostic MigrationContext and emitting migrate signals for LLM-assisted steps.",
+        "status": "done",
+        "completedAt": "2026-12-26T00:50:24Z"
+      },
+      {
+        "id": "step-core-engines-and-uniform-cli",
+        "title": "Generalize Core engines (drift, search, validation, archive, impact) and uniform atelier record CLI",
+        "description": "Remove all hardcoded docTypes and 4-phase assumptions from dependencies.ts, playbook.ts, search.ts, validation.ts, impact-report.ts, and AtelierService; delegate alignment, archive, and domain validation to PlaybookBundle policies; replace legacy Absorb & Remove with the Core Archive contract; implement uniform atelier record upsert|get|list|delete --collection <name> and remove bespoke per-entity CLI subcommands while keeping <3 KB outline, context --for, patch-page, compact acks, and warm listen.",
+        "status": "done",
+        "completedAt": "2026-12-26T00:50:24Z"
+      },
+      {
+        "id": "step-server-namespaced-routes-and-client-registries",
+        "title": "Enforce namespaced /api/ext/<namespace>/ sub-routers and minimal Core client shell registries",
+        "description": "Mount every Playbook and Extension server module on an isolated Hono sub-router at /api/ext/<namespace>/ with slug validation, duplicate-namespace rejection, and storage-agnostic PlaybookServerContext (no workspaceDir); expose registerBlocks, registerInlineEmbed, registerSidebarViews, registerPlaybookViews, and extensionApiUrl in software-atelier/client; trim App.tsx, DocumentCard.tsx, and MarkdownViewer.tsx to 2 Core blocks plus open registries compatible with standalone binary builds.",
+        "status": "done",
+        "completedAt": "2026-12-26T00:50:24Z"
+      },
+      {
+        "id": "step-embedded-hyperagentic-bundle",
+        "title": "Migrate Embedded Hyperagentic Playbook onto the public PlaybookBundle contract",
+        "description": "Move Question, Diagram (including [[diagram:...]] embed & SVG validator), CodebaseExplorer, Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, BuildReport, grilling-tree, 4 collection link-strip blocks, PhaseFrontPage, ImpactReportView, InitiativeFrontPage, 16 templates with archivePolicy, AlignmentPolicy, ArchivePolicy, logical v1->v2 MigrationPolicy, scoped /api/ext/hyperagentic-software/* routes, and skill-fragment.md into src/playbooks/hyperagentic/ using strictly public Core APIs.",
+        "status": "done",
+        "completedAt": "2026-12-26T00:50:24Z"
+      },
+      {
+        "id": "step-fitness-tests-and-docs-sync",
+        "title": "Add architectural fitness functions, custom Playbook E2E proof, v1 auto-migration fixture test, and sync docs",
+        "description": "Add automated tests in src/atelier.test.ts covering m-core-zero-hyperagentic-refs, m-second-playbook-proof (2-phase RFC Playbook with custom collection, block, scoped /api/ext/rfc/* route, alignment & archive hooks), m-uniform-record-cli-parity, and m-seamless-auto-migration (copied v1 .atelier/ fixture); update SKILL.md and docs/ (cli.md, architecture.md, extend-atelier.md) to match the uniform CLI and unified .atelier/extensions/<name>/ layout.",
+        "status": "done",
+        "completedAt": "2026-12-26T00:50:24Z"
+      }
+    ],
+    "checks": [],
+    "measures": [],
+    "reportInstruction": "Execute only actionable (todo) steps in order, never execute on-hold steps. Run all 5 deterministic verification checks (typecheck, check, build:client:prod, bun test, validate --strict), mark each completed step via atelier complete-step, submit the post-build report via atelier submit-report, and record all 4 measure outcomes via atelier save-impact-report.",
+    "updatedAt": "2026-12-26T01:36:31.469Z"
+  },
+  "updatedAt": "2026-12-26T01:36:31.491Z"
+}

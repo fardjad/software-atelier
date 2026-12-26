@@ -1,9 +1,0 @@
-{
-  "id": "diag-signal-sequence",
-  "phase": "model",
-  "title": "Async Human <-> Agent Collaboration Loop (Mermaid)",
-  "description": "End-to-end listen -> signal -> agent edit -> live SSE refresh / HMR cycle for both Workspace and Self-Dev modes.",
-  "kind": "mermaid",
-  "mermaidSource": "sequenceDiagram\n  participant H as Human (Atelier UI)\n  participant S as Hono Server + Repo\n  participant A as Agent (atelier listen)\n  H->>S: Edit doc / queue comments / draw ⌘⇧A region\n  H->>S: Flush Batch Signal (workspace or self-dev)\n  S-->>A: Emit pending Signal JSON line\n  A->>S: Update docs/decisions/diagrams (or UI code in Self-Dev)\n  A->>S: atelier ack <signal-id> --summary \"...\"\n  S-->>H: Auto-resolve comments + SSE live refresh / HMR",
-  "updatedAt": "2026-12-19T18:56:23.311Z"
-}

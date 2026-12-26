@@ -1,0 +1,14 @@
+{
+  "id": "term-ded4321d",
+  "collection": "glossary",
+  "data": {
+    "id": "term-ded4321d",
+    "area": "Architecture & Boundaries",
+    "term": "Core",
+    "definition": "The methodology-agnostic runtime shipped with software-atelier: persistence (WorkspaceRepository port and adapters for initiatives, pages, comments, iterations, raw impact telemetry, generic Playbook record collections, and .local/ runtime state), CLI primitives, search, generic containers (playbooks, initiatives, phases, pages), all commenting forms, signaling and signal processing, validation, Markdown editing and rendering, repo docs browser, impact telemetry store, iteration history container, and the generic alignment/drift engine.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T00:07:17.011Z"
+  },
+  "updatedAt": "2026-12-26T00:07:17.011Z"
+}

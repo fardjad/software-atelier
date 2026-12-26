@@ -1,0 +1,36 @@
+{
+  "id": "cmt-74af981e",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3n0yo2",
+    "label": "\"Iteration History\" (Confirmed in Core)",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "Iteration History",
+      "suffix": ": generic phase-map archive (ArchivedIte",
+      "containerComponent": "markdown-viewer",
+      "heading": "Confirmed in Core",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "I think a lot of what gets archived and it connects (except for primitives) in archives should be defined/influenced by the template",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "Iteration History",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:44:44.171Z",
+  "updatedAt": "2026-12-25T23:45:33.256Z",
+  "signalId": "sig-71d144f3",
+  "resolutionNote": "Refined Iteration History boundary in 02-core-vs-playbook-inventory so Core owns the generic archive container/page primitives while Playbooks and Templates drive what gets archived, stage connections, and custom artifact rendering; added q-core-archive-contract and updated tree-grilling.",
+  "resolvedAt": "2026-12-25T23:45:33.256Z"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "cmt-e5068695",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3njlqv",
+    "label": "\"Preview: The 4 Collection Link-Strip Blocks\" (Preview: The 4 Collection Link-Strip Blocks)",
+    "selector": "#page-02c-collection-link-strips",
+    "textSelection": {
+      "quote": "Preview: The 4 Collection Link-Strip Blocks",
+      "suffix": "Live one-by-one preview of decisions-led",
+      "containerComponent": "page-card",
+      "heading": "Preview: The 4 Collection Link-Strip Blocks",
+      "pageSlug": "02c-collection-link-strips"
+    }
+  },
+  "author": "human",
+  "body": "These should all be part of the playbook and get rid of this page after recording this decision",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02c-collection-link-strips",
+    "targetExcerpt": "Preview: The 4 Collection Link-Strip Blocks",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:59:13.886Z",
+  "updatedAt": "2026-12-25T23:59:35.641Z",
+  "signalId": "sig-5d6d83f6",
+  "resolutionNote": "Recorded dec-core-link-strips-in-playbook, closed q-core-collection-link-strips, deleted 02c-collection-link-strips, and updated inventory and tree-grilling (3 open contract questions remain).",
+  "resolvedAt": "2026-12-25T23:59:35.641Z"
+}

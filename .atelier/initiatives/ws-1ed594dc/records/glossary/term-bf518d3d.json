@@ -1,0 +1,14 @@
+{
+  "id": "term-bf518d3d",
+  "collection": "glossary",
+  "data": {
+    "id": "term-bf518d3d",
+    "area": "Report & Telemetry",
+    "term": "Atelier Impact",
+    "definition": "Split across Core and Playbook: Core persists raw workflow telemetry (signal/comment/drift events) and generic recorded measures, while each Playbook supplies its own Impact View UI and domain scorecards (e.g., Hyperagentic one-way doors settled and plan measure verification).",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T00:12:10.824Z"
+  },
+  "updatedAt": "2026-12-26T00:12:10.824Z"
+}

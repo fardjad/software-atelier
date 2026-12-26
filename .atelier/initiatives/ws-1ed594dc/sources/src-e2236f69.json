@@ -1,8 +1,0 @@
-{
-  "id": "src-e2236f69",
-  "title": "Hyperagentic Development Principles",
-  "kind": "link",
-  "content": "Constraints before instructions, checks before inspection, reversal-cost decision triage (cheap defaults vs hard one-way doors), domain model & invariants as highest-leverage human review surface, and fixing the machinery when builds drift.",
-  "url": "https://hyperagentic.org/",
-  "addedAt": "2026-12-19T18:56:06.614Z"
-}

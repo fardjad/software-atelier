@@ -1,0 +1,14 @@
+{
+  "id": "term-9a7bdf6c",
+  "collection": "glossary",
+  "data": {
+    "id": "term-9a7bdf6c",
+    "area": "Planning Domain",
+    "term": "Initiative",
+    "definition": "A Core container representing an isolated planning and delivery effort instantiated from a Playbook inside a repository workspace. Owns its active phases, pages, comments, iteration history, impact measurements, and any Playbook-defined structured collections.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-25T23:41:21.728Z"
+  },
+  "updatedAt": "2026-12-25T23:41:21.728Z"
+}

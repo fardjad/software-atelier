@@ -1,0 +1,40 @@
+{
+  "id": "q-edit-primitives",
+  "collection": "questions",
+  "data": {
+    "id": "q-edit-primitives",
+    "phase": "discuss",
+    "title": "Document Editing Primitives: how should `patch-page` target Markdown?",
+    "prompt": "Today, changing 1 bullet in a 150-line Atelier page via `atelier upsert-page` requires the agent to output all 150 lines (~2,500 output tokens) and receive all 150 lines echoed back (~2,500 input tokens).\n\n**Concrete example (updating 1 row in a table inside `## Current Reality`):**\n- **Option 1 (Heading-section + exact find/replace)**: `atelier patch-page <slug> --section \"## Current Reality\" --body \"...\"` for whole-section rewrites, AND `--find \"old text\" --replace \"new text\"` (fails if ambiguous, 0 line-number math). (~120 tokens total)\n- **Option 2 (Exact find/replace only)**: Only `--find` / `--replace` (like coding-agent `edit` tools). Works anywhere in the file, no heading parsing edge cases, slightly more text when replacing a whole section.\n- **Option 3 (Line-range / unified diff)**: `atelier patch-page <slug> --lines 42-45 --body \"...\"` or `--diff`. Compact, but LLMs frequently miscount line numbers and retry.\n\nWhich editing primitive(s) should `atelier patch-page` support?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "section-and-find-replace",
+        "label": "Section (`--section`) + exact `--find`/`--replace` (recommended)",
+        "description": "Zero line-number math; handles both 1-line surgical fixes and clean `## Heading` section replacements.",
+        "recommended": true
+      },
+      {
+        "id": "find-replace-only",
+        "label": "Exact `--find`/`--replace` only",
+        "description": "Simplest, most battle-tested LLM editing primitive; works for both small and large edits."
+      },
+      {
+        "id": "unified-diff",
+        "label": "Line-range / unified diff (`--diff`)",
+        "description": "Standard patch format, though more prone to LLM line-number drift."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T20:24:12.148Z",
+    "answer": {
+      "selectedOptionIds": [
+        "section-and-find-replace"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-25T20:25:10.970Z"
+    }
+  },
+  "updatedAt": "2026-12-25T20:24:12.148Z"
+}

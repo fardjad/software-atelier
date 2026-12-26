@@ -1,0 +1,35 @@
+{
+  "id": "cmt-5675ab7c",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3ndnhp",
+    "label": "\"Playbook owns and renders its own Initiative Hom…\" (Only uncertain UI surfaces left to decide (q-core-uncertain-surfaces))",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "Playbook owns and renders its own Initiative Home component.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Only uncertain UI surfaces left to decide (q-core-uncertain-surfaces)",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "yes",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "Playbook owns and renders its own Initiative Home component.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:54:36.211Z",
+  "updatedAt": "2026-12-25T23:58:01.951Z",
+  "signalId": "sig-f493ba86",
+  "resolutionNote": "Recorded dec-core-playbook-owned-views (Phase Cover, Impact View UI, Initiative Home owned by Playbook) and dec-core-archive-replaces-absorb (Archive contract replaces Absorb & Remove); closed q-core-uncertain-surfaces; added focused preview page 02c-collection-link-strips and q-core-collection-link-strips for the 4 one-line link strips.",
+  "resolvedAt": "2026-12-25T23:58:01.951Z"
+}

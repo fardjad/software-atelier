@@ -1,0 +1,37 @@
+{
+  "id": "cmt-4a73e846",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3n4cg5",
+    "label": "\"Question, Diagram, and CodebaseExplorer\" (Open calls to decide (review and answer below))",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "Question, Diagram, and CodebaseExplorer",
+      "prefix": "Only",
+      "suffix": "remain undecided between Core primitive",
+      "containerComponent": "markdown-viewer",
+      "heading": "Open calls to decide (review and answer below)",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "Let's move these out of core too",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "Question, Diagram, and CodebaseExplorer",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:47:21.996Z",
+  "updatedAt": "2026-12-25T23:48:01.999Z",
+  "signalId": "sig-cb2bcb4b",
+  "resolutionNote": "Recorded dec-core-minimal-blocks-and-entities moving Question, Diagram, and CodebaseExplorer out of Core into the Embedded Playbook too (leaving only guidance-banner and markdown-sections plus open extension registries in Core); closed q-core-entities-picks, q-core-ui-blocks-picks, and q-core-ui-blocks-mechanism; updated inventory and tree-grilling.",
+  "resolvedAt": "2026-12-25T23:48:01.999Z"
+}

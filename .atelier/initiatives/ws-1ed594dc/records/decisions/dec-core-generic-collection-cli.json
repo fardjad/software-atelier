@@ -1,0 +1,21 @@
+{
+  "id": "dec-core-generic-collection-cli",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-core-generic-collection-cli",
+    "title": "Generic Core Collection Primitive and uniform CLI only",
+    "verdict": "Core provides a per-record typed collection primitive (records/<collection>/<id>.json, JSON/Zod schema validation, automatic search indexing, drift graph participation, and outline summary) exposed strictly via a uniform generic Core CLI (atelier record upsert|get|list|delete --collection <name>), with no per-playbook CLI subcommands.",
+    "rationale": "Keeps the Core CLI compact, uniform, and free of command collisions across arbitrary Playbooks and Extensions while retaining git-safe per-record persistence, search, drift, and compact low-token acks.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-core-no-privileged-playbook",
+      "dec-core-move-methodology-collections"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T00:02:17.951Z"
+  },
+  "updatedAt": "2026-12-26T00:02:17.951Z"
+}

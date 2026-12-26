@@ -1,9 +1,0 @@
-{
-  "id": "term-50251a12",
-  "area": "Signaling & Runtime",
-  "term": "Signal",
-  "definition": "A receiver-agnostic structured trigger (single or batched) emitted by the web UI to either the `workspace` or `self-dev` queue and acknowledged via `atelier ack`.",
-  "aliases": [],
-  "invariants": [],
-  "updatedAt": "2026-12-19T18:56:07.722Z"
-}

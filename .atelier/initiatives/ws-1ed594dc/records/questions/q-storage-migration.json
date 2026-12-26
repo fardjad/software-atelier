@@ -1,0 +1,35 @@
+{
+  "id": "q-storage-migration",
+  "collection": "questions",
+  "data": {
+    "id": "q-storage-migration",
+    "phase": "discuss",
+    "title": "Migration strategy for existing monolithic .atelier/ workspaces",
+    "prompt": "How should existing workspaces using monolithic JSON arrays (*.json) migrate to the per-record layout?",
+    "kind": "tradeoff",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "dual-read-explicit-migrate",
+        "label": "Dual-read legacy JSON + explicit atelier migrate --apply (recommended)",
+        "description": "Read both legacy monolithic *.json and new per-record directories seamlessly, write new workspaces in per-record format, and let existing repos opt-in cleanly in one PR via atelier migrate --apply.",
+        "recommended": true
+      },
+      {
+        "id": "auto-migrate-on-write",
+        "label": "Auto-migrate silently on first write",
+        "description": "Zero manual command, but the first contributor to touch one comment unexpectedly rewrites the entire .atelier/ directory in their feature PR."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T17:38:55.475Z",
+    "answer": {
+      "selectedOptionIds": [
+        "auto-migrate-on-write"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-25T17:43:07.445Z"
+    }
+  },
+  "updatedAt": "2026-12-25T17:38:55.475Z"
+}

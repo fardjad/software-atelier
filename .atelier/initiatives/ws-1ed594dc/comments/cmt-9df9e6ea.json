@@ -1,0 +1,26 @@
+{
+  "id": "cmt-9df9e6ea",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "discuss",
+    "label": "2. Discuss & Decide"
+  },
+  "author": "human",
+  "body": "update questions and remove redundant pages after these recent decisions I've made and give me a clean phase 2",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:51:46.823Z",
+  "updatedAt": "2026-12-25T23:52:53.193Z",
+  "signalId": "sig-e96ee790",
+  "resolutionNote": "Cleaned up Phase 2: recorded dec-core-playbook-alignment, dec-core-playbook-archive-policy, and dec-core-playbook-owned-migration; closed q-core-phase-migration; removed redundant 02b-ui-blocks-gallery; focused 02-core-vs-playbook-inventory on the 8 settled decisions, only the 5 remaining uncertain UI surfaces (q-core-uncertain-surfaces), and the 4 open contract questions.",
+  "resolvedAt": "2026-12-25T23:52:53.193Z"
+}

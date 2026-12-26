@@ -1,0 +1,52 @@
+{
+  "id": "q-core-uncertain-surfaces",
+  "collection": "questions",
+  "data": {
+    "id": "q-core-uncertain-surfaces",
+    "phase": "discuss",
+    "title": "Which of the 5 remaining uncertain UI surfaces belong in Core (vs. Embedded Playbook)?",
+    "prompt": "All 10 original page blocks are already settled (guidance-banner + markdown-sections in Core; the other 8 in Embedded Playbook). Check every remaining uncertain UI surface below that should live in Core as a generic primitive; unchecked items move to (or are overridden by) the Embedded Playbook.",
+    "kind": "multi-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "generic-collection-link-block",
+        "label": "Replace the 4 link-strip blocks with 1 Core generic collection-link block",
+        "description": "Instead of 4 separate Playbook link strips (decisions-ledger, discovery-input, diagrams-canvas, glossary-table), Core renders a generic link strip for any registered Playbook collection.",
+        "recommended": true
+      },
+      {
+        "id": "core-phase-cover-checklist",
+        "label": "Keep PhaseFrontPage cover + completion checklist renderer in Core (data from Playbook)",
+        "description": "Core renders the standard phase cover layout and progress bar from Playbook phase metadata and criteria; Playbooks only supply data/evaluators (with optional custom cover override).",
+        "recommended": true
+      },
+      {
+        "id": "core-impact-shell-with-playbook-cards",
+        "label": "Split ImpactView: Core owns generic shell/telemetry, Playbook contributes domain metric cards",
+        "description": "Core tracks universal signal/comment/drift metrics + recorded measures; Embedded Playbook plugs in Hyperagentic-specific cards like one-way doors settled.",
+        "recommended": true
+      },
+      {
+        "id": "core-initiative-home-from-manifest",
+        "label": "Keep InitiativeFrontPage in Core, auto-generated from Playbook phases & registered views",
+        "description": "Core builds the Initiative overview dynamically from the active Playbook's phases and registered sidebar views (instead of hardcoding 4 phases + Decisions/Glossary/Diagrams).",
+        "recommended": true
+      },
+      {
+        "id": "core-absorb-and-remove",
+        "label": "Keep Absorb & Remove page delete action in Core (with Playbook absorbGuidance)",
+        "description": "Every Page in Core offers Absorb & Remove (emitting an absorb signal using the phase's absorbGuidance) alongside Discard Immediately.",
+        "recommended": true
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T23:52:52.570Z",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "Settled 4 of 5: Phase Cover, Impact View UI (Core stores raw telemetry only), and Initiative Home move to Playbook (dec-core-playbook-owned-views); Absorb & Remove is replaced by Core's Archive contract with Playbook hooks (dec-core-archive-replaces-absorb). Split item #1 (the 4 link-strip blocks) into q-core-collection-link-strips with live previews in 02c-collection-link-strips.",
+      "answeredAt": "2026-12-25T23:58:01.213Z"
+    }
+  },
+  "updatedAt": "2026-12-25T23:52:52.570Z"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "DEC-007",
+  "collection": "decisions",
+  "data": {
+    "id": "DEC-007",
+    "title": "Dedicated --self-dev Mode with UI Freeze & Area Comments",
+    "verdict": "Expose DOM inspector & HMR only under `--self-dev`, while keeping frozen-UI area rectangle comments (⌘⇧A) available in both normal and Self-Dev modes.",
+    "rationale": "Lets developers evolve Atelier's own UI using the exact same listen/signal/do loop without cluttering normal product planning.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "DEC-002"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-19T18:56:07.386Z"
+  },
+  "updatedAt": "2026-12-19T18:56:07.386Z"
+}

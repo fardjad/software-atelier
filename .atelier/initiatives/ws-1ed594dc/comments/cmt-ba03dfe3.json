@@ -1,0 +1,35 @@
+{
+  "id": "cmt-ba03dfe3",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my3n8534",
+    "label": "\"Dual-read vs. atelier migrate --apply for existi…\" (Open calls to decide (review and answer below))",
+    "selector": "#page-02-core-vs-playbook-inventory",
+    "textSelection": {
+      "quote": "Dual-read vs. atelier migrate --apply for existing 4-bucket iteration JSON files.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Open calls to decide (review and answer below)",
+      "pageSlug": "02-core-vs-playbook-inventory"
+    }
+  },
+  "author": "human",
+  "body": "to keep things simple, migration should be a template responsibility and it should happen very seamlessly. Opening a project that uses the built-in template with an older version should automatically trigger a migration (deterministic or with an llm by sending a signal to the listener as soon as possible)",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "targetExcerpt": "Dual-read vs. atelier migrate --apply for existing 4-bucket iteration JSON files.",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:50:19.078Z",
+  "updatedAt": "2026-12-25T23:52:53.193Z",
+  "signalId": "sig-e96ee790",
+  "resolutionNote": "Cleaned up Phase 2: recorded dec-core-playbook-alignment, dec-core-playbook-archive-policy, and dec-core-playbook-owned-migration; closed q-core-phase-migration; removed redundant 02b-ui-blocks-gallery; focused 02-core-vs-playbook-inventory on the 8 settled decisions, only the 5 remaining uncertain UI surfaces (q-core-uncertain-surfaces), and the 4 open contract questions.",
+  "resolvedAt": "2026-12-25T23:52:53.193Z"
+}

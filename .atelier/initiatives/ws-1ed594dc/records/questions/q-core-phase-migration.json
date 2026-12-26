@@ -1,0 +1,33 @@
+{
+  "id": "q-core-phase-migration",
+  "collection": "questions",
+  "data": {
+    "id": "q-core-phase-migration",
+    "phase": "discuss",
+    "title": "How should existing archived iterations handle open PhaseId?",
+    "prompt": "Existing .atelier/initiatives/*/iterations/*.json files use 4 named buckets (problems, decisionsAndBets, modelAndDesign, executedPlan). Under dec-core-open-phases, new iterations will store pages keyed by phaseId (plus phase label snapshot).",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "dual-read-write-new",
+        "label": "Dual-read legacy 4 buckets, write generic pagesByPhase (recommended)",
+        "description": "Existing archived JSON files keep rendering cleanly with zero manual migration; newly closed iterations write phase-map buckets with playbook phase metadata.",
+        "recommended": true
+      },
+      {
+        "id": "migrate-command",
+        "label": "Dual-read + deterministic migration in atelier migrate --apply",
+        "description": "Same dual-read safety, plus atelier migrate --apply rewrites legacy iteration files into the generic phase-map format."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T23:16:17.555Z",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "Migration is a Playbook responsibility and happens seamlessly on workspace open: deterministic steps run automatically, and LLM-assisted steps emit a migrate signal to the listener immediately (recorded as dec-core-playbook-owned-migration).",
+      "answeredAt": "2026-12-25T23:52:52.506Z"
+    }
+  },
+  "updatedAt": "2026-12-25T23:16:17.555Z"
+}

@@ -1,9 +1,0 @@
-{
-  "id": "term-f9887f54",
-  "area": "Planning Domain",
-  "term": "Document Template",
-  "definition": "Declarative specification keyed by frontmatter `type` defining a document's guidance banner, starter Markdown, embedded interactive blocks, quick agent signal actions, and capabilities.",
-  "aliases": [],
-  "invariants": [],
-  "updatedAt": "2026-12-19T18:56:07.506Z"
-}

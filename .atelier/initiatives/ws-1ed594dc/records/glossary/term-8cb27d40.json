@@ -1,0 +1,14 @@
+{
+  "id": "term-8cb27d40",
+  "collection": "glossary",
+  "data": {
+    "id": "term-8cb27d40",
+    "area": "Planning Domain",
+    "term": "Phase Completion Criterion",
+    "definition": "A deterministic rule defined on a Playbook Phase (declarative or Playbook-evaluated over pages and Record Collections) displayed live on the Playbook's Phase Cover.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T00:12:10.972Z"
+  },
+  "updatedAt": "2026-12-26T00:12:10.972Z"
+}

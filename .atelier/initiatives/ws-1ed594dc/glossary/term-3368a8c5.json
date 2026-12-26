@@ -1,9 +1,0 @@
-{
-  "id": "term-3368a8c5",
-  "area": "Dependencies & Drift",
-  "term": "Artifact Drift",
-  "definition": "A deterministic state detected by comparing an artifact's reconciled upstream content hashes against current live hashes (or manual status: stale). Surfaces stale badges and one-click agent reconciliation.",
-  "aliases": [],
-  "invariants": [],
-  "updatedAt": "2026-12-19T22:47:33.619Z"
-}

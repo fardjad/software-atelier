@@ -1,0 +1,40 @@
+{
+  "id": "q-core-collection-link-strips",
+  "collection": "questions",
+  "data": {
+    "id": "q-core-collection-link-strips",
+    "phase": "discuss",
+    "title": "What should happen to the 4 one-line collection link-strip blocks?",
+    "prompt": "See live one-by-one previews in page:02c-collection-link-strips. Today decisions-ledger, discovery-input, diagrams-canvas, and glossary-table each render only a 1-line bar with a count and an Open button jumping to a sidebar tab.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "drop-link-strips",
+        "label": "Drop them (rely on sidebar tabs or normal links) (recommended)",
+        "description": "Keeps pages clean prose without 1-line jump bars duplicating the sidebar navigation. Playbooks can still add custom inline widgets when they want rich embedded UI.",
+        "recommended": true
+      },
+      {
+        "id": "playbook-owned-blocks",
+        "label": "Keep them as Embedded Playbook blocks",
+        "description": "The Embedded Playbook registers these 4 small jump-bar components via the public Playbook block registry; Core knows nothing about them."
+      },
+      {
+        "id": "generic-core-collection-link",
+        "label": "Replace all 4 with 1 generic Core collection-link block",
+        "description": "Core ships one generic link-strip block usable by any Playbook collection (label + record count + button to open that collection's registered sidebar view)."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T23:58:01.276Z",
+    "answer": {
+      "selectedOptionIds": [
+        "playbook-owned-blocks"
+      ],
+      "freeText": "All 4 link-strip blocks belong in the Embedded Playbook (recorded as dec-core-link-strips-in-playbook).",
+      "answeredAt": "2026-12-25T23:59:34.970Z"
+    }
+  },
+  "updatedAt": "2026-12-25T23:58:01.276Z"
+}

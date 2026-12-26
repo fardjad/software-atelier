@@ -1,0 +1,40 @@
+{
+  "id": "q-disc-git-split",
+  "collection": "questions",
+  "data": {
+    "id": "q-disc-git-split",
+    "phase": "discover",
+    "title": "Git-committed vs. Ephemeral State in .atelier/",
+    "prompt": "02-hypotheses-and-measures says `.atelier/` is gitignored by default with opt-in to commit. If a team commits an initiative to git, `signals.json` and `inbox.json` will churn on every comment/ack. How should v1 partition shareable knowledge vs. local runtime queues?",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "split-runtime",
+        "label": "Split shareable knowledge from local runtime state",
+        "description": "Keep docs/decisions/glossary/diagrams/plan/playbooks committable and isolate `signals.json` + `inbox.json` under `.atelier/.local/` (always gitignored).",
+        "recommended": true
+      },
+      {
+        "id": "single-dir",
+        "label": "Keep everything flat under .atelier/ (all-or-nothing)",
+        "description": "Simpler filesystem adapter; teams that commit `.atelier/` accept signal/inbox churn or add manual `.gitignore` rules."
+      },
+      {
+        "id": "never-commit",
+        "label": "Treat .atelier/ as strictly local-only; export Markdown/Plan to docs/",
+        "description": "Never commit `.atelier/` directly; add an explicit `atelier export` step for repo-committed plans and ADRs."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-19T19:32:47.662Z",
+    "answer": {
+      "selectedOptionIds": [
+        "split-runtime"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-19T19:34:15.472Z"
+    }
+  },
+  "updatedAt": "2026-12-19T19:32:47.662Z"
+}

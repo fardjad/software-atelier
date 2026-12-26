@@ -1,8 +1,0 @@
-{
-  "id": "m-archive-search-recall",
-  "metric": "atelier search recall for archived Iteration #1 ('Close Iteration')",
-  "target": ">= 1 hit from archived iteration",
-  "observed": " archived iteration group hit(s)",
-  "status": "met",
-  "notes": "Verified via atelier search 'Close Iteration' --format json and unit test in src/atelier.test.ts"
-}

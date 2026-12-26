@@ -1,0 +1,14 @@
+{
+  "id": "term-0025da73",
+  "collection": "glossary",
+  "data": {
+    "id": "term-0025da73",
+    "area": "Signaling & Runtime",
+    "term": "Self-Dev Mode",
+    "definition": "Mode enabled via `--self-dev` that adds live DOM element inspection, UI state freeze (`⌘⇧F`), isolated `self-dev` comment queue, and automatic client/server hot reload.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-19T18:56:07.772Z"
+  },
+  "updatedAt": "2026-12-19T18:56:07.772Z"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "term-c72d5215",
+  "collection": "glossary",
+  "data": {
+    "id": "term-c72d5215",
+    "area": "Architecture & Boundaries",
+    "term": "Alignment Policy",
+    "definition": "Playbook-controlled rules plugged into Core's drift and lifecycle engine defining how upstream changes propagate across phases/templates and what predicates transition pages from open to aligned to settled.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-25T23:41:21.941Z"
+  },
+  "updatedAt": "2026-12-25T23:41:21.941Z"
+}

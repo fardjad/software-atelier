@@ -1,9 +1,0 @@
-{
-  "id": "term-8cb27d40",
-  "area": "Planning Domain",
-  "term": "Phase Completion Criterion",
-  "definition": "A deterministic rule defined on a Playbook Phase (e.g., doc-type-progressed, no-stale-decisions, has-plan-checks) evaluated live and displayed on the Phase Front Page.",
-  "aliases": [],
-  "invariants": [],
-  "updatedAt": "2026-12-19T18:56:07.562Z"
-}

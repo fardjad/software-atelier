@@ -1,0 +1,40 @@
+{
+  "id": "q-core-collection-primitive",
+  "collection": "questions",
+  "data": {
+    "id": "q-core-collection-primitive",
+    "phase": "discuss",
+    "title": "How should Playbooks store structured data & expose CLI commands?",
+    "prompt": "Under zero-privilege parity, any Playbook (including the Embedded Playbook) needs structured per-record storage (e.g., decisions, glossary, sources, plan, or custom risks/incidents) with low-token CLI access, search indexing, and drift participation.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "core-collection-primitive-with-aliases",
+        "label": "Generic Core Collection Primitive + Playbook CLI aliases (recommended)",
+        "description": "Core provides per-record storage (records/<collection>/<id>.json), JSON/Zod schema validation, generic CLI (atelier record upsert/get/list/delete --collection <name>), auto search indexing, and drift graph participation. Playbooks declare their collections and can register ergonomic CLI aliases (like upsert-decision) via the same public Playbook CLI hook.",
+        "recommended": true
+      },
+      {
+        "id": "generic-cli-only",
+        "label": "Generic Core Collection Primitive only (no per-playbook CLI subcommands)",
+        "description": "Every Playbook uses the uniform Core CLI (atelier record upsert --collection decisions ...). Simpler CLI surface and zero command collisions, slightly more verbose flags."
+      },
+      {
+        "id": "playbook-managed-storage",
+        "label": "Playbooks manage their own storage & Hono routes directly",
+        "description": "Core only exposes a raw workspace storage handle; each Playbook writes its own persistence, search hooks, and CLI commands. Maximum freedom, higher boilerplate and drift/search risk."
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T23:41:22.370Z",
+    "answer": {
+      "selectedOptionIds": [
+        "generic-cli-only"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T00:01:30.558Z"
+    }
+  },
+  "updatedAt": "2026-12-25T23:41:22.370Z"
+}

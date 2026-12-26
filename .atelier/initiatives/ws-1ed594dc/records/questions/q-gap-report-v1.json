@@ -1,0 +1,77 @@
+{
+  "id": "q-gap-report-v1",
+  "collection": "questions",
+  "data": {
+    "id": "q-gap-report-v1",
+    "phase": "report",
+    "title": "Which Implementation vs. Initiative Gap Report items should I apply?",
+    "prompt": "Check every update you want applied to bring the v1 initiative documents, glossary, ADRs, diagrams, and reports 100% in sync with the live `src/` implementation (see `07d-implementation-gap-report`).",
+    "kind": "multi-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "gap-1",
+        "label": "1. Code Layout & Architecture (05-* pages: src/playbooks/ + .atelier/.local/)",
+        "recommended": true
+      },
+      {
+        "id": "gap-2",
+        "label": "2. C4 Containers & Components (04-c4-c2/c3: Drift, Impact, Plan Todos, Playbooks)",
+        "recommended": true
+      },
+      {
+        "id": "gap-3",
+        "label": "3. Domain Model & Entity Pages (04-* pages: PlanStep, execute-plan, Drift, Impact)",
+        "recommended": true
+      },
+      {
+        "id": "gap-4",
+        "label": "4. Glossary (+4 terms: Artifact Drift, Atelier Impact, Hypothesis Dashboard, .local/)",
+        "recommended": true
+      },
+      {
+        "id": "gap-5",
+        "label": "5. ADRs (add 05d-adr-004-core-vs-playbook for DEC-012)",
+        "recommended": true
+      },
+      {
+        "id": "gap-6",
+        "label": "6. Executable Plan (06-executable-plan + plan.json: new CLI/API + UI guardrails)",
+        "recommended": true
+      },
+      {
+        "id": "gap-7",
+        "label": "7. Build Report (report.json + 07-build-report: 17/17 tests, 112 assertions)",
+        "recommended": true
+      },
+      {
+        "id": "gap-8",
+        "label": "8. Atelier Impact & Hypothesis Dashboard (refresh m-boundary to 17/17 tests)",
+        "recommended": true
+      },
+      {
+        "id": "gap-9",
+        "label": "9. Diagrams (update diag-context with src/playbooks/)",
+        "recommended": true
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-19T22:46:08.602Z",
+    "answer": {
+      "selectedOptionIds": [
+        "gap-1",
+        "gap-2",
+        "gap-3",
+        "gap-4",
+        "gap-5",
+        "gap-6",
+        "gap-7",
+        "gap-8",
+        "gap-9"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-19T22:46:42.494Z"
+    }
+  },
+  "updatedAt": "2026-12-19T22:46:08.602Z"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "cmt-d467fbfd",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "discuss",
+    "label": "2. Discuss & Decide"
+  },
+  "author": "human",
+  "body": "can you list all these UI blocks in this page and render a preview of them in the page so I can see the block and decide?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "viewport": {
+      "width": 1672,
+      "height": 1741
+    }
+  },
+  "createdAt": "2026-12-25T23:17:55.268Z",
+  "updatedAt": "2026-12-25T23:20:07.209Z",
+  "signalId": "sig-ce688c24",
+  "resolutionNote": "Mounted all 10 UI blocks live on 02-core-vs-playbook-inventory via custom block-showcase template, ordered to match Table 1, with inline diagram and grilling-tree samples.",
+  "resolvedAt": "2026-12-25T23:20:07.209Z"
+}

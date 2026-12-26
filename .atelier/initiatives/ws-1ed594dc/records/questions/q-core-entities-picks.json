@@ -1,0 +1,37 @@
+{
+  "id": "q-core-entities-picks",
+  "collection": "questions",
+  "data": {
+    "id": "q-core-entities-picks",
+    "phase": "discuss",
+    "title": "Which of the remaining 3 borderline primitives stay in Core?",
+    "prompt": "Settled in Embedded Playbook (dec-core-move-methodology-collections): Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, BuildReport. Select which of the remaining 3 primitives stay in Core (unchecked move to Embedded Playbook).",
+    "kind": "multi-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "question",
+        "label": "Question (structured Open Questions Q&A loop alongside Comments & Signals)",
+        "recommended": true
+      },
+      {
+        "id": "diagram",
+        "label": "Diagram (interactive SVG canvas + [[diagram:...]] + node/edge/region comments)",
+        "recommended": true
+      },
+      {
+        "id": "codebase-explorer",
+        "label": "CodebaseExplorer (codebase-layout.yaml repo map alongside Docs)",
+        "recommended": true
+      }
+    ],
+    "status": "answered",
+    "createdAt": "2026-12-25T23:46:41.155Z",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "Move Question, Diagram, and CodebaseExplorer out of Core into the Embedded Playbook too (alongside Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, BuildReport).",
+      "answeredAt": "2026-12-25T23:48:01.247Z"
+    }
+  },
+  "updatedAt": "2026-12-25T23:46:41.155Z"
+}
