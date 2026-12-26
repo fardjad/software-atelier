@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import { registerHyperagenticServerRoutes } from "./playbooks/hyperagentic/server.ts";
 import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
@@ -468,4 +469,54 @@ test("an initiative with a broken Playbook does not hold back work from others",
   expect(next?.items[0]?.message).toBe("in A");
   expect(skipped).toEqual([id]);
   expect((await claim(open(dir, all))).items[0]?.message).toBe("in B");
+});
+
+test("the user can cancel work that no agent has started, and send it again", async () => {
+  const { dir, service } = await setup();
+  const { app } = await createAtelierAppWithExtensions({
+    service,
+    events: new InMemoryEventBus(),
+    workspaceDir: dir,
+    port: 0,
+    selfDev: false,
+  });
+  const cancel = (id: string) =>
+    app.request(`/api/signals/${id}/cancel`, { method: "POST" });
+  const signal = await sendComments(service, "one", "two");
+  expect((await cancel(signal.id)).status).toBe(200);
+  expect(await service.claimNextPendingSignal()).toBeNull();
+  const [first] = (await service.getSnapshot()).comments;
+  expect(first).toMatchObject({
+    status: "sent",
+    unfinished: { kind: "skipped", reason: "You cancelled this." },
+  });
+
+  await service.sendCommentAgain(first?.id ?? "");
+  const again = await claim(service);
+  expect(again.items.map((i) => i.message)).toEqual(["one"]);
+  // An agent works on it now, so it is too late.
+  expect((await cancel(again.signal.id)).ok).toBe(false);
+  await service.finishTasks({
+    taskIds: again.ids,
+    claimId: again.claimId,
+    result: "done",
+    summary: "Done.",
+  });
+});
+
+test("cancelling leaves work that waits for an answer alone", async () => {
+  const { service } = await setup();
+  const { id } = await sendComments(service, "one", "two");
+  const { ids, claimId } = await claim(service);
+  await askQuestion(service);
+  await service.finishTasks({
+    taskIds: ids.slice(0, 1),
+    claimId,
+    result: "waiting",
+    waitsFor: { collection: "questions", id: "q1" },
+  });
+  await service.releaseSignal(id);
+  await service.cancelSignal(id);
+  await answerQuestion(service);
+  expect((await claim(service)).items.map((i) => i.message)).toEqual(["one"]);
 });

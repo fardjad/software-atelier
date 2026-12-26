@@ -572,6 +572,10 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(await service.releaseSignal(c.req.param("id")));
   });
 
+  app.post("/api/signals/:id/cancel", async (c) => {
+    return c.json(await service.cancelSignal(c.req.param("id")));
+  });
+
   app.post("/api/inbox/read", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { id?: string };
     await service.markInboxRead(body.id);

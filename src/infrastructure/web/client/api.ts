@@ -329,8 +329,11 @@ export async function postComment(input: {
   return saved;
 }
 
-export async function cancelSignal(_id: string): Promise<void> {
-  // No-op stub for activity bar cancel button; signals complete via atelier ack
+/** Withdraws work that no agent has started. */
+export async function cancelSignal(id: string): Promise<void> {
+  await requestJson(`/api/signals/${encodeURIComponent(id)}/cancel`, {
+    method: "POST",
+  });
 }
 
 /** Returns a claimed signal to the queue and invalidates the current agent's claim. */

@@ -30,6 +30,8 @@ function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
+const CANCELLED = "You cancelled this.";
+
 function sameRecord(a: RecordRef | undefined, b: RecordRef): boolean {
   return a?.collection === b.collection && a.id === b.id;
 }
@@ -274,6 +276,28 @@ export class SignalTasks {
       await this.#repo.saveSignals(signals);
       this.#host.notify("signal-updated");
       return released;
+    });
+  }
+
+  /** Withdraws work that no agent has started. The user can send it again later. */
+  async cancel(signalId: string): Promise<Signal> {
+    return this.#repo.runExclusive(async () => {
+      const signals = await this.#refresh(await this.#load());
+      const signal = this.#find(signals, signalId);
+      const ready = (signal.tasks ?? []).filter((t) => t.status === "ready");
+      if (ready.length === 0 || signal.status !== "pending") {
+        throw new Error(
+          "An agent already started on this, or it is finished. Nothing was cancelled.",
+        );
+      }
+      await this.#settle(signals, signal, ready, {
+        kind: "skipped",
+        summary: CANCELLED,
+        at: nowIso(),
+      });
+      await this.#repo.saveSignals(signals);
+      this.#host.notify("signal-updated");
+      return this.#find(signals, signalId);
     });
   }
 

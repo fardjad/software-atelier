@@ -75,7 +75,7 @@ sequenceDiagram
   Agent->>Store: Re-arm atelier listen --once
 ```
 
-If the agent stops before acknowledging, its claim expires after 30 minutes and the next listener receives the signal. You can also choose **Send again** in the browser.
+If the agent stops before acknowledging, its claim expires after 30 minutes and the next listener receives the signal. You can also choose **Send again** in the browser. **Cancel** withdraws a request that no agent has claimed yet. Its comments stay open, and you can send them again later.
 
 ## Tracked tasks
 

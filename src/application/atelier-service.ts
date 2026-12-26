@@ -1241,6 +1241,10 @@ export class AtelierService {
     return this.#tasks.release(id, claimId);
   }
 
+  async cancelSignal(id: string): Promise<Signal> {
+    return this.#tasks.cancel(id);
+  }
+
   /** Finishes one or more claimed tasks with the same result. */
   async finishTasks(input: FinishInput): Promise<FinishOutcome> {
     return this.#tasks.finish(input);

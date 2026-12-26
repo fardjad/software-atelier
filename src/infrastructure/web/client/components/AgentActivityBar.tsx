@@ -48,9 +48,11 @@ function progressOf(signal: Signal): string | null {
 
 /** Says so if an agent finished without doing everything. */
 function finishedLabel(signal: Signal): string {
-  const open = (signal.tasks ?? []).filter(
-    (t) => t.status === "failed" || t.skipped,
-  ).length;
+  const tasks = signal.tasks ?? [];
+  if (tasks.length > 0 && tasks.every((t) => t.skipped && !t.claimId)) {
+    return "Cancelled";
+  }
+  const open = tasks.filter((t) => t.status === "failed" || t.skipped).length;
   return open > 0 ? `Agent finished, ${open} not done` : "Agent finished";
 }
 
@@ -61,6 +63,7 @@ export function AgentActivityBar({
   onCancelled,
 }: AgentActivityBarProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [error, setError] = useState<{ id: string; text: string } | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [dismissedCompletedId, setDismissedCompletedId] = useState<
     string | null
@@ -152,6 +155,7 @@ export function AgentActivityBar({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
+          {error?.id === primary.id && <span role="alert">{error.text}</span>}
           <span className="font-mono text-[11px] opacity-80">
             {primary.id} · {elapsedSec}s
           </span>
@@ -160,19 +164,25 @@ export function AgentActivityBar({
             disabled={cancellingId === primary.id}
             onClick={async () => {
               setCancellingId(primary.id);
+              setError(null);
               try {
                 await (isClaimed
                   ? releaseSignal(primary.id)
                   : cancelSignal(primary.id));
-                onCancelled?.();
+              } catch (err) {
+                setError({
+                  id: primary.id,
+                  text: err instanceof Error ? err.message : String(err),
+                });
               } finally {
+                onCancelled?.();
                 setCancellingId(null);
               }
             }}
             title={
               isClaimed
                 ? "Take this back from the agent and offer it to the next listener"
-                : undefined
+                : "Withdraw this. You can send it again later."
             }
             className="border px-2 py-0.5 text-[11px] font-semibold hover:opacity-80 disabled:opacity-40"
             style={{
