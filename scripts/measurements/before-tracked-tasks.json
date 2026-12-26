@@ -1,0 +1,94 @@
+[
+  {
+    "scenario": "Four comments, one cannot be done",
+    "calls": 9,
+    "outputBytes": 5141,
+    "correctStatus": "3 of 4",
+    "commands": [
+      {
+        "command": "listen --once",
+        "outputBytes": 1459
+      },
+      {
+        "command": "get-page login --no-guidance",
+        "outputBytes": 1042
+      },
+      {
+        "command": "patch-page login --find 15 minutes --replace 10 minutes --if-revision 5cd921c9950877e8",
+        "outputBytes": 108
+      },
+      {
+        "command": "get-page sessions --no-guidance",
+        "outputBytes": 1054
+      },
+      {
+        "command": "patch-page sessions --find 15 minutes --replace 10 minutes --if-revision 1a454661e9894df4",
+        "outputBytes": 111
+      },
+      {
+        "command": "get-page tokens --no-guidance",
+        "outputBytes": 1046
+      },
+      {
+        "command": "patch-page tokens --find 15 minutes --replace 10 minutes --if-revision 8ba216a7b1efbf06",
+        "outputBytes": 109
+      },
+      {
+        "command": "validate --strict",
+        "outputBytes": 85
+      },
+      {
+        "command": "ack sig-ed884f20 --claim clm-77d9d96f --summary Changed three pages. The log could not be attached becaus...",
+        "outputBytes": 127
+      }
+    ]
+  },
+  {
+    "scenario": "One decision that affects three pages",
+    "calls": 10,
+    "outputBytes": 4464,
+    "correctStatus": "3 of 3",
+    "commands": [
+      {
+        "command": "record get dec-expiry --collection decisions",
+        "outputBytes": 447
+      },
+      {
+        "command": "drift",
+        "outputBytes": 360
+      },
+      {
+        "command": "get-page login --no-guidance",
+        "outputBytes": 1042
+      },
+      {
+        "command": "patch-page login --find 15 minutes --replace 10 minutes --if-revision 5cd921c9950877e8",
+        "outputBytes": 108
+      },
+      {
+        "command": "get-page sessions --no-guidance",
+        "outputBytes": 1054
+      },
+      {
+        "command": "patch-page sessions --find 15 minutes --replace 10 minutes --if-revision 1a454661e9894df4",
+        "outputBytes": 111
+      },
+      {
+        "command": "get-page tokens --no-guidance",
+        "outputBytes": 1046
+      },
+      {
+        "command": "patch-page tokens --find 15 minutes --replace 10 minutes --if-revision 8ba216a7b1efbf06",
+        "outputBytes": 109
+      },
+      {
+        "command": "reconcile --id page:login,page:sessions,page:tokens",
+        "outputBytes": 102
+      },
+      {
+        "command": "validate --strict",
+        "outputBytes": 85
+      }
+    ]
+  }
+]

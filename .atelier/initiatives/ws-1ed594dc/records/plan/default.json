@@ -37,18 +37,19 @@
         "id": "step-baseline",
         "title": "Record how the current workflow performs",
         "description": "Write a repeatable script for two scenarios: a batch of four comments in which one cannot be done, and one approved decision that affects three pages. Record the number of CLI calls, the size of their output, and whether the final status is correct. This gives the later steps something to compare with. The baseline follows the current instructions in SKILL.md, including reading, checking, and aligning the pages, and does not add unnecessary calls. The list of calls is saved with the result, so you can check that the comparison is fair.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-26T19:00:25Z"
       },
       {
         "id": "step-contract",
         "title": "Load extensions in the CLI and extend the Playbook contract",
         "description": "Today only the web server loads extensions, so the CLI ignores their operations and checks. Load the Playbook part of extensions before a workspace is opened, in both the CLI and the web server, without starting web routes in the CLI. If the Playbook of the initiative itself fails to load, the initiative can be read but not migrated or changed. This fixes an existing bug: the CLI currently uses the default Playbook instead and overwrites the version and phases of the initiative, even when it only reads. Another extension that fails to load causes a warning. Add three optional functions to the public Playbook contract. The first tells Core whether a record that a task waits for is settled, such as an answered question. The second tells Core whether the source of a task, such as a plan step, still wants a result, and saves that result. The third checks a record before it is saved. It can see the previous version, other records, comments, and whether the change comes from the browser or the CLI.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-name-initiative",
         "title": "Let commands name the initiative they work on",
-        "description": "Today every read and save uses the initiative that is open. Add an --initiative option to all commands that read or change an initiative. listen tells the agent which initiative the work belongs to and includes the option in the commands it suggests. Naming an initiative does not open it in the browser. Without the option, commands use the open initiative as they do today. There is one exception: if an agent holds work from another initiative, a command that changes something without the option is rejected and asks for it, so a forgotten option cannot change the wrong page. The browser names the initiative too. An open editor, comment draft, or answer belongs to the initiative where you started it and is saved there, even if the tab has since refreshed to another one. Today such a draft is saved to the initiative that is open. Inbox entries say which initiative they belong to.",
+        "description": "Today every read and save uses the initiative that is open. Add an --initiative option to all commands that read or change an initiative. listen tells the agent which initiative the work belongs to and includes the option in the commands it suggests. Naming an initiative does not open it in the browser. Without the option, commands use the open initiative as they do today. There is one exception: if an agent holds work from another initiative, a command that changes something without the option is rejected and asks for it, so a forgotten option cannot change the wrong page. The browser names the initiative too. A tab keeps showing its own initiative until you switch it in that tab. If another one is opened elsewhere, the tab tells you and offers to switch. So an unsaved edit, comment, or answer stays on the screen and is saved where you started it. Today the tab switches by itself, and such a draft can disappear or be saved to the wrong initiative. Inbox entries say which initiative they belong to.",
         "status": "pending"
       },
       {
@@ -166,7 +167,7 @@
       {
         "id": "check-initiatives",
         "label": "Work on several initiatives",
-        "description": "Two initiatives have a page with the same address. While B is open, an agent edits, validates, and aligns the page in A, and nothing in B changes. Opening B while the agent works on A does not move its edits. A change without the option is rejected while work from another initiative is held. In a real browser, a page edit and a comment that you started in A are saved to A after B is opened elsewhere and the tab has refreshed, also when both pages have the same content. Commands without the option still use the open initiative.",
+        "description": "Two initiatives have a page with the same address. While B is open, an agent edits, validates, and aligns the page in A, and nothing in B changes. Opening B while the agent works on A does not move its edits. A change without the option is rejected while work from another initiative is held. In a real browser, a page edit, a comment, and an answer that you started in A stay on the screen and are saved to A after B is opened elsewhere. This also holds when only A has the page, and when both pages have the same content. Commands without the option still use the open initiative.",
         "command": "bun test src/initiatives.test.ts",
         "kind": "acceptance"
       },
@@ -261,7 +262,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T18:58:48.929Z"
+    "updatedAt": "2026-12-26T19:00:25.992Z"
   },
-  "updatedAt": "2026-12-26T18:58:48.929Z"
+  "updatedAt": "2026-12-26T19:00:25.992Z"
 }

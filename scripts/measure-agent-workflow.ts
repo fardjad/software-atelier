@@ -1,0 +1,226 @@
+/**
+ * Measures how many CLI calls an agent needs, how much output it has to read, and whether the
+ * final status is correct. Runs in a temporary workspace.
+ *
+ *   bun scripts/measure-agent-workflow.ts [--out <file.json>]
+ *
+ * The calls follow the instructions in SKILL.md. They are part of the result, so a comparison
+ * between two versions can be checked.
+ */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AtelierService } from "../src/application/atelier-service.ts";
+import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemWorkspaceRepository } from "../src/infrastructure/persistence/filesystem-workspace-repository.ts";
+import { BUILTIN_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+
+const ROOT = join(import.meta.dir, "..");
+const PAGES = ["login", "sessions", "tokens"] as const;
+
+interface Call {
+  readonly command: string;
+  readonly outputBytes: number;
+}
+
+interface ScenarioResult {
+  readonly scenario: string;
+  readonly calls: number;
+  readonly outputBytes: number;
+  readonly correctStatus: string;
+  readonly commands: readonly Call[];
+}
+
+class Agent {
+  readonly calls: Call[] = [];
+  constructor(readonly workspace: string) {}
+
+  /** Runs one CLI command the way an agent does and records what it has to read. */
+  async run(...args: readonly string[]): Promise<string> {
+    const proc = Bun.spawn(
+      ["bun", join(ROOT, "src/bin.ts"), ...args, "--workspace", this.workspace],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    const [out, err, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    if (code !== 0) throw new Error(`${args.join(" ")} failed: ${err || out}`);
+    this.calls.push({
+      command: args
+        .map((a) => (a.length > 60 ? `${a.slice(0, 57)}...` : a))
+        .join(" "),
+      outputBytes: Buffer.byteLength(out),
+    });
+    return out;
+  }
+
+  result(scenario: string, correctStatus: string): ScenarioResult {
+    return {
+      scenario,
+      calls: this.calls.length,
+      outputBytes: this.calls.reduce((sum, c) => sum + c.outputBytes, 0),
+      correctStatus,
+      commands: this.calls,
+    };
+  }
+}
+
+function openService(workspace: string): AtelierService {
+  return new AtelierService(
+    new FilesystemWorkspaceRepository(workspace, BUILTIN_PLAYBOOK_BUNDLES),
+    new InMemoryEventBus(),
+    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+  );
+}
+
+const DECISION = {
+  title: "Credential expiry",
+  verdict: "Credentials expire after 15 minutes.",
+  status: "accepted",
+};
+
+async function seedPages(service: AtelierService): Promise<void> {
+  await service.upsertRecord("decisions", DECISION, "dec-expiry");
+  for (const slug of PAGES) {
+    await service.upsertPage({
+      slug,
+      phase: "discuss",
+      docType: "decision-log",
+      title: `About ${slug}`,
+      summary: `How ${slug} work.`,
+      body: `## Expiry\n\nThe ${slug} rule: credentials expire after 15 minutes.\n\n## Background\n\n${"Some background about this topic. ".repeat(20)}`,
+      dependsOn: ["dec-expiry"],
+    });
+  }
+}
+
+/** Four comments in one request. The last one cannot be done. */
+async function measureComments(workspace: string): Promise<ScenarioResult> {
+  const service = openService(workspace);
+  await service.ensureInitialized();
+  await seedPages(service);
+  const targets = [...PAGES, "login"];
+  const ids: string[] = [];
+  for (const slug of targets) {
+    const comment = await service.addComment({
+      phase: "discuss",
+      target: { kind: "page", id: slug, label: slug },
+      body: slug === "login" && ids.length === 3 ? "Attach the log" : "Use 10",
+    });
+    ids.push(comment.id);
+  }
+  await service.flushQueuedComments();
+
+  const agent = new Agent(workspace);
+  const signal = JSON.parse(await agent.run("listen", "--once")) as {
+    readonly id: string;
+    readonly claimId: string;
+  };
+  for (const slug of PAGES) {
+    const page = JSON.parse(
+      await agent.run("get-page", slug, "--no-guidance"),
+    ) as { readonly revision: string };
+    await agent.run(
+      "patch-page",
+      slug,
+      "--find",
+      "15 minutes",
+      "--replace",
+      "10 minutes",
+      "--if-revision",
+      page.revision,
+    );
+  }
+  await agent.run("validate", "--strict");
+  await agent.run(
+    "ack",
+    signal.id,
+    "--claim",
+    signal.claimId,
+    "--summary",
+    "Changed three pages. The log could not be attached because it does not exist.",
+  );
+
+  const { comments } = await openService(workspace).getSnapshot();
+  const expected = ["resolved", "resolved", "resolved", "sent"];
+  const correct = ids.filter(
+    (id, i) => comments.find((c) => c.id === id)?.status === expected[i],
+  ).length;
+  return agent.result(
+    "Four comments, one cannot be done",
+    `${correct} of ${ids.length}`,
+  );
+}
+
+/** One approved decision that changes three pages. */
+async function measureDecision(workspace: string): Promise<ScenarioResult> {
+  const service = openService(workspace);
+  await service.ensureInitialized();
+  await seedPages(service);
+  await service.markArtifactsReconciled();
+  await service.upsertRecord(
+    "decisions",
+    { ...DECISION, verdict: "Credentials expire after 10 minutes." },
+    "dec-expiry",
+  );
+
+  const agent = new Agent(workspace);
+  await agent.run("record", "get", "dec-expiry", "--collection", "decisions");
+  await agent.run("drift");
+  for (const slug of PAGES) {
+    const page = JSON.parse(
+      await agent.run("get-page", slug, "--no-guidance"),
+    ) as { readonly revision: string };
+    await agent.run(
+      "patch-page",
+      slug,
+      "--find",
+      "15 minutes",
+      "--replace",
+      "10 minutes",
+      "--if-revision",
+      page.revision,
+    );
+  }
+  await agent.run(
+    "reconcile",
+    "--id",
+    PAGES.map((slug) => `page:${slug}`).join(","),
+  );
+  await agent.run("validate", "--strict");
+
+  const snap = await openService(workspace).getSnapshot();
+  const correct = PAGES.filter(
+    (slug) =>
+      snap.pages.find((p) => p.slug === slug)?.body.includes("10 minutes") &&
+      !snap.drift.nodes.find((n) => n.id === `page:${slug}`)?.drifted,
+  ).length;
+  return agent.result(
+    "One decision that affects three pages",
+    `${correct} of ${PAGES.length}`,
+  );
+}
+
+const results: ScenarioResult[] = [];
+for (const measure of [measureComments, measureDecision]) {
+  const workspace = await mkdtemp(join(tmpdir(), "atelier-measure-"));
+  try {
+    results.push(await measure(workspace));
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+}
+
+const outFlag = process.argv.indexOf("--out");
+const out = outFlag > 0 ? process.argv[outFlag + 1] : undefined;
+if (out) await Bun.write(out, `${JSON.stringify(results, null, 2)}\n`);
+console.table(
+  results.map(({ scenario, calls, outputBytes, correctStatus }) => ({
+    scenario,
+    calls,
+    outputBytes,
+    correctStatus,
+  })),
+);
