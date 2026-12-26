@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, watch } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { watch } from "node:fs";
+import { join } from "node:path";
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { streamSSE } from "hono/streaming";
@@ -29,19 +28,11 @@ import {
 import { registerWorkspaceServerExtensions } from "../extensions/workspace-extensions.ts";
 
 import { parseNavigationUrl } from "./client/navigation.ts";
-
-const skillRoot = dirname(
-  dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
-);
-const defaultAssetsDir = join(skillRoot, ".tmp");
-const prebuiltAssetsDir = join(skillRoot, "dist/client");
-
-function hasPrebuiltAssets(): boolean {
-  return (
-    existsSync(join(prebuiltAssetsDir, "client.js")) &&
-    existsSync(join(prebuiltAssetsDir, "styles.css"))
-  );
-}
+import {
+  type ClientAssets,
+  createLiveClientAssets,
+  defaultClientAssetsDir,
+} from "./client-assets.ts";
 
 const phaseSchema = z.string().min(1);
 
@@ -174,15 +165,18 @@ export interface ServerOptions {
   readonly selfDev: boolean;
   readonly assetsDir?: string;
   readonly standaloneExtensions?: StandaloneExtensionBundle | null;
+  /** Replaces `assetsDir` and `standaloneExtensions` with values that rebuilds can change. */
+  readonly clientAssets?: ClientAssets;
 }
 
 export function createAtelierApp(options: ServerOptions): Hono {
   const { service, events, workspaceDir, selfDev } = options;
   const embedded = getEmbeddedAssets();
-  const assetsDir =
-    options.assetsDir ??
-    (hasPrebuiltAssets() ? prebuiltAssetsDir : defaultAssetsDir);
-  const extBundle = options.standaloneExtensions ?? null;
+  const assets: ClientAssets = options.clientAssets ?? {
+    dir: options.assetsDir ?? defaultClientAssetsDir(),
+    extensions: options.standaloneExtensions ?? null,
+    version: null,
+  };
 
   const app = new Hono();
 
@@ -206,8 +200,8 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   // --- Core HTML & Static Assets ---
   const renderHtml = (nonce: string) => {
-    const hasExtJs = Boolean(extBundle?.js);
-    const hasExtCss = Boolean(extBundle?.css);
+    const hasExtJs = Boolean(assets.extensions?.js);
+    const hasExtCss = Boolean(assets.extensions?.css);
     return `<!doctype html>
 <html lang="en">
   <head>
@@ -244,7 +238,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
         "Content-Type": "application/json",
       });
     }
-    const file = Bun.file(join(assetsDir, "client.js.map"));
+    const file = Bun.file(join(assets.dir, "client.js.map"));
     if (!(await file.exists())) return c.text("Not Found", 404);
     return c.body(file.stream(), 200, {
       "Content-Type": "application/json",
@@ -255,7 +249,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     c.header("Content-Type", "application/javascript; charset=utf-8");
     c.header("Cache-Control", "no-store");
     if (embedded) return c.body(embedded.clientJs);
-    const file = Bun.file(join(assetsDir, "client.js"));
+    const file = Bun.file(join(assets.dir, "client.js"));
     if (!(await file.exists())) return c.text("client.js not built", 404);
     return c.body(await file.text());
   });
@@ -264,23 +258,23 @@ export function createAtelierApp(options: ServerOptions): Hono {
     c.header("Content-Type", "text/css; charset=utf-8");
     c.header("Cache-Control", "no-store");
     if (embedded) return c.body(embedded.stylesCss);
-    const file = Bun.file(join(assetsDir, "styles.css"));
+    const file = Bun.file(join(assets.dir, "styles.css"));
     if (!(await file.exists())) return c.text("styles.css not built", 404);
     return c.body(await file.text());
   });
 
   app.get("/assets/extensions.js", (c) => {
-    if (!extBundle?.js) return c.text("", 404);
+    if (!assets.extensions?.js) return c.text("", 404);
     c.header("Content-Type", "application/javascript; charset=utf-8");
     c.header("Cache-Control", "no-store");
-    return c.body(extBundle.js);
+    return c.body(assets.extensions.js);
   });
 
   app.get("/assets/extensions.css", (c) => {
-    if (!extBundle?.css) return c.text("", 404);
+    if (!assets.extensions?.css) return c.text("", 404);
     c.header("Content-Type", "text/css; charset=utf-8");
     c.header("Cache-Control", "no-store");
-    return c.body(extBundle.css);
+    return c.body(assets.extensions.css);
   });
 
   // --- Core API Routes (`/api/*`) ---
@@ -616,7 +610,11 @@ export function createAtelierApp(options: ServerOptions): Hono {
       });
       await stream.writeSSE({
         event: "connected",
-        data: JSON.stringify({ ok: true, timestamp: new Date().toISOString() }),
+        data: JSON.stringify({
+          ok: true,
+          timestamp: new Date().toISOString(),
+          clientVersion: assets.version,
+        }),
       });
       const keepalive = setInterval(() => {
         void stream.writeSSE({ event: "ping", data: "{}" });
@@ -665,7 +663,7 @@ export async function createAtelierAppWithExtensions(
   const embedded = getEmbeddedAssets();
   const standaloneExtensions =
     options.standaloneExtensions ??
-    (embedded
+    (embedded && !options.clientAssets
       ? await buildStandaloneExtensions({
           workspaceDir: options.workspaceDir,
           tailwindThemeCss: embedded.tailwindThemeCss,
@@ -687,11 +685,21 @@ export async function createAtelierAppWithExtensions(
  * Publishes `workspace-updated` when workspace files change on disk. Agents write through the CLI
  * in their own process, so the in-memory event bus alone would never tell the browser.
  */
-function watchWorkspace(workspaceDir: string, events: EventBus): () => void {
+function watchWorkspace(
+  workspaceDir: string,
+  events: EventBus,
+  onExtensionChange: (file: string) => void,
+): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const watcher = watch(workspaceDir, { recursive: true }, (_event, file) => {
     // Skip the write lock and the temporary halves of atomic saves.
     if (file && /(\.tmp|write\.lock(-\w+)?)$/.test(String(file))) return;
+    const [top, second] = String(file ?? "").split(/[\\/]/);
+    if (top === ".local" && second === "client-cache") return;
+    if (file && top === "extensions") {
+      if (!/[\\/]node_modules([\\/]|$)/.test(file)) onExtensionChange(file);
+      return;
+    }
     clearTimeout(timer);
     timer = setTimeout(() => {
       events.publish({
@@ -717,20 +725,28 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
   readonly close: () => Promise<void>;
 }> {
   await options.service.ensureInitialized();
-  const { app, loadedExtensions } =
-    await createAtelierAppWithExtensions(options);
+  const client = await createLiveClientAssets(options, options.events);
+  const { app, loadedExtensions } = await createAtelierAppWithExtensions({
+    ...options,
+    clientAssets: client.assets,
+  });
   const server = Bun.serve({
     port: options.port,
     fetch: app.fetch,
     idleTimeout: 120,
   });
-  const stopWatching = watchWorkspace(options.workspaceDir, options.events);
+  const stopWatching = watchWorkspace(
+    options.workspaceDir,
+    options.events,
+    client.rebuild,
+  );
   return {
     app,
     server,
     loadedExtensions,
     close: async () => {
       stopWatching();
+      client.close();
       await server.stop(true);
     },
   };

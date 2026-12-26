@@ -86,6 +86,8 @@ export default extension;
 
 Both Bun/npm installs and the standalone compiled binary load client extensions through the same `globalThis.__ATELIER_RUNTIME__` bridge, which provides `react`, `react/jsx-runtime`, `software-atelier/client`, and `software-atelier/model`.
 
+While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`.
+
 ## Package entrypoints
 
 | Import path                  | Purpose                                                                                                                                                                                                  |

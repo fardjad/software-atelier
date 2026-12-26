@@ -403,10 +403,20 @@ export function App() {
     };
     // Changes made while the connection was down were missed, so catch up on reconnect.
     let connectedBefore = false;
-    es.addEventListener("connected", () => {
+    let loadedVersion: string | null = null;
+    es.addEventListener("connected", (event) => {
+      const { clientVersion } = JSON.parse(event.data) as {
+        readonly clientVersion: string | null;
+      };
+      if (connectedBefore && clientVersion && clientVersion !== loadedVersion) {
+        window.location.reload();
+        return;
+      }
       if (connectedBefore) refresh();
       connectedBefore = true;
+      loadedVersion = clientVersion;
     });
+    es.addEventListener("hmr-reload", () => window.location.reload());
     es.addEventListener("workspace-updated", refresh);
     es.addEventListener("page-updated", refresh);
     es.addEventListener("comment-added", refresh);

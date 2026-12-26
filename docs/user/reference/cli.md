@@ -76,6 +76,8 @@ A signal claim lasts 30 minutes unless `listen --lease` sets another duration. A
 
 `patch-page --section <heading> --replace <text>` replaces the text under a heading. Add `--append` to keep the existing text and add to it. With `--json`, pass an array of edits that are applied together: `{"find": "...", "replace": "..."}`, `{"section": "...", "body": "..."}`, or `{"section": "...", "append": "..."}`.
 
+`serve --self-dev` is for working on Atelier itself. It builds the client from source, and saving a file under `src/` rebuilds it and reloads open browser tabs.
+
 ## Uniform record commands
 
 Structured Playbook collections (`decisions`, `questions`, `glossary`, `diagrams`, `sources`, `plan`, `report`, or custom Extension collections) all go through the uniform Core `record` primitive.
