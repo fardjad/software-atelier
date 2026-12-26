@@ -100,13 +100,14 @@
         "id": "step-change-set",
         "title": "Build apply-change-set",
         "description": "Edits several pages and records in one call. It checks every revision and prepares every edit before it saves anything, then returns the new revisions. Pages that were outdated stay marked as outdated. If the process is killed while saving, some files may already be changed. The result of validation then shows what is inconsistent.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:22:38Z"
       },
       {
         "id": "step-approval-link",
         "title": "Require your approval for accepted decisions",
         "description": "A new decision starts as proposed. To accept one, an agent links to your comment, an answered question, or a quote of your message. Atelier checks that the comment is yours or that the question is answered, and shows whether the answer was given in the browser or through the CLI. It cannot check a quote or an answer given through the CLI, so it shows them for you to judge. You can also accept a decision with a button in the browser. The approval keeps a copy of your words, so it stays readable if the comment is deleted. Changing the verdict of an accepted decision needs a new approval. Decisions that are already accepted stay accepted, also when they are saved again without a status.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-incorporate-decision",
@@ -270,7 +271,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:21:02.682Z"
+    "updatedAt": "2026-12-26T19:22:39.389Z"
   },
-  "updatedAt": "2026-12-26T19:21:02.682Z"
+  "updatedAt": "2026-12-26T19:22:39.389Z"
 }

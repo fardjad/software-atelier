@@ -1,9 +1,12 @@
 import type { CollectionRecordsMap } from "./collections.ts";
-import type { InitiativeDriftReport } from "./dependencies.ts";
+import type { ArtifactId, InitiativeDriftReport } from "./dependencies.ts";
+import type { MarkdownPatchHunk } from "./markdown-patch.ts";
+import type { DocumentType } from "./templates.ts";
 import type { WorkspaceValidationReport } from "./validation.ts";
 import type {
   ArchivedIteration,
   PageDocument,
+  PhaseId,
   WorkspaceConfig,
 } from "./workspace.ts";
 
@@ -20,9 +23,57 @@ export interface OperationState {
   readonly iterations: readonly ArchivedIteration[];
 }
 
+/** A page to change or add. Fields that are left out keep their value. */
+export interface PageEdit {
+  readonly slug: string;
+  /** The revision the caller read. Required if the page exists. */
+  readonly revision?: string;
+  readonly patches?: readonly MarkdownPatchHunk[];
+  readonly body?: string;
+  readonly title?: string;
+  readonly summary?: string;
+  readonly phase?: PhaseId;
+  readonly docType?: DocumentType;
+  readonly order?: number;
+  readonly parentSlug?: string | null;
+  readonly dependsOn?: readonly string[];
+}
+
+/** A record to change or add. */
+export interface RecordEdit {
+  readonly collection: string;
+  readonly id: string;
+  /** The revision the caller read. Required if the record exists. */
+  readonly revision?: string;
+  /** Replaces everything. */
+  readonly data?: Readonly<Record<string, unknown>>;
+  /** Changes only these fields. */
+  readonly set?: Readonly<Record<string, unknown>>;
+}
+
+export interface ChangeSet {
+  readonly pages?: readonly PageEdit[];
+  readonly records?: readonly RecordEdit[];
+}
+
+export interface ChangeSetResult {
+  /** If this is not empty, nothing was saved. */
+  readonly conflicts: readonly OperationConflict[];
+  readonly saved: readonly {
+    readonly id: ArtifactId;
+    readonly revision: string;
+  }[];
+}
+
 export interface OperationContext {
   /** Reads the initiative as it is now, including changes this operation made. */
   readonly read: () => Promise<OperationState>;
+  /** Checks and prepares every edit before it saves the first one. */
+  readonly applyChangeSet: (changes: ChangeSet) => Promise<ChangeSetResult>;
+  /** Marks each artifact as aligned with the listed upstreams, and with nothing else. */
+  readonly align: (
+    alignments: Readonly<Record<ArtifactId, readonly ArtifactId[]>>,
+  ) => Promise<void>;
 }
 
 /** A reason why an operation changed nothing. */

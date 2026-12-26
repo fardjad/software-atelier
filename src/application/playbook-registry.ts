@@ -1,4 +1,7 @@
 import type { Operation, PlaybookBundle } from "../model/index.ts";
+import { applyChangeSet } from "./operations/apply-change-set.ts";
+
+const CORE = "";
 
 /**
  * Core PlaybookRegistry: treats the Embedded Playbook and external/project Extensions
@@ -9,6 +12,7 @@ export class PlaybookRegistry {
   readonly #operations = new Map<string, readonly Operation[]>();
 
   constructor(initialBundles: readonly PlaybookBundle[] = []) {
+    this.registerOperations(CORE, [applyChangeSet]);
     for (const bundle of initialBundles) {
       this.register(bundle);
     }

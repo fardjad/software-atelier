@@ -215,3 +215,97 @@ test("a new page, or a link that an edit adds, does not start as outdated", asyn
   await savePage("added", ["dec-a", "dec-b"]);
   expect(await outdated("roles", "added")).toEqual({ roles: [], added: [] });
 });
+
+/** Reads the revisions, so that a test can pass them on like an agent would. */
+async function revisions(service: AtelierService) {
+  const { pages, records } = await service.getSnapshot();
+  return {
+    page: (slug: string) => ({
+      slug,
+      revision: pages.find((p) => p.slug === slug)?.revision ?? "",
+    }),
+    decision: (id: string) => ({
+      collection: "decisions",
+      id,
+      revision: records.decisions?.find((r) => r.id === id)?.revision ?? "",
+    }),
+  };
+}
+
+test("a change set saves everything, and keeps outdated marks", async () => {
+  const { service, decide, outdated } = await open({
+    roles: ["dec-a"],
+    login: [],
+  });
+  await decide("dec-a", { verdict: "Expires after 10 minutes." });
+  const { page, decision } = await revisions(service);
+  const { conflicts, data } = await service.runOperation("apply-change-set", {
+    pages: [
+      { ...page("roles"), patches: [{ find: "15", replace: "10" }] },
+      { ...page("login"), body: "New text", dependsOn: ["dec-a"] },
+      { slug: "added", phase: "discuss", title: "Added", dependsOn: ["login"] },
+    ],
+    records: [{ ...decision("dec-b"), set: { title: "Renamed" } }],
+  });
+  expect(conflicts).toEqual([]);
+  expect(data).toMatchObject({ outdated: ["page:roles"], newIssues: [] });
+
+  const after = await revisions(service);
+  expect(data?.saved).toEqual([
+    {
+      id: "record:decisions:dec-b",
+      revision: after.decision("dec-b").revision,
+    },
+    ...["roles", "login", "added"].map((slug) => ({
+      id: `page:${slug}`,
+      revision: after.page(slug).revision,
+    })),
+  ]);
+  expect((await service.getPage("roles"))?.body).toBe("10");
+  expect((await service.getRecord("decisions", "dec-b"))?.data).toMatchObject({
+    title: "Renamed",
+    verdict: DECISION.verdict,
+  });
+  expect(await outdated("login", "added")).toEqual({ login: [], added: [] });
+});
+
+test("one bad edit in a change set changes nothing, and every problem is reported", async () => {
+  const { dir, service, savePage } = await open({ roles: [], login: [] });
+  const { page, decision } = await revisions(service);
+  await savePage("login", [], "Changed by somebody else");
+  const before = await service.getSnapshot();
+  const { conflicts, data } = await service.runOperation("apply-change-set", {
+    pages: [
+      { ...page("roles"), body: "Fine" },
+      { ...page("login"), body: "Based on an old version" },
+      { slug: "../escape", phase: "discuss", title: "X" },
+      { slug: "no-title", phase: "discuss" },
+    ],
+    records: [
+      { ...decision("dec-a"), set: { status: "nonsense" } },
+      { collection: "decisions", id: "dec-b", set: { title: "No revision" } },
+      { collection: "nope", id: "x", data: {} },
+    ],
+  });
+  expect(data).toBeUndefined();
+  expect(conflicts.map((c) => c.on)).toEqual([
+    "record:decisions:dec-a",
+    "record:decisions:dec-b",
+    "record:nope:x",
+    "page:login",
+    "page:../escape",
+    "page:no-title",
+  ]);
+  expect(conflicts[3]?.currentRevision).toBe(
+    before.pages.find((p) => p.slug === "login")?.revision,
+  );
+  const after = await service.getSnapshot();
+  expect(after.pages).toEqual(before.pages);
+  expect(after.records).toEqual(before.records);
+
+  const typo = await cli(
+    dir,
+    ...["operation", "run", "apply-change-set", "--json", '{"page":[]}'],
+  );
+  expect(typo.stderr).toContain("The input is not valid");
+}, 20_000);

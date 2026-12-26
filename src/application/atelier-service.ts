@@ -5,10 +5,13 @@ import {
   type ArchivedPhaseSnapshot,
   type ArtifactId,
   AtelierSearchIndex,
+  alignArtifactsWith,
   applyMarkdownPatches,
   assertRevision,
   buildSearchRecords,
   type ChangeOrigin,
+  type ChangeSet,
+  type ChangeSetResult,
   type CollectionRecord,
   type CollectionSpec,
   type Comment,
@@ -35,6 +38,7 @@ import {
   missingPlaybook,
   normalizeEnabledPhases,
   type Operation,
+  type OperationConflict,
   type OperationResult,
   type PageDocument,
   type PhaseId,
@@ -121,6 +125,61 @@ export interface AutoMigrationResult {
   readonly toVersion: string;
   readonly appliedDeterministic: readonly string[];
   readonly emittedMigrateSignalId?: string;
+}
+
+/** A slug or an id becomes a file name, so it is checked before anything is saved. */
+function assertName(name: string): void {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) {
+    throw new Error(
+      `"${name}" can only have letters, digits, dots, hyphens, and underscores.`,
+    );
+  }
+}
+
+interface PageInput {
+  readonly slug: string;
+  readonly phase: PhaseId;
+  readonly docType?: DocumentType;
+  readonly order?: number;
+  readonly parentSlug?: string | null;
+  readonly dependsOn?: readonly string[];
+  readonly title: string;
+  readonly summary: string;
+  readonly guidance?: string;
+  readonly body: string;
+}
+
+/** Fills in everything the caller left out. */
+function preparePage(
+  input: PageInput,
+  existing: PageDocument | undefined,
+): PageDocument {
+  const nextParent =
+    input.parentSlug === null
+      ? undefined
+      : (input.parentSlug ?? existing?.parentSlug);
+  const nextDeps =
+    input.dependsOn !== undefined ? input.dependsOn : existing?.dependsOn;
+
+  return {
+    slug: input.slug,
+    phase: input.phase,
+    docType: input.docType ?? existing?.docType ?? "note",
+    order: input.order ?? existing?.order ?? 100,
+    ...(nextParent ? { parentSlug: nextParent } : {}),
+    ...(nextDeps && nextDeps.length > 0 ? { dependsOn: nextDeps } : {}),
+    title: input.title,
+    summary: input.summary,
+    ...(input.guidance !== undefined
+      ? input.guidance
+        ? { guidance: input.guidance }
+        : {}
+      : existing?.guidance
+        ? { guidance: existing.guidance }
+        : {}),
+    body: input.body,
+    updatedAt: nowIso(),
+  };
 }
 
 export class AtelierService {
@@ -306,6 +365,19 @@ export class AtelierService {
             validation: snap.validation,
             iterations: snap.iterations,
           };
+        },
+        applyChangeSet: (changes) => this.#applyChangeSet(changes),
+        align: async (alignments) => {
+          const snap = await this.getSnapshot();
+          await this.#repo.saveDependencyBaseline(
+            alignArtifactsWith(
+              this.#dependencyInput(snap),
+              await this.#repo.getDependencyBaseline(),
+              alignments,
+              nowIso(),
+            ),
+          );
+          this.#notify("workspace-updated");
         },
       });
     });
@@ -628,20 +700,12 @@ export class AtelierService {
     return snap.pages.find((p) => p.slug === slug) ?? null;
   }
 
-  async upsertPage(input: {
-    readonly slug: string;
-    readonly phase: PhaseId;
-    readonly docType?: DocumentType;
-    readonly order?: number;
-    readonly parentSlug?: string | null;
-    readonly dependsOn?: readonly string[];
-    readonly title: string;
-    readonly summary: string;
-    readonly guidance?: string;
-    readonly body: string;
-    /** Reject the write unless this is still the stored revision. */
-    readonly ifRevision?: string;
-  }): Promise<PageDocument> {
+  async upsertPage(
+    input: PageInput & {
+      /** Reject the write unless this is still the stored revision. */
+      readonly ifRevision?: string;
+    },
+  ): Promise<PageDocument> {
     return this.#change(async () => {
       const snap = await this.getSnapshot();
       const existing = snap.pages.find((p) => p.slug === input.slug);
@@ -650,33 +714,7 @@ export class AtelierService {
         input.ifRevision,
         existing ? computePageRevision(existing) : null,
       );
-      const nextParent =
-        input.parentSlug === null
-          ? undefined
-          : (input.parentSlug ?? existing?.parentSlug);
-      const nextDeps =
-        input.dependsOn !== undefined ? input.dependsOn : existing?.dependsOn;
-
-      const page: PageDocument = {
-        slug: input.slug,
-        phase: input.phase,
-        docType: input.docType ?? existing?.docType ?? "note",
-        order: input.order ?? existing?.order ?? 100,
-        ...(nextParent ? { parentSlug: nextParent } : {}),
-        ...(nextDeps && nextDeps.length > 0 ? { dependsOn: nextDeps } : {}),
-        title: input.title,
-        summary: input.summary,
-        ...(input.guidance !== undefined
-          ? input.guidance
-            ? { guidance: input.guidance }
-            : {}
-          : existing?.guidance
-            ? { guidance: existing.guidance }
-            : {}),
-        body: input.body,
-        updatedAt: nowIso(),
-      };
-
+      const page = preparePage(input, existing);
       await this.#repo.savePage(page);
       await this.#recordSaved(snap, [pageArtifactId(page.slug)]);
       this.#notify("page-updated");
@@ -810,41 +848,179 @@ export class AtelierService {
         );
       }
 
-      const now = nowIso();
-      const candidateData: Record<string, unknown> = {
-        ...data,
-        ...(spec?.cardinality !== "singleton" && !data.id ? { id } : {}),
-        updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : now,
-      };
-
-      const validatedData = spec ? spec.validate(candidateData) : candidateData;
-      const checkSave = this.#getActiveBundle(
-        snap.playbook.id,
-      )?.checkRecordSave;
-      const record: CollectionRecord = {
-        id,
-        collection,
-        data: checkSave
-          ? checkSave({
-              collection,
-              id,
-              input: data,
-              data: validatedData,
-              previous:
-                snap.records[collection]?.find((r) => r.id === id) ?? null,
-              records: snap.records,
-              comments: snap.comments,
-              origin: this.#origin,
-            })
-          : validatedData,
-        updatedAt: now,
-      };
-
+      const record = this.#prepareRecord(snap, collection, id, data);
       await this.#repo.saveRecord(collection, record);
       await this.#recordSaved(snap, [recordArtifactId(collection, id)]);
       this.#notify("workspace-updated");
       return { ...record, revision: computeRecordRevision(record) };
     });
+  }
+
+  /** Validates a record and lets the Playbook check it, without saving it. */
+  #prepareRecord(
+    snap: Pick<WorkspaceSnapshot, "playbook" | "records" | "comments">,
+    collection: string,
+    id: string,
+    data: Readonly<Record<string, unknown>>,
+  ): CollectionRecord {
+    const spec = this.#getCollectionSpec(snap.playbook.id, collection);
+    const now = nowIso();
+    const candidate = {
+      ...data,
+      ...(spec?.cardinality !== "singleton" && !data.id ? { id } : {}),
+      updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : now,
+    };
+    const validated = spec ? spec.validate(candidate) : candidate;
+    const checkSave = this.#getActiveBundle(snap.playbook.id)?.checkRecordSave;
+    return {
+      id,
+      collection,
+      data: checkSave
+        ? checkSave({
+            collection,
+            id,
+            input: data,
+            data: validated,
+            previous:
+              snap.records[collection]?.find((r) => r.id === id) ?? null,
+            records: snap.records,
+            comments: snap.comments,
+            origin: this.#origin,
+          })
+        : validated,
+      updatedAt: now,
+    };
+  }
+
+  /** Saves all of these edits, or none of them if one is outdated or not possible. */
+  async #applyChangeSet(changes: ChangeSet): Promise<ChangeSetResult> {
+    const snap = await this.getSnapshot();
+    const conflicts: OperationConflict[] = [];
+    const pages = new Map<string, PageDocument>();
+    const records = new Map<string, CollectionRecord>();
+    // Later edits see the earlier ones, for example an answer and the decision it approves.
+    let working = snap.records;
+
+    const prepare = (
+      on: ArtifactId,
+      expected: string | undefined,
+      current: string | null,
+      edit: () => void,
+    ) => {
+      try {
+        if (pages.has(on) || records.has(on)) {
+          throw new Error("It is listed twice.");
+        }
+        if (expected === undefined && current !== null) {
+          throw new Error("It already exists. Read it, and pass its revision.");
+        }
+        assertRevision(on, expected, current);
+        edit();
+      } catch (err) {
+        conflicts.push({
+          on,
+          reason: err instanceof Error ? err.message : String(err),
+          ...(current !== null && current !== expected
+            ? { currentRevision: current }
+            : {}),
+        });
+      }
+    };
+
+    for (const edit of changes.records ?? []) {
+      const { collection, id } = edit;
+      const stored = snap.records[collection]?.find((r) => r.id === id);
+      const on = recordArtifactId(collection, id);
+      prepare(
+        on,
+        edit.revision,
+        stored ? computeRecordRevision(stored) : null,
+        () => {
+          if (!stored) assertName(id);
+          if (!this.#getCollectionSpec(snap.playbook.id, collection)) {
+            throw new Error(`There is no collection "${collection}".`);
+          }
+          if (Boolean(edit.data) === Boolean(edit.set)) {
+            throw new Error("Pass either `data` or `set`.");
+          }
+          const record = this.#prepareRecord(
+            { ...snap, records: working },
+            collection,
+            id,
+            edit.data ?? {
+              ...stored?.data,
+              updatedAt: undefined,
+              ...edit.set,
+            },
+          );
+          records.set(on, record);
+          working = {
+            ...working,
+            [collection]: [
+              ...(working[collection] ?? []).filter((r) => r.id !== id),
+              record,
+            ],
+          };
+        },
+      );
+    }
+
+    for (const edit of changes.pages ?? []) {
+      const { slug, revision, patches, ...fields } = edit;
+      const stored = snap.pages.find((p) => p.slug === slug);
+      const on = pageArtifactId(slug);
+      prepare(on, revision, stored ? computePageRevision(stored) : null, () => {
+        if (!stored) assertName(slug);
+        const phase = fields.phase ?? stored?.phase;
+        const title = fields.title ?? stored?.title;
+        if (!phase || !title) {
+          throw new Error("A new page needs a `phase` and a `title`.");
+        }
+        if (!snap.playbook.phases.some((p) => p.id === phase)) {
+          throw new Error(`There is no phase "${phase}".`);
+        }
+        if (patches && fields.body !== undefined) {
+          throw new Error("Pass either `patches` or `body`.");
+        }
+        const body = fields.body ?? stored?.body ?? "";
+        pages.set(
+          on,
+          preparePage(
+            {
+              ...fields,
+              slug,
+              phase,
+              title,
+              summary: fields.summary ?? stored?.summary ?? "",
+              body: patches ? applyMarkdownPatches(body, patches).body : body,
+            },
+            stored,
+          ),
+        );
+      });
+    }
+
+    if (conflicts.length > 0) return { conflicts, saved: [] };
+    for (const record of records.values()) {
+      await this.#repo.saveRecord(record.collection, record);
+    }
+    for (const page of pages.values()) await this.#repo.savePage(page);
+    await this.#recordSaved(snap, [...records.keys(), ...pages.keys()]);
+    await this.#tasks.refreshStored();
+    this.#notify("workspace-updated");
+    return {
+      conflicts,
+      saved: [
+        ...Array.from(records, ([id, record]) => ({
+          id,
+          revision: computeRecordRevision(record),
+        })),
+        ...Array.from(pages, ([id, page]) => ({
+          id,
+          revision: computePageRevision(page),
+        })),
+      ],
+    };
   }
 
   async deleteRecord(
