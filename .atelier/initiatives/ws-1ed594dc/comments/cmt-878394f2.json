@@ -1,0 +1,25 @@
+{
+  "id": "cmt-878394f2",
+  "phase": "discover",
+  "target": {
+    "kind": "page",
+    "id": "agentic-capabilities-and-improvements",
+    "label": "Agentic Capabilities and Improvements"
+  },
+  "author": "human",
+  "body": "do we still need this page?",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "urlPath": "/pages/agentic-capabilities-and-improvements",
+    "viewport": {
+      "width": 1520,
+      "height": 860
+    }
+  },
+  "createdAt": "2026-12-26T17:18:17.578Z",
+  "signalId": "sig-24cc139b",
+  "resolutionNote": "Not for much longer. The new pages cover sections 1 to 8, but the test scenarios, measurements, delivery order, and detailed examples exist only here. I suggest moving those to a short page and then deleting this one. I have not deleted anything. Pick an option in the question \"Remove the original handoff page?\".",
+  "resolvedAt": "2026-12-26T17:18:28.364Z"
+}

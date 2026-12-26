@@ -1,0 +1,20 @@
+{
+  "id": "dec-agentic-capabilities",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-capabilities",
+    "title": "Check capabilities when an operation runs",
+    "verdict": "Operations state which capabilities may request them and which may carry them out. Atelier enforces this for agents it runs. For external agents it is guidance.",
+    "rationale": "Agents with shell access can bypass checks in the CLI, so a stronger promise would be false. See [Capabilities and permissions](page:solution-capabilities).",
+    "reversalCost": "hard",
+    "status": "proposed",
+    "dependsOn": [
+      "dec-agentic-operations"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T17:10:01.861Z"
+  },
+  "updatedAt": "2026-12-26T17:10:01.861Z"
+}

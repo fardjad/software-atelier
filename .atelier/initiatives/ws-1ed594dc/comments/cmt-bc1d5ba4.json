@@ -1,0 +1,25 @@
+{
+  "id": "cmt-bc1d5ba4",
+  "phase": "discover",
+  "target": {
+    "kind": "page",
+    "id": "agentic-capabilities-and-improvements",
+    "label": "Agentic Capabilities and Improvements"
+  },
+  "author": "human",
+  "body": "This is what another coding agent came up with as some ideas to add agentic execution capabilities to atelier. I want to properly split this to problems and solutions (no planning yet). in atelier to be able to have control over what we'll be doing",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "urlPath": "/pages/agentic-capabilities-and-improvements",
+    "viewport": {
+      "width": 1520,
+      "height": 860
+    }
+  },
+  "createdAt": "2026-12-26T17:07:08.106Z",
+  "signalId": "sig-7d77f67f",
+  "resolutionNote": "Split the handoff into 6 problem pages in Discover and 8 solution pages in Discuss. Added 8 proposed decisions and 4 questions for you. No plan was written, and the original page text is unchanged.",
+  "resolvedAt": "2026-12-26T17:10:21.794Z"
+}

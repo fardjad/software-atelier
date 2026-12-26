@@ -1,0 +1,20 @@
+{
+  "id": "dec-agentic-output-guards",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-output-guards",
+    "title": "Store large tool output outside the conversation",
+    "verdict": "Results over a configurable size are stored. The agent receives a short extract and a reference to the full output.",
+    "rationale": "One large log can fill the context. The full text stays available in case the extract misses something. See [Large output handling](page:solution-output-guards).",
+    "reversalCost": "cheap",
+    "status": "proposed",
+    "dependsOn": [
+      "dec-agentic-workers"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T17:10:02.296Z"
+  },
+  "updatedAt": "2026-12-26T17:10:02.296Z"
+}

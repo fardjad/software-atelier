@@ -1,0 +1,34 @@
+{
+  "id": "q-agentic-runtime",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-runtime",
+    "phase": "discuss",
+    "title": "Who should run the agents?",
+    "prompt": "Today you start an agent such as Claude Code, it listens for signals, and it does both the reasoning and the edits. The handoff wants Atelier to start its own Pi agents. You would configure an architect and an editor, and the strong model would pass routine edits to the cheaper one. Atelier would then also handle model credentials, sessions, and agent failures. Details are on the page Built-in agent workers.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "external-first",
+        "label": "External agents first, built-in later",
+        "description": "Build tasks that any agent can claim. Decide on Pi after measuring the cost of the current workflow.",
+        "recommended": true
+      },
+      {
+        "id": "optional-pi",
+        "label": "Optional built-in Pi agents now",
+        "description": "Design tasks and the Pi runtime together. Reaches the main goal sooner, with more to build and maintain."
+      },
+      {
+        "id": "external-only",
+        "label": "External agents only",
+        "description": "Atelier never runs agents. Drops built-in workers, session reuse, and large output handling."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-26T17:10:02.530Z",
+    "updatedAt": "2026-12-26T17:10:21.004Z"
+  },
+  "updatedAt": "2026-12-26T17:10:21.004Z"
+}

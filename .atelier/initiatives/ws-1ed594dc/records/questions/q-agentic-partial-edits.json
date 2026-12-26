@@ -1,0 +1,34 @@
+{
+  "id": "q-agentic-partial-edits",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-partial-edits",
+    "phase": "discuss",
+    "title": "Should finished edits appear while a related question is open?",
+    "prompt": "Suppose you approve \"credentials expire within 15 minutes\", but what happens to requests in progress is still undecided. The agent can already update two of the three affected pages. It could publish those two now and mark the third as waiting for your answer, or change all three together after you answer.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "publish-independent",
+        "label": "Publish edits that do not depend on the answer",
+        "description": "Progress is visible. Related pages can disagree for a while, so the waiting page needs a clear marker.",
+        "recommended": true
+      },
+      {
+        "id": "wait-all",
+        "label": "Wait and publish everything together",
+        "description": "Pages stay consistent. One open question holds back finished work."
+      },
+      {
+        "id": "choose-each",
+        "label": "Let me choose each time",
+        "description": "Most control, with more prompts."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-26T17:10:02.741Z",
+    "updatedAt": "2026-12-26T17:10:21.461Z"
+  },
+  "updatedAt": "2026-12-26T17:10:21.461Z"
+}

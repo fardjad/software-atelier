@@ -1,0 +1,34 @@
+{
+  "id": "q-agentic-approval",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-approval",
+    "phase": "discuss",
+    "title": "Who can mark a decision as accepted?",
+    "prompt": "Any agent can save a decision as accepted today, and nothing records who approved it. For example, you comment \"yes, use 15 minutes\" and an agent saves the decision as accepted. Later you cannot tell whether you approved it or the agent assumed it. For external agents this would be a recorded rule and not a hard barrier, because they have shell access.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "agent-with-source",
+        "label": "An agent, if it links to your approval",
+        "description": "The agent must reference the comment or answer in which you approved it.",
+        "recommended": true
+      },
+      {
+        "id": "human-only",
+        "label": "Only you, in the interface",
+        "description": "Agents can only propose. Clearest control, with an extra click for each decision."
+      },
+      {
+        "id": "anyone",
+        "label": "Any agent, as today",
+        "description": "Fastest. Approval cannot be traced."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-26T17:10:02.634Z",
+    "updatedAt": "2026-12-26T17:10:21.223Z"
+  },
+  "updatedAt": "2026-12-26T17:10:21.223Z"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "q-agentic-source-page",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-source-page",
+    "phase": "discover",
+    "title": "Remove the original handoff page?",
+    "prompt": "The problem and solution pages now cover sections 1 to 8 in shortened form. Sections 9 and 10 exist only in the original: 13 test scenarios, how to measure cost and quality, and a suggested delivery order. The detailed examples, such as the proposed task fields and worker configuration, are also only there. The page is not in git yet, so deleting it now would be permanent.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "extract-then-delete",
+        "label": "Keep the unique parts, then delete it",
+        "description": "Move the scenarios, measurements, and detailed examples to a short page in Discuss, fix the links, and delete the original.",
+        "recommended": true
+      },
+      {
+        "id": "keep",
+        "label": "Keep it until planning",
+        "description": "Nothing changes. It stays last in Discover as source material."
+      },
+      {
+        "id": "delete",
+        "label": "Delete it now",
+        "description": "The scenarios, measurements, delivery order, and detailed examples are lost."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-26T17:18:28.045Z",
+    "updatedAt": "2026-12-26T17:18:28.043Z"
+  },
+  "updatedAt": "2026-12-26T17:18:28.043Z"
+}

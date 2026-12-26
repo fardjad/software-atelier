@@ -1,0 +1,21 @@
+{
+  "id": "dec-agentic-tracked-tasks",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-tracked-tasks",
+    "title": "Track work as tasks separate from signals",
+    "verdict": "Signals record requests. Stored tasks record work, with source links, dependencies, a claim that expires, and an individual result. The existing listen and ack workflow keeps working.",
+    "rationale": "A crashed agent currently leaves its signal claimed forever, and a batch cannot be partly completed. See [Tracked tasks](page:solution-tracked-tasks).",
+    "reversalCost": "hard",
+    "status": "proposed",
+    "dependsOn": [
+      "dec-agentic-safe-writes",
+      "DEC-002"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T17:10:01.641Z"
+  },
+  "updatedAt": "2026-12-26T17:10:01.641Z"
+}

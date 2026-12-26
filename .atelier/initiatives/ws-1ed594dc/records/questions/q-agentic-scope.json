@@ -1,0 +1,51 @@
+{
+  "id": "q-agentic-scope",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-scope",
+    "phase": "discuss",
+    "title": "Which problems should this work address?",
+    "prompt": "The handoff covers six problems, each with its own page in Discover. Taking all of them at once would mean new storage, a new public API, permissions, and an agent runtime together. The first two are faults that can affect a single agent today. For example, if an agent crashes after picking up your comment, no listener will receive that comment again. Pick every problem you want in scope. The others stay documented for later.",
+    "kind": "multi-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "lost-signals",
+        "label": "Signals can get stuck or claimed twice",
+        "description": "Existing fault. Running more agents depends on fixing it.",
+        "recommended": true
+      },
+      {
+        "id": "overwritten-edits",
+        "label": "Edits can overwrite each other",
+        "description": "Existing fault. Running more agents depends on fixing it.",
+        "recommended": true
+      },
+      {
+        "id": "rebuilt-steps",
+        "label": "Agents rebuild the same steps",
+        "description": "Useful with one agent. Adds a public API for operations.",
+        "recommended": true
+      },
+      {
+        "id": "no-permissions",
+        "label": "Every agent can do everything",
+        "description": "Matters most once Atelier runs its own agents."
+      },
+      {
+        "id": "plan-handoff",
+        "label": "Plans cannot be handed out",
+        "description": "Needs tracked tasks first. Changes the plan format."
+      },
+      {
+        "id": "expensive-sessions",
+        "label": "One session pays for everything",
+        "description": "The main goal of the handoff. The largest change, with no cost baseline yet."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-26T17:10:02.413Z",
+    "updatedAt": "2026-12-26T17:10:20.803Z"
+  },
+  "updatedAt": "2026-12-26T17:10:20.803Z"
+}

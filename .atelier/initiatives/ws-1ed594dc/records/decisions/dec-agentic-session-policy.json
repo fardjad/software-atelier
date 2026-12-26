@@ -1,0 +1,20 @@
+{
+  "id": "dec-agentic-session-policy",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-session-policy",
+    "title": "Start with a new session for each task",
+    "verdict": "Workers start fresh by default. Session reuse is a setting for each worker and is adopted only where measurements show a benefit.",
+    "rationale": "Reuse saves repeated reading but resends a longer history and may rely on old content. See [Session reuse and resets](page:solution-session-policy).",
+    "reversalCost": "cheap",
+    "status": "proposed",
+    "dependsOn": [
+      "dec-agentic-workers"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T17:10:02.186Z"
+  },
+  "updatedAt": "2026-12-26T17:10:02.186Z"
+}
