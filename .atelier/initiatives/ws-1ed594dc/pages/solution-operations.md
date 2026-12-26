@@ -5,11 +5,13 @@ phase: discuss
 order: 23
 parentSlug: agentic-solutions
 dependsOn:
+  - dec-agentic-operations
+  - dec-plan-affected-pages
   - problem-low-level-operations
 title: Shared operations
 summary: Let Core and Playbooks define complete pieces of work that agents call
   with one command.
-updatedAt: 2026-12-26T17:20:57.101Z
+updatedAt: 2026-12-26T18:38:25.306Z
 ---
 
 Addresses [Agents rebuild the same steps](page:problem-low-level-operations).

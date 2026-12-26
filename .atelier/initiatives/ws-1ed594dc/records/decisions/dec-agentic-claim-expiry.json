@@ -5,7 +5,7 @@
     "id": "dec-agentic-claim-expiry",
     "title": "Signal claims expire after 30 minutes",
     "verdict": "A claim has an ID and an expiry. Agents can renew or release it. An expired claim is offered to the next listener, and the old agent cannot complete it with its claim ID. Acknowledging without a claim ID still works.",
-    "rationale": "This recovers signals from crashed agents without the full task system. Tracked tasks remain a separate proposal. See [Tracked tasks](page:solution-tracked-tasks).",
+    "rationale": "This recovers signals from crashed agents without the full task system. Tracked tasks remain a separate proposal. See [Tracked tasks](page:solution-tracked-tasks). Approved in chat on 2026-12-26 with the request to fix stuck signals and lost edits.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -14,7 +14,7 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T17:16:57.883Z"
+    "updatedAt": "2026-12-26T17:27:09.660Z"
   },
-  "updatedAt": "2026-12-26T17:16:57.883Z"
+  "updatedAt": "2026-12-26T17:27:09.660Z"
 }

@@ -9,7 +9,7 @@ dependsOn:
 title: Examples and evaluation
 summary: Detailed examples, test scenarios, and measurements kept from the
   original handoff.
-updatedAt: 2026-12-26T17:20:57.219Z
+updatedAt: 2026-12-26T18:16:03.591Z
 ---
 
 These details support the [proposals](page:agentic-solutions). They are suggestions from the original handoff and nothing here is decided. Names and fields can change.
@@ -53,7 +53,7 @@ unresolved:
   - What happens to in-flight requests during expiration?
 ```
 
-If you change 15 minutes to 10 while the edit is running, the old request is replaced or updated. If an integration needs at least 30 minutes, the editor reports the conflict.
+If you change 15 minutes to 10 while the edit is running, the agent stops and a new request replaces the old one. If an integration needs at least 30 minutes, the editor reports the conflict.
 
 ### Returning a result
 

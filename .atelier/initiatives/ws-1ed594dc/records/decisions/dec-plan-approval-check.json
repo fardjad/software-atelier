@@ -1,0 +1,21 @@
+{
+  "id": "dec-plan-approval-check",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-plan-approval-check",
+    "title": "Check approval links in the first plan",
+    "verdict": "The first plan includes the check that an accepted decision links to your approval. Decisions start as proposed. Existing decisions stay accepted.",
+    "rationale": "Applying a decision with one command is only safe if you approved the decision. Approved in the answer to question q-plan-approval-check on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-approval-source",
+      "dec-agentic-plan-foundation"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:45:29.915Z"
+  },
+  "updatedAt": "2026-12-26T18:45:29.915Z"
+}

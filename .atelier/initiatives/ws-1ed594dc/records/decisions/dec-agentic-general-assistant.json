@@ -1,0 +1,20 @@
+{
+  "id": "dec-agentic-general-assistant",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-general-assistant",
+    "title": "Include one general assistant in Core",
+    "verdict": "Core includes one general assistant with neutral instructions. Playbooks define all other agent types.",
+    "rationale": "Chat then works even if a Playbook defines no agents. Approved in the answer to question q-agentic-general-assistant on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-core-boundary"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:13:34.438Z"
+  },
+  "updatedAt": "2026-12-26T18:13:34.438Z"
+}

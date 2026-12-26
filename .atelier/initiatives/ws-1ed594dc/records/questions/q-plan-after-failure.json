@@ -1,0 +1,41 @@
+{
+  "id": "q-plan-after-failure",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-after-failure",
+    "phase": "plan",
+    "title": "What happens to later steps when one fails or waits for you?",
+    "prompt": "Plan steps have an order but no recorded dependencies. For example, step 2 waits for your answer. Step 3 builds on it, but step 6 does not. Atelier cannot tell the difference.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "agent-judges",
+        "label": "The agent continues with steps it considers independent",
+        "description": "It leaves the others open and says why. More gets done, and the agent can misjudge.",
+        "recommended": true
+      },
+      {
+        "id": "stop",
+        "label": "Stop at the first problem",
+        "description": "Safest and predictable. One question holds back all later steps."
+      },
+      {
+        "id": "dependencies",
+        "label": "Record dependencies between steps now",
+        "description": "Atelier knows exactly which steps can continue. Makes the plan bigger, and somebody has to maintain the dependencies."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "agent-judges"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:42:50.102Z"
+    },
+    "createdAt": "2026-12-26T18:33:42.231Z",
+    "updatedAt": "2026-12-26T18:42:50.102Z"
+  },
+  "updatedAt": "2026-12-26T18:42:50.184Z"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "q-plan-where-to-build",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-where-to-build",
+    "phase": "plan",
+    "title": "Where should I build this?",
+    "prompt": "Your Atelier runs from the same source files I would edit, and it restarts whenever I save. This plan changes how signals are stored. Unfinished code would therefore run on your real workspace, and could break the page you use to follow the work or damage waiting signals.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "worktree",
+        "label": "In a separate copy, on its own branch",
+        "description": "Your Atelier keeps running the current version. I commit each finished step to the branch, and you decide when to merge. The uncommitted validation check would be committed to the branch first.",
+        "recommended": true
+      },
+      {
+        "id": "main",
+        "label": "Directly in your current folder",
+        "description": "You see every change right away. Atelier may break in between, and I back up the local signal data first."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "main"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:45:37.357Z"
+    },
+    "createdAt": "2026-12-26T18:33:42.363Z",
+    "updatedAt": "2026-12-26T18:45:37.357Z"
+  },
+  "updatedAt": "2026-12-26T18:45:37.416Z"
+}

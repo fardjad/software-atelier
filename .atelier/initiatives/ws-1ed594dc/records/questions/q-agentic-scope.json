@@ -37,9 +37,20 @@
         "description": "The main goal of the handoff. The largest change, with no cost baseline yet."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "batch-results",
+        "rebuilt-steps",
+        "no-permissions",
+        "plan-handoff",
+        "expensive-sessions"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T17:27:04.697Z"
+    },
     "createdAt": "2026-12-26T17:10:02.413Z",
-    "updatedAt": "2026-12-26T17:20:57.782Z"
+    "updatedAt": "2026-12-26T17:27:04.697Z"
   },
-  "updatedAt": "2026-12-26T17:20:57.782Z"
+  "updatedAt": "2026-12-26T17:27:04.758Z"
 }

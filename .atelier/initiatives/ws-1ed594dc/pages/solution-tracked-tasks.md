@@ -5,18 +5,23 @@ phase: discuss
 order: 22
 parentSlug: agentic-solutions
 dependsOn:
+  - dec-agentic-claim-expiry
+  - dec-agentic-plan-step-tasks
+  - dec-agentic-safe-writes
+  - dec-agentic-superseded
+  - dec-agentic-tracked-tasks
   - problem-batch-results
   - problem-plan-handoff
 title: Tracked tasks
 summary: Turn signals into stored tasks with an owner, an expiry, and their own result.
-updatedAt: 2026-12-26T17:20:56.890Z
+updatedAt: 2026-12-26T18:38:24.512Z
 ---
 
 Addresses [Batches cannot be partly completed](page:problem-batch-results) and part of [Plans cannot be handed out](page:problem-plan-handoff).
 
 ## Proposal
 
-A signal remains the record of what you asked for. A task becomes the record of work being done. One signal can create several tasks, and related comments can share one task. Each task links back to its source comments.
+A signal remains the record of what you asked for. A task becomes the record of work being done. One signal can create several tasks, and related comments can share one task. Each task links back to its source, which can be a comment or a plan step. Comments and plan steps stay separate models. Tasks are stored locally, so the result of a plan step is also saved in the shared plan.
 
 Signals already have claims that expire. Tasks would use the same rule: an agent claims a task for a limited time and renews the claim while it works. If the agent stops, another agent can take over, and the first one can no longer save a result.
 
@@ -31,13 +36,23 @@ stateDiagram-v2
     NeedsInput --> Ready: answered
     Running --> Done: result checked
     Running --> Failed: retries used up
+    Running --> Replaced: decision changed
     Done --> [*]
     Failed --> [*]
+    Replaced --> [*]
 ```
 
 ## Example
 
 You send four comments and the third one fails. Today the agent can only complete the whole batch. With tasks, three comments resolve with their own results and the third stays open with a reason.
+
+## When a decision changes
+
+A task records which decisions it applies. If you change one of them, the task is replaced by a new one, and the agent stops at the next safe point, which is between two saves. The new task lists the pages that were already changed, so they are corrected too.
+
+For example, an agent has updated one of three pages to "15 minutes" when you change the decision to 10. It stops, and the new task updates all three pages to 10.
+
+Atelier can stop its own agents. It cannot stop an external agent, but it withdraws the claim, so that agent can no longer complete the task.
 
 ## Tradeoffs
 

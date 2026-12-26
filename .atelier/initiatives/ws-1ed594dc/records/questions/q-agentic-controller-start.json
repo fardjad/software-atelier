@@ -1,0 +1,41 @@
+{
+  "id": "q-agentic-controller-start",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-controller-start",
+    "phase": "discuss",
+    "title": "Who starts the controller?",
+    "prompt": "The controller is a separate process for each initiative. For example, you open an initiative that has agents configured but no controller running.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "web-app",
+        "label": "You start it from the web app",
+        "description": "A button starts and stops it on the same machine. A command does the same for other setups.",
+        "recommended": true
+      },
+      {
+        "id": "automatic",
+        "label": "It starts automatically",
+        "description": "No extra step, but opening an initiative can start using paid models."
+      },
+      {
+        "id": "command",
+        "label": "Only with a command",
+        "description": "Smallest amount of work, and you manage one more terminal for each initiative."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "command"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:12:52.830Z"
+    },
+    "createdAt": "2026-12-26T18:02:56.572Z",
+    "updatedAt": "2026-12-26T18:12:52.830Z"
+  },
+  "updatedAt": "2026-12-26T18:12:52.893Z"
+}

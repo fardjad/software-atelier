@@ -1,0 +1,18 @@
+{
+  "id": "dec-agentic-scope",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-scope",
+    "title": "All five remaining agentic problems are in scope",
+    "verdict": "This work covers batch results, repeated steps, permissions, plan handoff, and expensive sessions. Choosing the problems does not accept the proposed solutions.",
+    "rationale": "Approved in the answer to question q-agentic-scope on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T17:27:57.024Z"
+  },
+  "updatedAt": "2026-12-26T17:27:57.024Z"
+}

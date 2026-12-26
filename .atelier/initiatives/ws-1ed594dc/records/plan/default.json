@@ -2,24 +2,103 @@
   "id": "default",
   "collection": "plan",
   "data": {
-    "title": "Core, Uniform CLI, and Zero-Privilege Embedded Playbook Refactor",
-    "intent": "Eliminate all Hyperagentic methodology leaks from Core by introducing the three-layer architecture (Core, Embedded Playbook, Extensions) where the Embedded Playbook registers every phase, template, collection, view, block, inline embed, alignment rule, archive hook, validator, scoped route, and logical migration strictly through the same public PlaybookBundle contract available to external Extensions.",
+    "title": "Tracked tasks and shared operations",
+    "intent": "Let an agent finish part of a request and record what happened to the rest, for comments and for plan steps. Let it apply an approved decision with one checked command instead of a sequence it has to remember. Both work for external agents through the CLI. The agent controller builds on them later.",
     "constraints": [
-      "Zero-privilege parity (dec-core-no-privileged-playbook): Embedded Playbook imports only public Core contracts and gets zero internal Core APIs.",
-      "Storage-agnostic Playbooks (dec-core-storage-agnostic-playbooks): Playbooks and Extensions never receive workspace filesystem paths or assume files vs. database; all routes, hooks, and Playbook migrations use Core logical ports only.",
-      "Uniform Core CLI only (dec-core-generic-collection-cli): all structured Playbook data uses atelier record upsert|get|list|delete --collection <name> with zero per-playbook CLI subcommands, preserving <3 KB outline, context --for, patch-page, compact ~90B acks, and warm listen --once.",
-      "Namespaced backend routes (dec-core-namespaced-ext-routes): Core passes an isolated Hono sub-router mounted strictly at /api/ext/<namespace>/ with slug validation and duplicate-namespace rejection at boot.",
-      "Unified .atelier/extensions/<name>/ layout (dec-core-unified-extension-layout): remove standalone top-level .atelier/playbooks/ and .atelier/templates/; templates always belong to a Playbook or Extension.",
-      "Non-goal: no remote plugin marketplace or dynamic npm package installer in this iteration."
+      "The current listen and ack workflow keeps working. An agent that knows nothing about tasks can still complete a whole signal with one ack.",
+      "Core contains no methodology. Playbooks and extensions register operations through the public PlaybookBundle contract, and operations never receive file paths.",
+      "Start with two operations only: apply-change-set in Core and incorporate-decision in the Playbook. Each one becomes a public contract.",
+      "Operations in this plan are ordinary code and never call a model. The agent supplies the wording.",
+      "Not included: the controller, Pi, chat, permissions, capabilities on plan steps, and dependencies between tasks.",
+      "Not included: restarting running work when a decision changes, because that needs tasks that apply decisions in the background. Until then, incorporate-decision rejects an outdated version of the decision.",
+      "One agent handles all tasks of a signal. Sharing them between agents comes with the controller, and each task already has its own claim to allow that.",
+      "Build in the current folder, where your Atelier runs from the same files. Back up .atelier/.local before the first step, try new code on temporary workspaces first, and keep signals readable by the current version until the storage step is tested."
     ],
     "invariants": [
-      "Core (src/model/, src/application/, src/cli.ts, Core web shell) has 0 imports from src/playbooks/ and 0 Hyperagentic template IDs, entity names, or fixed 4-phase unions.",
-      "Core ships only 2 document blocks (guidance-banner, markdown-sections) plus open client registries (blocks, sidebar views, top-level views, inline embeds [[kind:id]], open CommentTarget.kind).",
-      "Core Archive lifecycle contract replaces legacy Absorb & Remove; Playbooks control archive side effects, collection snapshots, stage connectors, and custom archive rendering.",
-      "Opening a workspace with config.playbookVersion < playbook.version automatically runs Core adapter storage upgrades followed by deterministic Playbook logical migrations and emits a migrate signal for any LLM-assisted step.",
-      "Standalone compiled binary client bridge (__ATELIER_RUNTIME__) loads Embedded Playbook and workspace Extension client bundles identically to Bun/npm installs."
+      "A comment is resolved only by the result of its own task. A failed or waiting task never resolves its comment.",
+      "A finished task keeps its result. If a claim expires, the next agent receives only the tasks that are not finished.",
+      "An agent that lost its claim cannot finish a task.",
+      "A result is always saved in the initiative the work came from, even if another initiative is open.",
+      "The reason why a comment or step failed is saved with that comment or step, because tasks are local and comments and plans are shared.",
+      "A plain ack never marks a plan step as done. The tasks of unfinished steps close without a result, and the steps go back to Todo.",
+      "If you put a step on hold or check it off while an agent works on it, your change wins, and the agent is told when it tries to finish.",
+      "A waiting task continues when its question is answered in any way, in the browser or through the CLI. If the question is deleted, the task becomes ready again.",
+      "A plan step, a comment, and a task are separate models. Core tasks refer to their source by a generic reference and know nothing about plans.",
+      "If any revision in a change set is outdated or any edit is invalid, nothing in that change set is saved.",
+      "incorporate-decision never edits a page that the agent did not list.",
+      "Aligning a page for one decision never hides that the page still has to be checked for another change.",
+      "Work that you withdraw is not delivered. Deleting a comment closes its task without a result.",
+      "A plan step has at most one unfinished task, even if you choose Execute Actionable twice.",
+      "The rules for accepting a decision apply to every way of saving it, including record upsert, change sets, and the browser."
     ],
-    "steps": [],
+    "steps": [
+      {
+        "id": "step-baseline",
+        "title": "Record how the current workflow performs",
+        "description": "Write a repeatable script for two scenarios: a batch of four comments in which one cannot be done, and one approved decision that affects three pages. Record the number of CLI calls, the size of their output, and whether the final status is correct. This gives the later steps something to compare with.",
+        "status": "pending"
+      },
+      {
+        "id": "step-task-model",
+        "title": "Add tasks to Core",
+        "description": "Each signal item gets a task when the signal is sent, with a link to its source and its initiative. A task is ready, running, waiting for an answer, done, failed, or closed without a result, and has its own summary, reason, and claim. The status of a signal is derived from its tasks. Signals that already exist get their tasks when they are read, so no migration step is needed. This also fixes an existing bug: if you switch to another initiative while an agent works, its ack does not resolve the comment. If you delete a comment, its task closes without a result, and the agent is told when it tries to finish it. Today a deleted comment is still delivered.",
+        "status": "pending"
+      },
+      {
+        "id": "step-task-cli",
+        "title": "Let agents finish tasks one by one",
+        "description": "listen claims all unfinished tasks of a signal together and returns them. A new command finishes one or more tasks as done, failed with a reason, or waiting for a question. Finishing a task also renews the claim on the others, so long work does not expire between steps. ack finishes what is left. Related comments can be finished together with one summary. When a question is answered, the waiting task is delivered with the answer to the next listener.",
+        "status": "pending"
+      },
+      {
+        "id": "step-plan-step-tasks",
+        "title": "Give each plan step its own task",
+        "description": "Execute Actionable sends one item for each step instead of one item for all steps, so each step gets a task. Finishing a task saves the result in its step through the public Playbook contract. If a step needs your input, its task waits for the question, and your answer leads the agent back to that step. You can still put a step on hold or check it off yourself, which also closes its task. If a step fails or waits, the agent continues with steps it considers independent. A step that depends on a waiting step waits for the same question, so your answer continues both. A step that depends on a failed step goes back to Todo with the reason. Steps that already have an unfinished task are not sent again. If the plan is replaced and a step no longer exists, its task closes without a result.",
+        "status": "pending"
+      },
+      {
+        "id": "step-task-ui",
+        "title": "Show the result of each comment and plan step",
+        "description": "The activity bar shows progress, such as 3 of 4. A failed comment stays open with its reason and a button to send it again. A waiting comment links to its question. The inbox lists the results separately instead of one summary for the whole batch. A plan step shows whether an agent is working on it, and links to the question it waits for.",
+        "status": "pending"
+      },
+      {
+        "id": "step-operation-contract",
+        "title": "Add the operation contract",
+        "description": "An operation has a name, a description, an input format, a result format, and the code that runs it. Add operations to PlaybookBundle and register the operations of Core in the same way. Add atelier operation list, describe, and run. The agent instructions list the operations from the same definitions, so the two cannot differ.",
+        "status": "pending"
+      },
+      {
+        "id": "step-change-set",
+        "title": "Build apply-change-set",
+        "description": "Edits several pages and records in one call. It checks every revision and prepares every edit before it saves anything, then returns the new revisions. If the process is killed while saving, some files may already be changed. The result of validation then shows what is inconsistent.",
+        "status": "pending"
+      },
+      {
+        "id": "step-approval-link",
+        "title": "Require your approval for accepted decisions",
+        "description": "A decision starts as proposed. To accept one, an agent links to your comment, your answer, or a quote of your message. Atelier checks that a comment or answer exists and came from you. It cannot check a quote from a chat outside Atelier, so it shows the quote. You can also accept a decision with a button in the browser. Changing the verdict of an accepted decision needs a new approval. Decisions that are already accepted stay accepted and are shown without a link. The approval keeps a copy of your words, so it stays readable if the comment is deleted later. Core currently checks a record without seeing its previous version or other records, so this step adds a general check to the public Playbook contract that can see both.",
+        "status": "pending"
+      },
+      {
+        "id": "step-incorporate-decision",
+        "title": "Build incorporate-decision",
+        "description": "Takes an accepted decision, the revision the agent read, and the edits. The agent can also list pages that depend on the decision but need no change. The operation applies the edits as a change set, records a link to the decision in every listed page, validates the workspace, and marks those pages as aligned with this decision only. If another decision or page they depend on also changed, they stay marked as outdated for that change. Core needs a small addition for this, because aligning a page currently accepts all changes at once. It returns the changed pages, their revisions, and other pages with a recorded link to the decision that were not listed. It rejects decisions that are not accepted.",
+        "status": "pending"
+      },
+      {
+        "id": "step-decision-links",
+        "title": "Make missing decision links visible",
+        "description": "Validation warns about an accepted decision that no page links to, so a missing link is noticed. A decision can state that it affects no page. Decisions in closed iterations do not cause a warning. The page of a decision and the page itself show the links in both directions.",
+        "status": "pending"
+      },
+      {
+        "id": "step-docs-compare",
+        "title": "Update the documentation and compare",
+        "description": "Update SKILL.md, the CLI reference, the architecture page, and the guide for extensions, including an example operation in an extension. Run the script from the first step again and record the difference.",
+        "status": "pending"
+      }
+    ],
     "archivedSteps": [
       {
         "id": "step-core-contracts-and-open-types",
@@ -64,10 +143,99 @@
         "completedAt": "2026-12-26T00:50:24Z"
       }
     ],
-    "checks": [],
-    "measures": [],
-    "reportInstruction": "Execute only actionable (todo) steps in order, never execute on-hold steps. Run all 5 deterministic verification checks (typecheck, check, build:client:prod, bun test, validate --strict), mark each completed step via atelier complete-step, submit the post-build report via atelier submit-report, and record all 4 measure outcomes via atelier save-impact-report.",
-    "updatedAt": "2026-12-26T01:36:31.469Z"
+    "checks": [
+      {
+        "id": "check-tasks",
+        "label": "Partial results",
+        "description": "Three of four comments are resolved with their own summaries, and the fourth stays open with a reason. After a claim expires, the next agent receives only unfinished work, and the first agent cannot finish it. A plain ack still completes a whole signal. A result reaches the right initiative after you switch to another one. A deleted comment is not delivered.",
+        "command": "bun test src/tasks.test.ts",
+        "kind": "acceptance"
+      },
+      {
+        "id": "check-plan-steps",
+        "label": "Plan steps",
+        "description": "One of three steps waits for a question while the others finish. The answer continues that step, and its result is saved in the plan. A plain ack leaves unfinished steps open. Holding a step while an agent works on it wins over the result of the agent. A step that depends on the waiting one continues with the same answer, and a step that depends on a failed one shows why it was skipped. Executing twice does not create a second task for a step.",
+        "command": "bun test src/plan-step-tasks.test.ts",
+        "kind": "acceptance"
+      },
+      {
+        "id": "check-operations",
+        "label": "Operations",
+        "description": "One outdated revision among several edits changes nothing. incorporate-decision rejects a proposed or outdated decision, records links, and reports linked pages that were not listed. An accepted decision without a link causes a warning. An extension registers an operation, and the CLI and agent instructions both list it. When two decisions change, applying one leaves the page marked as outdated for the other.",
+        "command": "bun test src/operations.test.ts",
+        "kind": "acceptance"
+      },
+      {
+        "id": "check-approval",
+        "label": "Approval of decisions",
+        "description": "A decision saved without a status is proposed. Accepting one without a link, with a missing comment, or with an unanswered question is rejected. Existing accepted decisions still load. Changing an accepted verdict without a new approval is rejected. The same rules apply through record upsert, a change set, and the web API.",
+        "command": "bun test src/decision-approval.test.ts",
+        "kind": "acceptance"
+      },
+      {
+        "id": "check-boundaries",
+        "label": "Core and Playbook boundaries",
+        "description": "Core does not refer to the Playbook, and the Playbook uses only the public contract.",
+        "command": "bun test src/atelier.test.ts",
+        "kind": "fitness-function"
+      },
+      {
+        "id": "check-all-tests",
+        "label": "All tests",
+        "description": "Claims, revisions, live updates, and local-only access still work. A signal claimed by the old version can be finished by the new version, because the signal that starts this build is one.",
+        "command": "bun test",
+        "kind": "invariant"
+      },
+      {
+        "id": "check-types",
+        "label": "Types",
+        "command": "bun run typecheck",
+        "kind": "invariant"
+      },
+      {
+        "id": "check-format",
+        "label": "Code and documentation format",
+        "command": "bun run check",
+        "kind": "invariant"
+      },
+      {
+        "id": "check-client",
+        "label": "Client build",
+        "command": "bun run build:client:prod",
+        "kind": "invariant"
+      },
+      {
+        "id": "check-workspace",
+        "label": "Workspace",
+        "command": "bun run src/bin.ts validate --strict --workspace .atelier",
+        "kind": "invariant"
+      }
+    ],
+    "measures": [
+      {
+        "id": "m-correct-status",
+        "metric": "Comments with the correct final status when one of four fails",
+        "target": "4 of 4",
+        "timeframe": "At the end of this plan",
+        "dataSource": "The script from step-baseline"
+      },
+      {
+        "id": "m-decision-calls",
+        "metric": "CLI calls needed to apply one decision to three pages",
+        "target": "At most half of the baseline",
+        "timeframe": "At the end of this plan",
+        "dataSource": "The script from step-baseline"
+      },
+      {
+        "id": "m-decision-output",
+        "metric": "Size of the CLI output an agent reads while applying one decision",
+        "target": "Lower than the baseline",
+        "timeframe": "At the end of this plan",
+        "dataSource": "The script from step-baseline"
+      }
+    ],
+    "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
+    "updatedAt": "2026-12-26T18:48:11.659Z"
   },
-  "updatedAt": "2026-12-26T01:36:31.491Z"
+  "updatedAt": "2026-12-26T18:48:11.659Z"
 }

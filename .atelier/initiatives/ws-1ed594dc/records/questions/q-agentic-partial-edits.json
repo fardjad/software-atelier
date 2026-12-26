@@ -26,9 +26,16 @@
         "description": "Most control, with more prompts."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "publish-independent"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T17:27:01.234Z"
+    },
     "createdAt": "2026-12-26T17:10:02.741Z",
-    "updatedAt": "2026-12-26T17:10:21.461Z"
+    "updatedAt": "2026-12-26T17:27:01.234Z"
   },
-  "updatedAt": "2026-12-26T17:10:21.461Z"
+  "updatedAt": "2026-12-26T17:27:01.303Z"
 }

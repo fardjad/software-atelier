@@ -4,17 +4,17 @@
   "data": {
     "id": "dec-agentic-capabilities",
     "title": "Check capabilities when an operation runs",
-    "verdict": "Operations state which capabilities may request them and which may carry them out. Atelier enforces this for agents it runs. For external agents it is guidance.",
-    "rationale": "Agents with shell access can bypass checks in the CLI, so a stronger promise would be false. See [Capabilities and permissions](page:solution-capabilities).",
+    "verdict": "Operations state which capabilities may request them and which may carry them out. Atelier enforces this for agents it runs without shell access. For all other agents it is guidance.",
+    "rationale": "Agents with shell access can bypass checks in the CLI, so a stronger promise would be false. See [Capabilities and permissions](page:solution-capabilities). Approved in the answer to question q-agentic-proposals on 2026-12-26.",
     "reversalCost": "hard",
-    "status": "proposed",
+    "status": "accepted",
     "dependsOn": [
       "dec-agentic-operations"
     ],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T17:10:01.861Z"
+    "updatedAt": "2026-12-26T18:15:34.596Z"
   },
-  "updatedAt": "2026-12-26T17:10:01.861Z"
+  "updatedAt": "2026-12-26T18:15:34.596Z"
 }

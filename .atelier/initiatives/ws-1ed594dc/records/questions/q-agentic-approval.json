@@ -26,9 +26,16 @@
         "description": "Fastest. Approval cannot be traced."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "agent-with-source"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T17:26:57.953Z"
+    },
     "createdAt": "2026-12-26T17:10:02.634Z",
-    "updatedAt": "2026-12-26T17:10:21.223Z"
+    "updatedAt": "2026-12-26T17:26:57.953Z"
   },
-  "updatedAt": "2026-12-26T17:10:21.223Z"
+  "updatedAt": "2026-12-26T17:26:58.020Z"
 }

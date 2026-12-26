@@ -5,12 +5,13 @@ phase: discuss
 order: 28
 parentSlug: agentic-solutions
 dependsOn:
+  - dec-agentic-output-guards
   - problem-expensive-context
   - solution-agent-workers
 title: Large output handling
 summary: Store oversized tool results and give the agent a short extract with a
   link to the full text.
-updatedAt: 2026-12-26T17:10:01.412Z
+updatedAt: 2026-12-26T18:38:30.877Z
 ---
 
 Addresses [One session pays for everything](page:problem-expensive-context). It only applies to agents that Atelier runs, so it needs [Built-in agent workers](page:solution-agent-workers).

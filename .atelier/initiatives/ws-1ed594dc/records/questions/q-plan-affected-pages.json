@@ -1,0 +1,41 @@
+{
+  "id": "q-plan-affected-pages",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-affected-pages",
+    "phase": "plan",
+    "title": "How should Atelier find other pages a decision affects?",
+    "prompt": "The plan says that applying a decision also reports pages that refer to it but were not changed. That does not work with the current pages, because none of them names its decisions. For example, you change \"15 minutes\" to \"10 minutes\". The agent updates two pages, and a third one still says 15.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "links-and-search",
+        "label": "Recorded links, plus possible matches from search",
+        "description": "Pages changed for this decision before are listed as certain. Pages with similar text are listed as possible, and the agent checks them. Would find the third page, with some false matches.",
+        "recommended": true
+      },
+      {
+        "id": "links",
+        "label": "Only recorded links",
+        "description": "No false matches. Older pages are never found until a decision has been applied to them once."
+      },
+      {
+        "id": "agent",
+        "label": "Leave it to the agent",
+        "description": "The operation reports nothing. Simplest, and the third page is easily missed."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "links"
+      ],
+      "freeText": "Then we should make sure links are recorded ",
+      "answeredAt": "2026-12-26T18:37:56.169Z"
+    },
+    "createdAt": "2026-12-26T18:33:41.957Z",
+    "updatedAt": "2026-12-26T18:37:56.169Z"
+  },
+  "updatedAt": "2026-12-26T18:37:56.266Z"
+}

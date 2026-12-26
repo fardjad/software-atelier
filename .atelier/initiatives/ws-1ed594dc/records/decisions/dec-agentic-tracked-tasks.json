@@ -5,9 +5,9 @@
     "id": "dec-agentic-tracked-tasks",
     "title": "Track work as tasks separate from signals",
     "verdict": "Signals record requests. Stored tasks record work, with source links, dependencies, a claim that expires, and an individual result. The existing listen and ack workflow keeps working.",
-    "rationale": "A batch cannot be partly completed, and plan steps cannot be given to separate agents. See [Tracked tasks](page:solution-tracked-tasks).",
+    "rationale": "A batch cannot be partly completed, and plan steps cannot be given to separate agents. See [Tracked tasks](page:solution-tracked-tasks). Approved in the answer to question q-agentic-proposals on 2026-12-26.",
     "reversalCost": "hard",
-    "status": "proposed",
+    "status": "accepted",
     "dependsOn": [
       "dec-agentic-safe-writes",
       "dec-agentic-claim-expiry",
@@ -16,7 +16,7 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T17:20:57.551Z"
+    "updatedAt": "2026-12-26T18:15:34.041Z"
   },
-  "updatedAt": "2026-12-26T17:20:57.551Z"
+  "updatedAt": "2026-12-26T18:15:34.041Z"
 }

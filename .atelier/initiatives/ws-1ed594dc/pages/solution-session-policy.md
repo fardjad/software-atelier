@@ -5,15 +5,16 @@ phase: discuss
 order: 27
 parentSlug: agentic-solutions
 dependsOn:
+  - dec-agentic-session-policy
   - problem-expensive-context
   - solution-agent-workers
 title: Session reuse and resets
 summary: Decide when a worker keeps its context for related work and when it
   starts again.
-updatedAt: 2026-12-26T17:10:01.314Z
+updatedAt: 2026-12-26T18:38:30.057Z
 ---
 
-Addresses [One session pays for everything](page:problem-expensive-context). It only applies if we adopt [Built-in agent workers](page:solution-agent-workers).
+Addresses [One session pays for everything](page:problem-expensive-context). It applies to [Built-in agent workers](page:solution-agent-workers).
 
 ## Proposal
 
@@ -27,7 +28,7 @@ You comment on the authentication diagram and then ask a follow-up in the same t
 
 ## Tradeoffs
 
-Reuse avoids reading pages again, but the session may rely on an old version. It has to check revisions before editing. Reuse also resends a longer history with each request, so it can cost more than starting again.
+Reuse avoids reading pages again, but the session may rely on an old version. It has to check revisions before editing. Reuse also resends a longer history with each request. That is cheap while the provider still has it cached and expensive afterwards, so reuse should depend on the time since the last turn. See [Agent cost and caching](page:solution-agent-cost).
 
 Start with new sessions for each task and compare reuse against that. Using another model to choose the session adds a cost to every task and should wait until simple rules prove insufficient.
 

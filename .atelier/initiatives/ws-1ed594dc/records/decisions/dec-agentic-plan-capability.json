@@ -5,9 +5,9 @@
     "id": "dec-agentic-plan-capability",
     "title": "Give each plan step exactly one capability",
     "verdict": "Each plan step has one capability, its dependencies, and acceptance checks. Plans contain no model, provider, or worker names.",
-    "rationale": "Steps can then be offered to suitable agents, and the models can change without changing the plan. See [Plan steps with a capability](page:solution-plan-routing).",
+    "rationale": "Steps can then be offered to suitable agents, and the models can change without changing the plan. See [Plan steps with a capability](page:solution-plan-routing). Approved in the answer to question q-agentic-proposals on 2026-12-26.",
     "reversalCost": "hard",
-    "status": "proposed",
+    "status": "accepted",
     "dependsOn": [
       "dec-agentic-tracked-tasks",
       "dec-agentic-capabilities"
@@ -15,7 +15,7 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T17:10:01.969Z"
+    "updatedAt": "2026-12-26T18:15:34.876Z"
   },
-  "updatedAt": "2026-12-26T17:10:01.969Z"
+  "updatedAt": "2026-12-26T18:15:34.876Z"
 }

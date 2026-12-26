@@ -1,0 +1,18 @@
+{
+  "id": "dec-commit-policy",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-commit-policy",
+    "title": "Projects decide when agents commit",
+    "verdict": "Agents commit only if the project instructions or the user say so. Atelier has no commit rule of its own.",
+    "rationale": "For example, if `AGENTS.md` says never to commit unless asked, agents do not commit. If it says to commit while working, they do. This applies to workspace files as well, and to both external and built-in agents. Approved in the answer to question q-commit-workspace on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:17:24.595Z"
+  },
+  "updatedAt": "2026-12-26T18:17:24.595Z"
+}

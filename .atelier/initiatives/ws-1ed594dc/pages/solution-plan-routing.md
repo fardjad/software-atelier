@@ -5,13 +5,14 @@ phase: discuss
 order: 25
 parentSlug: agentic-solutions
 dependsOn:
+  - dec-agentic-plan-capability
   - problem-plan-handoff
-  - solution-tracked-tasks
   - solution-capabilities
+  - solution-tracked-tasks
 title: Plan steps with a capability
 summary: Give each plan step one kind of work, its dependencies, and its own
   acceptance checks.
-updatedAt: 2026-12-26T17:10:01.115Z
+updatedAt: 2026-12-26T18:38:26.884Z
 ---
 
 Addresses [Plans cannot be handed out](page:problem-plan-handoff).

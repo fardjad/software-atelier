@@ -4,10 +4,10 @@
   "data": {
     "id": "dec-agentic-workers",
     "title": "Run optional built-in agents with Pi",
-    "verdict": "Atelier can run configured Pi agents that claim tasks. Everything else works without Pi installed.",
-    "rationale": "A strong model could hand routine edits to a cheaper one. The saving has not been measured. See [Built-in agent workers](page:solution-agent-workers).",
+    "verdict": "Atelier can run configured Pi agents that claim tasks. The task system and the Pi runtime are designed together. Everything else works without Pi.",
+    "rationale": "A strong model can hand routine edits to a cheaper one. The saving has not been measured, so a baseline of the current workflow is needed for comparison. Approved in the answer to question q-agentic-runtime on 2026-12-26. See [Built-in agent workers](page:solution-agent-workers).",
     "reversalCost": "hard",
-    "status": "proposed",
+    "status": "accepted",
     "dependsOn": [
       "dec-agentic-tracked-tasks",
       "dec-agentic-operations",
@@ -16,7 +16,7 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T17:10:02.081Z"
+    "updatedAt": "2026-12-26T17:27:57.420Z"
   },
-  "updatedAt": "2026-12-26T17:10:02.081Z"
+  "updatedAt": "2026-12-26T17:27:57.420Z"
 }

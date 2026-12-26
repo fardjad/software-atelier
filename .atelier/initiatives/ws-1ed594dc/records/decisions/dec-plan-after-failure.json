@@ -1,0 +1,20 @@
+{
+  "id": "dec-plan-after-failure",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-plan-after-failure",
+    "title": "Agents continue with independent steps",
+    "verdict": "If a plan step fails or waits for you, the agent continues with the steps it considers independent. It leaves the others open and says why.",
+    "rationale": "More work gets done than when everything stops, and nobody has to maintain dependencies between steps. The agent can misjudge. Approved in the answer to question q-plan-after-failure on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-plan-step-tasks"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:43:04.429Z"
+  },
+  "updatedAt": "2026-12-26T18:43:04.429Z"
+}

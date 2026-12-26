@@ -1,0 +1,41 @@
+{
+  "id": "q-agentic-start-plan",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-start-plan",
+    "phase": "discuss",
+    "title": "Should I write the plan now, and for how much?",
+    "prompt": "You asked for no planning until the problems and solutions were clear. The main decisions are now made. The plan would appear in the Plan phase for you to review, and nothing is built before you approve it. For example, a plan for the first part would cover finishing three of four comments when the fourth one fails, without any built-in agents yet.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "foundation",
+        "label": "Plan tracked tasks and shared operations first",
+        "description": "A short plan that is useful for external agents right away. The controller is planned after we learn from this part.",
+        "recommended": true
+      },
+      {
+        "id": "everything",
+        "label": "Plan everything accepted",
+        "description": "You see the whole path at once, but later steps are more likely to change."
+      },
+      {
+        "id": "not-yet",
+        "label": "Not yet",
+        "description": "You want to discuss or change something first."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "foundation"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:17:56.937Z"
+    },
+    "createdAt": "2026-12-26T18:15:35.294Z",
+    "updatedAt": "2026-12-26T18:17:56.937Z"
+  },
+  "updatedAt": "2026-12-26T18:17:56.998Z"
+}

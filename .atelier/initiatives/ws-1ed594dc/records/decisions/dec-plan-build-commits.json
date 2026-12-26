@@ -1,0 +1,21 @@
+{
+  "id": "dec-plan-build-commits",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-plan-build-commits",
+    "title": "Commit each finished step of the first plan",
+    "verdict": "The existing changes are committed first. Then each plan step is committed after its checks pass. Nothing is pushed.",
+    "rationale": "Each step can be reviewed or undone separately. This applies to the first plan only and does not change the commit policy of the project. Approved in the answer to question q-plan-build-commits on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-commit-policy",
+      "dec-plan-where-to-build"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:48:10.955Z"
+  },
+  "updatedAt": "2026-12-26T18:48:10.955Z"
+}

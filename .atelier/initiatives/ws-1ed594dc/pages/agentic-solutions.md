@@ -5,15 +5,16 @@ phase: discuss
 order: 20
 dependsOn:
   - agentic-problems
+  - dec-agentic-scope
 title: Agentic execution solutions
 summary: Seven separate proposals, the problems they address, and the choices
   needed before planning.
-updatedAt: 2026-12-26T17:20:56.693Z
+updatedAt: 2026-12-26T18:38:31.615Z
 ---
 
 ## Problems addressed
 
-Each proposal below has its own page and its own decision record. All seven are proposed, so you can accept, change, or drop them one at a time. Examples, test scenarios, and measurements are in [Examples and evaluation](page:agentic-evaluation).
+Each proposal below has its own page and its own decision record. All are accepted except [Session reuse and resets](page:solution-session-policy) and [Large output handling](page:solution-output-guards), which are still proposed. Accepting a proposal settles its direction, and details on its page can still change. All five problems are in scope. Examples, test scenarios, and measurements are in [Examples and evaluation](page:agentic-evaluation).
 
 | Proposal | Problem it addresses | Needs first | Hard to reverse |
 | --- | --- | --- | --- |
@@ -22,21 +23,26 @@ Each proposal below has its own page and its own decision record. All seven are 
 | [Capabilities and permissions](page:solution-capabilities) | [Unlimited agents](page:problem-no-permissions) | Shared operations | Yes |
 | [Plan steps with a capability](page:solution-plan-routing) | [Plan handoff](page:problem-plan-handoff) | Tracked tasks, capabilities | Yes |
 | [Built-in agent workers](page:solution-agent-workers) | [Expensive sessions](page:problem-expensive-context) | Tracked tasks, shared operations, capabilities | Yes |
+| [Agent controller](page:solution-agent-controller) | How built-in workers run, and how you watch and configure them | Built-in workers | Yes |
+| [Agent cost and caching](page:solution-agent-cost) | [Expensive sessions](page:problem-expensive-context) | Agent controller | No |
 | [Session reuse and resets](page:solution-session-policy) | [Expensive sessions](page:problem-expensive-context) | Built-in workers | No |
 | [Large output handling](page:solution-output-guards) | [Expensive sessions](page:problem-expensive-context) | Built-in workers | No |
 
-"Needs first" shows technical dependencies. It is not a delivery plan.
+"Needs first" shows technical dependencies. The Plan phase covers tracked tasks and shared operations first. The rest is planned afterwards.
 
 ## Recommendation
 
-Two foundations are already built: saves can detect conflicting edits, and signal claims expire. Tracked tasks come next if you want partial results, dependencies, or several agents. Shared operations are useful on their own as well.
+Start with tracked tasks and shared operations, because everything else builds on them. Capabilities and plan steps with a capability come next, followed by the agent controller.
 
-Hold the last three until we have a cost baseline. Their benefit is a saving that nobody has measured.
+The two open proposals can wait. Until they are decided, agents use a new session for each task, and Pi handles large output in its usual way.
+
+Record what the current workflow costs before the built-in agents replace any of it, because nobody has measured the expected saving.
 
 ## Limits that apply to every proposal
 
 - The current `listen` and `ack` workflow keeps working for external agents.
 - Core stays free of methodology. The embedded Playbook uses the same public API as any extension.
-- The CLI remains the only agent interface for now, as already decided. Operation definitions should not rule out MCP later.
+- The CLI remains the only interface for external agents. Built-in agents call the same operations through their controller. Operation definitions should not rule out MCP later.
 - Plans never contain model names, providers, or worker IDs.
+- Integrations with other systems belong to the agents. Atelier does not add its own connections to systems such as Jira or Confluence.
 - No particular hardware or model provider is required.

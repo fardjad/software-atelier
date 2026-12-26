@@ -1,0 +1,20 @@
+{
+  "id": "dec-plan-where-to-build",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-plan-where-to-build",
+    "title": "Build the first plan in the main folder",
+    "verdict": "The first plan is built directly in the current folder. The local signal data is backed up first.",
+    "rationale": "You see every change right away. Your Atelier may break for a moment while a step is unfinished. Approved in the answer to question q-plan-where-to-build on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-plan-foundation"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:45:49.429Z"
+  },
+  "updatedAt": "2026-12-26T18:45:49.429Z"
+}

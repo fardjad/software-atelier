@@ -1,0 +1,20 @@
+{
+  "id": "dec-agentic-superseded",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-superseded",
+    "title": "Restart work when its decision changes",
+    "verdict": "If you change a decision while an agent is applying it, the agent stops at the next safe point. A new task applies the new decision and also corrects pages that were already changed.",
+    "rationale": "Outdated text does not spread further, and no work is finished only to be redone. Approved in the answer to question q-agentic-superseded on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-tracked-tasks"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:16:02.994Z"
+  },
+  "updatedAt": "2026-12-26T18:16:02.994Z"
+}

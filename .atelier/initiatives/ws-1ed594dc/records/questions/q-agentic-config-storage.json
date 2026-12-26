@@ -1,0 +1,41 @@
+{
+  "id": "q-agentic-config-storage",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-config-storage",
+    "phase": "discuss",
+    "title": "Where should agent settings be saved?",
+    "prompt": "Agent settings include which agent types are active, their limits, and their models. Initiative files are shared through Git, while local files stay on your machine. For example, you may use a local model that a colleague does not have. Credentials always stay on the machine that runs the controller.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "shared-and-local",
+        "label": "Shared defaults with local changes",
+        "description": "Agent types and limits are shared with the initiative. Model choices and personal changes stay local.",
+        "recommended": true
+      },
+      {
+        "id": "local",
+        "label": "Everything local",
+        "description": "Simplest. Each person sets up their own agents."
+      },
+      {
+        "id": "shared",
+        "label": "Everything shared, including models",
+        "description": "Everyone gets the same agents, and needs access to the same models."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "shared-and-local"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:12:13.844Z"
+    },
+    "createdAt": "2026-12-26T18:02:56.437Z",
+    "updatedAt": "2026-12-26T18:12:13.844Z"
+  },
+  "updatedAt": "2026-12-26T18:12:13.901Z"
+}

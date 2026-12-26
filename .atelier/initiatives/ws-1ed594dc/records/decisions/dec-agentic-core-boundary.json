@@ -1,0 +1,21 @@
+{
+  "id": "dec-agentic-core-boundary",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-core-boundary",
+    "title": "Core runs agents and Playbooks define agent types",
+    "verdict": "Core owns a minimal set of types, the running of agents, and the contract for their capabilities. Playbooks define their own agent types through the public contract.",
+    "rationale": "Core has to stay minimal and free of methodology. Requested by the user in chat on 2026-12-26. See [Agent controller](page:solution-agent-controller).",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-workers",
+      "dec-core-no-privileged-playbook"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:02:37.157Z"
+  },
+  "updatedAt": "2026-12-26T18:02:37.157Z"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "q-agentic-superseded",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-superseded",
+    "phase": "discuss",
+    "title": "What happens when you change a decision while an agent is applying it?",
+    "prompt": "You approve \"credentials expire within 15 minutes\" and an agent starts updating three pages. After the first page, you change it to 10 minutes. The agent is now working from an outdated decision.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "stop-restart",
+        "label": "Stop and start again with the new decision",
+        "description": "The agent stops at the next safe point. The new task also corrects the page that was already changed.",
+        "recommended": true
+      },
+      {
+        "id": "finish-then-fix",
+        "label": "Finish, then correct",
+        "description": "Simpler, but outdated text appears for a while and the work is paid for twice."
+      },
+      {
+        "id": "ask",
+        "label": "Pause and ask me",
+        "description": "Most control. Work waits until you answer."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "stop-restart"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:15:50.039Z"
+    },
+    "createdAt": "2026-12-26T17:27:57.794Z",
+    "updatedAt": "2026-12-26T18:15:50.039Z"
+  },
+  "updatedAt": "2026-12-26T18:15:50.111Z"
+}

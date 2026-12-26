@@ -1,0 +1,36 @@
+{
+  "id": "q-agentic-plan-step-tasks",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-plan-step-tasks",
+    "phase": "plan",
+    "title": "Should plan steps get their own tasks in this plan?",
+    "prompt": "A plan step stays its own model, with its title, description, order, and checks. A task is a separate model in Core that records the work: who claimed it, its state, its result, and the question it waits for. A comment or a plan step can each have tasks. For example, step 4 needs your input. Its task shows that it waits for your question, and your answer leads the agent back to step 4. Without this, the agent marks the step as blocked and has to remember the connection.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "include",
+        "label": "Yes, include plan steps now",
+        "description": "Uses the same tasks as comments. The status of a step then comes from its task, so the two cannot disagree. Makes this plan somewhat bigger.",
+        "recommended": true
+      },
+      {
+        "id": "later",
+        "label": "Later, together with capabilities for plan steps",
+        "description": "This plan stays as it is. Waiting plan steps keep working by hand until then."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "include"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:30:55.293Z"
+    },
+    "createdAt": "2026-12-26T18:29:15.558Z",
+    "updatedAt": "2026-12-26T18:30:55.293Z"
+  },
+  "updatedAt": "2026-12-26T18:30:55.363Z"
+}

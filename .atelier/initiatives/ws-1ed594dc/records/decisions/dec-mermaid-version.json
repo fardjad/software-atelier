@@ -1,0 +1,18 @@
+{
+  "id": "dec-mermaid-version",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-mermaid-version",
+    "title": "Keep Mermaid 13",
+    "verdict": "Atelier keeps using Mermaid 13, although its README describes it as a beta.",
+    "rationale": "Diagrams render correctly, and a test covers the color problem that version 13 caused. A later beta update can still break diagrams. Approved in the answer to question q-mermaid-version on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:17:35.967Z"
+  },
+  "updatedAt": "2026-12-26T18:17:35.967Z"
+}

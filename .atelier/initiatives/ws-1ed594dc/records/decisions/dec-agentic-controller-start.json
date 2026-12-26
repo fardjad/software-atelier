@@ -1,0 +1,20 @@
+{
+  "id": "dec-agentic-controller-start",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-controller-start",
+    "title": "Start the controller with a command",
+    "verdict": "You start and stop the controller yourself with a command, one for each initiative. The web app does not start it.",
+    "rationale": "This is the smallest amount of work, and opening an initiative never starts paid models. In return, you manage one more terminal for each initiative. Approved in the answer to question q-agentic-controller-start on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-controller"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:13:02.794Z"
+  },
+  "updatedAt": "2026-12-26T18:13:02.794Z"
+}

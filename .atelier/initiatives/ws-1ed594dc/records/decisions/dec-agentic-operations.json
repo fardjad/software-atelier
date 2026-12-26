@@ -5,9 +5,9 @@
     "id": "dec-agentic-operations",
     "title": "Register complete operations in Core and Playbooks",
     "verdict": "Core and Playbooks register operations through one public contract. A generic CLI command runs them, and agent instructions are generated from the same definitions.",
-    "rationale": "Agents currently rebuild common sequences and can skip steps. A generic command follows the existing decision against Playbook-specific subcommands. See [Shared operations](page:solution-operations).",
+    "rationale": "Agents currently rebuild common sequences and can skip steps. A generic command follows the existing decision against Playbook-specific subcommands. See [Shared operations](page:solution-operations). Approved in the answer to question q-agentic-proposals on 2026-12-26.",
     "reversalCost": "hard",
-    "status": "proposed",
+    "status": "accepted",
     "dependsOn": [
       "dec-agentic-safe-writes",
       "dec-core-generic-collection-cli",
@@ -16,7 +16,7 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T17:10:01.756Z"
+    "updatedAt": "2026-12-26T18:15:34.321Z"
   },
-  "updatedAt": "2026-12-26T17:10:01.756Z"
+  "updatedAt": "2026-12-26T18:15:34.321Z"
 }

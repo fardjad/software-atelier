@@ -1,0 +1,18 @@
+{
+  "id": "dec-agentic-partial-edits",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-partial-edits",
+    "title": "Publish edits that do not depend on an open question",
+    "verdict": "Finished edits appear right away if they do not depend on an open question. Pages that do depend on it are clearly marked as waiting.",
+    "rationale": "Progress stays visible, and one open question does not hold back finished work. Related pages can disagree until the question is answered. Approved in the answer to question q-agentic-partial-edits on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T17:27:57.155Z"
+  },
+  "updatedAt": "2026-12-26T17:27:57.155Z"
+}

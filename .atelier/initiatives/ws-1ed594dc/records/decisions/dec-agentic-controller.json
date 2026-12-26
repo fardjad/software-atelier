@@ -1,0 +1,20 @@
+{
+  "id": "dec-agentic-controller",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-controller",
+    "title": "Run agents in one controller per initiative",
+    "verdict": "Agents run in a controller, a separate process that connects to the web app. Each initiative has at most one controller.",
+    "rationale": "This is safer and easier to scale later than running agents inside the web app. Requested by the user in chat on 2026-12-26. See [Agent controller](page:solution-agent-controller).",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-workers"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:02:36.827Z"
+  },
+  "updatedAt": "2026-12-26T18:02:36.827Z"
+}

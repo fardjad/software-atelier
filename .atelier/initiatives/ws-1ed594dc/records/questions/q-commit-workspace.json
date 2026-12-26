@@ -1,0 +1,41 @@
+{
+  "id": "q-commit-workspace",
+  "collection": "questions",
+  "data": {
+    "id": "q-commit-workspace",
+    "phase": "discuss",
+    "title": "When should changes to the Atelier workspace be committed?",
+    "prompt": "Pages, decisions, and answers in this workspace are files in the repository. Several rounds of changes are not committed yet. For example, your answers and the new Agent controller page exist only on your machine.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "each-round",
+        "label": "After each round of answers",
+        "description": "I commit to main when the related pages are updated. Nothing is pushed.",
+        "recommended": true
+      },
+      {
+        "id": "milestones",
+        "label": "At milestones",
+        "description": "For example when a phase is complete. Fewer commits, and more work is uncommitted in between."
+      },
+      {
+        "id": "on-request",
+        "label": "Only when you ask",
+        "description": "You keep full control and tell me each time."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "on-request"
+      ],
+      "freeText": "When to commit is something that should be decided in the project or instructed by user. For example if AGENTS.md says never commit unless asked, then no commits, and if it says commit as you work it should do that",
+      "answeredAt": "2026-12-26T18:17:08.207Z"
+    },
+    "createdAt": "2026-12-26T18:10:36.489Z",
+    "updatedAt": "2026-12-26T18:17:08.207Z"
+  },
+  "updatedAt": "2026-12-26T18:17:08.270Z"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "q-plan-approval-check",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-approval-check",
+    "phase": "plan",
+    "title": "Should this plan include the check for your approval?",
+    "prompt": "The plan says that agents apply decisions you approved, but the code can only see whether a decision is marked as accepted. A decision that is saved without a status counts as accepted, even if you never saw it. You already decided that an accepted decision must link to your comment, answer, or message. That check was planned for later.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "include",
+        "label": "Yes, include it now",
+        "description": "Decisions start as proposed. Accepting one requires a link to your approval, unless you accept it in the browser. Existing decisions stay accepted. Adds one step.",
+        "recommended": true
+      },
+      {
+        "id": "later",
+        "label": "Later, together with permissions",
+        "description": "The plan stays smaller. Until then, agents can apply decisions you did not approve."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "include"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:45:10.343Z"
+    },
+    "createdAt": "2026-12-26T18:33:42.098Z",
+    "updatedAt": "2026-12-26T18:45:10.343Z"
+  },
+  "updatedAt": "2026-12-26T18:45:10.432Z"
+}

@@ -26,9 +26,16 @@
         "description": "Atelier never runs agents. Drops built-in workers, session reuse, and large output handling."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "optional-pi"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T17:27:03.052Z"
+    },
     "createdAt": "2026-12-26T17:10:02.530Z",
-    "updatedAt": "2026-12-26T17:10:21.004Z"
+    "updatedAt": "2026-12-26T17:27:03.052Z"
   },
-  "updatedAt": "2026-12-26T17:10:21.004Z"
+  "updatedAt": "2026-12-26T17:27:03.112Z"
 }

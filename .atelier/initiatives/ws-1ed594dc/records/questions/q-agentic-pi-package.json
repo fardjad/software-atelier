@@ -1,0 +1,41 @@
+{
+  "id": "q-agentic-pi-package",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-pi-package",
+    "phase": "discuss",
+    "title": "How should Pi be installed?",
+    "prompt": "Pi has to stay optional, and its size matters. The full Pi coding agent (version 1.12.0) is about 26 MB unpacked, before its own dependencies, and needs Node 22.19 or later when run with Node. Pi also has a smaller core package without the coding agent. For example, someone who only wants the workspace and CLI would download Pi too if it were included. I have not tested Pi with Bun or inside the standalone binary yet.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "separate-package",
+        "label": "A separate Atelier package",
+        "description": "You install it only if you want built-in agents. Atelier stays small, but there is a second package to release, and the standalone binary needs a way to load it.",
+        "recommended": true
+      },
+      {
+        "id": "included",
+        "label": "Included, but off by default",
+        "description": "One install and one release. Everyone downloads Pi, and its updates affect every Atelier release."
+      },
+      {
+        "id": "external-pi",
+        "label": "Use the Pi you already have installed",
+        "description": "Atelier starts the installed Pi program. Smallest change to Atelier, with less control over its tools and permissions."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "included"
+      ],
+      "freeText": "Answered in chat: running agents is part of Core, and the controller embeds the Pi SDK instead of using the released program.",
+      "answeredAt": "2026-12-26T18:02:37Z"
+    },
+    "createdAt": "2026-12-26T17:27:57.667Z",
+    "updatedAt": "2026-12-26T18:02:37.568Z"
+  },
+  "updatedAt": "2026-12-26T18:02:37.568Z"
+}

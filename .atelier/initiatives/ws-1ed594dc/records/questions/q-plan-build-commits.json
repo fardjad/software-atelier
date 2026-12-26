@@ -1,0 +1,41 @@
+{
+  "id": "q-plan-build-commits",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-build-commits",
+    "phase": "plan",
+    "title": "Should I commit while building this plan?",
+    "prompt": "The project has no rule about commits, so by default I commit nothing. This plan has 11 steps, and I build them in your current folder. For example, if step 7 breaks something that worked after step 6, there is no saved version of step 6 to return to. The validation check and the current Atelier pages are not committed yet either.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "per-step",
+        "label": "Commit each finished step",
+        "description": "First I commit the existing changes, then each step after its checks pass. Every step can be reviewed or undone separately. Nothing is pushed.",
+        "recommended": true
+      },
+      {
+        "id": "before-only",
+        "label": "Commit only the existing changes first",
+        "description": "The build stays separate from earlier work, but its 11 steps end up in one large set of changes."
+      },
+      {
+        "id": "none",
+        "label": "Commit nothing",
+        "description": "You decide at the end. Earlier work and all steps are mixed together."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "per-step"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:47:58.182Z"
+    },
+    "createdAt": "2026-12-26T18:47:15.163Z",
+    "updatedAt": "2026-12-26T18:47:58.182Z"
+  },
+  "updatedAt": "2026-12-26T18:47:58.255Z"
+}

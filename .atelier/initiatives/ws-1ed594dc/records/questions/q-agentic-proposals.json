@@ -1,0 +1,64 @@
+{
+  "id": "q-agentic-proposals",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-proposals",
+    "phase": "discuss",
+    "title": "Which of the other proposals do you accept?",
+    "prompt": "You chose all five problems and built-in Pi agents that run in a controller. Six proposals are still open, each with its own page in Discuss. The first four are needed for the agents and plan handoff you chose. The last two reduce cost and can be changed later. Select everything you accept. Anything you leave out stays proposed, and you can comment on its page to change it.",
+    "kind": "multi-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "tracked-tasks",
+        "label": "Tracked tasks",
+        "description": "Work is stored as tasks with their own result, so three of four comments can finish. Pi agents and plan steps use the same tasks.",
+        "recommended": true
+      },
+      {
+        "id": "operations",
+        "label": "Shared operations",
+        "description": "Agents call complete actions such as \"incorporate a decision\". Core and Playbooks register them the same way.",
+        "recommended": true
+      },
+      {
+        "id": "capabilities",
+        "label": "Capabilities and permissions",
+        "description": "An editing agent should not approve decisions. Enforced only for agents Atelier runs with shell access turned off, and guidance for the others.",
+        "recommended": true
+      },
+      {
+        "id": "plan-capability",
+        "label": "One capability for each plan step",
+        "description": "Plan steps also get dependencies and their own checks. This changes the plan format.",
+        "recommended": true
+      },
+      {
+        "id": "fresh-sessions",
+        "label": "A new session for each task by default",
+        "description": "Session reuse is a setting, turned on where it proves cheaper.",
+        "recommended": true
+      },
+      {
+        "id": "output-guards",
+        "label": "Store large output separately",
+        "description": "Agents get a short extract and a link to the full text.",
+        "recommended": true
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "tracked-tasks",
+        "operations",
+        "capabilities",
+        "plan-capability"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:15:18.225Z"
+    },
+    "createdAt": "2026-12-26T17:27:57.543Z",
+    "updatedAt": "2026-12-26T18:15:18.225Z"
+  },
+  "updatedAt": "2026-12-26T18:15:18.273Z"
+}

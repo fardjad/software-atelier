@@ -1,0 +1,36 @@
+{
+  "id": "q-agentic-general-assistant",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-general-assistant",
+    "phase": "discuss",
+    "title": "Should Core include one general assistant?",
+    "prompt": "You said Playbooks define agent types and Core stays minimal. I added one general assistant to the Agent controller proposal, so chat works even with a Playbook that defines no agents. For example, a team with its own small Playbook could still chat with an agent.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "include",
+        "label": "Yes, one general assistant",
+        "description": "Chat always works. Core contains one agent type with neutral instructions.",
+        "recommended": true
+      },
+      {
+        "id": "playbook-only",
+        "label": "No, only Playbooks define agent types",
+        "description": "Core stays smaller. Without agent types in the Playbook, there is nobody to chat with."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "include"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:13:24.112Z"
+    },
+    "createdAt": "2026-12-26T18:10:36.224Z",
+    "updatedAt": "2026-12-26T18:13:24.112Z"
+  },
+  "updatedAt": "2026-12-26T18:13:24.163Z"
+}
