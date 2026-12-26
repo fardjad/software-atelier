@@ -1,0 +1,70 @@
+[
+  {
+    "scenario": "Four comments, one cannot be done",
+    "calls": 7,
+    "outputBytes": 5576,
+    "correctStatus": "4 of 4",
+    "commands": [
+      {
+        "command": "listen --once",
+        "outputBytes": 1882
+      },
+      {
+        "command": "get-page login --no-guidance",
+        "outputBytes": 1042
+      },
+      {
+        "command": "get-page sessions --no-guidance",
+        "outputBytes": 1054
+      },
+      {
+        "command": "get-page tokens --no-guidance",
+        "outputBytes": 1046
+      },
+      {
+        "command": "operation run apply-change-set --json {\"pages\":[{\"slug\":\"login\",\"revision\":\"5cd921c9950877e8\",\"...",
+        "outputBytes": 284
+      },
+      {
+        "command": "finish sig-00f50505.1 sig-00f50505.2 sig-00f50505.3 --claim clm-c8cf4f4d --as done --summary Changed 15 minutes to 10 minutes.",
+        "outputBytes": 122
+      },
+      {
+        "command": "finish sig-00f50505.4 --claim clm-c8cf4f4d --as failed --summary The log could not be attached because it does not exist.",
+        "outputBytes": 146
+      }
+    ]
+  },
+  {
+    "scenario": "One decision that affects three pages",
+    "calls": 6,
+    "outputBytes": 4449,
+    "correctStatus": "3 of 3",
+    "commands": [
+      {
+        "command": "record get dec-expiry --collection decisions",
+        "outputBytes": 571
+      },
+      {
+        "command": "drift",
+        "outputBytes": 360
+      },
+      {
+        "command": "get-page login --no-guidance",
+        "outputBytes": 1042
+      },
+      {
+        "command": "get-page sessions --no-guidance",
+        "outputBytes": 1054
+      },
+      {
+        "command": "get-page tokens --no-guidance",
+        "outputBytes": 1046
+      },
+      {
+        "command": "operation run incorporate-decision --json {\"decision\":\"dec-expiry\",\"revision\":\"cc49cececb9e6a67\",\"p...",
+        "outputBytes": 376
+      }
+    ]
+  }
+]

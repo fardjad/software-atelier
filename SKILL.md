@@ -11,7 +11,7 @@ Atelier is a Bun + TypeScript application organized into three layers: Core, the
 
 1. Keep the repository as the source of truth for code and architecture. Atelier is the planning, review, and reporting surface.
 2. Read and update workspace state strictly through `atelier` CLI subcommands (never hand-edit `.atelier/` files) so persistence stays portable across adapters.
-3. Use uniform Core CLI primitives: page commands (`outline`, `context --for`, `get-page`, `list-pages`, `upsert-page`, `patch-page`, `delete-page`), uniform structured collection commands (`atelier record <list|get|upsert|delete> --collection <name>`), and lifecycle commands (`drift`, `reconcile`, `validate`, `archive close`, `save-impact-report`, `migrate`, `search`, `listen`, `finish`, `ack`, `renew`, `release`).
+3. Use uniform Core CLI primitives: page commands (`outline`, `context --for`, `get-page`, `list-pages`, `upsert-page`, `patch-page`, `delete-page`), uniform structured collection commands (`atelier record <list|get|upsert|delete> --collection <name>`), and lifecycle commands (`drift`, `reconcile`, `validate`, `archive close`, `save-impact-report`, `migrate`, `search`, `operation <list|describe|run>`, `listen`, `finish`, `ack`, `renew`, `release`).
 4. Prefer visual authoring. Replace prose with Markdown tables, inline ` ```mermaid ` fences, or interactive SVG diagrams (`atelier record upsert --collection diagrams --id <id> --json '...'`, embedded via `[[diagram:<id>]]`) when explaining flows, lifecycles, hierarchies, or tradeoffs.
 5. Follow `references/unslop.md` for every document, decision, question, and plan. Avoid em dashes and inline-header bullet slop (`**Label:**`), use sentence-case headings, plain words, and concrete specifics.
 6. Publish open questions strictly as structured records via `atelier record upsert --collection questions --json '...'`. Never write `## Open Questions` sections or plain-text question bullets inside page Markdown.
@@ -63,6 +63,20 @@ A claim lasts 30 minutes (`listen --lease <minutes>` changes this). Finishing a 
 - Run `atelier renew <signal-id> --claim <claim-id>` before the claim expires when the work takes longer.
 - Run `atelier release <signal-id> --claim <claim-id>` if you cannot finish, so another agent can take over.
 
+## Doing common work in one call
+
+An operation is a complete piece of work behind one command. It checks the revisions you read, saves everything or nothing, and validates the result. Core, Playbooks, and extensions can all provide operations.
+
+```bash
+atelier operation list
+atelier operation describe apply-change-set
+atelier operation run apply-change-set --json edits.json
+```
+
+- Use an operation instead of the same steps by hand if one fits. `apply-change-set` edits several pages and records together.
+- `conflicts` in the result means that nothing was saved. Read the listed artifacts again, and check that your change still makes sense.
+- Use `newIssues` from the result instead of a separate `validate`.
+
 ## Avoiding lost edits
 
 `get-page`, `record get`, and every write acknowledgment return a `revision`. When you replace a page or record you read earlier, pass that value as `--if-revision <revision>` to `upsert-page`, `patch-page`, or `record upsert`. If someone changed it in the meantime, the command fails and saves nothing. Read it again, merge your change, and retry. Never retry by dropping the flag.
@@ -70,9 +84,9 @@ A claim lasts 30 minutes (`listen --lease <minutes>` changes this). Finishing a 
 ## Validation, auto-migration, and extensions
 
 - Search repo `docs/`, pages, archived iterations, and all registered Playbook collections with `atelier search <query>`.
-- Validate links, cycles, Mermaid syntax, and registered Playbook validators (such as SVG geometry, decision cycles, and plans without a page) with `atelier validate --workspace <dir> --strict`.
+- Validate links, cycles, Mermaid syntax, and registered Playbook validators (such as SVG geometry, decision cycles, plans without a page, and accepted decisions without a page) with `atelier validate --workspace <dir> --strict`.
 - Opening a workspace whose `playbookVersion` lags the installed Playbook automatically runs Core adapter upgrades and deterministic Playbook logical migrations, emitting a `migrate` signal for any LLM-assisted step.
-- Place project-local Playbooks, templates, UI blocks/views, and scoped backend routes (`/api/ext/<namespace>/*`) under `.atelier/extensions/<namespace>/`.
+- Place project-local Playbooks, templates, operations, UI blocks/views, and scoped backend routes (`/api/ext/<namespace>/*`) under `.atelier/extensions/<namespace>/`.
 
 ## Canonical documentation and references
 

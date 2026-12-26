@@ -13,7 +13,7 @@ Templates always belong to a Playbook or Extension. Standalone `.atelier/templat
 .atelier/extensions/<namespace>/
 ├── playbook.yaml        # Optional: defines a new Playbook or extends an existing playbookId
 ├── templates/*.yaml     # Optional: split template definitions owned by this Playbook or Extension
-├── server.ts            # Optional: scoped Hono routes mounted strictly at /api/ext/<namespace>/*
+├── server.ts            # Optional: operations, and scoped Hono routes mounted strictly at /api/ext/<namespace>/*
 └── client.tsx           # Optional: UI blocks, inline embeds, sidebar views, and top-level views
 ```
 
@@ -41,6 +41,63 @@ export function registerRoutes({
   });
 }
 ```
+
+## Operations (`server.ts`)
+
+An operation lets an agent do a complete piece of work with one command, instead of assembling it from small ones. Export a list named `operations` from `server.ts`:
+
+```ts
+import type { Operation } from "software-atelier/model";
+
+const markReviewed: Operation = {
+  name: "mark-reviewed",
+  description: "Adds a review note to a page.",
+  input: {
+    type: "object",
+    properties: {
+      slug: { type: "string" },
+      revision: { type: "string", description: "The revision you read" },
+      reviewer: { type: "string" },
+    },
+    required: ["slug", "revision", "reviewer"],
+  },
+  output: {
+    type: "object",
+    properties: { saved: { type: "array" } },
+  },
+  run: async (raw, { applyChangeSet }) => {
+    const { slug, revision, reviewer } = raw as Record<string, string>;
+    if (!slug || !revision || !reviewer) {
+      throw new Error("Pass slug, revision, and reviewer.");
+    }
+    const { conflicts, saved } = await applyChangeSet({
+      pages: [
+        {
+          slug,
+          revision,
+          patches: [{ section: "Review", body: `Reviewed by ${reviewer}.` }],
+        },
+      ],
+    });
+    return {
+      checked: [`page:${slug} has the revision you read`],
+      conflicts,
+      ...(conflicts.length === 0 ? { data: { saved } } : {}),
+    };
+  },
+};
+
+export const operations = [markReviewed];
+```
+
+Agents find it with `atelier operation list` and run it with `atelier operation run mark-reviewed --json '{"slug": "...", ...}'`.
+
+- `input` and `output` are JSON Schema. Atelier shows them to agents but does not check them, so validate the input in `run`.
+- Return problems the agent can solve as `conflicts`, and save nothing in that case. Throw an error for invalid input.
+- `applyChangeSet` checks every edit before it saves the first one. Use one call for everything that belongs together.
+- A name can be used only once across Core, Playbooks, and extensions.
+
+A packaged Playbook lists its operations in `PlaybookBundle.operations`.
 
 ## Client blocks, embeds, views, and hooks (`client.tsx`)
 

@@ -75,6 +75,8 @@ function openService(workspace: string): AtelierService {
   );
 }
 
+const USE_TEN = { find: "15 minutes", replace: "10 minutes" };
+
 const DECISION = {
   title: "Credential expiry",
   verdict: "Credentials expire after 15 minutes.",
@@ -118,30 +120,41 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
   const signal = JSON.parse(await agent.run("listen", "--once")) as {
     readonly id: string;
     readonly claimId: string;
+    readonly items: readonly { readonly taskId: string }[];
   };
+  const pages = [];
   for (const slug of PAGES) {
     const page = JSON.parse(
       await agent.run("get-page", slug, "--no-guidance"),
     ) as { readonly revision: string };
-    await agent.run(
-      "patch-page",
-      slug,
-      "--find",
-      "15 minutes",
-      "--replace",
-      "10 minutes",
-      "--if-revision",
-      page.revision,
-    );
+    pages.push({ slug, revision: page.revision, patches: [USE_TEN] });
   }
-  await agent.run("validate", "--strict");
   await agent.run(
-    "ack",
-    signal.id,
-    "--claim",
-    signal.claimId,
+    "operation",
+    "run",
+    "apply-change-set",
+    "--json",
+    JSON.stringify({ pages }),
+  );
+  const tasks = signal.items.map((i) => i.taskId);
+  const claim = ["--claim", signal.claimId];
+  await agent.run(
+    "finish",
+    ...tasks.slice(0, 3),
+    ...claim,
+    "--as",
+    "done",
     "--summary",
-    "Changed three pages. The log could not be attached because it does not exist.",
+    "Changed 15 minutes to 10 minutes.",
+  );
+  await agent.run(
+    "finish",
+    ...tasks.slice(3),
+    ...claim,
+    "--as",
+    "failed",
+    "--summary",
+    "The log could not be attached because it does not exist.",
   );
 
   const { comments } = await openService(workspace).getSnapshot();
@@ -172,29 +185,24 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
   );
 
   const agent = new Agent(workspace);
-  await agent.run("record", "get", "dec-expiry", "--collection", "decisions");
+  const { revision } = JSON.parse(
+    await agent.run("record", "get", "dec-expiry", "--collection", "decisions"),
+  ) as { readonly revision: string };
   await agent.run("drift");
+  const pages = [];
   for (const slug of PAGES) {
     const page = JSON.parse(
       await agent.run("get-page", slug, "--no-guidance"),
     ) as { readonly revision: string };
-    await agent.run(
-      "patch-page",
-      slug,
-      "--find",
-      "15 minutes",
-      "--replace",
-      "10 minutes",
-      "--if-revision",
-      page.revision,
-    );
+    pages.push({ slug, revision: page.revision, patches: [USE_TEN] });
   }
   await agent.run(
-    "reconcile",
-    "--id",
-    PAGES.map((slug) => `page:${slug}`).join(","),
+    "operation",
+    "run",
+    "incorporate-decision",
+    "--json",
+    JSON.stringify({ decision: "dec-expiry", revision, pages }),
   );
-  await agent.run("validate", "--strict");
 
   const snap = await openService(workspace).getSnapshot();
   const correct = PAGES.filter(

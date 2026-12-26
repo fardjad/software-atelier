@@ -493,3 +493,44 @@ test("a decision that belongs to a closed iteration needs no page", async () => 
   expect(codes([])).toEqual(["decision-without-page"]);
   expect(codes(["dec-old"])).toEqual([]);
 });
+
+test("the example in the extension guide works", async () => {
+  const guide = await Bun.file(
+    join(import.meta.dir, "../docs/user/how-to/extend-atelier.md"),
+  ).text();
+  const code = guide
+    .split("```ts\n")
+    .map((part) => part.split("```")[0] ?? "")
+    .find((part) => part.includes("export const operations"));
+  const dir = await workspace({
+    review: new Bun.Transpiler({ loader: "ts" }).transformSync(code ?? ""),
+  });
+  const page = { slug: "a", phase: "discuss", title: "A", summary: "" };
+  const service = new AtelierService(
+    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new InMemoryEventBus(),
+    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+  );
+  await service.ensureInitialized();
+  const { revision } = await service.upsertPage({
+    ...page,
+    body: "## Review\n\nOpen.\n",
+  });
+  const run = (input: object) =>
+    cli(
+      dir,
+      "operation",
+      "run",
+      "mark-reviewed",
+      "--json",
+      JSON.stringify(input),
+    );
+
+  const input = { slug: "a", revision, reviewer: "Sam" };
+  expect((await run(input)).code).toBe(0);
+  expect((await service.getPage("a"))?.body).toContain("Reviewed by Sam.");
+  // The revision is outdated now, so nothing is saved.
+  const again = await run({ ...input, reviewer: "Alex" });
+  expect(again.code).toBe(1);
+  expect((await service.getPage("a"))?.body).not.toContain("Alex");
+});

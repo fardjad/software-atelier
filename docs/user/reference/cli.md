@@ -92,6 +92,25 @@ Structured Playbook collections (`decisions`, `questions`, `glossary`, `diagrams
 | `record upsert --collection <name>`      | Create or update a record (`--id`, `--json <path-or-json>`, `--if-revision`, `--verbose`, `--workspace`) |
 | `record delete <id> --collection <name>` | Delete a record by ID (`--workspace`)                                                                    |
 
+A new decision has the status `proposed`. Saving it as `accepted` needs an `approval` that links to a comment from you, a question you answered, or a quote of your message. Changing the verdict of an accepted decision needs a new approval. You can also accept a decision in the browser. Atelier cannot check a quote, or an answer that was given through the CLI, so the browser marks those for you to judge. Decisions that were accepted before this rule stay accepted.
+
+## Operation commands
+
+An operation does a complete piece of work in one call. Everything is checked before the first change is saved.
+
+| Command                     | Purpose                                                                       |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| `operation list`            | List the operations for the active initiative (`--workspace`)                 |
+| `operation describe <name>` | Print the input and the result of an operation as JSON Schema (`--workspace`) |
+| `operation run <name>`      | Run an operation (`--json <path-or-json>`, `--workspace`)                     |
+
+| Operation              | Provided by           | What it does                                                                                                  |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `apply-change-set`     | Core                  | Edits several pages and records together                                                                      |
+| `incorporate-decision` | Hyperagentic Playbook | Applies an accepted decision to the pages you list, links them to it, and aligns them with that decision only |
+
+If the result contains `conflicts`, nothing was saved and the command fails. Each conflict names the artifact and, if it changed, its current revision.
+
 ## Archive, impact, alignment, and search commands
 
 | Command              | Purpose                                                                                                                                                                                                         |
@@ -107,5 +126,9 @@ Structured Playbook collections (`decisions`, `questions`, `glossary`, `diagrams
 | `search <query>`     | Search repo `docs/`, pages, archived iterations, and Playbook collections (`--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit`, `--format json\|text`) |
 | `snapshot`           | Print the full workspace snapshot as JSON (`--workspace`)                                                                                                                                                       |
 | `export-static`      | Build a read-only static HTML bundle (`--out <dir>`, `--workspace`)                                                                                                                                             |
+
+Saving a page or record does not clear its outdated mark. Run `reconcile` after you checked it, or use an operation that does this.
+
+`validate` warns about an accepted decision that no page links to, so a workspace that passed `validate --strict` before can fail after an update. Link the decision with `incorporate-decision`, or save it with `"affectsNoPage": true` and give the reason in its rationale. A decision that only belongs to a closed iteration causes no warning.
 
 Run `atelier --help` for the complete flag summary.

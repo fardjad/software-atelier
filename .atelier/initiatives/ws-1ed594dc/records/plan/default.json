@@ -128,7 +128,8 @@
         "id": "step-docs-compare",
         "title": "Update the documentation and compare",
         "description": "Update SKILL.md, the CLI reference, the architecture page, and the guide for extensions, including an example operation in an extension. Run the script from the first step again and record the difference.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:28:59Z"
       }
     ],
     "archivedSteps": [
@@ -274,7 +275,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:27:51.879Z"
+    "updatedAt": "2026-12-26T19:28:59.616Z"
   },
-  "updatedAt": "2026-12-26T19:27:51.879Z"
+  "updatedAt": "2026-12-26T19:28:59.616Z"
 }
