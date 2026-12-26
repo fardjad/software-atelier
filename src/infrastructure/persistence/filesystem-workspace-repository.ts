@@ -10,6 +10,8 @@ import {
   type ArchivedIteration,
   type CollectionRecord,
   type Comment,
+  computePageRevision,
+  computeRecordRevision,
   type DependencyBaseline,
   type DocumentTemplate,
   type DocumentType,
@@ -31,6 +33,19 @@ import {
   type Signal,
   type WorkspaceConfig,
 } from "../../model/index.ts";
+import { WorkspaceLock } from "./workspace-lock.ts";
+
+/** Replaces a file in one step so readers never see it empty or half-written. */
+async function writeFileAtomic(path: string, content: string): Promise<void> {
+  const tmp = `${path}.${crypto.randomUUID()}.tmp`;
+  try {
+    await Bun.write(tmp, content);
+    await rename(tmp, path);
+  } catch (err) {
+    await unlink(tmp).catch(() => {});
+    throw err;
+  }
+}
 
 function formatMarkdownPage(page: PageDocument): string {
   const frontmatter = YAML.stringify({
@@ -114,6 +129,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   readonly #dir: string;
   #bundles: readonly PlaybookBundle[];
   #storageUpgraded = false;
+  #lock: WorkspaceLock | undefined;
 
   constructor(
     workspaceDir: string,
@@ -192,6 +208,12 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return join(this.#impactDir(id), "measures");
   }
 
+  async runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    await this.#ensureLocalGitignore();
+    this.#lock ??= new WorkspaceLock(join(this.#localDir(), "write.lock"));
+    return this.#lock.run(fn);
+  }
+
   async #readJson<T>(path: string, fallback: T): Promise<T> {
     const file = Bun.file(path);
     if (!(await file.exists())) return fallback;
@@ -203,7 +225,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   async #writeJson(path: string, value: unknown): Promise<void> {
     const parent = join(path, "..");
     await mkdir(parent, { recursive: true });
-    await Bun.write(path, `${JSON.stringify(value, null, 2)}\n`);
+    await writeFileAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
   }
 
   async #ensureLocalGitignore(): Promise<void> {
@@ -868,7 +890,8 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     const pages: PageDocument[] = [];
     for (const f of files) {
       const raw = await Bun.file(join(dir, f)).text();
-      pages.push(parseMarkdownPage(raw, f.replace(/\.md$/, ""), defaultPhase));
+      const page = parseMarkdownPage(raw, f.replace(/\.md$/, ""), defaultPhase);
+      pages.push({ ...page, revision: computePageRevision(page) });
     }
     return pages.sort(
       (a, b) => a.order - b.order || a.slug.localeCompare(b.slug),
@@ -878,7 +901,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   async savePage(page: PageDocument): Promise<void> {
     const activeId = await this.getActiveInitiativeId();
     await mkdir(this.#pagesDir(activeId), { recursive: true });
-    await Bun.write(
+    await writeFileAtomic(
       join(this.#pagesDir(activeId), `${page.slug}.md`),
       formatMarkdownPage(page),
     );
@@ -919,13 +942,14 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
         typeof parsed.data === "object" &&
         parsed.data !== null
       ) {
-        out.push(parsed as CollectionRecord);
+        const rec = parsed as CollectionRecord;
+        out.push({ ...rec, revision: computeRecordRevision(rec) });
       } else {
         const recId =
           typeof parsed.id === "string" && parsed.id
             ? parsed.id
             : f.replace(/\.json$/, "");
-        out.push({
+        const rec: CollectionRecord = {
           id: recId,
           collection,
           data: parsed as Record<string, unknown>,
@@ -933,7 +957,8 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
             typeof parsed.updatedAt === "string"
               ? parsed.updatedAt
               : new Date().toISOString(),
-        });
+        };
+        out.push({ ...rec, revision: computeRecordRevision(rec) });
       }
     }
     return out;
@@ -949,7 +974,9 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       safeRecordFilename(id),
     );
     const parsed = await this.#readJson<CollectionRecord | null>(path, null);
-    return parsed;
+    return parsed
+      ? { ...parsed, revision: computeRecordRevision(parsed) }
+      : null;
   }
 
   async saveRecord(
@@ -959,8 +986,9 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     const activeId = await this.getActiveInitiativeId();
     const dir = this.#collectionDir(activeId, collection);
     await mkdir(dir, { recursive: true });
+    const { revision: _derived, ...stored } = record;
     await this.#writeJson(join(dir, safeRecordFilename(record.id)), {
-      ...record,
+      ...stored,
       collection,
     });
   }
@@ -982,9 +1010,19 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
-  async saveComments(comments: readonly Comment[]): Promise<void> {
+  async saveComment(comment: Comment): Promise<void> {
     const activeId = await this.getActiveInitiativeId();
-    await this.#writeRecordDir(this.#commentsDir(activeId), comments);
+    await this.#writeJson(
+      join(this.#commentsDir(activeId), safeRecordFilename(comment.id)),
+      comment,
+    );
+  }
+
+  async deleteComment(id: string): Promise<void> {
+    const activeId = await this.getActiveInitiativeId();
+    await unlink(
+      join(this.#commentsDir(activeId), safeRecordFilename(id)),
+    ).catch(() => {});
   }
 
   async listInbox(): Promise<readonly InboxEntry[]> {

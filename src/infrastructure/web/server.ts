@@ -2,23 +2,24 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import { getEmbeddedAssets } from "../../embedded-assets.ts";
-import type {
-  CommentTarget,
-  DocumentType,
-  PhaseId,
-  RecordedImpactMeasure,
-  SearchRecordKind,
-  SearchScopeFilter,
-  SignalItem,
-  SignalMode,
-  SignalTarget,
+import {
+  type CommentTarget,
+  type DocumentType,
+  type PhaseId,
+  type RecordedImpactMeasure,
+  RevisionConflictError,
+  type SearchRecordKind,
+  type SearchScopeFilter,
+  type SignalItem,
+  type SignalMode,
+  type SignalTarget,
 } from "../../model/index.ts";
 import { scanDocsExplorer } from "../docs/filesystem-docs-scanner.ts";
 import {
@@ -49,6 +50,12 @@ const configPatchSchema = z.object({
   goal: z.string().optional(),
   enabledPhases: z.array(phaseSchema).optional(),
 });
+
+/** Reads the optional `If-Match` header as the revision a write is based on. */
+function ifMatch(c: Context): { readonly ifRevision?: string } {
+  const revision = c.req.header("If-Match");
+  return revision ? { ifRevision: revision } : {};
+}
 
 const pageUpsertSchema = z.object({
   slug: z.string().min(1),
@@ -191,6 +198,9 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   app.onError((err, c) => {
     const msg = err instanceof Error ? err.message : String(err);
+    if (err instanceof RevisionConflictError) {
+      return c.json({ error: msg, currentRevision: err.currentRevision }, 409);
+    }
     return c.json({ error: msg }, 400);
   });
 
@@ -380,6 +390,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
       summary: parsed.summary,
       ...(parsed.guidance !== undefined ? { guidance: parsed.guidance } : {}),
       body: parsed.body,
+      ...ifMatch(c),
     });
     return c.json(saved);
   });
@@ -431,6 +442,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
       collection,
       payload,
       typeof body.id === "string" ? body.id : undefined,
+      ifMatch(c),
     );
     return c.json(saved);
   });
@@ -443,7 +455,12 @@ export function createAtelierApp(options: ServerOptions): Hono {
       body.data && typeof body.data === "object"
         ? (body.data as Record<string, unknown>)
         : body;
-    const saved = await service.upsertRecord(collection, payload, id);
+    const saved = await service.upsertRecord(
+      collection,
+      payload,
+      id,
+      ifMatch(c),
+    );
     return c.json(saved);
   });
 
@@ -526,6 +543,10 @@ export function createAtelierApp(options: ServerOptions): Hono {
       items: parsed.items as readonly SignalItem[],
     });
     return c.json(sig, 201);
+  });
+
+  app.post("/api/signals/:id/release", async (c) => {
+    return c.json(await service.releaseSignal(c.req.param("id")));
   });
 
   app.post("/api/inbox/read", async (c) => {

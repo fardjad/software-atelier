@@ -83,6 +83,8 @@ export interface PageDocument {
   readonly guidance?: string;
   readonly body: string;
   readonly updatedAt: string;
+  /** Derived on read and never persisted. Pass back as `ifRevision` to detect concurrent edits. */
+  readonly revision?: string;
 }
 
 export interface ScreenRegionMetadata {

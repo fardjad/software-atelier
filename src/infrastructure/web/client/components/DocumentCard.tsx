@@ -26,6 +26,7 @@ import {
   type ClientSnapshot,
   deletePage,
   emitSignal,
+  RevisionConflict,
   reconcileArtifacts,
   savePage,
 } from "../api.ts";
@@ -301,6 +302,9 @@ export function DocumentCard({
   const [summary, setSummary] = useState(page.summary);
   const [body, setBody] = useState(page.body);
   const [saving, setSaving] = useState(false);
+  const [baseRevision, setBaseRevision] = useState(page.revision);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [conflictRevision, setConflictRevision] = useState<string | null>(null);
   const [runningActionId, setRunningActionId] = useState<string | null>(null);
 
   const pageOpenComments = comments.filter(
@@ -314,9 +318,11 @@ export function DocumentCard({
 
   const effectiveGuidance = page.guidance ?? template.guidance;
 
-  const handleSave = async () => {
+  const handleSave = async (ifRevision = baseRevision) => {
     if (!title.trim()) return;
     setSaving(true);
+    setSaveError(null);
+    setConflictRevision(null);
     try {
       await savePage({
         slug: page.slug,
@@ -327,8 +333,20 @@ export function DocumentCard({
         summary: summary.trim(),
         ...(effectiveGuidance ? { guidance: effectiveGuidance } : {}),
         body,
+        ...(ifRevision ? { ifRevision } : {}),
       });
       setEditing(false);
+    } catch (err) {
+      if (err instanceof RevisionConflict) {
+        setSaveError(
+          err.currentRevision
+            ? "This page changed while you were editing, so your version was not saved. Copy anything you want to keep and cancel to see the new version, or replace it with yours."
+            : "This page was deleted while you were editing, so your version was not saved.",
+        );
+        setConflictRevision(err.currentRevision);
+      } else {
+        setSaveError(err instanceof Error ? err.message : String(err));
+      }
     } finally {
       setSaving(false);
     }
@@ -463,6 +481,9 @@ export function DocumentCard({
                     setTitle(page.title);
                     setSummary(page.summary);
                     setBody(page.body);
+                    setBaseRevision(page.revision);
+                    setSaveError(null);
+                    setConflictRevision(null);
                     setEditing(true);
                   }}
                   className="at-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold"
@@ -706,7 +727,30 @@ export function DocumentCard({
                 onChange={(e) => setBody(e.target.value)}
                 className="at-input w-full p-3 font-mono text-xs leading-relaxed"
               />
+              {saveError && (
+                <p
+                  role="alert"
+                  className="border px-3 py-2 text-xs"
+                  style={{
+                    backgroundColor: "var(--warn-subtle)",
+                    borderColor: "var(--warn-border)",
+                    color: "var(--warn-text)",
+                  }}
+                >
+                  {saveError}
+                </p>
+              )}
               <div className="flex justify-end gap-2">
+                {conflictRevision && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSave(conflictRevision)}
+                    className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
+                  >
+                    Replace with mine
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={saving}

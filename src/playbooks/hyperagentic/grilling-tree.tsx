@@ -14,6 +14,7 @@ import {
   emitSignal,
   HoverTip,
   isStaticReadOnlyMode,
+  RevisionConflict,
   savePage,
 } from "../../client.ts";
 import type { Question } from "./schemas.ts";
@@ -335,7 +336,12 @@ export function HyperagenticGrillingTreeBlock({
         summary: page.summary,
         ...(page.guidance !== undefined ? { guidance: page.guidance } : {}),
         body: nextBody,
+        ...(page.revision ? { ifRevision: page.revision } : {}),
       });
+      onReload();
+    } catch (err) {
+      if (!(err instanceof RevisionConflict)) throw err;
+      // The tree on screen is outdated. Show the current one so the change can be made again.
       onReload();
     } finally {
       setBusy(false);

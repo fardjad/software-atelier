@@ -40,44 +40,50 @@ Every GitHub Release publishes precompiled archives and `checksums.txt` for:
 
 ## Core workspace commands
 
-| Command            | Purpose                                                                                             |
-| ------------------ | --------------------------------------------------------------------------------------------------- |
-| `serve`            | Start the local HTTP server (`--workspace`, `--port`, `--self-dev`)                                 |
-| `listen`           | Wait for human signals and print JSON (`--workspace`, `--target workspace\|self-dev`, `--once`)     |
-| `ack <signal-id>`  | Acknowledge a signal (`--summary`, `--verbose`, `--workspace`)                                      |
-| `init`             | Initialize a workspace (`--title`, `--goal`, `--playbook`, `--workspace`)                           |
-| `update-config`    | Update initiative metadata or enabled phases (`--title`, `--goal`, `--phases p1,p2`, `--workspace`) |
-| `list-playbooks`   | List registered Playbooks (`--workspace`)                                                           |
-| `list-templates`   | List templates for the active Playbook (`--workspace`)                                              |
-| `list-initiatives` | List all initiatives in the workspace (`--workspace`)                                               |
-| `new-initiative`   | Create an initiative (`--title`, `--goal`, `--playbook`, `--workspace`)                             |
-| `use-initiative`   | Switch the active initiative (`--id`, `--workspace`)                                                |
-| `scaffold-docs`    | Create seed pages from Playbook templates (`--phase`, `--workspace`)                                |
+| Command               | Purpose                                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `serve`               | Start the local HTTP server (`--workspace`, `--port`, `--self-dev`)                                                  |
+| `listen`              | Wait for human signals and print JSON (`--workspace`, `--target workspace\|self-dev`, `--once`, `--lease <minutes>`) |
+| `ack <signal-id>`     | Acknowledge a signal. Rejected if `--claim` is no longer valid (`--summary`, `--claim`, `--verbose`, `--workspace`)  |
+| `renew <signal-id>`   | Extend a claim (`--claim`, `--lease <minutes>`, `--workspace`)                                                       |
+| `release <signal-id>` | Return a claimed signal to the queue (`--claim`, `--workspace`)                                                      |
+| `init`                | Initialize a workspace (`--title`, `--goal`, `--playbook`, `--workspace`)                                            |
+| `update-config`       | Update initiative metadata or enabled phases (`--title`, `--goal`, `--phases p1,p2`, `--workspace`)                  |
+| `list-playbooks`      | List registered Playbooks (`--workspace`)                                                                            |
+| `list-templates`      | List templates for the active Playbook (`--workspace`)                                                               |
+| `list-initiatives`    | List all initiatives in the workspace (`--workspace`)                                                                |
+| `new-initiative`      | Create an initiative (`--title`, `--goal`, `--playbook`, `--workspace`)                                              |
+| `use-initiative`      | Switch the active initiative (`--id`, `--workspace`)                                                                 |
+| `scaffold-docs`       | Create seed pages from Playbook templates (`--phase`, `--workspace`)                                                 |
 
 ## Page commands
 
 All write commands return compact JSON acknowledgements by default. Pass `--verbose` when you need the full persisted object.
 
-| Command                       | Purpose                                                                                                                                                                    |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `outline`                     | Print a compact (<3 KB) initiative map of phases, pages, and collection counts (`--workspace`)                                                                             |
-| `context --for <artifact-id>` | Print focused context for a page or record (`--workspace`)                                                                                                                 |
-| `list-pages`                  | List pages, optionally filtered by phase (`--phase`, `--workspace`)                                                                                                        |
-| `get-page <slug>`             | Read one page as JSON (`--no-guidance`, `--workspace`)                                                                                                                     |
-| `upsert-page`                 | Create or replace a Markdown page (`--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--verbose`, `--workspace`) |
-| `patch-page <slug>`           | Apply targeted Markdown updates (`--section <heading> --replace <text>`, `--find <old> --replace <new>`, or atomic `--json <hunks>`, `--verbose`, `--workspace`)           |
-| `delete-page`                 | Delete a page by slug (`--slug`, `--workspace`)                                                                                                                            |
+Pages and records have a `revision`, returned by reads and write acknowledgments. Pass it back with `--if-revision` to reject the write if the content changed since you read it.
+
+A signal claim lasts 30 minutes unless `listen --lease` sets another duration. An expired claim is offered to the next listener.
+
+| Command                       | Purpose                                                                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outline`                     | Print a compact (<3 KB) initiative map of phases, pages, and collection counts (`--workspace`)                                                                                              |
+| `context --for <artifact-id>` | Print focused context for a page or record (`--workspace`)                                                                                                                                  |
+| `list-pages`                  | List pages, optionally filtered by phase (`--phase`, `--workspace`)                                                                                                                         |
+| `get-page <slug>`             | Read one page as JSON (`--no-guidance`, `--workspace`)                                                                                                                                      |
+| `upsert-page`                 | Create or replace a Markdown page (`--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--if-revision`, `--verbose`, `--workspace`) |
+| `patch-page <slug>`           | Apply targeted Markdown updates (`--section <heading> --replace <text>`, `--find <old> --replace <new>`, or atomic `--json <hunks>`, `--if-revision`, `--verbose`, `--workspace`)           |
+| `delete-page`                 | Delete a page by slug (`--slug`, `--workspace`)                                                                                                                                             |
 
 ## Uniform record commands
 
 Structured Playbook collections (`decisions`, `questions`, `glossary`, `diagrams`, `sources`, `plan`, `report`, or custom Extension collections) all go through the uniform Core `record` primitive.
 
-| Command                                  | Purpose                                                                                 |
-| ---------------------------------------- | --------------------------------------------------------------------------------------- |
-| `record list --collection <name>`        | List records in a collection (`--phase`, `--workspace`)                                 |
-| `record get <id> --collection <name>`    | Read one record by ID (`--workspace`)                                                   |
-| `record upsert --collection <name>`      | Create or update a record (`--id`, `--json <path-or-json>`, `--verbose`, `--workspace`) |
-| `record delete <id> --collection <name>` | Delete a record by ID (`--workspace`)                                                   |
+| Command                                  | Purpose                                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `record list --collection <name>`        | List records in a collection (`--phase`, `--workspace`)                                                  |
+| `record get <id> --collection <name>`    | Read one record by ID (`--workspace`)                                                                    |
+| `record upsert --collection <name>`      | Create or update a record (`--id`, `--json <path-or-json>`, `--if-revision`, `--verbose`, `--workspace`) |
+| `record delete <id> --collection <name>` | Delete a record by ID (`--workspace`)                                                                    |
 
 ## Archive, impact, alignment, and search commands
 

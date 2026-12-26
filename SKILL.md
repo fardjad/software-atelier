@@ -11,7 +11,7 @@ Atelier is a Bun + TypeScript application organized into three layers: Core, the
 
 1. Keep the repository as the source of truth for code and architecture. Atelier is the planning, review, and reporting surface.
 2. Read and update workspace state strictly through `atelier` CLI subcommands (never hand-edit `.atelier/` files) so persistence stays portable across adapters.
-3. Use uniform Core CLI primitives: page commands (`outline`, `context --for`, `get-page`, `list-pages`, `upsert-page`, `patch-page`, `delete-page`), uniform structured collection commands (`atelier record <list|get|upsert|delete> --collection <name>`), and lifecycle commands (`drift`, `reconcile`, `validate`, `archive close`, `save-impact-report`, `migrate`, `search`, `listen`, `ack`).
+3. Use uniform Core CLI primitives: page commands (`outline`, `context --for`, `get-page`, `list-pages`, `upsert-page`, `patch-page`, `delete-page`), uniform structured collection commands (`atelier record <list|get|upsert|delete> --collection <name>`), and lifecycle commands (`drift`, `reconcile`, `validate`, `archive close`, `save-impact-report`, `migrate`, `search`, `listen`, `ack`, `renew`, `release`).
 4. Prefer visual authoring. Replace prose with Markdown tables, inline ` ```mermaid ` fences, or interactive SVG diagrams (`atelier record upsert --collection diagrams --id <id> --json '...'`, embedded via `[[diagram:<id>]]`) when explaining flows, lifecycles, hierarchies, or tradeoffs.
 5. Follow `references/unslop.md` for every document, decision, question, and plan. Avoid em dashes and inline-header bullet slop (`**Label:**`), use sentence-case headings, plain words, and concrete specifics.
 6. Publish open questions strictly as structured records via `atelier record upsert --collection questions --json '...'`. Never write `## Open Questions` sections or plain-text question bullets inside page Markdown.
@@ -38,9 +38,18 @@ When a signal arrives:
 6. Acknowledge completion so the UI inbox updates, then re-arm the background listener:
 
 ```bash
-atelier ack <signal-id> --summary "Concise summary of changes" --workspace /path/to/repo/.atelier
+atelier ack <signal-id> --claim <claim-id> --summary "Concise summary of changes" --workspace /path/to/repo/.atelier
 atelier listen --workspace /path/to/repo/.atelier --once &
 ```
+
+A claim lasts 30 minutes (`listen --lease <minutes>` changes this). After that, the signal is offered to the next listener, and `ack --claim` from the old one is rejected. The signal JSON includes `claimId`, `claimExpiresAt`, and ready-made commands under `nextStep`.
+
+- Run `atelier renew <signal-id> --claim <claim-id>` before the claim expires when the work takes longer.
+- Run `atelier release <signal-id> --claim <claim-id>` if you cannot finish, so another agent can take over.
+
+## Avoiding lost edits
+
+`get-page`, `record get`, and every write acknowledgment return a `revision`. When you replace a page or record you read earlier, pass that value as `--if-revision <revision>` to `upsert-page`, `patch-page`, or `record upsert`. If someone changed it in the meantime, the command fails and saves nothing. Read it again, merge your change, and retry. Never retry by dropping the flag.
 
 ## Validation, auto-migration, and extensions
 

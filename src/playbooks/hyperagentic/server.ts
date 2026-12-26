@@ -13,133 +13,142 @@ export function registerHyperagenticServerRoutes(
 
   // Answer a question and optionally emit an answer-question signal
   router.post("/questions/:id/answer", async (c) => {
-    const id = c.req.param("id");
-    const body = (await c.req.json()) as {
-      selectedOptionIds?: readonly string[];
-      freeText?: string;
-      emitSignal?: boolean;
-    };
-    const existing = await service.getRecord("questions", id);
-    if (!existing) return c.json({ error: `Question "${id}" not found` }, 404);
-    const q = existing.data as unknown as Question;
-    const now = new Date().toISOString();
-    const updated = await service.upsertRecord(
-      "questions",
-      {
-        ...(q as unknown as Record<string, unknown>),
-        status: "answered",
-        answer: {
-          selectedOptionIds: body.selectedOptionIds ?? [],
-          freeText: body.freeText ?? "",
-          answeredAt: now,
-        },
-        updatedAt: now,
-      },
-      id,
-    );
-    if (body.emitSignal !== false) {
-      await service.emitSignal({
-        mode: "single",
-        signalTarget: "workspace",
-        items: [
-          {
-            action: "answer-question",
-            phase: q.phase,
-            target: { kind: "question", id, label: q.title },
-            message:
-              [
-                ...(body.selectedOptionIds?.length
-                  ? [`Selected: ${body.selectedOptionIds.join(", ")}`]
-                  : []),
-                ...(body.freeText?.trim() ? [body.freeText.trim()] : []),
-              ].join(" — ") || "Answered",
-            metadata: {
-              selectedOptionIds: body.selectedOptionIds ?? [],
-              freeText: body.freeText ?? "",
-            },
+    return service.runExclusive(async () => {
+      const id = c.req.param("id");
+      const body = (await c.req.json()) as {
+        selectedOptionIds?: readonly string[];
+        freeText?: string;
+        emitSignal?: boolean;
+      };
+      const existing = await service.getRecord("questions", id);
+      if (!existing)
+        return c.json({ error: `Question "${id}" not found` }, 404);
+      const q = existing.data as unknown as Question;
+      const now = new Date().toISOString();
+      const updated = await service.upsertRecord(
+        "questions",
+        {
+          ...(q as unknown as Record<string, unknown>),
+          status: "answered",
+          answer: {
+            selectedOptionIds: body.selectedOptionIds ?? [],
+            freeText: body.freeText ?? "",
+            answeredAt: now,
           },
-        ],
-      });
-    }
-    return c.json(updated);
+          updatedAt: now,
+        },
+        id,
+      );
+      if (body.emitSignal !== false) {
+        await service.emitSignal({
+          mode: "single",
+          signalTarget: "workspace",
+          items: [
+            {
+              action: "answer-question",
+              phase: q.phase,
+              target: { kind: "question", id, label: q.title },
+              message:
+                [
+                  ...(body.selectedOptionIds?.length
+                    ? [`Selected: ${body.selectedOptionIds.join(", ")}`]
+                    : []),
+                  ...(body.freeText?.trim() ? [body.freeText.trim()] : []),
+                ].join(" — ") || "Answered",
+              metadata: {
+                selectedOptionIds: body.selectedOptionIds ?? [],
+                freeText: body.freeText ?? "",
+              },
+            },
+          ],
+        });
+      }
+      return c.json(updated);
+    });
   });
 
   // Update a single Executable Plan step status
   router.patch("/plan/steps/:stepId", async (c) => {
-    const stepId = c.req.param("stepId");
-    const body = (await c.req.json()) as {
-      status: PlanStepStatus;
-      note?: string;
-    };
-    const rec = await service.getRecord("plan", "default");
-    if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
-    const plan = rec.data as unknown as ExecutablePlan;
-    const now = new Date().toISOString();
-    const nextSteps = plan.steps.map((s) =>
-      s.id === stepId
-        ? {
-            ...s,
-            status: body.status,
-            ...(body.note !== undefined ? { note: body.note } : {}),
-            ...(body.status === "done" ? { completedAt: now } : {}),
-          }
-        : s,
-    );
-    const saved = await service.upsertRecord(
-      "plan",
-      {
-        ...(plan as unknown as Record<string, unknown>),
-        steps: nextSteps,
-        updatedAt: now,
-      },
-      "default",
-    );
-    return c.json(saved);
+    return service.runExclusive(async () => {
+      const stepId = c.req.param("stepId");
+      const body = (await c.req.json()) as {
+        status: PlanStepStatus;
+        note?: string;
+      };
+      const rec = await service.getRecord("plan", "default");
+      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      const plan = rec.data as unknown as ExecutablePlan;
+      const now = new Date().toISOString();
+      const nextSteps = plan.steps.map((s) =>
+        s.id === stepId
+          ? {
+              ...s,
+              status: body.status,
+              ...(body.note !== undefined ? { note: body.note } : {}),
+              ...(body.status === "done" ? { completedAt: now } : {}),
+            }
+          : s,
+      );
+      const saved = await service.upsertRecord(
+        "plan",
+        {
+          ...(plan as unknown as Record<string, unknown>),
+          steps: nextSteps,
+          updatedAt: now,
+        },
+        "default",
+      );
+      return c.json(saved);
+    });
   });
 
   // Archive completed plan steps into plan.archivedSteps
   router.post("/plan/archive-done", async (c) => {
-    const rec = await service.getRecord("plan", "default");
-    if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
-    const plan = rec.data as unknown as ExecutablePlan;
-    const now = new Date().toISOString();
-    const done = plan.steps.filter((s) => (s.status ?? "pending") === "done");
-    const remaining = plan.steps.filter(
-      (s) => (s.status ?? "pending") !== "done",
-    );
-    const archivedSteps = [
-      ...(plan.archivedSteps ?? []),
-      ...done.map((s) => ({ ...s, completedAt: s.completedAt ?? now })),
-    ];
-    const saved = await service.upsertRecord(
-      "plan",
-      {
-        ...(plan as unknown as Record<string, unknown>),
-        steps: remaining,
-        archivedSteps,
-        updatedAt: now,
-      },
-      "default",
-    );
-    return c.json({ archivedCount: done.length, plan: saved });
+    return service.runExclusive(async () => {
+      const rec = await service.getRecord("plan", "default");
+      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      const plan = rec.data as unknown as ExecutablePlan;
+      const now = new Date().toISOString();
+      const done = plan.steps.filter((s) => (s.status ?? "pending") === "done");
+      const remaining = plan.steps.filter(
+        (s) => (s.status ?? "pending") !== "done",
+      );
+      const archivedSteps = [
+        ...(plan.archivedSteps ?? []),
+        ...done.map((s) => ({ ...s, completedAt: s.completedAt ?? now })),
+      ];
+      const saved = await service.upsertRecord(
+        "plan",
+        {
+          ...(plan as unknown as Record<string, unknown>),
+          steps: remaining,
+          archivedSteps,
+          updatedAt: now,
+        },
+        "default",
+      );
+      return c.json({ archivedCount: done.length, plan: saved });
+    });
   });
 
   // Clear archived plan step history
   router.delete("/plan/archived", async (c) => {
-    const rec = await service.getRecord("plan", "default");
-    if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
-    const plan = rec.data as unknown as ExecutablePlan;
-    const now = new Date().toISOString();
-    const saved = await service.upsertRecord(
-      "plan",
-      {
-        ...(plan as unknown as Record<string, unknown>),
-        archivedSteps: [],
-        updatedAt: now,
-      },
-      "default",
-    );
-    return c.json({ ok: true, plan: saved });
+    return service.runExclusive(async () => {
+      const rec = await service.getRecord("plan", "default");
+      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      const plan = rec.data as unknown as ExecutablePlan;
+      const now = new Date().toISOString();
+      const saved = await service.upsertRecord(
+        "plan",
+        {
+          ...(plan as unknown as Record<string, unknown>),
+          archivedSteps: [],
+          updatedAt: now,
+        },
+        "default",
+      );
+      return c.json({ ok: true, plan: saved });
+    });
   });
 
   // Emit execute-plan signal for actionable (pending / in-progress) plan steps

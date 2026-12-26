@@ -1,7 +1,7 @@
 import { CheckCircle2, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Signal } from "../../../../model/index.ts";
-import { cancelSignal } from "../api.ts";
+import { isSignalClaimExpired, type Signal } from "../../../../model/index.ts";
+import { cancelSignal, releaseSignal } from "../api.ts";
 
 interface AgentActivityBarProps {
   readonly activeSignals: readonly Signal[];
@@ -83,10 +83,14 @@ export function AgentActivityBar({
   }, [latestCompleted, dismissedCompletedId]);
 
   if (primary) {
-    const isWorking = primary.status === "acknowledged";
+    const isClaimed = primary.status === "acknowledged";
+    const isExpired = isSignalClaimExpired(primary, Date.now());
+    const isWorking = isClaimed && !isExpired;
     const statusText = isWorking
       ? "Agent working"
-      : "Waiting for agent listener";
+      : isExpired
+        ? "Agent stopped responding, waiting for a listener"
+        : "Waiting for agent listener";
 
     return (
       <div
@@ -125,12 +129,19 @@ export function AgentActivityBar({
             onClick={async () => {
               setCancellingId(primary.id);
               try {
-                await cancelSignal(primary.id);
+                await (isClaimed
+                  ? releaseSignal(primary.id)
+                  : cancelSignal(primary.id));
                 onCancelled?.();
               } finally {
                 setCancellingId(null);
               }
             }}
+            title={
+              isClaimed
+                ? "Take this back from the agent and offer it to the next listener"
+                : undefined
+            }
             className="border px-2 py-0.5 text-[11px] font-semibold hover:opacity-80 disabled:opacity-40"
             style={{
               borderColor: isWorking
@@ -138,7 +149,7 @@ export function AgentActivityBar({
                 : "var(--warn-border)",
             }}
           >
-            Cancel
+            {isClaimed ? "Send again" : "Cancel"}
           </button>
         </div>
       </div>

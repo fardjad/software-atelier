@@ -48,6 +48,12 @@ export interface WorkspaceSnapshot {
 }
 
 export interface WorkspaceRepository {
+  /**
+   * Runs a read-modify-write sequence while holding the workspace write lock, which excludes
+   * other processes as well as other callers in this one. Nested calls join the outer lock.
+   */
+  runExclusive<T>(fn: () => Promise<T>): Promise<T>;
+
   /** Injects registered PlaybookBundles (Embedded + Extensions) so the repository stays Playbook-agnostic. */
   setPlaybookBundles?(bundles: readonly PlaybookBundle[]): void;
 
@@ -88,7 +94,8 @@ export interface WorkspaceRepository {
   deleteRecord(collection: string, id: string): Promise<void>;
 
   listComments(): Promise<readonly Comment[]>;
-  saveComments(comments: readonly Comment[]): Promise<void>;
+  saveComment(comment: Comment): Promise<void>;
+  deleteComment(id: string): Promise<void>;
 
   listInbox(): Promise<readonly InboxEntry[]>;
   saveInbox(entries: readonly InboxEntry[]): Promise<void>;

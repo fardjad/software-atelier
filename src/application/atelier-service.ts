@@ -5,6 +5,7 @@ import {
   type ArtifactId,
   AtelierSearchIndex,
   applyMarkdownPatches,
+  assertRevision,
   buildSearchRecords,
   type CollectionRecord,
   type CollectionSpec,
@@ -12,6 +13,9 @@ import {
   type CommentContext,
   type CommentTarget,
   compareVersions,
+  computePageRevision,
+  computeRecordRevision,
+  DEFAULT_CLAIM_LEASE_MS,
   type DocsExplorerReport,
   type DocumentTemplate,
   type DocumentType,
@@ -21,6 +25,7 @@ import {
   type ImpactReportDocument,
   type ImpactVerdict,
   type InitiativeSummary,
+  isSignalClaimable,
   type LogicalMigrationContext,
   type MarkdownPatchHunk,
   type MigrationPlan,
@@ -145,6 +150,14 @@ export class AtelierService {
         opts?.registry ?? new PlaybookRegistry(opts?.playbooks ?? []);
     }
     this.#syncBundlesToRepo();
+  }
+
+  /**
+   * Holds the workspace write lock across a read-modify-write sequence. Every mutating method
+   * already takes it, so use this only to combine a read with the write that depends on it.
+   */
+  runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    return this.#repo.runExclusive(fn);
   }
 
   get playbookRegistry(): PlaybookRegistry {
@@ -344,33 +357,39 @@ export class AtelierService {
     readonly goal?: string;
     readonly playbookId?: string;
   }): Promise<WorkspaceConfig> {
-    await this.ensureInitialized();
-    const defaultPbId =
-      input.playbookId ??
-      this.#registry.defaultBundle()?.manifest.id ??
-      "default";
-    const cfg = await this.#repo.createInitiative({
-      title: input.title,
-      goal: input.goal ?? "",
-      playbookId: defaultPbId,
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const defaultPbId =
+        input.playbookId ??
+        this.#registry.defaultBundle()?.manifest.id ??
+        "default";
+      const cfg = await this.#repo.createInitiative({
+        title: input.title,
+        goal: input.goal ?? "",
+        playbookId: defaultPbId,
+      });
+      this.#notify("workspace-updated");
+      return cfg;
     });
-    this.#notify("workspace-updated");
-    return cfg;
   }
 
   async switchInitiative(id: string): Promise<WorkspaceConfig> {
-    await this.ensureInitialized();
-    await this.#repo.setActiveInitiativeId(id);
-    const cfg = await this.#repo.getConfig();
-    await this.#maybeAutoMigrateOnOpen(cfg);
-    this.#notify("workspace-updated");
-    return this.#repo.getConfig();
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      await this.#repo.setActiveInitiativeId(id);
+      const cfg = await this.#repo.getConfig();
+      await this.#maybeAutoMigrateOnOpen(cfg);
+      this.#notify("workspace-updated");
+      return this.#repo.getConfig();
+    });
   }
 
   async deleteInitiative(id: string): Promise<void> {
-    await this.ensureInitialized();
-    await this.#repo.deleteInitiative(id);
-    this.#notify("workspace-updated");
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      await this.#repo.deleteInitiative(id);
+      this.#notify("workspace-updated");
+    });
   }
 
   async updateConfig(patch: {
@@ -378,64 +397,72 @@ export class AtelierService {
     readonly goal?: string;
     readonly enabledPhases?: readonly PhaseId[];
   }): Promise<WorkspaceConfig> {
-    const snap = await this.getSnapshot();
-    const orderedPhases = [...snap.playbook.phases]
-      .sort((a, b) => a.order - b.order)
-      .map((p) => p.id);
-    const nextEnabled = patch.enabledPhases
-      ? normalizeEnabledPhases(
-          patch.enabledPhases,
-          orderedPhases,
-          snap.playbook.requiredPhases ?? [],
-        )
-      : snap.config.enabledPhases;
+    return this.runExclusive(async () => {
+      const snap = await this.getSnapshot();
+      const orderedPhases = [...snap.playbook.phases]
+        .sort((a, b) => a.order - b.order)
+        .map((p) => p.id);
+      const nextEnabled = patch.enabledPhases
+        ? normalizeEnabledPhases(
+            patch.enabledPhases,
+            orderedPhases,
+            snap.playbook.requiredPhases ?? [],
+          )
+        : snap.config.enabledPhases;
 
-    const updated: WorkspaceConfig = {
-      ...snap.config,
-      ...(patch.title !== undefined ? { title: patch.title } : {}),
-      ...(patch.goal !== undefined ? { goal: patch.goal } : {}),
-      enabledPhases: nextEnabled,
-      updatedAt: nowIso(),
-    };
-    await this.#repo.saveConfig(updated);
-    this.#notify("workspace-updated");
-    return updated;
+      const updated: WorkspaceConfig = {
+        ...snap.config,
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.goal !== undefined ? { goal: patch.goal } : {}),
+        enabledPhases: nextEnabled,
+        updatedAt: nowIso(),
+      };
+      await this.#repo.saveConfig(updated);
+      this.#notify("workspace-updated");
+      return updated;
+    });
   }
 
   async scaffoldMissingTemplates(
     phaseFilter?: PhaseId,
   ): Promise<readonly PageDocument[]> {
-    const snap = await this.getSnapshot();
-    const existingSlugs = new Set(snap.pages.map((p) => p.slug));
-    const enabled = new Set(snap.config.enabledPhases);
-    const created: PageDocument[] = [];
-    const now = nowIso();
+    return this.runExclusive(async () => {
+      const snap = await this.getSnapshot();
+      const existingSlugs = new Set(snap.pages.map((p) => p.slug));
+      const enabled = new Set(snap.config.enabledPhases);
+      const created: PageDocument[] = [];
+      const now = nowIso();
 
-    for (const tpl of snap.templates) {
-      if (!tpl.autoScaffold) continue;
-      if (phaseFilter && tpl.defaultPhase !== phaseFilter) continue;
-      if (!phaseFilter && !enabled.has(tpl.defaultPhase)) continue;
-      if (existingSlugs.has(tpl.defaultSlug)) continue;
-      const page: PageDocument = {
-        slug: tpl.defaultSlug,
-        phase: tpl.defaultPhase,
-        docType: tpl.id,
-        order: tpl.defaultOrder,
-        ...(tpl.defaultParentSlug ? { parentSlug: tpl.defaultParentSlug } : {}),
-        title: tpl.defaultTitle,
-        summary: tpl.defaultSummary,
-        body: tpl.initialBody,
-        updatedAt: now,
-      };
-      await this.#repo.savePage(page);
-      created.push(page);
-    }
+      for (const tpl of snap.templates) {
+        if (!tpl.autoScaffold) continue;
+        if (phaseFilter && tpl.defaultPhase !== phaseFilter) continue;
+        if (!phaseFilter && !enabled.has(tpl.defaultPhase)) continue;
+        if (existingSlugs.has(tpl.defaultSlug)) continue;
+        const page: PageDocument = {
+          slug: tpl.defaultSlug,
+          phase: tpl.defaultPhase,
+          docType: tpl.id,
+          order: tpl.defaultOrder,
+          ...(tpl.defaultParentSlug
+            ? { parentSlug: tpl.defaultParentSlug }
+            : {}),
+          title: tpl.defaultTitle,
+          summary: tpl.defaultSummary,
+          body: tpl.initialBody,
+          updatedAt: now,
+        };
+        await this.#repo.savePage(page);
+        created.push(page);
+      }
 
-    if (created.length > 0) {
-      await this.#reconcileBaseline(created.map((p) => pageArtifactId(p.slug)));
-      this.#notify("page-updated");
-    }
-    return created;
+      if (created.length > 0) {
+        await this.#reconcileBaseline(
+          created.map((p) => pageArtifactId(p.slug)),
+        );
+        this.#notify("page-updated");
+      }
+      return created;
+    });
   }
 
   // --- Pages (Core Primitive) ---
@@ -461,67 +488,87 @@ export class AtelierService {
     readonly summary: string;
     readonly guidance?: string;
     readonly body: string;
+    /** Reject the write unless this is still the stored revision. */
+    readonly ifRevision?: string;
   }): Promise<PageDocument> {
-    const snap = await this.getSnapshot();
-    const existing = snap.pages.find((p) => p.slug === input.slug);
-    const nextParent =
-      input.parentSlug === null
-        ? undefined
-        : (input.parentSlug ?? existing?.parentSlug);
-    const nextDeps =
-      input.dependsOn !== undefined ? input.dependsOn : existing?.dependsOn;
+    return this.runExclusive(async () => {
+      const snap = await this.getSnapshot();
+      const existing = snap.pages.find((p) => p.slug === input.slug);
+      assertRevision(
+        `Page "${input.slug}"`,
+        input.ifRevision,
+        existing ? computePageRevision(existing) : null,
+      );
+      const nextParent =
+        input.parentSlug === null
+          ? undefined
+          : (input.parentSlug ?? existing?.parentSlug);
+      const nextDeps =
+        input.dependsOn !== undefined ? input.dependsOn : existing?.dependsOn;
 
-    const page: PageDocument = {
-      slug: input.slug,
-      phase: input.phase,
-      docType: input.docType ?? existing?.docType ?? "note",
-      order: input.order ?? existing?.order ?? 100,
-      ...(nextParent ? { parentSlug: nextParent } : {}),
-      ...(nextDeps && nextDeps.length > 0 ? { dependsOn: nextDeps } : {}),
-      title: input.title,
-      summary: input.summary,
-      ...(input.guidance !== undefined
-        ? input.guidance
-          ? { guidance: input.guidance }
-          : {}
-        : existing?.guidance
-          ? { guidance: existing.guidance }
-          : {}),
-      body: input.body,
-      updatedAt: nowIso(),
-    };
+      const page: PageDocument = {
+        slug: input.slug,
+        phase: input.phase,
+        docType: input.docType ?? existing?.docType ?? "note",
+        order: input.order ?? existing?.order ?? 100,
+        ...(nextParent ? { parentSlug: nextParent } : {}),
+        ...(nextDeps && nextDeps.length > 0 ? { dependsOn: nextDeps } : {}),
+        title: input.title,
+        summary: input.summary,
+        ...(input.guidance !== undefined
+          ? input.guidance
+            ? { guidance: input.guidance }
+            : {}
+          : existing?.guidance
+            ? { guidance: existing.guidance }
+            : {}),
+        body: input.body,
+        updatedAt: nowIso(),
+      };
 
-    await this.#repo.savePage(page);
-    await this.#reconcileBaseline([pageArtifactId(page.slug)]);
-    this.#notify("page-updated");
-    return page;
+      await this.#repo.savePage(page);
+      await this.#reconcileBaseline([pageArtifactId(page.slug)]);
+      this.#notify("page-updated");
+      return { ...page, revision: computePageRevision(page) };
+    });
   }
 
   async patchPage(
     slug: string,
     hunks: readonly MarkdownPatchHunk[],
+    options: { readonly ifRevision?: string } = {},
   ): Promise<{
     readonly page: PageDocument;
     readonly applied: number;
   }> {
-    const existing = await this.getPage(slug);
-    if (!existing) {
-      throw new Error(`Page "${slug}" not found`);
-    }
-    const result = applyMarkdownPatches(existing.body, hunks);
-    const saved = await this.upsertPage({
-      slug: existing.slug,
-      phase: existing.phase,
-      docType: existing.docType,
-      order: existing.order,
-      parentSlug: existing.parentSlug ?? null,
-      dependsOn: existing.dependsOn ?? [],
-      title: existing.title,
-      summary: existing.summary,
-      ...(existing.guidance ? { guidance: existing.guidance } : {}),
-      body: result.body,
+    return this.runExclusive(async () => {
+      const existing = await this.getPage(slug);
+      if (!existing) {
+        throw new Error(`Page "${slug}" not found`);
+      }
+      assertRevision(
+        `Page "${slug}"`,
+        options.ifRevision,
+        computePageRevision(existing),
+      );
+      const result = applyMarkdownPatches(existing.body, hunks);
+      const saved = await this.upsertPage({
+        slug: existing.slug,
+        phase: existing.phase,
+        docType: existing.docType,
+        order: existing.order,
+        parentSlug: existing.parentSlug ?? null,
+        dependsOn: existing.dependsOn ?? [],
+        title: existing.title,
+        summary: existing.summary,
+        ...(existing.guidance ? { guidance: existing.guidance } : {}),
+        body: result.body,
+        ...(options.ifRevision !== undefined
+          ? { ifRevision: options.ifRevision }
+          : {}),
+      });
+      return { page: saved, applied: result.hunksApplied };
     });
-    return { page: saved, applied: result.hunksApplied };
   }
 
   async movePage(input: {
@@ -530,29 +577,33 @@ export class AtelierService {
     readonly parentSlug?: string | null;
     readonly order?: number;
   }): Promise<PageDocument> {
-    const existing = await this.getPage(input.slug);
-    if (!existing) throw new Error(`Page "${input.slug}" not found`);
-    return this.upsertPage({
-      slug: existing.slug,
-      phase: input.phase,
-      docType: existing.docType,
-      order: input.order ?? existing.order,
-      parentSlug:
-        input.parentSlug !== undefined
-          ? input.parentSlug
-          : (existing.parentSlug ?? null),
-      dependsOn: existing.dependsOn ?? [],
-      title: existing.title,
-      summary: existing.summary,
-      ...(existing.guidance ? { guidance: existing.guidance } : {}),
-      body: existing.body,
+    return this.runExclusive(async () => {
+      const existing = await this.getPage(input.slug);
+      if (!existing) throw new Error(`Page "${input.slug}" not found`);
+      return this.upsertPage({
+        slug: existing.slug,
+        phase: input.phase,
+        docType: existing.docType,
+        order: input.order ?? existing.order,
+        parentSlug:
+          input.parentSlug !== undefined
+            ? input.parentSlug
+            : (existing.parentSlug ?? null),
+        dependsOn: existing.dependsOn ?? [],
+        title: existing.title,
+        summary: existing.summary,
+        ...(existing.guidance ? { guidance: existing.guidance } : {}),
+        body: existing.body,
+      });
     });
   }
 
   async deletePage(slug: string): Promise<void> {
-    await this.ensureInitialized();
-    await this.#repo.deletePage(slug);
-    this.#notify("page-updated");
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      await this.#repo.deletePage(slug);
+      this.#notify("page-updated");
+    });
   }
 
   // --- Uniform Playbook Record Collections (Core Primitive) ---
@@ -585,49 +636,63 @@ export class AtelierService {
     collection: string,
     data: Readonly<Record<string, unknown>>,
     explicitId?: string,
+    options: { readonly ifRevision?: string } = {},
   ): Promise<CollectionRecord> {
-    const snap = await this.getSnapshot();
-    const spec = this.#getCollectionSpec(snap.playbook.id, collection);
+    return this.runExclusive(async () => {
+      const snap = await this.getSnapshot();
+      const spec = this.#getCollectionSpec(snap.playbook.id, collection);
 
-    const id =
-      spec?.cardinality === "singleton"
-        ? (explicitId ?? "default")
-        : (explicitId ??
-          (typeof data.id === "string" && data.id.trim()
-            ? data.id.trim()
-            : makeId(collection.slice(0, 4))));
+      const id =
+        spec?.cardinality === "singleton"
+          ? (explicitId ?? "default")
+          : (explicitId ??
+            (typeof data.id === "string" && data.id.trim()
+              ? data.id.trim()
+              : makeId(collection.slice(0, 4))));
 
-    const now = nowIso();
-    const candidateData: Record<string, unknown> = {
-      ...data,
-      ...(spec?.cardinality !== "singleton" && !data.id ? { id } : {}),
-      updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : now,
-    };
+      if (options.ifRevision !== undefined) {
+        const stored = await this.#repo.getRecord(collection, id);
+        assertRevision(
+          `Record "${collection}/${id}"`,
+          options.ifRevision,
+          stored ? computeRecordRevision(stored) : null,
+        );
+      }
 
-    const validatedData = spec ? spec.validate(candidateData) : candidateData;
-    const record: CollectionRecord = {
-      id,
-      collection,
-      data: validatedData,
-      updatedAt: now,
-    };
+      const now = nowIso();
+      const candidateData: Record<string, unknown> = {
+        ...data,
+        ...(spec?.cardinality !== "singleton" && !data.id ? { id } : {}),
+        updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : now,
+      };
 
-    await this.#repo.saveRecord(collection, record);
-    await this.#reconcileBaseline([recordArtifactId(collection, id)]);
-    this.#notify("workspace-updated");
-    return record;
+      const validatedData = spec ? spec.validate(candidateData) : candidateData;
+      const record: CollectionRecord = {
+        id,
+        collection,
+        data: validatedData,
+        updatedAt: now,
+      };
+
+      await this.#repo.saveRecord(collection, record);
+      await this.#reconcileBaseline([recordArtifactId(collection, id)]);
+      this.#notify("workspace-updated");
+      return { ...record, revision: computeRecordRevision(record) };
+    });
   }
 
   async deleteRecord(
     collection: string,
     id: string,
   ): Promise<{ readonly deleted: boolean }> {
-    await this.ensureInitialized();
-    const existing = await this.#repo.getRecord(collection, id);
-    if (!existing) return { deleted: false };
-    await this.#repo.deleteRecord(collection, id);
-    this.#notify("workspace-updated");
-    return { deleted: true };
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const existing = await this.#repo.getRecord(collection, id);
+      if (!existing) return { deleted: false };
+      await this.#repo.deleteRecord(collection, id);
+      this.#notify("workspace-updated");
+      return { deleted: true };
+    });
   }
 
   // --- Comments (Core Primitive, Open Target Kinds) ---
@@ -640,22 +705,22 @@ export class AtelierService {
     readonly status?: Comment["status"];
     readonly context?: CommentContext;
   }): Promise<Comment> {
-    await this.ensureInitialized();
-    const comments = [...(await this.#repo.listComments())];
-    const comment: Comment = {
-      id: makeId("cmt"),
-      phase: input.phase,
-      target: input.target,
-      author: input.author ?? "human",
-      body: input.body,
-      status: input.status ?? "queued",
-      ...(input.context ? { context: input.context } : {}),
-      createdAt: nowIso(),
-    };
-    comments.push(comment);
-    await this.#repo.saveComments(comments);
-    this.#notify("comment-added");
-    return comment;
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const comment: Comment = {
+        id: makeId("cmt"),
+        phase: input.phase,
+        target: input.target,
+        author: input.author ?? "human",
+        body: input.body,
+        status: input.status ?? "queued",
+        ...(input.context ? { context: input.context } : {}),
+        createdAt: nowIso(),
+      };
+      await this.#repo.saveComment(comment);
+      this.#notify("comment-added");
+      return comment;
+    });
   }
 
   async updateComment(
@@ -666,80 +731,79 @@ export class AtelierService {
       readonly resolutionNote?: string;
     },
   ): Promise<Comment> {
-    await this.ensureInitialized();
-    const comments = [...(await this.#repo.listComments())];
-    const idx = comments.findIndex((c) => c.id === id);
-    if (idx < 0) throw new Error(`Comment "${id}" not found`);
-    const prev = comments[idx];
-    if (!prev) throw new Error(`Comment "${id}" not found`);
-    const now = nowIso();
-    const updated: Comment = {
-      ...prev,
-      ...(patch.body !== undefined ? { body: patch.body } : {}),
-      ...(patch.status !== undefined ? { status: patch.status } : {}),
-      ...(patch.resolutionNote !== undefined
-        ? { resolutionNote: patch.resolutionNote }
-        : {}),
-      updatedAt: now,
-      ...(patch.status === "resolved" ? { resolvedAt: now } : {}),
-    };
-    comments[idx] = updated;
-    await this.#repo.saveComments(comments);
-    this.#notify("comment-updated");
-    return updated;
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const prev = (await this.#repo.listComments()).find((c) => c.id === id);
+      if (!prev) throw new Error(`Comment "${id}" not found`);
+      const now = nowIso();
+      const updated: Comment = {
+        ...prev,
+        ...(patch.body !== undefined ? { body: patch.body } : {}),
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.resolutionNote !== undefined
+          ? { resolutionNote: patch.resolutionNote }
+          : {}),
+        updatedAt: now,
+        ...(patch.status === "resolved" ? { resolvedAt: now } : {}),
+      };
+      await this.#repo.saveComment(updated);
+      this.#notify("comment-updated");
+      return updated;
+    });
   }
 
   async deleteComment(id: string): Promise<void> {
-    await this.ensureInitialized();
-    const comments = (await this.#repo.listComments()).filter(
-      (c) => c.id !== id,
-    );
-    await this.#repo.saveComments(comments);
-    this.#notify("comment-updated");
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      await this.#repo.deleteComment(id);
+      this.#notify("comment-updated");
+    });
   }
 
   async flushQueuedComments(
     target: SignalTarget = "workspace",
   ): Promise<Signal | null> {
-    await this.ensureInitialized();
-    const comments = [...(await this.#repo.listComments())];
-    const queued = comments.filter(
-      (c) =>
-        c.status === "queued" &&
-        Boolean(c.context?.selfDev) === (target === "self-dev"),
-    );
-    if (queued.length === 0) return null;
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const comments = await this.#repo.listComments();
+      const queued = comments.filter(
+        (c) =>
+          c.status === "queued" &&
+          Boolean(c.context?.selfDev) === (target === "self-dev"),
+      );
+      if (queued.length === 0) return null;
 
-    const signal = await this.emitSignal({
-      mode: queued.length === 1 ? "single" : "batch",
-      signalTarget: target,
-      items: queued.map((c) => ({
-        action:
-          target === "self-dev"
-            ? "self-dev-edit"
-            : queued.length === 1
-              ? "comment"
-              : "batch-comments",
-        phase: c.phase,
-        target: c.target,
-        message: c.body,
-        metadata: {
-          commentId: c.id,
-          commentStatus: "sent",
-          ...(c.context ? { context: c.context } : {}),
-        },
-      })),
+      const signal = await this.emitSignal({
+        mode: queued.length === 1 ? "single" : "batch",
+        signalTarget: target,
+        items: queued.map((c) => ({
+          action:
+            target === "self-dev"
+              ? "self-dev-edit"
+              : queued.length === 1
+                ? "comment"
+                : "batch-comments",
+          phase: c.phase,
+          target: c.target,
+          message: c.body,
+          metadata: {
+            commentId: c.id,
+            commentStatus: "sent",
+            ...(c.context ? { context: c.context } : {}),
+          },
+        })),
+      });
+
+      for (const c of queued) {
+        await this.#repo.saveComment({
+          ...c,
+          status: "sent",
+          signalId: signal.id,
+        });
+      }
+      this.#notify("comment-updated");
+      return signal;
     });
-
-    const queuedIds = new Set(queued.map((c) => c.id));
-    const nextComments = comments.map((c) =>
-      queuedIds.has(c.id)
-        ? { ...c, status: "sent" as const, signalId: signal.id }
-        : c,
-    );
-    await this.#repo.saveComments(nextComments);
-    this.#notify("comment-updated");
-    return signal;
   }
 
   // --- Signals & Inbox (Core Primitive) ---
@@ -749,41 +813,64 @@ export class AtelierService {
     readonly signalTarget?: SignalTarget;
     readonly items: readonly SignalItem[];
   }): Promise<Signal> {
-    await this.ensureInitialized();
-    const signals = [...(await this.#repo.listSignals())];
-    const signal: Signal = {
-      id: makeId("sig"),
-      mode: input.mode,
-      signalTarget: input.signalTarget ?? "workspace",
-      items: input.items,
-      status: "pending",
-      createdAt: nowIso(),
-    };
-    signals.push(signal);
-    await this.#repo.saveSignals(signals);
-    this.#notify("signal-emitted");
-    return signal;
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const signals = [...(await this.#repo.listSignals())];
+      const signal: Signal = {
+        id: makeId("sig"),
+        mode: input.mode,
+        signalTarget: input.signalTarget ?? "workspace",
+        items: input.items,
+        status: "pending",
+        createdAt: nowIso(),
+      };
+      signals.push(signal);
+      await this.#repo.saveSignals(signals);
+      this.#notify("signal-emitted");
+      return signal;
+    });
   }
 
-  async claimNextPendingSignal(target?: SignalTarget): Promise<{
+  /**
+   * Claims the next signal that is pending, or whose previous claim expired because the agent
+   * holding it went away.
+   */
+  async claimNextPendingSignal(
+    target?: SignalTarget,
+    leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
+  ): Promise<{
     readonly signal: Signal;
     readonly contextBundle?: SignalContextBundle;
   } | null> {
     await this.ensureInitialized();
-    const signals = [...(await this.#repo.listSignals())];
-    const idx = signals.findIndex(
-      (s) => s.status === "pending" && (!target || s.signalTarget === target),
-    );
-    if (idx < 0) return null;
-    const prev = signals[idx];
-    if (!prev) return null;
-    const claimed: Signal = {
-      ...prev,
-      status: "acknowledged",
-      acknowledgedAt: nowIso(),
-    };
-    signals[idx] = claimed;
-    await this.#repo.saveSignals(signals);
+    const findClaimable = (signals: readonly Signal[]) =>
+      signals.findIndex(
+        (s) =>
+          isSignalClaimable(s, Date.now()) &&
+          (!target || s.signalTarget === target),
+      );
+    // Listeners poll, so look before taking the write lock.
+    if (findClaimable(await this.#repo.listSignals()) < 0) return null;
+
+    const claimed = await this.runExclusive(async () => {
+      const signals = [...(await this.#repo.listSignals())];
+      const idx = findClaimable(signals);
+      const prev = signals[idx];
+      if (!prev) return null;
+      const now = Date.now();
+      const next: Signal = {
+        ...prev,
+        status: "acknowledged",
+        // Keep the first pickup time so an abandoned claim does not skew latency.
+        acknowledgedAt: prev.acknowledgedAt ?? new Date(now).toISOString(),
+        claimId: makeId("clm"),
+        claimExpiresAt: new Date(now + leaseMs).toISOString(),
+      };
+      signals[idx] = next;
+      await this.#repo.saveSignals(signals);
+      return next;
+    });
+    if (!claimed) return null;
     this.#notify("signal-updated");
 
     const contextBundle = await this.#buildWarmSignalContext(claimed);
@@ -817,86 +904,144 @@ export class AtelierService {
     };
   }
 
-  async acknowledgeSignal(id: string, summary: string): Promise<Signal> {
-    await this.ensureInitialized();
+  /** Finds a signal the caller still holds. Omitting `claimId` skips the ownership check. */
+  async #requireClaim(
+    id: string,
+    claimId: string | undefined,
+  ): Promise<{ readonly signals: Signal[]; readonly idx: number }> {
     const signals = [...(await this.#repo.listSignals())];
     const idx = signals.findIndex((s) => s.id === id);
-    if (idx < 0) throw new Error(`Signal "${id}" not found`);
-    const prev = signals[idx];
-    if (!prev) throw new Error(`Signal "${id}" not found`);
-    const now = nowIso();
-    const completed: Signal = {
-      ...prev,
-      status: "completed",
-      acknowledgedAt: prev.acknowledgedAt ?? now,
-      completedAt: now,
-      agentSummary: summary,
-    };
-    signals[idx] = completed;
-    await this.#repo.saveSignals(signals);
-
-    // Auto-resolve comments linked to this signal
-    const linkedCommentIds = new Set<string>();
-    for (const item of prev.items) {
-      const cid = item.metadata?.commentId;
-      if (typeof cid === "string") linkedCommentIds.add(cid);
+    const signal = signals[idx];
+    if (!signal) throw new Error(`Signal "${id}" not found`);
+    if (
+      claimId !== undefined &&
+      (signal.status !== "acknowledged" || signal.claimId !== claimId)
+    ) {
+      throw new Error(
+        `Claim "${claimId}" on signal "${id}" is no longer valid (signal is ${signal.status}). Another agent may have it. Nothing was changed.`,
+      );
     }
-    const comments = await this.#repo.listComments();
-    let changedComments = false;
-    const nextComments = comments.map((c) => {
-      if (c.signalId === id || linkedCommentIds.has(c.id)) {
-        changedComments = true;
-        return {
+    return { signals, idx };
+  }
+
+  /** Extends a claim so long-running work is not offered to another listener. */
+  async renewSignalClaim(
+    id: string,
+    claimId: string,
+    leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
+  ): Promise<Signal> {
+    return this.runExclusive(async () => {
+      const { signals, idx } = await this.#requireClaim(id, claimId);
+      const renewed: Signal = {
+        ...(signals[idx] as Signal),
+        claimExpiresAt: new Date(Date.now() + leaseMs).toISOString(),
+      };
+      signals[idx] = renewed;
+      await this.#repo.saveSignals(signals);
+      this.#notify("signal-updated");
+      return renewed;
+    });
+  }
+
+  /** Returns a claimed signal to the queue and invalidates the previous claim. */
+  async releaseSignal(id: string, claimId?: string): Promise<Signal> {
+    return this.runExclusive(async () => {
+      const { signals, idx } = await this.#requireClaim(id, claimId);
+      const prev = signals[idx] as Signal;
+      if (prev.status === "completed") {
+        throw new Error(`Signal "${id}" is already completed`);
+      }
+      const { claimId: _claim, claimExpiresAt: _expiry, ...rest } = prev;
+      const released: Signal = { ...rest, status: "pending" };
+      signals[idx] = released;
+      await this.#repo.saveSignals(signals);
+      this.#notify("signal-updated");
+      return released;
+    });
+  }
+
+  async acknowledgeSignal(
+    id: string,
+    summary: string,
+    claimId?: string,
+  ): Promise<Signal> {
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const { signals, idx } = await this.#requireClaim(id, claimId);
+      const prev = signals[idx] as Signal;
+      const now = nowIso();
+      const completed: Signal = {
+        ...prev,
+        status: "completed",
+        acknowledgedAt: prev.acknowledgedAt ?? now,
+        completedAt: now,
+        agentSummary: summary,
+      };
+      signals[idx] = completed;
+      await this.#repo.saveSignals(signals);
+
+      // Auto-resolve comments linked to this signal
+      const linkedCommentIds = new Set<string>();
+      for (const item of prev.items) {
+        const cid = item.metadata?.commentId;
+        if (typeof cid === "string") linkedCommentIds.add(cid);
+      }
+      const comments = await this.#repo.listComments();
+      for (const c of comments) {
+        if (c.signalId !== id && !linkedCommentIds.has(c.id)) continue;
+        await this.#repo.saveComment({
           ...c,
-          status: "resolved" as const,
+          status: "resolved",
           resolutionNote: summary,
           resolvedAt: now,
-        };
+        });
       }
-      return c;
-    });
-    if (changedComments) {
-      await this.#repo.saveComments(nextComments);
-    }
 
-    // Add inbox entry
-    const inbox = [...(await this.#repo.listInbox())];
-    const phase = prev.items[0]?.phase ?? "default";
-    inbox.unshift({
-      id: makeId("inb"),
-      summary,
-      phase,
-      ...(prev.items[0]?.target?.id
-        ? { targetId: prev.items[0].target.id }
-        : {}),
-      read: false,
-      createdAt: now,
+      // Add inbox entry
+      const inbox = [...(await this.#repo.listInbox())];
+      const phase = prev.items[0]?.phase ?? "default";
+      inbox.unshift({
+        id: makeId("inb"),
+        summary,
+        phase,
+        ...(prev.items[0]?.target?.id
+          ? { targetId: prev.items[0].target.id }
+          : {}),
+        read: false,
+        createdAt: now,
+      });
+      await this.#repo.saveInbox(inbox.slice(0, 50));
+      this.#notify("signal-acknowledged");
+      return completed;
     });
-    await this.#repo.saveInbox(inbox.slice(0, 50));
-    this.#notify("signal-acknowledged");
-    return completed;
   }
 
   async markInboxRead(id?: string): Promise<void> {
-    await this.ensureInitialized();
-    const inbox = (await this.#repo.listInbox()).map((e) =>
-      !id || e.id === id ? { ...e, read: true } : e,
-    );
-    await this.#repo.saveInbox(inbox);
-    this.#notify("workspace-updated");
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const inbox = (await this.#repo.listInbox()).map((e) =>
+        !id || e.id === id ? { ...e, read: true } : e,
+      );
+      await this.#repo.saveInbox(inbox);
+      this.#notify("workspace-updated");
+    });
   }
 
   async deleteInboxItem(id: string): Promise<void> {
-    await this.ensureInitialized();
-    const inbox = (await this.#repo.listInbox()).filter((e) => e.id !== id);
-    await this.#repo.saveInbox(inbox);
-    this.#notify("workspace-updated");
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const inbox = (await this.#repo.listInbox()).filter((e) => e.id !== id);
+      await this.#repo.saveInbox(inbox);
+      this.#notify("workspace-updated");
+    });
   }
 
   async clearInbox(): Promise<void> {
-    await this.ensureInitialized();
-    await this.#repo.saveInbox([]);
-    this.#notify("workspace-updated");
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      await this.#repo.saveInbox([]);
+      this.#notify("workspace-updated");
+    });
   }
 
   // --- Drift & Alignment (Core Primitive + Playbook Policy) ---
@@ -906,131 +1051,135 @@ export class AtelierService {
     readonly driftedCount: number;
     readonly freshCount: number;
   }> {
-    const snap = await this.getSnapshot();
-    const targetIds =
-      ids && ids.length > 0 ? ids : snap.drift.nodes.map((n) => n.id);
-    await this.#reconcileBaseline(targetIds);
-    const updated = await this.#repo.getSnapshot();
-    this.#notify("workspace-updated");
-    return {
-      reconciled: targetIds,
-      driftedCount: updated.drift.driftedCount,
-      freshCount: updated.drift.freshCount,
-    };
+    return this.runExclusive(async () => {
+      const snap = await this.getSnapshot();
+      const targetIds =
+        ids && ids.length > 0 ? ids : snap.drift.nodes.map((n) => n.id);
+      await this.#reconcileBaseline(targetIds);
+      const updated = await this.#repo.getSnapshot();
+      this.#notify("workspace-updated");
+      return {
+        reconciled: targetIds,
+        driftedCount: updated.drift.driftedCount,
+        freshCount: updated.drift.freshCount,
+      };
+    });
   }
 
   // --- Core Archive Lifecycle Contract (Replaces legacy Absorb & Remove) ---
 
   async closeIteration(summary?: string): Promise<ArchivedIteration> {
-    const snap = await this.getSnapshot();
-    const bundle = this.#getActiveBundle(snap.playbook.id);
-    const archivePolicy = bundle?.archive ?? snap.playbook.archive;
+    return this.runExclusive(async () => {
+      const snap = await this.getSnapshot();
+      const bundle = this.#getActiveBundle(snap.playbook.id);
+      const archivePolicy = bundle?.archive ?? snap.playbook.archive;
 
-    const settledPages = snap.pages.filter((p) => {
-      if (snap.iterationStates[p.slug] !== "settled") return false;
-      const tpl = resolveDocumentTemplate(p.docType, snap.templates);
-      return (tpl.archivePolicy ?? "archive-on-close") === "archive-on-close";
-    });
-
-    if (settledPages.length === 0) {
-      throw new Error(
-        "No settled archivable pages ready to close. Align pages and satisfy the active Playbook's settlement policy first.",
-      );
-    }
-
-    const pagesByPhase: Record<PhaseId, ArchivedIterationPage[]> = {};
-    for (const p of settledPages) {
-      const bucket = pagesByPhase[p.phase] ?? [];
-      bucket.push(toArchivedIterationPage(p));
-      pagesByPhase[p.phase] = bucket;
-    }
-
-    const phaseSnapshots: ArchivedPhaseSnapshot[] = [...snap.playbook.phases]
-      .sort((a, b) => a.order - b.order)
-      .map((ph) => ({
-        id: ph.id,
-        label: ph.label,
-        order: ph.order,
-        ...(archivePolicy?.stageConnectors?.[ph.id]
-          ? { connectorLabel: archivePolicy.stageConnectors[ph.id] }
-          : {}),
-      }));
-
-    // Declarative collection auto-snapshot by page relevance
-    const collectionsSnapshot: Record<string, readonly string[]> = {};
-    const specs = bundle?.collections ?? [];
-    const requestedCols = new Set<string>([
-      ...(archivePolicy?.snapshotCollections ?? []),
-      ...specs
-        .filter((s) => s.archiveRelevance && s.archiveRelevance !== "none")
-        .map((s) => s.id),
-    ]);
-    for (const colId of requestedCols) {
-      const spec = specs.find((s) => s.id === colId);
-      const list = snap.records[colId] ?? [];
-      const mode = spec?.archiveRelevance ?? "referenced-by-pages";
-      if (mode === "all") {
-        collectionsSnapshot[colId] = list.map((r) => r.id);
-      } else if (mode === "referenced-by-pages") {
-        collectionsSnapshot[colId] = selectRelevantCollectionRecords(
-          list,
-          settledPages,
-          spec?.summarize,
-        ).map((r) => r.id);
-      }
-    }
-
-    // Optional Playbook onCloseIteration hook (deterministic cleanup / custom artifacts)
-    let customArtifacts: Readonly<Record<string, unknown>> | undefined;
-    if (archivePolicy?.onCloseIteration) {
-      const hookResult = await archivePolicy.onCloseIteration({
-        pagesToArchive: settledPages,
-        records: snap.records,
-        collections: specs,
-        playbook: snap.playbook,
-        upsertRecord: async (col, id, data) => {
-          await this.upsertRecord(col, data, id);
-        },
-        deleteRecord: async (col, id) => {
-          await this.deleteRecord(col, id);
-        },
+      const settledPages = snap.pages.filter((p) => {
+        if (snap.iterationStates[p.slug] !== "settled") return false;
+        const tpl = resolveDocumentTemplate(p.docType, snap.templates);
+        return (tpl.archivePolicy ?? "archive-on-close") === "archive-on-close";
       });
-      if (hookResult.collections) {
-        Object.assign(collectionsSnapshot, hookResult.collections);
+
+      if (settledPages.length === 0) {
+        throw new Error(
+          "No settled archivable pages ready to close. Align pages and satisfy the active Playbook's settlement policy first.",
+        );
       }
-      if (hookResult.artifacts) {
-        customArtifacts = hookResult.artifacts;
+
+      const pagesByPhase: Record<PhaseId, ArchivedIterationPage[]> = {};
+      for (const p of settledPages) {
+        const bucket = pagesByPhase[p.phase] ?? [];
+        bucket.push(toArchivedIterationPage(p));
+        pagesByPhase[p.phase] = bucket;
       }
-    }
 
-    const nextNumber =
-      snap.iterations.reduce((max, it) => Math.max(max, it.number), 0) + 1;
-    const closedAt = nowIso();
-    const iteration: ArchivedIteration = {
-      id: makeId("iter"),
-      number: nextNumber,
-      closedAt,
-      summary:
-        summary?.trim() ||
-        `Iteration #${nextNumber} (${settledPages.length} settled page${settledPages.length === 1 ? "" : "s"})`,
-      pagesByPhase,
-      phaseSnapshots,
-      ...(Object.keys(collectionsSnapshot).length > 0
-        ? { collections: collectionsSnapshot }
-        : {}),
-      ...(customArtifacts ? { artifacts: customArtifacts } : {}),
-      ...(snap.impactReport.summary
-        ? { impactSummary: snap.impactReport.summary }
-        : {}),
-    };
+      const phaseSnapshots: ArchivedPhaseSnapshot[] = [...snap.playbook.phases]
+        .sort((a, b) => a.order - b.order)
+        .map((ph) => ({
+          id: ph.id,
+          label: ph.label,
+          order: ph.order,
+          ...(archivePolicy?.stageConnectors?.[ph.id]
+            ? { connectorLabel: archivePolicy.stageConnectors[ph.id] }
+            : {}),
+        }));
 
-    await this.#repo.saveIteration(iteration);
-    for (const p of settledPages) {
-      await this.#repo.deletePage(p.slug);
-    }
+      // Declarative collection auto-snapshot by page relevance
+      const collectionsSnapshot: Record<string, readonly string[]> = {};
+      const specs = bundle?.collections ?? [];
+      const requestedCols = new Set<string>([
+        ...(archivePolicy?.snapshotCollections ?? []),
+        ...specs
+          .filter((s) => s.archiveRelevance && s.archiveRelevance !== "none")
+          .map((s) => s.id),
+      ]);
+      for (const colId of requestedCols) {
+        const spec = specs.find((s) => s.id === colId);
+        const list = snap.records[colId] ?? [];
+        const mode = spec?.archiveRelevance ?? "referenced-by-pages";
+        if (mode === "all") {
+          collectionsSnapshot[colId] = list.map((r) => r.id);
+        } else if (mode === "referenced-by-pages") {
+          collectionsSnapshot[colId] = selectRelevantCollectionRecords(
+            list,
+            settledPages,
+            spec?.summarize,
+          ).map((r) => r.id);
+        }
+      }
 
-    this.#notify("workspace-updated");
-    return iteration;
+      // Optional Playbook onCloseIteration hook (deterministic cleanup / custom artifacts)
+      let customArtifacts: Readonly<Record<string, unknown>> | undefined;
+      if (archivePolicy?.onCloseIteration) {
+        const hookResult = await archivePolicy.onCloseIteration({
+          pagesToArchive: settledPages,
+          records: snap.records,
+          collections: specs,
+          playbook: snap.playbook,
+          upsertRecord: async (col, id, data) => {
+            await this.upsertRecord(col, data, id);
+          },
+          deleteRecord: async (col, id) => {
+            await this.deleteRecord(col, id);
+          },
+        });
+        if (hookResult.collections) {
+          Object.assign(collectionsSnapshot, hookResult.collections);
+        }
+        if (hookResult.artifacts) {
+          customArtifacts = hookResult.artifacts;
+        }
+      }
+
+      const nextNumber =
+        snap.iterations.reduce((max, it) => Math.max(max, it.number), 0) + 1;
+      const closedAt = nowIso();
+      const iteration: ArchivedIteration = {
+        id: makeId("iter"),
+        number: nextNumber,
+        closedAt,
+        summary:
+          summary?.trim() ||
+          `Iteration #${nextNumber} (${settledPages.length} settled page${settledPages.length === 1 ? "" : "s"})`,
+        pagesByPhase,
+        phaseSnapshots,
+        ...(Object.keys(collectionsSnapshot).length > 0
+          ? { collections: collectionsSnapshot }
+          : {}),
+        ...(customArtifacts ? { artifacts: customArtifacts } : {}),
+        ...(snap.impactReport.summary
+          ? { impactSummary: snap.impactReport.summary }
+          : {}),
+      };
+
+      await this.#repo.saveIteration(iteration);
+      for (const p of settledPages) {
+        await this.#repo.deletePage(p.slug);
+      }
+
+      this.#notify("workspace-updated");
+      return iteration;
+    });
   }
 
   async listIterations(): Promise<readonly ArchivedIteration[]> {
@@ -1045,16 +1194,20 @@ export class AtelierService {
     readonly overallVerdict?: ImpactVerdict | null;
     readonly recordedMeasures: readonly RecordedImpactMeasure[];
   }): Promise<ImpactReportDocument> {
-    await this.ensureInitialized();
-    const doc: ImpactReportDocument = {
-      summary: input.summary,
-      ...(input.overallVerdict ? { overallVerdict: input.overallVerdict } : {}),
-      recordedMeasures: input.recordedMeasures,
-      updatedAt: nowIso(),
-    };
-    await this.#repo.saveImpactReport(doc);
-    this.#notify("workspace-updated");
-    return doc;
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const doc: ImpactReportDocument = {
+        summary: input.summary,
+        ...(input.overallVerdict
+          ? { overallVerdict: input.overallVerdict }
+          : {}),
+        recordedMeasures: input.recordedMeasures,
+        updatedAt: nowIso(),
+      };
+      await this.#repo.saveImpactReport(doc);
+      this.#notify("workspace-updated");
+      return doc;
+    });
   }
 
   // --- Validation (Core + Playbook Validators + Optional Mermaid Parser) ---
@@ -1135,107 +1288,111 @@ export class AtelierService {
       readonly emitSignal?: boolean;
     } = {},
   ): Promise<AutoMigrationResult> {
-    const snap = await this.#repo.getSnapshot();
-    const bundle = this.#getActiveBundle(snap.playbook.id);
-    const plan = await this.planMigration();
-    const appliedDeterministic: string[] = [];
+    return this.runExclusive(async () => {
+      const snap = await this.#repo.getSnapshot();
+      const bundle = this.#getActiveBundle(snap.playbook.id);
+      const plan = await this.planMigration();
+      const appliedDeterministic: string[] = [];
 
-    if (options.applyDeterministic) {
-      // 1. Core container deterministic fixes
-      for (const item of plan.deterministic) {
-        if (item.action?.op === "prune-invalid-phases") {
-          const cfg = await this.#repo.getConfig();
-          await this.#repo.saveConfig({
-            ...cfg,
-            enabledPhases: item.action.nextEnabledPhases,
-            updatedAt: nowIso(),
-          });
-          appliedDeterministic.push(item.id);
+      if (options.applyDeterministic) {
+        // 1. Core container deterministic fixes
+        for (const item of plan.deterministic) {
+          if (item.action?.op === "prune-invalid-phases") {
+            const cfg = await this.#repo.getConfig();
+            await this.#repo.saveConfig({
+              ...cfg,
+              enabledPhases: item.action.nextEnabledPhases,
+              updatedAt: nowIso(),
+            });
+            appliedDeterministic.push(item.id);
+          }
         }
-      }
 
-      // 2. Playbook storage-agnostic logical migrations
-      const migCtx: LogicalMigrationContext = {
-        config: await this.#repo.getConfig(),
-        pages: await this.#repo.listPages(),
-        iterations: await this.#repo.listIterations(),
-        listRecords: (col) => this.#repo.listRecords(col),
-        upsertRecord: async (col, id, data) => {
-          await this.#repo.saveRecord(col, {
-            id,
-            collection: col,
-            data,
-            updatedAt: nowIso(),
-          });
-        },
-        deleteRecord: (col, id) => this.#repo.deleteRecord(col, id),
-        savePage: (page) => this.#repo.savePage(page),
-        saveIteration: (iter) => this.#repo.saveIteration(iter),
-        updateConfig: async (patch) => {
-          const cur = await this.#repo.getConfig();
-          await this.#repo.saveConfig({
-            ...cur,
-            ...patch,
-            updatedAt: nowIso(),
-          });
-        },
-      };
-
-      for (const item of plan.deterministic) {
-        if (!item.playbookStepId) continue;
-        const step = bundle?.migrations?.find(
-          (s) => s.id === item.playbookStepId,
-        );
-        if (step?.apply) {
-          await step.apply(migCtx);
-          appliedDeterministic.push(item.id);
-        }
-      }
-
-      // Stamp Playbook version once deterministic steps complete
-      if (bundle) {
-        const cur = await this.#repo.getConfig();
-        if (compareVersions(cur.playbookVersion, bundle.manifest.version) < 0) {
-          await this.#repo.saveConfig({
-            ...cur,
-            playbookVersion: bundle.manifest.version,
-            updatedAt: nowIso(),
-          });
-        }
-      }
-    }
-
-    let emittedMigrateSignalId: string | undefined;
-    if (options.emitSignal && plan.llmPrompt) {
-      const sig = await this.emitSignal({
-        mode: "single",
-        signalTarget: "workspace",
-        items: [
-          {
-            action: "migrate",
-            message: plan.llmPrompt,
-            metadata: {
-              playbookId: plan.playbookId,
-              fromVersion: plan.fromVersion,
-              toVersion: plan.toVersion,
-              itemCount: plan.llmAssisted.length,
-            },
+        // 2. Playbook storage-agnostic logical migrations
+        const migCtx: LogicalMigrationContext = {
+          config: await this.#repo.getConfig(),
+          pages: await this.#repo.listPages(),
+          iterations: await this.#repo.listIterations(),
+          listRecords: (col) => this.#repo.listRecords(col),
+          upsertRecord: async (col, id, data) => {
+            await this.#repo.saveRecord(col, {
+              id,
+              collection: col,
+              data,
+              updatedAt: nowIso(),
+            });
           },
-        ],
-      });
-      emittedMigrateSignalId = sig.id;
-    }
+          deleteRecord: (col, id) => this.#repo.deleteRecord(col, id),
+          savePage: (page) => this.#repo.savePage(page),
+          saveIteration: (iter) => this.#repo.saveIteration(iter),
+          updateConfig: async (patch) => {
+            const cur = await this.#repo.getConfig();
+            await this.#repo.saveConfig({
+              ...cur,
+              ...patch,
+              updatedAt: nowIso(),
+            });
+          },
+        };
 
-    if (appliedDeterministic.length > 0) {
-      this.#notify("workspace-updated");
-    }
+        for (const item of plan.deterministic) {
+          if (!item.playbookStepId) continue;
+          const step = bundle?.migrations?.find(
+            (s) => s.id === item.playbookStepId,
+          );
+          if (step?.apply) {
+            await step.apply(migCtx);
+            appliedDeterministic.push(item.id);
+          }
+        }
 
-    return {
-      ran: appliedDeterministic.length > 0 || Boolean(emittedMigrateSignalId),
-      fromVersion: plan.fromVersion,
-      toVersion: plan.toVersion,
-      appliedDeterministic,
-      ...(emittedMigrateSignalId ? { emittedMigrateSignalId } : {}),
-    };
+        // Stamp Playbook version once deterministic steps complete
+        if (bundle) {
+          const cur = await this.#repo.getConfig();
+          if (
+            compareVersions(cur.playbookVersion, bundle.manifest.version) < 0
+          ) {
+            await this.#repo.saveConfig({
+              ...cur,
+              playbookVersion: bundle.manifest.version,
+              updatedAt: nowIso(),
+            });
+          }
+        }
+      }
+
+      let emittedMigrateSignalId: string | undefined;
+      if (options.emitSignal && plan.llmPrompt) {
+        const sig = await this.emitSignal({
+          mode: "single",
+          signalTarget: "workspace",
+          items: [
+            {
+              action: "migrate",
+              message: plan.llmPrompt,
+              metadata: {
+                playbookId: plan.playbookId,
+                fromVersion: plan.fromVersion,
+                toVersion: plan.toVersion,
+                itemCount: plan.llmAssisted.length,
+              },
+            },
+          ],
+        });
+        emittedMigrateSignalId = sig.id;
+      }
+
+      if (appliedDeterministic.length > 0) {
+        this.#notify("workspace-updated");
+      }
+
+      return {
+        ran: appliedDeterministic.length > 0 || Boolean(emittedMigrateSignalId),
+        fromVersion: plan.fromVersion,
+        toVersion: plan.toVersion,
+        appliedDeterministic,
+        ...(emittedMigrateSignalId ? { emittedMigrateSignalId } : {}),
+      };
+    });
   }
 }

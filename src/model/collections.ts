@@ -18,6 +18,8 @@ export interface CollectionRecord<
   readonly collection: string;
   readonly data: T;
   readonly updatedAt: string;
+  /** Derived on read and never persisted. Pass back as `ifRevision` to detect concurrent edits. */
+  readonly revision?: string;
 }
 
 export type CollectionArchiveRelevance = "referenced-by-pages" | "all" | "none";

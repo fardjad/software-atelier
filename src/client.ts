@@ -10,6 +10,7 @@ export {
   flushComments,
   isStaticReadOnlyMode,
   listRecords,
+  RevisionConflict,
   reconcileArtifacts,
   saveImpactReport,
   savePage,

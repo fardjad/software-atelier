@@ -44,6 +44,25 @@ export function isStaticReadOnlyMode(): boolean {
   return getStaticPayload() !== null;
 }
 
+/** The page or record changed after it was loaded, so the save was rejected. */
+export class RevisionConflict extends Error {
+  /** Stored revision, or null when the item was deleted. */
+  readonly currentRevision: string | null;
+
+  constructor(detail: string) {
+    super("This was changed by someone else. Your version was not saved.");
+    this.name = "RevisionConflict";
+    let current: unknown = null;
+    try {
+      current = (JSON.parse(detail) as { currentRevision?: unknown })
+        .currentRevision;
+    } catch {
+      // Not a JSON body; treat the current revision as unknown.
+    }
+    this.currentRevision = typeof current === "string" ? current : null;
+  }
+}
+
 async function requestJson(url: string, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
   if (isStaticReadOnlyMode() && method !== "GET") {
@@ -52,6 +71,7 @@ async function requestJson(url: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(url, init);
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
+    if (res.status === 409) throw new RevisionConflict(detail);
     throw new Error(
       `Request failed (${res.status}): ${detail || res.statusText}`,
     );
@@ -168,11 +188,17 @@ export async function savePage(input: {
   readonly summary: string;
   readonly guidance?: string;
   readonly body: string;
+  /** Reject the save with `RevisionConflict` unless this is still the stored revision. */
+  readonly ifRevision?: string;
 }): Promise<PageDocument> {
+  const { ifRevision, ...page } = input;
   const res = await requestJson("/api/pages", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    headers: {
+      "Content-Type": "application/json",
+      ...(ifRevision ? { "If-Match": ifRevision } : {}),
+    },
+    body: JSON.stringify(page),
   });
   return (await res.json()) as PageDocument;
 }
@@ -292,6 +318,13 @@ export async function postComment(input: {
 
 export async function cancelSignal(_id: string): Promise<void> {
   // No-op stub for activity bar cancel button; signals complete via atelier ack
+}
+
+/** Returns a claimed signal to the queue and invalidates the current agent's claim. */
+export async function releaseSignal(id: string): Promise<void> {
+  await requestJson(`/api/signals/${encodeURIComponent(id)}/release`, {
+    method: "POST",
+  });
 }
 
 export async function updateComment(

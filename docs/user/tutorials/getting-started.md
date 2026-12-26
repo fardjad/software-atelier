@@ -44,14 +44,14 @@ The command blocks until a signal arrives from the browser.
 
 1. Open any page in the browser UI.
 2. Highlight a sentence or open the comment box, write a short note, and submit it to the agent.
-3. Watch the listener terminal print a JSON payload containing the signal `id`, `mode`, `signalTarget`, and `items[]`.
+3. Watch the listener terminal print a JSON payload containing the signal `id`, `claimId`, `mode`, `signalTarget`, and `items[]`.
 
 ## 5. Update the workspace and acknowledge
 
 Agents update workspace state through CLI subcommands rather than editing `.atelier/` files by hand. After making the requested change, acknowledge the signal and re-arm the listener:
 
 ```bash
-atelier ack <signal-id> --summary "Updated the problem brief" --workspace .atelier
+atelier ack <signal-id> --claim <claim-id> --summary "Updated the problem brief" --workspace .atelier
 atelier listen --workspace .atelier --once &
 ```
 

@@ -74,6 +74,15 @@ function buildRearmListenerCommand(
   return `atelier listen --workspace ${wsArg}${targetPart} --once &`;
 }
 
+function parseLeaseMs(minutes: string | undefined): number | undefined {
+  if (minutes === undefined) return undefined;
+  const value = Number(minutes);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error("--lease must be a positive number of minutes.");
+  }
+  return value * 60_000;
+}
+
 async function readJsonArg(value: string): Promise<unknown> {
   const trimmed = value.trim();
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
@@ -114,8 +123,10 @@ Usage: atelier <command> [options]
 
 Core Commands:
   serve [--workspace <dir>] [--port <n>] [--self-dev]
-  listen [--workspace <dir>] [--target workspace|self-dev] [--once]
-  ack <signal-id> --summary <text> [--verbose] [--workspace <dir>]
+  listen [--workspace <dir>] [--target workspace|self-dev] [--once] [--lease <minutes>]
+  ack <signal-id> --summary <text> [--claim <claim-id>] [--verbose] [--workspace <dir>]
+  renew <signal-id> --claim <claim-id> [--lease <minutes>] [--workspace <dir>]
+  release <signal-id> [--claim <claim-id>] [--workspace <dir>]
   init [--title <t>] [--goal <g>] [--playbook <id>] [--workspace <dir>]
   update-config [--title <t>] [--goal <g>] [--phases p1,p2] [--workspace <dir>]
   list-playbooks [--workspace <dir>]
@@ -130,14 +141,14 @@ Pages (Core):
   context --for <artifact-id> [--workspace <dir>]
   list-pages [--phase <p>] [--workspace <dir>]
   get-page <slug> [--no-guidance] [--workspace <dir>]
-  upsert-page --slug <s> --phase <p> --title <t> [--type <docType>] [--order <n>] [--parent <slug>] [--depends-on a,b] --summary <s> --body <b> [--verbose]
-  patch-page <slug> [--section <heading> --replace <text> | --find <old> --replace <new> | --json <hunks>] [--verbose]
+  upsert-page --slug <s> --phase <p> --title <t> [--type <docType>] [--order <n>] [--parent <slug>] [--depends-on a,b] --summary <s> --body <b> [--if-revision <rev>] [--verbose]
+  patch-page <slug> [--section <heading> --replace <text> | --find <old> --replace <new> | --json <hunks>] [--if-revision <rev>] [--verbose]
   delete-page --slug <s> [--workspace <dir>]
 
 Records (Uniform Playbook Collection Primitive):
   record list --collection <name> [--phase <p>] [--workspace <dir>]
   record get <id> --collection <name> [--workspace <dir>]
-  record upsert --collection <name> [--id <id>] --json <path-or-json> [--verbose] [--workspace <dir>]
+  record upsert --collection <name> [--id <id>] --json <path-or-json> [--if-revision <rev>] [--verbose] [--workspace <dir>]
   record delete <id> --collection <name> [--workspace <dir>]
 
 Archive, Impact, Alignment & Search (Core):
@@ -177,6 +188,9 @@ Options:
       format: { type: "string" },
       target: { type: "string" },
       once: { type: "boolean", default: false },
+      claim: { type: "string" },
+      lease: { type: "string" },
+      "if-revision": { type: "string" },
       summary: { type: "string" },
       title: { type: "string" },
       goal: { type: "string" },
@@ -209,6 +223,7 @@ Options:
 
   const workspaceDir = resolveWorkspaceDir(values.workspace);
   const verbose = Boolean(values.verbose);
+  const ifRevision = values["if-revision"];
   const repo = new FilesystemWorkspaceRepository(workspaceDir, playbooks);
   const events = new InMemoryEventBus();
   const service = new AtelierService(repo, events, {
@@ -237,8 +252,9 @@ Options:
     case "listen": {
       const target = values.target as SignalTarget | undefined;
       const once = Boolean(values.once);
+      const leaseMs = parseLeaseMs(values.lease);
       for (;;) {
-        const claimed = await service.claimNextPendingSignal(target);
+        const claimed = await service.claimNextPendingSignal(target, leaseMs);
         if (claimed) {
           const payload = {
             ...claimed.signal,
@@ -246,7 +262,8 @@ Options:
               ? { contextBundle: claimed.contextBundle }
               : {}),
             nextStep: {
-              ack: `atelier ack ${claimed.signal.id} --summary "..."`,
+              ack: `atelier ack ${claimed.signal.id} --claim ${claimed.signal.claimId} --summary "..."`,
+              renew: `atelier renew ${claimed.signal.id} --claim ${claimed.signal.claimId}`,
               rearm: buildRearmListenerCommand(values.workspace, target),
             },
           };
@@ -262,7 +279,11 @@ Options:
       if (!id || !values.summary) {
         throw new Error("Usage: atelier ack <signal-id> --summary <text>");
       }
-      const completed = await service.acknowledgeSignal(id, values.summary);
+      const completed = await service.acknowledgeSignal(
+        id,
+        values.summary,
+        values.claim,
+      );
       const rearm = buildRearmListenerCommand(values.workspace);
       if (verbose) {
         console.log(
@@ -278,6 +299,36 @@ Options:
           }),
         );
       }
+      break;
+    }
+
+    case "renew": {
+      const id = positionals[0];
+      if (!id || !values.claim) {
+        throw new Error("Usage: atelier renew <signal-id> --claim <claim-id>");
+      }
+      const renewed = await service.renewSignalClaim(
+        id,
+        values.claim,
+        parseLeaseMs(values.lease),
+      );
+      console.log(
+        JSON.stringify({
+          ok: true,
+          id: renewed.id,
+          claimExpiresAt: renewed.claimExpiresAt,
+        }),
+      );
+      break;
+    }
+
+    case "release": {
+      const id = positionals[0];
+      if (!id) throw new Error("Usage: atelier release <signal-id>");
+      const released = await service.releaseSignal(id, values.claim);
+      console.log(
+        JSON.stringify({ ok: true, id: released.id, status: released.status }),
+      );
       break;
     }
 
@@ -431,6 +482,7 @@ Options:
         title: values.title,
         summary: values.summary ?? "",
         body: values.body ?? "",
+        ...(ifRevision !== undefined ? { ifRevision } : {}),
       });
       if (verbose) {
         console.log(JSON.stringify(page, null, 2));
@@ -441,6 +493,7 @@ Options:
             slug: page.slug,
             phase: page.phase,
             updatedAt: page.updatedAt,
+            revision: page.revision,
           }),
         );
       }
@@ -477,7 +530,11 @@ Options:
       } else {
         throw new Error("Provide --json, --section, or --find/--replace.");
       }
-      const res = await service.patchPage(slug, hunks);
+      const res = await service.patchPage(
+        slug,
+        hunks,
+        ifRevision !== undefined ? { ifRevision } : {},
+      );
       if (verbose) {
         console.log(JSON.stringify(res, null, 2));
       } else {
@@ -487,6 +544,7 @@ Options:
             slug: res.page.slug,
             applied: res.applied,
             updatedAt: res.page.updatedAt,
+            revision: res.page.revision,
           }),
         );
       }
@@ -521,6 +579,7 @@ Options:
                   id: r.id,
                   collection: r.collection,
                   updatedAt: r.updatedAt,
+                  revision: r.revision,
                   data: r.data,
                 })),
                 null,
@@ -558,6 +617,7 @@ Options:
             collection,
             raw,
             values.id ?? positionals[1],
+            ifRevision !== undefined ? { ifRevision } : {},
           );
           if (verbose) {
             console.log(JSON.stringify(rec, null, 2));
@@ -568,6 +628,7 @@ Options:
                 collection: rec.collection,
                 id: rec.id,
                 updatedAt: rec.updatedAt,
+                revision: rec.revision,
               }),
             );
           }

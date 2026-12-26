@@ -5,6 +5,7 @@ export * from "./impact-report.ts";
 export * from "./markdown-patch.ts";
 export * from "./migration.ts";
 export * from "./playbook.ts";
+export * from "./revisions.ts";
 export * from "./search.ts";
 export * from "./signals.ts";
 export * from "./templates.ts";

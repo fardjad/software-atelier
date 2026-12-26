@@ -71,8 +71,16 @@ sequenceDiagram
   Agent->>Store: atelier patch-page / atelier record upsert --collection <name>
   Store-->>Server: File watch triggers SSE workspace-updated
   Server-->>Human: Live UI refresh
-  Agent->>Store: atelier ack <id> --summary "..."
+  Agent->>Store: atelier ack <id> --claim <claim-id> --summary "..."
   Agent->>Store: Re-arm atelier listen --once
 ```
+
+If the agent stops before acknowledging, its claim expires after 30 minutes and the next listener receives the signal. You can also choose **Send again** in the browser.
+
+## Concurrent writes
+
+The server and each CLI command are separate processes that write to the same workspace. Every change takes a workspace write lock in `.local/write.lock`, so one change finishes before the next one reads. The operating system releases the lock if a process crashes. Files are replaced in one step, so readers never see a partial file.
+
+The lock does not cover the time an agent or person spends editing. For that, pages and records have a revision derived from their content. A save that includes the revision it was based on is rejected if the stored content has changed. The browser editor always does this. For CLI callers it is optional (`--if-revision`), and a save without it still replaces the stored version.
 
 Because the protocol uses JSON over stdout and Core CLI subcommands, Atelier works with any coding agent harness or terminal workflow.
