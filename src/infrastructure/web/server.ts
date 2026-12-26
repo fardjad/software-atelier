@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, watch } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Context, Hono } from "hono";
@@ -683,10 +683,38 @@ export async function createAtelierAppWithExtensions(
   return { app, loadedExtensions };
 }
 
+/**
+ * Publishes `workspace-updated` when workspace files change on disk. Agents write through the CLI
+ * in their own process, so the in-memory event bus alone would never tell the browser.
+ */
+function watchWorkspace(workspaceDir: string, events: EventBus): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const watcher = watch(workspaceDir, { recursive: true }, (_event, file) => {
+    // Skip the write lock and the temporary halves of atomic saves.
+    if (file && /(\.tmp|write\.lock(-\w+)?)$/.test(String(file))) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      events.publish({
+        type: "workspace-updated",
+        at: new Date().toISOString(),
+        reason: "filesystem-change",
+      });
+    }, 80);
+  });
+  watcher.on("error", (err) => {
+    console.error("[atelier] live updates from the CLI stopped:", err);
+  });
+  return () => {
+    clearTimeout(timer);
+    watcher.close();
+  };
+}
+
 export async function startAtelierServer(options: ServerOptions): Promise<{
   readonly app: Hono;
   readonly server: ReturnType<typeof Bun.serve>;
   readonly loadedExtensions: readonly string[];
+  readonly close: () => Promise<void>;
 }> {
   await options.service.ensureInitialized();
   const { app, loadedExtensions } =
@@ -696,5 +724,14 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     fetch: app.fetch,
     idleTimeout: 120,
   });
-  return { app, server, loadedExtensions };
+  const stopWatching = watchWorkspace(options.workspaceDir, options.events);
+  return {
+    app,
+    server,
+    loadedExtensions,
+    close: async () => {
+      stopWatching();
+      await server.stop(true);
+    },
+  };
 }

@@ -401,6 +401,12 @@ export function App() {
     const refresh = () => {
       void load();
     };
+    // Changes made while the connection was down were missed, so catch up on reconnect.
+    let connectedBefore = false;
+    es.addEventListener("connected", () => {
+      if (connectedBefore) refresh();
+      connectedBefore = true;
+    });
     es.addEventListener("workspace-updated", refresh);
     es.addEventListener("page-updated", refresh);
     es.addEventListener("comment-added", refresh);
