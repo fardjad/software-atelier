@@ -7,7 +7,7 @@ parentSlug: agentic-problems
 title: Agents rebuild the same steps
 summary: Common work has no single command, so each agent assembles it from
   small ones and may skip a step.
-updatedAt: 2026-12-26T17:10:08.748Z
+updatedAt: 2026-12-26T17:20:56.305Z
 ---
 
 ## The problem

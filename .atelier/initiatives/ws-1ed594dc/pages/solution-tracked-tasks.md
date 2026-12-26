@@ -5,21 +5,20 @@ phase: discuss
 order: 22
 parentSlug: agentic-solutions
 dependsOn:
-  - problem-lost-signals
+  - problem-batch-results
   - problem-plan-handoff
-  - solution-safe-writes
 title: Tracked tasks
 summary: Turn signals into stored tasks with an owner, an expiry, and their own result.
-updatedAt: 2026-12-26T17:10:00.793Z
+updatedAt: 2026-12-26T17:20:56.890Z
 ---
 
-Addresses [Signals can get stuck or claimed twice](page:problem-lost-signals) and part of [Plans cannot be handed out](page:problem-plan-handoff).
+Addresses [Batches cannot be partly completed](page:problem-batch-results) and part of [Plans cannot be handed out](page:problem-plan-handoff).
 
 ## Proposal
 
 A signal remains the record of what you asked for. A task becomes the record of work being done. One signal can create several tasks, and related comments can share one task. Each task links back to its source comments.
 
-An agent claims a task for a limited time and renews the claim while it works. If the agent stops, the claim expires and another agent can take over. An agent with an expired claim cannot save a result.
+Signals already have claims that expire. Tasks would use the same rule: an agent claims a task for a limited time and renews the claim while it works. If the agent stops, another agent can take over, and the first one can no longer save a result.
 
 ```mermaid
 stateDiagram-v2
@@ -42,11 +41,11 @@ You send four comments and the third one fails. Today the agent can only complet
 
 ## Tradeoffs
 
-A smaller alternative is to add an owner and expiry to signals and leave out tasks. That fixes stuck signals with much less work, but it does not support partial results, dependencies, or plan steps.
+A smaller alternative is to let an agent acknowledge individual comments in a signal. That solves partial results with much less work, but it does not support dependencies or plan steps.
 
 External agents that only use `listen` and `ack` need a simple path: one signal becomes one task, and `ack` completes it.
 
-Recovering a task is only safe if repeating it does not repeat its edits. That relies on [Safe writes](page:solution-safe-writes).
+Recovering a task is only safe if repeating it does not repeat its edits. Agents therefore have to pass the revision they read when they save (`--if-revision`).
 
 ## How we would know it works
 

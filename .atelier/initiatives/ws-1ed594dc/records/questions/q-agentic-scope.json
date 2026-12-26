@@ -4,21 +4,15 @@
   "data": {
     "id": "q-agentic-scope",
     "phase": "discuss",
-    "title": "Which problems should this work address?",
-    "prompt": "The handoff covers six problems, each with its own page in Discover. Taking all of them at once would mean new storage, a new public API, permissions, and an agent runtime together. The first two are faults that can affect a single agent today. For example, if an agent crashes after picking up your comment, no listener will receive that comment again. Pick every problem you want in scope. The others stay documented for later.",
+    "title": "Which problems should we address next?",
+    "prompt": "Stuck signals and overwritten edits are fixed. Five problems remain, each with its own page in Discover. Taking all of them at once would mean new storage, a new public API, permissions, and an agent runtime together. Pick every problem you want in scope. The others stay documented for later.",
     "kind": "multi-choice",
     "reversalCost": "cheap",
     "options": [
       {
-        "id": "lost-signals",
-        "label": "Signals can get stuck or claimed twice",
-        "description": "Existing fault. Running more agents depends on fixing it.",
-        "recommended": true
-      },
-      {
-        "id": "overwritten-edits",
-        "label": "Edits can overwrite each other",
-        "description": "Existing fault. Running more agents depends on fixing it.",
+        "id": "batch-results",
+        "label": "Batches cannot be partly completed",
+        "description": "Adds tracked tasks, or a smaller fix that closes comments one at a time. Sharing work between agents depends on it.",
         "recommended": true
       },
       {
@@ -45,7 +39,7 @@
     ],
     "status": "open",
     "createdAt": "2026-12-26T17:10:02.413Z",
-    "updatedAt": "2026-12-26T17:10:20.803Z"
+    "updatedAt": "2026-12-26T17:20:57.782Z"
   },
-  "updatedAt": "2026-12-26T17:10:20.803Z"
+  "updatedAt": "2026-12-26T17:20:57.782Z"
 }

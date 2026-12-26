@@ -7,7 +7,7 @@ parentSlug: agentic-problems
 title: One session pays for everything
 summary: The same model and the same growing context handle judgment, routine
   edits, and large tool output.
-updatedAt: 2026-12-26T17:09:59.959Z
+updatedAt: 2026-12-26T17:20:56.084Z
 ---
 
 ## The problem
@@ -22,7 +22,7 @@ This hurts in three ways:
 
 ## What happens today
 
-- `atelier listen` prints a signal to whichever external agent is waiting. Atelier does not start agents, choose models, or manage sessions (`src/cli.ts:237`).
+- `atelier listen` prints a signal to whichever external agent is waiting. Atelier does not start agents, choose models, or manage sessions (`src/cli.ts:252`).
 - Compact reads already exist: `outline`, `context --for`, and single-page reads. The full `snapshot` of this workspace is about 629 KB, so choosing the wrong command is expensive.
 - Impact telemetry measures how quickly signals are picked up (`src/model/impact-report.ts:240`). It does not record tokens, cost, or model use.
 

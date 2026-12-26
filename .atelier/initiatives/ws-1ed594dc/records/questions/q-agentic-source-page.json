@@ -26,9 +26,16 @@
         "description": "The scenarios, measurements, delivery order, and detailed examples are lost."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "extract-then-delete"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T17:20:57.824666Z"
+    },
     "createdAt": "2026-12-26T17:18:28.045Z",
-    "updatedAt": "2026-12-26T17:18:28.043Z"
+    "updatedAt": "2026-12-26T17:20:57.981Z"
   },
-  "updatedAt": "2026-12-26T17:18:28.043Z"
+  "updatedAt": "2026-12-26T17:20:57.981Z"
 }

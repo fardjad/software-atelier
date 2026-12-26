@@ -6,11 +6,10 @@ order: 23
 parentSlug: agentic-solutions
 dependsOn:
   - problem-low-level-operations
-  - solution-safe-writes
 title: Shared operations
 summary: Let Core and Playbooks define complete pieces of work that agents call
   with one command.
-updatedAt: 2026-12-26T17:10:00.898Z
+updatedAt: 2026-12-26T17:20:57.101Z
 ---
 
 Addresses [Agents rebuild the same steps](page:problem-low-level-operations).

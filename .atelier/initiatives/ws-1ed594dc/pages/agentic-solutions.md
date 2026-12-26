@@ -6,20 +6,19 @@ order: 20
 dependsOn:
   - agentic-problems
 title: Agentic execution solutions
-summary: Eight separate proposals, the problems they address, and the choices
+summary: Seven separate proposals, the problems they address, and the choices
   needed before planning.
-updatedAt: 2026-12-26T17:17:04.661Z
+updatedAt: 2026-12-26T17:20:56.693Z
 ---
 
 ## Problems addressed
 
-Each proposal below has its own page and its own decision record. Safe writes is accepted and built. The other seven are proposed, so you can accept, change, or drop them one at a time. The [original handoff](page:agentic-capabilities-and-improvements) calls some of these settled. I treated them as proposals because you described the document as ideas.
+Each proposal below has its own page and its own decision record. All seven are proposed, so you can accept, change, or drop them one at a time. Examples, test scenarios, and measurements are in [Examples and evaluation](page:agentic-evaluation).
 
 | Proposal | Problem it addresses | Needs first | Hard to reverse |
 | --- | --- | --- | --- |
-| [Safe writes](page:solution-safe-writes) | [Overwritten edits](page:problem-overwritten-edits) | Nothing | No |
-| [Tracked tasks](page:solution-tracked-tasks) | [Stuck signals](page:problem-lost-signals), [plan handoff](page:problem-plan-handoff) | Safe writes | Yes |
-| [Shared operations](page:solution-operations) | [Rebuilt steps](page:problem-low-level-operations) | Safe writes | Yes |
+| [Tracked tasks](page:solution-tracked-tasks) | [Batch results](page:problem-batch-results), [plan handoff](page:problem-plan-handoff) | Nothing | Yes |
+| [Shared operations](page:solution-operations) | [Rebuilt steps](page:problem-low-level-operations) | Nothing | Yes |
 | [Capabilities and permissions](page:solution-capabilities) | [Unlimited agents](page:problem-no-permissions) | Shared operations | Yes |
 | [Plan steps with a capability](page:solution-plan-routing) | [Plan handoff](page:problem-plan-handoff) | Tracked tasks, capabilities | Yes |
 | [Built-in agent workers](page:solution-agent-workers) | [Expensive sessions](page:problem-expensive-context) | Tracked tasks, shared operations, capabilities | Yes |
@@ -30,7 +29,7 @@ Each proposal below has its own page and its own decision record. Safe writes is
 
 ## Recommendation
 
-Safe writes and expiring signal claims are built, which fixes the faults that affected a single agent. Tracked tasks come next if you want partial results, dependencies, or several agents. Shared operations are useful on their own as well.
+Two foundations are already built: saves can detect conflicting edits, and signal claims expire. Tracked tasks come next if you want partial results, dependencies, or several agents. Shared operations are useful on their own as well.
 
 Hold the last three until we have a cost baseline. Their benefit is a saving that nobody has measured.
 
@@ -41,15 +40,3 @@ Hold the last three until we have a cost baseline. Their benefit is a saving tha
 - The CLI remains the only agent interface for now, as already decided. Operation definitions should not rule out MCP later.
 - Plans never contain model names, providers, or worker IDs.
 - No particular hardware or model provider is required.
-
-## Where the handoff content went
-
-| Handoff section | Now in |
-| --- | --- |
-| 1 and 2, brief and repository check | The problem pages and the limits above |
-| 3, operations | [Shared operations](page:solution-operations), [capabilities](page:solution-capabilities) |
-| 4, delegation | [Built-in workers](page:solution-agent-workers), [tracked tasks](page:solution-tracked-tasks) |
-| 5, signals, tasks, and plan | [Tracked tasks](page:solution-tracked-tasks), [plan steps](page:solution-plan-routing) |
-| 6 and 7, scheduling and resets | [Session reuse and resets](page:solution-session-policy), [built-in workers](page:solution-agent-workers) |
-| 8, output and delegation guards | [Large output handling](page:solution-output-guards), [built-in workers](page:solution-agent-workers) |
-| 9 and 10, scenarios, evaluation, and delivery order | Left in the handoff for the planning phase |
