@@ -786,7 +786,7 @@ export class SignalTasks {
         signal.items[signal.tasks?.indexOf(finished[0] as Task) ?? 0];
       const entry: InboxEntry = {
         id: makeId("inb"),
-        summary: result.summary ?? "Waits for your answer.",
+        summary: result.summary ?? "Your answer is needed to continue.",
         phase: first?.phase ?? "default",
         ...(first?.target?.id ? { targetId: first.target.id } : {}),
         initiativeId: await this.#repo.getActiveInitiativeId(),

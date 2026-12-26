@@ -71,6 +71,7 @@ import { DocumentCard } from "./components/DocumentCard.tsx";
 import { DriftPreviewModal } from "./components/DriftPreviewModal.tsx";
 import { GlobalSearchModal } from "./components/GlobalSearchModal.tsx";
 import { ImpactReportView } from "./components/ImpactReportView.tsx";
+import { InboxItem } from "./components/InboxItem.tsx";
 import { IterationsHistoryView } from "./components/IterationsHistoryView.tsx";
 import { PhaseOutline } from "./components/PhaseOutline.tsx";
 import { RegionCommentOverlay } from "./components/RegionCommentOverlay.tsx";
@@ -2043,6 +2044,9 @@ export function App() {
                               active={activeCommentId === c.id}
                               onHover={setHoveredCommentId}
                               onLocate={locateCommentOnPage}
+                              readOnly={readOnly}
+                              snapshot={snapshot}
+                              onOpenView={openView}
                             />
                           ))}
                         </ul>
@@ -2134,51 +2138,17 @@ export function App() {
                       ) : (
                         <ul className="space-y-2">
                           {filteredInbox.slice(0, 40).map((item) => (
-                            <li
+                            <InboxItem
                               key={item.id}
-                              className="flex items-start justify-between gap-2 border p-2.5 text-xs"
-                              style={
-                                item.read
-                                  ? {
-                                      backgroundColor: "var(--bg-subtle)",
-                                      borderColor: "var(--border-subtle)",
-                                      color: "var(--text-support)",
-                                    }
-                                  : {
-                                      backgroundColor: "var(--accent-subtle)",
-                                      borderColor: "var(--accent-bg)",
-                                      color: "var(--text-default)",
-                                    }
+                              item={item}
+                              snapshot={snapshot}
+                              readOnly={readOnly}
+                              onOpenView={openView}
+                              onRemove={() =>
+                                void deleteInboxItem(item.id).then(() => load())
                               }
-                            >
-                              <span className="min-w-0 flex-1 break-words">
-                                {item.initiativeId &&
-                                  item.initiativeId !==
-                                    snapshot.activeInitiativeId && (
-                                    <span className="at-text-muted block text-[10px]">
-                                      {snapshot.initiatives.find(
-                                        (i) => i.id === item.initiativeId,
-                                      )?.title ?? "Deleted initiative"}
-                                    </span>
-                                  )}
-                                {item.summary}
-                              </span>
-                              {!readOnly && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void deleteInboxItem(item.id).then(() =>
-                                      load(),
-                                    )
-                                  }
-                                  title="Remove update"
-                                  aria-label="Remove update"
-                                  className="at-text-muted shrink-0 p-0.5 hover:opacity-70"
-                                >
-                                  <X className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-                            </li>
+                              onChanged={() => void load()}
+                            />
                           ))}
                         </ul>
                       )}
@@ -2192,6 +2162,7 @@ export function App() {
                   active={!rightCollapsed && rightTab === "self-dev"}
                   activePhase={activePhase}
                   frozen={uiFrozen}
+                  snapshot={snapshot}
                   selfDevComments={selfDevComments}
                   onToggleFreeze={() => setUiFrozen((f) => !f)}
                 />

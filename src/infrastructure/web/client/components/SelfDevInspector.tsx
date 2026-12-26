@@ -8,13 +8,14 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { Comment, PhaseId } from "../../../../model/index.ts";
-import { flushComments, postComment } from "../api.ts";
+import { type ClientSnapshot, flushComments, postComment } from "../api.ts";
 import { CommentItem } from "./CommentItem.tsx";
 
 interface SelfDevInspectorProps {
   readonly active: boolean;
   readonly activePhase: PhaseId;
   readonly frozen: boolean;
+  readonly snapshot: ClientSnapshot;
   readonly selfDevComments: readonly Comment[];
   readonly onToggleFreeze: () => void;
 }
@@ -195,6 +196,7 @@ export function SelfDevInspector({
   active,
   activePhase,
   frozen,
+  snapshot,
   selfDevComments,
   onToggleFreeze,
 }: SelfDevInspectorProps) {
@@ -608,7 +610,12 @@ export function SelfDevInspector({
               </div>
               <ul className="max-h-44 space-y-1.5 overflow-auto">
                 {selfDevComments.map((c) => (
-                  <CommentItem key={c.id} comment={c} showPhase={false} />
+                  <CommentItem
+                    key={c.id}
+                    comment={c}
+                    showPhase={false}
+                    snapshot={snapshot}
+                  />
                 ))}
               </ul>
             </div>

@@ -1,6 +1,10 @@
 import { CheckCircle2, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { isSignalClaimExpired, type Signal } from "../../../../model/index.ts";
+import {
+  isSignalClaimExpired,
+  isTaskFinal,
+  type Signal,
+} from "../../../../model/index.ts";
 import { cancelSignal, releaseSignal } from "../api.ts";
 
 interface AgentActivityBarProps {
@@ -16,7 +20,7 @@ function formatSignalSummary(
 ): string {
   const custom = customFormatter?.(sig);
   if (custom) return custom;
-  const first = sig.items[0];
+  const [first] = sig.items;
   if (!first) return sig.id;
   const targetLabel = first.target?.label ? ` · ${first.target.label}` : "";
   const extra = sig.items.length > 1 ? ` (+${sig.items.length - 1} more)` : "";
@@ -34,6 +38,22 @@ function formatSignalSummary(
   }
 }
 
+/** For example "3 of 4", if there is more than one task. */
+function progressOf(signal: Signal): string | null {
+  const tasks = signal.tasks ?? [];
+  if (tasks.length < 2) return null;
+  const waiting = tasks.filter((t) => t.status === "waiting").length;
+  return `${tasks.filter(isTaskFinal).length} of ${tasks.length}${waiting > 0 ? `, ${waiting} waiting for you` : ""}`;
+}
+
+/** Says so if an agent finished without doing everything. */
+function finishedLabel(signal: Signal): string {
+  const open = (signal.tasks ?? []).filter(
+    (t) => t.status === "failed" || t.skipped,
+  ).length;
+  return open > 0 ? `Agent finished, ${open} not done` : "Agent finished";
+}
+
 export function AgentActivityBar({
   activeSignals,
   latestCompleted,
@@ -47,7 +67,11 @@ export function AgentActivityBar({
   >(null);
   const [showCompleted, setShowCompleted] = useState<Signal | null>(null);
 
-  const primary = activeSignals[0] ?? null;
+  // What an agent works on now says more than what is still waiting in front of it.
+  const primary =
+    activeSignals.find((s) => s.status === "acknowledged") ??
+    activeSignals[0] ??
+    null;
 
   // Live elapsed seconds counter while waiting on an active signal
   useEffect(() => {
@@ -112,6 +136,14 @@ export function AgentActivityBar({
           <span className="truncate opacity-90">
             {formatSignalSummary(primary, formatSignalLabel)}
           </span>
+          {progressOf(primary) && (
+            <span
+              data-atelier-component="agent-progress"
+              className="shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+            >
+              {progressOf(primary)}
+            </span>
+          )}
           {activeSignals.length > 1 && (
             <span className="shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-semibold">
               +{activeSignals.length - 1} queued
@@ -169,7 +201,9 @@ export function AgentActivityBar({
       >
         <div className="flex min-w-0 items-center gap-2">
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-          <span className="shrink-0 font-bold uppercase">Agent finished</span>
+          <span className="shrink-0 font-bold uppercase">
+            {finishedLabel(showCompleted)}
+          </span>
           <span className="truncate">
             {showCompleted.agentSummary ??
               formatSignalSummary(showCompleted, formatSignalLabel)}

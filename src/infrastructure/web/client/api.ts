@@ -340,6 +340,24 @@ export async function releaseSignal(id: string): Promise<void> {
   });
 }
 
+/** Offers failed or skipped work to an agent again. */
+export async function sendTasksAgain(
+  signalId: string,
+  taskIds: readonly string[],
+): Promise<void> {
+  await requestJson(`/api/signals/${encodeURIComponent(signalId)}/send-again`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ taskIds }),
+  });
+}
+
+export async function sendCommentAgain(id: string): Promise<void> {
+  await requestJson(`/api/comments/${encodeURIComponent(id)}/send-again`, {
+    method: "POST",
+  });
+}
+
 export async function updateComment(
   id: string,
   patch: {

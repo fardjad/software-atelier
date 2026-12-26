@@ -8,9 +8,16 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import type { Comment } from "../../../../model/index.ts";
-import { deleteComment, updateComment } from "../api.ts";
+import { type Comment, isTaskFinal } from "../../../../model/index.ts";
+import {
+  type ClientSnapshot,
+  deleteComment,
+  sendCommentAgain,
+  updateComment,
+} from "../api.ts";
+import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { SendAgainButton } from "./SendAgainButton.tsx";
 
 interface CommentItemProps {
   readonly comment: Comment;
@@ -18,6 +25,9 @@ interface CommentItemProps {
   readonly active?: boolean;
   readonly onHover?: (id: string | null) => void;
   readonly onLocate?: (comment: Comment) => void;
+  readonly readOnly?: boolean;
+  readonly snapshot?: ClientSnapshot;
+  readonly onOpenView?: (viewId: string, anchor: string) => void;
 }
 
 export function CommentItem({
@@ -26,6 +36,9 @@ export function CommentItem({
   active = false,
   onHover,
   onLocate,
+  readOnly = false,
+  snapshot,
+  onOpenView,
 }: CommentItemProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(comment.body);
@@ -61,6 +74,18 @@ export function CommentItem({
       setBusy(false);
     }
   };
+
+  const { unfinished } = comment;
+  const hasTask = Boolean(
+    snapshot?.signals.some((s) =>
+      s.tasks?.some(
+        (t) =>
+          t.source?.kind === "comment" &&
+          t.source.id === comment.id &&
+          !isTaskFinal(t),
+      ),
+    ),
+  );
 
   const targetSummary =
     comment.target.kind === "text-selection"
@@ -247,6 +272,47 @@ export function CommentItem({
         </div>
       ) : (
         <p className="mt-1.5 break-words whitespace-pre-wrap">{comment.body}</p>
+      )}
+
+      {unfinished && (
+        <div
+          data-atelier-component="comment-unfinished"
+          className="mt-1.5 space-y-1 border px-1.5 py-1 text-[11px]"
+          style={
+            unfinished.kind === "failed"
+              ? {
+                  backgroundColor: "var(--danger-subtle)",
+                  borderColor: "var(--danger-border)",
+                  color: "var(--danger-text)",
+                }
+              : {
+                  backgroundColor: "var(--warn-subtle)",
+                  borderColor: "var(--warn-border)",
+                  color: "var(--warn-text)",
+                }
+          }
+        >
+          {(unfinished.reason || unfinished.kind !== "waiting") && (
+            <p>
+              {unfinished.kind === "failed"
+                ? "Failed: "
+                : unfinished.kind === "skipped"
+                  ? "Skipped: "
+                  : ""}
+              {unfinished.reason}
+            </p>
+          )}
+          {unfinished.waitsFor && snapshot && (
+            <AwaitedRecordLink
+              snapshot={snapshot}
+              waitsFor={unfinished.waitsFor}
+              onOpen={onOpenView}
+            />
+          )}
+          {!readOnly && !hasTask && (
+            <SendAgainButton onSend={() => sendCommentAgain(comment.id)} />
+          )}
+        </div>
       )}
 
       {comment.resolutionNote && (

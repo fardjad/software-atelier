@@ -554,6 +554,20 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(sig, 201);
   });
 
+  app.post("/api/signals/:id/send-again", async (c) => {
+    const { taskIds } = z
+      .object({ taskIds: z.array(z.string()).optional() })
+      .parse(await c.req.json().catch(() => ({})));
+    return c.json(
+      await service.sendTasksAgain(c.req.param("id"), taskIds),
+      201,
+    );
+  });
+
+  app.post("/api/comments/:id/send-again", async (c) => {
+    return c.json(await service.sendCommentAgain(c.req.param("id")), 201);
+  });
+
   app.post("/api/signals/:id/release", async (c) => {
     return c.json(await service.releaseSignal(c.req.param("id")));
   });

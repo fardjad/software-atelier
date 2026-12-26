@@ -79,13 +79,14 @@
         "id": "step-task-ui",
         "title": "Show the result of each comment and plan step",
         "description": "The activity bar shows progress, such as 3 of 4. A failed comment stays open with its reason and a button to send it again. A waiting comment links to its question. The inbox lists the results separately instead of one summary for the whole batch. A plan step shows whether an agent is working on it, and links to the question it waits for. Every failed or skipped result in the inbox has a button to send it again, because requests such as a migration have no comment or step to send again from.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:18:06Z"
       },
       {
         "id": "step-operation-contract",
         "title": "Add the operation contract",
         "description": "An operation has a name, a description, an input format, a result format, and the code that runs it. Every result lists what the operation checked and any conflict it found. Core, Playbooks, and extensions register operations in the same way, and two operations with the same name are an error. Add atelier operation list, describe, and run. The agent instructions list the operations from the same definitions, and include those of extensions when a workspace is given. An operation runs in the initiative that the command names.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-keep-outdated",
@@ -267,7 +268,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:16:15.954Z"
+    "updatedAt": "2026-12-26T19:18:06.638Z"
   },
-  "updatedAt": "2026-12-26T19:16:15.954Z"
+  "updatedAt": "2026-12-26T19:18:06.638Z"
 }

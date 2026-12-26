@@ -2832,7 +2832,9 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
   },
 
   formatSignalLabel: (sig) => {
-    const first = sig.items[0];
+    // Name what is being worked on now, not what is already finished.
+    const current = sig.tasks?.findIndex((t) => t.status === "running") ?? -1;
+    const first = sig.items[Math.max(0, current)];
     if (!first) return null;
     const targetLabel = first.target?.label ? ` · ${first.target.label}` : "";
     switch (first.action) {
