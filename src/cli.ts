@@ -7,6 +7,11 @@ import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import { getEmbeddedAssets } from "./embedded-assets.ts";
 import { scanDocsExplorer } from "./infrastructure/docs/filesystem-docs-scanner.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import {
+  extensionFilesVersion,
+  isAbandoned,
+  restartProcess,
+} from "./infrastructure/extensions/restart-on-fix.ts";
 import { buildStandaloneExtensions } from "./infrastructure/extensions/standalone-extension-builder.ts";
 import {
   loadWorkspaceExtensions,
@@ -352,15 +357,28 @@ Options:
         const once = Boolean(values.once);
         const leaseMs = parseLeaseMs(values.lease);
         const warned = new Set<string>();
+        const loadedVersion = extensionFilesVersion(workspaceDir);
+        let heldBack = false;
         for (;;) {
+          if (isAbandoned()) return;
+          if (
+            heldBack &&
+            extensionFilesVersion(workspaceDir) !== loadedVersion
+          ) {
+            await Bun.sleep(300); // Let an editor finish saving.
+            console.error("[atelier] An extension changed. Loading it again.");
+            await restartProcess();
+          }
+          heldBack = false;
           const claimed = await service.claimNextPendingSignal(
             target,
             leaseMs,
             (initiativeId) => {
+              heldBack = true;
               if (warned.has(initiativeId)) return;
               warned.add(initiativeId);
               console.error(
-                `[atelier] Work from initiative "${initiativeId}" is held back because its Playbook is not loaded. Fix the extension that provides it, then start listen again.`,
+                `[atelier] Work from initiative "${initiativeId}" is held back because its Playbook is not loaded. It continues when the extension that provides it is fixed.`,
               );
             },
           );

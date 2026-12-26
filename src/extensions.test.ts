@@ -155,3 +155,75 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
   expect(res.status).toBe(400);
   expect(await readFile(config, "utf8")).toBe(stored);
 }, 20_000);
+
+test("a running listener continues once a broken extension is fixed", async () => {
+  // The mistake is in a file that the extension imports, not in the extension itself.
+  const entry = 'export { playbookBundle } from "./helper.js";';
+  const dir = await workspace({ rfc: entry });
+  const helper = join(dir, "extensions", "rfc", "helper.js");
+  await Bun.write(helper, RFC);
+  const { service } = await open(dir);
+  await service.createInitiative({ title: "X", playbookId: "rfc" });
+  await service.addComment({
+    phase: "draft",
+    target: { kind: "page", id: "p", label: "P" },
+    body: "Do this",
+  });
+  await service.flushQueuedComments();
+
+  await Bun.write(helper, "export const playbookBundle = ;");
+  const listener = Bun.spawn(
+    [process.execPath, "src/bin.ts", "listen", "--once", "--workspace", dir],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  cleanups.push(async () => {
+    listener.kill();
+    await listener.exited;
+  });
+  let messages = "";
+  const reader = listener.stderr.getReader();
+  const decoder = new TextDecoder();
+  const waitFor = async (text: string, times = 1) => {
+    while (messages.split(text).length <= times) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error(`The listener stopped: ${messages}`);
+      messages += decoder.decode(value);
+    }
+  };
+  await waitFor("is held back");
+  // A change that does not fix it starts another attempt.
+  await Bun.write(helper, "export const playbookBundle = ; // Still broken");
+  await waitFor("is held back", 2);
+  await Bun.write(helper, RFC);
+
+  const signal = JSON.parse(await new Response(listener.stdout).text());
+  expect(signal.items[0].message).toBe("Do this");
+  expect(await listener.exited).toBe(0);
+}, 20_000);
+
+test("stopping a listener that restarted itself also stops its new process", async () => {
+  const dir = await workspace({ rfc: RFC });
+  const { service } = await open(dir);
+  await service.createInitiative({ title: "X", playbookId: "rfc" });
+  await service.addComment({
+    phase: "draft",
+    target: { kind: "page", id: "p", label: "P" },
+    body: "Do this",
+  });
+  await service.flushQueuedComments();
+  const file = join(dir, "extensions", "rfc", "server.js");
+  await Bun.write(file, "export const a = ;");
+  for (const how of ["SIGTERM", "SIGKILL"] as const) {
+    const listener = Bun.spawn(
+      [process.execPath, "src/bin.ts", "listen", "--once", "--workspace", dir],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    const output = new Response(listener.stdout).text();
+    await Bun.sleep(1200);
+    await Bun.write(file, `export const a = ; // ${how}`);
+    await Bun.sleep(1800);
+    listener.kill(how);
+    // The output closes only when both processes are gone.
+    expect(await output).toBe("");
+  }
+}, 20_000);
