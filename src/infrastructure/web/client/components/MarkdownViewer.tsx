@@ -19,6 +19,17 @@ function isDarkModeActive(): boolean {
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
 }
 
+/**
+ * Lets a rendered diagram fill its container. Mermaid keeps its theme colors in the same
+ * `style` attribute, so override single properties and never replace the attribute.
+ */
+export function fitDiagramToContainer(svg: SVGElement): void {
+  svg.style.maxWidth = "none";
+  svg.style.width = "100%";
+  svg.style.height = "auto";
+  svg.style.minHeight = "180px";
+}
+
 function InlineMermaidBlock({
   source,
   onNavigatePage,
@@ -62,10 +73,7 @@ function InlineMermaidBlock({
           bindFunctions?.(containerRef.current);
           const svgEl = containerRef.current.querySelector("svg");
           if (svgEl) {
-            svgEl.removeAttribute("style");
-            svgEl.style.width = "100%";
-            svgEl.style.height = "auto";
-            svgEl.style.minHeight = "180px";
+            fitDiagramToContainer(svgEl);
           }
           if (onNavigatePage) {
             const links = containerRef.current.querySelectorAll("a");
