@@ -41,9 +41,7 @@ function InlineMermaidBlock({
       securityLevel: "loose",
       theme: dark ? "dark" : "neutral",
       fontSize: 15,
-      htmlLabels: false,
       flowchart: {
-        htmlLabels: false,
         useMaxWidth: true,
         padding: 16,
         nodeSpacing: 40,
