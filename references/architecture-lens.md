@@ -5,6 +5,7 @@ Atelier does not mandate any single architecture style, folder layout, or progra
 ## CUPID (`cupid-architecture` template)
 
 Opt-in lens focusing on joyful, maintainable code properties rather than rigid layering:
+
 - **Composable**: small, focused modules/components with narrow, consistent interfaces.
 - **Unix philosophy**: each unit does one thing well.
 - **Predictable**: deterministic behavior, clear error handling, easy to observe and test.
@@ -14,6 +15,7 @@ Opt-in lens focusing on joyful, maintainable code properties rather than rigid l
 ## Ports & Adapters / Hexagonal (`ports-and-adapters` template)
 
 Opt-in lens when an initiative explicitly chooses inward-only dependency layering (`adapters -> application/ports -> domain model`, with configuration/wiring at the edge):
+
 1. **Domain model**: pure entities, aggregates, value objects, invariants (zero framework/I/O imports).
 2. **Application / use cases**: orchestration and outbound port contracts.
 3. **Adapters / infrastructure**: concrete persistence, web, CLI, and external clients.

@@ -1,44 +1,76 @@
 # Workspace and signal architecture
 
-Software Atelier separates the source of truth (your repository) from the collaborative planning surface (a local HTML app backed by `.atelier/`).
+Software Atelier separates the source of truth (your repository) from the collaborative planning surface (a local HTML workspace backed by `.atelier/`). The codebase is split into three layers with strict zero-privilege parity.
 
-## Why a repo-local workspace
+## Three-layer architecture
 
-Storing initiatives, pages (`pages/<slug>.md` with sparse midpoint ordering), and shared collections as one file per record (`decisions/<id>.json`, `comments/<id>.json`, `glossary/<id>.json`, `diagrams/<id>.json`, `questions/<id>.json`, `sources/<id>.json`, split `plan/` and `impact/`) inside `.atelier/initiatives/<id>/` eliminates Git merge conflicts across parallel branches. Developer-local working state (`.atelier/.local/state.json` for `activeInitiativeId`, `.atelier/.local/initiatives/<id>/dependencies.json` for drift baselines, `signals.json`, and `inbox.json`) stays gitignored. Legacy monolithic `.atelier/` files are dual-read and automatically migrated on write.
+| Layer                                       | Location                                                                               | Owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Must not own                                                                                                                     |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Core                                        | `src/model/`, `src/application/`, `src/infrastructure/`, `src/cli.ts`, `src/client.ts` | Persistence ports and adapters, uniform CLI primitives (`pages`, `record`, `search`, `validate`, `drift`, `reconcile`, `archive`, `listen`, `ack`), generic containers (`Playbook`, `Initiative`, open `PhaseId`, `PageDocument`, `CollectionRecord`), commenting (text selection, region capture, UI element, open target kinds), Inbox, Self-Dev inspector, resizable 3-pane shell, 2 document blocks (`guidance-banner`, `markdown-sections`), client registries, repo `docs/` browser, raw Impact telemetry, Iteration History container, and version-skew migration dispatcher | Imports from `src/playbooks/`, hardcoded phase unions, methodology-specific entity types, or custom per-playbook CLI subcommands |
+| Embedded Playbook (`hyperagentic-software`) | `src/playbooks/hyperagentic/`                                                          | 4 phases (`discover`, `discuss`, `model`, `plan`), cover views, 16 templates, 7 typed collections (`decisions`, `questions`, `glossary`, `diagrams`, `sources`, `plan`, `report`), UI blocks and phase-nested sidebar views, `[[diagram:...]]` inline embed, horizontal Grilling Tree canvas, right-click Grill actions, custom activity bar labels, Alignment/Archive/Migration policies, validators, and scoped `/api/ext/hyperagentic-software/*` routes                                                                                                                         | Direct filesystem access or imports from internal `src/application/` or `src/infrastructure/` modules                            |
+| Extensions                                  | `.atelier/extensions/<namespace>/` or npm packages                                     | Project-local or packaged Playbooks, template overrides, UI blocks, inline embeds, sidebar views, top-level views, and scoped `/api/ext/<namespace>/*` backend routes                                                                                                                                                                                                                                                                                                                                                                                                               | Direct filesystem access to `.atelier/` internals or un-namespaced root Hono routes                                              |
 
-All workspace mutations go through the `atelier` CLI so persistence stays behind the `WorkspaceRepository` port and can be replaced or embedded in custom packages.
+Two automated fitness tests in `src/atelier.test.ts` enforce these boundaries on every run: `m-core-zero-hyperagentic-refs` scans all Core files for imports or literals from the Embedded Playbook, and `m-playbook-zero-privilege-parity` scans all Playbook files for internal Core imports or direct filesystem calls. The thin CLI executable composition root lives in `src/bin.ts` so `src/cli.ts` stays Core-only.
 
-## Progressive phases and drift
+## Storage-agnostic Playbooks and default filesystem layout
 
-Initiatives start lightweight and expand only when scope warrants it:
+Playbooks and Extensions never receive filesystem paths or database handles. They read and mutate workspace state strictly through Core's logical ports (`pages`, `records(collection)`, `iterations`, `config`, and `AtelierService`).
 
-1. **Discover** — problem brief, sources, constraints, and hypotheses.
-2. **Discuss & Decide** — design-tree grilling and reversal-cost decision triage.
-3. **Model & Design** — ubiquitous language glossaries, domain invariants, interactive diagrams, and architecture boundaries.
-4. **Plan** — executable steps, deterministic verification checks, and post-build reports.
+The default `FilesystemWorkspaceRepository` adapter stores shareable initiative data as one file per record under `.atelier/initiatives/<id>/` to avoid Git merge conflicts across branches:
 
-Artifacts declare upstream dependencies. When an upstream decision or document changes, Atelier flags downstream artifacts as `stale` so reviewers can update them in phase order instead of silently building from outdated assumptions.
+```text
+.atelier/
+├── initiatives/<id>/
+│   ├── config.json
+│   ├── pages/<slug>.md
+│   ├── comments/<id>.json
+│   ├── iterations/<id>.json
+│   ├── impact/
+│   └── records/<collection>/<id>.json
+├── extensions/<namespace>/
+└── .local/                 # gitignored developer-local runtime state
+    ├── state.json
+    ├── signals.json
+    ├── inbox.json
+    └── initiatives/<id>/dependencies.json
+```
+
+Opening a legacy v1 workspace automatically upgrades its on-disk layout to `records/<collection>/` and runs deterministic Playbook logical migrations.
+
+## Alignment, archive, and migration policies
+
+Core owns the mechanics for drift, archiving, and version-skew upgrades, while each Playbook supplies the methodology rules.
+
+### Alignment policy
+
+Core computes content-hash baselines, tracks explicit dependency edges, and runs `reconcile`. A Playbook supplies declarative `phaseFlow`, `templateDependencies`, and `settleRules` (plus optional TypeScript hooks) that govern how pages move through `open`, `aligned`, and `settled`.
+
+### Archive policy
+
+Core snapshots settled pages into generic `pagesByPhase` iteration records and clears archived pages from active phases. Templates declare `archivePolicy` (`archive-on-close` or `keep-living`). Playbooks supply stage connectors, collection snapshots, cleanup hooks, and `archiveStageExtras` renderers (for example, highlighting linked decisions on hover in Iteration History).
+
+### Migration policy
+
+When `config.playbookVersion` lags behind the installed `playbook.version` on workspace open, Core runs deterministic Playbook logical migrations automatically and emits a `migrate` signal immediately if any LLM-assisted step applies.
 
 ## Human-agent signal loop
-
-The browser UI never talks to an LLM directly. Instead, it writes structured signals to `.atelier/.local/signals.json`, and any coding agent can consume them through `atelier listen`:
 
 ```mermaid
 sequenceDiagram
   participant Human as Human (Browser)
-  participant Server as Atelier Server
-  participant Store as .atelier/
+  participant Server as Core Server + Scoped Playbook Routes
+  participant Store as Core WorkspaceRepository
   participant Agent as Coding Agent (CLI)
 
   Agent->>Store: atelier listen --once (blocks)
   Human->>Server: Comment, answer question, or trigger action
   Server->>Store: Write signal to .local/signals.json
-  Store-->>Agent: Emit signal JSON & claim signal
-  Agent->>Store: Update pages, diagrams, decisions, or plan via CLI
+  Store-->>Agent: Emit warm signal JSON and claim signal
+  Agent->>Store: atelier patch-page / atelier record upsert --collection <name>
   Store-->>Server: File watch triggers SSE workspace-updated
   Server-->>Human: Live UI refresh
   Agent->>Store: atelier ack <id> --summary "..."
   Agent->>Store: Re-arm atelier listen --once
 ```
 
-Because the protocol is plain JSON over stdout and CLI subcommands, Atelier works with any agent harness or terminal workflow.
+Because the protocol uses JSON over stdout and Core CLI subcommands, Atelier works with any coding agent harness or terminal workflow.

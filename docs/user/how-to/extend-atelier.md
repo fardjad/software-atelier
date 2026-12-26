@@ -1,94 +1,98 @@
 # Extend Atelier
 
-Atelier supports two extension paths depending on whether you are customizing a single repository or shipping a reusable package.
+Atelier supports two equal-privilege extension paths built on the same `PlaybookBundle` and client registry contracts used by the Embedded Hyperagentic Playbook:
 
-## Option 1: Workspace-local extensions
+1. Project-local extensions under `.atelier/extensions/<namespace>/`
+2. Packaged npm Playbooks or Extensions depending on `software-atelier`
 
-Keep Atelier core project-agnostic and place repository-specific blocks and HTTP endpoints under `<workspace>/extensions/<name>/`.
+## Unified project-local layout
 
-> **Note:** Workspace client extensions work in both the Bun/npm package and the standalone compiled binary (which includes a runtime bridge for `react` and `software-atelier/client` plus a pure-JS Tailwind v4 compiler). If your extension imports additional third-party npm packages, install them in your repository's `node_modules` or use the Bun/npm installation.
+Templates always belong to a Playbook or Extension. Standalone `.atelier/templates/` and `.atelier/playbooks/` folders are not used.
 
-### Custom server routes (`server.ts`)
+```text
+.atelier/extensions/<namespace>/
+├── playbook.yaml        # Optional: defines a new Playbook or extends an existing playbookId
+├── templates/*.yaml     # Optional: split template definitions owned by this Playbook or Extension
+├── server.ts            # Optional: scoped Hono routes mounted strictly at /api/ext/<namespace>/*
+└── client.tsx           # Optional: UI blocks, inline embeds, sidebar views, and top-level views
+```
 
-Export `registerRoutes` to mount Hono endpoints onto the Atelier server:
+## Namespaced server routes (`server.ts`)
+
+Core never exposes the root Hono `app` or raw workspace filesystem paths to Playbooks or Extensions. Instead, Core creates an isolated Hono sub-router (`ctx.router`), validates `<namespace>` against `/^[a-z0-9][a-z0-9-]*$/`, rejects duplicate namespaces at boot, and mounts the router strictly at `/api/ext/<namespace>/`.
+
+`PlaybookServerContext` provides `{ router, namespace, basePath, service, events }`:
 
 ```ts
-import type { WorkspaceServerExtensionContext } from "software-atelier";
+import type { PlaybookServerContext } from "software-atelier";
 
 export function registerRoutes({
-  app,
+  router,
+  namespace,
   service,
-}: WorkspaceServerExtensionContext): void {
-  app.get("/api/ext/summary", async (c) => {
+}: PlaybookServerContext): void {
+  router.get("/summary", async (c) => {
     const snap = await service.getSnapshot();
-    return c.json({ title: snap.config.title, pages: snap.pages.length });
+    return c.json({
+      namespace,
+      title: snap.config.title,
+      pages: snap.pages.length,
+    });
   });
 }
 ```
 
-### Custom UI blocks (`client.tsx`)
+## Client blocks, embeds, views, and hooks (`client.tsx`)
 
-Export a `blocks` map of block IDs to React renderers:
+Export a `WorkspaceClientExtension` registering any combination of:
+
+- `blocks`: custom document blocks referenced by template `blocks[]`
+- `inlineEmbeds`: custom Markdown embeds matching `[[<kind>:<id>]]`
+- `sidebarViews`: collection or artifact views, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`
+- `views` (`PlaybookViewsSpec`): `initiativeHome`, `phaseCover`, `impactView`, `archiveStageExtras`, right-click outline `contextActions`, and custom `AgentActivityBar` `formatSignalLabel`
+
+Use `extensionApiUrl(namespace, path)` to call scoped backend routes, and attach `data-atelier-target="<kind>:<id>"` on custom rendered cards or SVG elements so Core's comment spotlight highlights them automatically.
 
 ```tsx
-import type { CustomBlockRenderProps } from "software-atelier/client";
+import {
+  type CustomBlockRenderProps,
+  extensionApiUrl,
+  type WorkspaceClientExtension,
+} from "software-atelier/client";
 
 function SummaryBlock({ page }: CustomBlockRenderProps) {
-  return <div className="at-surface border p-3">{page.title}</div>;
+  return (
+    <div
+      className="at-surface border p-3"
+      data-atelier-target={`summary:${page.slug}`}
+    >
+      {page.title}
+    </div>
+  );
 }
 
-export const blocks = {
-  "custom-summary": SummaryBlock,
+const extension: WorkspaceClientExtension = {
+  blocks: {
+    "custom-summary": SummaryBlock,
+  },
+  views: {
+    formatSignalLabel: (sig) =>
+      sig.items[0]?.action === "custom-run" ? "Running custom check" : null,
+  },
 };
+
+export default extension;
 ```
 
-Reference `"custom-summary"` inside `blocks: [...]` of a template YAML file under `<workspace>/templates/*.yaml`. The position relative to `"markdown-sections"` controls whether the block renders above or below the document body.
+Both Bun/npm installs and the standalone compiled binary load client extensions through the same `globalThis.__ATELIER_RUNTIME__` bridge, which provides `react`, `react/jsx-runtime`, `software-atelier/client`, and `software-atelier/model`.
 
-## Option 2: Build an npm package on top of Atelier
+## Package entrypoints
 
-Install `software-atelier` as a dependency to embed the service, server, persistence adapters, playbooks, or CLI in your own package:
-
-```bash
-bun add software-atelier
-```
-
-### Package entrypoints
-
-| Import path                  | Purpose                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `software-atelier`           | `AtelierService`, `startAtelierServer`, `createAtelierApp`, `runCli`, `buildClient`, repositories, validators, and types |
-| `software-atelier/client`    | `registerCustomBlocks`, `CustomBlockRenderer`, `MarkdownViewer`, and client API helpers                                  |
-| `software-atelier/model`     | Pure domain types and invariants (pages, decisions, diagrams, plans, signals, drift)                                     |
-| `software-atelier/playbooks` | Built-in playbooks and document templates                                                                                |
-| `software-atelier/cli`       | `runCli(argv)` entrypoint for wrapping or subcommanding the CLI                                                          |
-| `software-atelier/skill`     | Raw `SKILL.md` file                                                                                                      |
-
-### Example: custom server wrapper
-
-```ts
-import {
-  AtelierService,
-  FilesystemWorkspaceRepository,
-  InMemoryEventBus,
-  MermaidDiagramValidator,
-  startAtelierServer,
-} from "software-atelier";
-
-const workspaceDir = ".atelier";
-const events = new InMemoryEventBus();
-const service = new AtelierService(
-  new FilesystemWorkspaceRepository(workspaceDir),
-  events,
-  new MermaidDiagramValidator(),
-);
-
-const { server } = await startAtelierServer({
-  service,
-  events,
-  workspaceDir,
-  port: 4173,
-  selfDev: false,
-});
-
-console.log(`Running on http://localhost:${server.port}`);
-```
+| Import path                  | Purpose                                                                                                                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, repositories, and `PlaybookServerContext`                                                        |
+| `software-atelier/client`    | `registerPlaybookClient`, `registerBlocks`, `registerInlineEmbed`, `registerSidebarViews`, `registerPlaybookViews`, `extensionApiUrl`, `MarkdownViewer`, `ImpactReportView`, `HoverTip`, and API helpers |
+| `software-atelier/model`     | Methodology-agnostic Core domain types, `PlaybookBundle` contract, and drift, search, validation, migration, and Markdown patch engines                                                                  |
+| `software-atelier/playbooks` | Embedded `HYPERAGENTIC_PLAYBOOK_BUNDLE` and templates                                                                                                                                                    |
+| `software-atelier/cli`       | `runCli(argv, { playbooks })` Core CLI entrypoint (the default executable composition root lives in `src/bin.ts`)                                                                                        |
+| `software-atelier/skill`     | Raw `SKILL.md` file                                                                                                                                                                                      |

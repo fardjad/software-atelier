@@ -17,12 +17,12 @@ Choose the distribution that fits how you run Atelier.
 
 Every GitHub Release publishes precompiled archives and `checksums.txt` for:
 
-- `darwin-arm64` (Apple Silicon macOS) — `.tar.gz`
-- `darwin-x64` (Intel macOS) — `.tar.gz`
-- `linux-arm64` — `.tar.gz`
-- `linux-x64` — `.tar.gz`
-- `windows-arm64` — `.zip`
-- `windows-x64` — `.zip`
+- `darwin-arm64` (Apple Silicon macOS), `.tar.gz`
+- `darwin-x64` (Intel macOS), `.tar.gz`
+- `linux-arm64`, `.tar.gz`
+- `linux-x64`, `.tar.gz`
+- `windows-arm64`, `.zip`
+- `windows-x64`, `.zip`
 
 ## Environment variables
 
@@ -32,48 +32,67 @@ Every GitHub Release publishes precompiled archives and `checksums.txt` for:
 
 ## Global options
 
-| Flag            | Description                                        |
-| --------------- | -------------------------------------------------- |
-| `--skill`       | Print the embedded agent instructions (`SKILL.md`) |
-| `--version, -V` | Print package name and version                     |
-| `--help, -h`    | Print CLI usage                                    |
+| Flag            | Description                                                 |
+| --------------- | ----------------------------------------------------------- |
+| `--skill`       | Print the embedded agent instructions (`SKILL.md`) and exit |
+| `--version, -V` | Print package name and version                              |
+| `--help, -h`    | Print CLI usage                                             |
 
-## Commands
+## Core workspace commands
 
-| Command              | Purpose                                                                                                                                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `serve`              | Start the local HTTP server (`--workspace`, `--port`, `--self-dev`)                                                                                                                                  |
-| `listen`             | Wait for human signals and print JSON (`--workspace`, `--target`, `--once`)                                                                                                                          |
-| `ack <id>`           | Acknowledge a signal (`--summary`, `--workspace`)                                                                                                                                                    |
-| `init`               | Initialize a workspace (`--title`, `--goal`, `--playbook`, `--workspace`)                                                                                                                            |
-| `snapshot`           | Print the full workspace snapshot as JSON                                                                                                                                                            |
-| `search <query>`     | Full-text search across `docs/` and workspace artifacts (`--scope`, `--path`, `--doc`, `--tag`, `--initiative`, `--all-initiatives`, `--phase`, `--page`, `--tree`, `--kind`, `--limit`, `--format`) |
-| `export-static`      | Build a read-only static site (`--workspace`, `--out`)                                                                                                                                               |
-| `upsert-page`        | Create or update a Markdown page (`--slug`, `--phase`, `--title`, `--type`, `--status`, `--order`, `--parent`, `--depends-on`, `--body`)                                                             |
-| `upsert-template`    | Create or update a document template (`--json`)                                                                                                                                                      |
-| `upsert-decision`    | Record a decision (`--id`, `--title`, `--verdict`, `--rationale`, `--reversal-cost`, `--depends-on`)                                                                                                 |
-| `upsert-glossary`    | Add or update a domain glossary term (`--area`, `--term`, `--definition`)                                                                                                                            |
-| `upsert-diagram`     | Add or update an interactive SVG or Mermaid diagram (`--json`)                                                                                                                                       |
-| `upsert-question`    | Add or update an interactive question (`--json`)                                                                                                                                                     |
-| `save-plan`          | Save the executable plan (`--json`)                                                                                                                                                                  |
-| `complete-step <id>` | Update a plan step status (`--status`, `--summary`)                                                                                                                                                  |
-| `archive-done-steps` | Move completed steps out of the active plan                                                                                                                                                          |
-| `submit-report`      | Submit a build report (`--json`, `--keep-done`)                                                                                                                                                      |
-| `validate`           | Validate links, embeds, cycles, SVG geometry, and Mermaid syntax (`--strict`, `--format`)                                                                                                            |
-| `migrate`            | Inspect or apply workspace migrations (`--apply`, `--emit-signal`, `--format`)                                                                                                                       |
-| `check-layout`       | Verify repository files against `codebase-layout.yaml`                                                                                                                                               |
-| `drift`              | Inspect cross-phase dependency staleness                                                                                                                                                             |
-| `reconcile`          | Mark verified artifacts as reconciled (`--id` or positional IDs)                                                                                                                                     |
-| `impact-report`      | Print the evaluated impact report                                                                                                                                                                    |
-| `save-impact-report` | Save an impact report (`--json`)                                                                                                                                                                     |
+| Command            | Purpose                                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `serve`            | Start the local HTTP server (`--workspace`, `--port`, `--self-dev`)                                 |
+| `listen`           | Wait for human signals and print JSON (`--workspace`, `--target workspace\|self-dev`, `--once`)     |
+| `ack <signal-id>`  | Acknowledge a signal (`--summary`, `--verbose`, `--workspace`)                                      |
+| `init`             | Initialize a workspace (`--title`, `--goal`, `--playbook`, `--workspace`)                           |
+| `update-config`    | Update initiative metadata or enabled phases (`--title`, `--goal`, `--phases p1,p2`, `--workspace`) |
+| `list-playbooks`   | List registered Playbooks (`--workspace`)                                                           |
+| `list-templates`   | List templates for the active Playbook (`--workspace`)                                              |
+| `list-initiatives` | List all initiatives in the workspace (`--workspace`)                                               |
+| `new-initiative`   | Create an initiative (`--title`, `--goal`, `--playbook`, `--workspace`)                             |
+| `use-initiative`   | Switch the active initiative (`--id`, `--workspace`)                                                |
+| `scaffold-docs`    | Create seed pages from Playbook templates (`--phase`, `--workspace`)                                |
+
+## Page commands
+
+All write commands return compact JSON acknowledgements by default. Pass `--verbose` when you need the full persisted object.
+
+| Command                       | Purpose                                                                                                                                                                    |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outline`                     | Print a compact (<3 KB) initiative map of phases, pages, and collection counts (`--workspace`)                                                                             |
+| `context --for <artifact-id>` | Print focused context for a page or record (`--workspace`)                                                                                                                 |
+| `list-pages`                  | List pages, optionally filtered by phase (`--phase`, `--workspace`)                                                                                                        |
+| `get-page <slug>`             | Read one page as JSON (`--no-guidance`, `--workspace`)                                                                                                                     |
+| `upsert-page`                 | Create or replace a Markdown page (`--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--verbose`, `--workspace`) |
+| `patch-page <slug>`           | Apply targeted Markdown updates (`--section <heading> --replace <text>`, `--find <old> --replace <new>`, or atomic `--json <hunks>`, `--verbose`, `--workspace`)           |
+| `delete-page`                 | Delete a page by slug (`--slug`, `--workspace`)                                                                                                                            |
+
+## Uniform record commands
+
+Structured Playbook collections (`decisions`, `questions`, `glossary`, `diagrams`, `sources`, `plan`, `report`, or custom Extension collections) all go through the uniform Core `record` primitive.
+
+| Command                                  | Purpose                                                                                 |
+| ---------------------------------------- | --------------------------------------------------------------------------------------- |
+| `record list --collection <name>`        | List records in a collection (`--phase`, `--workspace`)                                 |
+| `record get <id> --collection <name>`    | Read one record by ID (`--workspace`)                                                   |
+| `record upsert --collection <name>`      | Create or update a record (`--id`, `--json <path-or-json>`, `--verbose`, `--workspace`) |
+| `record delete <id> --collection <name>` | Delete a record by ID (`--workspace`)                                                   |
+
+## Archive, impact, alignment, and search commands
+
+| Command              | Purpose                                                                                                                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `archive close`      | Archive settled pages and Playbook collection snapshots into Iteration History (`--summary`, `--workspace`)                                                                                                     |
+| `list-iterations`    | List archived iterations (`--workspace`)                                                                                                                                                                        |
+| `impact-report`      | Print the evaluated impact report (`--workspace`)                                                                                                                                                               |
+| `save-impact-report` | Save recorded impact measures (`--json <path-or-json>`, `--verbose`, `--workspace`)                                                                                                                             |
+| `drift`              | Inspect cross-phase dependency staleness (`--all` for full graph, `--workspace`)                                                                                                                                |
+| `reconcile`          | Mark verified artifacts as reconciled (`--id id1,id2`, `--verbose`, `--workspace`)                                                                                                                              |
+| `validate`           | Validate links, embeds, cycles, Mermaid syntax, and Playbook validators (`--strict`, `--format json`, `--workspace`)                                                                                            |
+| `migrate`            | Inspect or apply Playbook logical migrations (`--apply`, `--emit-signal`, `--format json`, `--workspace`)                                                                                                       |
+| `search <query>`     | Search repo `docs/`, pages, archived iterations, and Playbook collections (`--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit`, `--format json\|text`) |
+| `snapshot`           | Print the full workspace snapshot as JSON (`--workspace`)                                                                                                                                                       |
+| `export-static`      | Build a read-only static HTML bundle (`--out <dir>`, `--workspace`)                                                                                                                                             |
 
 Run `atelier --help` for the complete flag summary.
-
-## Codebase Explorer (`codebase-layout.yaml`)
-
-Configure `<workspace>/codebase-layout.yaml` (or an initiative-local `codebase-layout.yaml`) with:
-
-- `root`: relative path from the workspace to the repository root
-- `layers[]`: list of layer entries (`id`, `label`, `path`, `description`, optional `pageSlug`, `dirDescriptions`, and `target` spec tree)
-
-Pages whose `slug` matches a layer's `pageSlug` automatically scope the explorer to that layer. Run `atelier check-layout` to verify layout alignment as a deterministic check.

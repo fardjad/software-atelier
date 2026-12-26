@@ -13,7 +13,7 @@ Apply these rules whenever authoring or updating any Atelier document, decision 
 - **No em dashes (`—`).** Use periods, commas, or parentheses instead.
 - **No inline-header bullet slop.** Avoid `**Why it exists:** ...` / `**How it is useful:** ...` repeated across every bullet. Write direct prose or short, natural paragraphs.
 - **Sentence-case headings.** Write `## Chosen solution bet`, not `## Chosen Solution Bet`.
-- **Plain words over AI vocabulary.** Cut *crucial, delve, enhance, fostering, interplay, intricate, landscape, pivotal, showcase, tapestry, testament, underscore, vibrant, serves as, stands as, boasts, features*. Use *is, has, uses, shows, helps*.
+- **Plain words over AI vocabulary.** Cut _crucial, delve, enhance, fostering, interplay, intricate, landscape, pivotal, showcase, tapestry, testament, underscore, vibrant, serves as, stands as, boasts, features_. Use _is, has, uses, shows, helps_.
 - **No negative parallelisms or rule-of-three padding.** Cut "It's not just X, it's Y." Use the natural number of items.
 - **No superficial `-ing` tails.** Cut trailing "...highlighting...", "...ensuring...", "...fostering...". State the actual mechanism.
 - **Minimal boldface.** Bold only when a reader genuinely needs to scan a key term; never bold every proper noun or acronym.

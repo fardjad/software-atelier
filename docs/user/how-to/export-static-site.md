@@ -10,12 +10,11 @@ atelier export-static --workspace .atelier --out dist/pages
 
 The command writes:
 
-- `index.html` and `404.html` (identical SPA entrypoints configured with `window.__ATELIER_STATIC__`)
-- `.nojekyll` (prevents GitHub Pages from stripping paths or running Jekyll)
+- `index.html` (SPA entrypoint with the active initiative snapshot and repo `docs/` index embedded inline as `window.__ATELIER_STATIC__`)
 - `assets/client.js` and `assets/styles.css` (minified production bundle)
-- `snapshots/<initiative-id>.json`, `<initiative-id>.validation.json`, and `<initiative-id>.codebase-explorer.json` for every initiative in the workspace
+- `assets/extensions.js` and `assets/extensions.css` (included when workspace extensions are compiled into a standalone export)
 
-All asset and snapshot URLs are relative (`./assets/...`, `./snapshots/...`), and static navigation stores the active route in query parameters (`?initiative=...&route=...`), so the bundle works under any repository subpath.
+All asset URLs are relative (`./assets/...`), and static navigation stores the active route in query parameters (`?initiative=...&route=...`), so the bundle works under any repository subpath without server-side routing.
 
 ## Publish with GitHub Pages
 
