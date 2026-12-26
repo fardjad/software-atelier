@@ -41,7 +41,16 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
   );
   await service.ensureInitialized("A");
   const decide = (id: string, data: object = {}) =>
-    service.upsertRecord("decisions", { ...DECISION, ...data }, id);
+    service.upsertRecord(
+      "decisions",
+      {
+        ...DECISION,
+        // Every change gets its own approval.
+        approval: { kind: "quote", quote: JSON.stringify(data) },
+        ...data,
+      },
+      id,
+    );
   await decide("dec-a");
   await decide("dec-b");
   const savePage = (slug: string, dependsOn: readonly string[], body = "15") =>

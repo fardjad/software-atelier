@@ -79,6 +79,7 @@ const DECISION = {
   title: "Credential expiry",
   verdict: "Credentials expire after 15 minutes.",
   status: "accepted",
+  approval: { kind: "quote", quote: "Yes, 15 minutes" },
 };
 
 async function seedPages(service: AtelierService): Promise<void> {
@@ -162,7 +163,11 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
   await service.markArtifactsReconciled();
   await service.upsertRecord(
     "decisions",
-    { ...DECISION, verdict: "Credentials expire after 10 minutes." },
+    {
+      ...DECISION,
+      verdict: "Credentials expire after 10 minutes.",
+      approval: { kind: "quote", quote: "Make it 10 minutes" },
+    },
     "dec-expiry",
   );
 

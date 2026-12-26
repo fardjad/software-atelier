@@ -64,6 +64,7 @@ import {
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
 import { PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import type {
+  Approval,
   Decision,
   Diagram,
   DiscoverySource,
@@ -1489,14 +1490,103 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
   },
 ];
 
+/** Says how a decision was approved, and whether Atelier could check that. */
+function DecisionApproval({ approval }: { readonly approval: Approval }) {
+  const reported =
+    approval.kind === "quote" || approval.answeredIn === "cli"
+      ? "Reported by an agent. Check that you said this."
+      : approval.kind === "question" && !approval.answeredIn
+        ? "It is not known where this was answered."
+        : null;
+  const label = {
+    comment: "You approved this in a comment",
+    question: "You approved this by answering a question",
+    quote: "You approved this in a message",
+    button: "You accepted this in the browser",
+  }[approval.kind];
+  return (
+    <div
+      data-atelier-component="decision-approval"
+      className="at-text-muted mt-2 border-l-2 pl-2 text-[11px]"
+      style={{
+        borderColor: reported ? "var(--warn-border)" : "var(--positive-text)",
+      }}
+    >
+      <span>
+        {label}
+        {approval.at ? ` on ${approval.at.slice(0, 10)}` : ""}
+        {approval.quote ? ": " : "."}
+      </span>
+      {approval.quote && <q>{approval.quote}</q>}
+      {reported && (
+        <span className="block" style={{ color: "var(--warn-text)" }}>
+          {reported}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function AcceptDecisionButton({
+  id,
+  revision,
+  onAccepted,
+}: {
+  readonly id: string;
+  readonly revision: string | undefined;
+  readonly onAccepted: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const accept = async () => {
+    const res = await fetch(
+      extensionApiUrl(
+        PLAYBOOK_ID,
+        `decisions/${encodeURIComponent(id)}/accept`,
+      ),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision }),
+      },
+    );
+    if (res.ok) {
+      setError(null);
+    } else {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      setError(body.error ?? "This could not be saved.");
+    }
+    onAccepted();
+  };
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={() => void accept()}
+        data-atelier-component="accept-decision-btn"
+        className="at-btn-primary px-3 py-1.5 text-xs font-semibold"
+      >
+        Accept
+      </button>
+      {error && (
+        <p className="mt-1 text-xs" style={{ color: "var(--danger-text)" }}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function LivingDecisionsView({
   records,
   snapshot,
   onNavigatePage,
+  onReload,
 }: SidebarViewRenderProps) {
-  const [filter, setFilter] = useState<"all" | "hard" | "cheap" | "unaligned">(
-    "all",
-  );
+  const [filter, setFilter] = useState<
+    "all" | "proposed" | "hard" | "cheap" | "unaligned"
+  >("all");
+  const readOnly = isStaticReadOnlyMode();
+  const revisions = new Map(records.map((r) => [r.id, r.revision]));
   const [search, setSearch] = useState("");
   const all = records
     .map((r) => r.data as unknown as Decision)
@@ -1517,6 +1607,7 @@ function LivingDecisionsView({
 
   const q = search.trim().toLowerCase();
   const filtered = all.filter((dec) => {
+    if (filter === "proposed" && dec.status !== "proposed") return false;
     if (filter === "hard" && dec.reversalCost !== "hard") return false;
     if (filter === "cheap" && dec.reversalCost !== "cheap") return false;
     if (filter === "unaligned" && !isDrifted(dec.id)) return false;
@@ -1535,18 +1626,20 @@ function LivingDecisionsView({
           Living Decisions ({filtered.length}/{all.length})
         </h2>
         <div className="flex items-center gap-1">
-          {(["all", "hard", "cheap", "unaligned"] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`px-2 py-1 text-[10px] font-semibold uppercase ${
-                filter === f ? "at-btn-primary" : "at-btn-secondary"
-              }`}
-            >
-              {f === "hard" ? "One-way" : f}
-            </button>
-          ))}
+          {(["all", "proposed", "hard", "cheap", "unaligned"] as const).map(
+            (f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={`px-2 py-1 text-[10px] font-semibold uppercase ${
+                  filter === f ? "at-btn-primary" : "at-btn-secondary"
+                }`}
+              >
+                {f === "hard" ? "One-way" : f}
+              </button>
+            ),
+          )}
         </div>
       </div>
 
@@ -1571,7 +1664,7 @@ function LivingDecisionsView({
           {filtered.map((dec) => (
             <div
               key={dec.id}
-              id={`decision-${dec.id}`}
+              id={recordAnchor(dec.id)}
               data-atelier-target={`decision:${dec.id}`}
               className="at-surface scroll-mt-20 border p-4"
             >
@@ -1580,6 +1673,18 @@ function LivingDecisionsView({
                   {dec.id}: {dec.title}
                 </span>
                 <div className="flex items-center gap-1.5">
+                  {dec.status === "proposed" && (
+                    <span
+                      className="border px-2 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: "var(--warn-subtle)",
+                        borderColor: "var(--warn-border)",
+                        color: "var(--warn-text)",
+                      }}
+                    >
+                      Proposed
+                    </span>
+                  )}
                   {isDrifted(dec.id) && (
                     <span
                       className="inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold"
@@ -1630,6 +1735,14 @@ function LivingDecisionsView({
                     onNavigatePage={onNavigatePage}
                   />
                 </div>
+              )}
+              {dec.approval && <DecisionApproval approval={dec.approval} />}
+              {dec.status === "proposed" && !readOnly && (
+                <AcceptDecisionButton
+                  id={dec.id}
+                  revision={revisions.get(dec.id)}
+                  onAccepted={onReload}
+                />
               )}
             </div>
           ))}

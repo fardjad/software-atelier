@@ -73,6 +73,24 @@ export function registerHyperagenticServerRoutes(
     });
   });
 
+  // Accept a decision with the button in the browser
+  router.post("/decisions/:id/accept", async (c) => {
+    const id = c.req.param("id");
+    const { revision } = (await c.req.json()) as { revision?: string };
+    if (!revision) {
+      return c.json({ error: "Say which revision you accept" }, 400);
+    }
+    const decision = await service.getRecord("decisions", id);
+    if (!decision) return c.json({ error: `Decision "${id}" not found` }, 404);
+    const saved = await service.upsertRecord(
+      "decisions",
+      { ...decision.data, status: "accepted", approval: { kind: "button" } },
+      id,
+      { ifRevision: revision },
+    );
+    return c.json(saved);
+  });
+
   // Update a single Executable Plan step status
   router.patch("/plan/steps/:stepId", async (c) => {
     return service.runExclusive(async () => {

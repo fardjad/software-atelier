@@ -363,6 +363,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         rationale: "Keep domain pure",
         reversalCost: "hard",
         status: "accepted",
+        approval: { kind: "quote", quote: "Yes, do that" },
       });
       await service.upsertRecord("questions", {
         id: "q-1",

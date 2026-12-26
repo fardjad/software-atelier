@@ -1,0 +1,137 @@
+import type { RecordSaveContext } from "../../model/index.ts";
+import {
+  type Approval,
+  approvalSchema,
+  type Decision,
+  type Question,
+} from "./schemas.ts";
+
+type Data = Readonly<Record<string, unknown>>;
+
+/** Applies the rules for approvals, whichever way a decision or question is saved. */
+export function checkApprovals(ctx: RecordSaveContext): Data {
+  if (ctx.collection === "decisions") return checkDecision(ctx);
+  if (ctx.collection === "questions") return recordWhereAnswered(ctx);
+  return ctx.data;
+}
+
+/**
+ * Only the user accepts a decision, so an accepted decision links to what they said. Decisions
+ * that were accepted before this rule keep their status without a link.
+ */
+function checkDecision(ctx: RecordSaveContext): Data {
+  const { approval: given, ...data } = ctx.data as Data &
+    Partial<Pick<Decision, "approval">>;
+  const previous = ctx.previous?.data as Partial<Decision> | undefined;
+  // Decisions were accepted by default when they were saved without a status.
+  const wasAccepted =
+    previous !== undefined && (previous.status ?? "accepted") === "accepted";
+  const status = ctx.input.status ?? (wasAccepted ? "accepted" : "proposed");
+  if (status !== "accepted") return { ...data, status };
+
+  const sameVerdict =
+    wasAccepted && previous.verdict?.trim() === String(data.verdict).trim();
+  if (sameVerdict && (!given || refersToSame(given, previous.approval))) {
+    return {
+      ...data,
+      status,
+      ...(previous.approval ? { approval: previous.approval } : {}),
+    };
+  }
+  if (!given) {
+    throw new Error(
+      wasAccepted
+        ? "Changing the verdict of an accepted decision needs a new approval. Pass `approval`, or save it with the status `proposed`."
+        : 'Only the user can accept a decision. Link to what they said with `approval`: {"kind":"comment","id":"..."}, {"kind":"question","id":"..."}, or {"kind":"quote","quote":"..."}. Otherwise save it with the status `proposed`.',
+    );
+  }
+  const reused = wasAccepted && refersToSame(given, previous.approval);
+  const approval =
+    reused && given.kind !== "question" ? null : resolveApproval(given, ctx);
+  // A question that was answered again since then approves something new.
+  if (!approval || (reused && approval.at === previous.approval?.at)) {
+    throw new Error(
+      "This approval is for the earlier verdict. Changing the verdict needs a new one.",
+    );
+  }
+  return { ...data, status, approval };
+}
+
+function refersToSame(a: Approval, b: Approval | undefined): boolean {
+  return (
+    b !== undefined &&
+    a.kind === b.kind &&
+    a.id === b.id &&
+    (a.id !== undefined || a.quote === b.quote)
+  );
+}
+
+/** Checks what can be checked, and copies the words of the user so that they stay readable. */
+function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
+  const { kind, id, quote } = approvalSchema.parse(given);
+  const now = new Date().toISOString();
+  switch (kind) {
+    case "comment": {
+      const comment = ctx.comments.find((c) => c.id === id);
+      if (!comment) throw new Error(`Comment "${id}" not found.`);
+      if (comment.author !== "human") {
+        throw new Error(`Comment "${id}" was not written by the user.`);
+      }
+      return { kind, id: comment.id, quote: comment.body, at: now };
+    }
+    case "question": {
+      const record = ctx.records.questions?.find((r) => r.id === id);
+      const question = record?.data as unknown as Question | undefined;
+      if (!record || !question) throw new Error(`Question "${id}" not found.`);
+      const { answer } = question;
+      const words = [
+        ...(answer?.selectedOptionIds ?? []).map(
+          (o) => question.options.find((x) => x.id === o)?.label ?? o,
+        ),
+        answer?.freeText.trim(),
+      ]
+        .filter(Boolean)
+        .join(". ");
+      if (question.status !== "answered" || !answer || !words) {
+        throw new Error(`Question "${id}" is not answered.`);
+      }
+      return {
+        kind,
+        id: record.id,
+        quote: words,
+        at: answer.answeredAt,
+        ...(answer.answeredIn ? { answeredIn: answer.answeredIn } : {}),
+      };
+    }
+    case "quote":
+      if (!quote?.trim()) {
+        throw new Error("Quote the message in which the user approved this.");
+      }
+      return { kind, quote: quote.trim(), at: now };
+    case "button":
+      if (ctx.origin !== "browser") {
+        throw new Error(
+          "Only the user can accept a decision with the button in the browser.",
+        );
+      }
+      return { kind, at: now };
+  }
+}
+
+/** Remembers whether an answer came from the browser, whatever the caller says about it. */
+function recordWhereAnswered({ data, previous, origin }: RecordSaveContext) {
+  const { answer } = data as Partial<Pick<Question, "answer">>;
+  if (!answer) return data;
+  const before = (previous?.data as Partial<Question> | undefined)?.answer;
+  const { answeredIn: _claimed, ...given } = answer;
+  const unchanged =
+    before !== undefined &&
+    before.answeredAt === answer.answeredAt &&
+    before.freeText === answer.freeText &&
+    before.selectedOptionIds.join() === answer.selectedOptionIds.join();
+  const answeredIn = unchanged ? before.answeredIn : origin;
+  return {
+    ...data,
+    answer: { ...given, ...(answeredIn ? { answeredIn } : {}) },
+  };
+}

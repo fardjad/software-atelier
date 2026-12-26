@@ -107,13 +107,14 @@
         "id": "step-approval-link",
         "title": "Require your approval for accepted decisions",
         "description": "A new decision starts as proposed. To accept one, an agent links to your comment, an answered question, or a quote of your message. Atelier checks that the comment is yours or that the question is answered, and shows whether the answer was given in the browser or through the CLI. It cannot check a quote or an answer given through the CLI, so it shows them for you to judge. You can also accept a decision with a button in the browser. The approval keeps a copy of your words, so it stays readable if the comment is deleted. Changing the verdict of an accepted decision needs a new approval. Decisions that are already accepted stay accepted, also when they are saved again without a status.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:24:40Z"
       },
       {
         "id": "step-incorporate-decision",
         "title": "Build incorporate-decision",
         "description": "Takes an accepted decision, the revision the agent read, and the edits. The agent can also list pages that depend on the decision but need no change. The operation applies the edits as a change set, records a link to the decision in every listed page, and validates the workspace. It marks those pages as aligned with this decision, with anything they newly depend on through it, and with each other as far as the changes come from this operation. If something else they depended on before has changed, they stay marked as outdated for that. The result contains the changed pages, their revisions, and other pages with a link to the decision that were not listed. It rejects decisions that are not accepted.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-decision-links",
@@ -271,7 +272,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:22:39.389Z"
+    "updatedAt": "2026-12-26T19:24:41.087Z"
   },
-  "updatedAt": "2026-12-26T19:22:39.389Z"
+  "updatedAt": "2026-12-26T19:24:41.087Z"
 }

@@ -1,4 +1,5 @@
 import type { Playbook, PlaybookBundle } from "../../model/index.ts";
+import { checkApprovals } from "./approvals.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { HYPERAGENTIC_MIGRATIONS } from "./migrations.ts";
 import { planStepTasks } from "./plan-step-tasks.ts";
@@ -272,7 +273,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
   skillFragment: `## Embedded Playbook: Hyperagentic Software (v2.0.0)
 
 Registered collections (accessed via uniform \`atelier record <list|get|upsert|delete> --collection <name>\`):
-- \`decisions\` — reversal-cost decisions (\`hard\` / \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`
+- \`decisions\` — reversal-cost decisions (\`hard\` / \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`, \`status\` (\`proposed\` unless you say otherwise), and \`approval\`
 - \`questions\` — structured Open Questions (\`status: "open" | "answered"\`, \`options[]\`)
 - \`glossary\` — ubiquitous-language terms (\`area\`, \`term\`, \`definition\`)
 - \`diagrams\` — interactive \`svg-declarative\` or \`mermaid\` diagrams embedded via \`[[diagram:<id>]]\`
@@ -281,6 +282,12 @@ Registered collections (accessed via uniform \`atelier record <list|get|upsert|d
 - \`report\` (singleton \`--id default\`) — post-build verification report
 
 Planning rule: every Executable Plan must account for updating affected project documentation (\`README.md\`, \`docs/\`, \`references/\`, CLI/API guides, or \`SKILL.md\`) whenever user-visible, maintainer-visible, CLI, API, or architectural behavior changes.
+
+Accepting a decision: only the user can do that. They click Accept in the browser, or you save the decision with \`"status": "accepted"\` and link to what they said:
+- \`"approval": {"kind": "comment", "id": "<comment-id>"}\` for a comment that asks for exactly this
+- \`"approval": {"kind": "question", "id": "<question-id>"}\` for a question they answered
+- \`"approval": {"kind": "quote", "quote": "<their words>"}\` for a message in the chat. Atelier cannot check a quote and shows it to the user, so copy it literally
+Changing the verdict of an accepted decision needs a new approval. Never treat silence or your own recommendation as one.
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
 - Read the constraints, checks, and report instruction with \`atelier record get default --collection plan\` before you start.
@@ -299,6 +306,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   migrations: HYPERAGENTIC_MIGRATIONS,
   validators: HYPERAGENTIC_VALIDATORS,
   taskSources: [planStepTasks],
+  checkRecordSave: checkApprovals,
   isRecordSettled: ({ collection, data }) => {
     if (collection === "questions") return data.status === "answered";
     if (collection === "decisions") return data.status !== "proposed";

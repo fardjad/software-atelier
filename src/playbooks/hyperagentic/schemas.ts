@@ -1,9 +1,30 @@
 import { z } from "zod";
-import type { PhaseId, RecordRef } from "../../model/index.ts";
+import type { ChangeOrigin, PhaseId, RecordRef } from "../../model/index.ts";
 
 // --- Decisions ---
 export type ReversalCost = "cheap" | "hard";
 export type DecisionStatus = "proposed" | "accepted";
+
+/** What the user said when they accepted a decision. */
+export interface Approval {
+  /** `button` means that the user accepted the decision in the browser. */
+  readonly kind: "comment" | "question" | "quote" | "button";
+  /** The comment or the question. */
+  readonly id?: string;
+  /** A copy of the words of the user. */
+  readonly quote?: string;
+  /** Where the question was answered. An answer from the CLI was reported by an agent. */
+  readonly answeredIn?: ChangeOrigin;
+  readonly at?: string;
+}
+
+export const approvalSchema = z.object({
+  kind: z.enum(["comment", "question", "quote", "button"]),
+  id: z.string().optional(),
+  quote: z.string().optional(),
+  answeredIn: z.enum(["browser", "cli"]).optional(),
+  at: z.string().optional(),
+}) as z.ZodType<Approval>;
 
 export interface Decision {
   readonly id: string;
@@ -12,6 +33,8 @@ export interface Decision {
   readonly rationale: string;
   readonly reversalCost: ReversalCost;
   readonly status: DecisionStatus;
+  /** Missing on decisions that were accepted before approvals were recorded. */
+  readonly approval?: Approval;
   readonly dependsOn: readonly string[];
   readonly linkedPhases: readonly PhaseId[];
   readonly updatedAt: string;
@@ -23,7 +46,8 @@ export const decisionSchema = z.object({
   verdict: z.string().min(1),
   rationale: z.string().default(""),
   reversalCost: z.enum(["cheap", "hard"]).default("cheap"),
-  status: z.enum(["proposed", "accepted"]).default("accepted"),
+  status: z.enum(["proposed", "accepted"]).default("proposed"),
+  approval: approvalSchema.optional(),
   dependsOn: z.array(z.string()).default([]),
   linkedPhases: z.array(z.string()).default(["discuss"]),
   updatedAt: z.string().default(() => new Date().toISOString()),
@@ -58,6 +82,7 @@ export interface Question {
     readonly selectedOptionIds: readonly string[];
     readonly freeText: string;
     readonly answeredAt: string;
+    readonly answeredIn?: ChangeOrigin;
   };
   readonly createdAt: string;
   readonly updatedAt?: string;
@@ -95,6 +120,7 @@ export const questionSchema = z.object({
       selectedOptionIds: z.array(z.string()),
       freeText: z.string().default(""),
       answeredAt: z.string(),
+      answeredIn: z.enum(["browser", "cli"]).optional(),
     })
     .optional(),
   createdAt: z.string().default(() => new Date().toISOString()),
