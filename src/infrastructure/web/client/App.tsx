@@ -208,12 +208,29 @@ export function App() {
     view: { kind: "initiative-home" },
   }));
 
-  // Left & Right resizable/collapsible sidebars
-  const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState<boolean>(
-    "sidebar-collapsed",
-    false,
-    (v): v is boolean => typeof v === "boolean",
+  const [compact, setCompact] = useState(
+    () => window.matchMedia("(max-width: 899px)").matches,
   );
+  const [compactPanel, setCompactPanel] = useState<
+    "navigation" | "collaboration" | null
+  >(null);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 899px)");
+    const update = () => {
+      setCompact(query.matches);
+      setCompactPanel(null);
+    };
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  // Left & Right resizable/collapsible sidebars
+  const [desktopSidebarCollapsed, setSidebarCollapsed] =
+    usePersistedState<boolean>(
+      "sidebar-collapsed",
+      false,
+      (v): v is boolean => typeof v === "boolean",
+    );
   const [sidebarWidth, setSidebarWidth] = usePersistedState<number>(
     "sidebar-width",
     252,
@@ -229,7 +246,7 @@ export function App() {
     (v): v is "comments" | "inbox" | "self-dev" =>
       v === "comments" || v === "inbox" || v === "self-dev",
   );
-  const [rightCollapsed, setRightCollapsed] = usePersistedState<boolean>(
+  const [desktopRightCollapsed, setRightCollapsed] = usePersistedState<boolean>(
     "right-collapsed",
     false,
     (v): v is boolean => typeof v === "boolean",
@@ -240,6 +257,9 @@ export function App() {
     (v): v is number => typeof v === "number" && v >= 220 && v <= 700,
   );
   const [resizingRight, setResizingRight] = useState(false);
+
+  const sidebarCollapsed = !compact && desktopSidebarCollapsed;
+  const rightCollapsed = !compact && desktopRightCollapsed;
 
   // Comments & Inbox state
   const [commentTarget, setCommentTarget] = useState<CommentTarget | null>(
@@ -334,9 +354,10 @@ export function App() {
   const openRightTab = useCallback(
     (tab: "comments" | "inbox" | "self-dev") => {
       setRightTab(tab);
-      setRightCollapsed(false);
+      if (compact) setCompactPanel("collaboration");
+      else setRightCollapsed(false);
     },
-    [setRightTab, setRightCollapsed],
+    [compact, setRightTab, setRightCollapsed],
   );
 
   const load = useCallback(async () => {
@@ -462,6 +483,14 @@ export function App() {
 
   const navigate = useCallback(
     (view: PhaseViewTarget, phase?: PhaseId, anchor?: string) => {
+      setCompactPanel(null);
+      if (compact) {
+        requestAnimationFrame(() =>
+          document
+            .getElementById("atelier-main-content")
+            ?.focus({ preventScroll: true }),
+        );
+      }
       setNav((prev) => {
         const next: NavigationState = {
           phase: phase ?? prev.phase,
@@ -485,7 +514,7 @@ export function App() {
         });
       }
     },
-    [],
+    [compact],
   );
 
   const focusCommentInSidebar = useCallback(
@@ -828,26 +857,57 @@ export function App() {
 
   return (
     <div
-      className="at-page flex h-screen flex-col overflow-hidden"
+      className="at-page flex h-dvh flex-col overflow-hidden"
       data-atelier-component="app-shell"
     >
+      {/* biome-ignore lint/a11y/useValidAnchor: Navigate to the main landmark without changing the workspace route hash. */}
+      <a
+        href="#atelier-main-content"
+        className="at-surface sr-only border px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
+        onClick={(event) => {
+          const main = document.getElementById("atelier-main-content");
+          if (main) {
+            event.preventDefault();
+            setCompactPanel(null);
+            requestAnimationFrame(() => main.focus());
+          }
+        }}
+      >
+        Skip to main content
+      </a>
       {/* Top Bar */}
       <header
         className="at-surface z-30 shrink-0 border-b"
         data-atelier-component="header"
       >
-        <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setSidebarCollapsed((c) => !c)}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-controls="atelier-navigation"
+              aria-expanded={
+                compact ? compactPanel === "navigation" : !sidebarCollapsed
+              }
+              onClick={() => {
+                if (compact)
+                  setCompactPanel((panel) =>
+                    panel === "navigation" ? null : "navigation",
+                  );
+                else setSidebarCollapsed((c) => !c);
+              }}
+              title={
+                (compact ? compactPanel !== "navigation" : sidebarCollapsed)
+                  ? "Expand sidebar"
+                  : "Collapse sidebar"
+              }
               aria-label={
-                sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+                (compact ? compactPanel !== "navigation" : sidebarCollapsed)
+                  ? "Expand sidebar"
+                  : "Collapse sidebar"
               }
               className="at-btn-secondary flex h-8 w-8 shrink-0 items-center justify-center"
             >
-              {sidebarCollapsed ? (
+              {(compact ? compactPanel !== "navigation" : sidebarCollapsed) ? (
                 <PanelLeftOpen className="h-4 w-4" />
               ) : (
                 <PanelLeftClose className="h-4 w-4" />
@@ -881,7 +941,7 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -994,16 +1054,30 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setRightCollapsed((c) => !c)}
+              aria-controls="atelier-collaboration"
+              aria-expanded={
+                compact ? compactPanel === "collaboration" : !rightCollapsed
+              }
+              onClick={() => {
+                if (compact)
+                  setCompactPanel((panel) =>
+                    panel === "collaboration" ? null : "collaboration",
+                  );
+                else setRightCollapsed((c) => !c);
+              }}
               title={
-                rightCollapsed ? "Expand right panel" : "Collapse right panel"
+                (compact ? compactPanel !== "collaboration" : rightCollapsed)
+                  ? "Expand right panel"
+                  : "Collapse right panel"
               }
               aria-label={
-                rightCollapsed ? "Expand right panel" : "Collapse right panel"
+                (compact ? compactPanel !== "collaboration" : rightCollapsed)
+                  ? "Expand right panel"
+                  : "Collapse right panel"
               }
               className="at-btn-secondary flex h-8 w-8 shrink-0 items-center justify-center"
             >
-              {rightCollapsed ? (
+              {(compact ? compactPanel !== "collaboration" : rightCollapsed) ? (
                 <PanelRightOpen className="h-4 w-4" />
               ) : (
                 <PanelRightClose className="h-4 w-4" />
@@ -1027,8 +1101,13 @@ export function App() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left Resizable Sidebar */}
         <aside
+          id="atelier-navigation"
+          hidden={compact && compactPanel !== "navigation"}
+          aria-label="Workspace navigation"
           data-atelier-component="sidebar"
-          style={{ width: sidebarCollapsed ? 52 : sidebarWidth }}
+          style={{
+            width: compact ? "100%" : sidebarCollapsed ? 52 : sidebarWidth,
+          }}
           className="at-surface relative flex min-h-0 shrink-0 flex-col overflow-hidden border-r select-none"
         >
           <PhaseOutline
@@ -1252,7 +1331,7 @@ export function App() {
           </div>
 
           {/* Left Sidebar Resize Handle */}
-          {!sidebarCollapsed && (
+          {!compact && !sidebarCollapsed && (
             // biome-ignore lint/a11y/useSemanticElements: vertical drag handle uses div separator
             <div
               role="separator"
@@ -1265,7 +1344,12 @@ export function App() {
         </aside>
 
         {/* Center Content Surface */}
-        <main className="min-w-0 flex-1 overflow-y-auto p-6">
+        <main
+          id="atelier-main-content"
+          hidden={compact && compactPanel !== null}
+          tabIndex={-1}
+          className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-6"
+        >
           {nav.view.kind !== "initiative-home" && (
             <nav
               aria-label="Breadcrumb"
@@ -1557,11 +1641,14 @@ export function App() {
 
         {/* Right Resizable Sidebar: Comments, Inbox, Self-Dev (Core) */}
         <aside
+          id="atelier-collaboration"
+          hidden={compact && compactPanel !== "collaboration"}
+          aria-label="Workspace collaboration"
           data-atelier-component="right-sidebar"
-          style={{ width: rightCollapsed ? 52 : rightWidth }}
+          style={{ width: compact ? "100%" : rightCollapsed ? 52 : rightWidth }}
           className="at-surface relative flex min-h-0 shrink-0 flex-col overflow-hidden border-l text-xs"
         >
-          {!rightCollapsed && (
+          {!compact && !rightCollapsed && (
             // biome-ignore lint/a11y/useSemanticElements: vertical drag handle uses div separator
             <div
               role="separator"

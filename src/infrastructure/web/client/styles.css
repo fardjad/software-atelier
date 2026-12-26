@@ -19,7 +19,7 @@
 
   --text-default: light-dark(#171717, #ffffff);
   --text-support: light-dark(#5e5e5e, #bababa);
-  --text-muted: light-dark(#757575, #919191);
+  --text-muted: light-dark(#707070, #919191);
   --text-inverted: light-dark(#ffffff, #121212);
 
   --border-default: light-dark(#d6d6d6, #3b3b3b);
@@ -35,7 +35,7 @@
 
   --positive-subtle: light-dark(#e5f6eb, #003011);
   --positive-border: light-dark(#00812d, #4dbd74);
-  --positive-text: light-dark(#00812d, #4dbd74);
+  --positive-text: light-dark(#00782a, #4dbd74);
 
   --danger-subtle: light-dark(#fce5e6, #440003);
   --danger-border: light-dark(#b60008, #f18084);
@@ -59,7 +59,9 @@
   *,
   *::before,
   *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: Override component utilities to enforce the flat design. */
     border-radius: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Override component utilities to enforce the flat design. */
     box-shadow: none !important;
   }
 }
@@ -147,16 +149,16 @@
   color: light-dark(#9333ea, #ff7b72);
   font-weight: 500;
 }
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: light-dark(#1d4ed8, #d2a8ff);
+}
 .hljs-type,
 .hljs-title.class_,
 .hljs-built_in,
 .hljs-class .hljs-title {
   color: light-dark(#0369a1, #ffa657);
-}
-.hljs-title,
-.hljs-title.function_,
-.hljs-section {
-  color: light-dark(#1d4ed8, #d2a8ff);
 }
 .hljs-string,
 .hljs-doctag,
@@ -215,5 +217,5 @@ html[data-readonly="true"] form:has(textarea[placeholder*="Write feedback"]),
 html[data-readonly="true"] div:has(> textarea[placeholder*="Write feedback"]),
 html[data-readonly="true"]
   div:has(> div > textarea[placeholder*="Write feedback"]) {
-  display: none !important;
+  display: none;
 }
