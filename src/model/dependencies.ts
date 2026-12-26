@@ -551,55 +551,116 @@ export function evaluateDependencyDrift(
   };
 }
 
-export function recordArtifactBaseline(
-  input: DependencyEvaluationInput,
-  previous: DependencyBaseline,
-  reconciledIds: readonly ArtifactId[],
-  now: string,
-): DependencyBaseline {
+/** The current content of every artifact, and of everything each one depends on. */
+function readUpstreams(input: DependencyEvaluationInput) {
   const { rawNodes, edges } = buildArtifactDependencyGraph(input);
-  const nodeById = new Map(rawNodes.map((n) => [n.id, n]));
+  const hashes = new Map(rawNodes.map((n) => [n.id, n.contentHash]));
   const incomingByNode = new Map<ArtifactId, ArtifactEdge[]>();
   for (const edge of edges) {
     const inc = incomingByNode.get(edge.to) ?? [];
     inc.push(edge);
     incomingByNode.set(edge.to, inc);
   }
-
-  const snapshotUpstreamsFor = (id: ArtifactId): Record<ArtifactId, string> => {
-    const upstreams = collectTransitiveUpstreams(id, incomingByNode);
-    const map: Record<ArtifactId, string> = {};
-    for (const { id: upId } of upstreams) {
-      const upNode = nodeById.get(upId);
-      if (upNode) map[upId] = upNode.contentHash;
-    }
-    return map;
-  };
-
-  const reconciledSet = new Set(reconciledIds);
-  const nextArtifacts: Record<ArtifactId, ArtifactBaselineEntry> = {};
-
-  for (const raw of rawNodes) {
-    const prev = previous.artifacts[raw.id];
-    if (!prev || reconciledSet.has(raw.id)) {
-      nextArtifacts[raw.id] = {
-        contentHash: raw.contentHash,
-        reconciledInputs: snapshotUpstreamsFor(raw.id),
-        updatedAt: now,
-      };
-    } else {
-      nextArtifacts[raw.id] = {
-        contentHash: raw.contentHash,
-        reconciledInputs: prev.reconciledInputs,
-        updatedAt: prev.updatedAt,
-      };
-    }
-  }
-
   return {
-    version: 1,
-    artifacts: nextArtifacts,
+    hashes,
+    upstreamsOf: (id: ArtifactId): Record<ArtifactId, string> => {
+      const map: Record<ArtifactId, string> = {};
+      for (const { id: upId } of collectTransitiveUpstreams(
+        id,
+        incomingByNode,
+      )) {
+        const hash = hashes.get(upId);
+        if (hash) map[upId] = hash;
+      }
+      return map;
+    },
   };
+}
+
+function updateBaseline(
+  { hashes, upstreamsOf }: ReturnType<typeof readUpstreams>,
+  previous: DependencyBaseline,
+  now: string,
+  /** Returns the accepted inputs of an artifact, or null to keep the ones it has. */
+  accept: (
+    id: ArtifactId,
+    accepted: Readonly<Record<ArtifactId, string>>,
+  ) => Readonly<Record<ArtifactId, string>> | null,
+): DependencyBaseline {
+  const artifacts: Record<ArtifactId, ArtifactBaselineEntry> = {};
+  for (const [id, contentHash] of hashes) {
+    const prev = previous.artifacts[id];
+    const inputs = prev ? accept(id, prev.reconciledInputs) : upstreamsOf(id);
+    artifacts[id] = {
+      contentHash,
+      reconciledInputs: inputs ?? prev?.reconciledInputs ?? {},
+      updatedAt: inputs || !prev ? now : prev.updatedAt,
+    };
+  }
+  return { version: 1, artifacts };
+}
+
+/** Marks artifacts as aligned with everything they depend on. */
+export function recordArtifactBaseline(
+  input: DependencyEvaluationInput,
+  previous: DependencyBaseline,
+  reconciledIds: readonly ArtifactId[],
+  now: string,
+): DependencyBaseline {
+  const graph = readUpstreams(input);
+  const reconciled = new Set(reconciledIds);
+  return updateBaseline(graph, previous, now, (id) =>
+    reconciled.has(id) ? graph.upstreamsOf(id) : null,
+  );
+}
+
+/** Marks each artifact as aligned with the given upstreams only, and leaves the others as they are. */
+export function alignArtifactsWith(
+  input: DependencyEvaluationInput,
+  previous: DependencyBaseline,
+  alignments: Readonly<Record<ArtifactId, readonly ArtifactId[]>>,
+  now: string,
+): DependencyBaseline {
+  const graph = readUpstreams(input);
+  return updateBaseline(graph, previous, now, (id, accepted) => {
+    const upstreams = alignments[id];
+    if (!upstreams) return null;
+    const current = graph.upstreamsOf(id);
+    const next = { ...accepted };
+    for (const upId of upstreams) {
+      const hash = current[upId];
+      if (hash) next[upId] = hash;
+    }
+    return next;
+  });
+}
+
+/**
+ * Records that artifacts were saved. An artifact that was outdated stays outdated, because an
+ * edit does not say that it takes the change into account. Only what the artifact depends on
+ * since this save counts as known, and a new artifact starts out aligned.
+ */
+export function recordSavedArtifacts(
+  before: DependencyEvaluationInput,
+  after: DependencyEvaluationInput,
+  previous: DependencyBaseline,
+  savedIds: readonly ArtifactId[],
+  now: string,
+): DependencyBaseline {
+  const old = readUpstreams(before);
+  const graph = readUpstreams(after);
+  const saved = new Set(savedIds);
+  return updateBaseline(graph, previous, now, (id, accepted) => {
+    if (!saved.has(id)) return null;
+    const current = graph.upstreamsOf(id);
+    if (!old.hashes.has(id)) return current;
+    const known = old.upstreamsOf(id);
+    const next = { ...accepted };
+    for (const [upId, hash] of Object.entries(current)) {
+      if (!(upId in known)) next[upId] = hash;
+    }
+    return next;
+  });
 }
 
 export function listDriftedArtifactsInPhaseOrder(

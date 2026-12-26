@@ -93,13 +93,14 @@
         "id": "step-keep-outdated",
         "title": "Keep the outdated mark until a page is aligned",
         "description": "Today, saving a page or record accepts all changes it depends on. After this step, saving only registers links that this save itself adds. Everything that was outdated stays outdated until it is aligned, including a page that is outdated because a new decision affects it. Core can also align a page with one change instead of all changes, which incorporate-decision needs. The instructions for agents and the browser say that a page has to be aligned after it is updated.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:21:02Z"
       },
       {
         "id": "step-change-set",
         "title": "Build apply-change-set",
         "description": "Edits several pages and records in one call. It checks every revision and prepares every edit before it saves anything, then returns the new revisions. Pages that were outdated stay marked as outdated. If the process is killed while saving, some files may already be changed. The result of validation then shows what is inconsistent.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-approval-link",
@@ -269,7 +270,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:20:06.394Z"
+    "updatedAt": "2026-12-26T19:21:02.682Z"
   },
-  "updatedAt": "2026-12-26T19:20:06.394Z"
+  "updatedAt": "2026-12-26T19:21:02.682Z"
 }

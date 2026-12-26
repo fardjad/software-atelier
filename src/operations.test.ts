@@ -2,7 +2,10 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { AtelierService } from "./application/atelier-service.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
@@ -20,6 +23,55 @@ async function workspace(extensions: Readonly<Record<string, string>> = {}) {
     await Bun.write(join(dir, "extensions", name, "server.js"), code);
   }
   return dir;
+}
+
+const DECISION = {
+  title: "Expiry",
+  verdict: "Expires after 15 minutes.",
+  status: "accepted",
+};
+
+/** Two decisions, and a page for each entry that depends on what the entry lists. */
+async function open(pages: Readonly<Record<string, readonly string[]>>) {
+  const dir = await workspace();
+  const service = new AtelierService(
+    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new InMemoryEventBus(),
+    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+  );
+  await service.ensureInitialized("A");
+  const decide = (id: string, data: object = {}) =>
+    service.upsertRecord("decisions", { ...DECISION, ...data }, id);
+  await decide("dec-a");
+  await decide("dec-b");
+  const savePage = (slug: string, dependsOn: readonly string[], body = "15") =>
+    service.upsertPage({
+      slug,
+      phase: "discuss",
+      docType: "note",
+      title: slug,
+      summary: "",
+      body,
+      dependsOn,
+    });
+  for (const [slug, dependsOn] of Object.entries(pages)) {
+    await savePage(slug, dependsOn);
+  }
+  await service.markArtifactsReconciled();
+  /** What each of these pages is outdated for. */
+  const outdated = async (...slugs: readonly string[]) => {
+    const { drift } = await service.getSnapshot();
+    return Object.fromEntries(
+      (slugs.length > 0 ? slugs : Object.keys(pages)).map((slug) => [
+        slug,
+        drift.nodes
+          .find((n) => n.id === `page:${slug}`)
+          ?.staleReasons.map((r) => r.upstreamId)
+          .sort(),
+      ]),
+    );
+  };
+  return { dir, service, decide, savePage, outdated };
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
@@ -125,4 +177,41 @@ test("a Playbook offers its operations only to initiatives that use it", () => {
     "Invalid operation name",
   );
   registry.register(bundle("one", "op-one"));
+});
+
+test("saving a page keeps its outdated mark, and aligning clears it", async () => {
+  const { service, decide, savePage, outdated } = await open({
+    roles: ["dec-a"],
+  });
+  const stale = { roles: ["record:decisions:dec-a"] };
+  expect(await outdated()).toEqual({ roles: [] });
+  await decide("dec-a", { verdict: "Expires after 10 minutes." });
+  expect(await outdated()).toEqual(stale);
+
+  await service.patchPage("roles", [{ find: "15", replace: "10" }]);
+  await savePage("roles", ["dec-a"], "Only a typo was fixed");
+  // Adding another link does not accept the change either.
+  await savePage("roles", ["dec-a", "dec-b"]);
+  expect(await outdated()).toEqual(stale);
+
+  await service.markArtifactsReconciled(["page:roles"]);
+  expect(await outdated()).toEqual({ roles: [] });
+});
+
+test("a page that a new decision affects stays outdated after an edit", async () => {
+  const { decide, savePage, outdated } = await open({ roles: ["dec-a"] });
+  await decide("dec-new");
+  await decide("dec-a", { dependsOn: ["dec-new"] });
+  const stale = ["record:decisions:dec-a", "record:decisions:dec-new"];
+  expect(await outdated()).toEqual({ roles: stale });
+  await savePage("roles", ["dec-a"], "Edited");
+  expect(await outdated()).toEqual({ roles: stale });
+});
+
+test("a new page, or a link that an edit adds, does not start as outdated", async () => {
+  const { decide, savePage, outdated } = await open({ roles: [] });
+  await decide("dec-a", { verdict: "Changed before anything linked to it." });
+  await savePage("roles", ["dec-a"]);
+  await savePage("added", ["dec-a", "dec-b"]);
+  expect(await outdated("roles", "added")).toEqual({ roles: [], added: [] });
 });

@@ -18,6 +18,7 @@ import {
   computePageRevision,
   computeRecordRevision,
   DEFAULT_CLAIM_LEASE_MS,
+  type DependencyEvaluationInput,
   type DocsExplorerReport,
   type DocumentTemplate,
   type DocumentType,
@@ -44,6 +45,7 @@ import {
   type RecordedImpactMeasure,
   recordArtifactBaseline,
   recordArtifactId,
+  recordSavedArtifacts,
   resolveDocumentTemplate,
   type SearchHit,
   type SearchResultGroup,
@@ -334,26 +336,33 @@ export class AtelierService {
     );
   }
 
-  async #reconcileBaseline(
-    reconciledIds: readonly ArtifactId[],
-  ): Promise<void> {
-    const snap = await this.#repo.getSnapshot();
+  #dependencyInput(snap: WorkspaceSnapshot): DependencyEvaluationInput {
     const bundle = this.#getActiveBundle(snap.playbook.id);
-    const prev = await this.#repo.getDependencyBaseline();
-    const next = recordArtifactBaseline(
-      {
-        pages: snap.pages,
-        records: snap.records,
-        collections: bundle?.collections ?? [],
-        templates: snap.templates,
-        playbook: snap.playbook,
-        ...(bundle?.alignment ? { alignmentPolicy: bundle.alignment } : {}),
-      },
-      prev,
-      reconciledIds,
-      nowIso(),
+    return {
+      pages: snap.pages,
+      records: snap.records,
+      collections: bundle?.collections ?? [],
+      templates: snap.templates,
+      playbook: snap.playbook,
+      ...(bundle?.alignment ? { alignmentPolicy: bundle.alignment } : {}),
+    };
+  }
+
+  /** Call this after saving, with the snapshot from before the save. */
+  async #recordSaved(
+    before: WorkspaceSnapshot,
+    savedIds: readonly ArtifactId[],
+  ): Promise<void> {
+    const after = await this.#repo.getSnapshot();
+    await this.#repo.saveDependencyBaseline(
+      recordSavedArtifacts(
+        this.#dependencyInput(before),
+        this.#dependencyInput(after),
+        await this.#repo.getDependencyBaseline(),
+        savedIds,
+        nowIso(),
+      ),
     );
-    await this.#repo.saveDependencyBaseline(next);
   }
 
   async ensureInitialized(
@@ -597,7 +606,8 @@ export class AtelierService {
       }
 
       if (created.length > 0) {
-        await this.#reconcileBaseline(
+        await this.#recordSaved(
+          snap,
           created.map((p) => pageArtifactId(p.slug)),
         );
         this.#notify("page-updated");
@@ -668,7 +678,7 @@ export class AtelierService {
       };
 
       await this.#repo.savePage(page);
-      await this.#reconcileBaseline([pageArtifactId(page.slug)]);
+      await this.#recordSaved(snap, [pageArtifactId(page.slug)]);
       this.#notify("page-updated");
       return { ...page, revision: computePageRevision(page) };
     });
@@ -831,7 +841,7 @@ export class AtelierService {
       };
 
       await this.#repo.saveRecord(collection, record);
-      await this.#reconcileBaseline([recordArtifactId(collection, id)]);
+      await this.#recordSaved(snap, [recordArtifactId(collection, id)]);
       this.#notify("workspace-updated");
       return { ...record, revision: computeRecordRevision(record) };
     });
@@ -1114,7 +1124,14 @@ export class AtelierService {
       const snap = await this.getSnapshot();
       const targetIds =
         ids && ids.length > 0 ? ids : snap.drift.nodes.map((n) => n.id);
-      await this.#reconcileBaseline(targetIds);
+      await this.#repo.saveDependencyBaseline(
+        recordArtifactBaseline(
+          this.#dependencyInput(snap),
+          await this.#repo.getDependencyBaseline(),
+          targetIds,
+          nowIso(),
+        ),
+      );
       const updated = await this.#repo.getSnapshot();
       this.#notify("workspace-updated");
       return {

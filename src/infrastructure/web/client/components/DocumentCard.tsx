@@ -653,6 +653,10 @@ export function DocumentCard({
                 </button>
               </div>
             </div>
+            <p className="mt-2 text-[11px]">
+              Editing this page does not clear this mark. Choose Mark Synced
+              when the page matches what it depends on.
+            </p>
             <ul className="mt-2 space-y-0.5 text-[11px] opacity-90">
               {driftNode.staleReasons.slice(0, 4).map((r) => (
                 <li key={r.upstreamId}>
