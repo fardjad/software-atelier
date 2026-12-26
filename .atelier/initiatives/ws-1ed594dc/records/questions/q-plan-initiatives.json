@@ -1,0 +1,36 @@
+{
+  "id": "q-plan-initiatives",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-initiatives",
+    "phase": "plan",
+    "title": "What if an agent works on an initiative that is not open?",
+    "prompt": "Agents always read and edit the initiative that is open in Atelier. For example, an agent works on a comment in initiative A and you open initiative B. If both have a page with the same address, the agent edits the page in B without noticing. I reproduced this. You have only one initiative now, so it has not affected you.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "address",
+        "label": "Let agents name the initiative they work on",
+        "description": "Every command an agent uses can say which initiative it means, and tasks tell the agent which one. You can switch freely while agents work. Later, controllers need this too, because each initiative has its own. Adds one larger step.",
+        "recommended": true
+      },
+      {
+        "id": "open-only",
+        "label": "Only work on the open initiative",
+        "description": "Work from other initiatives waits until you open them. If you switch while an agent works, its edits are rejected until you switch back. Smaller, but has to be replaced for controllers."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "address"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:55:02.651Z"
+    },
+    "createdAt": "2026-12-26T18:53:04.894Z",
+    "updatedAt": "2026-12-26T18:55:02.651Z"
+  },
+  "updatedAt": "2026-12-26T18:55:02.705Z"
+}

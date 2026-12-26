@@ -13,10 +13,12 @@ dependsOn:
   - dec-plan-approval-check
   - dec-plan-where-to-build
   - dec-plan-build-commits
+  - dec-plan-keep-outdated
+  - dec-plan-name-initiative
 title: Tracked tasks and shared operations
 summary: "The first part of agentic execution: results for each comment, and one
   checked command to apply a decision."
-updatedAt: 2026-12-26T18:48:11.367Z
+updatedAt: 2026-12-26T18:55:33.280Z
 ---
 
 ## Outcome

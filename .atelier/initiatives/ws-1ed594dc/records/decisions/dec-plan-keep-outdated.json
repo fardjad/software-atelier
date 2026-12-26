@@ -1,0 +1,20 @@
+{
+  "id": "dec-plan-keep-outdated",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-plan-keep-outdated",
+    "title": "Edits do not clear the outdated mark",
+    "verdict": "A page stays marked as outdated until someone aligns it. A normal edit no longer clears the mark, in the browser or through the CLI.",
+    "rationale": "A small edit cannot hide that a page still has to be checked. It takes one more action after updating a page. Approved in the answer to question q-plan-edit-clears-outdated on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-plan-foundation"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:53:59.814Z"
+  },
+  "updatedAt": "2026-12-26T18:53:59.814Z"
+}

@@ -15,81 +15,100 @@
       "Build in the current folder, where your Atelier runs from the same files. Back up .atelier/.local before the first step, try new code on temporary workspaces first, and keep signals readable by the current version until the storage step is tested."
     ],
     "invariants": [
-      "A comment is resolved only by the result of its own task. A failed or waiting task never resolves its comment.",
+      "A comment is resolved only by you or by the result of its own task. A failed or waiting task never resolves its comment.",
       "A finished task keeps its result. If a claim expires, the next agent receives only the tasks that are not finished.",
-      "An agent that lost its claim cannot finish a task.",
-      "A result is always saved in the initiative the work came from, even if another initiative is open.",
+      "Finishing a single task always requires the current claim. A plain ack without a claim keeps working as it does today.",
+      "An ack finishes ready and running tasks. It leaves alone tasks that wait for you, tasks that failed, and tasks with an answer that no agent has received yet.",
+      "A plain ack never marks a plan step as done. Its task closes without a result, and the step goes back to Todo.",
+      "Your change wins. If you resolve or delete a comment, hold or check off a step, or delete an initiative, the unfinished task closes without a result, and the agent is told when it tries to finish.",
+      "A result is always saved in the initiative the work came from. Work never changes another initiative.",
       "The reason why a comment or step failed is saved with that comment or step, because tasks are local and comments and plans are shared.",
-      "A plain ack never marks a plan step as done. The tasks of unfinished steps close without a result, and the steps go back to Todo.",
-      "If you put a step on hold or check it off while an agent works on it, your change wins, and the agent is told when it tries to finish.",
-      "A waiting task continues when its question is answered in any way, in the browser or through the CLI. If the question is deleted, the task becomes ready again.",
-      "A plan step, a comment, and a task are separate models. Core tasks refer to their source by a generic reference and know nothing about plans.",
+      "Whether a waiting task can continue depends on the current state of its question, not on the moment it was answered. An answer reaches the agent once.",
+      "A plan step has at most one unfinished task.",
+      "A plan step, a comment, a question, and a task are separate models. Core knows tasks and comments, but nothing about plans, questions, or decisions.",
       "If any revision in a change set is outdated or any edit is invalid, nothing in that change set is saved.",
       "incorporate-decision never edits a page that the agent did not list.",
-      "Aligning a page for one decision never hides that the page still has to be checked for another change.",
-      "Work that you withdraw is not delivered. Deleting a comment closes its task without a result.",
-      "A plan step has at most one unfinished task, even if you choose Execute Actionable twice.",
-      "The rules for accepting a decision apply to every way of saving it, including record upsert, change sets, and the browser."
+      "Only aligning a page or record clears its outdated mark. Edits, change sets, and task results never do.",
+      "The rules for accepting a decision apply to every way of saving it, including record upsert, change sets, and the browser.",
+      "If the Playbook of an initiative cannot be loaded, Atelier never uses another one in its place. You can read the initiative, but nothing is migrated or saved."
     ],
     "steps": [
       {
         "id": "step-baseline",
         "title": "Record how the current workflow performs",
-        "description": "Write a repeatable script for two scenarios: a batch of four comments in which one cannot be done, and one approved decision that affects three pages. Record the number of CLI calls, the size of their output, and whether the final status is correct. This gives the later steps something to compare with.",
+        "description": "Write a repeatable script for two scenarios: a batch of four comments in which one cannot be done, and one approved decision that affects three pages. Record the number of CLI calls, the size of their output, and whether the final status is correct. This gives the later steps something to compare with. The baseline follows the current instructions in SKILL.md, including reading, checking, and aligning the pages, and does not add unnecessary calls. The list of calls is saved with the result, so you can check that the comparison is fair.",
+        "status": "pending"
+      },
+      {
+        "id": "step-contract",
+        "title": "Load extensions in the CLI and extend the Playbook contract",
+        "description": "Today only the web server loads extensions, so the CLI ignores their operations and checks. Load the Playbook part of extensions before a workspace is opened, in both the CLI and the web server, without starting web routes in the CLI. If the Playbook of the initiative itself fails to load, the initiative can be read but not migrated or changed. This fixes an existing bug: the CLI currently uses the default Playbook instead and overwrites the version and phases of the initiative, even when it only reads. Another extension that fails to load causes a warning. Add three optional functions to the public Playbook contract. The first tells Core whether a record that a task waits for is settled, such as an answered question. The second tells Core whether the source of a task, such as a plan step, still wants a result, and saves that result. The third checks a record before it is saved. It can see the previous version, other records, comments, and whether the change comes from the browser or the CLI.",
+        "status": "pending"
+      },
+      {
+        "id": "step-name-initiative",
+        "title": "Let commands name the initiative they work on",
+        "description": "Today every read and save uses the initiative that is open. Add an --initiative option to all commands that read or change an initiative. listen tells the agent which initiative the work belongs to and includes the option in the commands it suggests. Naming an initiative does not open it in the browser. Without the option, commands use the open initiative as they do today. There is one exception: if an agent holds work from another initiative, a command that changes something without the option is rejected and asks for it, so a forgotten option cannot change the wrong page. The browser names the initiative too. An open editor, comment draft, or answer belongs to the initiative where you started it and is saved there, even if the tab has since refreshed to another one. Today such a draft is saved to the initiative that is open. Inbox entries say which initiative they belong to.",
         "status": "pending"
       },
       {
         "id": "step-task-model",
         "title": "Add tasks to Core",
-        "description": "Each signal item gets a task when the signal is sent, with a link to its source and its initiative. A task is ready, running, waiting for an answer, done, failed, or closed without a result, and has its own summary, reason, and claim. The status of a signal is derived from its tasks. Signals that already exist get their tasks when they are read, so no migration step is needed. This also fixes an existing bug: if you switch to another initiative while an agent works, its ack does not resolve the comment. If you delete a comment, its task closes without a result, and the agent is told when it tries to finish it. Today a deleted comment is still delivered.",
+        "description": "Each comment, plan step, or other item in a signal gets a task when the signal is sent, with a link to its source and its initiative. A task is ready, running, waiting, done, failed, or closed without a result, and has its own summary, reason, and claim. A ready task becomes running when an agent claims it, and ready again when the claim expires or is released. A waiting task becomes ready when its question is settled or deleted. Withdrawing work closes a ready, running, or waiting task. Done, failed, and closed are final. Sending failed work again creates a new task. The status of a signal is derived from its tasks. Signals that already exist get their tasks when they are read, and find their initiative through their comment. Time spent waiting for you does not count as agent time in the impact report. This also fixes two existing bugs: a result is lost if you switch initiatives while an agent works, and deleted or resolved comments are still delivered.",
         "status": "pending"
       },
       {
         "id": "step-task-cli",
         "title": "Let agents finish tasks one by one",
-        "description": "listen claims all unfinished tasks of a signal together and returns them. A new command finishes one or more tasks as done, failed with a reason, or waiting for a question. Finishing a task also renews the claim on the others, so long work does not expire between steps. ack finishes what is left. Related comments can be finished together with one summary. When a question is answered, the waiting task is delivered with the answer to the next listener.",
+        "description": "listen claims all ready tasks of a signal together and returns them. A new command finishes one or more tasks as done, failed with a reason, skipped with a reason, or waiting for a question that exists. Skipped means that nobody tried: the task closes, and a comment stays open or a plan step goes back to Todo with the reason. Finishing a task also renews the claim on the others. Related tasks can be finished together with one summary. ack finishes the remaining ready and running tasks. Atelier checks the question when a task starts waiting and on every listen, so an answer that came early, through the CLI, or through Git also counts. If a task waits for a question, its answer is delivered with the task. The separate request that an answer sends today is skipped, or withdrawn if no agent has received it yet. Tasks that wait for the same question are delivered together. listen skips work of an initiative whose Playbook cannot be loaded, prints a warning, and still delivers work from other initiatives. The skipped work is delivered once the Playbook loads.",
         "status": "pending"
       },
       {
         "id": "step-plan-step-tasks",
         "title": "Give each plan step its own task",
-        "description": "Execute Actionable sends one item for each step instead of one item for all steps, so each step gets a task. Finishing a task saves the result in its step through the public Playbook contract. If a step needs your input, its task waits for the question, and your answer leads the agent back to that step. You can still put a step on hold or check it off yourself, which also closes its task. If a step fails or waits, the agent continues with steps it considers independent. A step that depends on a waiting step waits for the same question, so your answer continues both. A step that depends on a failed step goes back to Todo with the reason. Steps that already have an unfinished task are not sent again. If the plan is replaced and a step no longer exists, its task closes without a result.",
+        "description": "Execute Actionable sends one item for each step instead of one item for all steps. Steps that already have an unfinished task are not sent again. Finishing a task saves the result in its step. A step that is done shows as Done, a step that failed shows as Blocked with its reason and a button to try again, and a step that waits for you shows as Waiting with a link to its question. If a step fails or waits, the agent continues with steps it considers independent. A step that depends on a waiting step waits for the same question. A step that depends on a failed step is skipped and goes back to Todo with the reason. If the plan is replaced and a step no longer exists, its task closes without a result.",
         "status": "pending"
       },
       {
         "id": "step-task-ui",
         "title": "Show the result of each comment and plan step",
-        "description": "The activity bar shows progress, such as 3 of 4. A failed comment stays open with its reason and a button to send it again. A waiting comment links to its question. The inbox lists the results separately instead of one summary for the whole batch. A plan step shows whether an agent is working on it, and links to the question it waits for.",
+        "description": "The activity bar shows progress, such as 3 of 4. A failed comment stays open with its reason and a button to send it again. A waiting comment links to its question. The inbox lists the results separately instead of one summary for the whole batch. A plan step shows whether an agent is working on it, and links to the question it waits for. Every failed or skipped result in the inbox has a button to send it again, because requests such as a migration have no comment or step to send again from.",
         "status": "pending"
       },
       {
         "id": "step-operation-contract",
         "title": "Add the operation contract",
-        "description": "An operation has a name, a description, an input format, a result format, and the code that runs it. Add operations to PlaybookBundle and register the operations of Core in the same way. Add atelier operation list, describe, and run. The agent instructions list the operations from the same definitions, so the two cannot differ.",
+        "description": "An operation has a name, a description, an input format, a result format, and the code that runs it. Every result lists what the operation checked and any conflict it found. Core, Playbooks, and extensions register operations in the same way, and two operations with the same name are an error. Add atelier operation list, describe, and run. The agent instructions list the operations from the same definitions, and include those of extensions when a workspace is given. An operation runs in the initiative that the command names.",
+        "status": "pending"
+      },
+      {
+        "id": "step-keep-outdated",
+        "title": "Keep the outdated mark until a page is aligned",
+        "description": "Today, saving a page or record accepts all changes it depends on. After this step, saving only registers links that this save itself adds. Everything that was outdated stays outdated until it is aligned, including a page that is outdated because a new decision affects it. Core can also align a page with one change instead of all changes, which incorporate-decision needs. The instructions for agents and the browser say that a page has to be aligned after it is updated.",
         "status": "pending"
       },
       {
         "id": "step-change-set",
         "title": "Build apply-change-set",
-        "description": "Edits several pages and records in one call. It checks every revision and prepares every edit before it saves anything, then returns the new revisions. If the process is killed while saving, some files may already be changed. The result of validation then shows what is inconsistent.",
+        "description": "Edits several pages and records in one call. It checks every revision and prepares every edit before it saves anything, then returns the new revisions. Pages that were outdated stay marked as outdated. If the process is killed while saving, some files may already be changed. The result of validation then shows what is inconsistent.",
         "status": "pending"
       },
       {
         "id": "step-approval-link",
         "title": "Require your approval for accepted decisions",
-        "description": "A decision starts as proposed. To accept one, an agent links to your comment, your answer, or a quote of your message. Atelier checks that a comment or answer exists and came from you. It cannot check a quote from a chat outside Atelier, so it shows the quote. You can also accept a decision with a button in the browser. Changing the verdict of an accepted decision needs a new approval. Decisions that are already accepted stay accepted and are shown without a link. The approval keeps a copy of your words, so it stays readable if the comment is deleted later. Core currently checks a record without seeing its previous version or other records, so this step adds a general check to the public Playbook contract that can see both.",
+        "description": "A new decision starts as proposed. To accept one, an agent links to your comment, an answered question, or a quote of your message. Atelier checks that the comment is yours or that the question is answered, and shows whether the answer was given in the browser or through the CLI. It cannot check a quote or an answer given through the CLI, so it shows them for you to judge. You can also accept a decision with a button in the browser. The approval keeps a copy of your words, so it stays readable if the comment is deleted. Changing the verdict of an accepted decision needs a new approval. Decisions that are already accepted stay accepted, also when they are saved again without a status.",
         "status": "pending"
       },
       {
         "id": "step-incorporate-decision",
         "title": "Build incorporate-decision",
-        "description": "Takes an accepted decision, the revision the agent read, and the edits. The agent can also list pages that depend on the decision but need no change. The operation applies the edits as a change set, records a link to the decision in every listed page, validates the workspace, and marks those pages as aligned with this decision only. If another decision or page they depend on also changed, they stay marked as outdated for that change. Core needs a small addition for this, because aligning a page currently accepts all changes at once. It returns the changed pages, their revisions, and other pages with a recorded link to the decision that were not listed. It rejects decisions that are not accepted.",
+        "description": "Takes an accepted decision, the revision the agent read, and the edits. The agent can also list pages that depend on the decision but need no change. The operation applies the edits as a change set, records a link to the decision in every listed page, and validates the workspace. It marks those pages as aligned with this decision, with anything they newly depend on through it, and with each other as far as the changes come from this operation. If something else they depended on before has changed, they stay marked as outdated for that. The result contains the changed pages, their revisions, and other pages with a link to the decision that were not listed. It rejects decisions that are not accepted.",
         "status": "pending"
       },
       {
         "id": "step-decision-links",
         "title": "Make missing decision links visible",
-        "description": "Validation warns about an accepted decision that no page links to, so a missing link is noticed. A decision can state that it affects no page. Decisions in closed iterations do not cause a warning. The page of a decision and the page itself show the links in both directions.",
+        "description": "Validation warns about an accepted decision that no page links to. A decision can state that it affects no page. Decisions that only belong to closed iterations do not cause a warning, so validation has to receive the closed iterations. The page of a decision and the page itself show the links in both directions. Eight accepted decisions in this workspace have no page today: link each one, or record that it affects no page, and list the choices in the build report. Other workspaces that use validate --strict can get new warnings, so the documentation mentions it.",
         "status": "pending"
       },
       {
@@ -145,30 +164,37 @@
     ],
     "checks": [
       {
+        "id": "check-initiatives",
+        "label": "Work on several initiatives",
+        "description": "Two initiatives have a page with the same address. While B is open, an agent edits, validates, and aligns the page in A, and nothing in B changes. Opening B while the agent works on A does not move its edits. A change without the option is rejected while work from another initiative is held. In a real browser, a page edit and a comment that you started in A are saved to A after B is opened elsewhere and the tab has refreshed, also when both pages have the same content. Commands without the option still use the open initiative.",
+        "command": "bun test src/initiatives.test.ts",
+        "kind": "acceptance"
+      },
+      {
         "id": "check-tasks",
         "label": "Partial results",
-        "description": "Three of four comments are resolved with their own summaries, and the fourth stays open with a reason. After a claim expires, the next agent receives only unfinished work, and the first agent cannot finish it. A plain ack still completes a whole signal. A result reaches the right initiative after you switch to another one. A deleted comment is not delivered.",
+        "description": "Three of four comments are resolved with their own summaries, and the fourth stays open with a reason. After a claim expires, the next agent receives only unfinished work, and the first agent cannot finish it. Finishing a task without a claim is rejected. A plain ack completes pending, claimed, expired, and released signals as it does today, and leaves waiting tasks and undelivered answers alone. A question answered before the task starts waiting still continues the task, and the answer is delivered once. Deleted and resolved comments are not delivered. Deleting an initiative closes its tasks. A result reaches the right initiative after you switch to another one. Deleting a comment whose task waits closes that task. A failed request without a comment or step can be sent again. An initiative with a broken Playbook does not hold back work from others.",
         "command": "bun test src/tasks.test.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-plan-steps",
         "label": "Plan steps",
-        "description": "One of three steps waits for a question while the others finish. The answer continues that step, and its result is saved in the plan. A plain ack leaves unfinished steps open. Holding a step while an agent works on it wins over the result of the agent. A step that depends on the waiting one continues with the same answer, and a step that depends on a failed one shows why it was skipped. Executing twice does not create a second task for a step.",
+        "description": "One of three steps waits for a question while the others finish. The answer continues that step, and its result is saved in the plan. A failed step shows its reason and can be sent again. A plain ack leaves unfinished steps open. Holding a step while an agent works on it wins over the result of the agent. Executing twice does not create a second task for a step. A step that depends on the waiting one continues with the same answer, and a step that depends on a failed one shows why it was skipped.",
         "command": "bun test src/plan-step-tasks.test.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-operations",
         "label": "Operations",
-        "description": "One outdated revision among several edits changes nothing. incorporate-decision rejects a proposed or outdated decision, records links, and reports linked pages that were not listed. An accepted decision without a link causes a warning. An extension registers an operation, and the CLI and agent instructions both list it. When two decisions change, applying one leaves the page marked as outdated for the other.",
+        "description": "One outdated revision among several edits changes nothing. A normal edit and a change set do not clear an outdated mark, and aligning does. A page that is outdated because of a new decision also stays outdated after a normal edit. A new page, or a link added by the edit itself, does not start as outdated. incorporate-decision rejects a proposed or outdated decision, records links, and reports linked pages that were not listed. When two decisions change, applying one leaves the page outdated for the other. A page that is linked to a decision which depends on another decision is aligned afterwards. An accepted decision without a link causes a warning. The CLI runs an operation from an extension, the agent instructions list it, and a broken extension does not stop the CLI. Three pages that depend on each other are all aligned after one decision is applied to them. If the Playbook of an initiative is missing, reading changes no file and saving is rejected.",
         "command": "bun test src/operations.test.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-approval",
         "label": "Approval of decisions",
-        "description": "A decision saved without a status is proposed. Accepting one without a link, with a missing comment, or with an unanswered question is rejected. Existing accepted decisions still load. Changing an accepted verdict without a new approval is rejected. The same rules apply through record upsert, a change set, and the web API.",
+        "description": "A new decision saved without a status is proposed. Accepting one without a link, with a missing comment, or with an unanswered question is rejected. An accepted decision saved again without a status stays accepted. Changing an accepted verdict without a new approval is rejected. The same rules apply through record upsert, a change set, and the web API.",
         "command": "bun test src/decision-approval.test.ts",
         "kind": "acceptance"
       },
@@ -235,7 +261,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T18:48:11.659Z"
+    "updatedAt": "2026-12-26T18:58:48.929Z"
   },
-  "updatedAt": "2026-12-26T18:48:11.659Z"
+  "updatedAt": "2026-12-26T18:58:48.929Z"
 }

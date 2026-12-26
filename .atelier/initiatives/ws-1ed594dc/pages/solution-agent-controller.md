@@ -18,10 +18,11 @@ dependsOn:
   - dec-commit-policy
   - solution-agent-workers
   - solution-capabilities
+  - dec-plan-name-initiative
 title: Agent controller
 summary: A separate process per initiative runs the agents. You watch, chat
   with, and configure them in the browser.
-updatedAt: 2026-12-26T18:38:28.475Z
+updatedAt: 2026-12-26T18:55:33.820Z
 ---
 
 Describes how [Built-in agent workers](page:solution-agent-workers) run, and how you watch, talk to, and configure them.

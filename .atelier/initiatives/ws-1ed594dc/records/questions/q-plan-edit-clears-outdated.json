@@ -1,0 +1,36 @@
+{
+  "id": "q-plan-edit-clears-outdated",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-edit-clears-outdated",
+    "phase": "plan",
+    "title": "Should a normal edit clear the outdated mark of a page?",
+    "prompt": "When a decision changes, pages that depend on it are marked as outdated. Today, any edit to such a page clears the mark. For example, a decision changes from 15 to 10 minutes, and someone fixes a typo on the page. The page still says 15, but is no longer marked. The new operations in this plan will not do that. This question is about normal edits, in the browser and through the CLI.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "keep-mark",
+        "label": "Keep the mark until the page is aligned",
+        "description": "Nothing is hidden. After updating a page you or the agent also has to align it, which is one more action.",
+        "recommended": true
+      },
+      {
+        "id": "as-today",
+        "label": "Clear it, as today",
+        "description": "No extra action. A small edit can hide that a page is outdated."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "keep-mark"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T18:53:43.977Z"
+    },
+    "createdAt": "2026-12-26T18:53:05.030Z",
+    "updatedAt": "2026-12-26T18:53:43.977Z"
+  },
+  "updatedAt": "2026-12-26T18:53:44.060Z"
+}

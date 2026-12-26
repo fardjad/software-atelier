@@ -14,14 +14,14 @@ dependsOn:
   - problem-plan-handoff
 title: Tracked tasks
 summary: Turn signals into stored tasks with an owner, an expiry, and their own result.
-updatedAt: 2026-12-26T18:38:24.512Z
+updatedAt: 2026-12-26T18:49:08.608Z
 ---
 
 Addresses [Batches cannot be partly completed](page:problem-batch-results) and part of [Plans cannot be handed out](page:problem-plan-handoff).
 
 ## Proposal
 
-A signal remains the record of what you asked for. A task becomes the record of work being done. One signal can create several tasks, and related comments can share one task. Each task links back to its source, which can be a comment or a plan step. Comments and plan steps stay separate models. Tasks are stored locally, so the result of a plan step is also saved in the shared plan.
+A signal remains the record of what you asked for. A task becomes the record of work being done. Each comment or plan step in a signal gets its own task, and an agent can finish related tasks together with one summary. Each task links back to its source, which can be a comment or a plan step. Comments and plan steps stay separate models. Tasks are stored locally, so the result of a plan step is also saved in the shared plan.
 
 Signals already have claims that expire. Tasks would use the same rule: an agent claims a task for a limited time and renews the claim while it works. If the agent stops, another agent can take over, and the first one can no longer save a result.
 
@@ -42,6 +42,8 @@ stateDiagram-v2
     Replaced --> [*]
 ```
 
+The [first plan](page:agentic-plan) does not include dependencies between tasks or replacing a task when a decision changes, so the states Blocked and Replaced come later.
+
 ## Example
 
 You send four comments and the third one fails. Today the agent can only complete the whole batch. With tasks, three comments resolve with their own results and the third stays open with a reason.
@@ -58,7 +60,7 @@ Atelier can stop its own agents. It cannot stop an external agent, but it withdr
 
 A smaller alternative is to let an agent acknowledge individual comments in a signal. That solves partial results with much less work, but it does not support dependencies or plan steps.
 
-External agents that only use `listen` and `ack` need a simple path: one signal becomes one task, and `ack` completes it.
+External agents that only use `listen` and `ack` need a simple path: `ack` completes all tasks of a signal that are still running.
 
 Recovering a task is only safe if repeating it does not repeat its edits. Agents therefore have to pass the revision they read when they save (`--if-revision`).
 

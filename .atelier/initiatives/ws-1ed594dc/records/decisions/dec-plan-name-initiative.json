@@ -1,0 +1,21 @@
+{
+  "id": "dec-plan-name-initiative",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-plan-name-initiative",
+    "title": "Agents name the initiative they work on",
+    "verdict": "Every command an agent uses can say which initiative it means, and each task tells the agent which one. You can open another initiative while agents work.",
+    "rationale": "Without this, an agent can edit a page in the wrong initiative. Controllers need it too, because each initiative has its own. Approved in the answer to question q-plan-initiatives on 2026-12-26.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-controller",
+      "dec-agentic-plan-foundation"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:55:32.771Z"
+  },
+  "updatedAt": "2026-12-26T18:55:32.771Z"
+}
