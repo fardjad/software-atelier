@@ -13,6 +13,7 @@ import type {
 import type {
   ArchivedIteration,
   ArchivedIterationPage,
+  Comment,
   IterationState,
   PageDocument,
   PhaseId,
@@ -256,6 +257,23 @@ export interface Playbook {
   readonly source: "builtin" | "custom";
 }
 
+/** Where a change was made. */
+export type ChangeOrigin = "browser" | "cli";
+
+/** Everything a Playbook can look at before one of its records is saved. */
+export interface RecordSaveContext {
+  readonly collection: string;
+  readonly id: string;
+  /** The data as it was passed in, so a missing field can be told apart from a default. */
+  readonly input: Readonly<Record<string, unknown>>;
+  /** The data after the collection validated it. */
+  readonly data: Readonly<Record<string, unknown>>;
+  readonly previous: CollectionRecord | null;
+  readonly records: CollectionRecordsMap;
+  readonly comments: readonly Comment[];
+  readonly origin: ChangeOrigin;
+}
+
 /**
  * Unified public contract implemented identically by the Embedded Playbook and any Extension.
  */
@@ -266,6 +284,13 @@ export interface PlaybookBundle {
   readonly archive?: ArchivePolicy;
   readonly migrations?: readonly PlaybookMigrationStep[];
   readonly validators?: readonly PlaybookValidator[];
+  /**
+   * Runs before Core saves a record, whichever way it is saved. Returns the data to save, or
+   * throws an error that explains why the record cannot be saved.
+   */
+  readonly checkRecordSave?: (
+    ctx: RecordSaveContext,
+  ) => Readonly<Record<string, unknown>>;
   /**
    * Optional server route registration hook. Core mounts a scoped sub-router strictly at
    * `/api/ext/<namespace>/` (never passing root `app` or workspace filesystem paths).

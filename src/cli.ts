@@ -7,6 +7,10 @@ import { getEmbeddedAssets } from "./embedded-assets.ts";
 import { scanDocsExplorer } from "./infrastructure/docs/filesystem-docs-scanner.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { buildStandaloneExtensions } from "./infrastructure/extensions/standalone-extension-builder.ts";
+import {
+  loadWorkspaceExtensions,
+  registerExtensionPlaybooks,
+} from "./infrastructure/extensions/workspace-extensions.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
@@ -229,7 +233,10 @@ Options:
   const service = new AtelierService(repo, events, {
     diagramValidator: new MermaidDiagramValidator(),
     playbooks,
+    origin: command === "serve" ? "browser" : "cli",
   });
+  const extensions = await loadWorkspaceExtensions(workspaceDir);
+  registerExtensionPlaybooks(service, extensions);
 
   switch (command) {
     case "serve": {
@@ -241,6 +248,7 @@ Options:
         workspaceDir,
         port,
         selfDev,
+        extensions,
       });
       console.log(
         `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,

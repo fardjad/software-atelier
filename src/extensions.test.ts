@@ -1,0 +1,157 @@
+import { afterEach, expect, spyOn, test } from "bun:test";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AtelierService } from "./application/atelier-service.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import {
+  loadWorkspaceExtensions,
+  registerExtensionPlaybooks,
+} from "./infrastructure/extensions/workspace-extensions.ts";
+import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { startAtelierServer } from "./infrastructure/web/server.ts";
+import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+
+const cleanups: (() => Promise<unknown>)[] = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+const RFC = `
+const phase = (id, order) => ({
+  id, label: id, shortLabel: id, order, defaultEnabled: true,
+  frontPage: { goal: "", instructions: "", outcomes: [] }, completionCriteria: [],
+});
+export const playbookBundle = {
+  manifest: {
+    id: "rfc", name: "RFC", description: "", version: "1.0.0", source: "custom",
+    phases: [phase("draft", 1), phase("review", 2)], templates: [],
+  },
+  collections: [{
+    id: "rfcs", label: "RFCs", cardinality: "list",
+    validate: (data) => data,
+    summarize: (data, id) => ({ title: id, searchText: "" }),
+  }],
+  checkRecordSave: ({ input, previous, origin, comments }) => {
+    if (input.forbidden) throw new Error("This RFC is not allowed.");
+    return { ...input, origin, comments: comments.length, first: previous === null };
+  },
+};
+`;
+
+async function workspace(extensions: Readonly<Record<string, string>>) {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-ext-"));
+  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  for (const [name, code] of Object.entries(extensions)) {
+    await mkdir(join(dir, "extensions", name), { recursive: true });
+    await Bun.write(join(dir, "extensions", name, "server.js"), code);
+  }
+  return dir;
+}
+
+async function open(dir: string) {
+  const events = new InMemoryEventBus();
+  const service = new AtelierService(
+    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    events,
+    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+  );
+  registerExtensionPlaybooks(service, await loadWorkspaceExtensions(dir));
+  return { service, events };
+}
+
+async function cli(dir: string, ...args: readonly string[]) {
+  const proc = Bun.spawn(
+    [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { stdout, stderr, code };
+}
+
+test("the CLI uses the Playbook of an extension, including its save check", async () => {
+  const dir = await workspace({ rfc: RFC, broken: "export const a = ;" });
+  const created = await cli(
+    dir,
+    ...["new-initiative", "--title", "X", "--playbook", "rfc"],
+  );
+  expect(created.stderr).toContain('extension "broken" was not loaded');
+  expect(JSON.parse(created.stdout)).toMatchObject({
+    playbookId: "rfc",
+    enabledPhases: ["draft", "review"],
+  });
+
+  const upsert = (data: object) =>
+    cli(
+      dir,
+      ...["record", "upsert", "--collection", "rfcs", "--id", "one"],
+      ...["--json", JSON.stringify(data)],
+    );
+  expect((await upsert({ title: "A" })).code).toBe(0);
+  const { service } = await open(dir);
+  expect((await service.getRecord("rfcs", "one"))?.data).toMatchObject({
+    title: "A",
+    origin: "cli",
+    comments: 0,
+    first: true,
+  });
+
+  const rejected = await upsert({ title: "B", forbidden: true });
+  expect(rejected.code).toBe(1);
+  expect(rejected.stderr).toContain("This RFC is not allowed.");
+  expect((await service.getRecord("rfcs", "one"))?.data.title).toBe("A");
+}, 20_000);
+
+test("an initiative whose Playbook is missing can be read but not changed", async () => {
+  const errors = spyOn(console, "error").mockImplementation(() => {});
+  cleanups.push(async () => errors.mockRestore());
+
+  const dir = await workspace({ rfc: RFC });
+  const before = await open(dir);
+  const { id } = await before.service.createInitiative({
+    title: "X",
+    playbookId: "rfc",
+  });
+  await before.service.upsertPage({
+    slug: "p",
+    phase: "draft",
+    title: "P",
+    summary: "",
+    body: "text",
+  });
+  const config = join(dir, "initiatives", id, "workspace.json");
+  const stored = await readFile(config, "utf8");
+
+  await rm(join(dir, "extensions", "rfc"), { recursive: true });
+  const { service, events } = await open(dir);
+  const { server, close } = await startAtelierServer({
+    service,
+    events,
+    workspaceDir: dir,
+    port: 0,
+    selfDev: false,
+  });
+  cleanups.push(close);
+
+  expect((await service.getPage("p"))?.body).toBe("text");
+  expect((await service.validateWorkspace()).issues).toMatchObject([
+    { code: "playbook-not-loaded" },
+  ]);
+  const message = /"rfc" is not loaded, so "X" can only be read/;
+  await expect(
+    service.patchPage("p", [{ find: "text", replace: "new" }]),
+  ).rejects.toThrow(message);
+  await expect(
+    service.emitSignal({ mode: "single", items: [] }),
+  ).rejects.toThrow(message);
+  const res = await fetch(`http://localhost:${server.port}/api/config`, {
+    method: "PATCH",
+    body: JSON.stringify({ title: "Y" }),
+  });
+  expect(res.status).toBe(400);
+  expect(await readFile(config, "utf8")).toBe(stored);
+}, 20_000);

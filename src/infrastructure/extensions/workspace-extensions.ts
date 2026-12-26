@@ -136,6 +136,61 @@ export function discoverWorkspaceExtensions(
   return { extensionsDir, entries, serverModules, clientModules };
 }
 
+export interface LoadedWorkspaceExtension {
+  readonly namespace: string;
+  readonly module: Partial<WorkspaceServerExtension>;
+}
+
+/**
+ * Imports the server module of every workspace extension. One that cannot be imported is
+ * reported and skipped, so it does not affect the others.
+ */
+export async function loadWorkspaceExtensions(
+  workspaceDir: string,
+): Promise<readonly LoadedWorkspaceExtension[]> {
+  const loaded: LoadedWorkspaceExtension[] = [];
+  for (const ext of discoverWorkspaceExtensions(workspaceDir).entries) {
+    if (!ext.serverModule) continue;
+    try {
+      const mod = (await import(
+        pathToFileURL(ext.serverModule).href
+      )) as Partial<WorkspaceServerExtension> & {
+        default?: Partial<WorkspaceServerExtension>;
+      };
+      loaded.push({
+        namespace: ext.namespace,
+        module: { ...mod.default, ...mod },
+      });
+    } catch (err) {
+      reportExtensionFailure(ext.namespace, err);
+    }
+  }
+  return loaded;
+}
+
+/**
+ * Makes the Playbooks of extensions known to the service. Call this before the workspace is
+ * opened, because an initiative can use one of them.
+ */
+export function registerExtensionPlaybooks(
+  service: AtelierService,
+  extensions: readonly LoadedWorkspaceExtension[],
+): void {
+  for (const { namespace, module } of extensions) {
+    if (!module.playbookBundle) continue;
+    try {
+      service.registerPlaybookBundle(module.playbookBundle);
+    } catch (err) {
+      reportExtensionFailure(namespace, err);
+    }
+  }
+}
+
+function reportExtensionFailure(namespace: string, err: unknown): void {
+  const reason = err instanceof Error ? err.message : String(err);
+  console.error(`[atelier] extension "${namespace}" was not loaded: ${reason}`);
+}
+
 /**
  * Mounts all registered PlaybookBundle server routes and discovered workspace extensions
  * strictly onto isolated `/api/ext/<namespace>/` sub-routers.
@@ -144,15 +199,18 @@ export async function registerWorkspaceServerExtensions(input: {
   readonly app: Hono;
   readonly service: AtelierService;
   readonly events: EventBus;
-  readonly workspaceDir: string;
+  readonly extensions: readonly LoadedWorkspaceExtension[];
   readonly registeredNamespaces?: Set<string>;
 }): Promise<readonly string[]> {
   const registeredNamespaces = input.registeredNamespaces ?? new Set<string>();
   const mounted: string[] = [];
+  const extensionBundles = new Set(
+    input.extensions.map((ext) => ext.module.playbookBundle),
+  );
 
   // 1. Mount registered PlaybookBundle routes (Embedded Playbook + packaged Playbooks)
   for (const bundle of input.service.playbookRegistry.list()) {
-    if (!bundle.registerServerRoutes) continue;
+    if (!bundle.registerServerRoutes || extensionBundles.has(bundle)) continue;
     const basePath = await mountNamespacedExtensionRoutes({
       app: input.app,
       namespace: bundle.manifest.id,
@@ -165,37 +223,24 @@ export async function registerWorkspaceServerExtensions(input: {
   }
 
   // 2. Mount workspace-local Extensions under `<workspaceDir>/extensions/<namespace>/`
-  const discovered = discoverWorkspaceExtensions(input.workspaceDir);
-  for (const ext of discovered.entries) {
-    if (!ext.serverModule) continue;
-    const mod = (await import(
-      pathToFileURL(ext.serverModule).href
-    )) as Partial<WorkspaceServerExtension> & {
-      default?: Partial<WorkspaceServerExtension>;
-    };
-    const bundle = mod.playbookBundle ?? mod.default?.playbookBundle;
-    if (bundle) {
-      input.service.registerPlaybookBundle(bundle);
-    }
+  for (const { namespace: directory, module } of input.extensions) {
+    const bundle = module.playbookBundle;
     const register =
-      mod.registerRoutes ??
-      mod.default?.registerRoutes ??
+      module.registerRoutes ??
       (bundle?.registerServerRoutes
         ? (ctx: PlaybookServerContext) => bundle.registerServerRoutes?.(ctx)
         : undefined);
-    if (typeof register === "function") {
-      const namespace =
-        mod.id ?? mod.default?.id ?? bundle?.manifest.id ?? ext.namespace;
-      const basePath = await mountNamespacedExtensionRoutes({
+    if (typeof register !== "function") continue;
+    mounted.push(
+      await mountNamespacedExtensionRoutes({
         app: input.app,
-        namespace,
+        namespace: module.id ?? bundle?.manifest.id ?? directory,
         registeredNamespaces,
         service: input.service,
         events: input.events,
         register,
-      });
-      mounted.push(basePath);
-    }
+      }),
+    );
   }
 
   return mounted;

@@ -1,7 +1,12 @@
 import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
 import type { Playbook, PlaybookValidator } from "./playbook.ts";
 import type { DocumentTemplate } from "./templates.ts";
-import type { Comment, PageDocument, PhaseId } from "./workspace.ts";
+import type {
+  Comment,
+  PageDocument,
+  PhaseId,
+  WorkspaceConfig,
+} from "./workspace.ts";
 
 export type ValidationSeverity = "error" | "warning";
 
@@ -44,6 +49,16 @@ export interface ExtractedMermaidBlock {
   readonly source: string;
 }
 
+/** Tells validation that `playbook` only stands in for one that is not loaded. */
+export function missingPlaybook(
+  config: Pick<WorkspaceConfig, "playbookId">,
+  playbook: Pick<Playbook, "id">,
+): Pick<WorkspaceValidationInput, "missingPlaybookId"> {
+  return config.playbookId && config.playbookId !== playbook.id
+    ? { missingPlaybookId: config.playbookId }
+    : {};
+}
+
 export interface MermaidParseFailure {
   readonly artifactId: string;
   readonly location: string;
@@ -51,6 +66,8 @@ export interface MermaidParseFailure {
 }
 
 export interface WorkspaceValidationInput {
+  /** Set when the Playbook of the initiative could not be loaded. */
+  readonly missingPlaybookId?: string;
   readonly pages: readonly PageDocument[];
   readonly templates: readonly DocumentTemplate[];
   readonly playbook?: Playbook;
@@ -240,6 +257,33 @@ export function evaluateWorkspaceValidation(
       });
     }
     seenSlugs.add(p.slug);
+  }
+
+  if (input.missingPlaybookId) {
+    // Every other rule comes from the Playbook, so checking them would only add noise.
+    return {
+      valid: false,
+      checkedAt,
+      summary: {
+        pageCount: input.pages.length,
+        recordCount: Object.values(input.records ?? {}).flat().length,
+        inlineMermaidCount: 0,
+        errorCount: 1,
+        warningCount: 0,
+      },
+      issues: [
+        {
+          severity: "error",
+          category: "playbook",
+          code: "playbook-not-loaded",
+          artifactId: "config",
+          location: "config",
+          message: `The Playbook "${input.missingPlaybookId}" is not loaded, so this initiative can only be read.`,
+          suggestion:
+            "Fix the extension that provides this Playbook, then open the initiative again.",
+        },
+      ],
+    };
   }
 
   let inlineMermaidCount = 0;

@@ -25,7 +25,12 @@ import {
   buildStandaloneExtensions,
   type StandaloneExtensionBundle,
 } from "../extensions/standalone-extension-builder.ts";
-import { registerWorkspaceServerExtensions } from "../extensions/workspace-extensions.ts";
+import {
+  type LoadedWorkspaceExtension,
+  loadWorkspaceExtensions,
+  registerExtensionPlaybooks,
+  registerWorkspaceServerExtensions,
+} from "../extensions/workspace-extensions.ts";
 
 import { parseNavigationUrl } from "./client/navigation.ts";
 import {
@@ -166,6 +171,8 @@ export interface ServerOptions {
   readonly selfDev: boolean;
   readonly assetsDir?: string;
   readonly standaloneExtensions?: StandaloneExtensionBundle | null;
+  /** Extensions that are already loaded. Without this, the server loads them itself. */
+  readonly extensions?: readonly LoadedWorkspaceExtension[];
   /** Replaces `assetsDir` and `standaloneExtensions` with values that rebuilds can change. */
   readonly clientAssets?: ClientAssets;
 }
@@ -672,12 +679,15 @@ export async function createAtelierAppWithExtensions(
           production: true,
         }).catch(() => null)
       : null);
+  const extensions =
+    options.extensions ?? (await loadWorkspaceExtensions(options.workspaceDir));
+  registerExtensionPlaybooks(options.service, extensions);
   const app = createAtelierApp({ ...options, standaloneExtensions });
   const loadedExtensions = await registerWorkspaceServerExtensions({
     app,
     service: options.service,
     events: options.events,
-    workspaceDir: options.workspaceDir,
+    extensions,
   });
   return { app, loadedExtensions };
 }
@@ -725,10 +735,15 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
   readonly loadedExtensions: readonly string[];
   readonly close: () => Promise<void>;
 }> {
+  // An initiative can use the Playbook of an extension, so load them before opening it.
+  const extensions =
+    options.extensions ?? (await loadWorkspaceExtensions(options.workspaceDir));
+  registerExtensionPlaybooks(options.service, extensions);
   await options.service.ensureInitialized();
   const client = await createLiveClientAssets(options, options.events);
   const { app, loadedExtensions } = await createAtelierAppWithExtensions({
     ...options,
+    extensions,
     clientAssets: client.assets,
   });
   const server = Bun.serve({

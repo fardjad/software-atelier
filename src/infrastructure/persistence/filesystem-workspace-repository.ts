@@ -24,6 +24,7 @@ import {
   type InboxEntry,
   type InitiativeSummary,
   mergePlaybooks,
+  missingPlaybook,
   normalizeEnabledPhases,
   type PageDocument,
   type PhaseId,
@@ -1203,6 +1204,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     });
 
     const validation = evaluateWorkspaceValidation({
+      ...missingPlaybook(config, playbook),
       pages,
       templates: playbook.templates,
       playbook,

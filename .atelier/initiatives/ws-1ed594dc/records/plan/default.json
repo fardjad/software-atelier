@@ -44,13 +44,14 @@
         "id": "step-contract",
         "title": "Load extensions in the CLI and extend the Playbook contract",
         "description": "Today only the web server loads extensions, so the CLI ignores their operations and checks. Load the Playbook part of extensions before a workspace is opened, in both the CLI and the web server, without starting web routes in the CLI. If the Playbook of the initiative itself fails to load, the initiative can be read but not migrated or changed. This fixes an existing bug: the CLI currently uses the default Playbook instead and overwrites the version and phases of the initiative, even when it only reads. Another extension that fails to load causes a warning. Add three optional functions to the public Playbook contract. The first tells Core whether a record that a task waits for is settled, such as an answered question. The second tells Core whether the source of a task, such as a plan step, still wants a result, and saves that result. The third checks a record before it is saved. It can see the previous version, other records, comments, and whether the change comes from the browser or the CLI.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:02:43Z"
       },
       {
         "id": "step-name-initiative",
         "title": "Let commands name the initiative they work on",
         "description": "Today every read and save uses the initiative that is open. Add an --initiative option to all commands that read or change an initiative. listen tells the agent which initiative the work belongs to and includes the option in the commands it suggests. Naming an initiative does not open it in the browser. Without the option, commands use the open initiative as they do today. There is one exception: if an agent holds work from another initiative, a command that changes something without the option is rejected and asks for it, so a forgotten option cannot change the wrong page. The browser names the initiative too. A tab keeps showing its own initiative until you switch it in that tab. If another one is opened elsewhere, the tab tells you and offers to switch. So an unsaved edit, comment, or answer stays on the screen and is saved where you started it. Today the tab switches by itself, and such a draft can disappear or be saved to the wrong initiative. Inbox entries say which initiative they belong to.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-task-model",
@@ -262,7 +263,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:00:25.992Z"
+    "updatedAt": "2026-12-26T19:02:44.020Z"
   },
-  "updatedAt": "2026-12-26T19:00:25.992Z"
+  "updatedAt": "2026-12-26T19:02:44.020Z"
 }

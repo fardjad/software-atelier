@@ -7,6 +7,7 @@ import {
   applyMarkdownPatches,
   assertRevision,
   buildSearchRecords,
+  type ChangeOrigin,
   type CollectionRecord,
   type CollectionSpec,
   type Comment,
@@ -29,6 +30,7 @@ import {
   type LogicalMigrationContext,
   type MarkdownPatchHunk,
   type MigrationPlan,
+  missingPlaybook,
   normalizeEnabledPhases,
   type PageDocument,
   type PhaseId,
@@ -116,6 +118,7 @@ export class AtelierService {
   readonly #diagramValidator: DiagramSyntaxValidator | undefined;
   readonly #registry: PlaybookRegistry;
   readonly #autoMigratedInitiatives = new Set<string>();
+  readonly #origin: ChangeOrigin;
 
   constructor(
     repo: WorkspaceRepository,
@@ -126,6 +129,8 @@ export class AtelierService {
           readonly diagramValidator?: DiagramSyntaxValidator;
           readonly playbooks?: readonly PlaybookBundle[];
           readonly registry?: PlaybookRegistry;
+          /** Where the changes made through this service come from. */
+          readonly origin?: ChangeOrigin;
         },
   ) {
     this.#repo = repo;
@@ -137,14 +142,17 @@ export class AtelierService {
     ) {
       this.#diagramValidator = optionsOrValidator;
       this.#registry = new PlaybookRegistry();
+      this.#origin = "cli";
     } else {
       const opts = optionsOrValidator as
         | {
             readonly diagramValidator?: DiagramSyntaxValidator;
             readonly playbooks?: readonly PlaybookBundle[];
             readonly registry?: PlaybookRegistry;
+            readonly origin?: ChangeOrigin;
           }
         | undefined;
+      this.#origin = opts?.origin ?? "cli";
       this.#diagramValidator = opts?.diagramValidator;
       this.#registry =
         opts?.registry ?? new PlaybookRegistry(opts?.playbooks ?? []);
@@ -158,6 +166,29 @@ export class AtelierService {
    */
   runExclusive<T>(fn: () => Promise<T>): Promise<T> {
     return this.#repo.runExclusive(fn);
+  }
+
+  /**
+   * Runs a change to the content of an initiative. Without its Playbook, Core does not know the
+   * rules for that content, so nothing is saved.
+   */
+  #change<T>(fn: () => Promise<T>): Promise<T> {
+    return this.runExclusive(async () => {
+      await this.ensureInitialized();
+      const { playbookId, title } = await this.#repo.getConfig();
+      if (!(await this.#hasPlaybook(playbookId))) {
+        throw new Error(
+          `The Playbook "${playbookId}" is not loaded, so "${title}" can only be read. Fix the extension that provides it and try again.`,
+        );
+      }
+      return fn();
+    });
+  }
+
+  async #hasPlaybook(playbookId: string | undefined): Promise<boolean> {
+    if (!playbookId || this.#registry.get(playbookId)) return true;
+    const declared = await this.#repo.listExtensionPlaybooks();
+    return declared.some((p) => p.id === playbookId);
   }
 
   get playbookRegistry(): PlaybookRegistry {
@@ -237,7 +268,7 @@ export class AtelierService {
   async #maybeAutoMigrateOnOpen(
     cfg: WorkspaceConfig,
   ): Promise<AutoMigrationResult | null> {
-    const bundle = this.#getActiveBundle(cfg.playbookId);
+    const bundle = this.#registry.get(cfg.playbookId);
     if (!bundle) return null;
     if (this.#autoMigratedInitiatives.has(cfg.id)) return null;
     if (compareVersions(cfg.playbookVersion, bundle.manifest.version) >= 0) {
@@ -397,7 +428,7 @@ export class AtelierService {
     readonly goal?: string;
     readonly enabledPhases?: readonly PhaseId[];
   }): Promise<WorkspaceConfig> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       const snap = await this.getSnapshot();
       const orderedPhases = [...snap.playbook.phases]
         .sort((a, b) => a.order - b.order)
@@ -426,7 +457,7 @@ export class AtelierService {
   async scaffoldMissingTemplates(
     phaseFilter?: PhaseId,
   ): Promise<readonly PageDocument[]> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       const snap = await this.getSnapshot();
       const existingSlugs = new Set(snap.pages.map((p) => p.slug));
       const enabled = new Set(snap.config.enabledPhases);
@@ -491,7 +522,7 @@ export class AtelierService {
     /** Reject the write unless this is still the stored revision. */
     readonly ifRevision?: string;
   }): Promise<PageDocument> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       const snap = await this.getSnapshot();
       const existing = snap.pages.find((p) => p.slug === input.slug);
       assertRevision(
@@ -541,7 +572,7 @@ export class AtelierService {
     readonly page: PageDocument;
     readonly applied: number;
   }> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       const existing = await this.getPage(slug);
       if (!existing) {
         throw new Error(`Page "${slug}" not found`);
@@ -577,7 +608,7 @@ export class AtelierService {
     readonly parentSlug?: string | null;
     readonly order?: number;
   }): Promise<PageDocument> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       const existing = await this.getPage(input.slug);
       if (!existing) throw new Error(`Page "${input.slug}" not found`);
       return this.upsertPage({
@@ -599,7 +630,7 @@ export class AtelierService {
   }
 
   async deletePage(slug: string): Promise<void> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       await this.ensureInitialized();
       await this.#repo.deletePage(slug);
       this.#notify("page-updated");
@@ -638,7 +669,7 @@ export class AtelierService {
     explicitId?: string,
     options: { readonly ifRevision?: string } = {},
   ): Promise<CollectionRecord> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       const snap = await this.getSnapshot();
       const spec = this.#getCollectionSpec(snap.playbook.id, collection);
 
@@ -667,10 +698,25 @@ export class AtelierService {
       };
 
       const validatedData = spec ? spec.validate(candidateData) : candidateData;
+      const checkSave = this.#getActiveBundle(
+        snap.playbook.id,
+      )?.checkRecordSave;
       const record: CollectionRecord = {
         id,
         collection,
-        data: validatedData,
+        data: checkSave
+          ? checkSave({
+              collection,
+              id,
+              input: data,
+              data: validatedData,
+              previous:
+                snap.records[collection]?.find((r) => r.id === id) ?? null,
+              records: snap.records,
+              comments: snap.comments,
+              origin: this.#origin,
+            })
+          : validatedData,
         updatedAt: now,
       };
 
@@ -685,7 +731,7 @@ export class AtelierService {
     collection: string,
     id: string,
   ): Promise<{ readonly deleted: boolean }> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       await this.ensureInitialized();
       const existing = await this.#repo.getRecord(collection, id);
       if (!existing) return { deleted: false };
@@ -705,7 +751,7 @@ export class AtelierService {
     readonly status?: Comment["status"];
     readonly context?: CommentContext;
   }): Promise<Comment> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       await this.ensureInitialized();
       const comment: Comment = {
         id: makeId("cmt"),
@@ -731,7 +777,7 @@ export class AtelierService {
       readonly resolutionNote?: string;
     },
   ): Promise<Comment> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       await this.ensureInitialized();
       const prev = (await this.#repo.listComments()).find((c) => c.id === id);
       if (!prev) throw new Error(`Comment "${id}" not found`);
@@ -753,7 +799,7 @@ export class AtelierService {
   }
 
   async deleteComment(id: string): Promise<void> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       await this.ensureInitialized();
       await this.#repo.deleteComment(id);
       this.#notify("comment-updated");
@@ -763,7 +809,7 @@ export class AtelierService {
   async flushQueuedComments(
     target: SignalTarget = "workspace",
   ): Promise<Signal | null> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       await this.ensureInitialized();
       const comments = await this.#repo.listComments();
       const queued = comments.filter(
@@ -813,7 +859,7 @@ export class AtelierService {
     readonly signalTarget?: SignalTarget;
     readonly items: readonly SignalItem[];
   }): Promise<Signal> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       await this.ensureInitialized();
       const signals = [...(await this.#repo.listSignals())];
       const signal: Signal = {
@@ -965,7 +1011,7 @@ export class AtelierService {
     summary: string,
     claimId?: string,
   ): Promise<Signal> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       await this.ensureInitialized();
       const { signals, idx } = await this.#requireClaim(id, claimId);
       const prev = signals[idx] as Signal;
@@ -1051,7 +1097,7 @@ export class AtelierService {
     readonly driftedCount: number;
     readonly freshCount: number;
   }> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       const snap = await this.getSnapshot();
       const targetIds =
         ids && ids.length > 0 ? ids : snap.drift.nodes.map((n) => n.id);
@@ -1069,7 +1115,7 @@ export class AtelierService {
   // --- Core Archive Lifecycle Contract (Replaces legacy Absorb & Remove) ---
 
   async closeIteration(summary?: string): Promise<ArchivedIteration> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       const snap = await this.getSnapshot();
       const bundle = this.#getActiveBundle(snap.playbook.id);
       const archivePolicy = bundle?.archive ?? snap.playbook.archive;
@@ -1194,7 +1240,7 @@ export class AtelierService {
     readonly overallVerdict?: ImpactVerdict | null;
     readonly recordedMeasures: readonly RecordedImpactMeasure[];
   }): Promise<ImpactReportDocument> {
-    return this.runExclusive(async () => {
+    return this.#change(async () => {
       await this.ensureInitialized();
       const doc: ImpactReportDocument = {
         summary: input.summary,
@@ -1222,6 +1268,7 @@ export class AtelierService {
         : [];
 
     return evaluateWorkspaceValidation({
+      ...missingPlaybook(snap.config, snap.playbook),
       pages: snap.pages,
       templates: snap.templates,
       playbook: snap.playbook,
@@ -1290,7 +1337,7 @@ export class AtelierService {
   ): Promise<AutoMigrationResult> {
     return this.runExclusive(async () => {
       const snap = await this.#repo.getSnapshot();
-      const bundle = this.#getActiveBundle(snap.playbook.id);
+      const bundle = this.#registry.get(snap.playbook.id);
       const plan = await this.planMigration();
       const appliedDeterministic: string[] = [];
 
