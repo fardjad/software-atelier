@@ -76,6 +76,8 @@ A signal claim lasts 30 minutes unless `listen --lease` sets another duration. A
 
 `patch-page --section <heading> --replace <text>` replaces the text under a heading. Add `--append` to keep the existing text and add to it. With `--json`, pass an array of edits that are applied together: `{"find": "...", "replace": "..."}`, `{"section": "...", "body": "..."}`, or `{"section": "...", "append": "..."}`.
 
+`serve` is for local use only. It has no login, listens on `127.0.0.1`, and rejects requests from other websites. See [Local use only](../../../SECURITY.md#local-use-only).
+
 `serve --self-dev` is for working on Atelier itself. It builds the client from source, and saving a file under `src/` rebuilds it and reloads open browser tabs.
 
 ## Uniform record commands

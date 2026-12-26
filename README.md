@@ -24,6 +24,8 @@ atelier serve --workspace .atelier --port 4173
 
 Open `http://localhost:4173`, then connect your coding agent with `atelier listen --workspace .atelier --once` (print agent instructions with `atelier --skill`).
 
+Atelier is for local use only and has no login. Read [the known limitations](https://github.com/fardjad/software-atelier/blob/main/SECURITY.md#local-use-only) before you run it on a shared machine or behind a proxy.
+
 ## Documentation
 
 Full documentation lives in [`docs/`](docs/README.md):

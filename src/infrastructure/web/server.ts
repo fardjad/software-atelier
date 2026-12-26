@@ -33,6 +33,7 @@ import {
   createLiveClientAssets,
   defaultClientAssetsDir,
 } from "./client-assets.ts";
+import { LOCAL_ADDRESS, rejectNonLocalRequest } from "./local-only.ts";
 
 const phaseSchema = z.string().min(1);
 
@@ -731,8 +732,10 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     clientAssets: client.assets,
   });
   const server = Bun.serve({
+    hostname: LOCAL_ADDRESS,
     port: options.port,
-    fetch: app.fetch,
+    fetch: (request, bunServer) =>
+      rejectNonLocalRequest(request) ?? app.fetch(request, bunServer),
     idleTimeout: 120,
   });
   const stopWatching = watchWorkspace(
