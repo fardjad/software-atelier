@@ -93,6 +93,6 @@
     "@types/react-dom": "^19.1.0",
     "dprint": "^0.50.0",
     "dprint-plugin-yaml": "^0.6.0",
-    "typescript": "^5.8.0"
+    "typescript": "^7.1.2"
   }
 }
