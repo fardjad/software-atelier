@@ -89,6 +89,8 @@ export function CommentItem({
       className={`border p-2.5 text-xs transition ${active ? "border-2" : "at-subtle"}`}
     >
       <div className="flex items-start justify-between gap-2">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: comment header locates target on click */}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard users can use Locate action */}
         <div
           className={`min-w-0 flex-1 ${onLocate ? "cursor-pointer" : ""}`}
           onClick={() => onLocate?.(comment)}
@@ -202,6 +204,7 @@ export function CommentItem({
       </div>
 
       {excerpt && (
+        // biome-ignore lint/a11y/useKeyWithClickEvents: excerpt click is a mouse shortcut to locate comment
         <p
           onClick={() => onLocate?.(comment)}
           className={`at-surface at-text-muted mt-1.5 line-clamp-2 border-l-2 px-1.5 py-1 text-[10px] italic ${
@@ -217,7 +220,6 @@ export function CommentItem({
         <div className="mt-2 space-y-1.5">
           <textarea
             rows={2}
-            autoFocus
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             className="at-input w-full p-1.5 text-xs"

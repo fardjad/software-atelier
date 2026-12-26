@@ -119,6 +119,8 @@ function DomTreeNode({
 
   return (
     <div>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: inspector DOM tree row */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: inspector is a pointer-driven dev tool */}
       <div
         style={{
           paddingLeft: `${depth * 12 + 4}px`,
@@ -173,9 +175,9 @@ function DomTreeNode({
       </div>
 
       {isExpanded &&
-        children.map((child, idx) => (
+        children.map((child) => (
           <DomTreeNode
-            key={`${child.tagName}-${idx}`}
+            key={`${child.tagName}-${child.id || child.getAttribute("data-atelier-component") || child.className}-${Array.prototype.indexOf.call(element.children, child)}`}
             element={child}
             depth={depth + 1}
             selectedEl={selectedEl}

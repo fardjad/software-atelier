@@ -164,6 +164,7 @@ export function TextSelectionCommenter({
     setError(null);
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: closeAll only reads refs and stable state setters
   useEffect(() => {
     if (disabled) {
       closeAll();
@@ -329,9 +330,9 @@ export function TextSelectionCommenter({
   // Persistent visual highlight boxes over the selected text lines so focus into the textarea never hides where you are commenting
   const selectionHighlight = (
     <div className="pointer-events-none fixed inset-0 z-30">
-      {captured.rects.map((r, i) => (
+      {captured.rects.map((r) => (
         <div
-          key={i}
+          key={`${r.top}-${r.left}-${r.width}-${r.height}`}
           style={{
             top: r.top - 1,
             left: r.left - 1,
@@ -476,7 +477,6 @@ export function TextSelectionCommenter({
 
         <textarea
           rows={3}
-          autoFocus
           value={body}
           onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => {

@@ -41,6 +41,7 @@ export function DriftPreviewModal({
   };
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape listener closes dialog
     <div
       role="dialog"
       aria-modal="true"
@@ -48,6 +49,8 @@ export function DriftPreviewModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
       onClick={onCancel}
     >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: stops backdrop dismiss click */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: dialog buttons handle keyboard */}
       <div
         className="at-surface at-border w-full max-w-lg space-y-4 border p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
@@ -132,18 +135,16 @@ export function DriftPreviewModal({
           </ul>
         )}
 
-        <div>
-          <label className="at-text-support mb-1 block text-xs font-semibold">
-            Optional focus note
-          </label>
+        <label className="at-text-support block text-xs font-semibold">
+          <span className="mb-1 block">Optional focus note</span>
           <input
             type="text"
             value={focusNote}
             onChange={(e) => setFocusNote(e.target.value)}
             placeholder="e.g. Focus only on the new storage invariants…"
-            className="at-input w-full px-2.5 py-1.5 text-xs"
+            className="at-input w-full px-2.5 py-1.5 font-normal text-xs"
           />
-        </div>
+        </label>
 
         <div className="flex items-center justify-end gap-2">
           <button

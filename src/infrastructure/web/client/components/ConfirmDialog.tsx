@@ -35,6 +35,7 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape listener closes dialog
     <div
       role="dialog"
       aria-modal="true"
@@ -43,6 +44,8 @@ export function ConfirmDialog({
       onClick={onCancel}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: stops backdrop dismiss click */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: dialog buttons handle keyboard */}
       <div
         onClick={(e) => e.stopPropagation()}
         className="at-surface w-full max-w-md border p-5"

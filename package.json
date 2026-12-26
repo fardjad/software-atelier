@@ -62,7 +62,7 @@
     "build:client": "bun scripts/build-client.ts",
     "build:client:prod": "bun scripts/build-client.ts --out dist/client --prod",
     "build:binaries": "bun scripts/build-standalone.ts",
-    "export:pages": "bun run src/bin.ts export-static --workspace .atelier --out dist/pages",
+    "export:pages": "bun run build:client:prod && bun run src/bin.ts export-static --workspace .atelier --out dist/pages",
     "prepack": "bun run build:client:prod",
     "check": "biome check . && dprint check",
     "fix": "biome check --write . && dprint fmt",
