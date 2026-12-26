@@ -3,7 +3,12 @@ import {
   type PlaybookValidator,
   type ValidationIssue,
 } from "../../model/index.ts";
-import type { Decision, DeclarativeSvgSpec, Diagram } from "./schemas.ts";
+import type {
+  Decision,
+  DeclarativeSvgSpec,
+  Diagram,
+  ExecutablePlan,
+} from "./schemas.ts";
 
 const DIAGRAM_EMBED_RE = /^\[\[diagram:([a-zA-Z0-9._-]+)\]\]$/;
 
@@ -221,5 +226,34 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
     }
 
     return issues;
+  },
+
+  // 3. Warn when a plan has work left but no page shows it
+  (input) => {
+    const planTemplateIds = new Set(
+      input.templates
+        .filter((t) => t.blocks.includes("executable-plan-spec"))
+        .map((t) => t.id),
+    );
+    if (input.pages.some((p) => planTemplateIds.has(p.docType))) return [];
+
+    return (input.records?.plan ?? []).flatMap((rec): ValidationIssue[] => {
+      const plan = rec.data as unknown as ExecutablePlan;
+      const open = plan.steps.filter((s) => s.status !== "done").length;
+      if (open === 0) return [];
+      const artifactId = `record:plan:${rec.id}`;
+      return [
+        {
+          severity: "warning",
+          category: "reference",
+          code: "plan-without-page",
+          artifactId,
+          location: artifactId,
+          message: `Plan "${plan.title}" has ${open} unfinished step(s), but no page shows it in the browser.`,
+          suggestion:
+            "Create one with `atelier upsert-page --phase plan --type executable-plan`.",
+        },
+      ];
+    });
   },
 ];

@@ -54,7 +54,7 @@ A claim lasts 30 minutes (`listen --lease <minutes>` changes this). After that, 
 ## Validation, auto-migration, and extensions
 
 - Search repo `docs/`, pages, archived iterations, and all registered Playbook collections with `atelier search <query>`.
-- Validate links, cycles, Mermaid syntax, and registered Playbook validators (such as SVG geometry and decision cycles) with `atelier validate --workspace <dir> --strict`.
+- Validate links, cycles, Mermaid syntax, and registered Playbook validators (such as SVG geometry, decision cycles, and plans without a page) with `atelier validate --workspace <dir> --strict`.
 - Opening a workspace whose `playbookVersion` lags the installed Playbook automatically runs Core adapter upgrades and deterministic Playbook logical migrations, emitting a `migrate` signal for any LLM-assisted step.
 - Place project-local Playbooks, templates, UI blocks/views, and scoped backend routes (`/api/ext/<namespace>/*`) under `.atelier/extensions/<namespace>/`.
 
