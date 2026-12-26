@@ -1,6 +1,6 @@
 # Releasing Atelier
 
-Releases publish to npm (with OIDC provenance) and attach standalone compiled binaries to the GitHub Release.
+Releases publish to npm (with OIDC provenance), compile standalone binaries, and create a GitHub Release automatically whenever `"version"` in `package.json` is bumped on `main`.
 
 ## One-time repository setup
 
@@ -13,18 +13,22 @@ Releases publish to npm (with OIDC provenance) and attach standalone compiled bi
 
 ## Cutting a release
 
-1. Update `"version"` in `package.json` (for example `0.2.0`) and commit to `main`.
+1. Update `"version"` in `package.json` (for example `0.2.0`).
 2. Verify locally:
    ```bash
+   bun run check
    bun run typecheck
    bun test
    npm pack --dry-run
    ```
-3. Create and publish a GitHub Release tagged `v0.2.0` (the tag must match `v<package.json version>`).
-4. `.github/workflows/publish.yml` runs automatically:
-   - Runs `check`, `typecheck`, and `bun test`.
+3. Commit and push to `main`.
+4. `.github/workflows/publish.yml` runs automatically on pushes touching `package.json`:
+   - Checks whether tag `v<package.json version>` already exists. If it does (for example, a dependency or script edit), the workflow skips cleanly.
+   - Runs `bun run check`, `bun run typecheck`, and `bun test`.
    - Publishes `software-atelier` to npm with `--provenance --access public` (running `prepack` to bundle `dist/client/`).
-   - Compiles standalone binaries for `darwin`, `linux`, and `windows` (`arm64` and `x64`), writes `checksums.txt`, and uploads them to the GitHub Release.
+   - Compiles standalone binaries for `darwin`, `linux`, and `windows` (`arm64` and `x64`), writes `checksums.txt`, and creates the GitHub Release tagged `v<version>` with auto-generated release notes.
+
+You can also trigger the workflow manually from the Actions tab (`workflow_dispatch`) when `package.json` holds an unreleased version.
 
 ## Building standalone binaries locally
 
