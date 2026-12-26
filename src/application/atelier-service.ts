@@ -63,6 +63,7 @@ import {
   type WorkspaceConfig,
   type WorkspaceValidationReport,
 } from "../model/index.ts";
+import { parseChangeSet } from "./operations/apply-change-set.ts";
 import { PlaybookRegistry } from "./playbook-registry.ts";
 import type { DiagramSyntaxValidator } from "./ports/diagram-validator.ts";
 import type { EventBus } from "./ports/event-bus.ts";
@@ -366,7 +367,8 @@ export class AtelierService {
             iterations: snap.iterations,
           };
         },
-        applyChangeSet: (changes) => this.#applyChangeSet(changes),
+        applyChangeSet: (changes) =>
+          this.#applyChangeSet(parseChangeSet(changes)),
         align: async (alignments) => {
           const snap = await this.getSnapshot();
           await this.#repo.saveDependencyBaseline(

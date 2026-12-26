@@ -114,13 +114,14 @@
         "id": "step-incorporate-decision",
         "title": "Build incorporate-decision",
         "description": "Takes an accepted decision, the revision the agent read, and the edits. The agent can also list pages that depend on the decision but need no change. The operation applies the edits as a change set, records a link to the decision in every listed page, and validates the workspace. It marks those pages as aligned with this decision, with anything they newly depend on through it, and with each other as far as the changes come from this operation. If something else they depended on before has changed, they stay marked as outdated for that. The result contains the changed pages, their revisions, and other pages with a link to the decision that were not listed. It rejects decisions that are not accepted.",
-        "status": "in-progress"
+        "status": "done",
+        "completedAt": "2026-12-26T19:25:52Z"
       },
       {
         "id": "step-decision-links",
         "title": "Make missing decision links visible",
         "description": "Validation warns about an accepted decision that no page links to. A decision can state that it affects no page. Decisions that only belong to closed iterations do not cause a warning, so validation has to receive the closed iterations. The page of a decision and the page itself show the links in both directions. Eight accepted decisions in this workspace have no page today: link each one, or record that it affects no page, and list the choices in the build report. Other workspaces that use validate --strict can get new warnings, so the documentation mentions it.",
-        "status": "pending"
+        "status": "in-progress"
       },
       {
         "id": "step-docs-compare",
@@ -272,7 +273,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T19:24:41.087Z"
+    "updatedAt": "2026-12-26T19:25:52.909Z"
   },
-  "updatedAt": "2026-12-26T19:24:41.087Z"
+  "updatedAt": "2026-12-26T19:25:52.909Z"
 }

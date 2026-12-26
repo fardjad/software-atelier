@@ -186,6 +186,14 @@ test("a Playbook offers its operations only to initiatives that use it", () => {
     "Invalid operation name",
   );
   registry.register(bundle("one", "op-one"));
+  // A Playbook that is based on another one can keep its operations.
+  const [shared] = registry.list();
+  if (!shared) throw new Error("No Playbook");
+  registry.register({
+    ...shared,
+    manifest: { ...shared.manifest, id: "copy" },
+  });
+  expect(names("copy").filter((name) => name === "op-one")).toHaveLength(1);
 });
 
 test("saving a page keeps its outdated mark, and aligning clears it", async () => {
@@ -318,3 +326,118 @@ test("one bad edit in a change set changes nothing, and every problem is reporte
   );
   expect(typo.stderr).toContain("The input is not valid");
 }, 20_000);
+
+async function incorporate(
+  service: AtelierService,
+  decision: string,
+  input: object,
+) {
+  const { revision } = (await revisions(service)).decision(decision);
+  return service.runOperation("incorporate-decision", {
+    decision,
+    revision,
+    ...input,
+  });
+}
+const TEN = { verdict: "Expires after 10 minutes." };
+const USE_TEN = { patches: [{ find: "15", replace: "10" }] };
+
+test("incorporate-decision applies a decision to pages that depend on each other", async () => {
+  const { service, decide, outdated } = await open({
+    roles: ["dec-a"],
+    login: ["roles"],
+    invites: ["login", "dec-a"],
+    other: ["dec-a"],
+    checked: [],
+  });
+  await decide("dec-a", TEN);
+  const { page } = await revisions(service);
+  const { conflicts, data } = await incorporate(service, "dec-a", {
+    pages: ["roles", "login", "invites"].map((slug) => ({
+      ...page(slug),
+      ...USE_TEN,
+    })),
+    unchanged: ["checked"],
+  });
+  expect(conflicts).toEqual([]);
+  expect(data).toMatchObject({
+    stillOutdated: [],
+    notListed: ["other"],
+    newIssues: [],
+  });
+  expect(await outdated()).toEqual({
+    roles: [],
+    login: [],
+    invites: [],
+    other: ["record:decisions:dec-a"],
+    checked: [],
+  });
+  // The operation linked the pages that did not mention the decision yet.
+  for (const slug of ["login", "checked"]) {
+    expect((await service.getPage(slug))?.dependsOn).toContain("dec-a");
+  }
+  expect((await service.getPage("other"))?.body).toBe("15");
+});
+
+test("incorporate-decision leaves a page outdated for another decision", async () => {
+  const { service, decide, outdated } = await open({
+    roles: ["dec-a", "dec-b"],
+    login: ["roles", "dec-b"],
+  });
+  await decide("dec-a", TEN);
+  await decide("dec-b", { verdict: "Something else changed." });
+  const { page } = await revisions(service);
+  const { data } = await incorporate(service, "dec-a", {
+    pages: [{ ...page("roles"), ...USE_TEN }],
+    unchanged: ["login"],
+  });
+  const because = ["record:decisions:dec-b"];
+  expect(data?.stillOutdated).toEqual([
+    { page: "roles", because },
+    { page: "login", because },
+  ]);
+  expect(await outdated()).toEqual({ roles: because, login: because });
+});
+
+test("incorporate-decision covers what a page depends on only through the decision", async () => {
+  const { service, decide, outdated } = await open({ roles: ["dec-a"] });
+  await decide("dec-new");
+  await decide("dec-a", { ...TEN, dependsOn: ["dec-new", "dec-b"] });
+  await service.upsertPage({
+    slug: "unlinked",
+    phase: "discuss",
+    title: "Unlinked",
+    summary: "",
+    body: "",
+  });
+  await incorporate(service, "dec-a", { unchanged: ["roles", "unlinked"] });
+  expect(await outdated("roles", "unlinked")).toEqual({
+    roles: [],
+    unlinked: [],
+  });
+});
+
+test("incorporate-decision rejects a decision that is proposed or outdated", async () => {
+  const { service, decide } = await open({ roles: ["dec-a"] });
+  const { page, decision } = await revisions(service);
+  const { revision } = decision("dec-a");
+  await decide("dec-a", TEN);
+  await decide("dec-b", { status: "proposed" });
+  const pages = [{ ...page("roles"), ...USE_TEN }];
+  const run = async (input: object) =>
+    (await service.runOperation("incorporate-decision", input)).conflicts;
+
+  expect(await run({ decision: "dec-a", revision, pages })).toMatchObject([
+    { on: "record:decisions:dec-a", currentRevision: expect.any(String) },
+  ]);
+  const proposed = await incorporate(service, "dec-b", { pages });
+  expect(proposed.conflicts[0]?.reason).toContain("only proposed");
+  const outdatedPage = await incorporate(service, "dec-a", {
+    pages: [{ slug: "roles", revision: "old", body: "x" }],
+    unchanged: [],
+  });
+  expect(outdatedPage.conflicts[0]?.on).toBe("page:roles");
+  const missing = await incorporate(service, "dec-a", { unchanged: ["nope"] });
+  expect(missing.conflicts).toMatchObject([{ on: "page:nope" }]);
+  expect((await service.getPage("roles"))?.body).toBe("15");
+});

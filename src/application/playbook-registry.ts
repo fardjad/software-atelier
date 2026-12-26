@@ -37,17 +37,19 @@ export class PlaybookRegistry {
 
   /** The operations for an initiative, or for all of them if no Playbook is given. */
   operations(playbookId?: string): readonly Operation[] {
-    return [
-      ...Array.from(this.#operations.values()).flat(),
-      ...this.list()
-        .filter(
-          ({ manifest }) =>
-            playbookId === undefined ||
-            manifest.id === playbookId ||
-            manifest.extendsPlaybookId === playbookId,
-        )
-        .flatMap((bundle) => bundle.operations ?? []),
-    ];
+    return Array.from(
+      new Set([
+        ...Array.from(this.#operations.values()).flat(),
+        ...this.list()
+          .filter(
+            ({ manifest }) =>
+              playbookId === undefined ||
+              manifest.id === playbookId ||
+              manifest.extendsPlaybookId === playbookId,
+          )
+          .flatMap((bundle) => bundle.operations ?? []),
+      ]),
+    );
   }
 
   /** Registering the same owner again replaces its operations, so those do not count as taken. */
@@ -56,7 +58,7 @@ export class PlaybookRegistry {
     bundleId: string | null,
     owner: string | null,
   ): void {
-    const taken = new Set(
+    const taken = new Map(
       [
         ...Array.from(this.#operations)
           .filter(([id]) => id !== owner)
@@ -64,18 +66,21 @@ export class PlaybookRegistry {
         ...this.list()
           .filter(({ manifest }) => manifest.id !== bundleId)
           .flatMap((bundle) => bundle.operations ?? []),
-      ].map((op) => op.name),
+      ].map((op) => [op.name, op]),
     );
-    for (const { name } of operations) {
+    for (const operation of operations) {
+      const { name } = operation;
       if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
         throw new Error(
           `Invalid operation name "${name}": must match /^[a-z0-9][a-z0-9-]*$/.`,
         );
       }
-      if (taken.has(name)) {
+      // Two Playbooks can share an operation, but a name always means the same one.
+      const other = taken.get(name);
+      if (other && other !== operation) {
         throw new Error(`There is already an operation named "${name}".`);
       }
-      taken.add(name);
+      taken.set(name, operation);
     }
   }
 

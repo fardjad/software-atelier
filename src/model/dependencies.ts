@@ -38,6 +38,8 @@ export interface StaleReason {
   readonly upstreamPhase: PhaseId;
   readonly edgeKind: DependencyEdgeKind;
   readonly reason: string;
+  /** Set if the artifact did not depend on this when it was last aligned. */
+  readonly isNew?: true;
 }
 
 export interface ArtifactDriftNode {
@@ -516,6 +518,7 @@ export function evaluateDependencyDrift(
             upstreamPhase: upNode.phase,
             edgeKind: edge.kind,
             reason: `New upstream dependency: ${edge.reason}`,
+            isNew: true,
           });
         }
       }

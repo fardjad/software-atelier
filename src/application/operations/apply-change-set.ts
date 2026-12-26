@@ -23,8 +23,7 @@ const revisionSchema = z
   .optional()
   .describe("The revision you read. Required if it already exists.");
 
-/** The edits of a change set. Playbook operations can use it as part of their own input. */
-export const changeSetSchema = z.strictObject({
+const changeSetSchema = z.strictObject({
   pages: z
     .array(
       z.strictObject({
@@ -68,7 +67,7 @@ export const changeSetSchema = z.strictObject({
     .default([]),
 });
 
-export const savedArtifactsSchema = z
+const savedArtifactsSchema = z
   .array(z.object({ id: z.string(), revision: z.string() }))
   .describe("What was saved, with its new revision");
 
@@ -83,14 +82,18 @@ const outputSchema = z.object({
 });
 
 /** Parses the input of an operation, and explains in plain words what is wrong with it. */
-export function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
+function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
   throw new Error(`The input is not valid.\n${z.prettifyError(result.error)}`);
 }
 
+export function parseChangeSet(input: unknown): ChangeSet {
+  return parseInput(changeSetSchema, input) as ChangeSet;
+}
+
 /** Issues in `after` that `before` does not have. */
-export function newIssues(
+function newIssues(
   before: readonly ValidationIssue[],
   after: readonly ValidationIssue[],
 ): readonly string[] {
@@ -105,7 +108,7 @@ export const applyChangeSet: Operation = {
   input: z.toJSONSchema(changeSetSchema, { io: "input" }) as JsonSchema,
   output: z.toJSONSchema(outputSchema) as JsonSchema,
   run: async (input, ctx) => {
-    const changes = parseInput(changeSetSchema, input) as ChangeSet;
+    const changes = parseChangeSet(input);
     const before = await ctx.read();
     const { saved, conflicts } = await ctx.applyChangeSet(changes);
     const checked = [
