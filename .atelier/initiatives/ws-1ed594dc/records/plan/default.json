@@ -426,7 +426,39 @@
         "id": "step-cost",
         "title": "Track cost and use the cache",
         "description": "Record tokens, cache use, and cost for every model request, including failed ones. Show them for each agent, task, and the initiative. An agent stops and asks you when its task group, including the scouts it sent, reaches the limit you set. You can let it continue with a higher limit, which applies right away. A price of zero that Pi only assumes counts as unknown, and the settings say that a limit cannot work without a price. Keep the start of each request identical for all instances of an agent, so providers can reuse it. The initiative can have a limit for each day, which is off until you enter an amount. When it is reached, no new task starts, also not from a message in a console, until you allow more for today or the next day begins on your clock. Running tasks finish, including their scouts. The browser shows why tasks wait. Tests: `src/agent-chat.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:40:45.253Z",
+        "note": "Atelier records tokens, cache use, and cost for every request, and shows them for each agent, task, and initiative. An agent stops at its limit and asks you. You can set a limit for each day under Costs. Without a price, the cost is unknown and the settings say that the limit cannot work.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/agent-chat.test.ts",
+              "src/application/atelier-service.ts",
+              "src/controller.test.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/model.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/agents/usage-log.ts",
+              "src/infrastructure/web/client/agents/AgentCosts.tsx",
+              "src/infrastructure/web/client/agents/AgentSettingsView.tsx",
+              "src/infrastructure/web/client/agents/AgentsView.tsx",
+              "src/infrastructure/web/client/agents/InstanceConsole.tsx",
+              "src/infrastructure/web/client/agents/source.ts",
+              "src/infrastructure/web/client/api.ts",
+              "src/infrastructure/web/server.ts",
+              "src/model/workspace.ts",
+              "src/testing/model-service.ts",
+              "src/usage-log.test.ts"
+            ],
+            "fileCount": 20,
+            "artifacts": [],
+            "size": 61788
+          },
+          "taskId": "sig-29dac0a2.14"
+        }
       },
       {
         "id": "step-agent-setup",
@@ -804,7 +836,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:34:02.228Z"
+    "updatedAt": "2026-12-27T03:40:45.253Z"
   },
-  "updatedAt": "2026-12-27T03:34:02.323Z"
+  "updatedAt": "2026-12-27T03:40:45.303Z"
 }

@@ -66,6 +66,8 @@ export interface AgentInstance {
   readonly paused?: boolean;
   /** How much of its context is in use. */
   readonly contextTokens: number;
+  /** Set while it stands still because its tasks cost as much as they may, in dollars. */
+  readonly atLimit?: number;
   /** What happens to it when its tasks are done. */
   readonly next?: "reload" | "restart";
 }
@@ -178,7 +180,47 @@ export const EMPTY_CONTROLLER_STATE: ControllerState = {
   problems: {},
 };
 
+export interface Totals {
+  readonly cost: number;
+  /** Requests whose cost is unknown. They are not in `cost`. */
+  readonly unknown: number;
+  readonly requests: number;
+  readonly input: number;
+  readonly cached: number;
+  readonly output: number;
+}
+
+/** What the agents of an initiative used on this machine. */
+export interface AgentsUsage {
+  readonly total: Totals;
+  /** By agent. */
+  readonly agents: Readonly<Record<string, Totals>>;
+  /** The day that `today` and `allowedToday` are about. */
+  readonly day: string;
+  readonly today: number;
+  /** What the user allowed today, in addition to the limit. */
+  readonly allowedToday: number;
+}
+
+export const NO_USAGE: AgentsUsage = {
+  total: { cost: 0, unknown: 0, requests: 0, input: 0, cached: 0, output: 0 },
+  agents: {},
+  day: "",
+  today: 0,
+  allowedToday: 0,
+};
+
+/** Whether no new task may start today. */
+export const isOverDay = ({
+  usage: { today, allowedToday },
+  dayLimit,
+}: Pick<AgentsState, "usage" | "dayLimit">): boolean =>
+  dayLimit !== null && today >= dayLimit + allowedToday;
+
 export interface AgentsState extends ControllerState {
+  readonly usage: AgentsUsage;
+  /** What the initiative may cost each day, in dollars. */
+  readonly dayLimit: number | null;
   readonly connected: boolean;
   readonly agents: readonly AgentInfo[];
   readonly settings: Readonly<Record<string, AgentSettings>>;
@@ -205,6 +247,14 @@ export const agentActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("interrupt"), instanceId: z.string() }),
   /** Starts one more instance, up to the maximum. */
   z.object({ type: z.literal("start"), agentId: z.string() }),
+  /** Lets the current tasks of an instance cost this much, in dollars. */
+  z.object({
+    type: z.literal("raise-limit"),
+    instanceId: z.string(),
+    limit: z.number().positive(),
+  }),
+  /** Allows more than the limit for a day, until the day ends. */
+  z.object({ type: z.literal("allow-today"), amount: z.number().positive() }),
   /** Ends an instance. A new one starts if there are fewer than the minimum. */
   z.object({ type: z.literal("shut-down"), instanceId: z.string() }),
   /** Loads skills, MCP servers, and instructions again, and keeps the context. */

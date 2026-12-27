@@ -768,13 +768,24 @@ export class AtelierService {
     });
   }
 
+  getConfig(): Promise<WorkspaceConfig> {
+    return this.#repo.getConfig();
+  }
+
   async updateConfig(patch: {
     readonly title?: string;
     readonly goal?: string;
     readonly enabledPhases?: readonly PhaseId[];
+    /** Null removes the limit. */
+    readonly agentLimitPerDay?: number | null;
   }): Promise<WorkspaceConfig> {
     return this.#change(async () => {
       const snap = await this.getSnapshot();
+      const { agentLimitPerDay: limitBefore, ...config } = snap.config;
+      const limit =
+        patch.agentLimitPerDay === undefined
+          ? limitBefore
+          : (patch.agentLimitPerDay ?? undefined);
       const orderedPhases = [...snap.playbook.phases]
         .sort((a, b) => a.order - b.order)
         .map((p) => p.id);
@@ -787,7 +798,8 @@ export class AtelierService {
         : snap.config.enabledPhases;
 
       const updated: WorkspaceConfig = {
-        ...snap.config,
+        ...config,
+        ...(limit === undefined ? {} : { agentLimitPerDay: limit }),
         ...(patch.title !== undefined ? { title: patch.title } : {}),
         ...(patch.goal !== undefined ? { goal: patch.goal } : {}),
         enabledPhases: nextEnabled,

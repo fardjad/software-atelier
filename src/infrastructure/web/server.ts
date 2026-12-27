@@ -53,6 +53,7 @@ const configPatchSchema = z.object({
   title: z.string().min(1).optional(),
   goal: z.string().optional(),
   enabledPhases: z.array(phaseSchema).optional(),
+  agentLimitPerDay: z.number().positive().nullable().optional(),
 });
 
 /** Reads the optional `If-Match` header as the revision a write is based on. */
@@ -383,7 +384,10 @@ export function createAtelierApp(options: ServerOptions): Hono {
       title?: string;
       goal?: string;
       enabledPhases?: readonly PhaseId[];
+      agentLimitPerDay?: number | null;
     } = {};
+    if (body.agentLimitPerDay !== undefined)
+      patch.agentLimitPerDay = body.agentLimitPerDay;
     if (body.title !== undefined) patch.title = body.title;
     if (body.goal !== undefined) patch.goal = body.goal;
     if (body.enabledPhases !== undefined)

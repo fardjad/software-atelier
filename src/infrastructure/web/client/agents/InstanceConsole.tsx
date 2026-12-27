@@ -36,6 +36,8 @@ export function InstanceConsole({
     );
   }
   const group = state.groups.find((g) => g.id === instance.groupId);
+  // The last request can have gone far over the limit.
+  const more = Math.max(instance.atLimit ?? 0, group?.cost ?? 0) * 2;
   return (
     <ConsoleFrame
       name={instance.id}
@@ -75,6 +77,20 @@ export function InstanceConsole({
       }
       actions={
         <>
+          {instance.atLimit !== undefined && (
+            <BarButton
+              title="Lets this task cost more. The console lets you enter another amount."
+              onClick={() =>
+                agentsSource.act({
+                  type: "raise-limit",
+                  instanceId: instance.id,
+                  limit: more,
+                })
+              }
+            >
+              Allow {formatCost(more)}
+            </BarButton>
+          )}
           {group && (
             <BarButton
               onClick={() =>

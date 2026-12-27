@@ -59,10 +59,12 @@ export function startModelService(
       if (pathname === "/v1/key") return Response.json({ data: {} });
       if (pathname === "/v1/models/user") {
         return Response.json({
-          data: ["a/model", "b/model"].map((id) => ({
+          data: ["a/model", "b/model", "no-price/model"].map((id) => ({
             id,
             context_length: 200_000,
-            pricing: { prompt: "0.000003", completion: "0.000015" },
+            ...(id === "no-price/model"
+              ? {}
+              : { pricing: { prompt: "0.000003", completion: "0.000015" } }),
             supported_parameters: ["tools", "reasoning"],
           })),
         });

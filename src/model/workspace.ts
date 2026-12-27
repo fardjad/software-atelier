@@ -22,6 +22,8 @@ export interface WorkspaceConfig {
   /** Semantic version of the Playbook that last initialized or migrated this initiative. */
   readonly playbookVersion?: string;
   readonly enabledPhases: readonly PhaseId[];
+  /** What the built-in agents may cost each day, in dollars. Without it, there is no limit. */
+  readonly agentLimitPerDay?: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

@@ -19,17 +19,21 @@ import { getErrorMessage } from "./errors.ts";
 import { REFUSED } from "./hub-codes.ts";
 import {
   type AgentsState,
+  type AgentsUsage,
   agentActionSchema,
   type ControllerState,
   consoleMessageSchema,
   EMPTY_CONTROLLER_STATE,
   type Entry,
   isGroupOver,
+  isOverDay,
+  NO_USAGE,
   type TaskGroup,
 } from "./model.ts";
 import { createPeer, type Peer } from "./peer.ts";
 import type { ControllerSetup } from "./protocol.ts";
 import { createRunHistory, MAX_KEPT } from "./run-history.ts";
+import { createUsageLog, type UsageEntry } from "./usage-log.ts";
 
 const PATH = "/api/agents/";
 const PUBLISH_MS = 60;
@@ -71,6 +75,8 @@ interface Room {
   /** Done when the groups from before are there. */
   readonly loaded: Promise<void>;
   skills: readonly string[];
+  usage: AgentsUsage;
+  dayLimit: number | null;
   readonly tabs: Set<Socket>;
   /** The open consoles of each instance. */
   readonly viewers: Map<string, Set<Socket>>;
@@ -171,6 +177,28 @@ export function createAgentHub(options: {
   };
 
   const history = createRunHistory(workspaceDir);
+  const usageLog = createUsageLog(workspaceDir);
+
+  /** Why no new task may start today, if that is so. */
+  const dayProblem = (
+    usage: AgentsUsage,
+    dayLimit: number | null,
+  ): string | undefined =>
+    isOverDay({ usage, dayLimit })
+      ? `The agents used what they may cost today ($${((dayLimit ?? 0) + usage.allowedToday).toFixed(2)})`
+      : undefined;
+  const overDay = async (initiativeId: string) =>
+    dayProblem(
+      await usageLog.read(initiativeId),
+      roomOf(initiativeId).dayLimit,
+    );
+  const checkDay = async (initiativeId: string) => {
+    const room = roomOf(initiativeId);
+    room.usage = await usageLog.read(initiativeId);
+    const now = dayProblem(room.usage, room.dayLimit);
+    if (now !== room.setup?.dayProblem) await refresh(initiativeId);
+    else publish();
+  };
 
   /** Without its controller, a task cannot go on. It is back in line for another agent. */
   const given = (group: TaskGroup): TaskGroup => ({
@@ -198,6 +226,8 @@ export function createAgentHub(options: {
       groups,
       loaded: load(id, groups).catch(report),
       skills: [],
+      usage: NO_USAGE,
+      dayLimit: null,
       tabs: new Set(),
       viewers: new Map(),
     };
@@ -245,6 +275,8 @@ export function createAgentHub(options: {
         Object.entries(setup.settings).map(([id, s]) => [id, s.personal]),
       ),
       skills: room.skills,
+      usage: room.usage,
+      dayLimit: room.dayLimit,
       groups: [
         ...own,
         // The controller may know about one of them already.
@@ -258,15 +290,20 @@ export function createAgentHub(options: {
     const room = roomOf(initiativeId);
     await room.loaded;
     await service.inInitiative(initiativeId, async () => {
-      const [catalog, settings, waiting, known, operations] = await Promise.all(
-        [
+      const [catalog, settings, waiting, known, operations, config] =
+        await Promise.all([
           service.listAgents(),
           service.listAgentSettings(),
           service.listWaitingForAgents(),
           service.getKnownTools(),
           service.listOperations(),
-        ],
-      );
+          service.getConfig(),
+        ]);
+      // Last, because it can change while the rest is read.
+      const usage = await usageLog.read(initiativeId);
+      room.usage = usage;
+      room.dayLimit = config.agentLimitPerDay ?? null;
+      const problem = dayProblem(usage, room.dayLimit);
       room.setup = {
         initiativeId,
         cwd,
@@ -274,6 +311,7 @@ export function createAgentHub(options: {
         capabilities: catalog.capabilities,
         settings,
         keyExtensions,
+        ...(problem ? { dayProblem: problem } : {}),
         tools: [
           ...ATELIER_TOOLS,
           ...operations.map(({ name, description, input }) => ({
@@ -325,6 +363,7 @@ export function createAgentHub(options: {
     const calls: Record<string, (input: unknown) => Promise<unknown>> = {
       claim: async (input) => {
         const { agent, instance, leaseMs } = claimSchema.parse(input);
+        if (await overDay(initiativeId)) return null;
         return service.claimNextPendingSignal(undefined, leaseMs, undefined, {
           agent,
           instance,
@@ -405,6 +444,8 @@ export function createAgentHub(options: {
       },
       message: async (input) => {
         const { text, leaseMs, ...by } = messageSchema.parse(input);
+        const problem = await overDay(initiativeId);
+        if (problem) throw new Error(`${problem}.`);
         return {
           ...(await service.startMessage(text, leaseMs, by)),
           together: [],
@@ -428,6 +469,8 @@ export function createAgentHub(options: {
           : runAtelierTool(name, own, { service, workspaceDir });
       },
       active: async (input) => {
+        // A new day can have started.
+        checkDay(initiativeId).catch(report);
         const { ttlMs, agents, instances } = activeSchema.parse(input);
         await service.setActiveAgents(
           initiativeId,
@@ -479,6 +522,14 @@ export function createAgentHub(options: {
           readonly entry: Entry;
         };
         history.add(ws.data.initiativeId, groupId, [entry]).catch(report);
+        return;
+      }
+      case "usage": {
+        const { initiativeId } = ws.data;
+        usageLog
+          .add(initiativeId, data as UsageEntry)
+          .then(() => checkDay(initiativeId))
+          .catch(report);
         return;
       }
       case "draw": {
@@ -625,7 +676,15 @@ export function createAgentHub(options: {
     const peer = peerOf(rooms.get(data.initiativeId));
     if (data.kind === "state") {
       const action = agentActionSchema.safeParse(json);
-      if (action.success) peer?.tell("act", action.data);
+      if (!action.success) return;
+      if (action.data.type === "allow-today") {
+        usageLog
+          .allow(data.initiativeId, action.data.amount)
+          .then(() => checkDay(data.initiativeId))
+          .catch(report);
+        return;
+      }
+      peer?.tell("act", action.data);
       return;
     }
     const parsed = consoleMessageSchema.safeParse(json);

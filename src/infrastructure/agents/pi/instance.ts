@@ -4,6 +4,7 @@
  * from the controller.
  */
 import { join } from "node:path";
+import type { Usage } from "@earendil-works/pi-ai";
 import {
   createAgentSessionFromServices,
   createAgentSessionRuntime,
@@ -34,6 +35,7 @@ import type {
   FromInstance,
   InstanceMessage,
   InstanceStart,
+  MayAsk,
   ToInstance,
 } from "../protocol.ts";
 import { createBrowserTerminal } from "./browser-terminal.ts";
@@ -174,6 +176,85 @@ const ask = async (
   }
 };
 
+// --- Cost ---
+
+let onGoOn: (() => void) | undefined;
+
+const tellUsage = (model: string, usage: Usage, failed = false) => {
+  const { input, output, cacheRead, cacheWrite, cost } = usage;
+  const tokens = input + cacheRead + cacheWrite + output;
+  // Pi assumes that a model without a price costs nothing.
+  const isKnown =
+    cost.totalFromProvider === true ||
+    tokens === 0 ||
+    models?.some((m) => m.id === model && m.price !== null);
+  tell("usage", {
+    at: new Date().toISOString(),
+    model,
+    input: input + cacheRead + cacheWrite,
+    cached: cacheRead,
+    cacheWrite,
+    output,
+    cost: isKnown ? cost.total : null,
+    ...(cost.totalFromProvider ? { reported: true as const } : {}),
+    ...(failed ? { failed: true as const } : {}),
+  });
+};
+
+/** Stands still before a request if the tasks cost too much already, and asks what to do. */
+const underLimit = async (ctx: ExtensionContext) => {
+  for (;;) {
+    const { over } = (await controller.call("mayAsk")) as MayAsk;
+    if (!over || ctx.signal?.aborted) return;
+    const closed = new AbortController();
+    try {
+      const goOn = new Promise<void>((resolve) => {
+        onGoOn = resolve;
+        ctx.signal?.addEventListener("abort", () => resolve());
+      });
+      askForMore(over, ctx, closed.signal).catch(() => {});
+      await goOn;
+    } finally {
+      onGoOn = undefined;
+      closed.abort();
+    }
+  }
+};
+
+const askForMore = async (
+  { limit, spent }: NonNullable<MayAsk["over"]>,
+  ctx: ExtensionContext,
+  signal: AbortSignal,
+): Promise<void> => {
+  const dollars = (n: number) => `$${n.toFixed(2)}`;
+  const heading = `This cost ${dollars(spent)}, and the limit is ${dollars(limit)}. May it cost more?`;
+  // The last request can have gone far over the limit.
+  const more = Math.max(limit, spent) * 2;
+  const twice = `Up to ${dollars(more)}`;
+  const other = "Another amount…";
+  while (!signal.aborted) {
+    const chosen = await ctx.ui.select(heading, [twice, other, "Stop"], {
+      signal,
+    });
+    if (signal.aborted) return;
+    if (chosen !== twice && chosen !== other) break;
+    const amount =
+      chosen === twice
+        ? more
+        : Number(
+            (await ctx.ui.input("How many dollars in total?", "", { signal }))
+              ?.replace(",", ".")
+              .replace("$", ""),
+          );
+    try {
+      if (amount) await controller.call("raise", { limit: amount });
+    } catch (error) {
+      ctx.ui.notify(getErrorMessage(error), "warning");
+    }
+  }
+  if (!signal.aborted) void runtime.session.abort();
+};
+
 /** Esc stops the task, as it does everywhere else. */
 const askHere = async (
   id: string,
@@ -285,7 +366,7 @@ function reporting(pi: ExtensionAPI): void {
     });
     return handled;
   });
-  pi.on("message_start", ({ message }) => {
+  pi.on("message_start", ({ message }, ctx) => {
     if (message.role !== "user") return;
     if (ownPrompt) {
       ownPrompt = false;
@@ -301,7 +382,11 @@ function reporting(pi: ExtensionAPI): void {
     const typed = queued.includes(text) ? text : (queued[0] ?? text);
     queued = queued.filter((_, i) => i !== queued.indexOf(typed));
     told = sayMessage({ text: typed });
-    told.catch(() => runtime.session.abort());
+    told.catch((error) => {
+      ctx.ui.setEditorText(typed);
+      ctx.ui.notify(getErrorMessage(error), "warning");
+      void runtime.session.abort();
+    });
   });
   pi.on("tool_call", async ({ toolName }, ctx) => {
     await told;
@@ -346,8 +431,19 @@ function reporting(pi: ExtensionAPI): void {
       output: outputOf(result),
     });
   });
+  pi.on("context", async (_event, ctx) => {
+    // Without this, a refused message would still reach the model.
+    await told.catch(() => {});
+    await underLimit(ctx);
+  });
+  // A summary of the context is a request as well.
+  pi.on("session_compact", ({ compactionEntry }) => {
+    const model = runtime.session.model?.id;
+    if (compactionEntry.usage && model) tellUsage(model, compactionEntry.usage);
+  });
   pi.on("message_end", ({ message }) => {
     if (message.role !== "assistant") return;
+    tellUsage(message.model, message.usage, message.stopReason === "error");
     for (const part of message.content) {
       if (part.type === "text" && part.text.trim()) {
         record({ kind: "text", text: part.text.trim() });
@@ -422,6 +518,7 @@ const { terminal, handle } = createBrowserTerminal((text) =>
   tell("draw", { text }),
 );
 let tui: TUI | undefined;
+let { models } = setup;
 const { settings, agent, tools } = setup;
 const agentDir = join(setup.home, "pi");
 const modelRuntime = await ModelRuntime.create({
@@ -432,7 +529,7 @@ const modelRuntime = await ModelRuntime.create({
 removeOtherProviders(modelRuntime);
 const offer = (models: InstanceStart["models"]) =>
   offerModels(modelRuntime, models, settings.model, getKey);
-offer(setup.models);
+offer(models);
 
 const settingsManager = SettingsManager.inMemory({
   quietStartup: true,
@@ -539,6 +636,9 @@ onTold = (name, data) => {
     case "resume":
       void run(() => prompt(RESUME));
       return;
+    case "goOn":
+      onGoOn?.();
+      return;
     case "answered":
       onAnswered?.((data as ToInstance["answered"]).text);
       return;
@@ -560,7 +660,8 @@ onTold = (name, data) => {
       frozen = (data as ToInstance["freeze"]).frozen;
       return;
     case "models":
-      offer(data as ToInstance["models"]);
+      models = data as ToInstance["models"];
+      offer(models);
       return;
     case "console":
       handle(data as ToInstance["console"], () => tui?.requestRender(true));

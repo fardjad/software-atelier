@@ -9,6 +9,7 @@ import type { ToolInfo } from "./atelier-tools.ts";
 import type { KeyExtension } from "./key-suppliers.ts";
 import type { Entry } from "./model.ts";
 import type { OfferedModel } from "./model-access.ts";
+import type { UsageEntry } from "./usage-log.ts";
 
 /** What a controller needs to know about its initiative. It gets it again after each change. */
 export interface ControllerSetup {
@@ -20,6 +21,8 @@ export interface ControllerSetup {
   readonly settings: Readonly<Record<string, EffectiveSettings>>;
   /** Extensions of the workspace that can supply keys. */
   readonly keyExtensions: readonly KeyExtension[];
+  /** Why no new task may start today. */
+  readonly dayProblem?: string;
   /** What the web app does for agents, with one tool for each operation. */
   readonly tools: readonly ToolInfo[];
 }
@@ -79,6 +82,8 @@ export interface ToInstance {
   readonly interrupt: null;
   /** The question that it waits for has an answer, given here or somewhere else. */
   readonly answered: { readonly text: string };
+  /** Its tasks may cost more now. */
+  readonly goOn: null;
   /** Continues what stopped because the key was rejected. */
   readonly resume: null;
   /** Until when it may act. After that, somebody else could have its tasks. */
@@ -98,6 +103,17 @@ export interface ToInstance {
     | { readonly type: "hide" };
 }
 
+export type RequestUsage = Omit<
+  UsageEntry,
+  "agentId" | "instanceId" | "groupId"
+>;
+
+/** The answer to an instance that wants to send a request. */
+export interface MayAsk {
+  /** Set if the tasks may not cost more, in dollars. */
+  readonly over?: { readonly limit: number; readonly spent: number };
+}
+
 /** What an instance tells the controller. */
 export interface FromInstance {
   readonly ready: null;
@@ -105,6 +121,8 @@ export interface FromInstance {
   readonly shutDown: null;
   readonly draw: { readonly text: string };
   readonly entry: Entry;
+  /** What a request to a model used. */
+  readonly usage: RequestUsage;
   /** What it does right now. */
   readonly action: { readonly text: string };
   /** It has nothing left to do. */

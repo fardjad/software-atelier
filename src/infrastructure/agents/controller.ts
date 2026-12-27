@@ -32,8 +32,11 @@ import type {
   FromInstance,
   InstanceMessage,
   InstanceSetup,
+  MayAsk,
+  RequestUsage,
   ToInstance,
 } from "./protocol.ts";
+import type { UsageEntry } from "./usage-log.ts";
 
 /** The process of an instance, seen from the controller. */
 export interface InstanceProcess {
@@ -103,6 +106,10 @@ interface Work {
   items: readonly TaskDelivery[];
   /** What the user typed while it worked on this. */
   readonly messages: UserMessage[];
+  /** What its requests cost so far, as far as that is known, in dollars. */
+  spent: number;
+  /** A higher limit that the user allowed for these tasks. */
+  raised?: number;
   claimUntil: number;
   renewedAt: number;
   reminded: boolean;
@@ -151,7 +158,16 @@ export function createController(options: {
 
   // --- What others see ---
 
-  const problems = (): Record<string, string> => {
+  /** Why no new task starts. */
+  const problems = (): Record<string, string> =>
+    setup?.dayProblem
+      ? Object.fromEntries(
+          activeAgents().map(({ id }) => [id, setup?.dayProblem ?? ""]),
+        )
+      : agentProblems();
+
+  /** Why an agent cannot work at all. */
+  const agentProblems = (): Record<string, string> => {
     const found: Record<string, string> = {};
     for (const agent of setup?.agents ?? []) {
       const settings = setup?.settings[agent.id];
@@ -190,14 +206,15 @@ export function createController(options: {
   const publishGroup = (work: Work) => app.tell("group", work.group);
 
   /** What happened while the web app was away. */
-  const unsent: { readonly groupId: string; readonly entry: Entry }[] = [];
+  const unsent: { readonly name: "entry" | "usage"; readonly data: unknown }[] =
+    [];
   const record = (groupId: string, entry: Entry) => {
-    unsent.push({ groupId, entry });
-    sendRecords();
+    unsent.push({ name: "entry", data: { groupId, entry } });
+    sendUnsent();
   };
-  const sendRecords = () => {
+  const sendUnsent = () => {
     if (!app.connected()) return;
-    for (const one of unsent.splice(0)) app.tell("entry", one);
+    for (const { name, data } of unsent.splice(0)) app.tell(name, data);
   };
 
   /** The agents that run, so that the web app sends their tasks here and not to your own agent. */
@@ -277,6 +294,9 @@ export function createController(options: {
           ...(data as FromInstance["draw"]),
         });
         return;
+      case "usage":
+        onUsage(instance, data as FromInstance["usage"]);
+        return;
       case "action":
         instance.action = (data as FromInstance["action"]).text;
         break;
@@ -310,6 +330,10 @@ export function createController(options: {
     if (name === "message") {
       return message(instance, input as InstanceMessage);
     }
+    if (name === "mayAsk") return mayAsk(instance);
+    if (name === "raise") {
+      return raise(instance, (input as { readonly limit: number }).limit);
+    }
     if (name === "ask") return ask(instance, input as AskCall);
     // The person chose or typed this in the console.
     if (name === "answer") return app.call("answer", input);
@@ -324,6 +348,81 @@ export function createController(options: {
       });
     }
     throw new Error(`The controller does not know "${name}".`);
+  };
+
+  // --- Cost ---
+
+  const onUsage = (instance: Instance, usage: RequestUsage) => {
+    const { work } = instance;
+    const entry: UsageEntry = {
+      ...usage,
+      agentId: instance.agentId,
+      instanceId: instance.id,
+      ...(work ? { groupId: work.group.id } : {}),
+    };
+    unsent.push({ name: "usage", data: entry });
+    sendUnsent();
+    if (!work) return;
+    const { tokens, cost } = work.group;
+    work.spent += entry.cost ?? 0;
+    work.group.cost =
+      cost === null || entry.cost === null ? null : cost + entry.cost;
+    work.group.tokens = {
+      input: tokens.input + entry.input,
+      cached: tokens.cached + entry.cached,
+      output: tokens.output + entry.output,
+    };
+    publishGroup(work);
+  };
+
+  /** What the tasks may cost. A limit that somebody raised in the settings applies right away. */
+  const limitOf = ({ agentId, work }: Instance): number | null => {
+    const limit = setup?.settings[agentId]?.settings.costLimit ?? null;
+    return limit === null ? null : Math.max(limit, work?.raised ?? 0);
+  };
+
+  const mayAsk = (instance: Instance): MayAsk => {
+    const { work } = instance;
+    const limit = limitOf(instance);
+    if (!work || limit === null || work.spent < limit) return {};
+    if (instance.atLimit === undefined) {
+      record(work.group.id, {
+        kind: "note",
+        text: `Stopped at the limit of $${limit.toFixed(2)}`,
+      });
+    }
+    instance.atLimit = limit;
+    instance.status = "waiting";
+    instance.action = `Reached its limit of $${limit.toFixed(2)}`;
+    publish();
+    return { over: { limit, spent: work.spent } };
+  };
+
+  /** Lets an instance go on if its tasks may cost more now. */
+  const checkLimit = (instance: Instance) => {
+    if (instance.atLimit === undefined || !instance.work) return;
+    const limit = limitOf(instance);
+    if (limit !== null && instance.work.spent >= limit) return;
+    delete instance.atLimit;
+    delete instance.action;
+    instance.status = "working";
+    record(instance.work.group.id, {
+      kind: "note",
+      text:
+        limit === null
+          ? "Goes on without a limit"
+          : `Goes on, with a limit of $${limit.toFixed(2)}`,
+    });
+    instance.process.tell("goOn", null);
+    publish();
+  };
+
+  const raise = (instance: Instance, limit: number) => {
+    if (!instance.work || !(limit > instance.work.spent)) {
+      throw new Error("The new limit has to be higher than the cost so far.");
+    }
+    instance.work.raised = limit;
+    checkLimit(instance);
   };
 
   // --- Results ---
@@ -585,6 +684,7 @@ export function createController(options: {
     delete instance.work;
     delete instance.groupId;
     delete instance.action;
+    delete instance.atLimit;
     setPaused(instance, false);
     delete instance.waitsForAccess;
     instance.status = "idle";
@@ -737,6 +837,7 @@ export function createController(options: {
       signalIds: works.map((w) => w.signal.id),
       items,
       messages: [],
+      spent: 0,
       claimUntil: claimEnd(claimed),
       renewedAt: now,
       reminded: false,
@@ -754,7 +855,7 @@ export function createController(options: {
         })),
         startedAt: now,
         tokens: { input: 0, cached: 0, output: 0 },
-        cost: null,
+        cost: 0,
       },
     };
     instance.work = work;
@@ -892,11 +993,12 @@ export function createController(options: {
   const onAccessChange = () => {
     publish();
     for (const instance of instances.values()) {
+      checkLimit(instance);
       instance.process.tell(
         "models",
         access?.modelsFor(instance.agentId) ?? null,
       );
-      if (instance.waitsForAccess && !problems()[instance.agentId]) {
+      if (instance.waitsForAccess && !agentProblems()[instance.agentId]) {
         delete instance.waitsForAccess;
         instance.status = "working";
         instance.process.tell("resume", null);
@@ -918,6 +1020,11 @@ export function createController(options: {
             result: "skipped",
           });
         }
+        return;
+      }
+      case "raise-limit": {
+        const instance = target(action.instanceId);
+        if (instance) raise(instance, action.limit);
         return;
       }
       case "shut-down": {
@@ -984,7 +1091,7 @@ export function createController(options: {
       if (!connected) return;
       saidActive = "";
       publish();
-      sendRecords();
+      sendUnsent();
       for (const instance of instances.values()) {
         if (instance.work) publishGroup(instance.work);
         hold(instance, true).catch(report);

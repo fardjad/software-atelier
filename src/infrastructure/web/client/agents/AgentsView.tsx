@@ -6,7 +6,7 @@ import type {
   AgentsState,
   TaskGroup,
 } from "../../../agents/model.ts";
-import { accessOf } from "../../../agents/model.ts";
+import { accessOf, isOverDay } from "../../../agents/model.ts";
 import type { PhaseViewTarget } from "../navigation.ts";
 import { AgentConnections } from "./AgentConnections.tsx";
 import { AgentCosts } from "./AgentCosts.tsx";
@@ -78,18 +78,27 @@ export function AgentsView({
       className="mx-auto max-w-5xl space-y-4"
       data-atelier-component="agents-view"
     >
-      <p
-        className="border px-3 py-2 text-xs"
-        style={{
-          backgroundColor: "var(--warn-subtle)",
-          borderColor: "var(--warn-border)",
-          color: "var(--warn-text)",
-        }}
-        data-atelier-component="agents-unfinished-note"
-      >
-        This is still being built. Agents work on tasks once you start a
-        controller, but there is no cost limit yet.
-      </p>
+      {isOverDay(state) && section !== "costs" && (
+        <p
+          role="alert"
+          className="border px-3 py-2 text-sm"
+          style={{
+            backgroundColor: "var(--warn-subtle)",
+            borderColor: "var(--warn-border)",
+            color: "var(--warn-text)",
+          }}
+          data-atelier-component="agents-day-limit-reached"
+        >
+          The agents used what they may cost today, so no new task starts.{" "}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() => onNavigate({ kind: "agents", section: "costs" })}
+          >
+            Open Costs
+          </button>
+        </p>
+      )}
       {state.connected && blocked.length > 0 && section !== "connections" && (
         <p
           role="alert"
@@ -196,7 +205,6 @@ function Header({
   const waiting = state.groups
     .filter((g) => g.status === "ready")
     .reduce((n, g) => n + g.tasks.length, 0);
-  const total = state.groups.reduce((sum, s) => sum + (s.cost ?? 0), 0);
   const command = `atelier controller --initiative ${initiativeId}`;
   const [copied, setCopied] = useState(false);
   return (
@@ -205,7 +213,8 @@ function Header({
       {state.connected ? (
         <p className="at-text-support mt-1 text-sm">
           {state.instances.length} instances, {working} working, {waiting}{" "}
-          {waiting === 1 ? "task" : "tasks"} in line, {formatCost(total)} so far
+          {waiting === 1 ? "task" : "tasks"} in line,{" "}
+          {formatCost(state.usage.total.cost)} so far
           <span className="ml-3">
             <ManageButtons state={state} target={{}} of="all instances" />
           </span>

@@ -1,6 +1,7 @@
 /** Typing to agents in their consoles, with real instances and a service that plays the model. */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import type { AgentSettings } from "./model/index.ts";
 import {
   accessTo,
   modelService,
@@ -458,6 +459,214 @@ describe("typing to an agent", () => {
         skipped: true,
       });
       expect((await user.getRecord("questions", id))?.data.status).toBe("open");
+    },
+    LIMIT,
+  );
+});
+
+describe("what agents cost", () => {
+  /** Two calls of a tool, and then a result. */
+  const working = ({ last, messages, taskIds }: ModelRequest): Answer => {
+    const calls = messages.filter((m) => m.role === "tool").length;
+    return last === "Hello" || calls >= 2
+      ? finishCall(taskIds, "done", "Written")
+      : { tool: "atelier_outline", input: {} };
+  };
+  /** Fresh, so that earlier results of tools do not count. */
+  const start = async (
+    settings: Partial<AgentSettings> = {},
+    answer: (request: ModelRequest) => Answer | Promise<Answer> = working,
+  ) => {
+    const service = modelService(answer);
+    const web = await setUpAgents();
+    await web.user.changeSharedSettings(["editor"], () => settings);
+    const { controller } = web.connect(
+      SLOWER,
+      accessTo(service.address),
+      await realInstances(),
+    );
+    const tab = await web.watch();
+    return { ...web, service, controller, tab };
+  };
+
+  test(
+    "every request counts, also a failed one, for the task, the agent, and the initiative",
+    async () => {
+      let failed = false;
+      const web = await start({}, (request) => {
+        if (failed) return working(request);
+        failed = true;
+        return { status: 500, message: "Broken" };
+      });
+      const sent = await web.comment("Shorten");
+      await until("done", async () => (await web.taskOf(sent))?.finishedAt);
+      const { requests } = web.service;
+      expect(requests).toHaveLength(4);
+      const usage = await until("usage", () => {
+        const now = web.tab.state().usage;
+        return now.total.requests === 4 ? now : null;
+      });
+      // Three answers, each with 200 new, 800 cached, and 100 written tokens.
+      expect(usage.total).toMatchObject({
+        unknown: 0,
+        input: 3000,
+        cached: 2400,
+        output: 300,
+      });
+      expect(usage.total.cost).toBeGreaterThan(0);
+      expect(usage.agents.editor).toEqual(usage.total);
+      expect(usage.today).toBeCloseTo(usage.total.cost);
+      const group = await until("the task", () =>
+        web.tab.state().groups.find((g) => g.status === "done"),
+      );
+      expect(group.cost).toBeCloseTo(usage.total.cost);
+      expect(group.tokens).toEqual({ input: 3000, cached: 2400, output: 300 });
+
+      await web.stopWeb();
+      await web.startWeb();
+      const later = await web.watch();
+      expect(later.state().usage.total).toEqual(usage.total);
+    },
+    LIMIT,
+  );
+
+  test(
+    "at its limit, an agent stops and asks, and goes on with a higher one",
+    async () => {
+      const web = await start({ costLimit: 0.001 });
+      const sent = await web.comment("Shorten");
+      const atLimit = () =>
+        until("the limit", () =>
+          web.controller.state().instances.find((i) => i.atLimit !== undefined),
+        );
+      expect(await atLimit()).toMatchObject({
+        status: "waiting",
+        atLimit: 0.001,
+      });
+      const console = await web.openConsole("editor-1");
+      await until("the question", () =>
+        console.drawn().includes("May it cost more?"),
+      );
+      await Bun.sleep(300);
+      expect(web.service.requests).toHaveLength(1);
+      expect((await web.taskOf(sent))?.finishedAt).toBeUndefined();
+
+      // In the console, only as far as it was allowed.
+      console.type(ENTER);
+      await until("one more", () => web.service.requests.length === 2);
+      const next = await until("the next limit", () =>
+        web.controller.state().instances.find((i) => (i.atLimit ?? 0) > 0.001),
+      );
+      web.tab.act({ type: "raise-limit", instanceId: next.id, limit: 1 });
+      await until("done", async () => (await web.taskOf(sent))?.finishedAt);
+      expect((await web.taskOf(sent))?.status).toBe("done");
+      expect(web.service.requests).toHaveLength(3);
+      expect(web.controller.state().instances[0]?.atLimit).toBeUndefined();
+    },
+    LIMIT,
+  );
+
+  test(
+    "a higher limit in the settings applies right away, and Esc stops the task",
+    async () => {
+      const web = await start({ costLimit: 0.001 });
+      const isAtLimit = () =>
+        web.controller.state().instances.some((i) => i.atLimit !== undefined);
+      const first = await web.comment("Shorten");
+      await until("the limit", isAtLimit);
+      await web.user.changeSharedSettings(["editor"], () => ({ costLimit: 1 }));
+      await until("done", async () => (await web.taskOf(first))?.finishedAt);
+
+      await web.user.changeSharedSettings(["editor"], () => ({
+        costLimit: 0.001,
+      }));
+      await until("setup", async () => {
+        const { settings } = web.tab.state();
+        return settings.editor?.costLimit === 0.001;
+      });
+      const console = await web.openConsole("editor-1");
+      await console.type("/clear");
+      const second = await web.comment("Shorten more", "other");
+      await until("the limit", isAtLimit);
+      await until("the question", () =>
+        console.drawn().includes("May it cost more?"),
+      );
+      console.type(ESC);
+      await until("closed", async () => (await web.taskOf(second))?.finishedAt);
+      expect((await web.taskOf(second))?.status).toBe("closed");
+    },
+    LIMIT,
+  );
+
+  test(
+    "a model without a price has an unknown cost",
+    async () => {
+      const web = await start({ model: "no-price/model", costLimit: 0.001 });
+      const sent = await web.comment("Shorten");
+      await until("done", async () => (await web.taskOf(sent))?.finishedAt);
+      const usage = await until("usage", () => {
+        const now = web.tab.state().usage;
+        return now.total.requests === 3 ? now : null;
+      });
+      expect(usage.total).toMatchObject({ cost: 0, unknown: 3, input: 3000 });
+      expect(web.tab.state().groups[0]?.cost).toBeNull();
+    },
+    LIMIT,
+  );
+
+  test(
+    "at the limit of the day, nothing new starts until the user allows more",
+    async () => {
+      const web = await start();
+      await web.user.updateConfig({ agentLimitPerDay: 0.001 });
+      await until("setup", () => web.tab.state().dayLimit === 0.001);
+      const first = await web.comment("Shorten");
+      // It costs more than the limit, and still finishes.
+      await until("done", async () => (await web.taskOf(first))?.finishedAt);
+      expect((await web.taskOf(first))?.status).toBe("done");
+
+      const second = await web.comment("Shorten more", "other");
+      const reason = await until("the reason", () =>
+        web.tab.state().groups.find((g) => g.reason),
+      );
+      expect(reason.reason).toContain("used what they may cost today");
+      const console = await web.openConsole("editor-1");
+      await until("drawn", () => console.drawn().includes("a/model"));
+      console.type("Hello");
+      await Bun.sleep(60);
+      console.type(ENTER);
+      await until("refused", () => console.drawn().includes("may cost today"));
+      expect(web.service.requests).toHaveLength(3);
+      expect((await web.taskOf(second))?.finishedAt).toBeUndefined();
+
+      web.tab.act({ type: "allow-today", amount: 1 });
+      await until("done", async () => (await web.taskOf(second))?.finishedAt);
+      await until("shown", () => web.tab.state().usage.allowedToday === 1);
+    },
+    LIMIT,
+  );
+
+  test(
+    "requests of two instances start the same, so that both can use the cache",
+    async () => {
+      const web = await start();
+      for (const body of ["Shorten", "Shorten more"]) {
+        const sent = await web.comment(body);
+        await until("done", async () => (await web.taskOf(sent))?.finishedAt);
+        await until("idle", () =>
+          web.controller.state().instances.every((i) => i.status === "idle"),
+        );
+        web.tab.act({ type: "shut-down", instanceId: "editor-1" });
+        await until("gone", () => !web.controller.state().instances[0]);
+      }
+      expect(web.service.requests).toHaveLength(6);
+      const starts = web.service.requests.map((r) =>
+        JSON.stringify([r.system, r.tools]),
+      );
+      expect(new Set(starts).size).toBe(1);
+      for (const word of ["editor-1", web.initiativeId, "sig-"]) {
+        expect(starts[0]).not.toContain(word);
+      }
     },
     LIMIT,
   );

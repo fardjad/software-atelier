@@ -405,7 +405,11 @@ function AgentForm({
         </Row>
         <Row
           label="Cost limit for each task, in dollars"
-          help="The agent stops there and asks you. Leave it empty for no limit."
+          help={
+            model && !price
+              ? "This limit cannot work, because the price of the model is unknown."
+              : "The agent stops there and asks you. Leave it empty for no limit."
+          }
         >
           <input
             type="number"

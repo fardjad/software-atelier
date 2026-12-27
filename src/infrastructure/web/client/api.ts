@@ -159,6 +159,7 @@ export async function patchConfig(patch: {
   readonly title?: string;
   readonly goal?: string;
   readonly enabledPhases?: readonly PhaseId[];
+  readonly agentLimitPerDay?: number | null;
 }): Promise<void> {
   await requestJson("/api/config", {
     method: "PATCH",

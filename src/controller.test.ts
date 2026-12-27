@@ -54,8 +54,8 @@ describe("controller", () => {
     await until("back", () => first.app.connected());
 
     await first.controller.stop();
-    await Bun.sleep(50);
     first.app.close();
+    await until("released", async () => !(await owner()));
     const fourth = connect();
     await until("connected", () => fourth.app.connected());
 

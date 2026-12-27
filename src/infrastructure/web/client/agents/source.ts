@@ -3,6 +3,7 @@ import {
   type AgentAction,
   type AgentsState,
   EMPTY_CONTROLLER_STATE,
+  NO_USAGE,
 } from "../../../agents/model.ts";
 import {
   getShownInitiative,
@@ -19,6 +20,8 @@ const LOADING: AgentsState = {
   personal: {},
   skills: [],
   groups: [],
+  usage: NO_USAGE,
+  dayLimit: null,
 };
 
 export function agentsSocketUrl(path: string): string {

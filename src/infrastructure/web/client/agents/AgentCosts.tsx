@@ -1,6 +1,9 @@
+import { useState } from "react";
 import type { AgentsState, TaskGroup } from "../../../agents/model.ts";
-import { settingsOf } from "../../../agents/model.ts";
+import { isOverDay, settingsOf } from "../../../agents/model.ts";
+import { patchConfig } from "../api.ts";
 import { agentName, formatCost, formatTokens } from "./shared.tsx";
+import { agentsSource } from "./source.ts";
 
 export function AgentCosts({
   state,
@@ -10,23 +13,11 @@ export function AgentCosts({
   readonly onOpenTask: (id: string) => void;
 }) {
   const started = state.groups.filter((s) => s.startedAt);
-  const rows = state.agents
-    .map((agent) => {
-      const own = started.filter((s) => s.agentId === agent.id);
-      return {
-        agent,
-        own,
-        cost: total(own),
-        unknown: own.some((s) => s.cost === null),
-        input: own.reduce((n, s) => n + s.tokens.input, 0),
-        cached: own.reduce((n, s) => n + s.tokens.cached, 0),
-        output: own.reduce((n, s) => n + s.tokens.output, 0),
-      };
-    })
-    .filter((r) => r.own.length > 0)
+  const { usage } = state;
+  const rows = Object.entries(usage.agents)
+    .map(([id, totals]) => ({ id, ...totals }))
     .sort((a, b) => b.cost - a.cost);
   const highest = Math.max(...rows.map((r) => r.cost), 0.0001);
-  const unknown = started.filter((s) => s.cost === null).length;
   // A scout counts toward the task that asked for it.
   const groups = started
     .filter((s) => !s.parentId)
@@ -42,13 +33,16 @@ export function AgentCosts({
   return (
     <div className="space-y-6" data-atelier-component="agents-costs">
       <p className="text-sm">
-        <span className="text-2xl font-bold">{formatCost(total(started))}</span>{" "}
+        <span className="text-2xl font-bold">
+          {formatCost(usage.total.cost)}
+        </span>{" "}
         <span className="at-text-support">
           in this initiative
-          {unknown > 0 &&
-            `, without ${unknown} ${unknown === 1 ? "task" : "tasks"} of unknown cost`}
+          {usage.total.unknown > 0 &&
+            `, without ${usage.total.unknown} ${usage.total.unknown === 1 ? "request" : "requests"} of unknown cost`}
         </span>
       </p>
+      <DayLimit state={state} />
       <section data-atelier-component="agents-costs-by-agent">
         <h3 className="mb-1.5 text-sm font-semibold">By agent</h3>
         <div className="at-surface overflow-x-auto border">
@@ -64,16 +58,18 @@ export function AgentCosts({
             </thead>
             <tbody className="tabular-nums">
               {rows.map((r) => (
-                <tr key={r.agent.id} className="at-border-subtle border-t">
+                <tr key={r.id} className="at-border-subtle border-t">
                   <td className="px-3 py-2">
-                    <span className="font-semibold">{r.agent.name}</span>
+                    <span className="font-semibold">
+                      {agentName(state, r.id)}
+                    </span>
                     <span className="at-text-muted block text-xs">
-                      {settingsOf(state, r.agent.id)?.model}
+                      {settingsOf(state, r.id)?.model}
                     </span>
                   </td>
                   <td className="px-3 py-2">
                     <span className="block">
-                      {r.unknown && r.cost === 0
+                      {r.unknown > 0 && r.cost === 0
                         ? "Unknown"
                         : formatCost(r.cost)}
                     </span>
@@ -134,4 +130,89 @@ export function AgentCosts({
 
 function total(groups: readonly TaskGroup[]): number {
   return groups.reduce((sum, s) => sum + (s.cost ?? 0), 0);
+}
+
+/** What the agents may cost each day, and how much of that is left. */
+function DayLimit({ state }: { readonly state: AgentsState }) {
+  const { usage, dayLimit } = state;
+  const [typed, setTyped] = useState<string | null>(null);
+  const [problem, setProblem] = useState("");
+  const value = typed ?? (dayLimit === null ? "" : String(dayLimit));
+  const isOver = isOverDay(state);
+  return (
+    <section
+      className="at-surface border p-3"
+      data-atelier-component="agents-day-limit"
+    >
+      <form
+        className="flex flex-wrap items-center gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setProblem("");
+          patchConfig({
+            agentLimitPerDay: value === "" ? null : Number(value),
+          }).then(
+            () => setTyped(null),
+            (err: Error) => setProblem(`Not saved: ${err.message}`),
+          );
+        }}
+      >
+        <label className="mr-auto flex flex-wrap items-center gap-x-6 gap-y-2">
+          <span>
+            <span className="block text-sm font-semibold">
+              Limit for each day, in dollars
+            </span>
+            <span className="at-text-support mt-0.5 block text-xs">
+              At this limit, running tasks finish and no new one starts. Leave
+              it empty for no limit. Unknown costs do not count.
+            </span>
+          </span>
+          <input
+            type="number"
+            min={0.01}
+            step="0.01"
+            className="at-input w-28 px-2 py-1 text-sm"
+            value={value}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+        </label>
+        <button
+          type="submit"
+          className="at-btn-secondary px-2.5 py-1 text-xs"
+          disabled={typed === null}
+        >
+          Save
+        </button>
+      </form>
+      <p className="mt-2 text-sm" role={isOver ? "alert" : undefined}>
+        {formatCost(usage.today)} today
+        {dayLimit !== null &&
+          usage.allowedToday > 0 &&
+          `, and you allowed ${formatCost(usage.allowedToday)} more than the limit`}
+        {isOver && dayLimit !== null && (
+          <>
+            . No new task starts until tomorrow.{" "}
+            <button
+              type="button"
+              className="at-btn-secondary px-2 py-0.5 text-xs"
+              onClick={() =>
+                agentsSource.act({
+                  type: "allow-today",
+                  // Counts from what they used already, which can be more than the limit.
+                  amount: usage.today - usage.allowedToday,
+                })
+              }
+            >
+              Allow {formatCost(dayLimit)} more today
+            </button>
+          </>
+        )}
+      </p>
+      {problem && (
+        <p role="alert" className="mt-1 text-xs">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
 }
