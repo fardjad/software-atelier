@@ -1,0 +1,17 @@
+{
+  "id": "term-agents-instance",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-instance",
+    "area": "Agents",
+    "term": "Instance",
+    "definition": "A running copy of an agent, such as editor-1, in its own process. It works on one task group at a time and is starting, idle, working, or waiting for you.",
+    "aliases": [],
+    "invariants": [
+      "The number of instances stays between the minimum and maximum of the agent.",
+      "An instance without a task costs nothing."
+    ],
+    "updatedAt": "2026-12-26T22:54:24.439Z"
+  },
+  "updatedAt": "2026-12-26T22:54:24.439Z"
+}

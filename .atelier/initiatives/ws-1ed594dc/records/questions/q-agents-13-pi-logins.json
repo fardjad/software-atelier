@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-13-pi-logins",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-13-pi-logins",
+    "phase": "discuss",
+    "title": "May agents also use logins that you already have in Pi?",
+    "prompt": "You may have signed in to models in Pi, for example with a subscription. The question is whether built-in agents use these if nothing is set up in Atelier.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "no",
+        "label": "No, only what is set up in Atelier (recommended)",
+        "description": "You always see in one place which account pays and where requests go. If you chose the EU address, nothing goes elsewhere by accident."
+      },
+      {
+        "id": "choose",
+        "label": "Only if you select it in Atelier",
+        "description": "An existing login appears as another choice for where the key comes from. It is more to build and to test."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "no"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T23:29:21.663Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-26T23:12:15.104Z",
+    "updatedAt": "2026-12-26T23:29:22.721Z"
+  },
+  "updatedAt": "2026-12-26T23:29:22.721Z"
+}

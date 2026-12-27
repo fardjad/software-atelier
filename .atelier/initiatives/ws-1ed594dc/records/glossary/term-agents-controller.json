@@ -1,0 +1,16 @@
+{
+  "id": "term-agents-controller",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-controller",
+    "area": "Agents",
+    "term": "Controller",
+    "definition": "The process that runs the instances of one initiative. You start it in a terminal, and it connects to the web app.",
+    "aliases": [],
+    "invariants": [
+      "An initiative has at most one controller."
+    ],
+    "updatedAt": "2026-12-26T22:21:19.587Z"
+  },
+  "updatedAt": "2026-12-26T22:21:19.587Z"
+}

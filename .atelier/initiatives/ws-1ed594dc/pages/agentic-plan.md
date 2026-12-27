@@ -1,6 +1,6 @@
 ---
 slug: agentic-plan
-type: executable-plan
+type: note
 phase: plan
 order: 10
 dependsOn:
@@ -18,8 +18,10 @@ dependsOn:
 title: Tracked tasks and shared operations
 summary: "The first part of agentic execution: results for each comment, and one
   checked command to apply a decision."
-updatedAt: 2026-12-26T18:55:33.280Z
+updatedAt: 2026-12-26T21:38:08.113Z
 ---
+
+This plan is finished, and the build report describes the result. The next plan is [First built-in agents](page:agents-plan).
 
 ## Outcome
 
@@ -33,7 +35,7 @@ This plan implements [Tracked tasks](page:solution-tracked-tasks) and [Shared op
 
 ## How to review
 
-The steps, constraints, and checks are listed below. You can put a step on hold, and it is skipped. Comment on anything you want to change. Nothing is built until you choose **Execute Actionable**.
+All steps are done. You can find them in the archived steps of the plan.
 
 ## Documentation affected
 

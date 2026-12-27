@@ -1,0 +1,34 @@
+{
+  "id": "q-agents-4-plans",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-4-plans",
+    "phase": "discuss",
+    "title": "3. Should built-in agents execute plans in the first version?",
+    "prompt": "Executing a plan means changing the code of your project. The assistant has a shell, so it can do that. How well it works depends on the model you choose.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "no",
+        "label": "Not yet, plans stay with your own agent (recommended)",
+        "description": "The first version proves itself on pages, comments, and questions, where mistakes are easy to see and undo. Your own agent keeps executing plans as it does today."
+      },
+      {
+        "id": "yes",
+        "label": "Yes, the assistant executes them",
+        "description": "You do not need another agent. Mistakes then affect your code, and long runs cost more."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "But I think the real benefit for execution is if we plan in a way that each item is associated with only one capability and then we can execute the items with the agent with matching capabilities. I think for this to work we should make the plan and who's working on what and ability to get information about previous/other steps to all agents so if item A is done by agent A, and item B which is related/continuation of is going to be done with agent B, agent B can check what agent A has done and who else is working on what so it won't step on its toes ",
+      "answeredAt": "2026-12-26T21:28:45.692Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T21:20:11.590Z",
+    "updatedAt": "2026-12-26T21:28:45.692Z"
+  },
+  "updatedAt": "2026-12-26T21:28:45.809Z"
+}

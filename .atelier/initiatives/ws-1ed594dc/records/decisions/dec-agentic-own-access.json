@@ -1,0 +1,25 @@
+{
+  "id": "dec-agentic-own-access",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-own-access",
+    "title": "Let an agent have its own model access",
+    "verdict": "Agents share one model access for convenience, and each agent can have its own key and address instead.",
+    "rationale": "Limits and allowed models can belong to a key, so each agent can get different ones. See [Model access and connections](page:solution-agent-access).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-model-access"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:29:22.722Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "we should also allow overriding/changing the key per capability (so this should not be global, I mean set all can exist for convenience but each agent (capability) group gets its own authentication). The reason is different models/guardrails might apply to each of them",
+      "at": "2026-12-26T23:29:22.722Z"
+    }
+  },
+  "updatedAt": "2026-12-26T23:29:22.722Z"
+}

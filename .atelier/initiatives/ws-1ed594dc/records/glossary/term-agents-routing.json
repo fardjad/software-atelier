@@ -1,0 +1,16 @@
+{
+  "id": "term-agents-routing",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-routing",
+    "area": "Agents",
+    "term": "Routing",
+    "definition": "Choosing the agent and then the instance for a task. The agent is your choice or the one that Auto finds. The task goes to an instance when one is free and the other rules allow it, for example when the steps it depends on are done.",
+    "aliases": [],
+    "invariants": [
+      "Fixed rules decide this, not a model."
+    ],
+    "updatedAt": "2026-12-26T22:21:19.587Z"
+  },
+  "updatedAt": "2026-12-26T22:21:19.587Z"
+}

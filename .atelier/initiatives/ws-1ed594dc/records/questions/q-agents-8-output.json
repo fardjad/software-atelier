@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-8-output",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-8-output",
+    "phase": "discuss",
+    "title": "7. Should Atelier shorten large outputs itself?",
+    "prompt": "This was never decided, although I told you it was. Pi already shortens long command output: the agent gets the last 2,000 lines or 50 KB, and the full text is saved in a file that it can open. Atelier could go further. Example: from a log with 40,000 lines and three failures, the agent would get only the three failures.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "pi",
+        "label": "Not now, use what Pi does (recommended)",
+        "description": "Nothing to build. The limit of 50 KB is about 10,000 tokens for each long result. Cost tracking will show whether that matters."
+      },
+      {
+        "id": "build",
+        "label": "Yes, build it in this plan",
+        "description": "Shorter extracts and lower cost for each long result. An extract can miss the line that matters, and removing secrets from stored output adds work."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "pi"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T21:44:54.033Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T21:44:20.960Z",
+    "updatedAt": "2026-12-26T21:44:54.033Z"
+  },
+  "updatedAt": "2026-12-26T21:44:54.109Z"
+}

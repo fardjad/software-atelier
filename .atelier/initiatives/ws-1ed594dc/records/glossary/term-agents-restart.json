@@ -1,0 +1,14 @@
+{
+  "id": "term-agents-restart",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-restart",
+    "area": "Agents",
+    "term": "Restart",
+    "definition": "An instance is replaced by a new process with the same name and the current settings. Its context is emptied.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T23:12:15.105Z"
+  },
+  "updatedAt": "2026-12-26T23:12:15.105Z"
+}

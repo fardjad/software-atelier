@@ -1,0 +1,28 @@
+{
+  "id": "cmt-8fdf3b3e",
+  "phase": "discover",
+  "target": {
+    "kind": "ui-element",
+    "id": "[data-atelier-component=\"agent-settings-form\"]",
+    "label": "agent-settings-form",
+    "selector": "[data-atelier-component=\"agent-settings-form\"]"
+  },
+  "author": "human",
+  "body": "The fields are not aligned and tidy",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": true,
+    "uiFrozen": false,
+    "urlPath": "/agents/settings",
+    "targetExcerpt": "AssistantChat, questions about the project, and small mixed requestsUse this agent in this initiativeEveryoneModelOnly youexample/small ($0.",
+    "viewport": {
+      "width": 1520,
+      "height": 860
+    }
+  },
+  "createdAt": "2026-12-26T22:05:21.083Z",
+  "signalId": "sig-bc76c105",
+  "resolutionNote": "Every setting now has its label on the left and its control on the right, all in one line and the same size. They are in two groups, Only for you and For everyone, so the labels do not repeat that anymore.",
+  "resolvedAt": "2026-12-26T22:06:42.497Z"
+}

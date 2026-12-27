@@ -4,7 +4,7 @@
   "data": {
     "id": "dec-agentic-shell-access",
     "title": "Give agents shell access by default",
-    "verdict": "All built-in agents have shell access by default, like Pi on its own. You can turn it off for each agent type.",
+    "verdict": "All built-in agents have shell access by default, like Pi on its own. You can turn it off for each agent.",
     "rationale": "Every skill works right away, including skills that run scripts. In return, an agent has the same access as your account and can bypass the permission checks of Atelier. Those checks are only reliable for agent types without a shell. Approved in the answer to question q-agentic-agent-reach on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "accepted",
@@ -14,7 +14,12 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T18:11:56.884Z"
+    "updatedAt": "2026-12-26T22:18:48.207Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "so now we using terms like task and work and job etc. we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
+      "at": "2026-12-26T22:18:48.207Z"
+    }
   },
-  "updatedAt": "2026-12-26T18:11:56.884Z"
+  "updatedAt": "2026-12-26T22:18:48.207Z"
 }

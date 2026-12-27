@@ -3,18 +3,25 @@
   "collection": "decisions",
   "data": {
     "id": "dec-agentic-output-guards",
-    "title": "Store large tool output outside the conversation",
-    "verdict": "Results over a configurable size are stored. The agent receives a short extract and a reference to the full output.",
-    "rationale": "One large log can fill the context. The full text stays available in case the extract misses something. See [Large output handling](page:solution-output-guards).",
+    "title": "Pi handles large outputs",
+    "verdict": "Atelier does not shorten large outputs itself for now. Pi already gives the agent the last 2,000 lines or 50 KB of a long command output, and saves the full text in a file.",
+    "rationale": "There is nothing to build, and cost tracking will show whether long results matter. See [Large output handling](page:solution-output-guards) for the idea that goes further.",
     "reversalCost": "cheap",
-    "status": "proposed",
+    "status": "accepted",
     "dependsOn": [
       "dec-agentic-workers"
     ],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T17:10:02.296Z"
+    "updatedAt": "2026-12-26T21:45:12.372Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-8-output",
+      "quote": "Not now, use what Pi does (recommended)",
+      "at": "2026-12-26T21:44:54.033Z",
+      "answeredIn": "browser"
+    }
   },
-  "updatedAt": "2026-12-26T17:10:02.296Z"
+  "updatedAt": "2026-12-26T21:45:12.372Z"
 }

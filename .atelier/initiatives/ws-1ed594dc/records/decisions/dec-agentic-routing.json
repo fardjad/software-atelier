@@ -1,0 +1,27 @@
+{
+  "id": "dec-agentic-routing",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-routing",
+    "title": "You can choose the agent type, and Auto is the default",
+    "verdict": "For each comment or task you can select the agent that handles it. The default is Auto, which uses fixed rules from the Playbook. Comments and accepted decisions go to the editor, grilling and your answers to the architect, sources to the scout, plan steps to the agent with the capability, and everything else to the assistant.",
+    "rationale": "Fixed rules are cheap and predictable, because no model has to read a request to decide who gets it. You can still choose a stronger or cheaper agent when you know better. You approved the choice and the default in the answer to question q-agents-2-routing. The rules were approved in the answer to question q-agents-5-types, where the scout was still called researcher.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-first-version",
+      "dec-agentic-workers",
+      "dec-agentic-general-assistant"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T22:18:48.207Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "so now we using terms like task and work and job etc. we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
+      "at": "2026-12-26T22:18:48.207Z"
+    }
+  },
+  "updatedAt": "2026-12-26T22:18:48.207Z"
+}

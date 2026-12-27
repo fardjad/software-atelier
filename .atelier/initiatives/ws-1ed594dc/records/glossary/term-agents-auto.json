@@ -1,0 +1,14 @@
+{
+  "id": "term-agents-auto",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-auto",
+    "area": "Agents",
+    "term": "Auto",
+    "definition": "The default choice of an agent. It uses fixed rules from the Playbook, for example that comments go to the editor.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T22:18:15.246Z"
+  },
+  "updatedAt": "2026-12-26T22:18:15.246Z"
+}

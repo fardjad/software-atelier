@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-1-first-version",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-1-first-version",
+    "phase": "discuss",
+    "title": "How much should the first version of the built-in agents include?",
+    "prompt": "Atelier would run its own agents, each with a model you choose. The page \"Decide: first built-in agents\" lists what every version includes.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "small",
+        "label": "Only the basics, set up in a file (recommended)",
+        "description": "You see each agent work and can stop it, but you cannot chat with it, and you choose its model in a settings file. You find out soonest whether a cheaper model does the work well enough."
+      },
+      {
+        "id": "chat",
+        "label": "The basics, plus chat and a settings screen in the browser",
+        "description": "Closer to what you described at the start. It takes longer before you can try anything."
+      },
+      {
+        "id": "not-yet",
+        "label": "No built-in agents yet, only better plan steps",
+        "description": "Each step says its kind of work, the steps it depends on, and how to accept it. Useful with the agents you run yourself, but Atelier does not choose a model for them."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "chat"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T21:19:29.573Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T20:17:54.624Z",
+    "updatedAt": "2026-12-26T21:19:29.573Z"
+  },
+  "updatedAt": "2026-12-26T21:19:29.653Z"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-11-key-storage",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-11-key-storage",
+    "phase": "discuss",
+    "title": "Where should Atelier keep a key that you enter?",
+    "prompt": "This is about the key that you type in the Connections screen. An extension that supplies the key does not need this.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "keychain",
+        "label": "In the password store of your system (recommended)",
+        "description": "For example Keychain on macOS or the keyring on Linux. Agents that search files do not come across it, and it is not in plain backups. Some Linux machines have no such store, and there you use an environment variable. Not tested yet."
+      },
+      {
+        "id": "file",
+        "label": "In a file that only your user can read",
+        "description": "Works everywhere, and Pi does the same. An agent with a shell can read the file."
+      },
+      {
+        "id": "env",
+        "label": "Nowhere, only from an environment variable",
+        "description": "Atelier stores nothing. You set the variable before you start the controller, and restart the controller to change the key."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "keychain"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T23:29:21.663Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-26T23:12:15.104Z",
+    "updatedAt": "2026-12-26T23:29:22.721Z"
+  },
+  "updatedAt": "2026-12-26T23:29:22.721Z"
+}

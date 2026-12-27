@@ -1,0 +1,14 @@
+{
+  "id": "term-agents-result",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-result",
+    "area": "Agents",
+    "term": "Result",
+    "definition": "What came of a task: done or failed, a short summary, and what changed. The next step of a plan receives the results of the steps it depends on.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T22:21:19.587Z"
+  },
+  "updatedAt": "2026-12-26T22:21:19.587Z"
+}

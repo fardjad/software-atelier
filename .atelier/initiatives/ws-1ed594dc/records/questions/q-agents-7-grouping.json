@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-7-grouping",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-7-grouping",
+    "phase": "discuss",
+    "title": "6. When should related work share one session?",
+    "prompt": "You decided that agents start fresh for each task, unless measurements show that reuse helps. Example: you send three comments about the same page. With a fresh session for each, three editors read the same page. With one session, it is read once, and each comment still gets its own result.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "both",
+        "label": "Work sent together about one page, and recent follow-ups (recommended)",
+        "description": "Comments that you send together about the same page go to one session. A follow-up in the same thread continues its earlier session if that was recent, because the provider probably still has it cached. Everything else starts fresh. Fixed rules decide, not a model."
+      },
+      {
+        "id": "together",
+        "label": "Only work sent together about one page",
+        "description": "Follow-ups start fresh and receive the thread and the earlier result, but not what the agent read or thought. No session has to be kept."
+      },
+      {
+        "id": "never",
+        "label": "Never, every task starts fresh",
+        "description": "The simplest option, and nothing carries over by mistake. Agents read the same page more than once."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "both"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T21:43:25.858Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T21:42:38.490Z",
+    "updatedAt": "2026-12-26T21:43:25.858Z"
+  },
+  "updatedAt": "2026-12-26T21:43:25.951Z"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-9-waiting",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-9-waiting",
+    "phase": "discuss",
+    "title": "Does an instance that waits for you count toward the maximum?",
+    "prompt": "The architect may have one instance, and it asks you something. You are away, and another task for the architect arrives. What should happen?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "counts",
+        "label": "It counts, so the task waits (recommended)",
+        "description": "Simple, and the maximum always holds. The browser shows that the architect needs you. You can answer, shut it down, or raise the maximum."
+      },
+      {
+        "id": "extra",
+        "label": "It does not count, so another one starts",
+        "description": "Work continues while you are away. Several instances of one agent can then wait for you, and more than the maximum exist."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "counts"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T23:29:21.663Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-26T22:24:50.316Z",
+    "updatedAt": "2026-12-26T23:29:22.720Z"
+  },
+  "updatedAt": "2026-12-26T23:29:22.720Z"
+}

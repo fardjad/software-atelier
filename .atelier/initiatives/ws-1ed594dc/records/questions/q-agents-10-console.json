@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-10-console",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-10-console",
+    "phase": "discuss",
+    "title": "What should the console be?",
+    "prompt": "Pi can draw its own terminal interface into the browser. In a test with a simulated model, its commands, project skills, and Esc worked, and a task sent from outside appeared while a person typed. Each instance then needs its own process of about 120 MB.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "pi",
+        "label": "Pi's own interface in the browser (recommended)",
+        "description": "You get what Pi offers in a terminal, and Atelier maintains only a small filter for commands that do not fit, which is tested. Text in a terminal is harder to use with a screen reader and on a phone."
+      },
+      {
+        "id": "own",
+        "label": "The console from the design, with selected commands",
+        "description": "It fits the look of Atelier, and all instances can share one process. Skills, prompt templates, and commands of extensions come from Pi. Menus such as model selection and the session tree have to be built and maintained here."
+      },
+      {
+        "id": "both",
+        "label": "The console from the design, and Pi's interface when you maximize it",
+        "description": "Easy to read in the page and complete in the full window. It is the most work, because both have to be kept working."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "pi"
+      ],
+      "freeText": "Answered in chat: yes, with the filter, and put it into the simulation.",
+      "answeredAt": "2026-12-26T22:54:23.728Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-26T22:33:38.449Z",
+    "updatedAt": "2026-12-26T22:54:24.437Z"
+  },
+  "updatedAt": "2026-12-26T22:54:24.437Z"
+}

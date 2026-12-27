@@ -1,0 +1,25 @@
+{
+  "id": "cmt-349c2c9f",
+  "phase": "plan",
+  "target": {
+    "kind": "view",
+    "id": "agents",
+    "label": "Agents"
+  },
+  "author": "human",
+  "body": "test",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "urlPath": "/agents",
+    "viewport": {
+      "width": 1520,
+      "height": 860
+    }
+  },
+  "createdAt": "2026-12-26T22:00:32.914Z",
+  "signalId": "sig-0834ef2a",
+  "resolutionNote": "Your test comment arrived, from the Agents page. Nothing was changed.",
+  "resolvedAt": "2026-12-26T22:00:42.060Z"
+}

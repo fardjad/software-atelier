@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-6-overlap",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-6-overlap",
+    "phase": "discuss",
+    "title": "5. Can two agents change code at the same time?",
+    "prompt": "Agents know who is working on what, but they share one project folder. Example: one agent runs the tests while another is halfway through a change, so the tests fail for a reason that has nothing to do with its own work.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "one",
+        "label": "One at a time, everything else in parallel (recommended)",
+        "description": "Only one step that changes code runs at any moment. Research, reviews, and page edits can run next to it. Safe and simple, but plans with a lot of code take longer."
+      },
+      {
+        "id": "aware",
+        "label": "Yes, in the same folder, and agents avoid each other",
+        "description": "Faster. Agents see what others are changing and stay away from it, but nothing prevents mistakes, and tests can fail because of unfinished work."
+      },
+      {
+        "id": "copies",
+        "label": "Yes, each in its own copy of the project",
+        "description": "Fast, and agents cannot disturb each other. Atelier then has to combine the changes and handle conflicts, which is much more to build."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "one"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T21:36:19.559Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T21:29:31.799Z",
+    "updatedAt": "2026-12-26T21:36:19.559Z"
+  },
+  "updatedAt": "2026-12-26T21:36:19.649Z"
+}

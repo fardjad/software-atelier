@@ -3,9 +3,11 @@ slug: agentic-problems
 type: problem-brief
 phase: discover
 order: 10
+dependsOn:
+  - dec-agentic-capabilities
 title: Agentic execution problems
 summary: Five problems that limit agent work in Atelier today.
-updatedAt: 2026-12-26T19:30:34.679Z
+updatedAt: 2026-12-26T22:18:48.207Z
 ---
 
 ## Problem statement
@@ -23,8 +25,8 @@ Two of them are solved since 2026-12-26, and one is partly solved.
 | [One session pays for everything](page:problem-expensive-context) | An expensive model does routine edits and carries every tool result | Plausible, not measured |
 | [Agents rebuild the same steps](page:problem-low-level-operations) | Every agent assembled common work from small commands | Solved by [shared operations](page:solution-operations) |
 | [Batches cannot be partly completed](page:problem-batch-results) | Closing a signal closed all of its comments, finished or not | Solved by [tracked tasks](page:solution-tracked-tasks) |
-| [Every agent can do everything](page:problem-no-permissions) | Any caller can delete a page or change a plan | Confirmed in code |
-| [Plans cannot be handed out](page:problem-plan-handoff) | Plan steps do not record order or the kind of worker they need | Partly solved: each step has its own task |
+| [Every agent can do everything](page:problem-no-permissions) | Any caller can delete a page or change a plan | Accepted for now. Instructions set the scope |
+| [Plans cannot be handed out](page:problem-plan-handoff) | Plan steps do not record order or the kind of agent they need | Partly solved: each step has its own task |
 
 "Confirmed in code" means the code allows it. Two more problems from the handoff, stuck signals and overwritten edits, are fixed and no longer listed. The architecture documentation in `docs/user/explanation/architecture.md` describes how they work now.
 

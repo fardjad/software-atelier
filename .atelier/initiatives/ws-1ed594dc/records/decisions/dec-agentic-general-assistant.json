@@ -4,7 +4,7 @@
   "data": {
     "id": "dec-agentic-general-assistant",
     "title": "Include one general assistant in Core",
-    "verdict": "Core includes one general assistant with neutral instructions. Playbooks define all other agent types.",
+    "verdict": "Core includes one general assistant with neutral instructions. Playbooks define all other agents.",
     "rationale": "Chat then works even if a Playbook defines no agents. Approved in the answer to question q-agentic-general-assistant on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "accepted",
@@ -14,7 +14,12 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T18:13:34.438Z"
+    "updatedAt": "2026-12-26T22:18:48.207Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "so now we using terms like task and work and job etc. we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
+      "at": "2026-12-26T22:18:48.207Z"
+    }
   },
-  "updatedAt": "2026-12-26T18:13:34.438Z"
+  "updatedAt": "2026-12-26T22:18:48.207Z"
 }

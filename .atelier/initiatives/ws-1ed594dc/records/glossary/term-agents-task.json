@@ -1,0 +1,19 @@
+{
+  "id": "term-agents-task",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-task",
+    "area": "Agents",
+    "term": "Task",
+    "definition": "One thing that an agent is asked to do. It comes from a comment, an accepted decision, an answer, a source, a plan step, a scout request, or a message to an idle instance. Each task has its own result.",
+    "aliases": [
+      "work item"
+    ],
+    "invariants": [
+      "A task is ready, running, waiting, done, failed, or closed. The browser shows ready as In line.",
+      "If you stop a task, it is closed. It is not given to another instance unless you send it again."
+    ],
+    "updatedAt": "2026-12-26T22:21:19.587Z"
+  },
+  "updatedAt": "2026-12-26T22:21:19.587Z"
+}

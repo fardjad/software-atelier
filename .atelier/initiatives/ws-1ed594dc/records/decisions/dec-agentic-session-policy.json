@@ -3,18 +3,23 @@
   "collection": "decisions",
   "data": {
     "id": "dec-agentic-session-policy",
-    "title": "Start with a new session for each task",
-    "verdict": "Workers start fresh by default. Session reuse is a setting for each worker and is adopted only where measurements show a benefit.",
-    "rationale": "Reuse saves repeated reading but resends a longer history and may rely on old content. See [Session reuse and resets](page:solution-session-policy).",
+    "title": "Related tasks share a context, everything else starts with an empty one",
+    "verdict": "Tasks that you send together about the same page go to one instance as a group. A follow-up in the same thread goes to the instance that still has the context, if that was recent. Every other task starts with an empty context. Fixed rules decide this, not a model.",
+    "rationale": "The page is read once, and a recent session is probably still in the cache of the provider. An older or unrelated session would resend a long history and may rely on old content. An earlier proposal, which was never accepted, wanted to wait for measurements.",
     "reversalCost": "cheap",
-    "status": "proposed",
+    "status": "accepted",
     "dependsOn": [
       "dec-agentic-workers"
     ],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T17:10:02.186Z"
+    "updatedAt": "2026-12-26T22:18:48.206Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "so now we using terms like task and work and job etc. we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
+      "at": "2026-12-26T22:18:48.207Z"
+    }
   },
-  "updatedAt": "2026-12-26T17:10:02.186Z"
+  "updatedAt": "2026-12-26T22:18:48.206Z"
 }

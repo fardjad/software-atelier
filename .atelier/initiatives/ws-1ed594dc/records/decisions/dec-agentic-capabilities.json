@@ -3,9 +3,9 @@
   "collection": "decisions",
   "data": {
     "id": "dec-agentic-capabilities",
-    "title": "Check capabilities when an operation runs",
-    "verdict": "Operations state which capabilities may request them and which may carry them out. Atelier enforces this for agents it runs without shell access. For all other agents it is guidance.",
-    "rationale": "Agents with shell access can bypass checks in the CLI, so a stronger promise would be false. See [Capabilities and permissions](page:solution-capabilities). Approved in the answer to question q-agentic-proposals on 2026-12-26.",
+    "title": "Instructions set the scope of an agent",
+    "verdict": "Instructions tell an agent the scope of its work. Atelier does not check or enforce it for now. Different agents exist mainly so that you can use different models. Better security comes later.",
+    "rationale": "This is much simpler, and an agent with shell access could get around checks in Atelier anyway. It replaces the earlier decision that operations check capabilities. The check that an accepted decision links to your approval stays.",
     "reversalCost": "hard",
     "status": "accepted",
     "dependsOn": [
@@ -14,7 +14,12 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T18:15:34.596Z"
+    "updatedAt": "2026-12-26T20:17:36.911Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "I think at this point we should use instructions to tell agents the scope of their work and agents are mostly for choosing different models. Better security will come later",
+      "at": "2026-12-26T20:17:36.912Z"
+    }
   },
-  "updatedAt": "2026-12-26T18:15:34.596Z"
+  "updatedAt": "2026-12-26T20:17:36.911Z"
 }

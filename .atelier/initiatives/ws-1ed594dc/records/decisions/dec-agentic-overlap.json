@@ -1,0 +1,26 @@
+{
+  "id": "dec-agentic-overlap",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-overlap",
+    "title": "Tasks that change the same page wait for each other",
+    "verdict": "A task waits while another instance changes the same page or record. Agents always send the revision they read, so an outdated edit is rejected and nothing is overwritten. The next task learns what was just changed, and the agent asks you if two requests contradict each other.",
+    "rationale": "Atelier already rejects an edit with an old revision, also if it is to another part of the page. That is safe, but the agent then does part of its task again. Waiting avoids most of these cases. An agent can still find out later that it needs another page, and then the revision protects it. The cost is that separate comments on one busy page are handled one after another.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-instances",
+      "dec-agentic-session-policy"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T22:29:47.257Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "yes, add them to the plan and the simulation",
+      "at": "2026-12-26T22:29:47.257Z"
+    }
+  },
+  "updatedAt": "2026-12-26T22:29:47.257Z"
+}

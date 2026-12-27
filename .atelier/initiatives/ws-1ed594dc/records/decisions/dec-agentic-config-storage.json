@@ -4,8 +4,8 @@
   "data": {
     "id": "dec-agentic-config-storage",
     "title": "Share agent defaults and keep personal settings local",
-    "verdict": "Agent types and limits are shared with the initiative. Model choices and personal changes stay on your machine.",
-    "rationale": "A team gets the same starting point, and each person can use the models they have. Credentials always stay on the machine that runs the controller. Approved in the answer to question q-agentic-config-storage on 2026-12-26.",
+    "verdict": "The settings of an agent are shared with the initiative, including its model, thinking level, limits, skills, and tools. You can use another model or thinking level on your machine.",
+    "rationale": "A team gets the same starting point, and each person can use the models they have. Credentials always stay on the machine that runs the controller.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -14,7 +14,12 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T18:12:25.235Z"
+    "updatedAt": "2026-12-26T23:29:22.722Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "I think these agents should have a shared model and thinking settings that can be overriden by the user (if needed)",
+      "at": "2026-12-26T23:29:22.722Z"
+    }
   },
-  "updatedAt": "2026-12-26T18:12:25.235Z"
+  "updatedAt": "2026-12-26T23:29:22.722Z"
 }

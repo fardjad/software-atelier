@@ -1,0 +1,14 @@
+{
+  "id": "term-agents-reload",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-reload",
+    "area": "Agents",
+    "term": "Reload",
+    "definition": "An instance loads skills, MCP servers, and instructions again. Its context stays.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T23:12:15.105Z"
+  },
+  "updatedAt": "2026-12-26T23:12:15.105Z"
+}

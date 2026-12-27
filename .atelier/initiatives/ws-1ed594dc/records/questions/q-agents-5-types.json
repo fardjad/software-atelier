@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-5-types",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-5-types",
+    "phase": "discuss",
+    "title": "4. Which agents should the first version have?",
+    "prompt": "The table \"Which agent for which work\" on this page groups the work in Atelier. An agent is a set of instructions and a model, so you can use the same model for several agents.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "six",
+        "label": "Six: assistant, architect, researcher, editor, implementer, and reviewer (recommended)",
+        "description": "One for each group in the table. You can start with three models: small, medium, and strong. Each agent can be changed later without affecting the others."
+      },
+      {
+        "id": "four",
+        "label": "Four: assistant, researcher, editor, and implementer",
+        "description": "The assistant also designs and reviews, so it needs the strongest model, also for simple chat. Less to set up, but reviews come from the same agent that made the design."
+      },
+      {
+        "id": "three",
+        "label": "Three: assistant, editor, and implementer",
+        "description": "The assistant also does the research, which means that an expensive model searches Confluence and Jira."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "six"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T21:36:17.377Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T21:29:31.799Z",
+    "updatedAt": "2026-12-26T21:36:17.377Z"
+  },
+  "updatedAt": "2026-12-26T21:36:17.462Z"
+}

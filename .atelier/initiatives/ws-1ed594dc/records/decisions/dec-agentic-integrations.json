@@ -4,7 +4,7 @@
   "data": {
     "id": "dec-agentic-integrations",
     "title": "Leave integrations to the agents",
-    "verdict": "Built-in agents load your project and global skills and MCP servers, as Pi does on its own. Reading from systems such as Confluence, Jira, or observability tools stays the job of the agent. Atelier may ask you to set up those integrations for Pi, but keeps everything specific to Pi to a minimum.",
+    "verdict": "Built-in agents load your project and global skills and MCP servers, as Pi does on its own, except those that are turned off for an agent. Reading from systems such as Confluence, Jira, or observability tools stays the job of the agent. Atelier may ask you to set up those integrations for Pi, but keeps everything specific to Pi to a minimum.",
     "rationale": "Atelier has always left integrations to the agent layer, and built-in agents must not weaken that. Requested by the user in chat on 2026-12-26. See [Agent controller](page:solution-agent-controller).",
     "reversalCost": "hard",
     "status": "accepted",
@@ -15,7 +15,12 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T18:07:52.276Z"
+    "updatedAt": "2026-12-26T23:29:22.722Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "we should also allow enabling and disabling skills per agent",
+      "at": "2026-12-26T23:29:22.722Z"
+    }
   },
-  "updatedAt": "2026-12-26T18:07:52.276Z"
+  "updatedAt": "2026-12-26T23:29:22.722Z"
 }

@@ -8,15 +8,24 @@ dependsOn:
   - dec-agentic-output-guards
   - problem-expensive-context
   - solution-agent-workers
+  - dec-agentic-scout-calls
 title: Large output handling
 summary: Store oversized tool results and give the agent a short extract with a
   link to the full text.
-updatedAt: 2026-12-26T18:38:30.877Z
+updatedAt: 2026-12-26T22:18:48.207Z
 ---
 
-Addresses [One session pays for everything](page:problem-expensive-context). It only applies to agents that Atelier runs, so it needs [Built-in agent workers](page:solution-agent-workers).
+Addresses [One session pays for everything](page:problem-expensive-context). It only applies to agents that Atelier runs, so it needs [Built-in agents](page:solution-agent-workers).
 
-## Proposal
+## What is decided
+
+Atelier uses what Pi does and does not shorten outputs itself for now. When an agent expects a lot of output, it sends the [scout](page:solution-agent-workers) and gets a short answer.
+
+## What Pi already does
+
+Pi shortens long command output to the last 2,000 lines or 50 KB, saves the full text in a file, and tells the agent where it is. The idea below goes further and is kept for later.
+
+## Idea for later
 
 When a tool result exceeds a size limit, Atelier stores the full result and gives the agent a short version. The short version keeps the command, exit code, the relevant lines, and a reference to the full text. The agent can request specific parts of the original.
 

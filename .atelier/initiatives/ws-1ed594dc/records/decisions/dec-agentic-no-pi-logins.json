@@ -1,0 +1,27 @@
+{
+  "id": "dec-agentic-no-pi-logins",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-no-pi-logins",
+    "title": "Use only the access that is set up in Atelier",
+    "verdict": "Built-in agents do not use logins that you already have in Pi.",
+    "rationale": "You see in one place which account pays and where requests go. See [Model access and connections](page:solution-agent-access).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-model-access"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:29:22.722Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-13-pi-logins",
+      "quote": "No, only what is set up in Atelier (recommended)",
+      "at": "2026-12-26T23:29:21.663Z",
+      "answeredIn": "cli"
+    }
+  },
+  "updatedAt": "2026-12-26T23:29:22.722Z"
+}

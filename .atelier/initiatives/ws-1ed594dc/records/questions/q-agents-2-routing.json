@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-2-routing",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-2-routing",
+    "phase": "discuss",
+    "title": "1. Who decides which agent handles a request?",
+    "prompt": "Example: you comment \"use 10 instead of 15\" on a page. The editor could do that with a small model. Another comment asks whether the limit makes sense at all, which needs a stronger model.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "rules",
+        "label": "Fixed rules, and you can pick another agent when you send it (recommended)",
+        "description": "Comments and accepted decisions go to the editor, and everything else goes to the assistant. The Playbook defines these rules. Cheap and predictable. If a comment is too much for the editor, it leaves it open and says so, and you can send it to the assistant."
+      },
+      {
+        "id": "assistant",
+        "label": "The assistant reads everything and hands simple edits to the editor",
+        "description": "You never have to choose. The stronger model reads every request, so you pay for it each time, even for small edits."
+      },
+      {
+        "id": "you",
+        "label": "You pick an agent for every request",
+        "description": "Full control, and one more choice each time you send something."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "rules"
+      ],
+      "freeText": "We should give the user the option of selecting the type of the agent that handles a comment or a task and by default it should be auto. Auto means fixed rules",
+      "answeredAt": "2026-12-26T21:23:07.092Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T21:20:11.590Z",
+    "updatedAt": "2026-12-26T21:23:07.092Z"
+  },
+  "updatedAt": "2026-12-26T21:23:07.208Z"
+}

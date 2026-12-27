@@ -1,0 +1,14 @@
+{
+  "id": "term-agents-console",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-console",
+    "area": "Agents",
+    "term": "Console",
+    "definition": "The interface of an instance in the browser. It is the terminal interface of Pi, so you can type messages and commands in it.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-26T22:54:24.439Z"
+  },
+  "updatedAt": "2026-12-26T22:54:24.439Z"
+}

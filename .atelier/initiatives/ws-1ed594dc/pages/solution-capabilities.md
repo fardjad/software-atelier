@@ -12,31 +12,39 @@ dependsOn:
   - problem-no-permissions
   - solution-operations
   - dec-plan-approval-check
-title: Capabilities and permissions
-summary: Name the kinds of work an agent may do, and check them when an operation runs.
-updatedAt: 2026-12-26T19:30:50.930Z
+  - dec-perm-report-missing
+  - dec-agentic-instructions
+title: Kinds of work and instructions
+summary: Tell each agent the scope of its work through instructions, and choose
+  a model for each kind of work.
+updatedAt: 2026-12-26T22:18:48.207Z
 ---
 
-Addresses [Every agent can do everything](page:problem-no-permissions).
+Partly addresses [Every agent can do everything](page:problem-no-permissions). It gives agents a clear scope, but it does not stop them from leaving it.
 
 ## Proposal
 
-A capability names a kind of work, such as `reason`, `author`, `research`, `review`, `implement`, or `verify`. Core owns the contract and the checks. Playbooks can add their own capabilities, such as `hyperagentic.grill`, and define the agent types that use them. An agent is given one or more capabilities.
+A capability is the name of a kind of work, such as `reason`, `author`, `research`, `review`, `implement`, or `verify`. It is a label and gives no rights. Playbooks can add their own, such as `hyperagentic.grill`.
 
-Each operation states who may request it and who may carry it out. These are separate. An agent that reasons about design can request an edit without being able to write pages. An agent that writes pages cannot approve a decision.
+An agent has one or more capabilities. It has two parts that matter most:
 
-`atelier --skill --capability author` would print only the instructions for that work. This makes the instructions shorter. It does not grant or restrict anything.
+- System instructions that say what its work is, what to leave alone, and when to ask you. The Playbook defines them, and you can add your own for each initiative. See [Instructions](page:solution-agent-controller)
+- A model, which you choose on your own machine
 
-## The limit of enforcement
+For example, an editor changes pages after a decision and uses a small model. Its instructions say that it does not accept decisions, delete pages, or change a plan. If it finds something outside its scope, it finishes the rest and tells you.
 
-An agent with shell access can run any command or edit the files directly. Atelier can enforce permissions only for agents it runs itself, and only if their shell access is turned off. Built-in agents have shell access by default, as decided. For them and for external agents, capabilities are guidance. The interface and documentation should say so.
+`atelier --skill --capability author` would print only the instructions for that work, which also makes them shorter.
 
-## Tradeoffs
+## What this does not do
 
-Capabilities have no ranking. A reviewer is not a stronger author. If a task needs something no agent has, Atelier should report the gap and leave the agent's permissions unchanged.
+Atelier does not check whether an agent follows its instructions. A small model is more likely to misread them, so watch what it does at first. Changes are visible in the workspace, and Git can restore anything that was committed.
 
-One part is already decided, whatever happens to the rest: an agent can accept a decision only if the decision links to your approval. The [first plan](page:agentic-plan) added the field and the check on 2026-12-26.
+One check already exists and stays: an agent can accept a decision only if the decision links to your approval.
+
+## Later
+
+Real limits need agents that run without a shell, together with checks in Atelier. That work comes later and gets its own decision.
 
 ## How we would know it works
 
-An agent started by Atelier with only `author` and no shell access tries to accept a decision. The attempt is rejected before anything changes, even if it calls the operation by name.
+An editor with a small model handles a set of comments. It stays within its instructions, and it reports the work it left alone.

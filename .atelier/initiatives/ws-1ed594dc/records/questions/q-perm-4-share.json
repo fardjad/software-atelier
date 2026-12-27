@@ -1,0 +1,42 @@
+{
+  "id": "q-perm-4-share",
+  "collection": "questions",
+  "data": {
+    "id": "q-perm-4-share",
+    "phase": "discuss",
+    "title": "4. Should several agents be able to share one plan?",
+    "prompt": "Today one agent receives all steps of a plan. Once each step names its kind of work, an agent could ask only for the steps it can do. Example: one agent takes the implementation steps, and another takes the documentation steps. This does not matter if you leave plan steps out.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "yes",
+        "label": "Yes, but only one implementation step at a time (recommended)",
+        "description": "Documentation or review can run next to the implementation. Two agents never change your code in the same folder at once.",
+        "recommended": true
+      },
+      {
+        "id": "later",
+        "label": "Not yet, one agent handles the whole plan",
+        "description": "Simpler. Sharing comes with the built-in agents."
+      },
+      {
+        "id": "unlimited",
+        "label": "Yes, without a limit",
+        "description": "The fastest. Agents that change the same files can break each other's work, unless you give each one its own copy of the repository."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "later"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T20:11:58.627Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T19:54:31.734Z",
+    "updatedAt": "2026-12-26T20:11:58.627Z"
+  },
+  "updatedAt": "2026-12-26T20:11:58.732Z"
+}

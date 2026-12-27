@@ -6,10 +6,11 @@ order: 29
 parentSlug: agentic-solutions
 dependsOn:
   - agentic-problems
+  - dec-agentic-capabilities
 title: Examples and evaluation
 summary: Detailed examples, test scenarios, and measurements kept from the
   original handoff.
-updatedAt: 2026-12-26T18:16:03.591Z
+updatedAt: 2026-12-26T22:18:48.207Z
 ---
 
 These details support the [proposals](page:agentic-solutions). They are suggestions from the original handoff and nothing here is decided. Names and fields can change.
@@ -82,9 +83,9 @@ For [Tracked tasks](page:solution-tracked-tasks).
 | Retries | Attempt count, retry limit, idempotency key |
 | Outcome | Result and evidence, with long output stored by reference |
 
-### Configuring workers
+### Configuring agents
 
-For [Built-in agent workers](page:solution-agent-workers). Model names refer to settings kept outside the plan.
+For [Built-in agents](page:solution-agent-workers). Model names refer to settings kept outside the plan.
 
 ```yaml
 listeners:
@@ -108,19 +109,19 @@ routing:
 
 | Scenario | Expected behavior |
 | --- | --- |
-| A Playbook registers an operation | The CLI, agent instructions, and built-in workers agree on its format and who may use it |
-| An agent without permission calls an operation by name | It is rejected before anything changes |
+| A Playbook registers an operation | The CLI, agent instructions, and built-in agents agree on its format and who may use it |
+| An agent without permission calls an operation by name (later, once limits are enforced) | It is rejected before anything changes |
 | The architect delegates an edit | Waiting work resumes with evidence. Other work receives a task ID now and the result later |
-| A worker loses its claim while saving | The old worker cannot save, and no edit is repeated |
-| A final plan is started | Each ready step goes to a suitable worker without another planning pass |
+| An instance loses its claim while saving | The old instance cannot save, and no edit is repeated |
+| A final plan is started | Each ready step goes to a suitable agent without another planning pass |
 | Two pages have the same inconsistency | The finding is reused, and both comments are tracked until resolved |
 | A follow-up arrives during an edit | Order is kept, and no edit or signal is lost |
 | An unrelated comment arrives on the same page | It is not forced into the earlier session |
-| A page changes after a worker reads it | The worker reads it again before editing |
+| A page changes after an instance reads it | The instance reads it again before editing |
 | All sessions are in use | Only an idle session is closed, or the work waits |
-| A worker resets after part of a change | It continues the original task without repeating the change |
+| An instance clears its context after part of a change | It continues the original task without repeating the change |
 | A tool prints a very large failing log | The conversation stays small, and each failure links to the full log |
-| Worker settings change | The existing plan still runs if its capabilities are covered |
+| Agent settings change | The existing plan still runs if its capabilities are covered |
 
 The parts about expired claims and outdated page revisions are already covered for signals by `src/concurrency.test.ts`. Tasks would need the same tests.
 
@@ -131,7 +132,7 @@ Also test these difficult cases:
 - A decision is replaced while work based on it is running.
 - Work in one initiative does not reach another.
 - An edit has valid syntax but the wrong meaning.
-- No worker has the required capability.
+- No agent has the required capability.
 - The CLI works with the optional runtime disabled.
 
 ## Measurements

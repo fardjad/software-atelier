@@ -1,0 +1,17 @@
+{
+  "id": "term-agents-capability",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-capability",
+    "area": "Agents",
+    "term": "Capability",
+    "definition": "The name of a kind of work, such as author or implement. An agent has one or more, and a plan step needs exactly one.",
+    "aliases": [],
+    "invariants": [
+      "A capability is a label and gives no rights.",
+      "It is not a skill. A skill is a set of instructions that an agent can load."
+    ],
+    "updatedAt": "2026-12-26T22:21:19.587Z"
+  },
+  "updatedAt": "2026-12-26T22:21:19.587Z"
+}

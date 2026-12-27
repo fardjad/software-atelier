@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-3-own-agents",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-3-own-agents",
+    "phase": "discuss",
+    "title": "2. What if your own agent is also listening?",
+    "prompt": "Example: the built-in agents are running, and Claude Code is also listening for work, as I do now. Without a rule, whoever asks first gets your comment, and you cannot predict which model does the work.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "builtin-first",
+        "label": "Built-in agents go first while they are running (recommended)",
+        "description": "Your own agent gets only the work that no built-in agent handles. When you stop the built-in agents, it gets everything again."
+      },
+      {
+        "id": "pick",
+        "label": "Your own agent gets only what you send to it",
+        "description": "It appears in the list of agents when you send something. Requests without a choice wait for the built-in agents."
+      },
+      {
+        "id": "first",
+        "label": "Whoever asks first",
+        "description": "Nothing to build, but unpredictable."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "builtin-first"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T21:24:46.025Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T21:20:11.590Z",
+    "updatedAt": "2026-12-26T21:24:46.025Z"
+  },
+  "updatedAt": "2026-12-26T21:24:46.114Z"
+}

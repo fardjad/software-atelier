@@ -1,0 +1,28 @@
+{
+  "id": "dec-agentic-instructions",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-instructions",
+    "title": "Where the instructions of an agent come from",
+    "verdict": "The Playbook defines its agents, including the system instructions of each one. You can optionally add instructions for each agent in an initiative, and they are stored with that initiative. Project files such as `AGENTS.md` are picked up the way a harness normally does it.",
+    "rationale": "Each kind of rule has one place: what an agent is for, what is special about this initiative, and what applies to the whole project. The general assistant is part of Core, so Core defines its system instructions.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-capabilities",
+      "dec-agentic-core-boundary",
+      "dec-agentic-general-assistant",
+      "dec-agentic-config-storage"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T21:17:50.992Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "what gets set from the template is the system instructions, then we have additional instructions that can optionally be set for the initiative and stored, and then we should do what a harness normally does with AGENTS.md and such in project. [...] Where the playbook defines agents, it also defines their system instructions. [...] separate per agent",
+      "at": "2026-12-26T21:17:50.994Z"
+    }
+  },
+  "updatedAt": "2026-12-26T21:17:50.992Z"
+}

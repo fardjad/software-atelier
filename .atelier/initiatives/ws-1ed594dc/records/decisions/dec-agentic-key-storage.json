@@ -1,0 +1,27 @@
+{
+  "id": "dec-agentic-key-storage",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-key-storage",
+    "title": "Keep keys in the password store of the system",
+    "verdict": "A key that you enter is kept in the password store of your system. Where there is none, you use an environment variable.",
+    "rationale": "An agent that searches files does not come across the key. See [Model access and connections](page:solution-agent-access).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-model-access"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:29:22.722Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-11-key-storage",
+      "quote": "In the password store of your system (recommended)",
+      "at": "2026-12-26T23:29:21.663Z",
+      "answeredIn": "cli"
+    }
+  },
+  "updatedAt": "2026-12-26T23:29:22.722Z"
+}

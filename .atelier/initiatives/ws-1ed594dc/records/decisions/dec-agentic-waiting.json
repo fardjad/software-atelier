@@ -1,0 +1,27 @@
+{
+  "id": "dec-agentic-waiting",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-waiting",
+    "title": "A waiting instance counts toward the maximum",
+    "verdict": "An instance that waits for your answer counts toward the maximum of its agent.",
+    "rationale": "The maximum stays a real limit. If the maximum is one, other tasks of this agent wait until you answer.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-instances"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:29:22.721Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-9-waiting",
+      "quote": "It counts, so the task waits (recommended)",
+      "at": "2026-12-26T23:29:21.663Z",
+      "answeredIn": "cli"
+    }
+  },
+  "updatedAt": "2026-12-26T23:29:22.721Z"
+}

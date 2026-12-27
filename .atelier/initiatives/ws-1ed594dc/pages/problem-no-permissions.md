@@ -6,11 +6,14 @@ order: 15
 parentSlug: agentic-problems
 dependsOn:
   - dec-agentic-approval-source
+  - dec-agentic-capabilities
 title: Every agent can do everything
 summary: Atelier does not know which agent is calling, so it cannot limit what
   that agent changes.
-updatedAt: 2026-12-26T19:30:50.930Z
+updatedAt: 2026-12-26T20:17:38.202Z
 ---
+
+You accepted this for now. [Instructions](page:solution-capabilities) tell each agent the scope of its work, and enforced limits come later.
 
 ## The problem
 

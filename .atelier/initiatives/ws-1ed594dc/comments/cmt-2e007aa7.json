@@ -1,0 +1,28 @@
+{
+  "id": "cmt-2e007aa7",
+  "phase": "discover",
+  "target": {
+    "kind": "ui-element",
+    "id": "[data-atelier-component=\"agents-shared-settings\"] > div",
+    "label": "Minutes to continue a sessionEveryoneA follow-up",
+    "selector": "[data-atelier-component=\"agents-shared-settings\"] > div"
+  },
+  "author": "human",
+  "body": "I think this can also be set per agent",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": true,
+    "uiFrozen": false,
+    "urlPath": "/agents/settings",
+    "targetExcerpt": "Minutes to continue a sessionEveryoneA follow-up in the same thread continues its session within this time.",
+    "viewport": {
+      "width": 1520,
+      "height": 860
+    }
+  },
+  "createdAt": "2026-12-26T22:04:47.978Z",
+  "signalId": "sig-2d67e14a",
+  "resolutionNote": "Moved it into the settings of each agent, with 30 minutes as the default. With 0, that agent always starts fresh. The section for all agents is gone, because nothing was left in it.",
+  "resolvedAt": "2026-12-26T22:05:49.205Z"
+}

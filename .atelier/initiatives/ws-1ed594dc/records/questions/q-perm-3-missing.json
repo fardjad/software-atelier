@@ -1,0 +1,37 @@
+{
+  "id": "q-perm-3-missing",
+  "collection": "questions",
+  "data": {
+    "id": "q-perm-3-missing",
+    "phase": "discuss",
+    "title": "3. What happens when an agent needs something it may not do?",
+    "prompt": "Example: an agent applies a decision and finds a page that should be deleted, but it may not delete pages.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "report",
+        "label": "It finishes the rest and tells you what is missing (recommended)",
+        "description": "You see the reason at the comment or plan step, and do it yourself or ask another agent. This needs almost nothing new.",
+        "recommended": true
+      },
+      {
+        "id": "approve",
+        "label": "It sends you a request that you approve in the browser",
+        "description": "You see exactly what it wants to do, and Atelier does it when you click Approve. More convenient, but it adds a new kind of request to build and maintain."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "report"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T20:12:04.533Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-26T19:54:31.734Z",
+    "updatedAt": "2026-12-26T20:12:04.533Z"
+  },
+  "updatedAt": "2026-12-26T20:12:04.616Z"
+}

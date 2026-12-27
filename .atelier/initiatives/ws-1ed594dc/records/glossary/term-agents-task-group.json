@@ -1,0 +1,17 @@
+{
+  "id": "term-agents-task-group",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-task-group",
+    "area": "Agents",
+    "term": "Task group",
+    "definition": "Tasks that one instance gets together, because you sent them together about the same page. A task on its own is a group of one.",
+    "aliases": [],
+    "invariants": [
+      "Each task in the group still gets its own result.",
+      "Cost is counted for the group, because the tasks share a context."
+    ],
+    "updatedAt": "2026-12-26T22:21:19.587Z"
+  },
+  "updatedAt": "2026-12-26T22:21:19.587Z"
+}

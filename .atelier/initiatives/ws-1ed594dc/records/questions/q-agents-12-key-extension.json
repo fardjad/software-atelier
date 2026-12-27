@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-12-key-extension",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-12-key-extension",
+    "phase": "discuss",
+    "title": "Where do extensions that supply a key come from?",
+    "prompt": "Such an extension handles your key or your company login, so it matters who can change its code.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "workspace-confirmed",
+        "label": "From the workspace, and you allow each one (recommended)",
+        "description": "Your team shares it through Git, like other extensions of Atelier. It gets no login until you select it on your machine, and Atelier asks again when its code changes."
+      },
+      {
+        "id": "workspace",
+        "label": "From the workspace, without asking",
+        "description": "The simplest for a team. Anyone who can change the repository can change the code that handles your key."
+      },
+      {
+        "id": "machine",
+        "label": "Only from your machine",
+        "description": "The project cannot influence it. Every person has to install and update it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "workspace-confirmed"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-26T23:29:21.663Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-26T23:12:15.104Z",
+    "updatedAt": "2026-12-26T23:29:22.721Z"
+  },
+  "updatedAt": "2026-12-26T23:29:22.721Z"
+}

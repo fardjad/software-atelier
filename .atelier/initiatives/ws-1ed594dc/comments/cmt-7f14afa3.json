@@ -1,0 +1,28 @@
+{
+  "id": "cmt-7f14afa3",
+  "phase": "plan",
+  "target": {
+    "kind": "ui-element",
+    "id": "[data-atelier-component=\"agents-pool-settings\"] > div > label:nth-of-type(1)",
+    "label": "Agents at onceEveryoneFurther work waits in line",
+    "selector": "[data-atelier-component=\"agents-pool-settings\"] > div > label:nth-of-type(1)"
+  },
+  "author": "human",
+  "body": "what does this mean when we have how many at once per agent?",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": true,
+    "uiFrozen": false,
+    "urlPath": "/agents/settings",
+    "targetExcerpt": "Agents at onceEveryoneFurther work waits in line.",
+    "viewport": {
+      "width": 1520,
+      "height": 860
+    }
+  },
+  "createdAt": "2026-12-26T22:03:24.638Z",
+  "signalId": "sig-edfc9766",
+  "resolutionNote": "It is a limit for all agents together, on top of the limit for each agent. Example: the limits for each agent add up to 8, but only 4 run at the same time, and the rest waits in line. Both fields now say this.",
+  "resolvedAt": "2026-12-26T22:03:46.275Z"
+}

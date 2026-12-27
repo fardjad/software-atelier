@@ -1,0 +1,18 @@
+{
+  "id": "term-agents-external-agent",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-external-agent",
+    "area": "Agents",
+    "term": "External agent",
+    "definition": "An agent that you run yourself, such as Claude Code. It listens through the CLI and gets the tasks that no built-in agent handles.",
+    "aliases": [
+      "your own agent"
+    ],
+    "invariants": [
+      "Atelier does not know its cost."
+    ],
+    "updatedAt": "2026-12-26T22:18:15.246Z"
+  },
+  "updatedAt": "2026-12-26T22:18:15.246Z"
+}

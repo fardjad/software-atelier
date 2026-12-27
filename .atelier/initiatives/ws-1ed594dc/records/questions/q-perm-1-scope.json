@@ -1,0 +1,40 @@
+{
+  "id": "q-perm-1-scope",
+  "collection": "questions",
+  "data": {
+    "id": "q-perm-1-scope",
+    "phase": "discuss",
+    "title": "1. Should permissions come before the built-in agents?",
+    "prompt": "Atelier can only truly enforce permissions for agents it runs itself, without a shell, and those do not exist yet. Until then, permissions stop mistakes but not an agent that ignores them. Dependencies between plan steps are useful right away.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "both",
+        "label": "Permissions and plan steps now, built-in agents next (recommended)",
+        "description": "The order you agreed to earlier. You can already limit the agents you start yourself, and the controller later uses the same rules. The rules may need changes once real built-in agents use them.",
+        "recommended": true
+      },
+      {
+        "id": "steps-first",
+        "label": "Only plan steps now, permissions together with the built-in agents",
+        "description": "A smaller plan with an immediate use. Permissions are then designed with an agent that can really be limited. Until then, every agent can still change everything."
+      },
+      {
+        "id": "together",
+        "label": "Everything in one plan, with a first small controller",
+        "description": "You see real enforcement at the end. This is the largest plan and takes the longest before anything is finished."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "I think at this point we should use instructions to tell agents the scope of their work and agents are mostly for choosing different models. Better security will come later",
+      "answeredAt": "2026-12-26T20:17:36.762Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-26T19:54:31.733Z",
+    "updatedAt": "2026-12-26T20:17:36.910Z"
+  },
+  "updatedAt": "2026-12-26T20:17:36.910Z"
+}
