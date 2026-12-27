@@ -52,6 +52,8 @@ export function registerHyperagenticServerRoutes(
               phase: q.phase,
               target: { kind: "question", id, label: q.title },
               announces: { collection: "questions", id },
+              // An agent that the user runs knows why it asked. A built-in one would start over.
+              ...(q.askedIn === "cli" ? { forExternalAgent: true } : {}),
               message:
                 [
                   ...(body.selectedOptionIds?.length

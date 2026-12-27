@@ -24,7 +24,7 @@ Then write a comment on a page and send it. Under **Agents**, you see who works 
 | Implementer | Code steps with a known approach                              |
 | Reviewer    | Plans, risky code, and contradictions between pages           |
 
-With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent when you send something. If the agent does not run, your own coding agent gets the request.
+With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent when you send something. If the agent does not run, your own coding agent gets the request. If your own agent asked a question, your answer goes back to it, also while built-in agents run.
 
 A strong model helps the architect most. The scout reads a lot and answers briefly, so a cheap model saves the most there.
 

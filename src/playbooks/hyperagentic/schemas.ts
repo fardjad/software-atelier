@@ -92,6 +92,8 @@ export interface Question {
     readonly answeredAt: string;
     readonly answeredIn?: ChangeOrigin;
   };
+  /** Who asked: `agent` is a built-in one, and `cli` one that the user runs. */
+  readonly askedIn?: ChangeOrigin;
   readonly createdAt: string;
   readonly updatedAt?: string;
 }
@@ -131,6 +133,7 @@ export const questionSchema = z.object({
       answeredIn: z.enum(["browser", "cli", "agent"]).optional(),
     })
     .optional(),
+  askedIn: z.enum(["browser", "cli", "agent"]).optional(),
   createdAt: z.string().default(() => new Date().toISOString()),
   updatedAt: z.string().optional(),
 });

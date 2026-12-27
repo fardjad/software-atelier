@@ -129,6 +129,7 @@ export class TaskRouting {
     const rules = await this.#rulesOf(signal);
     const none = { agent: null, active: false, editsProjectFiles: true };
     if (!item || !rules) return { ...none, needs: null };
+    if (item.forExternalAgent && !item.agent) return { ...none, needs: null };
     const { catalog } = rules;
     const source = taskSourceOf(item);
     const needs = source ? rules.needsOf(source) : null;

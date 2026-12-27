@@ -12,7 +12,9 @@ type Data = Readonly<Record<string, unknown>>;
 /** Applies the rules for approvals, whichever way a decision or question is saved. */
 export function checkApprovals(ctx: RecordSaveContext): Data {
   if (ctx.collection === "decisions") return checkDecision(ctx);
-  if (ctx.collection === "questions") return recordWhereAnswered(ctx);
+  if (ctx.collection === "questions") {
+    return recordWhereAsked({ ...ctx, data: recordWhereAnswered(ctx) });
+  }
   return ctx.data;
 }
 
@@ -137,6 +139,15 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
       }
       return { kind, at: now };
   }
+}
+
+/** Remembers who asked a question, whatever the caller says about it. Older ones do not have it. */
+function recordWhereAsked({ data, previous, origin }: RecordSaveContext) {
+  const { askedIn: _claimed, ...rest } = data as Partial<Question>;
+  const askedIn = previous
+    ? (previous.data as Partial<Question>).askedIn
+    : origin;
+  return { ...rest, ...(askedIn ? { askedIn } : {}) };
 }
 
 /** Remembers whether an answer came from the browser, whatever the caller says about it. */

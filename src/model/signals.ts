@@ -37,6 +37,8 @@ export interface SignalItem {
   readonly execution?: string;
   /** The settled record this item reports, so a task that waits for it does not get it twice. */
   readonly announces?: RecordRef;
+  /** Built-in agents leave it to an agent that the user runs, unless the user chose one of them. */
+  readonly forExternalAgent?: boolean;
 }
 
 export interface Signal {

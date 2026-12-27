@@ -91,7 +91,7 @@ function reportTask(plan: ExecutablePlan): SignalItem {
       `1. See what came of the steps with the overview and their results.
 2. ${checks.length > 0 ? "Have the checks below run, one after the other. Take the project files before, and give them back afterwards." : "The plan has no checks of its own."}
 3. Save the report as \`record:report:default\`, and replace an earlier one completely. List each check in \`checkResults\` with \`checkId\`, \`passed\`, and \`details\`. For one that did not run, set \`passed\` to false and \`notRun\` to true, and say why. List the steps that are not done in \`remainingWork\`, and what they wait for or failed with in \`blockers\`. The \`status\` is \`passed\` only if every step is done and every check passed. Otherwise, it is \`partial\`, or \`blocked\` if nothing can go on.
-4. If you have to commit, do it now. Include the report and the results of the steps in the plan.`,
+4. Do not commit, unless the instructions of the project or the plan say that agents commit. Finishing a plan is no reason to do it. If they do say so, include the report and the results of the steps in the plan.`,
       ...(checks.length > 0
         ? [`Checks of the plan:\n${checks.join("\n")}`]
         : []),

@@ -30,11 +30,11 @@ async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-routing-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const open = () =>
+  const open = (origin: "browser" | "cli" = "browser") =>
     new AtelierService(
       new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
       events,
-      { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin: "browser" },
+      { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin },
     );
   const service = open();
   await service.ensureInitialized("A");
@@ -185,6 +185,45 @@ describe("which agent gets a task", () => {
     await send({ action: "comment", agent: "architect" });
     expect(await claim("editor")).toBeNull();
     expect(await claim("architect")).not.toBeNull();
+  });
+
+  test("an answer goes back to an agent of the user, if that one asked", async () => {
+    const { activate, claim, open, plan, service } = await setup();
+    await activate();
+    const ask = (id: string, by = service) =>
+      by.upsertRecord("questions", { title: id, askedIn: "browser" }, id);
+    const answer = async (id: string) =>
+      expect(
+        (await plan("POST", `questions/${id}/answer`, { freeText: "Yes" }))
+          .status,
+      ).toBe(200);
+
+    await ask("from-outside", open("cli"));
+    await service.asAgent(() => ask("from-inside"));
+    // Saving it again does not change who asked.
+    await service.asAgent(() => ask("from-outside"));
+    await answer("from-outside");
+    expect(await claim("architect")).toBeNull();
+    const own = await claim();
+    expect(own?.items[0]?.target?.id).toBe("from-outside");
+    await own?.finish();
+
+    await answer("from-inside");
+    expect(await claim()).toBeNull();
+    const architect = await claim("architect");
+    expect(architect?.items[0]?.target?.id).toBe("from-inside");
+  });
+
+  test("a built-in agent gets the answer for another one if the user chose it", async () => {
+    const { activate, claim, send } = await setup();
+    await activate();
+    await send({
+      action: "answer-question",
+      forExternalAgent: true,
+      agent: "editor",
+    });
+    expect(await claim()).toBeNull();
+    expect(await claim("editor")).not.toBeNull();
   });
 
   test("two agents share a signal, and each gets its own tasks", async () => {
