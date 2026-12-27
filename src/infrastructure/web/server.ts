@@ -3,7 +3,6 @@ import { watch } from "node:fs";
 import { join } from "node:path";
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
-import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
@@ -38,6 +37,11 @@ import {
   createLiveClientAssets,
   defaultClientAssetsDir,
 } from "./client-assets.ts";
+import {
+  EVENTS_PATH,
+  type EventsSocketData,
+  openEvents,
+} from "./live-events.ts";
 import { LOCAL_ADDRESS, rejectNonLocalRequest } from "./local-only.ts";
 
 const phaseSchema = z.string().min(1);
@@ -178,7 +182,7 @@ export interface ServerOptions {
 }
 
 export function createAtelierApp(options: ServerOptions): Hono {
-  const { service, events, workspaceDir, selfDev } = options;
+  const { service, workspaceDir, selfDev } = options;
   const embedded = getEmbeddedAssets();
   const assets: ClientAssets = options.clientAssets ?? {
     dir: options.assetsDir ?? defaultClientAssetsDir(),
@@ -632,36 +636,6 @@ export function createAtelierApp(options: ServerOptions): Hono {
     );
   });
 
-  // Live SSE Event Stream
-  app.get("/api/events", (c) =>
-    streamSSE(c, async (stream) => {
-      const unsubscribe = events.subscribe((ev) => {
-        void stream.writeSSE({
-          event: ev.type,
-          data: JSON.stringify(ev),
-        });
-      });
-      await stream.writeSSE({
-        event: "connected",
-        data: JSON.stringify({
-          ok: true,
-          timestamp: new Date().toISOString(),
-          clientVersion: assets.version,
-        }),
-      });
-      const keepalive = setInterval(() => {
-        void stream.writeSSE({ event: "ping", data: "{}" });
-      }, 25000);
-      await new Promise<void>((resolveDone) => {
-        c.req.raw.signal.addEventListener("abort", () => {
-          clearInterval(keepalive);
-          unsubscribe();
-          resolveDone();
-        });
-      });
-    }),
-  );
-
   // SPA fallback via notFound so Playbook/Extension routes mounted at `/api/ext/<namespace>/*` always match first
   app.notFound((c) => {
     if (c.req.path.startsWith("/api/")) {
@@ -756,7 +730,7 @@ function watchWorkspace(
 
 export async function startAtelierServer(options: ServerOptions): Promise<{
   readonly app: Hono;
-  readonly server: ReturnType<typeof Bun.serve>;
+  readonly server: Bun.Server<EventsSocketData>;
   readonly loadedExtensions: readonly string[];
   readonly close: () => Promise<void>;
 }> {
@@ -771,11 +745,24 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     extensions,
     clientAssets: client.assets,
   });
-  const server = Bun.serve({
+  const server = Bun.serve<EventsSocketData>({
     hostname: LOCAL_ADDRESS,
     port: options.port,
-    fetch: (request, bunServer) =>
-      rejectNonLocalRequest(request) ?? app.fetch(request, bunServer),
+    fetch: (request, bunServer) => {
+      const rejected = rejectNonLocalRequest(request);
+      if (rejected) return rejected;
+      if (new URL(request.url).pathname === EVENTS_PATH) {
+        return bunServer.upgrade(request, { data: { kind: "events" } })
+          ? undefined
+          : new Response("Expected a WebSocket", { status: 426 });
+      }
+      return app.fetch(request, bunServer);
+    },
+    websocket: {
+      open: (ws) => openEvents(ws, options.events, client.assets.version),
+      message: () => {},
+      close: (ws) => ws.data.unsubscribe?.(),
+    },
     idleTimeout: 120,
   });
   const stopWatching = watchWorkspace(

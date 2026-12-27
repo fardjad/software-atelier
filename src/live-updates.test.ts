@@ -116,3 +116,45 @@ test("editing a client extension rebuilds it, and a broken edit keeps the last b
     await stop();
   }
 }, 40_000);
+
+test("tells every open tab about a change, but no other website", async () => {
+  const { url, events, stop } = await startWorkspace();
+  const socketUrl = new URL("/api/events", url).href.replace("http", "ws");
+  const open = async (origin: string) => {
+    const messages: { readonly type: string }[] = [];
+    const ws = new WebSocket(socketUrl, {
+      headers: { origin },
+    } as unknown as string[]);
+    ws.onmessage = (m) => messages.push(JSON.parse(String(m.data)));
+    await new Promise((done) => {
+      ws.onopen = done;
+      ws.onclose = done;
+    });
+    return { ws, messages };
+  };
+  try {
+    // Browsers allow six connections of other kinds, so a stream blocked the seventh tab.
+    const tabs = await Promise.all(
+      Array.from({ length: 8 }, () => open(url.origin)),
+    );
+    const other = await open("https://example.com");
+    expect(other.ws.readyState).toBe(WebSocket.CLOSED);
+    events.publish({ type: "hmr-reload", at: "now" });
+    const end = Date.now() + 3000;
+    while (
+      Date.now() < end &&
+      !tabs.every((t) => t.messages.some((m) => m.type === "hmr-reload"))
+    ) {
+      await Bun.sleep(10);
+    }
+    for (const { ws, messages } of tabs) {
+      expect(messages[0]?.type).toBe("connected");
+      expect(messages.map((m) => m.type)).toContain("hmr-reload");
+      ws.close();
+    }
+    expect(other.messages).toEqual([]);
+    expect((await fetch(new URL("/api/events", url))).status).toBe(426);
+  } finally {
+    await stop();
+  }
+});

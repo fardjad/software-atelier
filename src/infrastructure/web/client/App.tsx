@@ -86,6 +86,7 @@ import {
   resolveNavigationState,
 } from "./navigation.ts";
 import { getShownInitiative } from "./shown-initiative.ts";
+import { openSocket } from "./socket.ts";
 import { usePersistedState } from "./ui-storage.ts";
 
 /**
@@ -414,34 +415,32 @@ export function App() {
   useEffect(() => {
     void load();
     if (isStaticReadOnlyMode()) return;
-    const es = new EventSource("/api/events");
-    const refresh = () => {
-      void load();
-    };
     // Changes made while the connection was down were missed, so catch up on reconnect.
     let connectedBefore = false;
     let loadedVersion: string | null = null;
-    es.addEventListener("connected", (event) => {
-      const { clientVersion } = JSON.parse(event.data) as {
-        readonly clientVersion: string | null;
+    const socket = openSocket("/api/events", (data) => {
+      const event = JSON.parse(data) as {
+        readonly type: string;
+        readonly clientVersion?: string | null;
       };
-      if (connectedBefore && clientVersion && clientVersion !== loadedVersion) {
+      if (event.type === "hmr-reload") {
         window.location.reload();
         return;
       }
-      if (connectedBefore) refresh();
-      connectedBefore = true;
-      loadedVersion = clientVersion;
+      if (event.type === "connected") {
+        const clientVersion = event.clientVersion ?? null;
+        const first = !connectedBefore;
+        connectedBefore = true;
+        if (!first && clientVersion && clientVersion !== loadedVersion) {
+          window.location.reload();
+          return;
+        }
+        loadedVersion = clientVersion;
+        if (first) return;
+      }
+      void load();
     });
-    es.addEventListener("hmr-reload", () => window.location.reload());
-    es.addEventListener("workspace-updated", refresh);
-    es.addEventListener("page-updated", refresh);
-    es.addEventListener("comment-added", refresh);
-    es.addEventListener("comment-updated", refresh);
-    es.addEventListener("signal-emitted", refresh);
-    es.addEventListener("signal-updated", refresh);
-    es.addEventListener("signal-acknowledged", refresh);
-    return () => es.close();
+    return socket.close;
   }, [load]);
 
   // Browser back/forward navigation sync
