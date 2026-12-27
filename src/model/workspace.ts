@@ -156,6 +156,7 @@ export interface Comment {
     readonly reason?: string;
     /** The record an agent needs before it can continue. */
     readonly waitsFor?: RecordRef;
+    readonly alsoWaitsFor?: readonly RecordRef[];
     readonly at: string;
   };
   readonly createdAt: string;

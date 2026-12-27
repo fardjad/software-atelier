@@ -295,6 +295,7 @@ export interface PlanStep {
   readonly note?: string;
   /** The record this step waits for, such as an open question. */
   readonly waitsFor?: RecordRef;
+  readonly alsoWaitsFor?: readonly RecordRef[];
   /** The one kind of work that this step is. It decides which agent gets it. */
   readonly capability?: string;
   /** The steps that have to be done first. */
@@ -366,6 +367,9 @@ export const planSchema = z.looseObject({
         note: z.string().optional(),
         waitsFor: z
           .object({ collection: z.string(), id: z.string() })
+          .optional(),
+        alsoWaitsFor: z
+          .array(z.object({ collection: z.string(), id: z.string() }))
           .optional(),
         capability: z.string().min(1).optional(),
         dependsOn: z.array(z.string().min(1)).optional(),

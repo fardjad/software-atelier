@@ -1,5 +1,10 @@
 import type { PlaybookServerContext } from "../../index.ts";
-import type { Signal, SignalItem } from "../../model/index.ts";
+import {
+  awaitedRecords,
+  type Signal,
+  type SignalItem,
+  waitingFor,
+} from "../../model/index.ts";
 import { decisionTask } from "./decision-tasks.ts";
 import {
   dependenciesOf,
@@ -165,7 +170,7 @@ export function registerHyperagenticServerRoutes(
       if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
       const now = new Date().toISOString();
-      const nextSteps = plan.steps.map(({ waitsFor, ...s }) =>
+      const nextSteps = plan.steps.map(({ waitsFor, alsoWaitsFor, ...s }) =>
         s.id === stepId
           ? {
               ...s,
@@ -173,7 +178,7 @@ export function registerHyperagenticServerRoutes(
               ...(body.note !== undefined ? { note: body.note } : {}),
               ...(body.status === "done" ? { completedAt: now } : {}),
             }
-          : { ...s, ...(waitsFor ? { waitsFor } : {}) },
+          : { ...s, ...waitingFor(awaitedRecords({ waitsFor, alsoWaitsFor })) },
       );
       const saved = await service.upsertRecord(
         "plan",
@@ -388,7 +393,12 @@ async function sendSteps(
         ...plan,
         steps: plan.steps.map((s) => {
           if (!ids.has(s.id)) return s;
-          const { note: _note, waitsFor: _waitsFor, ...rest } = s;
+          const {
+            note: _note,
+            waitsFor: _waitsFor,
+            alsoWaitsFor: _alsoWaitsFor,
+            ...rest
+          } = s;
           return { ...rest, status: "pending" };
         }),
         updatedAt: new Date().toISOString(),

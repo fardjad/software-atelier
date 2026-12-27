@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useState } from "react";
-import type { InboxEntry } from "../../../../model/index.ts";
+import { awaitedRecords, type InboxEntry } from "../../../../model/index.ts";
 import { type ClientSnapshot, sendTasksAgain } from "../api.ts";
 import { AgentChoice, agentNameOf } from "./AgentChoice.tsx";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
@@ -100,13 +100,17 @@ export function InboxItem({
           )}
           {item.summary}
         </p>
-        {here && waiting?.waitsFor && (
-          <AwaitedRecordLink
-            snapshot={snapshot}
-            waitsFor={waiting.waitsFor}
-            onOpen={onOpenView}
-          />
-        )}
+        {here &&
+          waiting &&
+          awaitedRecords(waiting).map((ref) => (
+            <p key={ref.id}>
+              <AwaitedRecordLink
+                snapshot={snapshot}
+                waitsFor={ref}
+                onOpen={onOpenView}
+              />
+            </p>
+          ))}
         {!readOnly && again.length > 0 && (
           <SendAgainButton
             onSend={async () => {

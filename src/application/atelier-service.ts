@@ -74,6 +74,7 @@ import {
   type UserMessage,
   type WorkspaceConfig,
   type WorkspaceValidationReport,
+  waitingFor,
 } from "../model/index.ts";
 import {
   agentSettingsSchema,
@@ -1593,22 +1594,27 @@ export class AtelierService {
   /**
    * Saves a question of an agent for the user, and lets the tasks wait for the answer. With `id`,
    * they wait for a question that somebody asked already. `answer` is set if there is one already,
-   * and then the tasks go on.
+   * and then the tasks go on. With `more`, they wait until all questions have an answer.
    */
   async ask(input: {
     readonly claimId: string;
     readonly taskIds: readonly string[];
     readonly leaseMs?: number;
     readonly question?: AskedQuestion;
+    readonly more?: readonly AskedQuestion[];
     readonly id?: string;
     readonly pages: readonly string[];
   }): Promise<{
     readonly id: string;
     readonly collection: string;
     readonly question: AskedQuestion;
+    readonly more?: readonly {
+      readonly id: string;
+      readonly question: AskedQuestion;
+    }[];
     readonly answer?: string;
   }> {
-    const { claimId, taskIds, leaseMs, question, pages } = input;
+    const { claimId, taskIds, leaseMs, question, more = [], pages } = input;
     const support = await this.#questions();
     const { collection } = support;
     const lost = (await this.checkTasks(claimId, taskIds)).find((t) => !t.held);
@@ -1622,11 +1628,19 @@ export class AtelierService {
     if (question) {
       await this.upsertRecord(collection, support.create(question), id);
     }
-    const { answer } = await this.finishTasks({
+    const others: { id: string; question: AskedQuestion }[] = [];
+    for (const other of more) {
+      const otherId = makeId("q");
+      await this.upsertRecord(collection, support.create(other), otherId);
+      others.push({ id: otherId, question: other });
+    }
+    const { answer, answers } = await this.finishTasks({
       claimId,
       taskIds,
       result: "waiting",
-      waitsFor: { collection, id },
+      ...waitingFor(
+        [id, ...others.map((o) => o.id)].map((i) => ({ collection, id: i })),
+      ),
       waitingPages: pages,
       ...(leaseMs ? { leaseMs } : {}),
     });
@@ -1636,7 +1650,10 @@ export class AtelierService {
       id,
       collection,
       question: support.read(record),
-      ...(answer ? { answer: support.answerText(answer) } : {}),
+      ...(others.length > 0 ? { more: others } : {}),
+      ...(answer
+        ? { answer: await this.readAnswers(answers ?? [answer]) }
+        : {}),
     };
   }
 
@@ -1671,9 +1688,14 @@ export class AtelierService {
     return this.#tasks.whyGone(taskIds);
   }
 
-  /** The answer to a question in the words of the user. */
-  async readAnswer(record: CollectionRecord): Promise<string> {
-    return (await this.#questions()).answerText(record);
+  /** The answers to questions in the words of the user. */
+  async readAnswers(records: readonly CollectionRecord[]): Promise<string> {
+    const support = await this.#questions();
+    const [first, ...others] = records;
+    if (first && others.length === 0) return support.answerText(first);
+    return records
+      .map((r) => `- ${support.read(r).title}: ${support.answerText(r)}`)
+      .join("\n");
   }
 
   async #questions(): Promise<QuestionSupport> {

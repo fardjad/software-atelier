@@ -25,6 +25,31 @@ export interface RecordRef {
   readonly id: string;
 }
 
+/** What has to be settled before work continues. */
+interface Waiting {
+  readonly waitsFor?: RecordRef | undefined;
+  readonly alsoWaitsFor?: readonly RecordRef[] | undefined;
+}
+
+export const awaitedRecords = (waiting: Waiting): readonly RecordRef[] => [
+  ...(waiting.waitsFor ? [waiting.waitsFor] : []),
+  ...(waiting.alsoWaitsFor ?? []),
+];
+
+/** The fields that store what something waits for. The first record has a field of its own. */
+export const waitingFor = (
+  refs: readonly RecordRef[],
+): {
+  readonly waitsFor?: RecordRef;
+  readonly alsoWaitsFor?: readonly RecordRef[];
+} => {
+  const [first, ...others] = refs;
+  return {
+    ...(first ? { waitsFor: first } : {}),
+    ...(others.length > 0 ? { alsoWaitsFor: others } : {}),
+  };
+};
+
 /** The work for one item of a signal, and what came of it. */
 export interface Task {
   readonly id: string;
@@ -49,6 +74,8 @@ export interface Task {
   readonly skipped?: true;
   /** The record this task waits for, or last waited for. */
   readonly waitsFor?: RecordRef;
+  /** The others, if it waits for several. It continues when all of them are settled. */
+  readonly alsoWaitsFor?: readonly RecordRef[];
   /** Pages and records that an operation saved for this task, such as `page:goals`. */
   readonly changed?: readonly string[];
   /** Pages that are not finished until then, besides the one that the task is about. */
@@ -88,6 +115,7 @@ export interface TaskResult {
   /** The task that this is the result of. */
   readonly taskId?: string;
   readonly waitsFor?: RecordRef;
+  readonly alsoWaitsFor?: readonly RecordRef[];
   readonly waitingPages?: readonly string[];
   readonly at: string;
 }
@@ -198,6 +226,8 @@ export interface TaskDelivery extends SignalItem {
   readonly taskId: string;
   /** The settled record this task waited for. */
   readonly answer?: CollectionRecord;
+  /** All of them, if it waited for several. */
+  readonly answers?: readonly CollectionRecord[];
   /** The earlier comments of the thread, with their results. */
   readonly conversation?: string;
   /** The results this work builds on, and one line for each other related source. */

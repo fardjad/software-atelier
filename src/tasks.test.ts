@@ -229,6 +229,61 @@ test("a question answered before the task waits is delivered at once", async () 
   expect(remaining).toEqual(ids);
 });
 
+test("a task that waits for several questions continues once, with all answers", async () => {
+  const { service } = await setup();
+  for (const id of ["q1", "q2", "q3"]) {
+    await service.upsertRecord("questions", { title: id }, id);
+  }
+  const ref = (id: string) => ({ collection: "questions", id });
+  const answer = (id: string) =>
+    service.answerQuestion(id, { selected: [], text: `To ${id}` });
+  const { id } = await sendComments(service, "a");
+  const first = await claim(service);
+  const wait = (claimId: string) =>
+    service.finishTasks({
+      taskIds: first.ids,
+      claimId,
+      result: "waiting",
+      waitsFor: ref("q1"),
+      alsoWaitsFor: [ref("q2"), ref("q3")],
+    });
+  await answer("q1");
+  const outcome = await wait(first.claimId);
+  expect(outcome.finished).toEqual(first.ids);
+  expect((await commentsByBody(service)).a?.unfinished?.alsoWaitsFor).toEqual([
+    ref("q2"),
+    ref("q3"),
+  ]);
+  expect(await service.isAwaited("questions", "q2")).toBe(true);
+
+  await answer("q2");
+  expect(await service.claimNextPendingSignal()).toBeNull();
+  // A deleted question holds nothing up.
+  await service.deleteRecord("questions", "q3");
+  const next = await claim(service);
+  expect(next.items[0]?.answers?.map((r) => r.id)).toEqual(["q1", "q2"]);
+  expect(await service.claimNextPendingSignal()).toBeNull();
+
+  // Everything is settled now, so the task does not have to wait again.
+  const again = await service.finishTasks({
+    taskIds: next.ids,
+    claimId: next.claimId,
+    result: "waiting",
+    waitsFor: ref("q1"),
+    alsoWaitsFor: [ref("q2")],
+  });
+  expect(again.answers).toHaveLength(2);
+  expect(again.remaining).toEqual(next.ids);
+  await service.finishTasks({
+    taskIds: next.ids,
+    claimId: next.claimId,
+    result: "waiting",
+    waitsFor: ref("q1"),
+  });
+  await service.acknowledgeSignal(id, "Done", next.claimId);
+  expect((await commentsByBody(service)).a?.status).toBe("resolved");
+});
+
 test("tasks that wait for the same question are delivered together", async () => {
   const { service } = await setup();
   await askQuestion(service);

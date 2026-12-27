@@ -135,6 +135,9 @@ const finishSchema = z.object({
   waitsFor: z
     .object({ collection: z.string(), id: z.string() })
     .exactOptional(),
+  alsoWaitsFor: z
+    .array(z.object({ collection: z.string(), id: z.string() }))
+    .exactOptional(),
   leaseMs: z.number().int().positive(),
 });
 const messageSchema = z.object({
@@ -152,26 +155,26 @@ const messagesIn = (input: unknown): readonly UserMessage[] =>
       ),
     })
     .safeParse(input).data?.messages ?? [];
+const questionSchema = z.object({
+  title: z.string().min(1),
+  text: z.string().min(1),
+  options: z
+    .array(
+      z.object({
+        label: z.string().min(1),
+        description: z.string().exactOptional(),
+        recommended: z.boolean().exactOptional(),
+      }),
+    )
+    .default([]),
+});
 const askSchema = z.object({
   claimId: z.string(),
   taskIds: z.array(z.string()).min(1),
   leaseMs: z.number().int().positive(),
   id: z.string().optional(),
-  question: z
-    .object({
-      title: z.string().min(1),
-      text: z.string().min(1),
-      options: z
-        .array(
-          z.object({
-            label: z.string().min(1),
-            description: z.string().exactOptional(),
-            recommended: z.boolean().exactOptional(),
-          }),
-        )
-        .default([]),
-    })
-    .optional(),
+  question: questionSchema.optional(),
+  more: z.array(questionSchema).default([]),
   pages: z.array(z.string()).default([]),
 });
 const answerSchema = z.object({
@@ -548,12 +551,14 @@ export function createAgentHub(options: {
           taskIds,
         );
         if (!work) return { withdrawn: await service.whyGone(taskIds) };
-        const answer = work.items.find((i) => i.answer)?.answer;
+        const item = work.items.find((i) => i.answer);
+        const answers = item?.answers ?? (item?.answer ? [item.answer] : []);
         return {
           work,
-          answer: answer
-            ? await service.readAnswer(answer)
-            : "The question was deleted.",
+          answer:
+            answers.length > 0
+              ? await service.readAnswers(answers)
+              : "The question was deleted.",
         };
       },
       message: async (input) => {

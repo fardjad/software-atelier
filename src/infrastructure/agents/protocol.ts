@@ -96,6 +96,8 @@ export interface McpTokenCall {
 export interface AskCall {
   readonly taskIds: readonly string[];
   readonly question?: AskedQuestion;
+  /** More questions that the same tasks need. */
+  readonly more?: readonly AskedQuestion[];
   readonly id?: string;
   readonly pages?: readonly string[];
 }
@@ -105,6 +107,11 @@ export interface Asked {
   readonly id: string;
   readonly collection: string;
   readonly question: AskedQuestion;
+  readonly more?: readonly {
+    readonly id: string;
+    readonly question: AskedQuestion;
+  }[];
+  /** Set only if all of them have one. */
   readonly answer?: string;
 }
 

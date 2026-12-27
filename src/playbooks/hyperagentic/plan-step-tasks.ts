@@ -1,7 +1,9 @@
-import type {
-  SignalItem,
-  TaskResult,
-  TaskSourceHandler,
+import {
+  awaitedRecords,
+  type SignalItem,
+  type TaskResult,
+  type TaskSourceHandler,
+  waitingFor,
 } from "../../model/index.ts";
 import type { ExecutablePlan, PlanStep } from "./schemas.ts";
 
@@ -150,6 +152,7 @@ export function openAgain(
     completedAt: _completedAt,
     note: _note,
     waitsFor: _waitsFor,
+    alsoWaitsFor: _alsoWaitsFor,
     ...rest
   }: PlanStep): PlanStep => ({
     ...withoutChecks(rest),
@@ -200,7 +203,13 @@ function planOf(
 }
 
 function applyResult(step: PlanStep, result: TaskResult): PlanStep {
-  const { waitsFor: _waitsFor, note, result: _result, ...rest } = step;
+  const {
+    waitsFor: _waitsFor,
+    alsoWaitsFor: _alsoWaitsFor,
+    note,
+    result: _result,
+    ...rest
+  } = step;
   const { next, changes, checks, about, taskId } = result;
   const own = {
     ...(next ? { next } : {}),
@@ -228,7 +237,7 @@ function applyResult(step: PlanStep, result: TaskResult): PlanStep {
         ...rest,
         ...reason,
         status: "waiting",
-        ...(result.waitsFor ? { waitsFor: result.waitsFor } : {}),
+        ...waitingFor(awaitedRecords(result)),
       };
     case "skipped":
       return { ...rest, ...reason, status: "pending" };

@@ -67,6 +67,34 @@ const FINISH: ToolInfo = {
   },
 };
 
+const QUESTION = {
+  type: "object",
+  properties: {
+    title: { type: "string", minLength: 1, description: "A few words" },
+    text: {
+      type: "string",
+      minLength: 1,
+      description: "The question, with what the user has to know about it",
+    },
+    options: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          label: { type: "string", minLength: 1 },
+          description: { type: "string" },
+          recommended: { type: "boolean" },
+        },
+        required: ["label"],
+        additionalProperties: false,
+      },
+      description: "The possible answers. The user can also write one",
+    },
+  },
+  required: ["title", "text"],
+  additionalProperties: false,
+} as const;
+
 const ASK: ToolInfo = {
   name: ASK_TOOL,
   label: "Ask",
@@ -81,33 +109,12 @@ const ASK: ToolInfo = {
         minItems: 1,
         description: "The tasks that need the answer",
       },
-      question: {
-        type: "object",
-        properties: {
-          title: { type: "string", minLength: 1, description: "A few words" },
-          text: {
-            type: "string",
-            minLength: 1,
-            description:
-              "The question, with what the user has to know about it",
-          },
-          options: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                label: { type: "string", minLength: 1 },
-                description: { type: "string" },
-                recommended: { type: "boolean" },
-              },
-              required: ["label"],
-              additionalProperties: false,
-            },
-            description: "The possible answers. The user can also write one",
-          },
-        },
-        required: ["title", "text"],
-        additionalProperties: false,
+      question: QUESTION,
+      more: {
+        type: "array",
+        items: QUESTION,
+        description:
+          "Other questions that the same tasks need. Ask everything together that does not depend on another answer",
       },
       id: {
         type: "string",

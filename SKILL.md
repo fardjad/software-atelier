@@ -53,7 +53,7 @@ Every item has a `taskId`. Finish tasks as soon as their result is known. Pass s
 | Not tried                  | `--as skipped --summary "<reason>"` | The same, without calling it a failure         |
 | The user must decide first | `--waits-for questions/<id>`        | The task pauses and comes back with the answer |
 
-- Save the question first with `record upsert --collection questions`, then let the task wait for it. Do not guess, and do not keep the claim while you wait. If the question is already answered, the command returns the answer and the task stays yours.
+- Save the question first with `record upsert --collection questions`, then let the task wait for it. If you need several answers, repeat `--waits-for` for each question. The task comes back once, when all of them are answered, with all records in `answers`. Do not guess, and do not keep the claim while you wait. If the question is already answered, the command returns the answer and the task stays yours.
 - An item that comes back has the settled record in `answer`. `together[]` lists work from other signals that waited for the same answer. It is under the same claim.
 - `withdrawn` in the response lists tasks that the user deleted or resolved in the meantime. Their result was not saved. Check whether your change is still wanted.
 - `atelier ack <signal-id> --claim <claim-id> --summary "..."` marks everything that is left in a signal as done. Use it only if that is true.

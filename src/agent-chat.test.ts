@@ -408,6 +408,46 @@ describe("typing to an agent", () => {
   );
 
   test(
+    "two questions are asked one after the other, and the task gets both answers",
+    async () => {
+      const editor = await openEditor(({ messages, last, taskIds }) =>
+        messages.at(-1)?.role === "user"
+          ? {
+              tool: "atelier_ask",
+              input: {
+                taskIds,
+                question: { title: "Price", text: "What does it cost?" },
+                more: [
+                  {
+                    title: "Color",
+                    text: "Which color?",
+                    options: [{ label: "Red" }, { label: "Dark blue" }],
+                  },
+                ],
+              },
+            }
+          : finishCall(taskIds, "done", last),
+      );
+      const sent = await editor.comment("Add the price", "costs");
+      const { console } = editor;
+      await until("price", () => console.drawn().includes("does it cost"));
+      console.type("Ten euros");
+      await Bun.sleep(60);
+      console.type(ENTER);
+      await until("color", () => console.drawn().includes("Dark blue"));
+      expect((await editor.taskOf(sent))?.status).toBe("waiting");
+      console.type("\x1b[B");
+      await Bun.sleep(60);
+      console.type(ENTER);
+      await until("done", async () => (await editor.taskOf(sent))?.finishedAt);
+      const { summary } = (await editor.taskOf(sent)) ?? {};
+      expect(summary).toContain("- Price: Ten euros");
+      expect(summary).toContain("- Color: Dark blue");
+    },
+    LIMIT,
+  );
+
+  test(
     "an answer on the page closes the question in the console",
     async () => {
       const { console, answerOnPage, taskOf, sent, signals, type, message } =

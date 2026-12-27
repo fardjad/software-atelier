@@ -555,6 +555,10 @@ export function createController(options: {
     }[];
     readonly about?: readonly string[];
     readonly waitsFor?: { readonly collection: string; readonly id: string };
+    readonly alsoWaitsFor?: readonly {
+      readonly collection: string;
+      readonly id: string;
+    }[];
   }
 
   /** Waits for the web app if it is away. A result must not get lost. */
@@ -650,18 +654,24 @@ export function createController(options: {
         leaseMs: times.leaseMs,
       })
     ).answer as Asked;
-    const { question, answer } = asked;
-    record(work.group.id, {
-      kind: "question",
-      text: [question.title, question.text].join("\n\n"),
-      options: question.options.map((o) => o.label),
-      ...(answer ? { answer } : {}),
-    });
+    const { question, more = [], answer } = asked;
+    for (const q of [question, ...more.map((m) => m.question)]) {
+      record(work.group.id, {
+        kind: "question",
+        text: [q.title, q.text].join("\n\n"),
+        options: q.options.map((o) => o.label),
+        // With several questions, the answers come together at the end.
+        ...(answer && more.length === 0 ? { answer } : {}),
+      });
+    }
+    if (answer && more.length > 0) {
+      record(work.group.id, { kind: "user", text: answer });
+    }
     if (answer) return asked;
     mark(work, call.taskIds, "waiting");
     work.group.status = "waiting";
     instance.status = "waiting";
-    instance.action = `Waits for your answer: ${question.title}`;
+    instance.action = `Waits for your answer: ${question.title}${more.length > 0 ? ` and ${more.length} more` : ""}`;
     publishGroup(work);
     publish();
     return asked;
@@ -1831,6 +1841,7 @@ function promptFor(
       const { title, source } = describeTask(item);
       const { target, answer, dependsOn, context, conversation, metadata } =
         item;
+      const answers = item.answers ?? (answer ? [answer] : []);
       const checks = item.checks?.map((check, i) => `${i + 1}. ${check}`);
       const selected = target?.textSelection?.quote;
       const facts = [
@@ -1850,9 +1861,9 @@ function promptFor(
               `### Checks\n\nThis has to be true when the task is done. Check each one before you finish, fix what fails, and report each result with its number.\n${checks.join("\n")}`,
             ]
           : []),
-        ...(answer
-          ? [`The answer you waited for:\n${JSON.stringify(answer)}`]
-          : []),
+        ...answers.map(
+          (a) => `The answer you waited for:\n${JSON.stringify(a)}`,
+        ),
         ...(conversation && !knowsThread
           ? [`### What came before\n\n${conversation}`]
           : []),

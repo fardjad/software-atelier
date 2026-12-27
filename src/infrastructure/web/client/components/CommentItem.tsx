@@ -8,7 +8,11 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import { type Comment, isTaskFinal } from "../../../../model/index.ts";
+import {
+  awaitedRecords,
+  type Comment,
+  isTaskFinal,
+} from "../../../../model/index.ts";
 import {
   type ClientSnapshot,
   deleteComment,
@@ -312,13 +316,16 @@ export function CommentItem({
               {unfinished.reason}
             </p>
           )}
-          {unfinished.waitsFor && snapshot && (
-            <AwaitedRecordLink
-              snapshot={snapshot}
-              waitsFor={unfinished.waitsFor}
-              onOpen={onOpenView}
-            />
-          )}
+          {snapshot &&
+            awaitedRecords(unfinished).map((ref) => (
+              <p key={ref.id}>
+                <AwaitedRecordLink
+                  snapshot={snapshot}
+                  waitsFor={ref}
+                  onOpen={onOpenView}
+                />
+              </p>
+            ))}
           {!readOnly && !hasTask && (
             <SendAgainButton
               onSend={() => sendCommentAgain(comment.id, agent ?? undefined)}

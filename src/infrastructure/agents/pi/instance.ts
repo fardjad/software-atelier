@@ -185,12 +185,15 @@ const ask = async (
   ctx: ExtensionContext,
   signal: AbortSignal | undefined,
 ): Promise<string> => {
-  const { id, collection, question, answer } = (await controller.call(
-    "ask",
-    input,
-  )) as Asked;
+  const {
+    id,
+    collection,
+    question,
+    more = [],
+    answer,
+  } = (await controller.call("ask", input)) as Asked;
   const result = (text: string) =>
-    `The user answered record:${collection}:${id}:\n${text}`;
+    `The user answered ${[id, ...more.map((m) => m.id)].map((i) => `record:${collection}:${i}`).join(", ")}:\n${text}`;
   if (answer) return result(answer);
   const closed = new AbortController();
   try {
@@ -200,11 +203,18 @@ const ask = async (
         reject(new Error("The user stopped this.")),
       );
     });
-    askHere(id, question, ctx, closed.signal).catch((error) => {
-      if (!closed.signal.aborted) {
-        ctx.ui.notify(withoutKey(getErrorMessage(error)), "warning");
+    const askAll = async () => {
+      for (const q of [{ id, question }, ...more]) {
+        if (closed.signal.aborted) return;
+        // One can have an answer from the page already. The others still count.
+        await askHere(q.id, q.question, ctx, closed.signal).catch((error) => {
+          if (!closed.signal.aborted) {
+            ctx.ui.notify(withoutKey(getErrorMessage(error)), "warning");
+          }
+        });
       }
-    });
+    };
+    void askAll();
     return result(await answered);
   } finally {
     onAnswered = undefined;

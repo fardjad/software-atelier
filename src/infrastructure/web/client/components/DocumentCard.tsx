@@ -11,17 +11,18 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import type {
-  ArtifactDriftNode,
-  Comment,
-  CommentTarget,
-  DocumentTemplate,
-  IterationState,
-  PageDocument,
-  RecordRef,
-  Signal,
-  TemplateBlockKind,
-  ValidationIssue,
+import {
+  type ArtifactDriftNode,
+  awaitedRecords,
+  type Comment,
+  type CommentTarget,
+  type DocumentTemplate,
+  type IterationState,
+  type PageDocument,
+  type RecordRef,
+  type Signal,
+  type TemplateBlockKind,
+  type ValidationIssue,
 } from "../../../../model/index.ts";
 import {
   type ClientSnapshot,
@@ -303,16 +304,15 @@ function awaitedFor(
   for (const signal of signals) {
     if (signal.initiativeId !== activeInitiativeId) continue;
     for (const [i, task] of (signal.tasks ?? []).entries()) {
-      if (task.status !== "waiting" || !task.waitsFor) continue;
+      if (task.status !== "waiting") continue;
       const target = signal.items[i]?.target;
       const isAbout =
         (target?.kind === "page" && target.id === slug) ||
         target?.textSelection?.pageSlug === slug;
       if (!isAbout && !task.waitingPages?.includes(slug)) continue;
-      found.set(
-        `${task.waitsFor.collection}:${task.waitsFor.id}`,
-        task.waitsFor,
-      );
+      for (const ref of awaitedRecords(task)) {
+        found.set(`${ref.collection}:${ref.id}`, ref);
+      }
     }
   }
   return [...found.values()];

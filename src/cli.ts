@@ -28,17 +28,18 @@ import {
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
-import type {
-  DocumentType,
-  MarkdownPatchHunk,
-  Operation,
-  PhaseId,
-  PlaybookBundle,
-  RecordRef,
-  SearchRecordKind,
-  SearchScopeFilter,
-  SignalTarget,
-  TaskResultKind,
+import {
+  type DocumentType,
+  type MarkdownPatchHunk,
+  type Operation,
+  type PhaseId,
+  type PlaybookBundle,
+  type RecordRef,
+  type SearchRecordKind,
+  type SearchScopeFilter,
+  type SignalTarget,
+  type TaskResultKind,
+  waitingFor,
 } from "./model/index.ts";
 
 function resolveWorkspaceDir(flag?: string): string {
@@ -150,8 +151,7 @@ function parseCheck(value: string) {
   };
 }
 
-function parseRecordRef(value: string | undefined): RecordRef | undefined {
-  if (value === undefined) return undefined;
+function parseRecordRef(value: string): RecordRef {
   const slash = value.indexOf("/");
   const collection = value.slice(0, slash);
   const id = value.slice(slash + 1);
@@ -236,7 +236,7 @@ Core Commands:
     --next: what the agent that continues should know. Atelier lists the changed files itself.
     --check: the result of one of the \`checks\` of the task. One that you leave out counts as not run.
     --about: with failed, an earlier step that has to be done again because of what you found.
-  finish <task-id>... --claim <claim-id> --waits-for <collection>/<id> [--summary <text>] [--workspace <dir>]
+  finish <task-id>... --claim <claim-id> --waits-for <collection>/<id>... [--summary <text>] [--workspace <dir>]
   overview [<step-id>] [--format json] [--workspace <dir>]
   result <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]] [--workspace <dir>]
   ack <signal-id> --summary <text> [--claim <claim-id>] [--verbose] [--workspace <dir>]
@@ -320,7 +320,7 @@ Options:
       once: { type: "boolean", default: false },
       claim: { type: "string" },
       as: { type: "string" },
-      "waits-for": { type: "string" },
+      "waits-for": { type: "string", multiple: true },
       next: { type: "string" },
       check: { type: "string", multiple: true },
       about: { type: "string", multiple: true },
@@ -467,7 +467,7 @@ Options:
               nextStep: {
                 initiative: `Add --initiative ${claimed.signal.initiativeId} to every command that reads or changes this initiative.`,
                 finish: `atelier finish <taskId>... --claim ${claimed.claimId} --as done|failed|skipped --summary "..."`,
-                waitForUser: `atelier finish <taskId>... --claim ${claimed.claimId} --waits-for questions/<id>`,
+                waitForUser: `atelier finish <taskId>... --claim ${claimed.claimId} --waits-for questions/<id> (repeat it for several questions)`,
                 ack: `atelier ack ${claimed.signal.id} --claim ${claimed.claimId} --summary "..."`,
                 renew: `atelier renew ${claimed.signal.id} --claim ${claimed.claimId}`,
                 rearm: buildRearmListenerCommand(values.workspace, target),
@@ -509,16 +509,16 @@ Options:
       }
 
       case "finish": {
-        const waitsFor = parseRecordRef(values["waits-for"]);
-        const result = waitsFor ? "waiting" : values.as;
+        const awaited = (values["waits-for"] ?? []).map(parseRecordRef);
+        const result = awaited.length > 0 ? "waiting" : values.as;
         if (
           positionals.length === 0 ||
           !values.claim ||
-          (waitsFor && values.as) ||
+          (awaited.length > 0 && values.as) ||
           !isTaskResultKind(result)
         ) {
           throw new Error(
-            "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> [--next <text>] [--check <number>=<result>]... [--about <step-id>]... | --waits-for <collection>/<id>)",
+            "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> [--next <text>] [--check <number>=<result>]... [--about <step-id>]... | --waits-for <collection>/<id>...)",
           );
         }
         const outcome = await service.finishTasks({
@@ -529,7 +529,7 @@ Options:
           ...(values.next ? { next: values.next } : {}),
           ...(values.check ? { checks: values.check.map(parseCheck) } : {}),
           ...(values.about ? { about: values.about } : {}),
-          ...(waitsFor ? { waitsFor } : {}),
+          ...waitingFor(awaited),
         });
         console.log(
           JSON.stringify({

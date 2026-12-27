@@ -61,6 +61,7 @@ import {
   type WorkspaceClientExtension,
 } from "../../client.ts";
 import {
+  awaitedRecords,
   type CollectionRecord,
   type Comment,
   evaluatePhaseCompletion,
@@ -1513,15 +1514,16 @@ function ExecutablePlanBlock({
                       </p>
                     )}
                     {step.result && <StepResult result={step.result} />}
-                    {status === "waiting" && step.waitsFor && (
-                      <p className="mt-1 text-xs">
-                        <AwaitedRecordLink
-                          snapshot={snapshot}
-                          waitsFor={step.waitsFor}
-                          onOpen={onNavigateView}
-                        />
-                      </p>
-                    )}
+                    {status === "waiting" &&
+                      awaitedRecords(step).map((ref) => (
+                        <p key={ref.id} className="mt-1 text-xs">
+                          <AwaitedRecordLink
+                            snapshot={snapshot}
+                            waitsFor={ref}
+                            onOpen={onNavigateView}
+                          />
+                        </p>
+                      ))}
                   </div>
                 </div>
               );

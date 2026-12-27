@@ -1,5 +1,6 @@
 import {
   type AgentCatalog,
+  awaitedRecords,
   type ChangeList,
   type CheckResult,
   type CollectionRecord,
@@ -25,6 +26,7 @@ import {
   type TaskSource,
   taskSourceOf,
   updateTasks,
+  waitingFor,
 } from "../model/index.ts";
 import { conversationText, threadFor, threadOfItem } from "./conversation.ts";
 import { earlierChanges } from "./earlier-changes.ts";
@@ -46,6 +48,9 @@ const CANCELLED = "You cancelled this.";
 function sameRecord(a: RecordRef | undefined, b: RecordRef): boolean {
   return a?.collection === b.collection && a.id === b.id;
 }
+
+const isAwaitedBy = (task: Task, ref: RecordRef): boolean =>
+  awaitedRecords(task).some((r) => sameRecord(r, ref));
 
 /** What tasks need from the service that owns the workspace. */
 export interface TaskHost {
@@ -97,6 +102,7 @@ export interface FinishInput {
   /** For a task that failed because of earlier work: the sources that have to be done again. */
   readonly about?: readonly string[];
   readonly waitsFor?: RecordRef;
+  readonly alsoWaitsFor?: readonly RecordRef[];
   /** Pages that stay unfinished until the answer is there. */
   readonly waitingPages?: readonly string[];
   /** How long the claim on the remaining tasks lasts from now on. */
@@ -173,6 +179,8 @@ export interface FinishOutcome {
   }[];
   /** Set if the record to wait for is already settled. The tasks keep running. */
   readonly answer?: CollectionRecord;
+  /** All of them, if the tasks wait for several. */
+  readonly answers?: readonly CollectionRecord[];
   /** Tasks this claim still holds. */
   readonly remaining: readonly string[];
 }
@@ -219,8 +227,7 @@ export class SignalTasks {
         s.initiativeId === initiativeId &&
         s.tasks?.some(
           (t) =>
-            sameRecord(t.waitsFor, ref) &&
-            (t.status === "waiting" || t.answerPending),
+            isAwaitedBy(t, ref) && (t.status === "waiting" || t.answerPending),
         ),
     );
   }
@@ -312,13 +319,13 @@ export class SignalTasks {
             ...(edits ? { editsProjectFiles: true } : {}),
             status: "running",
           });
-          const answer = task.waitsFor
-            ? await this.#in(signal, () => this.#record(task.waitsFor))
-            : null;
+          const answers = await this.#in(signal, () =>
+            this.#recordsOf(awaitedRecords(task)),
+          );
           items.push({
             ...item,
             taskId: task.id,
-            ...(answer ? { answer } : {}),
+            ...delivered(answers),
           });
         }
         const next = updateTasks(
@@ -381,7 +388,7 @@ export class SignalTasks {
           continue;
         }
         const answers = signal.tasks.flatMap((t, i) =>
-          chosen.has(i) && t.answerPending && t.waitsFor ? [t.waitsFor] : [],
+          chosen.has(i) && t.answerPending ? awaitedRecords(t) : [],
         );
         const work = await take(idx, chosen);
         const together: ClaimedWork[] = [];
@@ -389,7 +396,7 @@ export class SignalTasks {
           if (other === idx || s.initiativeId !== signal.initiativeId) continue;
           const sameAnswer = (t: Task) =>
             Boolean(t.answerPending) &&
-            answers.some((ref) => sameRecord(t.waitsFor, ref));
+            answers.some((ref) => isAwaitedBy(t, ref));
           const same = await choose(s, sameAnswer);
           if (same.size > 0) together.push(await take(other, same));
         }
@@ -630,9 +637,14 @@ export class SignalTasks {
       }
 
       const found = await this.#findings(open, input);
-      const answer = input.waitsFor
-        ? await this.#awaitRecord(signals, open, input.waitsFor)
-        : null;
+      const awaited = awaitedRecords(input);
+      const settled: CollectionRecord[] = [];
+      for (const ref of awaited) {
+        const record = await this.#awaitRecord(signals, open, ref);
+        if (record) settled.push(record);
+      }
+      const isAnswered =
+        awaited.length > 0 && settled.length === awaited.length;
       const at = nowIso();
       const outcome: TaskResult = {
         kind: result,
@@ -641,15 +653,15 @@ export class SignalTasks {
         ...(next ? { next } : {}),
         ...found,
         ...(detected ? { changes: shorten(detected.changes) } : {}),
-        ...(input.waitsFor ? { waitsFor: input.waitsFor } : {}),
+        ...waitingFor(awaited),
         ...(input.waitingPages?.length
           ? { waitingPages: input.waitingPages }
           : {}),
       };
-      if (result === "waiting" && !input.waitsFor) {
+      if (result === "waiting" && awaited.length === 0) {
         throw new Error("Say which record the task waits for.");
       }
-      if (!answer) {
+      if (!isAnswered) {
         for (const signal of new Set(open.map((o) => o.signal))) {
           const tasks = open.filter((o) => o.signal === signal);
           await this.#settle(
@@ -678,9 +690,9 @@ export class SignalTasks {
       await detected?.keep(open.map((o) => o.task.id));
       this.#host.notify("signal-acknowledged");
       return {
-        finished: answer ? [] : open.map((o) => o.task.id),
+        finished: isAnswered ? [] : open.map((o) => o.task.id),
         withdrawn,
-        ...(answer ? { answer } : {}),
+        ...(isAnswered ? delivered(settled) : {}),
         remaining: signals.flatMap((s) =>
           (s.tasks ?? [])
             .filter((t) => t.status === "running" && t.claimId === claimId)
@@ -1000,11 +1012,18 @@ export class SignalTasks {
     return ref ? this.#repo.getRecord(ref.collection, ref.id) : null;
   }
 
+  /** Those that still exist. */
+  async #recordsOf(refs: readonly RecordRef[]): Promise<CollectionRecord[]> {
+    const found = await Promise.all(refs.map((ref) => this.#record(ref)));
+    return found.filter((r) => r !== null);
+  }
+
+  /** True once everything that the task waits for is settled or deleted. */
   async #canContinue(task: Task): Promise<boolean> {
     const playbook = await this.#host.currentPlaybook();
     if (!playbook) return false;
-    const record = await this.#record(task.waitsFor);
-    return !record || Boolean(playbook.isRecordSettled?.(record));
+    const records = await this.#recordsOf(awaitedRecords(task));
+    return records.every((r) => Boolean(playbook.isRecordSettled?.(r)));
   }
 
   async #records(): Promise<CollectionRecordsMap> {
@@ -1720,19 +1739,22 @@ export class SignalTasks {
     );
     const {
       waitingSince,
-      waitsFor,
+      waitsFor: _waitsFor,
+      alsoWaitsFor: _alsoWaitsFor,
       waitingPages: _waitingPages,
       claimId: _claimId,
       ...rest
     } = task;
+    const answered = (await this.#recordsOf(awaitedRecords(task))).map(
+      ({ collection, id }) => ({ collection, id }),
+    );
     const waited = Date.now() - Date.parse(waitingSince ?? nowIso());
     return {
       ...rest,
       status: "ready",
       waitedMs: (task.waitedMs ?? 0) + Math.max(0, waited),
-      ...((await this.#record(waitsFor)) && waitsFor
-        ? { waitsFor, answerPending: true }
-        : {}),
+      ...waitingFor(answered),
+      ...(answered.length > 0 ? { answerPending: true } : {}),
     };
   }
 
@@ -1926,6 +1948,14 @@ function lostClaim(signal: Signal, claimId: string): Error {
   );
 }
 
+/** `answer` is the first one. Most tasks wait for a single record. */
+const delivered = (
+  records: readonly CollectionRecord[],
+): Pick<TaskDelivery, "answer" | "answers"> => ({
+  ...(records[0] ? { answer: records[0] } : {}),
+  ...(records.length > 1 ? { answers: records } : {}),
+});
+
 function closeTask(task: Task, reason: string): Task {
   const { answerPending: _answerPending, ...rest } = task;
   return {
@@ -1959,15 +1989,17 @@ function applyResult(task: Task, result: TaskResult): Task {
       };
     case "closed":
       return { ...task, ...summary, status: "closed", finishedAt: result.at };
-    case "waiting":
+    case "waiting": {
+      const { waitsFor: _before, alsoWaitsFor: _others, ...rest } = task;
       return {
-        ...task,
+        ...rest,
         status: "waiting",
         ...(task.instance ? { keepsPlace: true } : {}),
         waitingSince: result.at,
-        ...(result.waitsFor ? { waitsFor: result.waitsFor } : {}),
+        ...waitingFor(awaitedRecords(result)),
         ...(result.waitingPages ? { waitingPages: result.waitingPages } : {}),
       };
+    }
     case "ready":
       return { ...task, status: "ready" };
   }
@@ -1991,7 +2023,7 @@ function applyToComment(comment: Comment, result: TaskResult): Comment {
         unfinished: {
           kind: result.kind,
           ...(result.summary ? { reason: result.summary } : {}),
-          ...(result.waitsFor ? { waitsFor: result.waitsFor } : {}),
+          ...waitingFor(awaitedRecords(result)),
           at: result.at,
         },
       };
