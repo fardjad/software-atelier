@@ -65,11 +65,11 @@ describe("signal claims", () => {
     const { service } = await makeWorkspace();
     const { id } = await service.emitSignal(signalInput);
 
-    const first = await service.claimNextPendingSignal(undefined, 20);
+    const first = await service.claimNextPendingSignal(undefined, 400);
     expect(first?.signal.id).toBe(id);
     expect(await service.claimNextPendingSignal()).toBeNull();
 
-    await Bun.sleep(40);
+    await Bun.sleep(450);
     const second = await service.claimNextPendingSignal();
     expect(second?.signal.id).toBe(id);
     expect(second?.signal.claimId).not.toBe(first?.signal.claimId as string);
