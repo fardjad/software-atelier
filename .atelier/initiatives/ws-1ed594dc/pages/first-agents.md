@@ -30,10 +30,11 @@ dependsOn:
   - dec-agentic-step-checks
   - dec-agentic-daily-limit
   - dec-agentic-reply-agent
+  - dec-agentic-key-scope
 title: First built-in agents
 summary: What the first version of the built-in agents includes. All questions
   so far are answered.
-updatedAt: 2026-12-27T02:15:55.829Z
+updatedAt: 2026-12-27T02:21:22.112Z
 ---
 
 You decided that instructions set the scope of each agent, and that different agents mainly exist to use different models. The next step is therefore to let Atelier run agents itself.
@@ -56,7 +57,7 @@ You decided that instructions set the scope of each agent, and that different ag
 - For each comment or task you can select the agent that handles it. The default is Auto, which uses fixed rules.
 - The Playbook gives each agent system instructions that say what its work is and what to leave alone. You can add instructions for each agent in an initiative, and agents follow the `AGENTS.md` of your project. If something is outside its scope, it finishes the rest and tells you.
 - You see what each agent does, can stop it, and see what it costs. You can limit the cost of a task and of a whole day.
-- You enter a key for OpenRouter once for all agents, with the address you want, such as the one for the EU. An agent can also have its own key, for example with other limits. An extension can supply the key instead. [Model access and connections](page:solution-agent-access) has the details.
+- You enter a key for OpenRouter once for all agents of an initiative, with the address you want, such as the one for the EU. An agent can also have its own key, for example with other limits. An extension can supply the key instead. [Model access and connections](page:solution-agent-access) has the details.
 - You reload or restart agents in the browser, and sign in to each MCP server once for all agents.
 - For each agent, you turn skills, MCP servers, and single tools on or off. Your team shares this choice. You can also ask an agent to do it, because the CLI has commands for it.
 - Agents you run yourself, such as Claude Code, keep working. While built-in agents are running, your own agent gets only the tasks that none of them handles. When you stop them, it gets everything again.

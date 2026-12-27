@@ -5,12 +5,12 @@
     "id": "term-agents-model-access",
     "area": "Agents",
     "term": "Model access",
-    "definition": "The service, address, and key that an agent uses to reach models. Agents share one, and each agent can have its own instead. The controller manages it.",
+    "definition": "The service, address, and key that an agent uses to reach models. The agents of an initiative share one, and each agent can have its own instead. The controller manages it.",
     "aliases": [],
     "invariants": [
       "Instances and the browser never store the key."
     ],
     "updatedAt": "2026-12-26T23:29:22.722Z"
   },
-  "updatedAt": "2026-12-26T23:29:22.722Z"
+  "updatedAt": "2026-12-27T02:21:22.112Z"
 }

@@ -28,9 +28,10 @@ dependsOn:
   - dec-agentic-step-checks
   - dec-agentic-daily-limit
   - dec-agentic-reply-agent
+  - dec-agentic-key-scope
 title: "Plan: first built-in agents"
 summary: Six agents that work in Atelier, with a model you choose for each.
-updatedAt: 2026-12-27T02:15:55.829Z
+updatedAt: 2026-12-27T02:21:22.112Z
 ---
 
 ## Outcome

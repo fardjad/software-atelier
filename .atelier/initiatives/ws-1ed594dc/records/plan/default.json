@@ -34,8 +34,9 @@
         "id": "step-agents-ui-design",
         "title": "Design the screens with simulated agents",
         "description": "Build the agent screens in Atelier with simulated agents, so that you can try them and comment before anything is built behind them: the instances of each agent, their consoles, costs, settings, and the choice of an agent for a comment. They are only visible in Self-Dev mode. The step is done when you agree with the design. The consoles already show the real interface of Pi, with a simulated model and simulated tools.",
-        "status": "in-progress",
-        "note": "The first version is ready for your comments."
+        "status": "done",
+        "completedAt": "2026-12-27T02:23:04.620Z",
+        "note": "You approved the design by executing the plan. The agent screens run with simulated agents in Self-Dev mode."
       },
       {
         "id": "step-agent-contract",
@@ -82,7 +83,7 @@
       {
         "id": "step-model-access",
         "title": "Manage the access to models",
-        "description": "The controller holds the access to models. All agents share one access, and an agent can have its own instead. Support OpenRouter with a key and an address that you choose, such as the one for the EU. Keep a key in the password store of the system. An extension can supply the key instead, once you allowed it on your machine. It learns which agent needs the key, and is asked for a new one when it expires or is rejected. Instances ask the controller before each request, so a new key applies right away. Where there is no password store, the controller reads the key from one documented environment variable. Do not use logins from Pi, or model keys that are set in your terminal, which Pi would use by itself. Instances start without these variables, and `/model` offers only what is set up in Atelier. The key never appears in logs, the browser, a plan, or the environment of an instance. The tasks of an agent wait while it has no access, and the browser says why. Connect the screen from the design, where you enter keys and see whether they work. If the service refuses a model or the budget of a key is used up, the task stops and says which of the two it was. The controller checks that Bun is new enough for the password store. Everything else keeps the current minimum version. Until instances exist, the tests ask for the key over the same connection that an instance will use. Tests: `src/agent-access.test.ts`.",
+        "description": "The controller holds the access to models. All agents of an initiative share one access, and an agent can have its own instead. Support OpenRouter with a key and an address that you choose, such as the one for the EU. Keep a key and its address in the password store of the system, separately for each initiative and for each agent with its own key. No other initiative uses it. A new initiative has no key, and the browser asks for one. An extension can supply the key instead, once you allowed it on your machine. It learns which agent needs the key, and is asked for a new one when it expires or is rejected. Instances ask the controller before each request, so a new key applies right away. Where there is no password store, the controller reads the key from one documented environment variable, which applies to the initiative that you start it for. Do not use logins from Pi, or model keys that are set in your terminal, which Pi would use by itself. Instances start without these variables, and `/model` offers only what is set up in Atelier. The key never appears in logs, the browser, a plan, or the environment of an instance. The tasks of an agent wait while it has no access, and the browser says why. Connect the screen from the design, where you enter keys and see whether they work. If the service refuses a model or the budget of a key is used up, the task stops and says which of the two it was. The controller checks that Bun is new enough for the password store. Everything else keeps the current minimum version. Until instances exist, the tests ask for the key over the same connection that an instance will use. Tests: `src/agent-access.test.ts`.",
         "status": "pending"
       },
       {
@@ -398,7 +399,7 @@
       {
         "id": "check-model-access",
         "label": "Access to models",
-        "description": "With a simulated OpenRouter, every request goes to the chosen address. A new key applies during a task. After a rejected key, an extension supplies a new one and the task continues. The key is not in logs, in what the browser receives, or in the environment of an instance. A model key from the terminal does not reach an instance, and its models are not offered. An agent with its own access uses its own key and address, and keeps working when the shared key is rejected. A changed extension gets no login until you allow it again. A refused model and a used-up budget are reported as such, and not as a wrong key.",
+        "description": "With a simulated OpenRouter, every request goes to the chosen address. A new key applies during a task. After a rejected key, an extension supplies a new one and the task continues. The key is not in logs, in what the browser receives, or in the environment of an instance. A model key from the terminal does not reach an instance, and its models are not offered. A second initiative does not get the key of the first one and asks for its own. An agent with its own access uses its own key and address, and keeps working when the shared key is rejected. A changed extension gets no login until you allow it again. A refused model and a used-up budget are reported as such, and not as a wrong key.",
         "command": "bun test src/agent-access.test.ts",
         "kind": "acceptance"
       },
@@ -491,7 +492,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-26T23:48:26.252Z"
+    "updatedAt": "2026-12-27T02:23:04.620Z"
   },
-  "updatedAt": "2026-12-27T02:17:14.326Z"
+  "updatedAt": "2026-12-27T02:23:04.673Z"
 }

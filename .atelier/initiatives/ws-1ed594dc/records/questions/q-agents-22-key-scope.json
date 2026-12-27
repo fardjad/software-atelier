@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-22-key-scope",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-22-key-scope",
+    "phase": "discuss",
+    "title": "Where does a saved key apply?",
+    "prompt": "A key is kept in the password store of your system, together with its address. You have several initiatives, maybe in different projects, and each has its own controller. For example, you enter a key here and then start a new initiative for a customer whose requests must use another account.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "machine-override",
+        "label": "Everywhere on this machine, and an initiative can have its own (recommended)",
+        "description": "You enter the shared key once, and new initiatives work right away. An initiative can use another key and address instead, for example for a customer. A key for a single agent belongs to its initiative. The browser shows which key is used and where it comes from."
+      },
+      {
+        "id": "initiative",
+        "label": "Only in the initiative where you enter it",
+        "description": "No key is used in another initiative by accident, so costs and accounts stay separate. You enter a key again for every new initiative, and replace it in each one when it changes."
+      },
+      {
+        "id": "machine",
+        "label": "Everywhere on this machine, without exceptions for an initiative",
+        "description": "The simplest rule. If an initiative needs another account, you have to set a key for each of its agents."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "initiative"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T02:21:03.670Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T02:20:29.652Z",
+    "updatedAt": "2026-12-27T02:21:03.670Z"
+  },
+  "updatedAt": "2026-12-27T02:21:03.814Z"
+}

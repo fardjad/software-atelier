@@ -15,17 +15,18 @@ dependsOn:
   - dec-agentic-agent-tools
   - dec-agentic-mcp-login
   - dec-agentic-tools-cli
+  - dec-agentic-key-scope
 title: Model access and connections
 summary: The key and address for models, shared or for one agent, the skills and
   MCP tools of each agent, and ways to reload and restart.
-updatedAt: 2026-12-27T01:05:11.964Z
+updatedAt: 2026-12-27T02:21:22.112Z
 ---
 
 You asked for one place to manage how agents reach models, and for convenient ways to manage running agents. The Agents screen of the simulation shows both. This page explains them. Your decisions are part of the text.
 
 ## Model access
 
-The controller holds the access to models. All agents share one access, so you set it up once. An agent can have its own instead, with another key or address. This is useful because OpenRouter ties limits, allowed models, and allowed providers to a key. If the shared key stops working, an agent with its own key continues.
+The controller holds the access to models. All agents of an initiative share one access, so you set it up once for each initiative. An agent can have its own instead, with another key or address. This is useful because OpenRouter ties limits, allowed models, and allowed providers to a key. If the shared key stops working, an agent with its own key continues.
 
 Atelier supports OpenRouter with a key and an address that you choose, for example `https://eu.openrouter.ai/api/v1` for the EU. OpenRouter offers regional addresses only with some of its plans.
 
@@ -35,7 +36,7 @@ Atelier supports OpenRouter with a key and an address that you choose, for examp
 
 An instance never gets the key through its environment or a file, so commands of the agent do not see it by accident. This is not strong protection, because an agent with a shell has the rights of your user account.
 
-A key that you enter is kept in the password store of your system. On a machine without one, such as some Linux servers, you use an environment variable. Agents do not use logins that you already have in Pi, or model keys that are set in your terminal, so you always see here which account pays and where requests go.
+A key that you enter is kept in the password store of your system, and only the initiative where you entered it uses it. A new initiative asks for its own key. On a machine without one, such as some Linux servers, you use an environment variable. Agents do not use logins that you already have in Pi, or model keys that are set in your terminal, so you always see here which account pays and where requests go.
 
 The address is saved together with the key on your machine. If the project could change it, a colleague could send your key to another address without you noticing.
 
