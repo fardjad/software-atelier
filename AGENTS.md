@@ -4,6 +4,12 @@
 
 Never read, inspect, print, or place the contents of real `.env` files into model context. This includes all filename variants and nested files. Do not expose their contents in tool output, logs, diffs, or generated context. Applications and deterministic scripts may read them without exposing their contents.
 
+## Answers about the workspace
+
+Write anything that belongs to the Atelier workspace there by default, and not in the chat. This includes findings, comparisons, proposals, explanations of its content, and questions for the user. Update the page or record that it is about, or create one if none fits.
+
+Then say in the chat only where the user can find it, with a link, and what they should do next in Atelier. Do not repeat the content. Answer in the chat if the user asks for that.
+
 ## Processes in Herdr
 
 If `HERDR_ENV` is `1`, look for a tab named "Software Atelier Processes" in your Herdr workspace, and create it if it does not exist. It is yours to manage: start, stop, and restart what runs there when needed, without asking. Run `herdr --skill` to learn the commands.
