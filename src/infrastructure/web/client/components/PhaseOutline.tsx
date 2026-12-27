@@ -35,7 +35,7 @@ import {
   type PlaybookPhase,
 } from "../../../../model/index.ts";
 import { AgentsNav } from "../agents/AgentsNav.tsx";
-import type { ClientSnapshot } from "../api.ts";
+import { type ClientSnapshot, isStaticReadOnlyMode } from "../api.ts";
 import {
   listRegisteredSidebarViews,
   type PlaybookContextAction,
@@ -1341,7 +1341,7 @@ export function PhaseOutline({
                     )}
                   </button>
 
-                  {snapshot.selfDev && (
+                  {!isStaticReadOnlyMode() && (
                     <AgentsNav
                       activeView={activeView}
                       onSelect={(v) => onSelectView(v, activePhase)}

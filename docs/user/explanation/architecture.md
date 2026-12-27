@@ -91,6 +91,14 @@ An operation receives the current state and three abilities: read again, apply a
 
 Saving a page or record never clears its outdated mark. `incorporate-decision` clears it only for the decision it applied, so a page stays outdated if something else changed as well.
 
+## Built-in agents
+
+The controller is a process of its own that runs the agents of one initiative. It connects to the web app and asks it for tasks, so only the web app and the CLI open the workspace. Each instance of an agent is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/agents/pi/` knows Pi. The rest of Core knows agents, tasks, and results, and the Playbook defines most of the agents and which requests they get.
+
+A claim protects against work that is done twice. The controller renews the claims of its instances. If it cannot reach the web app, it pauses them before a claim ends, so nobody else works on the same task at that moment.
+
+Two things can only be used by one task at a time: the project files, and each page or record. A task that needs one of them waits until it is free, and starts with what changed in the meantime.
+
 ## Approvals
 
 Only the user accepts a decision. The Embedded Playbook checks this each time a decision is saved, whether through the CLI, a change set, or the web API. The approval links to a comment, an answered question, a message in the console of an agent, or a quote, and keeps a copy of the words.

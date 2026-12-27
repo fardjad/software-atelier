@@ -784,7 +784,29 @@
         "id": "step-agents-docs",
         "title": "Open the agents to everyone and document them",
         "description": "Show the agents outside Self-Dev mode too, and remove what is left of the simulation. The simulated model stays for tests. Document agents, the controller, settings, and what instructions cannot prevent, including that a shell gets around the rule for project files. The instructions for agents explain the commands that list and change skills and tools. Explain how to write an extension that supplies a key.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T04:34:11.964Z",
+        "note": "The Agents screen and the choice of an agent are visible without Self-Dev mode, except in a static export. A guide explains how to run agents, and the security policy says what their instructions cannot prevent, such as a shell that gets around the rule for project files. In a browser, with a simulated model: chose a model, sent a comment, watched it, reloaded, redirected it, stopped a second one, and saw the costs.",
+        "result": {
+          "changes": {
+            "files": [
+              "README.md",
+              "SECURITY.md",
+              "SKILL.md",
+              "docs/README.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/run-agents.md",
+              "docs/user/tutorials/getting-started.md",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/components/AgentChoice.tsx",
+              "src/infrastructure/web/client/components/PhaseOutline.tsx"
+            ],
+            "fileCount": 10,
+            "artifacts": [],
+            "size": 17469
+          },
+          "taskId": "sig-29dac0a2.24"
+        }
       },
       {
         "id": "step-agent-comparison",
@@ -1102,7 +1124,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T04:31:19.898Z"
+    "updatedAt": "2026-12-27T04:34:11.964Z"
   },
-  "updatedAt": "2026-12-27T04:31:19.960Z"
+  "updatedAt": "2026-12-27T04:34:12.034Z"
 }

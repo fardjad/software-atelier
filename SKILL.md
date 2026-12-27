@@ -77,6 +77,22 @@ atelier operation run apply-change-set --json edits.json
 - `conflicts` in the result means that nothing was saved. Read the listed artifacts again, and check that your change still makes sense.
 - Use `newIssues` from the result instead of a separate `validate`.
 
+## Built-in agents
+
+Atelier has agents of its own, which run while the user has a controller open. They get the requests that they can handle, and your listener gets the rest. If a signal contains only some steps of a plan, the others are with these agents.
+
+The user can ask you to change which skills, MCP servers, and tools they may use:
+
+```bash
+atelier agents tools editor,scout
+atelier agents set-tools scout --disable mcp:docs --enable "mcp:docs/get_*"
+```
+
+- `agents tools` lists the names with their state. Read it first, because a name that matches nothing changes nothing.
+- Names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`. A `*` matches anything, and `all` stands for all agents.
+- What you disable applies before what you enable. The change is shared with the project and applies from the next task on.
+- Do not start a controller, choose models, or enter keys yourself. The user does that in the browser, under Agents.
+
 ## Avoiding lost edits
 
 `get-page`, `record get`, and every write acknowledgment return a `revision`. When you replace a page or record you read earlier, pass that value as `--if-revision <revision>` to `upsert-page`, `patch-page`, or `record upsert`. If someone changed it in the meantime, the command fails and saves nothing. Read it again, merge your change, and retry. Never retry by dropping the flag.
@@ -93,5 +109,6 @@ atelier operation run apply-change-set --json edits.json
 - `docs/user/reference/cli.md` (CLI commands, uniform `atelier record` primitive, and install methods)
 - `docs/user/explanation/architecture.md` (three-layer Core, Embedded Playbook, and Extensions architecture)
 - `docs/user/how-to/extend-atelier.md` (unified `.atelier/extensions/<namespace>/` layout, namespaced `/api/ext/<namespace>/*` sub-routers, and client registries)
+- `docs/user/how-to/run-agents.md` (built-in agents, their settings, and what their instructions cannot prevent)
 - `docs/user/how-to/export-static-site.md` (read-only static HTML export via `atelier export-static`)
 - `references/grilling.md`, `references/domain-modeling.md`, `references/architecture-lens.md`, `references/plan-report-contract.md`, `references/unslop.md`

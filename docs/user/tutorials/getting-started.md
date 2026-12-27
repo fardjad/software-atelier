@@ -61,4 +61,5 @@ The browser updates over Server-Sent Events (SSE) without a manual refresh.
 
 - Print the embedded agent rules with `atelier --skill`.
 - Read [Workspace and signal architecture](../explanation/architecture.md) to understand progressive phases and dependency drift.
+- Let Atelier's own agents do the work: [Run built-in agents](../how-to/run-agents.md).
 - Publish a read-only snapshot with [Export a static site](../how-to/export-static-site.md).

@@ -1710,8 +1710,7 @@ export function App() {
               );
             })()}
 
-          {/* Only for trying out the design, until a controller is behind it. */}
-          {nav.view.kind === "agents" && snapshot.selfDev && (
+          {nav.view.kind === "agents" && !readOnly && (
             <AgentsView
               view={nav.view}
               initiativeId={snapshot.activeInitiativeId}

@@ -1,5 +1,5 @@
 import { ASSISTANT_ID, autoAgentFor } from "../../../../model/index.ts";
-import type { ClientSnapshot } from "../api.ts";
+import { type ClientSnapshot, isStaticReadOnlyMode } from "../api.ts";
 
 /** Chooses the agent for a request. An empty value means Auto. */
 export function AgentChoice({
@@ -22,8 +22,7 @@ export function AgentChoice({
   readonly compact?: boolean;
 }) {
   const { agents } = snapshot;
-  // The agents can be seen only in Self-Dev mode for now.
-  if (!agents || !snapshot.selfDev) return null;
+  if (!agents || isStaticReadOnlyMode()) return null;
   const { catalog, running } = agents;
   const agentFor = (capability: string | undefined) => {
     const able = catalog.agents.filter(

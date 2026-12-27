@@ -22,7 +22,7 @@ Precompiled archives for macOS, Linux, and Windows (`arm64` and `x64`) are also 
 atelier serve --workspace .atelier --port 4173
 ```
 
-Open `http://localhost:4173`, then connect your coding agent with `atelier listen --workspace .atelier --once` (print agent instructions with `atelier --skill`).
+Open `http://localhost:4173`, then connect your coding agent with `atelier listen --workspace .atelier --once` (print agent instructions with `atelier --skill`). Atelier also has [agents of its own](docs/user/how-to/run-agents.md), which you use with a key for a model service.
 
 Atelier is for local use only and has no login. Read [the known limitations](https://github.com/fardjad/software-atelier/blob/main/SECURITY.md#local-use-only) before you run it on a shared machine or behind a proxy.
 
@@ -33,6 +33,7 @@ Full documentation lives in [`docs/`](docs/README.md):
 - [Getting started tutorial](docs/user/tutorials/getting-started.md)
 - [CLI and installation reference](docs/user/reference/cli.md)
 - [Export a static site](docs/user/how-to/export-static-site.md)
+- [Run built-in agents](docs/user/how-to/run-agents.md)
 - [Extend Atelier (workspace extensions & npm library)](docs/user/how-to/extend-atelier.md)
 - [Workspace and signal architecture](docs/user/explanation/architecture.md)
 - [Releasing Atelier (maintainers)](docs/maintainers/how-to/releasing.md)

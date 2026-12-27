@@ -1,0 +1,71 @@
+# Run built-in agents
+
+Atelier has agents of its own that work on your comments, decisions, and plans. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service.
+
+You can still use your own coding agent with `atelier listen`. It gets the requests that no built-in agent handles.
+
+## Start the agents
+
+1. Start the web app in your project with `atelier serve`.
+2. Open **Agents** in the sidebar. It shows the command that starts the controller for the open initiative, such as `atelier controller --initiative ws-1a2b3c4d`. Run it in a second terminal and leave it running.
+3. Open **Agents > Connections** and enter your key. OpenRouter has a separate address for the EU. Atelier keeps the key in the password store of your system.
+4. Open **Agents > Settings** and choose a model for each agent that you want to use. An agent without a model does nothing, and its requests wait.
+
+Then write a comment on a page and send it. Under **Agents**, you see who works on it, and the result appears at your comment. If you press Ctrl+C in the terminal of the controller, unfinished requests are available again.
+
+## Choose an agent
+
+| Agent       | Work                                                          |
+| ----------- | ------------------------------------------------------------- |
+| Assistant   | Chat, questions about the project, and small mixed requests   |
+| Architect   | Decisions, grilling, design, plans, and hard code steps       |
+| Scout       | Finds things out in sources, logs, and code, and reports back |
+| Editor      | Simple comments, applying decisions, and documentation        |
+| Implementer | Code steps with a known approach                              |
+| Reviewer    | Plans, risky code, and contradictions between pages           |
+
+With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent when you send something. If the agent does not run, your own coding agent gets the request.
+
+A strong model helps the architect most. The scout reads a lot and answers briefly, so a cheap model saves the most there.
+
+## Work with an agent
+
+- Open an instance to see its console, and type to it. A message changes what it is doing, and Alt+Enter sends one for afterwards. Esc stops it.
+- An agent asks you if it needs a decision. Answer in its console or on the page with the open questions.
+- Reply to a comment to continue the conversation.
+- Set a limit for each task in the settings of an agent, and one for each day under **Costs**.
+
+## Add instructions, skills, and MCP servers
+
+Agents follow the `AGENTS.md` of your project. You can add instructions for one agent in its settings. The instructions that it already has are shown there as well, and they cannot be changed.
+
+Skills and MCP servers come from the same files as for [Pi](https://github.com/earendil-works/pi). Turn off what an agent does not need, in its settings or for several agents at once:
+
+```bash
+atelier agents tools
+atelier agents set-tools editor,scout --disable "mcp:wiki/delete_*"
+```
+
+If a project brings its own, the controller asks once whether you trust it. After you changed these files, reload the agents.
+
+## Execute a plan
+
+Each step of a plan needs a capability, such as `implement` or `review`. It can name the steps that come first and what has to be true when it is done. **Execute Actionable** sends all open steps. Afterwards, the editor has the checks of the plan run and submits a build report.
+
+If a review fails, a button on the plan page sends its findings to the step that has to be fixed, and the review runs again.
+
+## Know what instructions cannot prevent
+
+Instructions tell an agent what to do. They do not stop it from doing something else, and Atelier does not isolate agents from your system.
+
+- An agent with a shell can do everything that you can do in a terminal. This includes reading `.env` files, pushing commits, and writing to files while another agent has the project files.
+- Without a shell, an agent can still read and change files with its file tools, also outside the project. These tools refuse `.env` files and wait while another agent changes the project.
+- What an agent reads is sent to the model service, and text in it can mislead the agent.
+
+Every agent has a shell until you turn it off in its settings. Use agents only on projects that you trust, turn the shell off where it is not needed, and use a key with a spending limit. The [security policy](../../../SECURITY.md#built-in-agents) lists the details.
+
+## Look things up
+
+- [Commands and behavior of agents](../reference/cli.md#agent-commands)
+- [Supply a key with an extension](extend-atelier.md#keys-for-models-serverts)
+- [How the controller and the web app work together](../explanation/architecture.md#built-in-agents)
