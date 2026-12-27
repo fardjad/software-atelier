@@ -153,6 +153,8 @@ bun --no-env-file --config=/dev/null src/bin.ts controller --initiative <id>
 
 A Self-Dev comment goes to the implementer, which changes the source of Atelier itself. If the web app does not come back after such a change, the controller lists the changed files in its terminal, so that you can repair them. The controller and its instances keep the code that they started with, and the browser tells you when to restart them.
 
+Each agent has a minimum and a maximum number of instances in its settings. When a task arrives and all instances are in use, another one starts, up to the maximum. Further tasks wait in line, and the Agents screen says why. An instance above the minimum stops when it was idle for the time in the settings. You can also start one or shut one down. An instance that waits for your answer counts toward the maximum.
+
 If two requests are about the same page or record, the second one waits until the first is finished, and then starts with what the first one changed and why. Agents always send the revision that they read, so an outdated change is rejected and nobody's work is overwritten. If your requests contradict each other, agents are told to ask you which one counts.
 
 If a decision changes while an agent applies it, Atelier refuses the next save of that agent, closes the task, and sends a new one for the new version. The new task also names the pages that were already changed.

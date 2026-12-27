@@ -547,7 +547,25 @@
         "id": "step-agent-pool",
         "title": "Run several instances of an agent",
         "description": "Each agent has a minimum and a maximum number of instances. When a task arrives and none is free, a new instance starts, up to the maximum. An idle instance above the minimum stops after its idle time, and you can start one or shut one down. Further tasks wait in line, and the browser shows why. An instance that waits for your answer keeps its place. It counts toward the maximum. Tests: `src/agent-pool.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:54:43.135Z",
+        "note": "Each agent runs between its minimum and maximum number of instances, and idle ones above the minimum stop. You can start and shut down instances. In the test with five comments and two editors, two ran, three waited, and all five finished.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/agent-chat.test.ts",
+              "src/agent-pool.test.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/web/client/agents/AgentsView.tsx",
+              "src/testing/agent-harness.ts"
+            ],
+            "fileCount": 6,
+            "artifacts": [],
+            "size": 18675
+          },
+          "taskId": "sig-29dac0a2.17"
+        }
       },
       {
         "id": "step-scout-calls",
@@ -907,7 +925,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:52:26.401Z"
+    "updatedAt": "2026-12-27T03:54:43.135Z"
   },
-  "updatedAt": "2026-12-27T03:52:26.444Z"
+  "updatedAt": "2026-12-27T03:54:43.196Z"
 }

@@ -43,6 +43,7 @@ export const FAST: Partial<ControllerTimes> = {
   activeMs: 900,
   tickMs: 25,
   interruptMs: 200,
+  minuteMs: 60_000,
 };
 
 export async function until<T>(
@@ -141,7 +142,11 @@ export async function setUpAgents(
   const { service: user } = open("cli");
   const { id: initiativeId } = await user.ensureInitialized("A");
   for (const agent of ["editor", "implementer", "assistant"]) {
-    await user.changeSharedSettings([agent], () => ({ model: "a/model" }));
+    await user.changeSharedSettings([agent], () => ({
+      model: "a/model",
+      min: 0,
+      max: 1,
+    }));
   }
 
   let port = 0;

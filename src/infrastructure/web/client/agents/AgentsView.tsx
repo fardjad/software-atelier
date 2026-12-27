@@ -444,7 +444,10 @@ function AgentGroup({
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm">{t.title}</span>
               <span className="at-text-muted block truncate text-xs">
-                {t.reason ?? "Waits for an instance"}
+                {t.reason ??
+                  (full
+                    ? `All instances are in use, and the maximum is ${settings.max}`
+                    : "Waits for an instance")}
               </span>
             </span>
           </li>

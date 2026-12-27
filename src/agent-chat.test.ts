@@ -654,15 +654,15 @@ describe("what agents cost", () => {
     "requests of two instances start the same, so that both can use the cache",
     async () => {
       const web = await start();
-      for (const body of ["Shorten", "Shorten more"]) {
-        const sent = await web.comment(body);
-        await until("done", async () => (await web.taskOf(sent))?.finishedAt);
-        await until("idle", () =>
-          web.controller.state().instances.every((i) => i.status === "idle"),
-        );
-        web.tab.act({ type: "shut-down", instanceId: "editor-1" });
-        await until("gone", () => !web.controller.state().instances[0]);
-      }
+      await web.user.changeSharedSettings(["editor"], () => ({ max: 2 }));
+      const sent = [
+        await web.comment("Shorten", "one"),
+        await web.comment("Shorten more", "two"),
+      ];
+      await until("done", async () =>
+        (await Promise.all(sent.map(web.taskOf))).every((t) => t?.finishedAt),
+      );
+      expect(web.controller.state().instances).toHaveLength(2);
       expect(web.service.requests).toHaveLength(6);
       const starts = web.service.requests.map((r) =>
         JSON.stringify([r.system, r.tools]),

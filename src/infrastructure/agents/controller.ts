@@ -80,6 +80,8 @@ export interface ControllerTimes {
   readonly tickMs: number;
   /** How long an instance gets to stop its work before its process is ended. */
   readonly interruptMs: number;
+  /** How long a minute of idle time is. */
+  readonly minuteMs: number;
 }
 
 export const CONTROLLER_TIMES: ControllerTimes = {
@@ -89,6 +91,7 @@ export const CONTROLLER_TIMES: ControllerTimes = {
   activeMs: 60_000,
   tickMs: 1000,
   interruptMs: 10_000,
+  minuteMs: 60_000,
 };
 
 /** The action of a comment that asks for a change to Atelier itself. */
@@ -131,6 +134,8 @@ type Instance = Mutable<AgentInstance> & {
   /** Called when it has stopped what it was doing. */
   onSettled?: () => void;
   gone?: boolean;
+  /** Since when it has nothing to do. */
+  idleSince: number;
   /** Its key was rejected in the middle of a task, which continues with a new one. */
   waitsForAccess?: true;
 };
@@ -209,6 +214,7 @@ export function createController(options: {
         work: _work,
         onSettled: _onSettled,
         gone: _gone,
+        idleSince: _idleSince,
         waitsForAccess: _waitsForAccess,
         ...seen
       }) => seen,
@@ -265,6 +271,7 @@ export function createController(options: {
       agentId: agent.id,
       status: "starting",
       contextTokens: 0,
+      idleSince: Date.now(),
       process: startInstance(
         {
           instanceId: id,
@@ -703,6 +710,7 @@ export function createController(options: {
     setPaused(instance, false);
     delete instance.waitsForAccess;
     instance.status = "idle";
+    instance.idleSince = Date.now();
     if (instance.next === "reload") reload(instance);
     publishGroup(work);
     publish();
@@ -858,6 +866,7 @@ export function createController(options: {
         hold(instance, true).catch(ignoreDisconnect);
       }
     }
+    fitPool(now);
     if (app.connected() && setup) sayActive().catch(ignoreDisconnect);
   };
   const timer = setInterval(tick, times.tickMs);
@@ -1003,11 +1012,69 @@ export function createController(options: {
     publishGroup(work);
   };
 
-  const freeInstance = (agent: AgentDefinition) => {
-    const own = [...instances.values()].filter((i) => i.agentId === agent.id);
-    const idle = own.find((i) => i.status === "idle" && !i.work && !i.gone);
-    if (idle) return idle.id;
-    return own.length < MAX_INSTANCES ? `${agent.id}-1` : undefined;
+  // --- The number of instances ---
+
+  /** The instance that gets the next task. It must not stop meanwhile. */
+  let reserved: string | undefined;
+
+  const instancesOf = (agentId: string) =>
+    [...instances.values()].filter((i) => i.agentId === agentId);
+
+  const isFree = (i: Instance) =>
+    !i.work && !i.gone && (i.status === "idle" || i.status === "starting");
+
+  const newId = (agentId: string) => {
+    for (let n = 1; ; n++) {
+      if (!instances.has(`${agentId}-${n}`)) return `${agentId}-${n}`;
+    }
+  };
+
+  /** The instance for the next task, which can be one that does not run yet. */
+  const nextInstance = (agent: AgentDefinition): string | undefined => {
+    const max = setup?.settings[agent.id]?.settings.max ?? 0;
+    const own = instancesOf(agent.id);
+    const free = own.filter(isFree);
+    if (own.length - free.length >= max) return undefined;
+    // One that is ready answers sooner, and the first one is used most, so the others can stop.
+    const next = free.find((i) => i.status === "idle") ?? free[0];
+    return next?.id ?? newId(agent.id);
+  };
+
+  /** Starts what is missing for the minimum, and stops what is idle for too long. */
+  const fitPool = (now: number) => {
+    if (!setup || !startInstance || stopped) return;
+    const found = agentProblems();
+    for (const agent of setup.agents) {
+      const settings = setup.settings[agent.id]?.settings;
+      if (!settings) continue;
+      const { active, idleMinutes } = settings;
+      const min = active ? settings.min : 0;
+      const max = active ? settings.max : 0;
+      let count = instancesOf(agent.id).length;
+      // The last one that started stops first. A running task always goes on.
+      for (const instance of instancesOf(agent.id).reverse()) {
+        if (count <= min) break;
+        if (!isFree(instance) || instance.id === reserved) continue;
+        const idle = now - instance.idleSince >= idleMinutes * times.minuteMs;
+        if (count > max || (idle && instance.status === "idle")) {
+          remove(instance).catch(report);
+          count--;
+        }
+      }
+      // Without a connection, nobody can see or use a new one.
+      if (found[agent.id] || !app.connected()) continue;
+      for (; count < min; count++) start(agent, newId(agent.id));
+    }
+  };
+
+  const startOne = (agentId: string) => {
+    const agent = activeAgents().find((a) => a.id === agentId);
+    const max = setup?.settings[agentId]?.settings.max ?? 0;
+    if (!agent || agentProblems()[agentId]) return;
+    if (instancesOf(agentId).length >= max) return;
+    start(agent, newId(agentId));
+    publish();
+    schedule();
   };
 
   let scheduling = false;
@@ -1024,16 +1091,20 @@ export function createController(options: {
         const found = problems();
         for (const agent of activeAgents()) {
           if (found[agent.id]) continue;
-          const id = freeInstance(agent);
+          // Each agent gets one task in a round, so that none waits for all tasks of another.
+          const id = nextInstance(agent);
           if (!id) continue;
+          reserved = id;
           const claimed = (await app.call("claim", {
             agent: agent.id,
             instance: id,
             leaseMs: times.leaseMs,
           })) as Claimed | null;
           if (!claimed) continue;
+          again = true;
           const instance = instances.get(id) ?? start(agent, id);
-          if (instance) assign(instance, claimed);
+          if (instance && isFree(instance)) assign(instance, claimed);
+          else await giveBack(claimed);
           await sayActive();
         }
       }
@@ -1041,7 +1112,17 @@ export function createController(options: {
       .catch(report)
       .finally(() => {
         scheduling = false;
+        reserved = undefined;
       });
+  };
+
+  /** The instance was shut down, or the user typed something in it, during the claim. */
+  const giveBack = async (claimed: Claimed) => {
+    const all = [claimed, ...claimed.together];
+    await app.call("release", {
+      claimId: claimed.claimId,
+      signalIds: all.map((w) => w.signal.id),
+    });
   };
 
   /** The settings, a key, or the offered models changed. */
@@ -1103,6 +1184,9 @@ export function createController(options: {
         }
         return;
       }
+      case "start":
+        startOne(action.agentId);
+        return;
       case "raise-limit": {
         const instance = target(action.instanceId);
         if (instance) raise(instance, action.limit);
@@ -1178,7 +1262,11 @@ export function createController(options: {
           const { instanceId, ...message } = data as ToInstance["console"] & {
             readonly instanceId: string;
           };
-          instances.get(instanceId)?.process.tell("console", message);
+          const instance = instances.get(instanceId);
+          if (!instance) return;
+          // Somebody is typing, so it must not stop.
+          if (message.type === "input") instance.idleSince = Date.now();
+          instance.process.tell("console", message);
         }
       }
     },
@@ -1222,9 +1310,6 @@ export function createController(options: {
 
 /** The whole answer to a message is in the record. */
 const MAX_ANSWER = 2_000;
-
-/** Until several instances are possible. */
-const MAX_INSTANCES = 1;
 
 type Claimed = ClaimedWork & { readonly together: readonly ClaimedWork[] };
 
