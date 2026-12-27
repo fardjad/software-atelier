@@ -42,7 +42,7 @@ dependsOn:
 title: "One language everywhere: plan"
 summary: Fourteen steps that bring the code, all interfaces, and the
   documentation in line with the glossary.
-updatedAt: 2026-12-27T22:57:25.750Z
+updatedAt: 2026-12-27T23:16:01.478Z
 ---
 
 This plan carries out the proposal [One language everywhere](page:one-language). It changes names in the whole project. On the way, it simplifies signals and initiatives, and replaces migrations with a gate.
@@ -108,7 +108,7 @@ This workspace changes together with each step. The last step tries the whole up
 | `list-initiatives`, `new-initiative`, `use-initiative` | `initiative list`, `initiative create`, `initiative open` |
 | `update-config` | `initiative update` |
 | `snapshot` | `initiative get` |
-| `list-iterations`, `archive close` | `iteration list`, `iteration close` |
+| `list-iterations` and `archive list`, `archive close` | `iteration list`, `iteration close` |
 | `list-playbooks` | `playbook list` |
 | `list-templates` | `hyperagentic template list` |
 | Only in `outline` | `hyperagentic phase list` |

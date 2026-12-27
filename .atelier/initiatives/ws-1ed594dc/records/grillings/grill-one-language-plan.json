@@ -14,76 +14,78 @@
     "reason": "limit",
     "repeat": true,
     "maxRounds": 5,
-    "note": "The last grilling stopped at its limit, right after six corrections that nobody has checked. Check above all these: data of an initiative that is missing on a branch, the listener in a workspace without an initiative, old commands in pages from 0.2.0, signals and Atelier Impact for each initiative, the new id in all signals, and the condition about old words.",
-    "agent": "claude-code",
-    "freshAgent": "claude-code",
-    "startedAt": "2026-12-27T22:26:02.600Z",
-    "finishedAt": "2026-12-27T22:57:26.244Z",
+    "startedAt": "2026-12-27T23:03:17.121Z",
+    "finishedAt": "2026-12-27T23:16:11.417Z",
     "rounds": [
       {
         "by": "interview",
-        "summary": "Compared the six corrections of the last grilling with the code, with the data in `.atelier/.local/`, and with the templates of 0.2.0. They hold, and nothing else was found.",
-        "found": [],
+        "summary": "I went through all 14 steps in their order and compared them with version 0.2.0 and the code of today.",
+        "found": [
+          "Nothing gave this workspace its versions when the gate arrives, so the gate would have stopped the agent that executes the plan.",
+          "The steps for the initiative and for signals could run in either order, although both change the initiative in signals. Signals now come second.",
+          "An agent that finishes a task of a deleted initiative should have learned the reason, but the signal with that information is gone. The message is now general.",
+          "Deleting an initiative does not remove its signals today. The step said it as if it did.",
+          "In a copied project folder, deleting the initiative would have removed the saved keys of the original.",
+          "It was not said that the local name stays inside, so it could have appeared in commands and results.",
+          "Personal settings of the architect were not copied to the engineer.",
+          "The list of old words did not name capability and scout, and some sentences still said agent instead of role."
+        ],
         "questions": [],
-        "at": "2026-12-27T22:26:32.996Z"
+        "at": "2026-12-27T23:04:29.205Z"
       },
       {
         "by": "fresh",
-        "summary": "An agent without earlier context compared the plan with the code and the decisions. Nothing makes the execution fail in this repository. It found four gaps with branches and with an initiative that is replaced while programs run, and three details.",
+        "summary": "A subagent without the earlier context read the plan, its decisions, the code, and version 0.2.0. I checked its four findings, and all are right. None needs a decision from you.",
         "found": [
-          "The local data of an initiative can lose its connection if its branch is upgraded later, because the agent does not know which new id to use.",
-          "A web app or a listener that already runs does not notice a switch to a branch that is not upgraded, and could write new data into it.",
-          "If two branches each have an initiative with the same id, switching between them deletes the local data of the first.",
-          "Programs that already run keep the costs and keys of a deleted initiative in memory, and use them for a new one with the same id.",
-          "The condition about old words has no exception for words that have a written reason, such as fresh.",
-          "Old commands in records and in the instructions of agents are not covered for other workspaces.",
-          "A listener that waits in an empty workspace could wait forever if you create a different initiative."
+          "The upgrade instructions convert the costs to roles, but not the saved task records in `agents/runs/`, which also store `agentId`. After the upgrade, the page of a role would show none of its earlier tasks. Nothing in the acceptance would notice it.",
+          "The step for the gate says that versions do not go up again in later steps. The plan has the opposite rule: each step that changes stored data raises the version, so that the gate refuses the workspace as it was before. The sentence came from round 1 and is wrong.",
+          "Two steps mention a command that deletes an initiative. There is none, and the plan does not add one. Only the browser can do it.",
+          "Comments also store an agent, in `agent` and `handledBy`, and the change to roles leaves them out. A queued comment for the scout would wait for an agent that does not exist."
         ],
         "questions": [],
-        "at": "2026-12-27T22:32:34.268Z"
+        "at": "2026-12-27T23:09:11.790Z"
       },
       {
         "by": "interview",
-        "summary": "Checked and corrected the seven points of the fresh agent, and compared the corrections with the decisions about keys and local data.",
+        "summary": "I corrected the four points from the check with fresh eyes, and compared all stored fields that name a role with version 0.2.0.",
         "found": [
-          "Local data of an initiative that is missing on this branch now waits and is upgraded together with its branch. An agent reuses the id that the same initiative has already.",
-          "Programs that already run now compare the versions again, and stop with the prompt after a switch to a branch that is not upgraded.",
-          "If two branches have different initiatives with the same id, the local data is now set aside instead of deleted. Keys have to be entered again after such a switch.",
-          "When an initiative is deleted or replaced, the web app now forgets its costs, and its controller stops.",
-          "The condition about old words now accepts words that have a written reason.",
-          "The instructions for upgrading now also cover old commands in records and in the instructions for agents.",
-          "A listener that waits in an empty workspace now stops if you create a different initiative."
+          "The upgrade instructions now cover the saved task records, and `agent` and `handledBy` in comments. The names of instances, such as `scout-1`, stay, because they are history. A test with a workspace from 0.2.0 checks the earlier tasks of each role and a queued comment for the scout.",
+          "Each step that changes stored data raises the versions again, as the rule of the plan says.",
+          "The command that deletes an initiative is gone from both steps, because only the browser can do it."
         ],
         "questions": [],
-        "at": "2026-12-27T22:33:18.605Z"
+        "at": "2026-12-27T23:09:46.192Z"
       },
       {
         "by": "fresh",
-        "summary": "Another agent without earlier context found that the rules for branches and for ids that are used again contradict each other, and suggested a simpler one. The other steps are fine.",
+        "summary": "Another new subagent read the corrected plan. I checked its seven findings against the code, and all are right. None needs a decision from you.",
         "found": [
-          "The step for the gate promises to keep the open tasks of an initiative on another branch, but the code that closes them only changes two steps later.",
-          "One sentence lets Atelier close the tasks of an initiative that another one with the same id replaced, and another one says that they stay.",
-          "If a branch is upgraded on another machine, your local data keeps the old id, and nothing tells you.",
-          "The controller should stop whenever its initiative is not there, because a deletion through Git and a missing branch look the same.",
-          "Unsent text in the browser is stored under the id too, and is no longer shown after the id changes.",
-          "The plan page does not depend on the decision that you can change a connected agent. The new file with the version must not have a field called id, because 0.2.0 would otherwise open the workspace."
+          "A claim lasts 30 minutes, and some steps take longer. The listener would then give out the same steps a second time, and the first agent could not finish its step. No step says that the claim has to be renewed.",
+          "The reviewer may not change files, but both reviews ask for fixes. The step for the documentation goes to the editor, whose work does not reserve the files of the project, so another agent could change files at the same time.",
+          "Workspaces from before 0.2.0 would get instructions that do not cover them. Their finished signals would lose their status.",
+          "The first step requires that the glossary and the list of old words agree, but the term Migration policy is only replaced in the second step.",
+          "The gate has the condition that no code converts old data, but its description keeps the guess for signals without an initiative until a later step.",
+          "The key for the trial with a real agent would stay in the password store after the copy is deleted.",
+          "The tables do not say that `archive list` disappears, and the plan does not say what `atelier init` does if there is an initiative already."
         ],
-        "questions": [
-          "q-plan-local-key"
-        ],
-        "at": "2026-12-27T22:38:32.253Z"
+        "questions": [],
+        "at": "2026-12-27T23:15:36.266Z"
       },
       {
         "by": "interview",
-        "summary": "I replaced the rules for branches with your rule for local names, corrected everything from the last round, added the roles, and compared the new parts with the code.",
+        "summary": "I corrected the seven points from the second check with fresh eyes, and compared each one with the code.",
         "found": [
-          "The index of changed files also has the id of the initiative in its name, and was missing in the list of local data.",
-          "The proposal still had one command for agents and capabilities. Roles and your own agents now have one each."
+          "A new rule says to renew the claim for a day before each step, because finishing a step sets the time for the others back to 30 minutes.",
+          "Both reviews now only report. A problem fails the review and names the step that has to correct it. The documentation goes to the implementer, whose work reserves the files of the project.",
+          "The upgrade instructions begin with a check for workspaces from before 0.2.0, and say what to do with signals without tasks. Opening the workspace with 0.2.0 is not enough, because it only converts signals when it saves one.",
+          "Two conditions now name their exception: the term Migration policy in the first step, and the guess for signals without an initiative in the second.",
+          "The trial with a real agent ends by removing its key from the password store.",
+          "The table now has `archive list`, and `atelier init` fails if there is an initiative already."
         ],
         "questions": [],
-        "at": "2026-12-27T22:57:26.244Z"
+        "at": "2026-12-27T23:16:11.417Z"
       }
     ]
   },
-  "updatedAt": "2026-12-27T22:57:26.314Z"
+  "updatedAt": "2026-12-27T23:16:11.551Z"
 }

@@ -28,7 +28,7 @@ dependsOn:
 title: One language everywhere
 summary: How the code, all interfaces, and the documentation get the same words
   as the glossary.
-updatedAt: 2026-12-27T22:57:26.041Z
+updatedAt: 2026-12-27T23:04:28.921Z
 ---
 
 The glossary has one word for each thing, but the code and the interfaces still use older ones. This proposal brings everything in line: code, stored files, CLI, HTTP interface, extension interface, browser, agent instructions, and documentation.
@@ -108,7 +108,7 @@ A Playbook is a command and a route of its own. Everything that it registers is 
 | Routes for records | `/api/records/decisions` | `/api/initiatives/<initiative>/playbooks/hyperagentic/records/decisions` |
 | Routes of its own | `/api/ext/hyperagentic-software/…` | `/api/initiatives/<initiative>/playbooks/hyperagentic/…` |
 | Tools of built-in agents | `atelier_incorporate_decision` | `hyperagentic_incorporate_decision` |
-| Kinds of signals, agents, and page types in results | `"action": "execute-plan"` | A field next to it, `"playbook": "hyperagentic"` |
+| Kinds of signals, roles, and page types in results | `"action": "execute-plan"` | A field next to it, `"playbook": "hyperagentic"` |
 | Problems found by `validate` | Some name the Playbook | Each one says who found it |
 | Blocks and diagrams in the text of pages | `[[block:phase-questions]]`, `[[diagram:login]]` | `[[hyperagentic:block:phase-questions]]`, `[[hyperagentic:diagram:login]]` |
 
@@ -116,7 +116,7 @@ A Playbook is a command and a route of its own. Everything that it registers is 
 
 Operations of Core stay at `atelier operation run`, for example `apply-change-set`. Pages also stay with Core, because every Playbook has them.
 
-The browser keeps short labels such as Decisions. It names the Playbook where you choose or manage something, such as in the sidebar, the settings of agents, and the list of templates. The documentation and `atelier --skill` have separate parts for Core and for each Playbook.
+The browser keeps short labels such as Decisions. It names the Playbook where you choose or manage something, such as in the sidebar, the settings of roles, and the list of templates. The documentation and `atelier --skill` have separate parts for Core and for each Playbook.
 
 Ids of single pages and records stay as they are.
 
