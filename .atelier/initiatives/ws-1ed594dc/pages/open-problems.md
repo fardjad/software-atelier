@@ -9,7 +9,7 @@ dependsOn:
 title: What is left
 summary: Open problems, missing tests, and ideas that remain after the first
   built-in agents.
-updatedAt: 2026-12-27T16:56:10.500Z
+updatedAt: 2026-12-27T18:42:40.189Z
 ---
 
 ## Problem statement
@@ -25,6 +25,9 @@ The first built-in agents work, and everything that is solved is in the archive.
 | A crash can save half a change | If Atelier crashes while it writes several changes that belong together, a part of them can be saved |
 | Pages can keep an old decision | If you change a decision while an agent applies it, and then accept it without applying it, the pages that were already changed are only marked as outdated |
 | Commands keep running on Windows | Atelier does not find commands that an agent left running in the background |
+| Comments on deleted records are not reported | `atelier validate` finds an open comment on a deleted page, but not on a deleted diagram or question. The check in `src/model/validation.ts` only looks at pages |
+| The search misses Atelier Impact | `atelier search` does not find the summary of Atelier Impact, although Search includes archived iterations says so |
+| Every comment has the window size | `viewport` should only be sent if the place on the screen matters. It is small, but an agent reads it for each comment |
 | Links to archived pages are lost | A link in a decision to a page that is archived opens the start page. More than 20 links in decisions do this |
 
 ## Not tested yet

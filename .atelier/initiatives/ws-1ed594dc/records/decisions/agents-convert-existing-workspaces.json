@@ -25,11 +25,12 @@
       ],
       "reason": "The gate does the same for every workspace, and not only for the two that exist now.",
       "approval": {
+        "confirmedAt": "2026-12-27T18:45:13.589Z",
         "kind": "quote",
         "quote": "and do this check and fix things",
         "at": "2026-12-27T18:31:05.412Z"
       }
     }
   },
-  "updatedAt": "2026-12-27T18:31:05.410Z"
+  "updatedAt": "2026-12-27T18:45:13.589Z"
 }

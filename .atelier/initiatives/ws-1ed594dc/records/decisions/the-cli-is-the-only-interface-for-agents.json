@@ -24,11 +24,12 @@
       ],
       "reason": "Built-in agents came later and have tools of their own.",
       "approval": {
+        "confirmedAt": "2026-12-27T18:44:49.227Z",
         "kind": "quote",
         "quote": "and do this check and fix things",
         "at": "2026-12-27T18:31:05.614Z"
       }
     }
   },
-  "updatedAt": "2026-12-27T18:31:05.611Z"
+  "updatedAt": "2026-12-27T18:44:49.225Z"
 }

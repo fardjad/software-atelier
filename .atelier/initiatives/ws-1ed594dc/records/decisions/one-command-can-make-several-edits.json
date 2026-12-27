@@ -5,7 +5,7 @@
     "id": "one-command-can-make-several-edits",
     "title": "One command can make several edits",
     "verdict": "One command can make several edits to a page. Either all of them are saved, or none.",
-    "rationale": "Several small edits need only one command and one check.",
+    "rationale": "Several small edits need only one command and one check.\n\n**In the code:** Today this is `atelier patch-page <slug> --json '[{\"find\":\"...\",\"replace\":\"...\"},{\"section\":\"...\",\"body\":\"...\"}]'`. Separate commands would start a process and validate the workspace for each edit.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [],
@@ -14,10 +14,11 @@
     ],
     "updatedAt": "2026-12-25T20:27:01.557Z",
     "approval": {
+      "confirmedAt": "2026-12-27T18:45:58.834Z",
       "kind": "quote",
       "quote": "and do this check and fix things",
       "at": "2026-12-27T18:31:01.739Z"
     }
   },
-  "updatedAt": "2026-12-27T18:31:01.738Z"
+  "updatedAt": "2026-12-27T18:45:58.834Z"
 }

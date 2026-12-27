@@ -34,7 +34,7 @@
       {
         "id": "names-gate",
         "title": "Replace migrations with an upgrade gate",
-        "description": "Core and every Playbook have a version for their stored data, which only changes when existing data has to change. The workspace stores the version of Core, and each initiative the version of its Playbook. Everything that opens a workspace compares them first. If one is older, Atelier stops and prints a prompt for a coding agent, with the complete instructions of Core and of the Playbooks. It writes no file and changes nothing. If the workspace is newer, the message says to update Atelier instead. A workspace without a version counts as the oldest. Remove the command and the route for migrations, the signal for it, the migration steps of Playbooks, and all code that converts old layouts and old data. Start the instructions of Core for workspaces from version 0.2.0. Replace Migration policy in the glossary with a term for this. Tests: `src/upgrade-gate.test.ts`.",
+        "description": "Core and every Playbook have a version for their stored data, which only changes when existing data has to change. The workspace stores the version of Core, and each initiative the version of its Playbook. Everything that opens a workspace compares them first. If one is older, Atelier stops and prints a prompt for a coding agent, with the complete instructions of Core and of the Playbooks. It writes no file and changes nothing. If the workspace is newer, the message says to update Atelier instead. A workspace without a version counts as the oldest. Drift is calculated in a new way since 0.2.0, so after the upgrade everything looks drifted once. The instructions therefore say to list what is drifted with 0.2.0 first, and to reconcile only the rest afterwards. Remove the command and the route for migrations, the signal for it, the migration steps of Playbooks, and all code that converts old layouts and old data. Start the instructions of Core for workspaces from version 0.2.0. Replace Migration policy in the glossary with a term for this. Tests: `src/upgrade-gate.test.ts`.",
         "status": "pending",
         "capability": "implement-hard",
         "dependsOn": [
@@ -308,7 +308,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-27T18:31:35.073Z"
+    "updatedAt": "2026-12-27T18:40:30.393Z"
   },
-  "updatedAt": "2026-12-27T18:31:35.073Z"
+  "updatedAt": "2026-12-27T18:40:30.393Z"
 }

@@ -23,11 +23,12 @@
     "replacement": {
       "reason": "The proposal is applied, so nothing is left to do.",
       "approval": {
+        "confirmedAt": "2026-12-27T18:46:27.302Z",
         "kind": "quote",
         "quote": "and do this check and fix things",
         "at": "2026-12-27T18:31:05.242Z"
       }
     }
   },
-  "updatedAt": "2026-12-27T18:31:05.240Z"
+  "updatedAt": "2026-12-27T18:46:27.302Z"
 }

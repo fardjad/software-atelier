@@ -5,7 +5,7 @@
     "id": "playbooks-do-not-know-how-data-is-stored",
     "title": "Playbooks do not know how data is stored",
     "verdict": "A Playbook or extension never sees files or folders. It works with pages, records, iterations, comments, signals, and settings, and Core stores them. This also applies to its routes and to its rules for drift and the archive.",
-    "rationale": "Atelier can store its data in another way later, for example in a database, without changing a single Playbook. A Playbook has no code for upgrades any more, only instructions for an agent.",
+    "rationale": "Atelier can store its data in another way later, for example in a database, without changing a single Playbook. A Playbook has no code for upgrades any more, only instructions for an agent.\n\n**In the code:** This is the hexagonal design of Atelier. Core defines a port, `src/application/ports/workspace-repository.ts`, and the adapter for files implements it. An adapter for SQLite or Postgres could replace it. A Playbook that read `.atelier/` itself would break then.",
     "reversalCost": "hard",
     "status": "accepted",
     "dependsOn": [
@@ -19,10 +19,11 @@
     ],
     "updatedAt": "2026-12-26T00:20:57.135Z",
     "approval": {
+      "confirmedAt": "2026-12-27T18:44:43.788Z",
       "kind": "quote",
       "quote": "and do this check and fix things",
       "at": "2026-12-27T18:30:59.236Z"
     }
   },
-  "updatedAt": "2026-12-27T18:30:59.234Z"
+  "updatedAt": "2026-12-27T18:44:43.788Z"
 }

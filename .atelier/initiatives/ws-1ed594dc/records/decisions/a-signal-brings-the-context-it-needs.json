@@ -4,8 +4,8 @@
   "data": {
     "id": "a-signal-brings-the-context-it-needs",
     "title": "A signal brings the context it needs",
-    "verdict": "atelier listen attaches a compact ~1.5 KB context bundle (targetSummary, targetHeadings, directUpstreams, linkedDecisionIds), keeps viewport only on self-dev/ui-element/screen-region signals, and prints a single concise nextStep.",
-    "rationale": "Eliminates 2-3 cold follow-up CLI turns per signal while preserving layout geometry for UI/region comments.",
+    "verdict": "When `atelier listen` delivers a signal about a page, it adds a `contextBundle` of about 1.5 KB: the summary and headings of the page, and what it directly depends on. It also adds `nextStep`, with the commands to finish the work. The size of the browser window (`viewport`) is only included if the place on the screen matters: for Self-Dev comments, parts of the UI, and selected areas.",
+    "rationale": "Without this, an agent needs two or three more commands before it can start, for example to find out what the page is about and which decisions it builds on. Each one costs a request to the model. With the headings, the agent can read only the section that it needs.\n\n**Example:** For a comment on a page, `contextBundle` has `targetSummary`, `targetHeadings`, `directUpstreams` such as `record:decisions:dependencies-point-inward`, and `directDownstreams`. `nextStep.finish` is a complete `atelier finish` command with the id of the claim.\n\n**Not done yet:** Atelier sends `viewport` with every comment.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [],
@@ -14,10 +14,11 @@
     ],
     "updatedAt": "2026-12-25T20:31:28.831Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:09:07.064Z",
-      "kind": "button",
-      "at": "2026-12-27T18:09:07.064Z"
+      "confirmedAt": "2026-12-27T18:45:06.182Z",
+      "kind": "quote",
+      "quote": "Yes, all of them",
+      "at": "2026-12-27T18:42:38.550Z"
     }
   },
-  "updatedAt": "2026-12-27T18:09:07.064Z"
+  "updatedAt": "2026-12-27T18:45:06.182Z"
 }

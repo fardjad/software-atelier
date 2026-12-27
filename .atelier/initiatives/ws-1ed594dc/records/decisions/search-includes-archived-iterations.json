@@ -4,8 +4,8 @@
   "data": {
     "id": "search-includes-archived-iterations",
     "title": "Search includes archived iterations",
-    "verdict": "Index archived iterations, build report, and impactReport in atelier search; default atelier drift to compact drifted-only output (--all for full graph).",
-    "rationale": "Prevents historical blind spots after Close Iteration while shrinking clean drift checks from 17.7 KB to ~200 bytes.",
+    "verdict": "`atelier search` also finds archived pages, the build report, and Atelier Impact. `atelier drift` only lists what is drifted. With `--all`, it shows every page and record with its dependencies.",
+    "rationale": "Closing an iteration moves its pages to the archive. If the search left them out, an agent could not find why something was decided last month, and might decide it again.\n\nThe second part saves tokens. If nothing is drifted, the short answer has about 200 bytes. The full graph had 17.7 KB, and an agent runs this command often.\n\n**Not done yet:** The search does not find the summary of Atelier Impact.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [],
@@ -14,10 +14,11 @@
     ],
     "updatedAt": "2026-12-25T20:30:23.872Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:14:47.372Z",
-      "kind": "button",
-      "at": "2026-12-27T18:14:47.372Z"
+      "confirmedAt": "2026-12-27T18:46:04.512Z",
+      "kind": "quote",
+      "quote": "Yes, all of them",
+      "at": "2026-12-27T18:42:39.530Z"
     }
   },
-  "updatedAt": "2026-12-27T18:14:47.371Z"
+  "updatedAt": "2026-12-27T18:46:04.512Z"
 }

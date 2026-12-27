@@ -26,10 +26,18 @@
         "description": "In the example, the rewrite marks 78 items, and accepting marks them again. Nothing can be missed, but most marks mean nothing."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "direct"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T18:34:51.513Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-27T17:59:08.496Z",
-    "updatedAt": "2026-12-27T17:59:08.492Z",
+    "updatedAt": "2026-12-27T18:34:51.513Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-27T17:59:08.492Z"
+  "updatedAt": "2026-12-27T18:34:51.598Z"
 }

@@ -5,7 +5,7 @@
     "id": "commands-answer-with-short-results",
     "title": "Commands answer with short results",
     "verdict": "Commands that change something answer with a short result of about 90 bytes. With `--verbose`, they return everything that they saved.",
-    "rationale": "An agent already knows what it sent, so repeating it only costs tokens.",
+    "rationale": "An agent already knows what it sent, so repeating it only costs tokens.\n\n**In the code:** The answer is one line of JSON, such as `{\"ok\":true,\"collection\":\"decisions\",\"id\":\"...\"}`. Before that, each save returned the complete page or record, which was 4 to 50 KB.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [],
@@ -14,10 +14,11 @@
     ],
     "updatedAt": "2026-12-25T20:26:16.375Z",
     "approval": {
+      "confirmedAt": "2026-12-27T18:45:26.362Z",
       "kind": "quote",
       "quote": "and do this check and fix things",
       "at": "2026-12-27T18:31:01.404Z"
     }
   },
-  "updatedAt": "2026-12-27T18:31:01.402Z"
+  "updatedAt": "2026-12-27T18:45:26.362Z"
 }

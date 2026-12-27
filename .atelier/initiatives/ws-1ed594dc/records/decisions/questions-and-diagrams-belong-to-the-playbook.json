@@ -4,8 +4,8 @@
   "data": {
     "id": "questions-and-diagrams-belong-to-the-playbook",
     "title": "Questions and diagrams belong to the Playbook",
-    "verdict": "Move Question (phase-questions), Diagram (diagrams-canvas and [[diagram:...]] inline embed), and CodebaseExplorer (codebase-explorer) out of Core into the Embedded Playbook alongside Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, BuildReport, and grilling-tree. Core ships only 2 document blocks (guidance-banner and markdown-sections) plus open extension points for UI blocks, sidebar views, inline Markdown embeds ([[kind:id]]), custom CommentTarget kinds, and validators.",
-    "rationale": "Achieves a genuinely minimal, methodology-agnostic Core with zero special-cased blocks or entities. Every rich interactive widget (questions, SVG diagrams, codebase explorer, grilling tree, plan execution, decisions, glossary, sources) exercises and proves the public Playbook/Extension contract.",
+    "verdict": "Questions, diagrams, the codebase explorer, and the grilling tree belong to the Hyperagentic Playbook as well. Core has only two blocks for pages: `guidance-banner`, which shows the guidance of a page template, and `markdown-sections`, which shows the text. For everything else, Core has extension points: blocks, sidebar views, embeds in Markdown (`[[kind:id]]`), things that you can comment on (`CommentTarget`), and validators.",
+    "rationale": "A block is a part of a page that a template lists, such as `phase-questions` for the open questions. An embed is a placeholder in the text: Core sees `[[diagram:login]]`, looks up who registered `diagram`, and lets the Playbook draw it.\n\n**Why it matters:** Core has no special case for any of these. The most demanding parts of the UI, such as SVG diagrams and the grilling tree, use the public interface. If something is missing there, we notice it before an author of another Playbook does.",
     "reversalCost": "hard",
     "status": "accepted",
     "dependsOn": [
@@ -17,10 +17,11 @@
     ],
     "updatedAt": "2026-12-25T23:48:01.171Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:08:18.719Z",
-      "kind": "button",
-      "at": "2026-12-27T18:08:18.719Z"
+      "confirmedAt": "2026-12-27T18:44:46.777Z",
+      "kind": "quote",
+      "quote": "Yes, all of them",
+      "at": "2026-12-27T18:42:38.871Z"
     }
   },
-  "updatedAt": "2026-12-27T18:08:18.719Z"
+  "updatedAt": "2026-12-27T18:44:46.777Z"
 }

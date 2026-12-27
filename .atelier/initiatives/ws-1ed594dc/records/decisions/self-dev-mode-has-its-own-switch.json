@@ -4,8 +4,8 @@
   "data": {
     "id": "self-dev-mode-has-its-own-switch",
     "title": "Self-Dev mode has its own switch",
-    "verdict": "Expose DOM inspector & HMR only under `--self-dev`, while keeping frozen-UI area rectangle comments (⌘⇧A) available in both normal and Self-Dev modes.",
-    "rationale": "Lets developers evolve Atelier's own UI using the exact same listen/signal/do loop without cluttering normal product planning. No page has to mention this, because it is about the mode for developing Atelier's own UI.",
+    "verdict": "The tools for changing Atelier itself are only there if you start it with `--self-dev`: the inspector that lets you comment on a part of the UI, and the rebuild when the code changes. Freezing the screen and commenting on a rectangle (⌘⇧A) works in both modes.",
+    "rationale": "You use Atelier in two ways. Normally you plan your product, and a comment is about a page. In Self-Dev mode, a comment is about Atelier, for example that a button is in the wrong place, and an agent changes its code. Both use the same way from comment to signal to agent, but the queues are separate.\n\nA rectangle is also useful for normal work, for example to point at a part of a diagram.\n\nNo page has to mention this, because it is about the mode for developing Atelier's own UI.",
     "reversalCost": "cheap",
     "status": "accepted",
     "affectsNoPage": true,
@@ -17,10 +17,11 @@
     ],
     "updatedAt": "2026-12-26T19:27:22.975Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:14:51.234Z",
-      "kind": "button",
-      "at": "2026-12-27T18:14:51.234Z"
+      "confirmedAt": "2026-12-27T18:46:06.554Z",
+      "kind": "quote",
+      "quote": "Yes, all of them",
+      "at": "2026-12-27T18:42:39.679Z"
     }
   },
-  "updatedAt": "2026-12-27T18:14:51.234Z"
+  "updatedAt": "2026-12-27T18:46:06.553Z"
 }

@@ -32,11 +32,12 @@
       ],
       "reason": "It was about the first version, which is finished.",
       "approval": {
+        "confirmedAt": "2026-12-27T18:46:18.094Z",
         "kind": "quote",
         "quote": "and do this check and fix things",
         "at": "2026-12-27T18:31:05.063Z"
       }
     }
   },
-  "updatedAt": "2026-12-27T18:31:05.061Z"
+  "updatedAt": "2026-12-27T18:46:18.094Z"
 }

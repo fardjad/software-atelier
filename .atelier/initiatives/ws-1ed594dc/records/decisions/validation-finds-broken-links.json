@@ -4,8 +4,8 @@
   "data": {
     "id": "validation-finds-broken-links",
     "title": "Validation finds broken links",
-    "verdict": "Keep per-record deletion simple without tombstones and extend validateWorkspace() / atelier validate to detect comments targeting deleted pages, diagrams, or questions alongside broken page: and dependsOn references.",
-    "rationale": "Surfaces post-merge semantic conflicts (e.g. Branch A deletes a page while Branch B comments on it) deterministically in validation and UI banners without adding distributed tombstone complexity.",
+    "verdict": "When you delete a page or record, Atelier deletes its file and leaves no marker (tombstone) behind. Instead, `atelier validate` finds what still points to it: links in pages (`page:<slug>`), dependencies (`dependsOn`), and open comments on deleted pages, diagrams, or questions.",
+    "rationale": "Git cannot find this problem. **Example:** On one branch, somebody deletes the page `login`. On another one, you comment on it. The changes are in different files, so Git merges them without a conflict, and your comment is now about a page that does not exist. `atelier validate` reports `comment-orphaned-target`, and the browser shows it too.\n\nTombstones are the usual alternative: a deleted record stays as a file that says deleted. Every part of Atelier would then have to skip these files, and nobody would know when they can go.\n\n**Not done yet:** Atelier only checks comments on pages. It does not notice an open comment on a deleted diagram or question.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -16,10 +16,11 @@
     ],
     "updatedAt": "2026-12-25T17:51:04.599Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:15:59.684Z",
-      "kind": "button",
-      "at": "2026-12-27T18:15:59.684Z"
+      "confirmedAt": "2026-12-27T18:46:34.374Z",
+      "kind": "quote",
+      "quote": "Yes, all of them",
+      "at": "2026-12-27T18:42:39.833Z"
     }
   },
-  "updatedAt": "2026-12-27T18:15:59.684Z"
+  "updatedAt": "2026-12-27T18:46:34.374Z"
 }

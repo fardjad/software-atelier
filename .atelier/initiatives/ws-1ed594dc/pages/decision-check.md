@@ -6,7 +6,7 @@ order: 7
 title: Check of all decisions
 summary: Which decisions no longer apply, which contradicted each other, and
   what I changed.
-updatedAt: 2026-12-27T18:31:51.302Z
+updatedAt: 2026-12-27T18:40:30.139Z
 ---
 
 I read all 135 decisions next to each other, and compared them with the plan and the code. 12 no longer apply, and 16 contradicted something newer. A newer decision of yours settled each conflict, so there is no new choice to make.
@@ -55,7 +55,7 @@ These are hidden in the list. The filter Replaced shows them. The six from your 
 
 ## Same choice, clearer text
 
-These named commands that the plan renames. They now describe the choice without the command.
+These only named a command that the plan renames. The choice now stands on its own, and the reasons give the command as it is today.
 
 - Agents read only the parts they need
 - Commands answer with short results

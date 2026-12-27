@@ -17,10 +17,11 @@
     ],
     "updatedAt": "2026-12-26T22:29:47.257Z",
     "approval": {
+      "confirmedAt": "2026-12-27T18:46:12.804Z",
       "kind": "quote",
       "quote": "and do this check and fix things",
       "at": "2026-12-27T18:31:01.890Z"
     }
   },
-  "updatedAt": "2026-12-27T18:31:01.889Z"
+  "updatedAt": "2026-12-27T18:46:12.804Z"
 }
