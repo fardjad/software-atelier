@@ -589,6 +589,27 @@ function HyperagenticDiagramView({
 
 // --- 2. Open Questions Block ---
 
+/** The text of a question or a plan step. It is Markdown, smaller than on a page. */
+function RecordText({
+  text,
+  size = "text",
+}: {
+  readonly text: string;
+  readonly size?: "text" | "detail";
+}) {
+  const sizes =
+    size === "text"
+      ? "[&_li]:text-[14px] [&_ol]:text-[14px] [&_p]:text-[14px] [&_ul]:text-[14px]"
+      : "[&_li]:text-[13px] [&_ol]:text-[13px] [&_p]:text-[13px] [&_ul]:text-[13px]";
+  return (
+    <div
+      className={`${sizes} [&_li]:leading-relaxed [&_ol]:my-2 [&_p]:my-2 [&_p]:leading-relaxed [&_ul]:my-2 [&_.at-markdown>:first-child]:mt-0 [&_.at-markdown>:last-child]:mb-0`}
+    >
+      <MarkdownViewer content={text} />
+    </div>
+  );
+}
+
 function QuestionCardList({
   questions,
   snapshot,
@@ -669,9 +690,11 @@ function QuestionCard({
       className="at-surface scroll-mt-20 space-y-2.5 border p-4 text-xs"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-bold">{q.title}</span>
+        <span className="text-[15px] font-bold">
+          <MarkdownViewer content={q.title} inline />
+        </span>
         <span
-          className="border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+          className="shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
           style={
             q.reversalCost === "hard"
               ? {
@@ -689,7 +712,7 @@ function QuestionCard({
           {q.reversalCost === "hard" ? "One-way door" : "Cheap"}
         </span>
       </div>
-      {q.prompt && <p className="at-text-support">{q.prompt}</p>}
+      {q.prompt && <RecordText text={q.prompt} />}
       {q.options.length > 0 && (
         <div className="space-y-1.5">
           {q.options.map((opt) => {
@@ -697,9 +720,10 @@ function QuestionCard({
             return (
               <label
                 key={opt.id}
-                className="at-subtle flex cursor-pointer items-start gap-2 border p-2"
+                className="at-subtle flex cursor-pointer items-start gap-2.5 border p-3"
               >
                 <input
+                  className="mt-1 shrink-0"
                   type={isMulti ? "checkbox" : "radio"}
                   name={`q-${q.id}`}
                   checked={checked}
@@ -714,11 +738,13 @@ function QuestionCard({
                     }));
                   }}
                 />
-                <div>
-                  <div className="font-semibold">{opt.label}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-semibold">
+                    <MarkdownViewer content={opt.label} inline />
+                  </div>
                   {opt.description && (
-                    <div className="at-text-muted mt-0.5 text-[11px]">
-                      {opt.description}
+                    <div className="mt-1">
+                      <RecordText text={opt.description} size="detail" />
                     </div>
                   )}
                 </div>
@@ -1596,9 +1622,9 @@ function ExecutablePlanBlock({
                       )}
                     </div>
                     {step.description && (
-                      <p className="at-text-support mt-1 text-xs leading-relaxed">
-                        {step.description}
-                      </p>
+                      <div className="mt-1">
+                        <RecordText text={step.description} size="detail" />
+                      </div>
                     )}
                     <StepRequirements step={step} plan={plan} />
                     {step.note && (
@@ -1678,9 +1704,9 @@ function ExecutablePlanBlock({
                       {step.title}
                     </div>
                     {step.description && (
-                      <p className="at-text-muted mt-0.5 text-[11px]">
-                        {step.description}
-                      </p>
+                      <div className="mt-0.5 opacity-75">
+                        <RecordText text={step.description} size="detail" />
+                      </div>
                     )}
                     {step.note && (
                       <p className="at-text-muted mt-0.5 text-[11px]">
@@ -1894,7 +1920,11 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
                   )}
                 </div>
               </div>
-              {q.prompt && <p className="at-text-support mt-1">{q.prompt}</p>}
+              {q.prompt && (
+                <div className="mt-1">
+                  <RecordText text={q.prompt} size="detail" />
+                </div>
+              )}
               {q.answer && (
                 <p className="mt-2 font-medium">
                   Answer: {q.answer.selectedOptionIds.join(", ")}{" "}
