@@ -603,6 +603,17 @@ export function createAtelierApp(options: ServerOptions): Hono {
     );
   });
 
+  app.patch("/api/external-agents/:id", async (c) => {
+    const { name, capabilities } = z
+      .object({ name: z.string(), capabilities: z.array(z.string()) })
+      .parse(await c.req.json());
+    await service.changeExternalAgent(c.req.param("id"), {
+      name,
+      capabilities,
+    });
+    return c.json({ ok: true });
+  });
+
   app.delete("/api/external-agents/:id", async (c) => {
     await service.forgetExternalAgent(c.req.param("id"));
     return c.json({ ok: true });

@@ -1,22 +1,10 @@
 /** What the user gives to an agent of their own, so that it works for one initiative. */
-
+import { externalAgentIdFrom } from "../../../../model/external-agents.ts";
 import { shellQuote } from "../../../../model/shell-quote.ts";
 
-export interface AgentKind {
-  readonly id: string;
-  readonly name: string;
-  /** It goes on while a command runs, and hears when that ends. */
-  readonly inBackground?: boolean;
-}
-
-export const AGENT_KINDS: readonly AgentKind[] = [
-  { id: "claude-code", name: "Claude Code", inBackground: true },
-  { id: "codex", name: "Codex" },
-  { id: "my-agent", name: "Another agent" },
-];
-
 export function connectPrompt(input: {
-  readonly kind: AgentKind;
+  /** What the user calls the agent. */
+  readonly name: string;
   /** Without any, the agent can do everything. */
   readonly capabilities: readonly {
     readonly id: string;
@@ -26,37 +14,25 @@ export function connectPrompt(input: {
   readonly workspaceDir: string;
   readonly url: string;
 }): string {
-  const { kind, capabilities, initiative } = input;
+  const { capabilities, initiative } = input;
+  const name = input.name.trim();
+  const id = externalAgentIdFrom(name);
   const workspace = shellQuote(input.workspaceDir);
-  const isNamed = kind.id !== "my-agent";
-  // Two agents of one kind can do different work, so the work is part of the name.
-  const work = capabilities.map((c) => c.id);
-  const id = [kind.id, ...work].join("-");
-  const name =
-    work.length > 0 ? `${kind.name} (${work.join(", ")})` : kind.name;
   const listen = [
     `atelier listen --agent ${id}`,
-    ...(isNamed ? [`--name ${shellQuote(name)}`] : []),
-    ...work.map((c) => `--can ${c}`),
+    ...(name === id ? [] : [`--name ${shellQuote(name)}`]),
+    ...capabilities.map((c) => `--can ${c.id}`),
     `--initiative ${initiative.id}`,
     `--workspace ${workspace}`,
     "--once",
   ].join(" ");
-  const inForeground =
-    "Run it in the foreground, wait until it ends, and set no time limit if you can. If it is stopped before a signal arrives, start it again.";
   return [
-    `Work with me through Software Atelier on the initiative "${initiative.title}" (${initiative.id}). I send you tasks from the web app at ${input.url}, and I see your results there.`,
+    `Work with me through Software Atelier on the initiative "${initiative.title}" (${initiative.id}). Your name there is ${name}. I send you tasks from the web app at ${input.url}, and I see your results there.`,
     "",
     `1. Read your instructions: \`atelier --skill --workspace ${workspace}\``,
     `2. Listen for my signals: \`${listen}\``,
-    `   ${kind.inBackground ? "Run it in the background. It ends when a signal arrives, and its output is the signal." : `It ends when a signal arrives, and its output is the signal. ${inForeground}`}`,
+    "   It ends when a signal arrives, and its output is the signal. If you are told when a background command ends, run it in the background. Otherwise run it in the foreground and wait, with no time limit if you can. If it is stopped before a signal arrives, start it again.",
     "3. Do the tasks of the signal, finish each one as the instructions say, and then listen again. Go on until I tell you to stop.",
-    ...(isNamed
-      ? []
-      : [
-          "",
-          "Replace `my-agent` with a short name for yourself, in lowercase letters and dashes. Use the same name each time.",
-        ]),
     ...(capabilities.length > 0
       ? [
           "",

@@ -1,24 +1,36 @@
 /** A prompt that connects an agent of the user to this initiative. */
 import { Copy } from "lucide-react";
 import { useState } from "react";
-import type { ClientSnapshot } from "../api.ts";
 import {
-  AGENT_KINDS,
-  type AgentKind,
-  connectPrompt,
-} from "./connect-prompt.ts";
+  EXTERNAL_AGENT_ID,
+  externalAgentIdFrom,
+} from "../../../../model/external-agents.ts";
+import type { ClientSnapshot } from "../api.ts";
+import { CapabilityChoice } from "./CapabilityChoice.tsx";
+import { connectPrompt } from "./connect-prompt.ts";
 
 export function ConnectAgent({
   snapshot,
 }: {
   readonly snapshot: ClientSnapshot;
 }) {
-  const [kind, setKind] = useState(AGENT_KINDS[0] as AgentKind);
+  const [name, setName] = useState("");
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [copied, setCopied] = useState("");
   const all = snapshot.agents?.catalog.capabilities ?? [];
+  const id = externalAgentIdFrom(name);
+  const builtIn = snapshot.agents?.catalog.agents.some((a) => a.id === id);
+  const same = snapshot.agents?.external.find((a) => a.id === id);
+  const isUsable = EXTERNAL_AGENT_ID.test(id) && !builtIn;
+  const note = builtIn
+    ? "A built-in agent has this name. Choose another one."
+    : name.trim() && !isUsable
+      ? "Use at least one letter from a to z, or a digit."
+      : same
+        ? `${same.name} is connected already. Two sessions with one name count as one agent.`
+        : null;
   const prompt = connectPrompt({
-    kind,
+    name,
     capabilities: all.filter((c) => chosen.includes(c.id)),
     initiative: {
       id: snapshot.activeInitiativeId,
@@ -41,69 +53,46 @@ export function ConnectAgent({
           Give this prompt to an agent in the folder of your project. It then
           gets work of this initiative only.
         </p>
-        <label className="flex items-center gap-2">
-          Agent
-          <select
-            className="at-input border px-2 py-1 text-sm"
-            value={kind.id}
-            onChange={(e) =>
-              setKind(
-                AGENT_KINDS.find((k) => k.id === e.target.value) ??
-                  (AGENT_KINDS[0] as AgentKind),
-              )
-            }
-          >
-            {AGENT_KINDS.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {all.length > 0 && (
-          <fieldset>
-            <legend className="mb-1">
-              What it does with Auto. Choose nothing for everything.
-            </legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
-              {all.map((c) => (
-                <label
-                  key={c.id}
-                  title={c.description}
-                  className="flex items-center gap-1.5"
-                >
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(c.id)}
-                    onChange={(e) =>
-                      setChosen(
-                        e.target.checked
-                          ? [...chosen, c.id]
-                          : chosen.filter((id) => id !== c.id),
-                      )
-                    }
-                  />
-                  {c.id}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+        <div>
+          <label className="flex items-center gap-2">
+            Name
+            <input
+              className="at-input min-w-0 flex-1 border px-2 py-1 text-sm"
+              value={name}
+              placeholder="What you want to call the agent"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          {note && (
+            <p role="status" className="at-text-support mt-1 text-xs">
+              {note}
+            </p>
+          )}
+        </div>
+        <CapabilityChoice
+          snapshot={snapshot}
+          value={chosen}
+          onChange={setChosen}
+        />
+        {isUsable && (
+          <>
+            <pre className="at-subtle max-h-80 overflow-auto border p-2 font-mono text-xs break-words whitespace-pre-wrap">
+              {prompt}
+            </pre>
+            <button
+              type="button"
+              className="at-btn-primary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(prompt)
+                  .then(() => setCopied(prompt))
+              }
+            >
+              <Copy className="h-3 w-3" />
+              {copied === prompt ? "Copied" : "Copy prompt"}
+            </button>
+          </>
         )}
-        <pre className="at-subtle max-h-80 overflow-auto border p-2 font-mono text-xs break-words whitespace-pre-wrap">
-          {prompt}
-        </pre>
-        <button
-          type="button"
-          className="at-btn-primary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold"
-          onClick={() =>
-            void navigator.clipboard
-              .writeText(prompt)
-              .then(() => setCopied(prompt))
-          }
-        >
-          <Copy className="h-3 w-3" />
-          {copied === prompt ? "Copied" : "Copy prompt"}
-        </button>
       </div>
     </details>
   );

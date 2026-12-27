@@ -425,6 +425,18 @@ export async function chooseTaskAgent(
   });
 }
 
+/** An empty list of capabilities means that the agent can do everything. */
+export async function changeExternalAgent(
+  id: string,
+  profile: { readonly name: string; readonly capabilities: readonly string[] },
+): Promise<void> {
+  await requestJson(`/api/external-agents/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+}
+
 export async function forgetExternalAgent(id: string): Promise<void> {
   await requestJson(`/api/external-agents/${encodeURIComponent(id)}`, {
     method: "DELETE",

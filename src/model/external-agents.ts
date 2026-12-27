@@ -2,6 +2,11 @@
 import type { AgentCatalog } from "./agents.ts";
 import type { Signal, SignalTarget } from "./signals.ts";
 
+export const EXTERNAL_AGENT_ID = /^[a-z0-9][a-z0-9.-]*$/;
+
+/** What the user can change while the agent is connected. */
+export type ExternalAgentProfile = Pick<ExternalAgent, "name" | "capabilities">;
+
 export interface ExternalAgent {
   readonly id: string;
   /** It only gets work of this one. The same id in another initiative is another agent. */
@@ -10,6 +15,11 @@ export interface ExternalAgent {
   readonly name: string;
   /** The capabilities that it listed. Without this field, it can do everything. */
   readonly capabilities?: readonly string[];
+  /**
+   * Set if the user changed the name or the capabilities. This is what the listener said before,
+   * so an agent that repeats its old command does not undo the change.
+   */
+  readonly before?: ExternalAgentProfile;
   /** Set if it only listens for one kind of signal. */
   readonly target?: SignalTarget;
   /** Until then, it counts as listening. Its listener renews this. */
@@ -23,7 +33,7 @@ export interface ExternalAgent {
 export type ExternalAgentStatus = "listening" | "working" | "away";
 
 export interface ExternalAgentState
-  extends Omit<ExternalAgent, "listeningUntil"> {
+  extends Omit<ExternalAgent, "listeningUntil" | "before"> {
   readonly status: ExternalAgentStatus;
 }
 
@@ -62,3 +72,12 @@ export const capabilitiesOf = (
   agentId: string | undefined,
 ): readonly string[] | null =>
   catalog.agents.find((a) => a.id === agentId)?.capabilities ?? null;
+
+/** Makes an id from the name that the user chose. It is empty if the name has nothing to use. */
+export const externalAgentIdFrom = (name: string): string =>
+  name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "");

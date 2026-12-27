@@ -273,13 +273,14 @@ export class SignalTasks {
     target: SignalTarget | undefined,
     leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
     onSkipped?: (initiativeId: string) => void,
-    by?: Claimant,
+    claimant?: Claimant,
     /** Only these tasks, for an instance that waits for an answer. */
     only?: readonly string[],
   ): Promise<{
     readonly work: ClaimedWork;
     readonly together: readonly ClaimedWork[];
   } | null> {
+    const by = await this.#asSaved(claimant);
     // Listeners poll, so look before taking the write lock.
     const stored = await this.#repo.listSignals();
     if (!(await this.#hasWork(stored, target, by))) return null;
@@ -1044,6 +1045,20 @@ export class SignalTasks {
         ),
       );
     }
+  }
+
+  /** The user can change what an external agent does, also while its listener runs. */
+  async #asSaved(by: Claimant | undefined): Promise<Claimant | undefined> {
+    if (!by || !("external" in by)) return by;
+    const saved = (await this.#repo.getExternalAgents()).find(
+      (a) => a.id === by.agent && a.initiativeId === by.initiativeId,
+    );
+    if (!saved) return by;
+    const { capabilities: _said, ...rest } = by;
+    return {
+      ...rest,
+      ...(saved.capabilities ? { capabilities: saved.capabilities } : {}),
+    };
   }
 
   async #hasWork(

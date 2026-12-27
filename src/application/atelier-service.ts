@@ -30,7 +30,9 @@ import {
   type DocumentTemplate,
   type DocumentType,
   type EffectiveSettings,
+  EXTERNAL_AGENT_ID,
   type ExternalAgent,
+  type ExternalAgentProfile,
   type ExternalAgentState,
   effectiveSettings,
   evaluateWorkspaceValidation,
@@ -211,9 +213,13 @@ function preparePage(
 
 /** Long enough for a short restart of the web app. */
 const ACTIVE_AGENTS_TTL_MS = 60_000;
+const isSameProfile = (a: ExternalAgentProfile, b: ExternalAgentProfile) =>
+  a.name === b.name &&
+  [...(a.capabilities ?? [])].sort().join() ===
+    [...(b.capabilities ?? [])].sort().join();
+
 /** A listener that says nothing for this long is gone. */
 export const LISTENING_TTL_MS = 30_000;
-const AGENT_ID = /^[a-z0-9][a-z0-9.-]*$/;
 
 /** Now, or right after the last comment, because the time decides their order. */
 const timeAfter = (comments: readonly Comment[]): string => {
@@ -1589,18 +1595,21 @@ export class AtelierService {
     if (agents.length === 0) return [];
     const signals = await this.#repo.listSignals();
     return agents.map((agent) => {
-      const { listeningUntil: _until, ...rest } = agent;
+      const { listeningUntil: _until, before: _before, ...rest } = agent;
       return { ...rest, status: externalAgentStatus(agent, signals) };
     });
   }
 
-  /** A listener says who it is. It repeats this before `ttlMs` is over. */
+  /**
+   * A listener says who it is. It repeats this before `ttlMs` is over. Returns the agent with what
+   * the user changed.
+   */
   async announceExternalAgent(
-    agent: Omit<ExternalAgent, "listeningUntil">,
+    agent: Omit<ExternalAgent, "listeningUntil" | "before">,
     ttlMs: number = LISTENING_TTL_MS,
-  ): Promise<void> {
+  ): Promise<ExternalAgent> {
     const { id, initiativeId, capabilities } = agent;
-    if (!AGENT_ID.test(id)) {
+    if (!EXTERNAL_AGENT_ID.test(id)) {
       throw new Error(
         `Invalid agent "${id}": use lowercase letters, digits, dots, and dashes, such as claude-code.`,
       );
@@ -1613,16 +1622,8 @@ export class AtelierService {
         `"${id}" is a built-in agent. Use another name for your own agent.`,
       );
     }
-    const known = new Set(
-      catalogs.flatMap((c) => c.capabilities.map((k) => k.id)),
-    );
-    const unknown = capabilities?.find((c) => !known.has(c));
-    if (unknown) {
-      throw new Error(
-        `Unknown capability "${unknown}". Known: ${[...known].sort().join(", ")}.`,
-      );
-    }
-    await this.runExclusive(async () => {
+    this.#checkCapabilities(capabilities);
+    return this.runExclusive(async () => {
       const initiatives = await this.#repo.listInitiatives();
       if (!initiatives.some((i) => i.id === initiativeId)) {
         throw new Error(`Initiative "${initiativeId}" not found`);
@@ -1631,13 +1632,85 @@ export class AtelierService {
       const isSame = (a: ExternalAgent) =>
         a.id === id && a.initiativeId === initiativeId;
       const listeningUntil = new Date(Date.now() + ttlMs).toISOString();
-      const next = { ...agent, listeningUntil };
+      const saved = agents.find(isSame);
+      const keepsChange =
+        saved?.before !== undefined &&
+        [saved.before, saved].some((p) => isSameProfile(p, agent));
+      const { name, capabilities: can, ...rest } = agent;
+      const profile = keepsChange ? saved : agent;
+      const next: ExternalAgent = {
+        ...rest,
+        name: profile.name,
+        ...(profile.capabilities ? { capabilities: profile.capabilities } : {}),
+        ...(keepsChange && saved.before ? { before: saved.before } : {}),
+        listeningUntil,
+      };
       await this.#repo.saveExternalAgents(
         agents.some(isSame)
           ? agents.map((a) => (isSame(a) ? next : a))
           : [...agents, next],
       );
+      return next;
     });
+  }
+
+  /**
+   * Changes the name and the capabilities of an agent in this initiative. Its id stays, so threads
+   * and tasks that wait for it still find it.
+   */
+  async changeExternalAgent(
+    id: string,
+    profile: ExternalAgentProfile,
+  ): Promise<void> {
+    const name = profile.name.trim();
+    if (!name) throw new Error("The agent needs a name.");
+    this.#checkCapabilities(profile.capabilities);
+    await this.runExclusive(async () => {
+      const { id: initiativeId } = await this.#repo.getConfig();
+      const agents = await this.#repo.getExternalAgents();
+      const here = agents.filter((a) => a.initiativeId === initiativeId);
+      const agent = here.find((a) => a.id === id);
+      if (!agent) throw new Error(`There is no external agent "${id}".`);
+      const others = [
+        ...(await this.listAgents()).agents,
+        ...here.filter((a) => a !== agent),
+      ];
+      if (others.some((a) => a.name.toLowerCase() === name.toLowerCase())) {
+        throw new Error(`Another agent is called ${name} already.`);
+      }
+      const { capabilities: _can, ...rest } = agent;
+      const next: ExternalAgent = {
+        ...rest,
+        name,
+        ...(profile.capabilities?.length
+          ? { capabilities: profile.capabilities }
+          : {}),
+        before: agent.before ?? {
+          name: agent.name,
+          ...(agent.capabilities ? { capabilities: agent.capabilities } : {}),
+        },
+      };
+      await this.#repo.saveExternalAgents(
+        agents.map((a) => (a === agent ? next : a)),
+      );
+      this.#notify("signal-updated");
+    });
+  }
+
+  #checkCapabilities(capabilities: readonly string[] | undefined): void {
+    const known = new Set(
+      this.#registry
+        .list()
+        .flatMap((b) =>
+          this.#registry.agents(b.manifest.id).capabilities.map((k) => k.id),
+        ),
+    );
+    const unknown = capabilities?.find((c) => !known.has(c));
+    if (unknown) {
+      throw new Error(
+        `Unknown capability "${unknown}". Known: ${[...known].sort().join(", ")}.`,
+      );
+    }
   }
 
   /** Takes an agent that is not there from the list. It comes back when it listens again. */
@@ -1676,7 +1749,7 @@ export class AtelierService {
       ),
     );
     if (!agent) return undefined;
-    const { listeningUntil: _until, ...rest } = agent;
+    const { listeningUntil: _until, before: _before, ...rest } = agent;
     const initiatives = await this.#repo.listInitiatives();
     // The work can still be finished if its initiative is gone.
     if (initiatives.some((i) => i.id === agent.initiativeId)) {

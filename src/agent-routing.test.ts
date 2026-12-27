@@ -581,6 +581,62 @@ describe("agents that the user runs", () => {
     ]);
   });
 
+  test("the user can change its name and what it does", async () => {
+    const { api, claimAs, listen, savePlan, execute, send, service, holdups } =
+      await setupOwn();
+    await listen("critic", ["review"]);
+    await savePlan([{ id: "a", capability: "implement" }]);
+    await execute();
+    expect(await claimAs("critic", ["review"])).toBeNull();
+    const change = (name: string, capabilities: readonly string[]) =>
+      api("PATCH", "/api/external-agents/critic", { name, capabilities });
+    expect((await change("Maker", ["implement"])).status).toBe(200);
+    // Its listener still runs with the old command, and says the same as before.
+    const agent = async () =>
+      (await service.getSnapshot()).agents?.external?.[0];
+    await listen("critic", ["review"]);
+    expect(await agent()).toMatchObject({
+      id: "critic",
+      name: "Maker",
+      capabilities: ["implement"],
+    });
+    const work = await claimAs("critic", ["review"]);
+    expect(work?.ids).toEqual(["a"]);
+    await work?.finish();
+
+    // The next command has the change, and an old one still does not undo it.
+    const [home] = (await service.listExternalAgents()).map(
+      (a) => a.initiativeId,
+    );
+    const say = (name: string, capabilities: readonly string[]) =>
+      service.announceExternalAgent({
+        id: "critic",
+        initiativeId: home ?? "",
+        name,
+        capabilities,
+      });
+    expect((await say("Maker", ["implement"])).name).toBe("Maker");
+    expect((await say("CRITIC", ["review"])).name).toBe("Maker");
+    // Somebody connected it again with something else.
+    expect(await say("Writer", ["author"])).toMatchObject({
+      name: "Writer",
+      capabilities: ["author"],
+    });
+
+    expect((await change("Editor", [])).status).toBeGreaterThanOrEqual(400);
+    expect((await change(" ", [])).status).toBeGreaterThanOrEqual(400);
+    expect((await change("Critic", ["fly"])).status).toBeGreaterThanOrEqual(
+      400,
+    );
+    await change("Critic", []);
+    expect((await agent())?.capabilities).toBeUndefined();
+    await listen("critic", ["author"], -1);
+    await send({ agent: "critic" });
+    expect(await holdups()).toEqual([
+      "Waits for CRITIC, which is not listening",
+    ]);
+  });
+
   test("it only works for the initiative that it listens for", async () => {
     const { claimAs, home, listen, send, service, holdups } = await setupOwn();
     const other = await service.createInitiative({ title: "B" });

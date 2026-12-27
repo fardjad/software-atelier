@@ -528,7 +528,8 @@ Options:
                 rearm: buildRearmListenerCommand(
                   values.workspace,
                   target,
-                  agent,
+                  // With what the user changed in the meantime.
+                  await service.announceExternalAgent(agent),
                 ),
               },
             };

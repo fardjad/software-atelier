@@ -34,7 +34,7 @@ Every request sends everything that the instance remembers. Above 400,000 tokens
 
 ## Use your own agents
 
-An agent that you run yourself, such as Claude Code, works for one initiative. Open **Agents** in this initiative, choose the agent and what it does under **Connect an agent**, copy the prompt, and give it to the agent in the folder of your project.
+An agent that you run yourself, such as Claude Code, works for one initiative. Open **Agents** in this initiative, give the agent a name under **Connect an agent**, choose what it does, copy the prompt, and give it to the agent in the folder of your project.
 
 The prompt tells it to read the instructions of Atelier and to start a listener:
 
@@ -43,6 +43,8 @@ atelier listen --agent claude-code --name "Claude Code" --initiative <id> --once
 ```
 
 It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
+
+The pencil next to an agent changes its name and what it does. This applies at once, and the agent does not have to connect again.
 
 Agents that are not there can be removed from the list, and they come back when they listen again.
 
