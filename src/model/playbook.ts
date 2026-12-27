@@ -1,4 +1,9 @@
-import type { AgentContribution } from "./agents.ts";
+import {
+  type AgentCatalog,
+  type AgentContribution,
+  CORE_AGENTS,
+  extendAgentCatalog,
+} from "./agents.ts";
 import type {
   CollectionRecord,
   CollectionRecordsMap,
@@ -557,4 +562,18 @@ export function toArchivedIterationPage(
     summary: page.summary,
     body: page.body,
   };
+}
+
+/** The agents of Core, of a Playbook, and of the extensions of that Playbook, in this order. */
+export function agentCatalogOf(
+  bundles: readonly PlaybookBundle[],
+  playbookId: string,
+): AgentCatalog {
+  return [
+    ...bundles.filter((b) => b.manifest.id === playbookId),
+    ...bundles.filter((b) => b.manifest.extendsPlaybookId === playbookId),
+  ].reduce(
+    (catalog, { agents }) => extendAgentCatalog(catalog, agents ?? {}),
+    CORE_AGENTS,
+  );
 }

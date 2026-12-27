@@ -1,4 +1,5 @@
 import {
+  type AgentCatalog,
   buildArtifactDependencyGraph,
   detectDirectedCycles,
   isRecordedLink,
@@ -297,4 +298,88 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
       ];
     });
   },
+
+  // 5. Steps that no agent can take, or that can never start
+  (input) =>
+    (input.records?.plan ?? []).flatMap((rec) =>
+      planStepIssues(
+        rec.data as unknown as ExecutablePlan,
+        `record:plan:${rec.id}`,
+        input.agents,
+      ),
+    ),
 ];
+
+function planStepIssues(
+  plan: ExecutablePlan,
+  artifactId: string,
+  catalog: AgentCatalog | undefined,
+): readonly ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const report = (
+    severity: ValidationIssue["severity"],
+    code: string,
+    stepId: string,
+    message: string,
+    suggestion?: string,
+  ) =>
+    issues.push({
+      severity,
+      category: "plan",
+      code,
+      artifactId,
+      location: `${artifactId}:${stepId}`,
+      message,
+      ...(suggestion ? { suggestion } : {}),
+    });
+  const known = new Set(
+    [...plan.steps, ...(plan.archivedSteps ?? [])].map((s) => s.id),
+  );
+
+  for (const { id, title, capability, dependsOn, status } of plan.steps) {
+    if (catalog && capability) {
+      if (!catalog.capabilities.some((c) => c.id === capability)) {
+        report(
+          "error",
+          "plan-step-unknown-capability",
+          id,
+          `Step "${title}" has the unknown capability "${capability}".`,
+          `Use one of ${catalog.capabilities.map((c) => c.id).join(", ")}.`,
+        );
+      } else if (
+        status !== "done" &&
+        !catalog.agents.some((a) => a.capabilities.includes(capability))
+      ) {
+        report(
+          "warning",
+          "plan-step-without-agent",
+          id,
+          `No built-in agent has the capability "${capability}" of step "${title}".`,
+        );
+      }
+    }
+    for (const dep of dependsOn ?? []) {
+      if (!known.has(dep)) {
+        report(
+          "error",
+          "plan-step-missing-dependency",
+          id,
+          `Step "${title}" depends on "${dep}", which does not exist.`,
+        );
+      }
+    }
+  }
+  const cycles = detectDirectedCycles(
+    plan.steps.map((s) => s.id),
+    (id) => plan.steps.find((s) => s.id === id)?.dependsOn ?? [],
+  );
+  for (const cycle of cycles) {
+    report(
+      "error",
+      "plan-step-cycle",
+      cycle[0] ?? "",
+      `These steps depend on each other, so none can start: ${cycle.join(" → ")}.`,
+    );
+  }
+  return issues;
+}

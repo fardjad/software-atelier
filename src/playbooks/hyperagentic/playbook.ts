@@ -294,6 +294,7 @@ Changing the verdict of an accepted decision needs a new approval. Never treat s
 After a decision is accepted or changed, run the operation \`incorporate-decision\`. \`atelier context --for record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
+- A step can name its \`capability\`, the steps it depends on (\`dependsOn\`), and when it is done (\`acceptance\`). Start it only after the steps it depends on are done.
 - Read the constraints, checks, and report instruction with \`atelier record get default --collection plan\` before you start.
 - If a step fails or waits, continue with the steps that do not depend on it.
 - Let a step that depends on a waiting step wait for the same question.

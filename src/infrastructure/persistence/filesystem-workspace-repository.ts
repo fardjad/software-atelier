@@ -9,6 +9,7 @@ import type {
 } from "../../application/ports/workspace-repository.ts";
 import {
   type ArchivedIteration,
+  agentCatalogOf,
   type CollectionRecord,
   type Comment,
   computePageRevision,
@@ -1245,6 +1246,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       ...(activeBundle?.validators
         ? { extraValidators: activeBundle.validators }
         : {}),
+      agents: agentCatalogOf(this.#bundles, playbook.id),
     });
 
     const collectionsMeta = collectionSpecs.map((spec) => ({

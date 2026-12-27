@@ -1,7 +1,6 @@
 import {
   type AgentCatalog,
-  CORE_AGENTS,
-  extendAgentCatalog,
+  agentCatalogOf,
   type Operation,
   type PlaybookBundle,
 } from "../model/index.ts";
@@ -61,25 +60,14 @@ export class PlaybookRegistry {
 
   /** The agents for an initiative: those of Core, its Playbook, and the extensions of it. */
   agents(playbookId: string): AgentCatalog {
-    return catalogOf(this.#bundlesFor(playbookId, this.list()));
-  }
-
-  /** Extensions come after the Playbook that they extend. */
-  #bundlesFor(
-    playbookId: string,
-    bundles: readonly PlaybookBundle[],
-  ): readonly PlaybookBundle[] {
-    return [
-      ...bundles.filter((b) => b.manifest.id === playbookId),
-      ...bundles.filter((b) => b.manifest.extendsPlaybookId === playbookId),
-    ];
+    return agentCatalogOf(this.list(), playbookId);
   }
 
   /** Throws if the agents of a Playbook do not fit the ones that it is used with. */
   #assertAgentsFit(bundle: PlaybookBundle): void {
     const { id, extendsPlaybookId } = bundle.manifest;
     const others = this.list().filter((b) => b.manifest.id !== id);
-    catalogOf(this.#bundlesFor(extendsPlaybookId ?? id, [...others, bundle]));
+    agentCatalogOf([...others, bundle], extendsPlaybookId ?? id);
   }
 
   /** Registering the same owner again replaces its operations, so those do not count as taken. */
@@ -126,9 +114,3 @@ export class PlaybookRegistry {
     return this.#bundles.values().next().value;
   }
 }
-
-const catalogOf = (bundles: readonly PlaybookBundle[]): AgentCatalog =>
-  bundles.reduce(
-    (catalog, { agents }) => extendAgentCatalog(catalog, agents ?? {}),
-    CORE_AGENTS,
-  );

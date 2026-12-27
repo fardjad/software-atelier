@@ -1,3 +1,4 @@
+import type { AgentCatalog } from "./agents.ts";
 import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
 import type { Playbook, PlaybookValidator } from "./playbook.ts";
 import type { DocumentTemplate } from "./templates.ts";
@@ -79,6 +80,8 @@ export interface WorkspaceValidationInput {
   readonly iterations?: readonly ArchivedIteration[];
   readonly mermaidFailures?: readonly MermaidParseFailure[];
   readonly extraValidators?: readonly PlaybookValidator[];
+  /** The agents of the initiative. */
+  readonly agents?: AgentCatalog;
 }
 
 export interface WorkspaceValidationSummary {

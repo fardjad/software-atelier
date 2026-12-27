@@ -1502,6 +1502,7 @@ export class AtelierService {
       iterations: snap.iterations,
       mermaidFailures,
       ...(bundle?.validators ? { extraValidators: bundle.validators } : {}),
+      agents: this.#registry.agents(snap.playbook.id),
     });
   }
 

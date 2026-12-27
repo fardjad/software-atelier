@@ -161,11 +161,26 @@ export function registerHyperagenticServerRoutes(
       const rec = await service.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
+      const active = new Set(plan.steps.map((s) => s.id));
+      const cleared = new Set(
+        (plan.archivedSteps ?? [])
+          .map((s) => s.id)
+          .filter((id) => !active.has(id)),
+      );
       const now = new Date().toISOString();
       const saved = await service.upsertRecord(
         "plan",
         {
           ...(plan as unknown as Record<string, unknown>),
+          steps: plan.steps.map((s) =>
+            s.dependsOn
+              ? {
+                  ...s,
+                  // These are done, so nothing has to wait for them.
+                  dependsOn: s.dependsOn.filter((id) => !cleared.has(id)),
+                }
+              : s,
+          ),
           archivedSteps: [],
           updatedAt: now,
         },

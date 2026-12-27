@@ -50,7 +50,9 @@
         "id": "step-plan-capability",
         "title": "Give plan steps a capability, dependencies, and acceptance checks",
         "description": "First let the plan and the requests from the browser keep fields that they do not know, and commit that separately. Today an older process that saves the plan would delete the new fields without a warning. Add the three fields to the plan, the browser, and the static export. Existing steps show that they have no capability. Validation reports unknown capabilities, missing steps, and circular dependencies. It warns about a capability that no agent has, but not about an existing step without one. A dependency on an archived step still counts, and it is dropped when it is done and the archive is cleared. Tests: `src/agents.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T02:29:01.562Z",
+        "note": "Plan steps have a capability, dependencies, and acceptance criteria, in the plan, the browser, and the static export. Validation reports unknown capabilities, missing steps, and circular dependencies. The plan and the requests from the browser keep fields that they do not know, in a separate commit."
       },
       {
         "id": "step-step-results",
@@ -494,7 +496,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T02:25:22.751Z"
+    "updatedAt": "2026-12-27T02:29:01.562Z"
   },
-  "updatedAt": "2026-12-27T02:25:22.793Z"
+  "updatedAt": "2026-12-27T02:29:01.624Z"
 }

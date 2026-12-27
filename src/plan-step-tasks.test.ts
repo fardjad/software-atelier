@@ -185,3 +185,22 @@ test("executing twice does not create a second task for a step", async () => {
   const sources = signals.flatMap((s) => s.tasks?.map((t) => t.source?.id));
   expect(sources).toEqual(["a", "b", "c"]);
 });
+
+test("clearing the archive removes dependencies on the steps in it", async () => {
+  const { service, api, steps } = await setup();
+  await service.upsertRecord("plan", {
+    title: "P",
+    steps: [
+      { ...step("a"), status: "done" },
+      { ...step("b"), dependsOn: ["a"] },
+      { ...step("c"), dependsOn: ["a", "b"] },
+    ],
+  });
+  await api("POST", "plan/archive-done");
+  expect((await steps()).c?.dependsOn).toEqual(["a", "b"]);
+  expect((await service.validateWorkspace()).valid).toBe(true);
+  await api("DELETE", "plan/archived");
+  expect((await steps()).b?.dependsOn).toEqual([]);
+  expect((await steps()).c?.dependsOn).toEqual(["b"]);
+  expect((await service.validateWorkspace()).valid).toBe(true);
+});

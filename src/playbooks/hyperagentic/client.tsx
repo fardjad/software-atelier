@@ -783,6 +783,63 @@ const PLAN_STEP_BADGE: Record<
   },
 };
 
+/** What kind of work a step is, what has to come first, and when it is done. */
+function StepRequirements({
+  step,
+  plan,
+}: {
+  readonly step: PlanStep;
+  readonly plan: ExecutablePlan;
+}) {
+  const isDone = step.status === "done";
+  const nameOf = (id: string) => {
+    const index = plan.steps.findIndex((s) => s.id === id);
+    if (index >= 0) return `#${index + 1} ${plan.steps[index]?.title}`;
+    return plan.archivedSteps?.find((s) => s.id === id)?.title ?? id;
+  };
+  // A finished step from before capabilities existed does not need one any more.
+  if (isDone && !step.capability) return null;
+  return (
+    <div
+      data-atelier-component="plan-step-requirements"
+      className="at-text-muted mt-1.5 space-y-1 text-[11px]"
+    >
+      <p>
+        {step.capability ? (
+          <>
+            Capability{" "}
+            <code style={{ color: "var(--text-default)" }}>
+              {step.capability}
+            </code>
+          </>
+        ) : (
+          "No capability, so no built-in agent takes this step"
+        )}
+        {step.dependsOn && step.dependsOn.length > 0 && (
+          <> · After {step.dependsOn.map(nameOf).join(", ")}</>
+        )}
+      </p>
+      {step.acceptance && step.acceptance.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-4">
+          {step.acceptance.map((text) => (
+            <li key={text}>
+              {text
+                .split(/(`[^`]+`)/)
+                .map((part) =>
+                  part.startsWith("`") && part.endsWith("`") ? (
+                    <code key={part}>{part.slice(1, -1)}</code>
+                  ) : (
+                    part
+                  ),
+                )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function ExecutablePlanBlock({
   snapshot,
   onReload,
@@ -1162,6 +1219,7 @@ function ExecutablePlanBlock({
                         {step.description}
                       </p>
                     )}
+                    <StepRequirements step={step} plan={plan} />
                     {step.note && (
                       <p className="at-text-muted mt-1 text-[11px]">
                         {status === "blocked" ? "Reason" : "Note"}: {step.note}

@@ -9,7 +9,10 @@ Frame plans around intent, domain invariants, explicit constraints, and determin
 - `title` and `intent`: what problem is being solved and why.
 - `constraints`: explicit boundaries and non-goals.
 - `invariants`: domain rules that must always hold.
-- `steps`: high-level implementation slices (not line-by-line micromanagement), including updating affected project documentation (`README.md`, `docs/`, `references/`, CLI/API docs), each with `status` (`pending`, `in-progress`, `done`, `on-hold`, `waiting`, or `blocked`).
+- `steps`: high-level implementation slices (not line-by-line micromanagement), including updating affected project documentation (`README.md`, `docs/`, `references/`, CLI/API docs), each with `status` (`pending`, `in-progress`, `done`, `on-hold`, `waiting`, or `blocked`). Also give each step:
+  - `capability`: the one kind of work that it is. `atelier agents list` shows them. It decides which built-in agent gets the step, so never put the name of a model or an agent into a plan. Use `implement` if the approach is known and `implement-hard` if it needs design along the way. If you cannot tell, ask the user and leave it out
+  - `dependsOn`: the ids of the steps that have to be done first
+  - `acceptance`: what has to be true when the step is done, with commands in backticks. Split a step only if each part can be checked separately
 - `checks`: deterministic commands (`invariant`, `fitness-function`, `acceptance`, `property`, and doc format/lint checks when docs change).
 - `measures`: quantifiable hypothesis measures (`metric`, `target`, `timeframe`) carried from Discovery.
 - `reportInstruction`: mandatory instruction for the implementing agent to update affected project documentation, run all checks, and submit a build report.
