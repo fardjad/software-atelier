@@ -1,6 +1,6 @@
 {
   "name": "software-atelier",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Interactive HTML workspace (Atelier) and signaling CLI for human-agent software collaboration.",
   "license": "MIT",
   "author": "fardjad",
@@ -29,7 +29,7 @@
     "access": "public"
   },
   "engines": {
-    "bun": ">=1.2.0"
+    "bun": ">=1.5.0"
   },
   "exports": {
     ".": "./src/index.ts",
