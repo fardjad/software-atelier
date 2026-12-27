@@ -42,14 +42,22 @@ function checkDecision(ctx: RecordSaveContext): Data {
     throw new Error(
       wasAccepted
         ? "Changing the verdict of an accepted decision needs a new approval. Pass `approval`, or save it with the status `proposed`."
-        : 'Only the user can accept a decision. Link to what they said with `approval`: {"kind":"comment","id":"..."}, {"kind":"question","id":"..."}, or {"kind":"quote","quote":"..."}. Otherwise save it with the status `proposed`.',
+        : 'Only the user can accept a decision. Link to what they said with `approval`: {"kind":"comment","id":"..."}, {"kind":"question","id":"..."}, {"kind":"message"} for what they last typed to you in your console, or {"kind":"quote","quote":"..."}. Otherwise save it with the status `proposed`.',
     );
   }
   const reused = wasAccepted && refersToSame(given, previous.approval);
   const approval =
     reused && given.kind !== "question" ? null : resolveApproval(given, ctx);
   // A question that was answered again since then approves something new.
-  if (!approval || (reused && approval.at === previous.approval?.at)) {
+  const oldMessage =
+    approval?.kind === "message" &&
+    wasAccepted &&
+    refersToSame(approval, previous.approval);
+  if (
+    !approval ||
+    oldMessage ||
+    (reused && approval.at === previous.approval?.at)
+  ) {
     throw new Error(
       "This approval is for the earlier verdict. Changing the verdict needs a new one.",
     );
@@ -106,11 +114,21 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
         ...(answer.answeredIn ? { answeredIn: answer.answeredIn } : {}),
       };
     }
+    case "message": {
+      const message = ctx.messages.findLast(
+        (m) =>
+          (!id || m.id === id) && (!quote || m.text.includes(quote.trim())),
+      );
+      if (!message) {
+        throw new Error("The user did not type such a message to you.");
+      }
+      return { kind, id: message.id, quote: message.text, at: message.at };
+    }
     case "quote":
       // Atelier knows everything that the user tells a built-in agent, so it can link to it.
       if (ctx.origin === "agent") {
         throw new Error(
-          "Link to the comment or the question in which the user approved this. A quote is not enough.",
+          "Link to the comment or the question in which the user approved this, or use the kind `message` if they typed it to you. A quote is not enough.",
         );
       }
       if (!quote?.trim()) {

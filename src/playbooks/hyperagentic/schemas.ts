@@ -13,8 +13,8 @@ export type DecisionStatus = "proposed" | "accepted";
 /** What the user said when they accepted a decision. */
 export interface Approval {
   /** `button` means that the user accepted the decision in the browser. */
-  readonly kind: "comment" | "question" | "quote" | "button";
-  /** The comment or the question. */
+  readonly kind: "comment" | "question" | "message" | "quote" | "button";
+  /** The comment, the question, or the message in a console. */
   readonly id?: string;
   /** A copy of the words of the user. */
   readonly quote?: string;
@@ -24,7 +24,7 @@ export interface Approval {
 }
 
 export const approvalSchema = z.object({
-  kind: z.enum(["comment", "question", "quote", "button"]),
+  kind: z.enum(["comment", "question", "message", "quote", "button"]),
   id: z.string().optional(),
   quote: z.string().optional(),
   answeredIn: z.enum(["browser", "cli", "agent"]).optional(),

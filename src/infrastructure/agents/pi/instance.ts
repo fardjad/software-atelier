@@ -11,6 +11,7 @@ import {
   type ExtensionAPI,
   InteractiveMode,
   ModelRuntime,
+  type PromptOptions,
   SessionManager,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
@@ -25,7 +26,12 @@ import {
   statusIn,
 } from "../model-errors.ts";
 import { createPeer } from "../peer.ts";
-import type { FromInstance, InstanceStart, ToInstance } from "../protocol.ts";
+import type {
+  FromInstance,
+  InstanceMessage,
+  InstanceStart,
+  ToInstance,
+} from "../protocol.ts";
 import { createBrowserTerminal } from "./browser-terminal.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
@@ -92,12 +98,26 @@ const mayAct = async (signal: AbortSignal | undefined) => {
 
 // --- Work ---
 
-/** `starting` lasts until Pi has the prompt. */
-let mode: "idle" | "starting" | "working" = "idle";
+/** `asking` lasts until the controller accepts a message, and `starting` until Pi has the prompt. */
+let mode: "idle" | "asking" | "starting" | "working" = "idle";
 let interrupted = false;
 const isIdle = () => mode === "idle";
 
+/** Whether the next message of the user in the context is a prompt from here. */
+let ownPrompt = false;
+/** What the user typed while the agent worked, and what it has not seen yet. */
+let queued: string[] = [];
+/** Done when the controller knows about the last message that the agent has seen. */
+let told: Promise<unknown> = Promise.resolve();
+
+const sayMessage = (message: InstanceMessage) =>
+  controller.call("message", message);
+
 const settle = async (result: FromInstance["settled"]) => {
+  // It can be a new task, and that needs a result as well.
+  await told.catch(() => {});
+  ownPrompt = false;
+  queued = [];
   mode = "idle";
   // What runs in the background could still change files.
   await endCommands(mark, [process.pid]);
@@ -140,8 +160,79 @@ function reporting(pi: ExtensionAPI): void {
     // An animation would make a screen reader repeat it all the time.
     if (ctx.mode === "tui") ctx.ui.setWorkingIndicator({ frames: ["●"] });
   });
-  pi.on("tool_call", async (_event, ctx) => {
+  pi.on("input", async ({ text, images, source, streamingBehavior }, ctx) => {
+    if (source !== "interactive") return undefined;
+    if (streamingBehavior) {
+      queued.push(text);
+      return undefined;
+    }
+    const handled = { action: "handled" } as const;
+    const refuse = (why: string) => {
+      ctx.ui.setEditorText(text);
+      ctx.ui.notify(why, "warning");
+      return handled;
+    };
+    if (!isIdle()) {
+      return refuse("A task just started here. Send it again in a moment.");
+    }
+    mode = "asking";
+    try {
+      await sayMessage({ text, idle: true });
+    } catch (error) {
+      // A task can have arrived in the meantime.
+      if (mode === "asking") mode = "idle";
+      return refuse(getErrorMessage(error));
+    }
+    // Pi first has to be done with this input.
+    setTimeout(() => {
+      void run(() =>
+        prompt(text, {
+          expandPromptTemplates: true,
+          ...(images ? { images } : {}),
+        }),
+      );
+    });
+    return handled;
+  });
+  pi.on("message_start", ({ message }) => {
+    if (message.role !== "user") return;
+    if (ownPrompt) {
+      ownPrompt = false;
+      return;
+    }
+    const text =
+      typeof message.content === "string"
+        ? message.content
+        : message.content
+            .map((c) => (c.type === "text" ? c.text : ""))
+            .join("");
+    // A skill or a template replaced what was typed.
+    const typed = queued.includes(text) ? text : (queued[0] ?? text);
+    queued = queued.filter((_, i) => i !== queued.indexOf(typed));
+    told = sayMessage({ text: typed });
+    told.catch(() => runtime.session.abort());
+  });
+  pi.on("tool_call", async ({ toolName }, ctx) => {
+    await told;
     await mayAct(ctx.signal);
+    if (toolName !== "edit" && toolName !== "write") return undefined;
+    // Only one task may change project files at a time.
+    while (!ctx.signal?.aborted) {
+      const { wait, note } = (await controller.call("place")) as {
+        readonly wait?: string;
+        readonly note?: string;
+      };
+      if (note) {
+        return {
+          block: true,
+          reason: `Nothing was changed yet. ${note}\n\nThen make your change again.`,
+        };
+      }
+      if (!wait) return undefined;
+      tell("action", { text: `Waits. ${wait}` });
+      await Bun.sleep(500);
+    }
+    return { block: true, reason: "Stopped by the user" };
   });
   pi.on("tool_execution_start", ({ toolName, args }) => {
     tell("action", {
@@ -221,13 +312,17 @@ const run = async (start: () => Promise<void>) => {
     });
   }
 };
-const prompt = async (text: string) => {
+const prompt = async (
+  text: string,
+  options: PromptOptions = { expandPromptTemplates: false },
+) => {
   if (interrupted) {
     await settle({ aborted: true, text: "" });
     return;
   }
   mode = "working";
-  await runtime.session.prompt(text, { expandPromptTemplates: false });
+  ownPrompt = true;
+  await runtime.session.prompt(text, { ...options, source: "extension" });
 };
 
 // --- Pi ---

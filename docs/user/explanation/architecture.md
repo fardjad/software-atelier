@@ -93,7 +93,7 @@ Saving a page or record never clears its outdated mark. `incorporate-decision` c
 
 ## Approvals
 
-Only the user accepts a decision. The Embedded Playbook checks this each time a decision is saved, whether through the CLI, a change set, or the web API. The approval links to a comment, an answered question, or a quote, and keeps a copy of the words.
+Only the user accepts a decision. The Embedded Playbook checks this each time a decision is saved, whether through the CLI, a change set, or the web API. The approval links to a comment, an answered question, a message in the console of an agent, or a quote, and keeps a copy of the words.
 
 This prevents mistakes, not a hostile agent. An agent with shell access runs as the same user as you, so it could write files or call the web API directly.
 

@@ -8,6 +8,7 @@ import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
+import type { UserMessage } from "../../model/index.ts";
 import type { LoadedWorkspaceExtension } from "../extensions/workspace-extensions.ts";
 import {
   ATELIER_TOOLS,
@@ -98,6 +99,21 @@ const finishSchema = z.object({
     .exactOptional(),
   leaseMs: z.number().int().positive(),
 });
+const messageSchema = z.object({
+  text: z.string().min(1),
+  agent: z.string(),
+  instance: z.string(),
+  leaseMs: z.number().int().positive(),
+});
+/** What the user typed to the agent that calls. The controller adds it, and not the agent. */
+const messagesIn = (input: unknown): readonly UserMessage[] =>
+  z
+    .object({
+      messages: z.array(
+        z.object({ id: z.string(), text: z.string(), at: z.string() }),
+      ),
+    })
+    .safeParse(input).data?.messages ?? [];
 const activeSchema = z.object({
   agents: z.array(z.object({ id: z.string(), problem: z.string().optional() })),
   instances: z.array(z.string()),
@@ -321,7 +337,16 @@ export function createAgentHub(options: {
         const { claimId, take } = z
           .object({ claimId: z.string(), take: z.boolean() })
           .parse(input);
-        return service.setProjectPlace(claimId, take);
+        return take
+          ? service.takeProjectFiles(claimId)
+          : service.setProjectPlace(claimId, false);
+      },
+      message: async (input) => {
+        const { text, leaseMs, ...by } = messageSchema.parse(input);
+        return {
+          ...(await service.startMessage(text, leaseMs, by)),
+          together: [],
+        };
       },
       operation: async (input) => {
         const { name, input: own } = z
@@ -360,7 +385,7 @@ export function createAgentHub(options: {
       const call = Object.hasOwn(calls, name) ? calls[name] : undefined;
       if (!call) throw new Error(`The web app does not know "${name}".`);
       return service.inInitiative(initiativeId, () =>
-        service.asAgent(() => call(input)),
+        service.asAgent(() => call(input), messagesIn(input)),
       );
     };
   };

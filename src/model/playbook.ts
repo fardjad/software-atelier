@@ -280,6 +280,15 @@ export interface RecordSaveContext {
   readonly records: CollectionRecordsMap;
   readonly comments: readonly Comment[];
   readonly origin: ChangeOrigin;
+  /** What the user typed to the agent that saves this, with the oldest first. */
+  readonly messages: readonly UserMessage[];
+}
+
+export interface UserMessage {
+  /** The id of what the agent did then, a dot, and a number. */
+  readonly id: string;
+  readonly text: string;
+  readonly at: string;
 }
 
 /**

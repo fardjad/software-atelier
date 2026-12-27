@@ -1723,6 +1723,7 @@ function DecisionApproval({ approval }: { readonly approval: Approval }) {
   const label = {
     comment: "You approved this in a comment",
     question: "You approved this by answering a question",
+    message: "You approved this in a message",
     quote: "You approved this in a message",
     button: "You accepted this in the browser",
   }[approval.kind];
@@ -1740,6 +1741,14 @@ function DecisionApproval({ approval }: { readonly approval: Approval }) {
         {approval.quote ? ": " : "."}
       </span>
       {approval.quote && <q>{approval.quote}</q>}
+      {approval.kind === "message" && approval.id && (
+        <a
+          className="ml-1 underline"
+          href={`/agents/tasks/${encodeURIComponent(approval.id.split(".")[0] ?? "")}`}
+        >
+          Show the conversation
+        </a>
+      )}
       {reported && (
         <span className="block" style={{ color: "var(--warn-text)" }}>
           {reported}

@@ -47,6 +47,13 @@ export interface InstanceTask {
   readonly fresh: boolean;
 }
 
+/** Something that the user typed in the console. */
+export interface InstanceMessage {
+  readonly text: string;
+  /** Set if the instance believes that it has nothing to do. */
+  readonly idle?: true;
+}
+
 /** What the controller tells an instance. */
 export interface ToInstance {
   readonly task: InstanceTask;

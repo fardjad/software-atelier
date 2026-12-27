@@ -96,7 +96,7 @@ export interface TaskGroup {
 }
 
 export interface GroupTask {
-  /** The id of the task in the workspace. A message in a console has none. */
+  /** The id of the task in the workspace. Missing if it was not saved there. */
   readonly id?: string;
   readonly label: string;
   readonly status: "open" | "waiting" | "done" | "failed" | "closed";

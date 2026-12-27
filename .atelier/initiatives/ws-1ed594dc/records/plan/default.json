@@ -352,7 +352,37 @@
         "id": "step-chat",
         "title": "Write to an instance",
         "description": "Type in the console of any instance. A message redirects a working instance, or waits until its tasks are done. To an idle instance, it is a new task that continues its context, until you use `/clear`, the idle time is over, or an unrelated task needs the instance. `/clear` empties the context, and Esc stops the task. Skills, prompt templates, and the allowed commands of Pi work. A message can approve a decision, and the decision links to it. Unsent text survives a reload. Tests: `src/agent-chat.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:25:46.411Z",
+        "note": "You can type to an agent in its console. While it works, a message changes its tasks or waits until they are done. Otherwise it is a new task whose answer is its result. A decision can link to the message that approved it.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/explanation/architecture.md",
+              "docs/user/reference/cli.md",
+              "src/agent-chat.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/signal-tasks.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instructions.ts",
+              "src/infrastructure/agents/model.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/web/client/agents/AgentsView.tsx",
+              "src/model/playbook.ts",
+              "src/model/signals.ts",
+              "src/playbooks/hyperagentic/approvals.ts",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/playbook.ts",
+              "src/playbooks/hyperagentic/schemas.ts"
+            ],
+            "fileCount": 18,
+            "artifacts": [],
+            "size": 49767
+          },
+          "taskId": "sig-29dac0a2.12"
+        }
       },
       {
         "id": "step-agent-questions",
@@ -608,7 +638,7 @@
         "id": "check-controller",
         "label": "Controller and instances",
         "description": "With a simulated model, an editor resolves three comments and leaves one open with a reason. The web app restarts while an agent works, and the work continues. If it stays away longer than a claim lasts, no task is worked on twice. If a Self-Dev change stops the web app from starting, the implementer can repair it while its claim lasts, and after that the controller names the changed files. The controller is killed, its instances and their running commands end, and another agent gets only the unfinished tasks within a few minutes, with the list of files that were changed. An agent cannot accept its own decision or answer your question. A second controller is refused. Stopping a task closes it, no other instance picks it up, and you can send it to another agent. If you put a step on hold while an agent works on it, the next task that edits files starts only after that agent has stopped. An agent that ends its turn without a result is reminded once, and then its task fails. So does a task whose provider stays unavailable. Untrusted project skills do not load. A value in a `.env` file does not reach an instance, its file tools refuse to read it, and the `bunfig.toml` of the project does not run. No credential appears in the workspace, a response, or a log.",
-        "command": "bun test src/controller.test.ts",
+        "command": "bun test src/controller.test.ts src/agent-instances.test.ts",
         "kind": "acceptance"
       },
       {
@@ -643,7 +673,7 @@
         "id": "check-console-commands",
         "label": "Commands in a console",
         "description": "Every built-in command of Pi that does not fit is refused, also during a task and after the context was emptied. None of them is in the menu. No key ends the process. A new version of Pi has to pass this first. A long output can be scrolled, also in a browser that connects later.",
-        "command": "bun test src/infrastructure/agents/pi-filter.test.ts",
+        "command": "bun test src/infrastructure/agents/pi/pi-filter.test.ts",
         "kind": "acceptance"
       },
       {
@@ -742,7 +772,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:20:21.660Z"
+    "updatedAt": "2026-12-27T03:25:46.411Z"
   },
-  "updatedAt": "2026-12-27T03:20:21.991Z"
+  "updatedAt": "2026-12-27T03:25:46.478Z"
 }

@@ -9,6 +9,7 @@ import {
   type InboxEntry,
   isTaskClaimable,
   isTaskFinal,
+  MESSAGE_ACTION,
   type PlaybookBundle,
   type RecordRef,
   type Signal,
@@ -105,6 +106,26 @@ export interface WaitingTask {
 }
 
 const MAX_TITLE = 100;
+const INSTANCE_GONE = "The instance that had this message is gone.";
+
+/** Only the instance that got a message knows what it is about, so nobody else can have it. */
+const isLostMessage = (item: SignalItem | undefined, task: Task) =>
+  item?.action === MESSAGE_ACTION &&
+  !task.answerPending &&
+  isTaskClaimable(task, Date.now());
+
+/** Tasks that had the project files when their agent disappeared. */
+const expiredEdits = (signals: readonly Signal[], now: number) =>
+  signals.flatMap((s) =>
+    (s.tasks ?? []).flatMap((t) =>
+      t.status === "running" &&
+      t.editsProjectFiles &&
+      t.claimId &&
+      isTaskClaimable(t, now)
+        ? [{ claimId: t.claimId, initiativeId: s.initiativeId ?? "" }]
+        : [],
+    ),
+  );
 
 /** A short title for a task, and where it comes from. */
 export function describeTask(item: SignalItem): {
@@ -239,16 +260,7 @@ export class SignalTasks {
         const signal = signals[idx] as Signal;
         const items: TaskDelivery[] = [];
         const tasks: Task[] = [];
-        const expired = signals.flatMap((s) =>
-          (s.tasks ?? []).flatMap((t) =>
-            t.status === "running" &&
-            t.editsProjectFiles &&
-            t.claimId &&
-            isTaskClaimable(t, now)
-              ? [{ claimId: t.claimId, initiativeId: s.initiativeId ?? "" }]
-              : [],
-          ),
-        );
+        const expired = expiredEdits(signals, now);
         for (const [i, task] of (signal.tasks ?? []).entries()) {
           const item = signal.items[i];
           if (!item || !wanted.has(i)) {
@@ -346,6 +358,55 @@ export class SignalTasks {
     return claimed;
   }
 
+  /** A message for an instance is a task that this instance has from the start. */
+  async startMessage(
+    message: string,
+    leaseMs: number,
+    by: Pick<Claimant, "agent" | "instance">,
+  ): Promise<ClaimedWork> {
+    return this.#repo.runExclusive(async () => {
+      const id = makeId("sig");
+      const claimId = makeId("clm");
+      const now = nowIso();
+      const items: readonly SignalItem[] = [
+        { action: MESSAGE_ACTION, message, agent: by.agent },
+      ];
+      const signal = updateTasks(
+        {
+          id,
+          mode: "single",
+          signalTarget: "workspace",
+          initiativeId: await this.#repo.getActiveInitiativeId(),
+          items,
+          status: "pending",
+          createdAt: now,
+          acknowledgedAt: now,
+        },
+        createTasks(id, items).map((task) => ({
+          ...task,
+          status: "running",
+          claimId,
+          claimExpiresAt: new Date(Date.now() + leaseMs).toISOString(),
+          agent: by.agent,
+          instance: by.instance,
+        })),
+      );
+      await this.#repo.saveSignals([
+        ...(await this.#repo.listSignals()),
+        signal,
+      ]);
+      this.#host.notify("signal-updated");
+      return {
+        signal,
+        claimId,
+        items: items.map((item, i) => ({
+          ...item,
+          taskId: signal.tasks?.[i]?.id ?? "",
+        })),
+      };
+    });
+  }
+
   /** Extends a claim on everything it still holds. */
   async renew(
     signalId: string,
@@ -403,7 +464,7 @@ export class SignalTasks {
       }
       const released = updateTasks(
         signal,
-        (signal.tasks ?? []).map((task) => {
+        (signal.tasks ?? []).map((task, i): Task => {
           if (task.status !== "running") return task;
           if (claimId === undefined ? task.agent : task.claimId !== claimId) {
             return task;
@@ -414,13 +475,16 @@ export class SignalTasks {
             editsProjectFiles,
             ...rest
           } = task;
-          return {
+          const ready: Task = {
             ...rest,
             status: "ready",
             ...(editsProjectFiles && left.length > 0
               ? { leftFiles: left }
               : {}),
           };
+          return isLostMessage(signal.items[i], ready)
+            ? closeTask(ready, INSTANCE_GONE)
+            : ready;
         }),
       );
       signals[signals.indexOf(signal)] = released;
@@ -1086,8 +1150,12 @@ export class SignalTasks {
         ? await this.#host.inInitiative(initiativeId, async () => {
             if (!(await this.#host.currentPlaybook())) return tasks;
             const refreshed: Task[] = [];
-            for (const task of tasks) {
-              refreshed.push(await this.#refreshTask(task));
+            for (const [i, task] of tasks.entries()) {
+              refreshed.push(
+                isLostMessage(signal.items[i], task)
+                  ? closeTask(task, INSTANCE_GONE)
+                  : await this.#refreshTask(task),
+              );
             }
             return refreshed;
           })
@@ -1252,6 +1320,42 @@ export class SignalTasks {
       this.#host.notify("signal-updated");
       return null;
     });
+  }
+
+  /**
+   * Takes the project files at the first change, for a task that did not start with them. `wait`
+   * says who has them. `note` is what the agent has to know before it changes something.
+   */
+  async takeProjectFiles(
+    claimId: string,
+  ): Promise<{ readonly wait?: string; readonly note?: string }> {
+    const signals = await this.#repo.listSignals();
+    const signal = signals.find((s) => this.#holds(s, claimId));
+    const own = signal?.tasks?.filter((t) => t.claimId === claimId) ?? [];
+    if (own.some((t) => t.editsProjectFiles)) return {};
+    const expired = expiredEdits(signals, Date.now());
+    const wait = await this.setProjectPlace(claimId, true);
+    if (wait) return { wait };
+    if (!signal) return {};
+    const note = await this.#in(signal, async () => {
+      const left = await this.#takeLeftFiles({
+        signal,
+        claimId,
+        expired,
+        items: signal.items.flatMap((item, i) => {
+          const task = signal.tasks?.[i];
+          return task?.claimId === claimId
+            ? [{ ...item, taskId: task.id }]
+            : [];
+        }),
+      });
+      await this.#host.changes?.remember(
+        claimId,
+        await this.#repo.getActiveInitiativeId(),
+      );
+      return left;
+    });
+    return note ? { note } : {};
   }
 
   /** Call this when an instance has stopped working on tasks that no longer run. */

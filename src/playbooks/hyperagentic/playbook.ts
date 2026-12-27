@@ -288,6 +288,7 @@ Planning rule: every Executable Plan must account for updating affected project 
 Accepting a decision: only the user can do that. They click Accept in the browser, or you save the decision with \`"status": "accepted"\` and link to what they said:
 - \`"approval": {"kind": "comment", "id": "<comment-id>"}\` for a comment that asks for exactly this
 - \`"approval": {"kind": "question", "id": "<question-id>"}\` for a question they answered
+- \`"approval": {"kind": "message"}\` for what they last typed in the console of a built-in agent. Only that agent can use it
 - \`"approval": {"kind": "quote", "quote": "<their words>"}\` for a message in the chat. Atelier cannot check a quote and shows it to the user, so copy it literally
 Changing the verdict of an accepted decision needs a new approval. Never treat silence or your own recommendation as one.
 

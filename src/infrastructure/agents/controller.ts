@@ -7,8 +7,10 @@ import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
 import { describeTask } from "../../application/signal-tasks.ts";
 import {
   type AgentDefinition,
+  MESSAGE_ACTION,
   settingsProblem,
   type TaskDelivery,
+  type UserMessage,
 } from "../../model/index.ts";
 import type { AppLink } from "./app-link.ts";
 import { getErrorMessage } from "./errors.ts";
@@ -26,6 +28,7 @@ import { DisconnectedError } from "./peer.ts";
 import type {
   ControllerSetup,
   FromInstance,
+  InstanceMessage,
   InstanceSetup,
   ToInstance,
 } from "./protocol.ts";
@@ -93,9 +96,11 @@ interface Work {
   readonly group: Mutable<Omit<TaskGroup, "tasks">> & {
     tasks: Mutable<GroupTask>[];
   };
-  readonly claimId: string;
-  readonly signalIds: readonly string[];
-  readonly items: readonly TaskDelivery[];
+  claimId: string;
+  signalIds: readonly string[];
+  items: readonly TaskDelivery[];
+  /** What the user typed while it worked on this. */
+  readonly messages: UserMessage[];
   claimUntil: number;
   renewedAt: number;
   reminded: boolean;
@@ -298,7 +303,19 @@ export function createController(options: {
       if (!access) throw new Error("There is no key for the models.");
       return access.keyFor(instance.agentId);
     }
-    if (name === "operation" || name === "tool") return app.call(name, input);
+    if (name === "message") {
+      return message(instance, input as InstanceMessage);
+    }
+    if (name === "place") {
+      if (!work) throw new Error("There is no task to change files for.");
+      return app.call("place", { claimId: work.claimId, take: true });
+    }
+    if (name === "operation" || name === "tool") {
+      return app.call(name, {
+        ...(input as object),
+        messages: work?.messages ?? [],
+      });
+    }
     throw new Error(`The controller does not know "${name}".`);
   };
 
@@ -358,7 +375,8 @@ export function createController(options: {
         : {
             kind: "result",
             status: call.result === "skipped" ? "closed" : call.result,
-            text: call.summary ?? "",
+            // The answer to a message is in the record already.
+            text: areMessages(work, call.taskIds) ? "" : (call.summary ?? ""),
           },
     );
     const status = { skipped: "closed" as const };
@@ -373,6 +391,12 @@ export function createController(options: {
     schedule();
     return outcome;
   };
+
+  /** For these, the end of the turn is the result. */
+  const areMessages = (work: Work, taskIds: readonly string[]) =>
+    taskIds.every((id) =>
+      work.items.some((i) => i.taskId === id && i.action === MESSAGE_ACTION),
+    );
 
   const openTasks = (work: Work): string[] =>
     work.group.tasks.flatMap((t) =>
@@ -402,7 +426,13 @@ export function createController(options: {
     }
     const open = openTasks(work);
     if (!work.stopping && open.length > 0) {
-      if (aborted) {
+      if (!aborted && !error && areMessages(work, open)) {
+        await finish(work, {
+          taskIds: open,
+          result: "done",
+          summary: text.trim().slice(0, MAX_ANSWER) || "Done.",
+        });
+      } else if (aborted) {
         work.stopping = { reason: STOPPED_BY_USER, result: "skipped" };
       } else if (error) {
         work.stopping = { reason: error, result: "failed" };
@@ -562,7 +592,11 @@ export function createController(options: {
       if (!work) continue;
       // One that stops has to run until it has stopped.
       if (!work.stopping && now > work.claimUntil - times.marginMs) {
-        setPaused(instance, true);
+        if (openTasks(work).length > 0) setPaused(instance, true);
+        // Everything has a result, so nothing that it still does belongs to a task.
+        else {
+          stopWork(instance, { reason: "", result: "skipped" }).catch(report);
+        }
       }
       if (app.connected() && now - work.renewedAt > times.renewMs) {
         // Do not ask again before this one is answered.
@@ -581,22 +615,22 @@ export function createController(options: {
 
   // --- Handing out tasks ---
 
-  const assign = (instance: Instance, claimed: Claimed) => {
+  const claimEnd = ({ signal, claimId }: ClaimedWork) =>
+    Date.parse(
+      signal.tasks?.find((t) => t.claimId === claimId)?.claimExpiresAt ?? "",
+    ) || Date.now() + times.leaseMs;
+
+  const newWork = (instance: Instance, claimed: Claimed): Work => {
     const works = [claimed, ...claimed.together];
     const items = works.flatMap((w) => w.items);
-    const first = items[0];
-    if (!first) return;
     const titles = items.map(describeTask);
-    const until = Date.parse(
-      claimed.signal.tasks?.find((t) => t.claimId === claimed.claimId)
-        ?.claimExpiresAt ?? "",
-    );
     const now = Date.now();
     const work: Work = {
       claimId: claimed.claimId,
       signalIds: works.map((w) => w.signal.id),
       items,
-      claimUntil: until || now + times.leaseMs,
+      messages: [],
+      claimUntil: claimEnd(claimed),
       renewedAt: now,
       reminded: false,
       group: {
@@ -620,20 +654,80 @@ export function createController(options: {
     instance.groupId = work.group.id;
     if (instance.status !== "starting") instance.status = "working";
     sendClaim(instance);
-    for (const [i, item] of items.entries()) {
-      record(work.group.id, {
+    publishGroup(work);
+    publish();
+    return work;
+  };
+
+  const assign = (instance: Instance, claimed: Claimed) => {
+    const { items, group } = newWork(instance, claimed);
+    for (const item of items) {
+      record(group.id, {
         kind: "task",
-        title: titles[i]?.title ?? "",
-        source: titles[i]?.source ?? "",
+        ...describeTask(item),
         text: item.message,
       });
     }
-    instance.process.tell("task", {
-      prompt: promptFor(items),
-      fresh: true,
-    });
+    instance.process.tell("task", { prompt: promptFor(items), fresh: true });
+  };
+
+  /**
+   * Something that the user typed. It belongs to the current tasks. If there are none, or all of
+   * them have a result, it is a task of its own.
+   */
+  const message = async (
+    instance: Instance,
+    { text, idle }: InstanceMessage,
+  ) => {
+    if (idle && (instance.work || instance.status !== "idle")) {
+      throw new Error("A task just started here. Send it again in a moment.");
+    }
+    const remember = (work: Work) => {
+      record(work.group.id, { kind: "user", text });
+      work.messages.push({
+        id: `${work.group.id}.${work.messages.length + 1}`,
+        text,
+        at: new Date().toISOString(),
+      });
+    };
+    const { work } = instance;
+    if (work && (work.stopping || openTasks(work).length > 0)) {
+      remember(work);
+      return;
+    }
+    if (!work) instance.status = "working";
+    let claimed: Claimed;
+    try {
+      claimed = (await app.call("message", {
+        text,
+        agent: instance.agentId,
+        instance: instance.id,
+        leaseMs: times.leaseMs,
+      })) as Claimed;
+    } catch (error) {
+      if (!work) instance.status = "idle";
+      throw error;
+    }
+    if (!work) {
+      remember(newWork(instance, claimed));
+      return;
+    }
+    const now = Date.now();
+    work.claimId = claimed.claimId;
+    work.claimUntil = claimEnd(claimed);
+    work.renewedAt = now;
+    work.signalIds = [...work.signalIds, claimed.signal.id];
+    work.items = [...work.items, ...claimed.items];
+    work.group.tasks.push(
+      ...claimed.items.map((item) => ({
+        id: item.taskId,
+        label: describeTask(item).title,
+        status: "open" as const,
+      })),
+    );
+    remember(work);
+    sendClaim(instance);
     publishGroup(work);
-    publish();
   };
 
   const freeInstance = (agent: AgentDefinition) => {
@@ -804,6 +898,9 @@ export function createController(options: {
     },
   };
 }
+
+/** The whole answer to a message is in the record. */
+const MAX_ANSWER = 2_000;
 
 /** Until several instances are possible. */
 const MAX_INSTANCES = 1;

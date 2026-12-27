@@ -67,6 +67,7 @@ import {
   type SourceOverview,
   selectRelevantCollectionRecords,
   toArchivedIterationPage,
+  type UserMessage,
   type WorkspaceConfig,
   type WorkspaceValidationReport,
 } from "../model/index.ts";
@@ -212,7 +213,7 @@ export class AtelierService {
   readonly #tasks: SignalTasks;
   readonly #changes: ChangeTracker | undefined;
   readonly #initiativeNamed = new AsyncLocalStorage<boolean>();
-  readonly #byAgent = new AsyncLocalStorage<boolean>();
+  readonly #byAgent = new AsyncLocalStorage<readonly UserMessage[]>();
 
   constructor(
     repo: WorkspaceRepository,
@@ -322,9 +323,15 @@ export class AtelierService {
     );
   }
 
-  /** Runs `fn` as a built-in agent, which must not approve or answer anything for the user. */
-  asAgent<T>(fn: () => Promise<T>): Promise<T> {
-    return this.#byAgent.run(true, fn);
+  /**
+   * Runs `fn` as a built-in agent, which must not approve or answer anything for the user.
+   * `messages` is what the user typed to it, and not what the agent says about that.
+   */
+  asAgent<T>(
+    fn: () => Promise<T>,
+    messages: readonly UserMessage[] = [],
+  ): Promise<T> {
+    return this.#byAgent.run(messages, fn);
   }
 
   #originNow(): ChangeOrigin {
@@ -1031,6 +1038,7 @@ export class AtelierService {
             records: snap.records,
             comments: snap.comments,
             origin: this.#originNow(),
+            messages: this.#byAgent.getStore() ?? [],
           })
         : validated,
       updatedAt: now,
@@ -1425,6 +1433,23 @@ export class AtelierService {
     take: boolean,
   ): Promise<string | null> {
     return this.#tasks.setProjectPlace(claimId, take);
+  }
+
+  /** See `SignalTasks.takeProjectFiles`. */
+  async takeProjectFiles(
+    claimId: string,
+  ): Promise<{ readonly wait?: string; readonly note?: string }> {
+    return this.#tasks.takeProjectFiles(claimId);
+  }
+
+  /** Starts a task for what the user typed to an instance, which has it from the start. */
+  async startMessage(
+    message: string,
+    leaseMs: number,
+    by: Pick<Claimant, "agent" | "instance">,
+  ): Promise<ClaimedWork> {
+    await this.#assertWritable();
+    return this.#tasks.startMessage(message, leaseMs, by);
   }
 
   /** Call this when an instance has stopped working on tasks that no longer run. */

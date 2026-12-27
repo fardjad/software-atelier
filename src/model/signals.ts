@@ -10,7 +10,11 @@ export type CoreSignalAction =
   | "batch-comments"
   | "update-downstream"
   | "migrate"
-  | "self-dev-edit";
+  | "self-dev-edit"
+  | "message";
+
+/** What the user typed in the console of an instance. */
+export const MESSAGE_ACTION = "message" satisfies CoreSignalAction;
 
 /**
  * Core signal actions plus open string actions emitted by Playbooks and Extensions.
