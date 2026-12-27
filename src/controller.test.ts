@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
+import { AtelierService } from "./application/atelier-service.ts";
 import { linkToApp } from "./infrastructure/agents/app-link.ts";
 import type { OperationResult } from "./model/index.ts";
 import {
@@ -35,6 +36,40 @@ describe("controller", () => {
     // The instance takes the next task.
     await comment("And the title");
     await until("next", () => editor.prompt()?.includes("And the title"));
+  });
+
+  test("keeps new settings if older ones took longer to read", async () => {
+    const { user, watch } = await setUp();
+    const tab = await watch();
+    const limit = () => tab.state().settings.editor?.costLimit;
+    const readSettings = AtelierService.prototype.listAgentSettings;
+    let slow = 0;
+    let ended = false;
+    const spy = spyOn(
+      AtelierService.prototype,
+      "listAgentSettings",
+    ).mockImplementation(async function (this: AtelierService) {
+      const found = await readSettings.call(this);
+      // Saving them reads them as well.
+      if (this === user) return found;
+      slow += 1;
+      if (slow === 1) {
+        await Bun.sleep(400);
+        ended = true;
+      }
+      return found;
+    });
+    try {
+      await user.changeSharedSettings(["editor"], () => ({ costLimit: 7 }));
+      await until("the slow read", () => slow > 0);
+      await user.changeSharedSettings(["editor"], () => ({ costLimit: 8 }));
+      await until("its end", () => ended);
+      await until("the new limit", () => limit() === 8);
+      await Bun.sleep(150);
+      expect(limit()).toBe(8);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test("refuses a second controller, also while the web app is away", async () => {

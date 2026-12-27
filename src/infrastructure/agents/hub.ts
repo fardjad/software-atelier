@@ -335,7 +335,26 @@ export function createAgentHub(options: {
   };
 
   /** Reads what the workspace says about agents again, and tells the controller about it. */
-  const refresh = async (initiativeId: string) => {
+  const reading = new Map<string, Promise<void>>();
+  const queued = new Map<string, Promise<void>>();
+  /** One at a time, because an older one that ends last would bring old settings back. */
+  const refresh = (initiativeId: string): Promise<void> => {
+    // It has not read anything yet, so it will see what just changed.
+    const waiting = queued.get(initiativeId);
+    if (waiting) return waiting;
+    const before = reading.get(initiativeId) ?? Promise.resolve();
+    const next = before
+      .catch(() => {})
+      .then(() => {
+        queued.delete(initiativeId);
+        reading.set(initiativeId, next);
+        return read(initiativeId);
+      });
+    queued.set(initiativeId, next);
+    return next;
+  };
+
+  const read = async (initiativeId: string) => {
     const room = roomOf(initiativeId);
     await room.loaded;
     await service.inInitiative(initiativeId, async () => {
