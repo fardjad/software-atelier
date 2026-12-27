@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, rename, rm, stat, utimes } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type {
   ChangeTracker,
@@ -260,7 +260,13 @@ export class GitChangeTracker implements ChangeTracker {
     const own = `${last}.${crypto.randomUUID().slice(0, 8)}.tmp`;
     try {
       const from = existsSync(last) ? last : seed;
-      if (from && existsSync(from)) await copyFile(from, own);
+      if (from && existsSync(from)) {
+        const { atime, mtime } = await stat(from);
+        await copyFile(from, own);
+        // Git reads a file again if it is not older than the index. With the time of the copy, it
+        // would miss a change that was made in the same second and kept the size.
+        await utimes(own, atime, mtime);
+      }
       const result = await fn({ GIT_INDEX_FILE: own });
       await rename(own, last);
       return result;

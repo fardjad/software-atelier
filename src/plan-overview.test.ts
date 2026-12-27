@@ -96,6 +96,19 @@ async function setup({ inGit = true } = {}) {
 }
 
 describe("the work of others", () => {
+  test("a change in the second in which the task started is found", async () => {
+    const { write, send, claim, step } = await setup();
+    await send("a");
+    await Bun.sleep(1000 - (Date.now() % 1000));
+    // Same length and same second, so only the content differs.
+    await write("src/old.ts", "two\n");
+    const first = await claim();
+    await write("src/old.ts", "six\n");
+    await Bun.sleep(1000 - (Date.now() % 1000));
+    await first.finish(0, "Done");
+    expect((await step("a")).result?.changes?.files).toEqual(["src/old.ts"]);
+  });
+
   test("the next agent gets the result, and one line for other steps", async () => {
     const { project, service, write, send, claim, step } = await setup();
     await send("a");
