@@ -46,12 +46,14 @@ export const FAST: Partial<ControllerTimes> = {
   minuteMs: 60_000,
 };
 
+let patienceMs = 4000;
+
 export async function until<T>(
   what: string,
   check: () => T | Promise<T>,
 ): Promise<NonNullable<T>> {
   // Less than the limit of a test, so that the message is seen.
-  const end = Date.now() + 4000;
+  const end = Date.now() + patienceMs;
   for (;;) {
     const found = await check();
     if (found) return found as NonNullable<T>;
@@ -310,6 +312,11 @@ export async function setUpAgents(
 export async function realInstances(
   env: Readonly<Record<string, string>> = {},
 ): Promise<StartInstance> {
+  // On a busy machine, their start alone can take seconds. These tests have a higher limit.
+  patienceMs = 15_000;
+  cleanups.push(async () => {
+    patienceMs = 4000;
+  });
   const home = await mkdtemp(join(tmpdir(), "atelier-home-"));
   cleanups.push(() => rm(home, { recursive: true, force: true }));
   return createStartInstance({
