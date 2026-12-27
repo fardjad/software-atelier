@@ -1,0 +1,483 @@
+import { type ReactNode, useState } from "react";
+import {
+  type AgentInfo,
+  type AgentSettings,
+  type AgentsState,
+  type PersonalSettings,
+  settingsOf,
+} from "../../../agents/model.ts";
+import { useDraft } from "../drafts.ts";
+import { BulkButtons } from "./BulkButtons.tsx";
+import { McpToolsSetting } from "./McpToolsSetting.tsx";
+import { AccessSummary } from "./ModelAccess.tsx";
+import { agentsSource } from "./source.ts";
+
+export function AgentSettingsView({
+  state,
+  onOpenConnections,
+}: {
+  readonly state: AgentsState;
+  readonly onOpenConnections: () => void;
+}) {
+  const [agentId, setAgentId] = useDraft(
+    "agents:settings-agent",
+    state.agents[0]?.id ?? "",
+  );
+  const agent = state.agents.find((a) => a.id === agentId) ?? state.agents[0];
+  const saved = agent && state.settings[agent.id];
+  return (
+    <div className="space-y-6" data-atelier-component="agents-settings">
+      <div className="grid gap-4 md:grid-cols-[13rem_1fr]">
+        <nav aria-label="Agent to set up">
+          <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
+            {state.agents.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  aria-current={a.id === agent?.id ? "true" : undefined}
+                  onClick={() => setAgentId(a.id)}
+                  className="w-full px-3 py-2 text-left"
+                  style={
+                    a.id === agent?.id
+                      ? { backgroundColor: "var(--accent-subtle)" }
+                      : undefined
+                  }
+                >
+                  <span className="block text-sm font-semibold">{a.name}</span>
+                  <span className="at-text-muted block truncate text-xs">
+                    {state.settings[a.id]?.active
+                      ? settingsOf(state, a.id)?.model
+                      : "Off"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {agent && saved && (
+          <AgentForm
+            key={agent.id}
+            state={state}
+            agent={agent}
+            saved={saved}
+            onOpenConnections={onOpenConnections}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** One setting: what it does on the left, and its control on the right. */
+function Row({
+  label,
+  help,
+  children,
+}: {
+  readonly label: string;
+  readonly help?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: The control is passed as a child.
+    <label className="grid items-center gap-x-6 gap-y-2 py-3 sm:grid-cols-[1fr_13rem]">
+      <span>
+        <span className="block text-sm font-semibold">{label}</span>
+        {help && (
+          <span className="at-text-support mt-0.5 block text-xs">{help}</span>
+        )}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function Group({
+  title,
+  help,
+  children,
+}: {
+  readonly title: string;
+  readonly help: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-bold">{title}</legend>
+      <p className="at-text-muted text-xs">{help}</p>
+      <div className="at-border-subtle mt-2 divide-y divide-[var(--border-subtle)] border-t">
+        {children}
+      </div>
+    </fieldset>
+  );
+}
+
+function SkillsSetting({
+  skills,
+  off,
+  onChange,
+}: {
+  readonly skills: readonly string[];
+  readonly off: readonly string[];
+  readonly onChange: (off: readonly string[]) => void;
+}) {
+  // The settings are shared, so they can name skills that only others have.
+  const all = [...new Set([...skills, ...off])];
+  return (
+    <fieldset className="py-3" data-atelier-component="agent-skills">
+      <legend className="float-left w-full text-sm font-semibold">
+        Skills
+      </legend>
+      <div className="clear-both flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="at-text-support text-xs">
+          The agent does not hear about a skill that is off. New skills are on.
+        </p>
+        <BulkButtons
+          of="skills"
+          onAll={() => onChange([])}
+          onNone={() => onChange([...all].sort())}
+          onInvert={() => onChange(all.filter((s) => !off.includes(s)).sort())}
+        />
+      </div>
+      <ul className="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+        {all.map((skill) => (
+          <li key={skill}>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={!off.includes(skill)}
+                onChange={(e) =>
+                  onChange(
+                    e.target.checked
+                      ? off.filter((s) => s !== skill)
+                      : [...off, skill].sort(),
+                  )
+                }
+              />
+              {skill}
+              {!skills.includes(skill) && (
+                <span className="at-text-muted text-xs">
+                  Not on this machine
+                </span>
+              )}
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  );
+}
+
+type Thinking = AgentSettings["thinking"];
+const THINKING: Record<Thinking, string> = {
+  off: "Off",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+};
+
+const ThinkingOptions = () =>
+  Object.entries(THINKING).map(([value, label]) => (
+    <option key={value} value={value}>
+      {label}
+    </option>
+  ));
+
+const ModelOptions = ({ state }: { readonly state: AgentsState }) =>
+  state.models.map((m) => (
+    <option key={m.id} value={m.id}>
+      {m.id}
+    </option>
+  ));
+
+const CONTROL = "at-input h-9 w-full px-2 text-sm";
+const CHECKBOX = "h-4 w-4 sm:justify-self-end";
+
+function AgentForm({
+  state,
+  agent,
+  saved,
+  onOpenConnections,
+}: {
+  readonly state: AgentsState;
+  readonly agent: AgentInfo;
+  readonly saved: AgentSettings;
+  readonly onOpenConnections: () => void;
+}) {
+  const [draft, setDraft] = useDraft<Partial<AgentSettings>>(
+    `agents:settings:${agent.id}`,
+    {},
+  );
+  const [justSaved, setJustSaved] = useState(false);
+  const form = { ...saved, ...draft };
+  const savedOwn = state.personal[agent.id] ?? {};
+  const [ownDraft, setOwnDraft] = useDraft<PersonalSettings | null>(
+    `agents:personal:${agent.id}`,
+    null,
+  );
+  const own = ownDraft ?? savedOwn;
+  const model = own.model ?? form.model;
+  const price = state.models.find((m) => m.id === model)?.price;
+  const changed =
+    JSON.stringify(form) !== JSON.stringify(saved) ||
+    own.model !== savedOwn.model ||
+    own.thinking !== savedOwn.thinking;
+  const change = (next: Partial<AgentSettings>) => {
+    setJustSaved(false);
+    setDraft((d) => ({ ...d, ...next }));
+  };
+  const changeOwn = (
+    next: { [K in keyof PersonalSettings]: PersonalSettings[K] | undefined },
+  ) => {
+    setJustSaved(false);
+    // Without a value, JSON leaves the setting out, and the shared one applies.
+    setOwnDraft(JSON.parse(JSON.stringify({ ...own, ...next })));
+  };
+  const clear = () => {
+    setDraft({});
+    setOwnDraft(null);
+  };
+  return (
+    <form
+      className="at-surface space-y-6 border p-4"
+      data-atelier-component="agent-settings-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        agentsSource.act({
+          type: "save-settings",
+          agentId: agent.id,
+          settings: form,
+          personal: own,
+        });
+        clear();
+        setJustSaved(true);
+      }}
+    >
+      <div>
+        <h3 className="text-base font-bold">{agent.name}</h3>
+        <p className="at-text-support text-sm">{agent.work}</p>
+        <p className="at-text-muted mt-1 text-xs">
+          Capabilities: {agent.capabilities.join(", ")}
+        </p>
+      </div>
+      <Group title="Only for you" help="Saved on this machine.">
+        <div className="flex flex-wrap items-center gap-3 py-3">
+          <span className="mr-auto">
+            <span className="block text-sm font-semibold">Model access</span>
+            <span className="at-text-support block text-xs">
+              The address and key for the models
+            </span>
+          </span>
+          <AccessSummary state={state} agentId={agent.id} />
+          <button
+            type="button"
+            className="at-btn-secondary px-2 py-0.5 text-xs"
+            onClick={onOpenConnections}
+          >
+            Open Connections
+          </button>
+        </div>
+        <Row
+          label="Your model"
+          help={price ? `Price: ${price}` : "Its price is unknown"}
+        >
+          <select
+            className={CONTROL}
+            value={own.model ?? ""}
+            onChange={(e) => changeOwn({ model: e.target.value || undefined })}
+          >
+            <option value="">Shared: {form.model}</option>
+            <ModelOptions state={state} />
+          </select>
+        </Row>
+        <Row label="Your thinking level">
+          <select
+            className={CONTROL}
+            value={own.thinking ?? ""}
+            onChange={(e) =>
+              changeOwn({
+                thinking: (e.target.value || undefined) as Thinking | undefined,
+              })
+            }
+          >
+            <option value="">Shared: {THINKING[form.thinking]}</option>
+            <ThinkingOptions />
+          </select>
+        </Row>
+      </Group>
+
+      <Group
+        title="For everyone"
+        help="Saved with the initiative and shared through Git."
+      >
+        <Row label="Use this agent">
+          <input
+            type="checkbox"
+            className={CHECKBOX}
+            checked={form.active}
+            onChange={(e) => change({ active: e.target.checked })}
+          />
+        </Row>
+        <Row label="Model" help="Each person can use another one.">
+          <select
+            className={CONTROL}
+            value={form.model}
+            onChange={(e) => change({ model: e.target.value })}
+          >
+            <ModelOptions state={state} />
+          </select>
+        </Row>
+        <Row
+          label="Thinking"
+          help="More thinking helps with hard work. It is slower and costs more."
+        >
+          <select
+            className={CONTROL}
+            value={form.thinking}
+            onChange={(e) => change({ thinking: e.target.value as Thinking })}
+          >
+            <ThinkingOptions />
+          </select>
+        </Row>
+        <Row
+          label="Allow shell commands"
+          help="With a shell, the agent can do anything that you can do on this machine."
+        >
+          <input
+            type="checkbox"
+            className={CHECKBOX}
+            checked={form.shell}
+            onChange={(e) => change({ shell: e.target.checked })}
+          />
+        </Row>
+        <Row
+          label="Minimum instances"
+          help="These run even without a task, so work starts right away. An instance without a task costs nothing."
+        >
+          <input
+            type="number"
+            min={0}
+            max={form.max}
+            required
+            className={CONTROL}
+            value={form.min}
+            onChange={(e) => change({ min: Number(e.target.value) })}
+          />
+        </Row>
+        <Row
+          label="Maximum instances"
+          help="More start when tasks are waiting, up to this number."
+        >
+          <input
+            type="number"
+            min={Math.max(1, form.min)}
+            max={16}
+            required
+            className={CONTROL}
+            value={form.max}
+            onChange={(e) => change({ max: Number(e.target.value) })}
+          />
+        </Row>
+        <Row
+          label="Idle minutes"
+          help="A follow-up within this time continues with what the instance knows. After it, the context is cleared, and an instance above the minimum stops."
+        >
+          <input
+            type="number"
+            min={0}
+            required
+            className={CONTROL}
+            value={form.idleMinutes}
+            onChange={(e) => change({ idleMinutes: Number(e.target.value) })}
+          />
+        </Row>
+        <Row
+          label="Cost limit for each task, in dollars"
+          help="The agent stops there and asks you. Leave it empty for no limit."
+        >
+          <input
+            type="number"
+            min={0}
+            step="0.05"
+            className={CONTROL}
+            value={form.costLimit ?? ""}
+            onChange={(e) =>
+              change({
+                costLimit:
+                  e.target.value === "" ? null : Number(e.target.value),
+              })
+            }
+          />
+        </Row>
+        <SkillsSetting
+          skills={state.skills}
+          off={form.skillsOff}
+          onChange={(skillsOff) => change({ skillsOff })}
+        />
+        <McpToolsSetting
+          servers={state.mcpServers}
+          value={form.mcpTools}
+          onChange={(mcpTools) => change({ mcpTools })}
+          onOpenConnections={onOpenConnections}
+        />
+        <div className="space-y-3 py-3">
+          <label className="block">
+            <span className="block text-sm font-semibold">
+              Additional instructions
+            </span>
+            <span className="at-text-support mt-0.5 mb-2 block text-xs">
+              Added to the system instructions, for this agent in this
+              initiative.
+            </span>
+            <textarea
+              rows={3}
+              className="at-input field-sizing-content max-h-80 min-h-20 w-full p-2 text-sm"
+              placeholder="For example: write in British English."
+              value={form.additionalInstructions}
+              onChange={(e) =>
+                change({ additionalInstructions: e.target.value })
+              }
+            />
+          </label>
+          <details className="text-xs">
+            <summary className="cursor-pointer font-semibold">
+              Show the system instructions
+            </summary>
+            <p className="at-subtle mt-2 border p-3 text-sm">
+              {agent.systemInstructions}
+            </p>
+            <p className="at-text-support mt-1">
+              The Playbook defines these. The agent also follows the AGENTS.md
+              of your project.
+            </p>
+          </details>
+        </div>
+      </Group>
+      <div className="at-border-subtle flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        <p className="at-text-support mr-auto text-xs" role="status">
+          {justSaved
+            ? "Saved. It applies from the next task on."
+            : changed
+              ? "Not saved yet"
+              : ""}
+        </p>
+        <button
+          type="button"
+          disabled={!changed}
+          className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+          onClick={clear}
+        >
+          Discard
+        </button>
+        <button
+          type="submit"
+          disabled={!changed}
+          className="at-btn-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+        >
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}

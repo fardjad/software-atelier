@@ -114,9 +114,11 @@ export async function buildClient(
   const clientSrcDir = join(skillRoot, "src/infrastructure/web/client");
   const playbooksSrcDir = join(skillRoot, "src/playbooks");
   const tailwindCssPath = Bun.resolveSync("tailwindcss/index.css", skillRoot);
+  const xtermCssPath = Bun.resolveSync("@xterm/xterm/css/xterm.css", skillRoot);
   const cssInputPath = join(outDir, "styles.input.css");
   const cssInputLines = [
     `@import ${JSON.stringify(toImportSpecifier(outDir, tailwindCssPath))} source(none);`,
+    `@import ${JSON.stringify(toImportSpecifier(outDir, xtermCssPath))};`,
     `@source ${JSON.stringify(toImportSpecifier(outDir, clientSrcDir))};`,
     `@source ${JSON.stringify(toImportSpecifier(outDir, playbooksSrcDir))};`,
     ...(discovered && clientModules.length > 0

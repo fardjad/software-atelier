@@ -8,6 +8,12 @@ export type PhaseViewTarget =
   | { readonly kind: "docs"; readonly docPath?: string }
   | { readonly kind: "impact" }
   | {
+      readonly kind: "agents";
+      readonly section?: "instances" | "costs" | "connections" | "settings";
+      readonly instanceId?: string;
+      readonly taskId?: string;
+    }
+  | {
       readonly kind: "archive";
       readonly iterationId?: string;
       readonly archivePhase?: PhaseId;
@@ -53,6 +59,16 @@ export function formatNavigationUrl(state: NavigationState): string {
         : `/docs${hash}`;
     case "impact":
       return `/impact${hash}`;
+    case "agents":
+      if (v.instanceId) {
+        return `/agents/instances/${encodeURIComponent(v.instanceId)}${hash}`;
+      }
+      if (v.taskId) {
+        return `/agents/tasks/${encodeURIComponent(v.taskId)}${hash}`;
+      }
+      return v.section && v.section !== "instances"
+        ? `/agents/${v.section}${hash}`
+        : `/agents${hash}`;
     case "archive":
       if (v.iterationId && v.pageSlug) {
         return `/archive/${encodeURIComponent(v.iterationId)}/pages/${encodeURIComponent(v.pageSlug)}${hash}`;
@@ -116,6 +132,26 @@ export function parseNavigationUrl(
     return {
       phase: "",
       view: { kind: "impact" },
+      ...(anchor ? { anchor } : {}),
+    };
+  }
+  if (head === "agents") {
+    const instanceId = parts[1] === "instances" ? parts[2] : undefined;
+    const taskId = parts[1] === "tasks" ? parts[2] : undefined;
+    const section =
+      parts[1] === "costs" ||
+      parts[1] === "connections" ||
+      parts[1] === "settings"
+        ? parts[1]
+        : undefined;
+    return {
+      phase: "",
+      view: {
+        kind: "agents",
+        ...(section ? { section } : {}),
+        ...(instanceId ? { instanceId } : {}),
+        ...(taskId ? { taskId } : {}),
+      },
       ...(anchor ? { anchor } : {}),
     };
   }

@@ -35,6 +35,7 @@ Prebuilt web assets (`dist/client/client.js`, static site exports) and standalon
 - **React & React DOM** (`react`, `react-dom`) — MIT License, Meta Platforms, Inc.
 - **Mermaid** (`mermaid`, including D3, Dagre, Cytoscape, DOMPurify) — MIT / ISC / BSD-3-Clause / Apache-2.0
 - **React Markdown & plugins** (`react-markdown`, `remark-gfm`, `rehype-highlight`, `highlight.js`) — MIT / BSD-3-Clause
+- **xterm.js** (`@xterm/xterm`, `@xterm/addon-fit`) — MIT License
 - **Lucide React** (`lucide-react`) — ISC License
 - **Tailwind CSS** (`tailwindcss`) — MIT License, Tailwind Labs, Inc.
 - **Hono** (`hono`) — MIT License

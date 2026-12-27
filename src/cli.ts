@@ -239,6 +239,11 @@ Operations:
   operation describe <name> [--workspace <dir>]
   operation run <name> --json <path-or-json> [--workspace <dir>]
 
+Built-in agents (a simulation for now, only in a checkout of Atelier):
+  agents tools [<agent>,...|all] [--format json] [--workspace <dir>]
+  agents set-tools <agent>,...|all [--disable <name>,...] [--enable <name>,...] [--format json] [--workspace <dir>]
+    Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.
+
 Archive, Impact, Alignment & Search (Core):
   archive close [--summary <text>] [--workspace <dir>]
   list-iterations [--workspace <dir>]
@@ -310,6 +315,8 @@ Options:
       tree: { type: "string" },
       limit: { type: "string" },
       out: { type: "string" },
+      enable: { type: "string" },
+      disable: { type: "string" },
     },
   });
 
@@ -874,6 +881,25 @@ Options:
         const ok = result.conflicts.length === 0;
         console.log(JSON.stringify({ ok, ...result }));
         if (!ok) process.exitCode = 1;
+        break;
+      }
+
+      case "agents": {
+        if (getEmbeddedAssets()) {
+          throw new Error("This version has no built-in agents yet.");
+        }
+        const { runAgentsCommand } = await import(
+          "./infrastructure/agents/agents-cli.ts"
+        );
+        console.log(
+          runAgentsCommand({
+            workspaceDir,
+            args: positionals,
+            enable: values.enable,
+            disable: values.disable,
+            json: values.format === "json",
+          }),
+        );
         break;
       }
 

@@ -32,6 +32,9 @@ import {
   type TemplateBlockKind,
   type WorkspaceValidationReport,
 } from "../../../model/index.ts";
+import { AUTO_AGENT_FOR_COMMENTS } from "../../agents/model.ts";
+import { AgentChoice } from "./agents/AgentsNav.tsx";
+import { AgentsView } from "./agents/AgentsView.tsx";
 import {
   activateInitiative,
   type ClientSnapshot,
@@ -205,6 +208,7 @@ function phaseLabelOf(snapshot: ClientSnapshot, phaseId: PhaseId): string {
 
 export function App() {
   const [snapshot, setSnapshot] = useState<ClientSnapshot | null>(null);
+  const [commentAgent, setCommentAgent] = useState("auto");
   const [docsReport, setDocsReport] = useState<DocsExplorerReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nav, setNav] = useState<NavigationState>(() => ({
@@ -703,11 +707,13 @@ export function App() {
       commentTarget ??
       (activePage
         ? { kind: "page", id: activePage.slug, label: activePage.title }
-        : {
-            kind: "page",
-            id: activePhase,
-            label: phaseLabelOf(snapshot, activePhase),
-          });
+        : nav.view.kind === "agents"
+          ? { kind: "view", id: "agents", label: "Agents" }
+          : {
+              kind: "page",
+              id: activePhase,
+              label: phaseLabelOf(snapshot, activePhase),
+            });
     await postComment({
       phase: activePhase,
       target,
@@ -1470,6 +1476,24 @@ export function App() {
               {nav.view.kind === "impact" && (
                 <span className="font-semibold">Atelier Impact</span>
               )}
+              {nav.view.kind === "agents" &&
+                (nav.view.instanceId || nav.view.taskId ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigate({ kind: "agents" })}
+                      className="at-text-muted hover:underline"
+                    >
+                      Agents
+                    </button>
+                    <ChevronRight className="at-text-muted h-3 w-3 shrink-0" />
+                    <span className="font-semibold">
+                      {nav.view.instanceId ?? "Task"}
+                    </span>
+                  </>
+                ) : (
+                  <span className="font-semibold">Agents</span>
+                ))}
               {nav.view.kind === "archive" && (
                 <span className="font-semibold">Iterations / History</span>
               )}
@@ -1682,6 +1706,15 @@ export function App() {
                 />
               );
             })()}
+
+          {/* Only for trying out the design, until a controller is behind it. */}
+          {nav.view.kind === "agents" && snapshot.selfDev && (
+            <AgentsView
+              view={nav.view}
+              initiativeId={snapshot.activeInitiativeId}
+              onNavigate={(view) => navigate(view)}
+            />
+          )}
 
           {nav.view.kind === "archive" && (
             <IterationsHistoryView
@@ -1913,7 +1946,9 @@ export function App() {
                           <span className="font-semibold">
                             {commentTarget?.label ??
                               activePage?.title ??
-                              phaseLabelOf(snapshot, activePhase)}
+                              (nav.view.kind === "agents"
+                                ? "Agents"
+                                : phaseLabelOf(snapshot, activePhase))}
                           </span>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
@@ -1956,6 +1991,15 @@ export function App() {
                         placeholder="Write feedback, question, or instruction… (or highlight any text / press ⌘⇧A)"
                         className="at-input mt-2 w-full p-2 text-sm"
                       />
+                      {snapshot.selfDev && (
+                        <div className="mt-2">
+                          <AgentChoice
+                            value={commentAgent}
+                            onChange={setCommentAgent}
+                            auto={AUTO_AGENT_FOR_COMMENTS}
+                          />
+                        </div>
+                      )}
                       <div className="mt-2 flex items-center justify-end gap-2">
                         <button
                           type="button"

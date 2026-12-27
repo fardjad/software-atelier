@@ -1,0 +1,103 @@
+import type {
+  AgentAction,
+  AgentsState,
+  McpServer,
+} from "../../../agents/model.ts";
+import { McpStatus } from "./McpStatus.tsx";
+import { ModelAccessSection } from "./ModelAccess.tsx";
+import { agentsSource } from "./source.ts";
+
+/** What the agents need to reach: models and MCP servers. */
+export function AgentConnections({ state }: { readonly state: AgentsState }) {
+  return (
+    <div className="space-y-6" data-atelier-component="agents-connections">
+      <ModelAccessSection state={state} />
+      <section data-atelier-component="agents-mcp-servers">
+        <h3 className="text-sm font-semibold">MCP servers</h3>
+        <p className="at-text-support mb-2 text-xs">
+          Found in your setup of Pi. You sign in once here, for all agents.
+          Which agent uses which server and tools is in the settings of each
+          agent.
+        </p>
+        <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
+          {state.mcpServers.map((s) => (
+            <McpRow key={s.name} server={s} state={state} />
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h3 className="text-sm font-semibold">Skills</h3>
+        <p className="at-text-support text-xs">
+          Found on this machine: {state.skills.join(", ")}. Which agent gets
+          which skill is in the settings of each agent. Reload the agents after
+          you add or change one.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+type McpAction = Extract<AgentAction, { readonly type: "mcp" }>["do"];
+
+function McpRow({
+  server,
+  state,
+}: {
+  readonly server: McpServer;
+  readonly state: AgentsState;
+}) {
+  const { name, status, login } = server;
+  const users = state.agents.filter(
+    (a) => state.settings[a.id]?.mcpTools[name]?.length !== 0,
+  );
+  const actions: readonly (readonly [McpAction, string])[] =
+    status === "connecting"
+      ? []
+      : status === "signed-out"
+        ? [["sign-in", "Sign in"]]
+        : [
+            ["reconnect", "Reconnect"],
+            ...(login && status === "connected"
+              ? [["sign-out", "Sign out"] as const]
+              : []),
+          ];
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+      <span className="min-w-0 flex-1 basis-56">
+        <span className="block text-sm font-semibold">{name}</span>
+        <span className="at-text-muted block truncate font-mono text-xs">
+          {server.address}
+        </span>
+        <span className="at-text-support block text-xs">
+          {users.length === state.agents.length
+            ? "Used by all agents"
+            : users.length === 0
+              ? "No agent uses it"
+              : `Used by ${users.map((a) => a.name).join(", ")}`}
+        </span>
+        {server.problem && (
+          <span
+            className="block text-xs"
+            style={{ color: "var(--danger-text)" }}
+          >
+            {server.problem}
+          </span>
+        )}
+      </span>
+      <McpStatus status={status} />
+      <span className="flex gap-2">
+        {actions.map(([action, label]) => (
+          <button
+            key={action}
+            type="button"
+            aria-label={`${label}: ${name}`}
+            className="at-btn-secondary px-2 py-0.5 text-xs"
+            onClick={() => agentsSource.act({ type: "mcp", name, do: action })}
+          >
+            {label}
+          </button>
+        ))}
+      </span>
+    </li>
+  );
+}

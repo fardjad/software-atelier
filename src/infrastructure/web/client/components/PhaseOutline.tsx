@@ -34,6 +34,7 @@ import {
   type PhaseId,
   type PlaybookPhase,
 } from "../../../../model/index.ts";
+import { AgentsNav } from "../agents/AgentsNav.tsx";
 import type { ClientSnapshot } from "../api.ts";
 import {
   listRegisteredSidebarViews,
@@ -1339,6 +1340,15 @@ export function PhaseOutline({
                       </span>
                     )}
                   </button>
+
+                  {snapshot.selfDev && (
+                    <AgentsNav
+                      activeView={activeView}
+                      onSelect={(v) => onSelectView(v, activePhase)}
+                      collapsedNodes={collapsedNodes}
+                      onToggle={toggleNode}
+                    />
+                  )}
 
                   {/* Archive / Iterations expandable hierarchy */}
                   <div>

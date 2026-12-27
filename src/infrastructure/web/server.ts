@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { watch } from "node:fs";
 import { join } from "node:path";
+import type { ServerWebSocket } from "bun";
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
@@ -19,6 +20,7 @@ import {
   type SignalMode,
   type SignalTarget,
 } from "../../model/index.ts";
+import type { AgentsSocketData } from "../agents/agents-server.ts";
 import { scanDocsExplorer } from "../docs/filesystem-docs-scanner.ts";
 import {
   buildStandaloneExtensions,
@@ -728,9 +730,15 @@ function watchWorkspace(
   };
 }
 
+type SocketData = AgentsSocketData | EventsSocketData;
+
+const isEvents = (
+  ws: ServerWebSocket<SocketData>,
+): ws is ServerWebSocket<EventsSocketData> => ws.data.kind === "events";
+
 export async function startAtelierServer(options: ServerOptions): Promise<{
   readonly app: Hono;
-  readonly server: Bun.Server<EventsSocketData>;
+  readonly server: Bun.Server<SocketData>;
   readonly loadedExtensions: readonly string[];
   readonly close: () => Promise<void>;
 }> {
@@ -745,7 +753,17 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     extensions,
     clientAssets: client.assets,
   });
-  const server = Bun.serve<EventsSocketData>({
+  // The agents are a simulation for now, which needs packages that only a checkout has.
+  const agents =
+    options.selfDev && !getEmbeddedAssets()
+      ? (await import("../agents/agents-server.ts")).createAgentsServer(
+          options.workspaceDir,
+        )
+      : undefined;
+  // Only the agents code gets the sockets that it opened itself.
+  const ofAgents = (ws: ServerWebSocket<SocketData>) =>
+    ws as ServerWebSocket<AgentsSocketData>;
+  const server = Bun.serve<SocketData>({
     hostname: LOCAL_ADDRESS,
     port: options.port,
     fetch: (request, bunServer) => {
@@ -756,12 +774,30 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
           ? undefined
           : new Response("Expected a WebSocket", { status: 426 });
       }
-      return app.fetch(request, bunServer);
+      const upgraded = agents?.upgrade(
+        request,
+        bunServer as Bun.Server<AgentsSocketData>,
+      );
+      return upgraded === null || !agents
+        ? app.fetch(request, bunServer)
+        : upgraded;
     },
     websocket: {
-      open: (ws) => openEvents(ws, options.events, client.assets.version),
-      message: () => {},
-      close: (ws) => ws.data.unsubscribe?.(),
+      ...(agents
+        ? { maxPayloadLength: agents.websocket.maxPayloadLength }
+        : {}),
+      open: (ws) => {
+        if (isEvents(ws)) openEvents(ws, options.events, client.assets.version);
+        else void agents?.websocket.open?.(ofAgents(ws));
+      },
+      message: (ws, message) => {
+        if (!isEvents(ws))
+          void agents?.websocket.message?.(ofAgents(ws), message);
+      },
+      close: (ws, code, reason) => {
+        if (isEvents(ws)) ws.data.unsubscribe?.();
+        else void agents?.websocket.close?.(ofAgents(ws), code, reason);
+      },
     },
     idleTimeout: 120,
   });
@@ -777,6 +813,7 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     close: async () => {
       stopWatching();
       client.close();
+      agents?.close();
       await server.stop(true);
     },
   };
