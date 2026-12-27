@@ -7,6 +7,7 @@ import {
   type ArchivedIterationPage,
   type ArchivedPhaseSnapshot,
   type ArtifactId,
+  type AskedQuestion,
   AtelierSearchIndex,
   alignArtifactsWith,
   applyMarkdownPatches,
@@ -52,6 +53,7 @@ import {
   type PlaybookBundle,
   pageArtifactId,
   planWorkspaceMigration,
+  type QuestionSupport,
   type RecordedImpactMeasure,
   recordArtifactBaseline,
   recordArtifactId,
@@ -1336,6 +1338,8 @@ export class AtelierService {
     onSkipped?: (initiativeId: string) => void,
     /** Set for a built-in agent, which gets only its own tasks. */
     by?: Claimant,
+    /** Only these tasks, for an instance that waits for an answer. */
+    only?: readonly string[],
   ): Promise<
     | (ClaimedWork & {
         readonly contextBundle?: SignalContextBundle;
@@ -1345,7 +1349,13 @@ export class AtelierService {
     | null
   > {
     await this.ensureInitialized();
-    const claimed = await this.#tasks.claimNext(target, leaseMs, onSkipped, by);
+    const claimed = await this.#tasks.claimNext(
+      target,
+      leaseMs,
+      onSkipped,
+      by,
+      only,
+    );
     if (!claimed) return null;
     const work = await this.#tasks.prepare(claimed.work);
     const { together } = claimed;
@@ -1457,6 +1467,11 @@ export class AtelierService {
     await this.#tasks.freePlaces(taskIds);
   }
 
+  /** See `SignalTasks.forgetInstances`. */
+  async forgetInstances(initiativeId: string): Promise<void> {
+    await this.#tasks.forgetInstances(initiativeId);
+  }
+
   /** Tasks of this initiative that wait for a built-in agent. */
   listWaitingForAgents(): Promise<readonly WaitingTask[]> {
     return this.#tasks.waitingForAgents();
@@ -1478,6 +1493,101 @@ export class AtelierService {
   /** Finishes one or more claimed tasks with the same result. */
   async finishTasks(input: FinishInput): Promise<FinishOutcome> {
     return this.#tasks.finish(input);
+  }
+
+  /**
+   * Saves a question of an agent for the user, and lets the tasks wait for the answer. With `id`,
+   * they wait for a question that somebody asked already. `answer` is set if there is one already,
+   * and then the tasks go on.
+   */
+  async ask(input: {
+    readonly claimId: string;
+    readonly taskIds: readonly string[];
+    readonly leaseMs?: number;
+    readonly question?: AskedQuestion;
+    readonly id?: string;
+    readonly pages: readonly string[];
+  }): Promise<{
+    readonly id: string;
+    readonly collection: string;
+    readonly question: AskedQuestion;
+    readonly answer?: string;
+  }> {
+    const { claimId, taskIds, leaseMs, question, pages } = input;
+    const support = await this.#questions();
+    const { collection } = support;
+    const lost = (await this.checkTasks(claimId, taskIds)).find((t) => !t.held);
+    if (lost) throw new Error(lost.reason ?? `You do not have "${lost.id}".`);
+    for (const slug of pages) {
+      if (!(await this.getPage(slug))) {
+        throw new Error(`There is no page "${slug}".`);
+      }
+    }
+    const id = input.id ?? makeId("q");
+    if (question) {
+      await this.upsertRecord(collection, support.create(question), id);
+    }
+    const { answer } = await this.finishTasks({
+      claimId,
+      taskIds,
+      result: "waiting",
+      waitsFor: { collection, id },
+      waitingPages: pages,
+      ...(leaseMs ? { leaseMs } : {}),
+    });
+    const record = await this.getRecord(collection, id);
+    if (!record) throw new Error(`There is no question "${id}".`);
+    return {
+      id,
+      collection,
+      question: support.read(record),
+      ...(answer ? { answer: support.answerText(answer) } : {}),
+    };
+  }
+
+  /** Saves what the user answered. Whoever waits for it can go on. */
+  async answerQuestion(
+    id: string,
+    answer: { readonly selected: readonly number[]; readonly text: string },
+  ): Promise<void> {
+    const support = await this.#questions();
+    await this.runExclusive(async () => {
+      const record = await this.getRecord(support.collection, id);
+      if (!record) throw new Error(`There is no question "${id}".`);
+      const bundle = this.#getActiveBundle(
+        (await this.getSnapshot()).playbook.id,
+      );
+      if (bundle?.isRecordSettled?.(record)) {
+        throw new Error("This question has an answer already.");
+      }
+      if (answer.selected.length === 0 && !answer.text.trim()) {
+        throw new Error("The answer is empty.");
+      }
+      await this.upsertRecord(
+        support.collection,
+        support.answer(record, answer),
+        id,
+      );
+    });
+  }
+
+  /** See `SignalTasks.whyGone`. */
+  async whyGone(taskIds: readonly string[]): Promise<string | null> {
+    return this.#tasks.whyGone(taskIds);
+  }
+
+  /** The answer to a question in the words of the user. */
+  async readAnswer(record: CollectionRecord): Promise<string> {
+    return (await this.#questions()).answerText(record);
+  }
+
+  async #questions(): Promise<QuestionSupport> {
+    const { playbook } = await this.getSnapshot();
+    const support = this.#getActiveBundle(playbook.id)?.questions;
+    if (support) return support;
+    throw new Error(
+      "The Playbook of this initiative has no questions, so nothing can wait for one. Finish the task as skipped, and say what you need to know.",
+    );
   }
 
   /** What others did or do, for the sources that agents can read about. */

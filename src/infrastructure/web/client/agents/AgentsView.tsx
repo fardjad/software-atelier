@@ -88,8 +88,7 @@ export function AgentsView({
         data-atelier-component="agents-unfinished-note"
       >
         This is still being built. Agents work on tasks once you start a
-        controller, but they cannot ask you anything and there is no cost limit
-        yet.
+        controller, but there is no cost limit yet.
       </p>
       {state.connected && blocked.length > 0 && section !== "connections" && (
         <p

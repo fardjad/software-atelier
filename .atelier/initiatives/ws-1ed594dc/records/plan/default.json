@@ -388,7 +388,39 @@
         "id": "step-agent-questions",
         "title": "Let agents ask you",
         "description": "When an agent needs your answer, it saves a question. You can answer it in the console or on its page. Both show the same question, and an answer in one closes it in the other. The task shows that it waits, and stays with its instance, so an answer does not create a second task. If the instance is gone, the task keeps waiting for your answer, and then becomes available with it. What you type or choose in a console is recorded as yours. It is sent separately from the tools of the agent, so an agent cannot answer for you. Pages that depend on an open question are marked as waiting. While it waits, the instance keeps its place for project files and the page that it is changing. Tasks that wait for either show a link to the question. If the instance is gone, both become free, and the next task that edits files learns which ones were changed. Tests: `src/agent-chat.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:34:02.228Z",
+        "note": "An agent can ask you something and wait. You answer in its console or on the page, and it continues in the same instance. Pages that depend on the answer show the question. Without the instance, another one continues once you answer.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/agent-chat.test.ts",
+              "src/agent-routing.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/signal-tasks.ts",
+              "src/application/task-routing.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instructions.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/pi/tools.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/web/client/agents/AgentsView.tsx",
+              "src/infrastructure/web/client/components/DocumentCard.tsx",
+              "src/model/playbook.ts",
+              "src/model/tasks.ts",
+              "src/playbooks/hyperagentic/approvals.ts",
+              "src/playbooks/hyperagentic/playbook.ts",
+              "src/playbooks/hyperagentic/questions.ts",
+              "src/playbooks/hyperagentic/server.ts"
+            ],
+            "fileCount": 20,
+            "artifacts": [],
+            "size": 60387
+          },
+          "taskId": "sig-29dac0a2.13"
+        }
       },
       {
         "id": "step-cost",
@@ -772,7 +804,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:25:46.411Z"
+    "updatedAt": "2026-12-27T03:34:02.228Z"
   },
-  "updatedAt": "2026-12-27T03:25:46.478Z"
+  "updatedAt": "2026-12-27T03:34:02.323Z"
 }

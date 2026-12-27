@@ -49,6 +49,8 @@ export interface Task {
   readonly skipped?: true;
   /** The record this task waits for, or last waited for. */
   readonly waitsFor?: RecordRef;
+  /** Pages that are not finished until then, besides the one that the task is about. */
+  readonly waitingPages?: readonly string[];
   readonly waitingSince?: string;
   /** Set while the record is settled but no agent has received it yet. */
   readonly answerPending?: true;
@@ -80,6 +82,7 @@ export interface TaskResult {
   /** The task that this is the result of. */
   readonly taskId?: string;
   readonly waitsFor?: RecordRef;
+  readonly waitingPages?: readonly string[];
   readonly at: string;
 }
 

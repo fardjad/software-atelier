@@ -86,6 +86,8 @@ export interface FinishInput {
   /** What the next agent should know, beyond the summary. */
   readonly next?: string;
   readonly waitsFor?: RecordRef;
+  /** Pages that stay unfinished until the answer is there. */
+  readonly waitingPages?: readonly string[];
   /** How long the claim on the remaining tasks lasts from now on. */
   readonly leaseMs?: number;
 }
@@ -236,6 +238,8 @@ export class SignalTasks {
     leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
     onSkipped?: (initiativeId: string) => void,
     by?: Claimant,
+    /** Only these tasks, for an instance that waits for an answer. */
+    only?: readonly string[],
   ): Promise<{
     readonly work: ClaimedWork;
     readonly together: readonly ClaimedWork[];
@@ -308,6 +312,7 @@ export class SignalTasks {
       ): Promise<ReadonlySet<number>> => {
         const chosen: number[] = [];
         for (const [i, task] of (signal.tasks ?? []).entries()) {
+          if (only && !only.includes(task.id)) continue;
           if (!wanted(task) || !(await routing.mayTake(signal, i, by)))
             continue;
           chosen.push(i);
@@ -405,6 +410,20 @@ export class SignalTasks {
         })),
       };
     });
+  }
+
+  /** Why nobody waits for an answer for these tasks any longer, or null if they still wait. */
+  async whyGone(taskIds: readonly string[]): Promise<string | null> {
+    const tasks = (await this.#repo.listSignals())
+      .flatMap((s) => s.tasks ?? [])
+      .filter((t) => taskIds.includes(t.id));
+    if (tasks.some((t) => t.status === "waiting" || t.status === "ready")) {
+      return null;
+    }
+    return (
+      tasks.find((t) => t.status === "closed")?.summary ??
+      "Another agent has this task now."
+    );
   }
 
   /** Extends a claim on everything it still holds. */
@@ -556,6 +575,9 @@ export class SignalTasks {
         }
         if (task.status === "closed" && !task.skipped) {
           withdrawn.push({ taskId, reason: task.summary ?? "" });
+        } else if (task.status === "waiting" && input.result === "skipped") {
+          // The user stopped the instance that waits for an answer.
+          open.push({ signal, task });
         } else if (task.status !== "running") {
           throw new Error(
             `Task "${taskId}" already has a result (${task.status}). Nothing was changed.`,
@@ -576,6 +598,9 @@ export class SignalTasks {
         ...(next ? { next } : {}),
         ...(detected ? { changes: shorten(detected.changes) } : {}),
         ...(input.waitsFor ? { waitsFor: input.waitsFor } : {}),
+        ...(input.waitingPages?.length
+          ? { waitingPages: input.waitingPages }
+          : {}),
       };
       if (result === "waiting" && !input.waitsFor) {
         throw new Error("Say which record the task waits for.");
@@ -1376,6 +1401,36 @@ export class SignalTasks {
     });
   }
 
+  /**
+   * Call this when a new controller starts. Its instances can have the names of earlier ones, which
+   * are gone together with their context and their places.
+   */
+  async forgetInstances(initiativeId: string): Promise<void> {
+    const isOld = (s: Signal, t: Task) =>
+      s.initiativeId === initiativeId &&
+      t.instance !== undefined &&
+      (t.keepsPlace || t.answerPending || t.status === "waiting");
+    await this.#repo.runExclusive(async () => {
+      const signals = await this.#repo.listSignals();
+      if (!signals.some((s) => s.tasks?.some((t) => isOld(s, t)))) return;
+      await this.#repo.saveSignals(
+        signals.map((s) => ({
+          ...s,
+          ...(s.tasks
+            ? {
+                tasks: s.tasks.map((t) => {
+                  if (!isOld(s, t)) return t;
+                  const { keepsPlace: _place, instance: _gone, ...rest } = t;
+                  return rest;
+                }),
+              }
+            : {}),
+        })),
+      );
+      this.#host.notify("signal-updated");
+    });
+  }
+
   #freePlaces(signals: Signal[], which: (task: Task) => boolean): void {
     for (const [i, signal] of signals.entries()) {
       if (!signal.tasks?.some((t) => t.keepsPlace && which(t))) continue;
@@ -1400,7 +1455,13 @@ export class SignalTasks {
     await this.#save(() =>
       this.#saveToSource(task.source, { kind: "ready", at: nowIso() }),
     );
-    const { waitingSince, waitsFor, claimId: _claimId, ...rest } = task;
+    const {
+      waitingSince,
+      waitsFor,
+      waitingPages: _waitingPages,
+      claimId: _claimId,
+      ...rest
+    } = task;
     const waited = Date.now() - Date.parse(waitingSince ?? nowIso());
     return {
       ...rest,
@@ -1598,6 +1659,7 @@ function applyResult(task: Task, result: TaskResult): Task {
         ...(task.instance ? { keepsPlace: true } : {}),
         waitingSince: result.at,
         ...(result.waitsFor ? { waitsFor: result.waitsFor } : {}),
+        ...(result.waitingPages ? { waitingPages: result.waitingPages } : {}),
       };
     case "ready":
       return { ...task, status: "ready" };

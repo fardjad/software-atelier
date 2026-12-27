@@ -26,6 +26,8 @@ import {
 import type { ModelAccesses } from "./model-access.ts";
 import { DisconnectedError } from "./peer.ts";
 import type {
+  AskCall,
+  Asked,
   ControllerSetup,
   FromInstance,
   InstanceMessage,
@@ -104,6 +106,8 @@ interface Work {
   claimUntil: number;
   renewedAt: number;
   reminded: boolean;
+  /** Set while it looks whether there is an answer. */
+  checking?: true;
   /** Set while the instance has to stop. The result for tasks without one. */
   stopping?: { readonly reason: string; readonly result: "skipped" | "failed" };
 }
@@ -306,6 +310,9 @@ export function createController(options: {
     if (name === "message") {
       return message(instance, input as InstanceMessage);
     }
+    if (name === "ask") return ask(instance, input as AskCall);
+    // The person chose or typed this in the console.
+    if (name === "answer") return app.call("answer", input);
     if (name === "place") {
       if (!work) throw new Error("There is no task to change files for.");
       return app.call("place", { claimId: work.claimId, take: true });
@@ -353,7 +360,9 @@ export function createController(options: {
 
   const finish = async (work: Work, call: FinishCall, instance?: Instance) => {
     const unknown = call.taskIds.find(
-      (id) => !work.group.tasks.some((t) => t.id === id && t.status === "open"),
+      (id) =>
+        !openTasks(work).includes(id) &&
+        !(work.stopping && waitingTasks(work).includes(id)),
     );
     if (unknown) throw new Error(`You have no open task "${unknown}".`);
     const input = {
@@ -390,6 +399,92 @@ export function createController(options: {
     publishGroup(work);
     schedule();
     return outcome;
+  };
+
+  /** Tasks that wait for an answer of the user. */
+  const waitingTasks = (work: Work): string[] =>
+    work.group.tasks.flatMap((t) =>
+      t.id && t.status === "waiting" ? [t.id] : [],
+    );
+
+  const ask = async (instance: Instance, call: AskCall): Promise<Asked> => {
+    const { work } = instance;
+    if (!work) throw new Error("There is no task to ask for.");
+    const open = openTasks(work);
+    const others = open.filter((id) => !call.taskIds.includes(id));
+    if (others.length > 0) {
+      throw new Error(
+        `First finish ${others.join(", ")}, or ask for all of them together.`,
+      );
+    }
+    const asked = (
+      await callUntilAnswered("ask", {
+        ...call,
+        claimId: work.claimId,
+        leaseMs: times.leaseMs,
+      })
+    ).answer as Asked;
+    const { question, answer } = asked;
+    record(work.group.id, {
+      kind: "question",
+      text: [question.title, question.text].join("\n\n"),
+      options: question.options.map((o) => o.label),
+      ...(answer ? { answer } : {}),
+    });
+    if (answer) return asked;
+    mark(work, call.taskIds, "waiting");
+    work.group.status = "waiting";
+    instance.status = "waiting";
+    instance.action = `Waits for your answer: ${question.title}`;
+    publishGroup(work);
+    publish();
+    return asked;
+  };
+
+  /** Takes the tasks of an instance back if their question has an answer now. */
+  const checkAnswer = async (instance: Instance) => {
+    const { work } = instance;
+    const waiting = work ? waitingTasks(work) : [];
+    if (!work || work.stopping || work.checking || waiting.length === 0) return;
+    work.checking = true;
+    try {
+      const {
+        work: claimed,
+        answer: text = "",
+        withdrawn,
+      } = (await app.call("continue", {
+        agent: instance.agentId,
+        instance: instance.id,
+        leaseMs: times.leaseMs,
+        taskIds: waiting,
+      })) as {
+        readonly work?: ClaimedWork;
+        readonly answer?: string;
+        readonly withdrawn?: string | null;
+      };
+      if (instance.work !== work || work.stopping) return;
+      if (withdrawn) {
+        mark(work, waiting, "closed");
+        work.group.reason = withdrawn;
+        await stopWork(instance, { reason: withdrawn, result: "skipped" });
+        return;
+      }
+      if (!claimed) return;
+      work.claimId = claimed.claimId;
+      work.claimUntil = claimEnd(claimed);
+      work.renewedAt = Date.now();
+      mark(work, waiting, "open");
+      work.group.status = "running";
+      instance.status = "working";
+      delete instance.action;
+      record(work.group.id, { kind: "user", text });
+      sendClaim(instance);
+      instance.process.tell("answered", { text });
+      publishGroup(work);
+      publish();
+    } finally {
+      delete work.checking;
+    }
   };
 
   /** For these, the end of the turn is the result. */
@@ -447,6 +542,9 @@ export function createController(options: {
         };
       }
     }
+    if (aborted && waitingTasks(work).length > 0) {
+      work.stopping ??= { reason: STOPPED_BY_USER, result: "skipped" };
+    }
     await endWork(instance, work);
     instance.onSettled?.();
   };
@@ -455,7 +553,11 @@ export function createController(options: {
   const endWork = async (instance: Instance, work: Work) => {
     if (instance.work !== work) return;
     const { stopping } = work;
-    const open = openTasks(work);
+    const open = [
+      ...openTasks(work),
+      // If the instance only disappeared, the task goes on with the answer somewhere else.
+      ...(stopping?.result === "skipped" ? waitingTasks(work) : []),
+    ];
     if (stopping && open.length > 0) {
       await finish(work, {
         taskIds: open,
@@ -470,9 +572,13 @@ export function createController(options: {
       work.items.map((i) => i.taskId),
     ).catch(report);
     const { tasks } = work.group;
+    if (waitingTasks(work).length > 0) {
+      work.group.reason =
+        "The instance is gone. Another one continues once you answer.";
+    }
     work.group.status = tasks.some((t) => t.status === "failed")
       ? "failed"
-      : tasks.some((t) => t.status === "closed" || t.status === "open")
+      : tasks.some((t) => t.status !== "done")
         ? "closed"
         : "done";
     work.group.endedAt = Date.now();
@@ -593,6 +699,7 @@ export function createController(options: {
       // One that stops has to run until it has stopped.
       if (!work.stopping && now > work.claimUntil - times.marginMs) {
         if (openTasks(work).length > 0) setPaused(instance, true);
+        else if (waitingTasks(work).length > 0) continue;
         // Everything has a result, so nothing that it still does belongs to a task.
         else {
           stopWork(instance, { reason: "", result: "skipped" }).catch(report);
@@ -679,6 +786,16 @@ export function createController(options: {
     instance: Instance,
     { text, idle }: InstanceMessage,
   ) => {
+    // The last result is still being saved.
+    const end = Date.now() + times.interruptMs;
+    while (
+      idle &&
+      instance.work &&
+      openTasks(instance.work).length === 0 &&
+      Date.now() < end
+    ) {
+      await Bun.sleep(20);
+    }
     if (idle && (instance.work || instance.status !== "idle")) {
       throw new Error("A task just started here. Send it again in a moment.");
     }
@@ -848,6 +965,7 @@ export function createController(options: {
         case "changed":
           for (const instance of instances.values()) {
             hold(instance, false).catch(report);
+            checkAnswer(instance).catch(report);
           }
           schedule();
           return;
@@ -870,6 +988,7 @@ export function createController(options: {
       for (const instance of instances.values()) {
         if (instance.work) publishGroup(instance.work);
         hold(instance, true).catch(report);
+        checkAnswer(instance).catch(report);
       }
       schedule();
     },

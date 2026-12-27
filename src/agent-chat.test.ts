@@ -32,7 +32,7 @@ async function openEditor(
       : answer(request);
   });
   const web = await setUpAgents();
-  const { controller } = web.connect(
+  const { controller, crash } = web.connect(
     SLOWER,
     accessTo(service.address),
     await realInstances(),
@@ -54,7 +54,7 @@ async function openEditor(
       const found = signals.find((s) => s.items[0]?.message === text);
       return found?.tasks?.[0]?.finishedAt ? found.tasks[0] : null;
     });
-  return { ...web, service, controller, console, type, message };
+  return { ...web, service, controller, crash, console, type, message };
 }
 
 describe("typing to an agent", () => {
@@ -294,6 +294,170 @@ describe("typing to an agent", () => {
         (s) => s.id === signal?.id,
       );
       expect(now?.tasks?.[0]?.status).toBe("closed");
+    },
+    LIMIT,
+  );
+
+  /** An agent that asks for a price, and then writes it into a page that waits for it. */
+  const asking = async () => {
+    const editor = await openEditor(({ messages, last, taskIds }) => {
+      const isNew = messages.at(-1)?.role === "user";
+      if (last === "Thanks") return "You are welcome.";
+      if (isNew && last.includes("price") && !last.includes("waited for")) {
+        return {
+          tool: "atelier_ask",
+          input: {
+            taskIds,
+            question: {
+              title: "Price",
+              text: "What does it cost?",
+              options: [
+                { label: "Nothing", recommended: true },
+                { label: "Ten euros", description: "For each month" },
+              ],
+            },
+            pages: ["goals"],
+          },
+        };
+      }
+      return finishCall(taskIds, "done", last);
+    });
+    await editor.user.upsertPage({
+      slug: "goals",
+      phase: "discover",
+      title: "Goals",
+      summary: "",
+      body: "A goal.",
+    });
+    const sent = await editor.comment("Add the price", "costs");
+    const waiting = await until("waiting", async () => {
+      const task = await editor.taskOf(sent);
+      return task?.status === "waiting" ? task : null;
+    });
+    const id = waiting.waitsFor?.id ?? "";
+    const answerOnPage = () =>
+      fetch(
+        `${editor.url()}/api/ext/hyperagentic-software/questions/${id}/answer`,
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-atelier-initiative": editor.initiativeId,
+          },
+          body: JSON.stringify({ selectedOptionIds: ["option-2"] }),
+        },
+      );
+    const signals = async () => (await editor.user.getSnapshot()).signals;
+    return { ...editor, sent, waiting, id, answerOnPage, signals };
+  };
+
+  test(
+    "a question can be answered in the console, and the task continues once",
+    async () => {
+      const {
+        waiting,
+        id,
+        console,
+        taskOf,
+        sent,
+        user,
+        signals,
+        service,
+        controller,
+        comment,
+      } = await asking();
+      expect(waiting.waitingPages).toEqual(["goals"]);
+      await until("the question", () => console.drawn().includes("Ten euros"));
+      expect(controller.state().instances[0]).toMatchObject({
+        status: "waiting",
+        action: "Waits for your answer: Price",
+      });
+      // Its page stays taken, and the next task says why it waits.
+      const next = await comment("Shorten the costs", "costs");
+      await until("the reason", async () =>
+        Object.values((await user.getSnapshot()).taskHoldups ?? {}).some((r) =>
+          r.includes("which waits for your answer"),
+        ),
+      );
+      console.type("\x1b[B");
+      await Bun.sleep(60);
+      console.type(ENTER);
+      await until("done", async () => (await taskOf(sent))?.finishedAt);
+      const task = await taskOf(sent);
+      expect(task?.summary).toContain("Ten euros");
+      expect(task?.waitingPages).toBeUndefined();
+      const question = await user.getRecord("questions", id);
+      expect(question?.data).toMatchObject({
+        status: "answered",
+        answer: { selectedOptionIds: ["option-2"], answeredIn: "browser" },
+      });
+      await until("next", async () => (await taskOf(next))?.finishedAt);
+      expect(
+        (await signals()).some((s) => s.items[0]?.action === "answer-question"),
+      ).toBe(false);
+      expect(
+        service.requests.filter((r) => r.last.includes("Ten euros")),
+      ).toHaveLength(1);
+    },
+    LIMIT,
+  );
+
+  test(
+    "an answer on the page closes the question in the console",
+    async () => {
+      const { console, answerOnPage, taskOf, sent, signals, type, message } =
+        await asking();
+      await until("the question", () => console.drawn().includes("Ten euros"));
+      expect((await answerOnPage()).status).toBe(200);
+      await until("done", async () => (await taskOf(sent))?.finishedAt);
+      expect((await taskOf(sent))?.summary).toContain("Ten euros");
+      expect(
+        (await signals()).some((s) => s.items[0]?.action === "answer-question"),
+      ).toBe(false);
+      // The editor of Pi is back, so what is typed now is a message.
+      await type("Thanks");
+      expect((await message("Thanks")).status).toBe("done");
+    },
+    LIMIT,
+  );
+
+  test(
+    "without its instance, a task waits on and continues with the answer",
+    async () => {
+      const web = await asking();
+      await web.controller.stop();
+      web.crash();
+      expect((await web.taskOf(web.sent))?.status).toBe("waiting");
+      const second = web.connect(
+        SLOWER,
+        accessTo(web.service.address),
+        await realInstances(),
+      );
+      const next = await web.comment("Shorten the costs", "costs");
+      await until("place", async () => (await web.taskOf(next))?.finishedAt);
+      await web.answerOnPage();
+      await until("done", async () => (await web.taskOf(web.sent))?.finishedAt);
+      expect((await web.taskOf(web.sent))?.status).toBe("done");
+      expect(second.controller.state().instances).toHaveLength(1);
+      const prompt = web.service.requests.at(-1)?.last ?? "";
+      expect(prompt).toContain("The answer you waited for");
+      expect(prompt).toContain("option-2");
+    },
+    LIMIT,
+  );
+
+  test(
+    "Esc on a question stops the task",
+    async () => {
+      const { console, taskOf, sent, user, id } = await asking();
+      await until("the question", () => console.drawn().includes("Ten euros"));
+      console.type(ESC);
+      await until("closed", async () => (await taskOf(sent))?.finishedAt);
+      expect(await taskOf(sent)).toMatchObject({
+        status: "closed",
+        skipped: true,
+      });
+      expect((await user.getRecord("questions", id))?.data.status).toBe("open");
     },
     LIMIT,
   );

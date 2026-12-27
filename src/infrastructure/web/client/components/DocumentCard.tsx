@@ -18,6 +18,7 @@ import type {
   DocumentTemplate,
   IterationState,
   PageDocument,
+  RecordRef,
   Signal,
   TemplateBlockKind,
   ValidationIssue,
@@ -31,6 +32,7 @@ import {
   savePage,
 } from "../api.ts";
 import { useDraft } from "../drafts.ts";
+import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { HoverTip, ITERATION_STATE_HELP } from "./HoverTip.tsx";
 import { LinkedRecords } from "./LinkedRecords.tsx";
@@ -292,6 +294,30 @@ function renderMarkdownSections(
   );
 }
 
+/** The records that agents need before they can finish a page. */
+function awaitedFor(
+  slug: string,
+  { signals, activeInitiativeId }: ClientSnapshot,
+): readonly RecordRef[] {
+  const found = new Map<string, RecordRef>();
+  for (const signal of signals) {
+    if (signal.initiativeId !== activeInitiativeId) continue;
+    for (const [i, task] of (signal.tasks ?? []).entries()) {
+      if (task.status !== "waiting" || !task.waitsFor) continue;
+      const target = signal.items[i]?.target;
+      const isAbout =
+        (target?.kind === "page" && target.id === slug) ||
+        target?.textSelection?.pageSlug === slug;
+      if (!isAbout && !task.waitingPages?.includes(slug)) continue;
+      found.set(
+        `${task.waitsFor.collection}:${task.waitsFor.id}`,
+        task.waitsFor,
+      );
+    }
+  }
+  return [...found.values()];
+}
+
 export function DocumentCard({
   page,
   iterationState = "open",
@@ -544,6 +570,28 @@ export function DocumentCard({
             )}
           </div>
         </div>
+
+        {snapshot &&
+          awaitedFor(page.slug, snapshot).map((waitsFor) => (
+            <p
+              key={`${waitsFor.collection}:${waitsFor.id}`}
+              role="status"
+              data-atelier-component="page-waits"
+              className="mb-4 border p-3 text-xs"
+              style={{
+                backgroundColor: "var(--warn-subtle)",
+                borderColor: "var(--warn-border)",
+                color: "var(--warn-text)",
+              }}
+            >
+              An agent has not finished this page, because it needs your answer.{" "}
+              <AwaitedRecordLink
+                snapshot={snapshot}
+                waitsFor={waitsFor}
+                onOpen={onOpenView}
+              />
+            </p>
+          ))}
 
         {validationIssues.length > 0 &&
           (() => {

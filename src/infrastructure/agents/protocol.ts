@@ -1,6 +1,7 @@
 /** What the web app, the controller, and its instances tell each other. */
 import type {
   AgentDefinition,
+  AskedQuestion,
   Capability,
   EffectiveSettings,
 } from "../../model/index.ts";
@@ -54,12 +55,30 @@ export interface InstanceMessage {
   readonly idle?: true;
 }
 
+/** What the agent asks, or the id of a question that somebody asked already. */
+export interface AskCall {
+  readonly taskIds: readonly string[];
+  readonly question?: AskedQuestion;
+  readonly id?: string;
+  readonly pages?: readonly string[];
+}
+
+/** A question that is saved. `answer` is set if there is one already. */
+export interface Asked {
+  readonly id: string;
+  readonly collection: string;
+  readonly question: AskedQuestion;
+  readonly answer?: string;
+}
+
 /** What the controller tells an instance. */
 export interface ToInstance {
   readonly task: InstanceTask;
   /** A message for the current tasks. */
   readonly remind: { readonly text: string };
   readonly interrupt: null;
+  /** The question that it waits for has an answer, given here or somewhere else. */
+  readonly answered: { readonly text: string };
   /** Continues what stopped because the key was rejected. */
   readonly resume: null;
   /** Until when it may act. After that, somebody else could have its tasks. */

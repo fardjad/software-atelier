@@ -9,6 +9,7 @@ import {
   createAgentSessionRuntime,
   createAgentSessionServices,
   type ExtensionAPI,
+  type ExtensionContext,
   InteractiveMode,
   ModelRuntime,
   type PromptOptions,
@@ -16,6 +17,7 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
+import type { AskedQuestion } from "../../../model/index.ts";
 import { endCommands, MARK_VARIABLE } from "../commands.ts";
 import { getErrorMessage } from "../errors.ts";
 import { TASK_INSTRUCTIONS } from "../instructions.ts";
@@ -27,6 +29,8 @@ import {
 } from "../model-errors.ts";
 import { createPeer } from "../peer.ts";
 import type {
+  AskCall,
+  Asked,
   FromInstance,
   InstanceMessage,
   InstanceStart,
@@ -36,6 +40,7 @@ import { createBrowserTerminal } from "./browser-terminal.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
 import {
+  ASK_TOOL,
   addAtelierTools,
   atelierToolNames,
   describeInput,
@@ -113,7 +118,14 @@ let told: Promise<unknown> = Promise.resolve();
 const sayMessage = (message: InstanceMessage) =>
   controller.call("message", message);
 
-const settle = async (result: FromInstance["settled"]) => {
+/** Done when the last turn is over. */
+let settling: Promise<void> = Promise.resolve();
+const settle = (result: FromInstance["settled"]) => {
+  settling = endTurn(result);
+  return settling;
+};
+
+const endTurn = async (result: FromInstance["settled"]) => {
   // It can be a new task, and that needs a result as well.
   await told.catch(() => {});
   ownPrompt = false;
@@ -122,6 +134,83 @@ const settle = async (result: FromInstance["settled"]) => {
   // What runs in the background could still change files.
   await endCommands(mark, [process.pid]);
   tell("settled", result);
+};
+
+// --- Questions ---
+
+const OWN_ANSWER = "Something else…";
+let onAnswered: ((text: string) => void) | undefined;
+
+/** Asks here and on the page of the question. Whichever answer comes first counts. */
+const ask = async (
+  input: AskCall,
+  ctx: ExtensionContext,
+  signal: AbortSignal | undefined,
+): Promise<string> => {
+  const { id, collection, question, answer } = (await controller.call(
+    "ask",
+    input,
+  )) as Asked;
+  const result = (text: string) =>
+    `The user answered record:${collection}:${id}:\n${text}`;
+  if (answer) return result(answer);
+  const closed = new AbortController();
+  try {
+    const answered = new Promise<string>((resolve, reject) => {
+      onAnswered = resolve;
+      signal?.addEventListener("abort", () =>
+        reject(new Error("The user stopped this.")),
+      );
+    });
+    askHere(id, question, ctx, closed.signal).catch((error) => {
+      if (!closed.signal.aborted) {
+        ctx.ui.notify(withoutKey(getErrorMessage(error)), "warning");
+      }
+    });
+    return result(await answered);
+  } finally {
+    onAnswered = undefined;
+    closed.abort();
+  }
+};
+
+/** Esc stops the task, as it does everywhere else. */
+const askHere = async (
+  id: string,
+  { title, text, options }: AskedQuestion,
+  ctx: ExtensionContext,
+  signal: AbortSignal,
+): Promise<void> => {
+  const heading = `${title}\n\n${text}`;
+  const labels = options.map(
+    (o, i) =>
+      `${i + 1}. ${o.label}${o.recommended ? " (recommended)" : ""}${o.description ? `: ${o.description}` : ""}`,
+  );
+  while (!signal.aborted) {
+    const chosen =
+      labels.length > 0
+        ? await ctx.ui.select(heading, [...labels, OWN_ANSWER], { signal })
+        : OWN_ANSWER;
+    if (signal.aborted) return;
+    if (chosen === undefined) break;
+    if (chosen !== OWN_ANSWER) {
+      await controller.call("answer", {
+        id,
+        selected: [labels.indexOf(chosen)],
+        text: "",
+      });
+      return;
+    }
+    const own = await ctx.ui.input(heading, "Your answer", { signal });
+    if (signal.aborted) return;
+    if (own?.trim()) {
+      await controller.call("answer", { id, selected: [], text: own.trim() });
+      return;
+    }
+    // Esc leads back to the options.
+    if (own === undefined && labels.length === 0) break;
+  }
+  if (!signal.aborted) void runtime.session.abort();
 };
 
 /** The inputs of the tools that run now. */
@@ -172,6 +261,8 @@ function reporting(pi: ExtensionAPI): void {
       ctx.ui.notify(why, "warning");
       return handled;
     };
+    // The answer is complete, but its commands may still be ending.
+    await settling;
     if (!isIdle()) {
       return refuse("A task just started here. Send it again in a moment.");
     }
@@ -246,7 +337,7 @@ function reporting(pi: ExtensionAPI): void {
     const input = inputs.get(toolCallId);
     inputs.delete(toolCallId);
     // The controller records results itself, also those that no agent sent.
-    if (toolName === FINISH_TOOL) return;
+    if (toolName === FINISH_TOOL || toolName === ASK_TOOL) return;
     const label = tools.find((t) => t.name === toolName)?.label;
     record({
       kind: "tool",
@@ -370,8 +461,11 @@ const runtime = await createAgentSessionRuntime(
           {
             name: "atelier-work",
             factory: (pi) => {
-              addAtelierTools(pi, tools, (name, input) =>
-                controller.call(name, input),
+              addAtelierTools(
+                pi,
+                tools,
+                (name, input) => controller.call(name, input),
+                ask,
               );
               reporting(pi);
             },
@@ -444,6 +538,9 @@ onTold = (name, data) => {
       return;
     case "resume":
       void run(() => prompt(RESUME));
+      return;
+    case "answered":
+      onAnswered?.((data as ToInstance["answered"]).text);
       return;
     case "interrupt":
       if (mode === "idle") {

@@ -9,6 +9,7 @@ import {
   HYPERAGENTIC_ALIGNMENT_POLICY,
   HYPERAGENTIC_ARCHIVE_POLICY,
 } from "./policies.ts";
+import { QUESTIONS } from "./questions.ts";
 import { registerHyperagenticServerRoutes } from "./server.ts";
 import { DEFAULT_DOCUMENT_TEMPLATES } from "./templates.ts";
 import { HYPERAGENTIC_VALIDATORS } from "./validators.ts";
@@ -317,6 +318,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   checkRecordSave: checkApprovals,
   operations: [incorporateDecision],
   agents: HYPERAGENTIC_AGENTS,
+  questions: QUESTIONS,
   isRecordSettled: ({ collection, data }) => {
     if (collection === "questions") return data.status === "answered";
     if (collection === "decisions") return data.status !== "proposed";

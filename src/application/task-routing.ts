@@ -45,6 +45,7 @@ const nameOf = (item: SignalItem | undefined): string =>
 
 const SCREEN_TARGETS: ReadonlySet<string> = new Set([
   "section",
+  "view",
   "ui-element",
   "screen-region",
   "text-selection",
@@ -141,6 +142,15 @@ export class TaskRouting {
     if (!task || !isTaskClaimable(task, this.#now)) return false;
     if (!by && !this.anyActive) return true;
     if (by && signal.initiativeId !== by.initiativeId) return false;
+    // The instance that asked still has the context, so nobody else gets the answer.
+    if (
+      task.answerPending &&
+      task.instance &&
+      task.instance !== by?.instance &&
+      this.activeIn(signal)?.instances.includes(task.instance)
+    ) {
+      return false;
+    }
     const assignment = await this.assign(signal, index);
     if (by) {
       if (!assignment.active || assignment.agent !== by.agent) return false;

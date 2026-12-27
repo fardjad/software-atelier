@@ -114,6 +114,36 @@ const messagesIn = (input: unknown): readonly UserMessage[] =>
       ),
     })
     .safeParse(input).data?.messages ?? [];
+const askSchema = z.object({
+  claimId: z.string(),
+  taskIds: z.array(z.string()).min(1),
+  leaseMs: z.number().int().positive(),
+  id: z.string().optional(),
+  question: z
+    .object({
+      title: z.string().min(1),
+      text: z.string().min(1),
+      options: z
+        .array(
+          z.object({
+            label: z.string().min(1),
+            description: z.string().exactOptional(),
+            recommended: z.boolean().exactOptional(),
+          }),
+        )
+        .default([]),
+    })
+    .optional(),
+  pages: z.array(z.string()).default([]),
+});
+const answerSchema = z.object({
+  id: z.string(),
+  selected: z.array(z.number().int().min(0)),
+  text: z.string(),
+});
+const continueSchema = claimSchema.extend({
+  taskIds: z.array(z.string()).min(1),
+});
 const activeSchema = z.object({
   agents: z.array(z.object({ id: z.string(), problem: z.string().optional() })),
   instances: z.array(z.string()),
@@ -341,6 +371,38 @@ export function createAgentHub(options: {
           ? service.takeProjectFiles(claimId)
           : service.setProjectPlace(claimId, false);
       },
+      ask: async (input) => {
+        const { question, id, ...rest } = askSchema.parse(input);
+        if (!question && !id) throw new Error("There is no question.");
+        return service.ask({
+          ...rest,
+          ...(id ? { id } : question ? { question } : {}),
+        });
+      },
+      answer: async (input) => {
+        const { id, ...own } = answerSchema.parse(input);
+        await service.answerQuestion(id, own);
+      },
+      /** Gives an instance its tasks back once their question has an answer. */
+      continue: async (input) => {
+        const { agent, instance, leaseMs, taskIds } =
+          continueSchema.parse(input);
+        const work = await service.claimNextPendingSignal(
+          undefined,
+          leaseMs,
+          undefined,
+          { agent, instance, initiativeId },
+          taskIds,
+        );
+        if (!work) return { withdrawn: await service.whyGone(taskIds) };
+        const answer = work.items.find((i) => i.answer)?.answer;
+        return {
+          work,
+          answer: answer
+            ? await service.readAnswer(answer)
+            : "The question was deleted.",
+        };
+      },
       message: async (input) => {
         const { text, leaseMs, ...by } = messageSchema.parse(input);
         return {
@@ -385,7 +447,10 @@ export function createAgentHub(options: {
       const call = Object.hasOwn(calls, name) ? calls[name] : undefined;
       if (!call) throw new Error(`The web app does not know "${name}".`);
       return service.inInitiative(initiativeId, () =>
-        service.asAgent(() => call(input), messagesIn(input)),
+        // This is what the user chose or typed. No tool of an agent leads here.
+        name === "answer"
+          ? call(input)
+          : service.asAgent(() => call(input), messagesIn(input)),
       );
     };
   };
@@ -452,6 +517,9 @@ export function createAgentHub(options: {
         "A controller already runs for this initiative. Stop it first with Ctrl+C in its terminal.",
       );
       return;
+    }
+    if (owner?.controllerId !== controllerId) {
+      await service.forgetInstances(initiativeId);
     }
     data.peer = createPeer({
       send: (message) => void ws.send(JSON.stringify(message)),

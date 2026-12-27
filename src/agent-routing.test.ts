@@ -453,6 +453,17 @@ describe("project files and pages", () => {
     expect((await claim("architect"))?.items[0]?.target?.id).toBe("goals");
   });
 
+  test("two comments about a view do not wait for each other", async () => {
+    const { activate, claim, send, holdups } = await setup();
+    await activate();
+    const target = { kind: "view", id: "agents", label: "Agents" };
+    await send({ target });
+    await send({ target, action: "grill" });
+    expect(await claim("editor")).not.toBeNull();
+    expect(await holdups()).toEqual([]);
+    expect(await claim("architect")).not.toBeNull();
+  });
+
   test("an agent that waits or still stops keeps its place", async () => {
     const { activate, claim, savePlan, execute, service, plan, holdups } =
       await setup();

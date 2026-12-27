@@ -1,5 +1,6 @@
 import type { PlaybookServerContext } from "../../index.ts";
 import { dependenciesOf, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
+import { withAnswer } from "./questions.ts";
 import type { ExecutablePlan, PlanStepStatus, Question } from "./schemas.ts";
 
 /**
@@ -25,19 +26,9 @@ export function registerHyperagenticServerRoutes(
       if (!existing)
         return c.json({ error: `Question "${id}" not found` }, 404);
       const q = existing.data as unknown as Question;
-      const now = new Date().toISOString();
       const updated = await service.upsertRecord(
         "questions",
-        {
-          ...(q as unknown as Record<string, unknown>),
-          status: "answered",
-          answer: {
-            selectedOptionIds: body.selectedOptionIds ?? [],
-            freeText: body.freeText ?? "",
-            answeredAt: now,
-          },
-          updatedAt: now,
-        },
+        withAnswer(q, body.selectedOptionIds ?? [], body.freeText ?? ""),
         id,
       );
       // Work that waits for this question gets the answer with its own task.

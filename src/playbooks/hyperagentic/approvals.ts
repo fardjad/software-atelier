@@ -1,4 +1,5 @@
 import type { RecordSaveContext } from "../../model/index.ts";
+import { answerText } from "./questions.ts";
 import {
   type Approval,
   approvalSchema,
@@ -92,14 +93,7 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
       const question = record?.data as unknown as Question | undefined;
       if (!record || !question) throw new Error(`Question "${id}" not found.`);
       const { answer } = question;
-      const words = [
-        ...(answer?.selectedOptionIds ?? []).map(
-          (o) => question.options.find((x) => x.id === o)?.label ?? o,
-        ),
-        answer?.freeText.trim(),
-      ]
-        .filter(Boolean)
-        .join(". ");
+      const words = answerText(question);
       if (ctx.origin === "agent" && answer?.answeredIn === "agent") {
         throw new Error(`Question "${id}" was not answered by the user.`);
       }

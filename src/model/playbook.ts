@@ -284,6 +284,34 @@ export interface RecordSaveContext {
   readonly messages: readonly UserMessage[];
 }
 
+/** What an agent wants to know from the user. */
+export interface AskedQuestion {
+  readonly title: string;
+  readonly text: string;
+  /** Without options, the user writes the answer. */
+  readonly options: readonly {
+    readonly label: string;
+    readonly description?: string;
+    readonly recommended?: boolean;
+  }[];
+}
+
+/** Turns questions of agents into records of a Playbook, and answers into changes to them. */
+export interface QuestionSupport {
+  readonly collection: string;
+  readonly create: (
+    question: AskedQuestion,
+  ) => Readonly<Record<string, unknown>>;
+  readonly read: (record: CollectionRecord) => AskedQuestion;
+  /** `selected` are positions in the options. */
+  readonly answer: (
+    record: CollectionRecord,
+    answer: { readonly selected: readonly number[]; readonly text: string },
+  ) => Readonly<Record<string, unknown>>;
+  /** The answer in the words of the user. */
+  readonly answerText: (record: CollectionRecord) => string;
+}
+
 export interface UserMessage {
   /** The id of what the agent did then, a dot, and a number. */
   readonly id: string;
@@ -309,6 +337,8 @@ export interface PlaybookBundle {
    * Tells Core that a record a task waits for is settled, such as an answered question.
    */
   readonly isRecordSettled?: (record: CollectionRecord) => boolean;
+  /** How a built-in agent asks the user something. Without it, agents cannot wait for an answer. */
+  readonly questions?: QuestionSupport;
   /** Connects records of this Playbook, such as plan steps, to the tasks of agents. */
   readonly taskSources?: readonly TaskSourceHandler[];
   /**
