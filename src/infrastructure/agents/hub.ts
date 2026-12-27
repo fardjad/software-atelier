@@ -22,15 +22,16 @@ import {
   type ControllerState,
   consoleMessageSchema,
   EMPTY_CONTROLLER_STATE,
+  type Entry,
   isGroupOver,
   type TaskGroup,
 } from "./model.ts";
 import { createPeer, type Peer } from "./peer.ts";
 import type { ControllerSetup } from "./protocol.ts";
+import { createRunHistory, MAX_KEPT } from "./run-history.ts";
 
 const PATH = "/api/agents/";
 const PUBLISH_MS = 60;
-const MAX_FINISHED = 200;
 
 type Socket = Bun.ServerWebSocket<AgentsSocketData>;
 
@@ -51,7 +52,7 @@ export interface AgentHub {
   readonly upgrade: (
     request: Request,
     server: Server<AgentsSocketData>,
-  ) => Response | undefined | null;
+  ) => Response | Promise<Response> | undefined | null;
   readonly websocket: WebSocketHandler<AgentsSocketData> & {
     readonly maxPayloadLength: number;
   };
@@ -66,6 +67,8 @@ interface Room {
   sentSetup: string;
   waiting: readonly TaskGroup[];
   readonly groups: Map<string, TaskGroup>;
+  /** Done when the groups from before are there. */
+  readonly loaded: Promise<void>;
   skills: readonly string[];
   readonly tabs: Set<Socket>;
   /** The open consoles of each instance. */
@@ -121,12 +124,33 @@ export function createAgentHub(options: {
     if (!closing) console.error(`[atelier] ${getErrorMessage(err)}`);
   };
 
+  const history = createRunHistory(workspaceDir);
+
+  /** Without its controller, a task cannot go on. It is back in line for another agent. */
+  const given = (group: TaskGroup): TaskGroup => ({
+    ...group,
+    status: "closed",
+    reason: CONTROLLER_GONE,
+    endedAt: group.endedAt ?? Date.now(),
+  });
+  const load = async (id: string, groups: Map<string, TaskGroup>) => {
+    for (const group of await history.list(id)) {
+      // The controller may have been faster with something newer.
+      if (groups.has(group.id)) continue;
+      groups.set(group.id, isGroupOver(group) ? group : given(group));
+    }
+  };
+
   const roomOf = (id: string): Room => {
-    const room = rooms.get(id) ?? {
+    const known = rooms.get(id);
+    if (known) return known;
+    const groups = new Map<string, TaskGroup>();
+    const room: Room = {
       state: EMPTY_CONTROLLER_STATE,
       sentSetup: "",
       waiting: [],
-      groups: new Map(),
+      groups,
+      loaded: load(id, groups).catch(report),
       skills: [],
       tabs: new Set(),
       viewers: new Map(),
@@ -186,6 +210,7 @@ export function createAgentHub(options: {
   /** Reads what the workspace says about agents again, and tells the controller about it. */
   const refresh = async (initiativeId: string) => {
     const room = roomOf(initiativeId);
+    await room.loaded;
     await service.inInitiative(initiativeId, async () => {
       const [catalog, settings, waiting, known, operations] = await Promise.all(
         [
@@ -350,11 +375,20 @@ export function createAgentHub(options: {
       case "group": {
         const group = data as TaskGroup;
         room.groups.set(group.id, group);
+        history.save(ws.data.initiativeId, group).catch(report);
         const over = [...room.groups.values()].filter(isGroupOver);
-        for (const old of over.slice(0, -MAX_FINISHED)) {
+        for (const old of over.slice(0, -MAX_KEPT)) {
           room.groups.delete(old.id);
         }
         publish();
+        return;
+      }
+      case "entry": {
+        const { groupId, entry } = data as {
+          readonly groupId: string;
+          readonly entry: Entry;
+        };
+        history.add(ws.data.initiativeId, groupId, [entry]).catch(report);
         return;
       }
       case "draw": {
@@ -421,7 +455,10 @@ export function createAgentHub(options: {
     };
     closeGoneConsoles(room);
     for (const [id, group] of room.groups) {
-      if (!isGroupOver(group)) room.groups.delete(id);
+      if (isGroupOver(group)) continue;
+      const over = given(group);
+      room.groups.set(id, over);
+      history.save(data.initiativeId, over).catch(report);
     }
     publish();
     const active = (await service.getActiveAgents())[data.initiativeId];
@@ -518,6 +555,12 @@ export function createAgentHub(options: {
       const [section, id] = pathname.slice(PATH.length).split("/");
       const initiativeId = searchParams.get("initiative");
       const controllerId = searchParams.get("controller");
+      if (section === "record" && id && initiativeId) {
+        return history
+          .read(initiativeId, id)
+          .then((entries) => Response.json({ entries }))
+          .catch(() => new Response("Not Found", { status: 404 }));
+      }
       const data: AgentsSocketData | undefined = !initiativeId
         ? undefined
         : section === "state"
@@ -570,4 +613,6 @@ export function createAgentHub(options: {
   };
 }
 
+const CONTROLLER_GONE =
+  "The controller stopped before this was done. The tasks are in line again.";
 const NOT_RUNNING = "This instance is not running";

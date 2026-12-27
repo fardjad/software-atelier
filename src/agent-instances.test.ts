@@ -219,6 +219,73 @@ describe("instances", () => {
   );
 
   test(
+    "shows its console, and keeps a record that survives a restart",
+    async () => {
+      let go = () => {};
+      const mayFinish = new Promise<void>((resolve) => {
+        go = resolve;
+      });
+      const service = modelService(async ({ messages, taskIds }) => {
+        if (messages.at(-1)?.role === "user") {
+          return {
+            text: "First I look around.",
+            calls: [bash("echo hello from the shell")],
+          };
+        }
+        await mayFinish;
+        return finishCall(taskIds, "done", "Looked around");
+      });
+      const web = await setUpAgents();
+      const { comment, connect, taskOf, stopWeb, startWeb } = web;
+      const sent = await comment("Shorten the goals");
+      const { controller } = connect(
+        SLOWER,
+        accessTo(service.address),
+        await realInstances(),
+      );
+      await until("the second request", () => service.requests.length === 2);
+      const live = await web.openConsole("editor-1");
+      await until("drawn", () => live.drawn().includes("from the shell"));
+      await stopWeb();
+      go();
+      await Bun.sleep(300);
+      await startWeb();
+      await until("done", async () => (await taskOf(sent))?.finishedAt);
+      const tab = await web.watch();
+      await until("listed", () => tab.state().groups[0]?.status === "done");
+      const group = tab.state().groups[0];
+      const record = () => web.get(`/api/agents/record/${group?.id}`);
+      const { entries } = await until("the record", async () => {
+        const found = await record();
+        return found.entries?.length >= 4 ? found : null;
+      });
+      expect(entries).toMatchObject([
+        { kind: "task", title: "Shorten the goals" },
+        { kind: "text", text: "First I look around." },
+        {
+          kind: "tool",
+          name: "bash",
+          input: "echo hello from the shell",
+          output: expect.stringContaining("hello from the shell"),
+        },
+        { kind: "result", status: "done", text: "Looked around" },
+      ]);
+
+      await controller.stop();
+      await stopWeb();
+      await startWeb();
+      const later = await web.watch();
+      await until("still listed", () => later.state().groups.length === 1);
+      expect(later.state().groups[0]).toMatchObject({
+        id: group?.id,
+        status: "done",
+      });
+      expect(await record()).toEqual({ entries });
+    },
+    LIMIT,
+  );
+
+  test(
     "starts without keys and settings that are not for it",
     async () => {
       const service = modelService(({ messages, taskIds }) =>

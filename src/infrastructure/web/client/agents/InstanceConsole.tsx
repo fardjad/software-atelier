@@ -1,7 +1,9 @@
 import { Maximize2, Minimize2 } from "lucide-react";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import type { AgentsState, Entry, TaskGroup } from "../../../agents/model.ts";
+import { readAgentRecord } from "../api.ts";
 import { useDraft } from "../drafts.ts";
+import { splitAtAddresses } from "./addresses.ts";
 import { ManageButtons } from "./ManageButtons.tsx";
 import {
   Elapsed,
@@ -107,6 +109,31 @@ export function InstanceConsole({
   );
 }
 
+/** Undefined while it loads, and null if there is none. */
+function useRecord(
+  taskId: string,
+  status: string | undefined,
+): readonly Entry[] | null | undefined {
+  const [loaded, setLoaded] = useState<{
+    readonly taskId: string;
+    readonly entries: readonly Entry[] | null;
+  }>();
+  // A change of the status means that something was added.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: See above.
+  useEffect(() => {
+    let current = true;
+    readAgentRecord(taskId)
+      .catch(() => null)
+      .then((entries) => {
+        if (current) setLoaded({ taskId, entries });
+      });
+    return () => {
+      current = false;
+    };
+  }, [taskId, status]);
+  return loaded?.taskId === taskId ? loaded.entries : undefined;
+}
+
 /** What the console showed for a task that is over. */
 export function TaskRecord({
   state,
@@ -118,6 +145,7 @@ export function TaskRecord({
   readonly onOpenTask: OpenTask;
 }) {
   const group = state.groups.find((g) => g.id === taskId);
+  const entries = useRecord(taskId, group?.status);
   if (!group) {
     return (
       <p className="at-text-support text-sm" role="status">
@@ -155,9 +183,14 @@ export function TaskRecord({
         tabIndex={0}
         className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 break-words"
       >
-        <p style={MUTED}>
-          {group.reason ?? "There is no record of this task."}
-        </p>
+        {entries === undefined ? (
+          <p style={MUTED}>Loading…</p>
+        ) : entries === null ? (
+          <p style={MUTED}>There is no record of this task.</p>
+        ) : (
+          <Entries entries={entries} onOpenTask={onOpenTask} />
+        )}
+        {group.reason && <p style={MUTED}>{group.reason}</p>}
         <Checklist group={group} />
       </div>
     </ConsoleFrame>
@@ -466,7 +499,7 @@ function Output({ text }: { readonly text: string }) {
                 : undefined
           }
         >
-          {line}
+          <Linked text={line} />
         </span>
       ))}
       {hidden > 1 && (
@@ -493,7 +526,27 @@ function Changed({ items }: { readonly items: readonly string[] }) {
   );
 }
 
-/** Shows `code` and **bold** in a line of text. */
+/** Text whose addresses can be opened. */
+function Linked({ text }: { readonly text: string }) {
+  return splitAtAddresses(text).map((part, i) => {
+    const key = `${i}:${part}`;
+    if (i % 2 === 0) return part;
+    return (
+      <a
+        key={key}
+        href={part}
+        target="_blank"
+        rel="noreferrer"
+        className="underline"
+        style={ACCENT}
+      >
+        {part}
+      </a>
+    );
+  });
+}
+
+/** Shows `code`, **bold**, and links in a line of text. */
 function Rich({ text }: { readonly text: string }) {
   return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part, i) => {
     const key = `${i}:${part}`;
@@ -507,7 +560,7 @@ function Rich({ text }: { readonly text: string }) {
     if (part.startsWith("**") && part.length > 4) {
       return <strong key={key}>{part.slice(2, -2)}</strong>;
     }
-    return part;
+    return <Linked key={key} text={part} />;
   });
 }
 

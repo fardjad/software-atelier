@@ -12,6 +12,8 @@ interface AgentActivityBarProps {
   readonly latestCompleted: Signal | null;
   readonly formatSignalLabel?: (signal: Signal) => string | null;
   readonly onCancelled?: () => void;
+  /** Why tasks for built-in agents wait, by task. Empty if no built-in agents run. */
+  readonly holdups?: Readonly<Record<string, string>> | undefined;
 }
 
 function formatSignalSummary(
@@ -61,6 +63,7 @@ export function AgentActivityBar({
   latestCompleted,
   formatSignalLabel,
   onCancelled,
+  holdups,
 }: AgentActivityBarProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
@@ -113,11 +116,16 @@ export function AgentActivityBar({
     const isClaimed = primary.status === "acknowledged";
     const isExpired = isSignalClaimExpired(primary, Date.now());
     const isWorking = isClaimed && !isExpired;
+    const holdup = primary.tasks
+      ?.map((t) => (t.status === "ready" ? holdups?.[t.id] : undefined))
+      .find(Boolean);
     const statusText = isWorking
       ? "Agent working"
       : isExpired
         ? "Agent stopped responding, waiting for a listener"
-        : "Waiting for agent listener";
+        : holdup
+          ? `In line. ${holdup}`
+          : "Waiting for agent listener";
 
     return (
       <div

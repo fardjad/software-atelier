@@ -1177,6 +1177,7 @@ export function App() {
       <AgentActivityBar
         activeSignals={activeSignals}
         latestCompleted={latestCompletedSignal}
+        holdups={snapshot.taskHoldups}
         {...(playbookViews?.formatSignalLabel
           ? { formatSignalLabel: playbookViews.formatSignalLabel }
           : {})}

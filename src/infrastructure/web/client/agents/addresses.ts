@@ -31,6 +31,17 @@ function isFull(row: string, end: number, columns: number): boolean {
   return end >= columns - RIGHT_MARGIN || /^ [│┃]/.test(row.slice(end));
 }
 
+/** Cuts text into what is an address and what is not. Every second part is an address. */
+export function splitAtAddresses(text: string): readonly string[] {
+  const parts: string[] = [];
+  let end = 0;
+  for (const match of text.matchAll(ADDRESS)) {
+    parts.push(text.slice(end, match.index), match[0]);
+    end = match.index + match[0].length;
+  }
+  return [...parts, text.slice(end)];
+}
+
 /** The parts of addresses in one row. Each character of a row has to be one column. */
 export function findAddresses(
   getRow: (y: number) => string | undefined,

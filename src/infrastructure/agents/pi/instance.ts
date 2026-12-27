@@ -18,6 +18,7 @@ import type { TUI } from "@earendil-works/pi-tui";
 import { endCommands, MARK_VARIABLE } from "../commands.ts";
 import { getErrorMessage } from "../errors.ts";
 import { TASK_INSTRUCTIONS } from "../instructions.ts";
+import type { Entry } from "../model.ts";
 import {
   explainModelError,
   modelErrorKind,
@@ -28,7 +29,12 @@ import type { FromInstance, InstanceStart, ToInstance } from "../protocol.ts";
 import { createBrowserTerminal } from "./browser-terminal.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
-import { addAtelierTools, atelierToolNames, describeInput } from "./tools.ts";
+import {
+  addAtelierTools,
+  atelierToolNames,
+  describeInput,
+  FINISH_TOOL,
+} from "./tools.ts";
 
 const RESUME = "Continue with your tasks.";
 const mark = process.env[MARK_VARIABLE] ?? "";
@@ -98,6 +104,37 @@ const settle = async (result: FromInstance["settled"]) => {
   tell("settled", result);
 };
 
+/** The inputs of the tools that run now. */
+const inputs = new Map<string, unknown>();
+const MAX_RECORDED = 20_000;
+
+const outputOf = (result: unknown): string => {
+  const { content, details } = (result ?? {}) as {
+    readonly content?: readonly { readonly text?: string }[];
+    readonly details?: { readonly diff?: unknown };
+  };
+  return typeof details?.diff === "string"
+    ? details.diff
+    : (content ?? []).map((c) => c.text ?? "").join("");
+};
+
+/** Saves something for the record of the task, without keys and endless output. */
+const record = (entry: Entry) => {
+  const clean = Object.fromEntries(
+    Object.entries(entry).map(([name, value]) => {
+      if (typeof value !== "string") return [name, value];
+      const text = withoutKey(value);
+      return [
+        name,
+        text.length > MAX_RECORDED
+          ? `${text.slice(0, MAX_RECORDED)}\n(${text.length - MAX_RECORDED} more characters)`
+          : text,
+      ];
+    }),
+  );
+  tell("entry", clean as Entry);
+};
+
 function reporting(pi: ExtensionAPI): void {
   pi.on("session_start", (_event, ctx) => {
     // An animation would make a screen reader repeat it all the time.
@@ -110,6 +147,30 @@ function reporting(pi: ExtensionAPI): void {
     tell("action", {
       text: withoutKey(`${toolName} ${describeInput(args)}`.trim()),
     });
+  });
+  pi.on("tool_execution_start", ({ toolCallId, args }) => {
+    inputs.set(toolCallId, args);
+  });
+  pi.on("tool_execution_end", ({ toolCallId, toolName, result }) => {
+    const input = inputs.get(toolCallId);
+    inputs.delete(toolCallId);
+    // The controller records results itself, also those that no agent sent.
+    if (toolName === FINISH_TOOL) return;
+    const label = tools.find((t) => t.name === toolName)?.label;
+    record({
+      kind: "tool",
+      name: label ?? toolName,
+      input: describeInput(input),
+      output: outputOf(result),
+    });
+  });
+  pi.on("message_end", ({ message }) => {
+    if (message.role !== "assistant") return;
+    for (const part of message.content) {
+      if (part.type === "text" && part.text.trim()) {
+        record({ kind: "text", text: part.text.trim() });
+      }
+    }
   });
   pi.on("agent_settled", async ({ aborted }) => {
     if (mode !== "working") return;

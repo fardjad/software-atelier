@@ -17,6 +17,7 @@ import {
   type AgentInstance,
   type ControllerState,
   EMPTY_CONTROLLER_STATE,
+  type Entry,
   type GroupTask,
   type TaskGroup,
 } from "./model.ts";
@@ -179,6 +180,17 @@ export function createController(options: {
   const publish = () => app.tell("state", state());
   const publishGroup = (work: Work) => app.tell("group", work.group);
 
+  /** What happened while the web app was away. */
+  const unsent: { readonly groupId: string; readonly entry: Entry }[] = [];
+  const record = (groupId: string, entry: Entry) => {
+    unsent.push({ groupId, entry });
+    sendRecords();
+  };
+  const sendRecords = () => {
+    if (!app.connected()) return;
+    for (const one of unsent.splice(0)) app.tell("entry", one);
+  };
+
   /** The agents that run, so that the web app sends their tasks here and not to your own agent. */
   const activeAgents = (): readonly AgentDefinition[] =>
     startInstance
@@ -260,7 +272,7 @@ export function createController(options: {
         instance.action = (data as FromInstance["action"]).text;
         break;
       case "entry":
-        app.tell("entry", { groupId: instance.work?.group.id, entry: data });
+        if (instance.work) record(instance.work.group.id, data as Entry);
         return;
       case "shutDown":
         remove(instance).catch(report);
@@ -339,6 +351,16 @@ export function createController(options: {
       // The first try can have arrived although its answer did not.
       if (!/already has a result/.test(getErrorMessage(error))) throw error;
     }
+    record(
+      work.group.id,
+      call.result === "waiting"
+        ? { kind: "note", text: "Waits for your answer" }
+        : {
+            kind: "result",
+            status: call.result === "skipped" ? "closed" : call.result,
+            text: call.summary ?? "",
+          },
+    );
     const status = { skipped: "closed" as const };
     mark(
       work,
@@ -598,6 +620,14 @@ export function createController(options: {
     instance.groupId = work.group.id;
     if (instance.status !== "starting") instance.status = "working";
     sendClaim(instance);
+    for (const [i, item] of items.entries()) {
+      record(work.group.id, {
+        kind: "task",
+        title: titles[i]?.title ?? "",
+        source: titles[i]?.source ?? "",
+        text: item.message,
+      });
+    }
     instance.process.tell("task", {
       prompt: promptFor(items),
       fresh: true,
@@ -742,6 +772,7 @@ export function createController(options: {
       if (!connected) return;
       saidActive = "";
       publish();
+      sendRecords();
       for (const instance of instances.values()) {
         if (instance.work) publishGroup(instance.work);
         hold(instance, true).catch(report);

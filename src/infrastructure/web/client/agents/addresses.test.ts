@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findAddresses } from "./addresses.ts";
+import { findAddresses, splitAtAddresses } from "./addresses.ts";
 
 const COLUMNS = 40;
 
@@ -81,4 +81,19 @@ describe("addresses on the screen", () => {
       ],
     });
   });
+});
+
+test("text is cut at its addresses, without the punctuation of the sentence", () => {
+  expect(
+    splitAtAddresses("See https://a.nl/b?c=1. Or (http://d.nl), not e.nl"),
+  ).toEqual([
+    "See ",
+    "https://a.nl/b?c=1",
+    ". Or (",
+    "http://d.nl",
+    "), not e.nl",
+  ]);
+  expect(splitAtAddresses("javascript:alert(1)")).toEqual([
+    "javascript:alert(1)",
+  ]);
 });

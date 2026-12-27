@@ -38,7 +38,6 @@ import type {
   SearchRecordKind,
   SearchScopeFilter,
   SignalTarget,
-  SourceOverview,
   TaskResultKind,
 } from "./model/index.ts";
 

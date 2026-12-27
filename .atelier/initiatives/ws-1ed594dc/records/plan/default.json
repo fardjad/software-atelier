@@ -319,7 +319,34 @@
         "id": "step-live-view",
         "title": "Show the consoles",
         "description": "Show the interface of Pi in the browser as the console of each instance. The filter for commands that do not fit is part of this. The console of a finished task can still be read. The history stays on your machine and survives a reload and a restart. Replace the simulated consoles with those of real instances. A console can fill the whole window, and you can switch to another instance there. You can scroll through everything with the wheel and the keyboard, and select text with the mouse to copy it. A link opens in your browser, and not on the machine of the controller.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:20:21.660Z",
+        "note": "The console of each instance shows the real interface of Pi. The record of a finished task can be read later, also after a restart, and stays on this machine for the last 200 tasks. Tried in the browser with a simulated model.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/agent-instances.test.ts",
+              "src/cli.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/run-history.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/agents/AgentsView.tsx",
+              "src/infrastructure/web/client/agents/InstanceConsole.tsx",
+              "src/infrastructure/web/client/agents/addresses.test.ts",
+              "src/infrastructure/web/client/agents/addresses.ts",
+              "src/infrastructure/web/client/api.ts",
+              "src/infrastructure/web/client/components/AgentActivityBar.tsx",
+              "src/testing/agent-harness.ts"
+            ],
+            "fileCount": 15,
+            "artifacts": [],
+            "size": 31648
+          },
+          "taskId": "sig-29dac0a2.11"
+        }
       },
       {
         "id": "step-chat",
@@ -715,7 +742,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:17:09.710Z"
+    "updatedAt": "2026-12-27T03:20:21.660Z"
   },
-  "updatedAt": "2026-12-27T03:17:09.811Z"
+  "updatedAt": "2026-12-27T03:20:21.991Z"
 }

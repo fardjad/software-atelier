@@ -250,6 +250,29 @@ export async function setUpAgents(
     taskOf,
     stopWeb: () => close(),
     startWeb,
+    /** What `atelier serve` answers to a browser. */
+    get: async (path: string) =>
+      (await fetch(`${url()}${path}?initiative=${initiativeId}`)).json(),
+    /** What the browser draws for an instance. */
+    openConsole: async (instanceId: string) => {
+      const ws = new WebSocket(
+        `ws://localhost:${port}/api/agents/console/${instanceId}?initiative=${initiativeId}`,
+      );
+      cleanups.push(async () => ws.close());
+      let drawn = "";
+      ws.onmessage = (event) => {
+        drawn += String(event.data);
+      };
+      await new Promise((resolve) => {
+        ws.onopen = resolve;
+      });
+      ws.send(JSON.stringify({ type: "size", cols: 100, rows: 30 }));
+      return {
+        drawn: () => drawn,
+        type: (data: string) =>
+          ws.send(JSON.stringify({ type: "input", data })),
+      };
+    },
     /** What a browser tab receives. */
     watch: async () => {
       const ws = new WebSocket(

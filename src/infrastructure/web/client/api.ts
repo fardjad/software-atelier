@@ -20,6 +20,7 @@ import type {
   SignalAction,
   WorkspaceValidationReport,
 } from "../../../model/index.ts";
+import type { Entry } from "../../agents/model.ts";
 import { getShownInitiative, setShownInitiative } from "./shown-initiative.ts";
 
 export interface ClientSnapshot extends WorkspaceSnapshot {
@@ -178,6 +179,20 @@ export async function saveAgentSettings(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(settings),
   });
+}
+
+/** What an agent did for a group of tasks. Null if there is no record of it. */
+export async function readAgentRecord(
+  groupId: string,
+): Promise<readonly Entry[] | null> {
+  const initiative = encodeURIComponent(getShownInitiative() ?? "");
+  const response = await requestJson(
+    `/api/agents/record/${encodeURIComponent(groupId)}?initiative=${initiative}`,
+  );
+  const { entries } = (await response.json()) as {
+    readonly entries: readonly Entry[] | null;
+  };
+  return entries;
 }
 
 export async function createInitiative(input: {

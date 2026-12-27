@@ -138,6 +138,8 @@ If a name matches nothing, the command changes nothing and fails. A server witho
 
 The settings of each agent are saved in `initiatives/<id>/agents/<agent>.json` in the workspace, which you can share through Git. Your own model and thinking level stay on your machine, in `.local/agents/personal.json`, and take priority.
 
+What the agents did also stays on your machine, in `.local/agents/runs`, and Git ignores it. The web app shows it for the last 200 tasks of an initiative. It contains the output of commands, so it can also contain what those printed. Atelier only removes the key for the models from it.
+
 ### Access to models
 
 Enter the key and its address in the browser, under **Agents > Connections**. The controller keeps them in the password store of your system, separately for each initiative, and for each agent that has its own key. A key is only sent to the address that you entered it for, so you have to enter it again if you change the address.
