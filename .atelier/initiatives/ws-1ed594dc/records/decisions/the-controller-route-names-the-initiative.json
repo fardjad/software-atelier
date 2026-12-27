@@ -1,0 +1,27 @@
+{
+  "id": "the-controller-route-names-the-initiative",
+  "collection": "decisions",
+  "data": {
+    "id": "the-controller-route-names-the-initiative",
+    "title": "The controller route names the initiative",
+    "verdict": "The controller connects to `/api/initiatives/:id/controller`, for example `/api/initiatives/software-atelier/controller`. This replaces the row in the table that you accepted before, which had `/api/controller`.",
+    "rationale": "A controller always works for one initiative, and every route for the content of an initiative starts with it. The short address would have needed a parameter, as the only exception.\n\n**In the code:** Today it is `/api/agents/controller?initiative=<id>` (`src/infrastructure/agents/app-link.ts` and `hub.ts`).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "the-plan-lists-the-new-command-names"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T19:23:27.008Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-plan-controller-route",
+      "quote": "/api/initiatives/:id/controller",
+      "at": "2026-12-27T19:19:06.903Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T19:23:27.008Z"
+}

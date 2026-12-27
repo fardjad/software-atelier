@@ -1,0 +1,38 @@
+{
+  "id": "q-plan-controller-route",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-controller-route",
+    "phase": "discuss",
+    "title": "Which address does the controller connect to?",
+    "prompt": "You accepted the tables with the new routes. One row contradicts the rule above it: every route for the content of an initiative starts with `/api/initiatives/:id`. The table gives the controller `/api/controller`, without the initiative.\n\nBut a controller always works for one initiative, the one in `atelier controller --initiative <id>`. Today it sends the id as a parameter: `/api/agents/controller?initiative=ws-1ed594dc` (`src/infrastructure/agents/app-link.ts`). Without it, the web app refuses the connection. So the short address would still need a parameter that the table does not show.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "with-initiative",
+        "label": "/api/initiatives/:id/controller",
+        "description": "Follows the rule. For example `/api/initiatives/software-atelier/controller`.",
+        "recommended": true
+      },
+      {
+        "id": "short",
+        "label": "/api/controller?initiative=<id>",
+        "description": "Stays as in the table, and becomes the only exception to the rule. It would only make sense if one controller will later work for several initiatives."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "with-initiative"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:19:06.903Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:16:09.907Z",
+    "updatedAt": "2026-12-27T19:19:06.903Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:19:06.948Z"
+}

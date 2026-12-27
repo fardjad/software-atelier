@@ -1,0 +1,38 @@
+{
+  "id": "q-grill-core",
+  "collection": "questions",
+  "data": {
+    "id": "q-grill-core",
+    "phase": "discuss",
+    "title": "Is it all right that Core does not wait for several questions?",
+    "prompt": "You decided that the grilling loop belongs to the Playbook, and that Core gets one general ability: a task can wait for the answers to several questions. While building it, I found a simpler way, and Core did not need this.\n\n**How it works now:** No task waits. A round ends when its questions are saved. The Playbook knows which questions belong to the round, and sends the next round as a new task when the last one is answered. That task has all answers.\n\n**Example:** A round asks four questions. You answer three today and one tomorrow. After the fourth, one task arrives with all four answers. If you also stop the grilling in between, nothing is left behind that waits.\n\n**In the code:** `src/playbooks/hyperagentic/grilling.ts` and the route for answers in `server.ts`. Core only got two places where a Playbook can show something: a dialog from a menu, and a status at the top of a page (`openDialog` and `pageStatus` in `block-registry.ts`).",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "fine",
+        "label": "Yes, change the decision",
+        "description": "The verdict then says that Core only gives a Playbook these two places in the browser. A task still waits for one question, as before.",
+        "recommended": true
+      },
+      {
+        "id": "build",
+        "label": "No, build it in Core too",
+        "description": "Any agent could then ask several questions in one task, also outside of grilling, for example while it works on a comment. Nothing uses it yet."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "build"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:12:49.222Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:08:46Z",
+    "updatedAt": "2026-12-27T19:12:49.222Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:12:49.337Z"
+}

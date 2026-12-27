@@ -5,6 +5,15 @@ phase: plan
 order: 10
 dependsOn:
   - one-language
+  - only-you-create-an-initiative
+  - playbooks-bring-their-own-views
+  - an-unknown-command-says-where-to-look
+  - the-controller-route-names-the-initiative
+  - extensions-without-a-playbook-have-their-own-place
+  - local-data-has-its-own-version
+  - upgrade-is-the-word-for-new-data-formats
+  - placeholders-name-the-playbook-and-the-kind
+  - saved-keys-belong-to-a-project-folder
   - replaced-decisions-have-their-own-status
   - decisions-have-readable-names
   - only-changed-data-needs-an-upgrade
@@ -26,7 +35,7 @@ dependsOn:
 title: "One language everywhere: plan"
 summary: Fourteen steps that bring the code, all interfaces, and the
   documentation in line with the glossary.
-updatedAt: 2026-12-27T18:40:30.572Z
+updatedAt: 2026-12-27T20:35:20.449Z
 ---
 
 This plan carries out the proposal [One language everywhere](page:one-language). It changes names in the whole project. On the way, it simplifies signals and initiatives, and replaces migrations with a gate.
@@ -36,6 +45,8 @@ This plan carries out the proposal [One language everywhere](page:one-language).
 1. Commit the finished work first, so that every change in this plan is easy to see.
 2. Stop the controller. The built-in agents would otherwise run on the code that they change. All steps then go to your external agent.
 3. Execute the plan. You can also send only some steps, and every step leaves Atelier in a working state.
+
+Six steps change stored data: the gate, the model, the initiative, the signals, the extension interface, and the browser. The web app is not available while the agent works on one of them. Everything that you wrote before stays.
 
 Executing the plan also allows one commit for each step. Nothing is pushed or published.
 
@@ -54,13 +65,14 @@ Run this prompt in your coding agent:
 --------------------------------------------------
 Upgrade the Atelier workspace in /home/me/my-project/.atelier.
 
-1. Commit it, or make a copy, and count its pages, records, and comments.
-2. Core, from version 1 to 2:
+1. Stop the web app, controllers, and listeners of this workspace.
+2. Commit it, or make a copy, and count its pages, records, and comments.
+3. Core, from version 1 to 2:
    - Rename workspace.json in each initiative to initiative.json.
    - ...
-3. Hyperagentic Software, from version 2 to 3:
+4. Hyperagentic Software, from version 2 to 3:
    - ...
-4. Set the new versions, run atelier validate, and compare the numbers.
+5. Set the new versions, run atelier validate, and compare the numbers.
 --------------------------------------------------
 ```
 
@@ -70,11 +82,12 @@ The prompt has the complete instructions of Core and of each Playbook, in the ri
 | --- | --- |
 | The versions match | Atelier starts |
 | Core or a Playbook is newer than the workspace | Atelier stops and shows the prompt |
+| Only the data on this machine is older, for example after you upgraded on another one | Atelier stops and shows a short prompt for this data |
 | The workspace is newer than Atelier | Atelier stops and says that you have to update it |
 
 A version only changes when existing data has to change, so most releases need no upgrade. Authors of Playbooks write instructions instead of migration code, and the `migrate` command disappears.
 
-This workspace changes together with each step. Your other project is upgraded at the end, through the gate. For that step, the agent asks you where the project is.
+This workspace changes together with each step. The last step tries the whole upgrade once more on a copy from before the plan.
 
 ## Commands
 
@@ -89,6 +102,7 @@ This workspace changes together with each step. Your other project is upgraded a
 | `list-iterations`, `archive close` | `iteration list`, `iteration close` |
 | `list-playbooks` | `playbook list` |
 | `list-templates` | `hyperagentic template list` |
+| Only in `outline` | `hyperagentic phase list` |
 | `record list`, `record get`, `record upsert`, `record delete`, each with `--collection <name>` | `hyperagentic record list <name>`, and the same for the others |
 | `operation run incorporate-decision` | `hyperagentic incorporate-decision` |
 | `operation describe incorporate-decision` | `hyperagentic incorporate-decision --help` |
@@ -117,7 +131,20 @@ Every route for the content of an initiative starts with `/api/initiatives/:id`,
 | `/api/records/decisions` | `/api/initiatives/:id/playbooks/hyperagentic/records/decisions` |
 | `/api/ext/hyperagentic-software/…` | `/api/initiatives/:id/playbooks/hyperagentic/…` |
 | `/api/migrate` | Removed |
+| `/api/agents/state?initiative=<id>`, `/console`, `/record/<id>` | `/api/initiatives/:id/agents/state`, `/console`, `/record/<id>` |
+| `/api/agents/controller?initiative=<id>` | `/api/initiatives/:id/controller` |
+| `/api/ext/<extension>/…`, for an extension without a Playbook | `/api/initiatives/:id/extensions/<extension>/…` |
+| `/api/inbox` | Stays, because there is one inbox for all initiatives |
 | `/api/initiatives`, `/api/docs`, `/api/events` | Stay |
+
+## Glossary and decisions
+
+The names are only one part. After the code has its new names, two steps compare it with what you decided:
+
+- **Glossary:** Each term is compared with the code. The code has to use the word, do what the definition says, and keep what is always true.
+- **Decisions:** Each accepted decision is compared with the code. Small differences are fixed. If it is not clear which side is right, you get a question. The texts then get the new commands, addresses, and file names. If the main sentence of a decision has to change, you get one question with all old and new texts first.
+
+Three differences are known already and are on the page [What is left](page:open-problems).
 
 ## Documentation affected
 

@@ -1,0 +1,38 @@
+{
+  "id": "q-plan-extension-names",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-extension-names",
+    "phase": "discuss",
+    "title": "Where does an extension belong that has no Playbook?",
+    "prompt": "You decided that everything that a Playbook or an extension registers shows where it comes from. The plan has the form for a Playbook: `atelier hyperagentic …` and `/playbooks/hyperagentic/…`. But an extension can also bring no Playbook at all, only an operation, a route, or a view for an existing one.\n\n**Example:** The extension in the folder `.atelier/extensions/jira-sync/` adds the operation `import-tickets` and a route for a webhook. It is not a Playbook.\n\nToday its name also depends on what you look at: routes use the `id` in its code, and operations use the name of the folder (`workspace-extensions.ts`). With each choice, there is only one id for everything: the one in its code, or the folder if it has none.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "extensions",
+        "label": "A place of its own: /extensions/jira-sync",
+        "description": "The routes are `/api/initiatives/:id/extensions/jira-sync/…`, and the command is `atelier jira-sync import-tickets`. The address says what it is. An extension that brings a Playbook uses `/playbooks/<id>/…`.",
+        "recommended": true
+      },
+      {
+        "id": "playbooks",
+        "label": "The same as a Playbook: /playbooks/jira-sync",
+        "description": "There is only one form to remember. But the address calls something a Playbook that is not one, which the glossary does not allow."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "extensions"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:19:42.869Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:16:09.907Z",
+    "updatedAt": "2026-12-27T19:19:42.869Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:19:42.925Z"
+}

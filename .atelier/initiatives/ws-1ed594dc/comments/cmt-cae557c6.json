@@ -1,0 +1,34 @@
+{
+  "id": "cmt-cae557c6",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my69ui9n",
+    "label": "\"When is your other project upgraded?\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "When is your other project upgraded?",
+      "suffix": "Cheap",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "why do you mean by this, my other project is out of scope for this plan",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/questions",
+    "targetExcerpt": "When is your other project upgraded?",
+    "viewport": {
+      "width": 624,
+      "height": 700
+    }
+  },
+  "createdAt": "2026-12-27T19:59:06.521Z",
+  "signalId": "sig-d3eff55b",
+  "resolutionNote": "You are right, your other project does not belong in this plan. I had added it to try the upgrade on a second workspace. I removed the step and withdrew this question. The last step now tries the upgrade on a copy of this workspace from before the plan.",
+  "resolvedAt": "2026-12-27T19:59:47.322Z",
+  "handledBy": ""
+}

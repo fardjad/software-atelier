@@ -9,7 +9,7 @@ dependsOn:
 title: What is left
 summary: Open problems, missing tests, and ideas that remain after the first
   built-in agents.
-updatedAt: 2026-12-27T18:42:40.189Z
+updatedAt: 2026-12-27T19:28:01.961Z
 ---
 
 ## Problem statement
@@ -28,6 +28,7 @@ The first built-in agents work, and everything that is solved is in the archive.
 | Comments on deleted records are not reported | `atelier validate` finds an open comment on a deleted page, but not on a deleted diagram or question. The check in `src/model/validation.ts` only looks at pages |
 | The search misses Atelier Impact | `atelier search` does not find the summary of Atelier Impact, although Search includes archived iterations says so |
 | Every comment has the window size | `viewport` should only be sent if the place on the screen matters. It is small, but an agent reads it for each comment |
+| A reload of agents sometimes misses a new skill | In a test under heavy load, the skill or the tools of a new server were missing after a reload in 2 of 36 runs. The cause is not known. The test is `a reload keeps the context and finds a new skill and server` in `src/agent-manage.test.ts` |
 | Links to archived pages are lost | A link in a decision to a page that is archived opens the start page. More than 20 links in decisions do this |
 
 ## Not tested yet

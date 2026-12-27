@@ -1,0 +1,38 @@
+{
+  "id": "q-plan-first-initiative",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-first-initiative",
+    "phase": "discuss",
+    "title": "Does Atelier still create the first initiative by itself?",
+    "prompt": "Whenever a workspace has no initiative, Atelier creates one with the title \"Untitled Initiative\" (`ensureInitialized` in `filesystem-workspace-repository.ts`). Even commands that only read do this, such as `atelier drift`.\n\nToday it gets a random id, so this does little harm. You can already see one effect: `atelier new-initiative --title Billing` in an empty folder creates two initiatives, \"Untitled Initiative\" and \"Billing\".\n\nThe plan makes the id from the title, and a new title does not change it. That causes two problems:\n\n- **The name:** You run `atelier serve` in a new project and rename the initiative to \"Billing\". Its addresses, folder, and keys still say `untitled-initiative`.\n- **Lost data:** You switch to a branch from before you used Atelier, while the web app runs. Atelier creates `untitled-initiative` again. If your real initiative has the same id, the plan takes it for a new one with a used id, and removes the costs, conversations, and keys of the old one.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "never",
+        "label": "No, you create it",
+        "description": "In a workspace without an initiative, the browser shows the dialog for a new one, with title and id. Commands that need one say `Run atelier initiative create --title <title>`, and a listener waits. `atelier init` needs a title. This solves both problems. The first start has one more step.",
+        "recommended": true
+      },
+      {
+        "id": "from-folder",
+        "label": "Yes, with the name of the project folder",
+        "description": "In `~/Projects/billing`, the first initiative is called `billing`. There is no extra step. To protect the data, Atelier must not create one while there is local data of an initiative that is missing. Then it has to show the dialog anyway, so both ways have to be built."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "never"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T20:34:38.795Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T20:17:21.326Z",
+    "updatedAt": "2026-12-27T20:34:38.795Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T20:34:38.933Z"
+}

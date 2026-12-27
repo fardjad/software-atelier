@@ -1,0 +1,27 @@
+{
+  "id": "placeholders-name-the-playbook-and-the-kind",
+  "collection": "decisions",
+  "data": {
+    "id": "placeholders-name-the-playbook-and-the-kind",
+    "title": "Placeholders name the Playbook and the kind",
+    "verdict": "A placeholder in a page has three parts: the Playbook, the kind, and the id. For example, `[[hyperagentic:block:phase-questions]]` and `[[hyperagentic:diagram:login]]`. All pages are converted, also archived ones.",
+    "rationale": "It is always clear where something comes from, also if an extension has diagrams of its own. With only two parts, a diagram called `phase-questions` would look the same as the block. The price is that it is longer to type.\n\n**In the code:** Today the form is `[[kind:id]]` (`GENERIC_EMBED_RE` in `MarkdownViewer.tsx`, and `extractMarkdownReferences` in `src/model/dependencies.ts`).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "what-a-playbook-adds-is-recognizable"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T19:02:36.375Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-plan-embeds",
+      "quote": "Playbook, kind, and id",
+      "at": "2026-12-27T19:01:26.539Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T19:02:36.375Z"
+}

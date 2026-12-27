@@ -1,0 +1,43 @@
+{
+  "id": "q-plan-upgrade-term",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-upgrade-term",
+    "phase": "discuss",
+    "title": "What do we call the step from an old workspace to a new one?",
+    "prompt": "The glossary has the term Migration policy: the steps of a Playbook that upgrade an initiative. The plan replaces it with the gate and the prompt, and needs a term for that. You decide about words in the glossary, so I ask before the plan starts.\n\nThe definition would be the same for each choice: *The change of a workspace to the data format of a newer version. Atelier compares the versions when it opens the workspace. If the workspace is older, it stops and shows a prompt with all instructions, and your agent does the work.*",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "upgrade",
+        "label": "Upgrade",
+        "description": "The word that the plan and the messages already use, as in: This workspace needs an upgrade. It has to be clear that it is not about a new version of the program.",
+        "recommended": true
+      },
+      {
+        "id": "conversion",
+        "label": "Conversion",
+        "description": "Says more clearly that data changes. It is less common, and people would search for upgrade."
+      },
+      {
+        "id": "migration",
+        "label": "Migration",
+        "description": "Known to programmers. But it stood for code that runs by itself, which is what we remove."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "upgrade"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:03:23.634Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:10:00.000Z",
+    "updatedAt": "2026-12-27T19:03:23.634Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:03:23.813Z"
+}

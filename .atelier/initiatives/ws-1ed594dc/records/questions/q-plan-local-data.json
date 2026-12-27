@@ -1,0 +1,38 @@
+{
+  "id": "q-plan-local-data",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-local-data",
+    "phase": "discuss",
+    "title": "What happens to old data on another machine?",
+    "prompt": "An upgrade converts the workspace in Git. But `.atelier/.local/` is not in Git. It has the signals, the inbox, the costs and conversations of agents, and what you checked for drift, and it contains the id of the initiative.\n\n**Example:** You upgrade a project on your laptop and push it. On your desktop you pull it. The versions in Git match, so the gate lets you in. The local data there is still old: signals have the old format, and costs belong to `ws-1ed594dc`, which does not exist any more.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "own-version",
+        "label": "It gets its own version, and the gate checks it too",
+        "description": "On the desktop, Atelier stops with a prompt that only covers the local data. Costs and conversations are kept. It is one more number to compare.",
+        "recommended": true
+      },
+      {
+        "id": "start-empty",
+        "label": "Old local data is put aside, and Atelier starts with none",
+        "description": "No prompt on the second machine. Costs, conversations, and the inbox are gone there, open signals are lost, and everything counts as checked for drift."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "own-version"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:03:00.383Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:00:00.000Z",
+    "updatedAt": "2026-12-27T19:03:00.383Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:03:00.468Z"
+}

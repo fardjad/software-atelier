@@ -1,0 +1,38 @@
+{
+  "id": "q-plan-old-command-hint",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-old-command-hint",
+    "phase": "discuss",
+    "title": "Does an old command name the new one?",
+    "prompt": "You chose to remove the old names at once, and that choice said: \"An old command fails and names the new one.\" I left out the second part when I wrote the decision. The plan even rules it out, because the code should know no old names.\n\nIt matters most for agents. They can remember an old command from an earlier conversation, or read it in the instructions of a project.\n\n**Example:** An agent runs `atelier get-page goals`. Today, an unknown command only prints `Unknown command: get-page`.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "general-hint",
+        "label": "No, but every unknown command says where to look",
+        "description": "The message is `Unknown command: get-page. Run atelier --help for all commands, or atelier --skill for the instructions for agents.` The code contains no old names, and typing mistakes get the same help. The agent needs one more call to find `page get`.",
+        "recommended": true
+      },
+      {
+        "id": "table",
+        "label": "Yes, with a table of the old commands",
+        "description": "The message is `Unknown command: get-page. It is now: atelier page get.` The code needs a list with every old command, which is a second exception to the rule that it knows no old names. The list can be removed in a later version."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "general-hint"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:56:56.137Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:41:16.126Z",
+    "updatedAt": "2026-12-27T19:56:56.137Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:56:56.239Z"
+}

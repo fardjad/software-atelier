@@ -1,0 +1,43 @@
+{
+  "id": "q-grill-execute",
+  "collection": "questions",
+  "data": {
+    "id": "q-grill-execute",
+    "phase": "discuss",
+    "title": "What happens if you execute a plan that was not grilled?",
+    "prompt": "Atelier knows if a plan was grilled, and if its text changed afterwards.\n\n**Example:** You grill a plan, and a day later somebody adds a step. You then click Execute.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "notice",
+        "label": "A notice on the plan, and you can still execute it",
+        "description": "It says for example: This plan changed after it was grilled. It looks like the notice for a plan without a review step.",
+        "recommended": true
+      },
+      {
+        "id": "block",
+        "label": "Execute is blocked until it is grilled again",
+        "description": "Safe, but in the way for a small plan."
+      },
+      {
+        "id": "nothing",
+        "label": "Nothing",
+        "description": "You have to remember it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "notice"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T18:59:09.509Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:00:00.000Z",
+    "updatedAt": "2026-12-27T18:59:09.509Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T18:59:09.628Z"
+}

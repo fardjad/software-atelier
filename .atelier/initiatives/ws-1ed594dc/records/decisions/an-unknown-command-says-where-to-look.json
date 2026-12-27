@@ -1,0 +1,25 @@
+{
+  "id": "an-unknown-command-says-where-to-look",
+  "collection": "decisions",
+  "data": {
+    "id": "an-unknown-command-says-where-to-look",
+    "title": "An unknown command says where to look",
+    "verdict": "An unknown command fails, and the message points to `atelier --help` and `atelier --skill`. It does not name a new command for an old one.",
+    "rationale": "Otherwise the code would need a list of all old commands. The general message also helps with typing mistakes. An agent that remembers `get-page` needs one more call to find `page get`.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T19:59:46.542Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-plan-old-command-hint",
+      "quote": "No, but every unknown command says where to look",
+      "at": "2026-12-27T19:56:56.137Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T19:59:46.542Z"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "only-you-create-an-initiative",
+  "collection": "decisions",
+  "data": {
+    "id": "only-you-create-an-initiative",
+    "title": "Only you create an initiative",
+    "verdict": "Atelier never creates an initiative by itself. If a workspace has none, the browser shows the dialog for a new one, with title and id. Commands that need one say how to create it, and a listener waits. `atelier init` needs a title.",
+    "rationale": "An initiative that Atelier created would be called `untitled-initiative` for good, because its id comes from the title and does not change with it. It could also be created again on a branch without initiatives. The local data of the real one would then be removed, because the id would seem to belong to a new initiative. The first start has one more step.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "an-initiative-has-a-readable-id"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T20:35:02.168Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-plan-first-initiative",
+      "quote": "No, you create it",
+      "at": "2026-12-27T20:34:38.795Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T20:35:02.168Z"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "q-plan-keys",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-keys",
+    "phase": "discuss",
+    "title": "How do saved keys stay with the right initiative?",
+    "prompt": "Keys for models and logins for MCP servers are in the password store of your system. The id of the initiative is their name there, for example `ws-1ed594dc` for your OpenRouter key. All projects on your machine share this list.\n\nWith random ids, this was safe. With readable ones, it is not. **Example:** Two projects both have an initiative called `api`. They would use the same key, and changing it in one would change it in the other. You decided that a key belongs to one initiative.\n\nYou also decided that the readable id is the only one, so that there is no second name to look up. The first option makes a small exception from that.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "internal",
+        "label": "A random name that is only for the password store",
+        "description": "It is stored in `initiative.json` and never shown or used in commands and addresses. This initiative keeps `ws-1ed594dc` for it, so you do not have to enter any key again. If you delete an initiative and create it again, it gets a new one, and no old key.",
+        "recommended": true
+      },
+      {
+        "id": "path",
+        "label": "The folder of the project and the readable id",
+        "description": "No second name. But you enter all keys and logins again now, and each time you move or rename the folder of a project."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "path"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:02:06.559Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:10:00.000Z",
+    "updatedAt": "2026-12-27T19:02:06.559Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:02:06.680Z"
+}

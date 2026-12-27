@@ -1,0 +1,38 @@
+{
+  "id": "q-plan-embeds",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-embeds",
+    "phase": "discuss",
+    "title": "How do blocks and diagrams in a page name the Playbook?",
+    "prompt": "A page can contain a placeholder on its own line, such as `[[block:phase-questions]]` or `[[diagram:login]]`. The proposal gives only the first one a new form, `[[hyperagentic:phase-questions]]`. That form has no room for a kind, so a diagram called `phase-questions` would look the same as the block.\n\nThe change also applies to archived pages. Otherwise, they would show the placeholder instead of the diagram.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "three-parts",
+        "label": "Playbook, kind, and id",
+        "description": "`[[hyperagentic:block:phase-questions]]` and `[[hyperagentic:diagram:login]]`. Always clear, also if an extension has its own diagrams. It is longer to type.",
+        "recommended": true
+      },
+      {
+        "id": "only-if-needed",
+        "label": "Kind and id, as today",
+        "description": "`[[diagram:login]]` stays. If two extensions register the same kind, Atelier refuses the second one. Shorter, but an exception from the rule that everything from a Playbook is recognizable."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "three-parts"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:01:26.539Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:00:00.000Z",
+    "updatedAt": "2026-12-27T19:01:26.539Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:01:26.599Z"
+}

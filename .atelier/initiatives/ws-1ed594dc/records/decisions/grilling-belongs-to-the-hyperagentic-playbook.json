@@ -1,0 +1,27 @@
+{
+  "id": "grilling-belongs-to-the-hyperagentic-playbook",
+  "collection": "decisions",
+  "data": {
+    "id": "grilling-belongs-to-the-hyperagentic-playbook",
+    "title": "Grilling belongs to the Hyperagentic Playbook",
+    "verdict": "The action Grill, its dialog, the record of each grilling, and the rules for the next round and the end are in the Hyperagentic Playbook. Core only gets one general ability: a task can wait for the answers to several questions.",
+    "rationale": "Grilling is a way of working, and Core does not prescribe one. A Playbook for incident reviews might want something different.\n\n**In the code:** The Playbook already has the action `grill`, and a test keeps that word out of Core (`src/atelier.test.ts`). A task can wait for several records, and continues once when all of them are settled (`waitsFor` and `alsoWaitsFor` in `src/application/signal-tasks.ts`). Every Playbook can use this. The grilling itself sends each round as a new task, so it does not need it.\n\n**The price:** Another Playbook has no Grill button unless its author adds one.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "questions-and-diagrams-belong-to-the-playbook"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T19:00:47.204Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-grill-place",
+      "quote": "In the Hyperagentic Playbook",
+      "at": "2026-12-27T19:00:21.262Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T19:15:52.003Z"
+}

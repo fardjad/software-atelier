@@ -5,10 +5,14 @@
     "title": "One language everywhere",
     "intent": "The code, the stored files, every interface, the agent instructions, and the documentation use the words of the glossary. Whoever knows a word from the browser finds the same thing under the same name everywhere else.",
     "constraints": [
-      "This plan changes names and the two models that the proposal describes, and replaces migrations with the upgrade gate. Beyond that, it only requires a Playbook to bring its own screens.",
-      "Ids of pages and records, and the text of archived pages stay the same, except for complete addresses.",
-      "The code knows no old names and never converts old data. It only compares versions and shows a prompt. Agents do the rest.",
-      "Stop the controller while the steps run, because the built-in agents would run on the code that they change.",
+      "This plan changes names and the two models that the proposal describes, and replaces migrations with the upgrade gate. Beyond that, it only requires a Playbook to bring its own screens, no longer creates an initiative by itself, and fixes small differences between the code and accepted decisions.",
+      "Ids of pages and records, and the text of archived pages stay the same, except for complete addresses and placeholders for blocks and diagrams.",
+      "The code knows no old names and never converts old data. It only compares versions and shows a prompt. Agents do the rest. The only exception is the gate, which has to recognize an old workspace: it knows the old file `workspace.json` of an initiative and the earlier ids of a Playbook.",
+      "Stop the controller while the steps run, because the built-in agents would run on the code that they change. If a step tries one, it does so on a copy of the workspace, and asks the user if it needs a key.",
+      "Stop the web app and the listener while a step changes stored data, and start them again after the workspace is converted. The web app restarts by itself when the code changes, and would then write new data into a workspace that is not converted yet.",
+      "A conversion must not hide or cause drift. What was not drifted before a step is not drifted after it, and what was drifted stays so.",
+      "If a step edits a page or a record, such as a decision or a glossary term, it then checks everything that drifted because of that, corrects it if needed, and reconciles it. It leaves what was drifted for another reason.",
+      "Each step that changes stored data raises the version of Core or of the Playbook, and that of the local data if it changes this. The gate then refuses the workspace as it was before the step, and a test shows it.",
       "Commit each step separately. Do not push, and do not publish a version."
     ],
     "invariants": [
@@ -27,14 +31,14 @@
         "dependsOn": [],
         "acceptance": [
           "A new use of an old word makes `bun test src/names.test.ts` fail, and the message names the right word",
-          "The list covers every row of the table on the page One language everywhere",
+          "The list covers every row of the table on the page One language everywhere, and every word that an accepted decision replaces, such as request for a signal, unaligned, outdated, and migration",
           "The words of the glossary and the list do not contradict each other"
         ]
       },
       {
         "id": "names-gate",
         "title": "Replace migrations with an upgrade gate",
-        "description": "Core and every Playbook have a version for their stored data, which only changes when existing data has to change. The workspace stores the version of Core, and each initiative the version of its Playbook. Everything that opens a workspace compares them first. If one is older, Atelier stops and prints a prompt for a coding agent, with the complete instructions of Core and of the Playbooks. It writes no file and changes nothing. If the workspace is newer, the message says to update Atelier instead. A workspace without a version counts as the oldest. Drift is calculated in a new way since 0.2.0, so after the upgrade everything looks drifted once. The instructions therefore say to list what is drifted with 0.2.0 first, and to reconcile only the rest afterwards. Remove the command and the route for migrations, the signal for it, the migration steps of Playbooks, and all code that converts old layouts and old data. Start the instructions of Core for workspaces from version 0.2.0. Replace Migration policy in the glossary with a term for this. Tests: `src/upgrade-gate.test.ts`.",
+        "description": "First copy the whole `.atelier` folder, with `.atelier/.local/`, to a folder outside of this repository that survives a restart, and write its path into the result of this step. The last step tries the upgrade with it. Core and every Playbook have a version for their stored data, which only changes when existing data has to change. The workspace stores the version of Core, and each initiative the version of its Playbook. Everything that opens a workspace compares them first. If one is older, Atelier stops and prints a prompt for a coding agent, with the complete instructions of Core and of the Playbooks. It writes no file and changes nothing. If the workspace is newer, the message says to update Atelier instead. A workspace without a version counts as the oldest. Drift is calculated in a new way since 0.2.0, so after the upgrade everything can look drifted once. The instructions therefore say to list what is drifted first, with the version of Atelier that ran there last, and to reconcile only the rest afterwards. The agent asks the user if it is unclear which version that was. It can be newer than 0.2.0, as for this repository, where it is the commit before this step. A very long list is a sign of the wrong version. Remove the command and the route for migrations, the signal for it, the migration steps of Playbooks, and all code that converts old layouts and old data. The guess to which initiative a signal without one belongs stays until the step for signals has written it into them. Start the instructions of Core for workspaces from version 0.2.0. Replace Migration policy in the glossary with Upgrade. The decision about this word has the definition. Also remove the upgrade of the workspace from the sources in the term Task, because an upgrade is no longer a task. Tests: `src/upgrade-gate.test.ts`. The version of Core is in a new file, `.atelier/workspace.json`, which is in Git. The data in `.atelier/.local/` is not in Git, so it has a version of its own in a file there, for Core and for each initiative. If only this data is old, for example because the workspace was upgraded on another machine, the prompt covers only this data. The instructions therefore say for each change if it affects Git, the local data, or both. They begin with stopping the web app, the controllers, and the listeners, because a program that runs already does not notice the gate, and 0.2.0 creates an empty initiative if it finds a renamed folder. Then the agent lists what is drifted, because the old version of Atelier cannot open the workspace later. After that, it writes the file with the version, still the old one, because 0.2.0 cannot open a workspace with this file. The new version comes last. On another machine, the agent lists what was drifted there with the version that ran there last, on a separate copy of the commit before the upgrade together with the old local data. Local data without a version counts as the oldest. An initiative without local data and without a local version counts as current, and gets its version when it is first opened, because it may have just arrived through Git. The gate decides for Git and for the local data separately, so it can also be that only the data in Git is old, for example on a branch that was not upgraded. The prompt then leaves the local data alone. The folder `.atelier/.local/` counts as new if it has no signals, no inbox, and no data of an initiative. It is never quite empty, because Atelier creates `.gitignore` and `write.lock` there. A folder that is empty or has no initiatives is new and not old. A Playbook can name its earlier ids. Only the gate uses them, so that it finds the instructions for a workspace that still has an old id. A Playbook in `playbook.yaml` has fields for the version of its data and for its instructions. If the versions match but an extension is broken, nothing changes: its initiative can still be read, and its work waits.",
         "status": "pending",
         "capability": "implement-hard",
         "dependsOn": [
@@ -44,10 +48,17 @@
           "`bun test` and `bun run typecheck` pass",
           "An older workspace stops the web app, the listener, and the other commands that open it, with the same prompt",
           "One prompt covers Core and all initiatives, also with different Playbooks, and with a Playbook from an extension",
+          "If a Playbook cannot be loaded, for example because its extension still uses old names, the prompt still appears. It has the instructions of Core, which also say how to change an extension",
           "A refused workspace is unchanged, and the prompt can be copied without other output in between",
           "After an agent converted the data and set the versions, Atelier starts",
+          "An initiative that arrives through Git opens on a machine that has local data for others",
+          "If only the data in Git is old, the prompt covers only that, and the local data stays as it is",
           "A newer workspace is refused without a prompt",
-          "No code converts data from an older version"
+          "If a web app of 0.2.0 still runs during an upgrade, it cannot add or change an initiative once the version file exists. This was tried",
+          "No code converts data from an older version",
+          "A fresh clone without `.atelier/.local/` opens, and `bun run export:pages` works there",
+          "A Playbook that only has a `playbook.yaml` can ask for an upgrade",
+          "If the workspace is upgraded and pulled on a machine with old local data, the prompt there covers only the local data. Afterwards the costs, conversations, and inbox of that machine are still there, and what was drifted there before is still drifted"
         ]
       },
       {
@@ -68,7 +79,7 @@
       {
         "id": "names-initiative",
         "title": "Separate the initiative from the workspace",
-        "description": "The settings and the content of one initiative get types of their own. The workspace only knows its folder, its initiatives, and which one is open. The file `workspace.json` of an initiative becomes `initiative.json`. The id of an initiative becomes a readable name that is unique in the workspace. Atelier makes it from the title, `--id` sets another one, and a new title does not change it. This initiative gets the id `software-atelier`, also in the data that stays on the machine, such as costs and conversations of agents. Convert this workspace, and add the change to the instructions for upgrading. The gate also has to recognize a workspace that still has the old file.",
+        "description": "The settings and the content of one initiative get types of their own. The workspace only knows its folder, its initiatives, and which one is open. The file `workspace.json` of an initiative becomes `initiative.json`. The id of an initiative becomes a readable name that is unique in the workspace. Atelier makes it from the title, `--id` sets another one, and a new title does not change it. This initiative gets the id `software-atelier`, also in the data that stays on the machine, such as costs, conversations of agents, open signals, what was checked for drift, and the settings of agents that are only on this machine (`agents/personal.json`). The id of the embedded Playbook changes to `hyperagentic` in the same step, because the commands and routes of the next step use it. Convert this workspace, and add both changes to the instructions for upgrading. The gate also has to recognize a workspace that still has the old file. An id can now be used again after an initiative was deleted. So deleting one also deletes its local data: signals, messages in the inbox, costs, runs, and settings. The deletion can also happen on another machine and arrive through Git, together with a new initiative that has the same id. The local data therefore also stores when its initiative was created (`createdAt`, which is in its settings already). If that differs, the old local data and keys are removed before anything uses them. If the initiative is only missing, for example on another branch, its local data stays. Today, Atelier closes the open tasks of an initiative that is not there (`#refresh` in `src/application/signal-tasks.ts`). It may only do so if the initiative was deleted here, or if another one with the same id took its place. Tasks of a missing initiative stay as they are, and no agent gets them until it is back. The instructions for upgrading write this date for the data that exists. The names of keys and logins in the password store contain the folder of the project and the readable id, because all projects on a machine share that store. Nothing renames the old entries: the user enters the keys and logins again, and Agents > Connections shows what is missing. The web app does not open the password store, so it writes down which initiative was deleted, and the controller removes its keys when it starts the next time. The password store cannot list its entries. The controller therefore writes the name of each entry that it saves, and never its value, to the local data of the initiative, and this list stays until the entries are removed. Tell the user the names of the old entries, so that they can delete them. The saved changes of earlier tasks (`.atelier/.local/agents/changes/tasks/`) keep the old id, because it is a path in the Git states that they point to. Atelier would otherwise lose files from them without a message. Delete the index of the old id there (`changes/initiative-<old id>.index`) and the entry of the open claim, so that this step does not report the whole workspace as changed. On another machine, the local data still has the old id, and the new name is not stored next to it. The instructions therefore say how an agent finds which initiative it was: the folder was renamed in Git, and `git log --follow` on its settings shows it. The dialog for a new initiative gets a field for the id, filled in from the title. Atelier no longer creates an initiative by itself. Today, `ensureInitialized` does so whenever there is none, also for commands that only read. In a workspace without an initiative, the web app and the listener start and wait, the browser shows the dialog, and commands that need an initiative fail and say how to create one. `atelier init` needs a title. This also applies after you delete the last initiative, and on a branch without one. If an existing initiative is still called Untitled Initiative, the instructions for upgrading say to ask the user for an id. Change the first steps in the README, `SKILL.md`, and the tutorial in this step too, because they rely on the automatic one.",
         "status": "pending",
         "capability": "implement-hard",
         "dependsOn": [
@@ -78,15 +89,23 @@
           "`bun test` and `bun run typecheck` pass",
           "No type or function with workspace in its name holds the data of a single initiative",
           "A workspace with two initiatives keeps separate settings for both",
+          "The embedded Playbook has the id `hyperagentic` in the code and in this workspace",
+          "Opening a folder without an initiative creates none, in the web app, with a listener, and with commands that only read, such as `drift` and the list of initiatives. Creating one there gives exactly one. A test checks this",
+          "A new user gets from an empty folder to the first page with the steps in the README",
           "Two initiatives cannot have the same id, and a title without letters that fit still gets a valid one",
           "Costs, conversations, and the inbox of this initiative are still there under the new id",
-          "A workspace from version 0.2.0 reaches the gate, and does not look empty"
+          "A workspace from version 0.2.0 reaches the gate, and does not look empty",
+          "The changes of an old plan step are the same as before: `bun run src/bin.ts result <step> --changes`",
+          "If you delete an initiative and create one with the same id, it has no costs, signals, settings, or keys of the old one. A test checks this, also with a key of a single agent and with a login for a server that is no longer in the settings",
+          "The same is true if the deletion and the new initiative arrive through Git, and switching to a branch without an initiative and back keeps its costs, conversations, and open tasks, also one that waits for an answer while a listener runs. The test uses a workspace with only this initiative. A test checks both",
+          "Two projects on one machine, each with an initiative that has the same id, do not share a key or a login. A test checks this",
+          "If the id is taken, the dialog and the command say so, and you can enter another one"
         ]
       },
       {
         "id": "names-signal",
         "title": "Give signals only tasks",
-        "description": "Merge the items of a signal into its tasks. A task contains what was asked for, its source, its status, and its result. The status of a signal follows from its tasks: ready, claimed, waiting, or done. Remove acknowledging a signal, and let an agent finish everything that is left in it instead. Finish or cancel all open signals first. Then nothing has to be converted, because signals stay on the machine and are not in Git.",
+        "description": "Merge the items of a signal into its tasks. A task contains what was asked for, its source, its status, and its result. The status of a signal follows from its tasks: ready, claimed, waiting, or done. Give the actions of signals their new names in the same step, because they are stored in every signal. Remove acknowledging a signal, and let an agent finish everything that is left in it instead. The signal that executes this plan is open during this step. Finish or cancel all other open ones. Old signals do not all name their initiative, which is 28 here, and the code for guessing it is removed. So write the initiative into them first, as the old code would have found it (`initiativeOf` in `src/application/signal-tasks.ts`). Then convert every signal in `.atelier/.local/signals.json`, also the finished ones, because Atelier Impact calculates from them. Add the change to the instructions for upgrading.",
         "status": "pending",
         "capability": "implement-hard",
         "dependsOn": [
@@ -95,13 +114,16 @@
         "acceptance": [
           "`bun test` and `bun run typecheck` pass",
           "There is one list in a stored signal, and the status is not stored next to it",
-          "The tests for two agents at once and for lost claims still pass: `bun test src/concurrency.test.ts src/agent-routing.test.ts`"
+          "No stored signal and no code uses an old action name, and every kind of request still reaches the same agent with Auto",
+          "The signal of this plan still has all its steps, with their status, claim, and dependencies",
+          "The tests for two agents at once and for lost claims still pass: `bun test src/concurrency.test.ts src/agent-routing.test.ts`",
+          "There are as many signals as before, each one names its initiative, and Atelier Impact shows the same times"
         ]
       },
       {
         "id": "names-cli",
         "title": "Change the commands and the HTTP routes",
-        "description": "Give the commands, options, routes, and fields in results the names in the two tables on the plan page. Old ones do not exist any more. Routes name the initiative, and the hidden header disappears. Give each Playbook and extension a command and a route of its own, with its records, operations, templates, and phases. Core creates them from what the Playbook registers, so a Playbook brings no code for commands. An id that is already a command of Core is refused. A new decision without an id gets one from its title, and a number or a random id is not used. Update the scripts in this repository, the workflows, and `AGENTS.md`.",
+        "description": "Give the commands, options, routes, and fields in results the names in the two tables on the plan page. Old ones do not exist any more. Routes name the initiative, and the hidden header disappears. Give each Playbook and extension a command and a route of its own, with its records, operations, templates, and phases. Core creates them from what the Playbook registers, so a Playbook brings no code for commands. An extension without a Playbook has its routes under `extensions` instead of `playbooks`. One that only adds to an existing Playbook (`extendsPlaybookId`) also counts as one without, and its command works in every initiative that uses the extended Playbook. Each extension has one id for its command, its routes, and results: the one in its code, or the name of its folder. An id that is already a command of Core is refused. An unknown command fails with a message that points to `atelier --help` and `atelier --skill`, and does not name the new command for an old one. A new decision without an id gets one from its title, and a number or a random id is not used. Update the scripts in this repository, the workflows, and `AGENTS.md`. Also replace every command that Atelier prints or gives to agents: in `SKILL.md`, the references, the instructions of the Playbook (`skillFragment`), the page templates, the messages of checks, and the messages of tasks, such as those of a grilling. An agent that starts after this step only knows these. Change everything that calls the old routes in the same step: the browser, the helpers for extensions, the controller, and the scripts. If the id from a title is taken, Atelier refuses and asks for another one, as for initiatives. An operation of a Playbook cannot be called `record`, `template`, or `phase`, because its command already has these.",
         "status": "pending",
         "capability": "implement",
         "dependsOn": [
@@ -110,33 +132,25 @@
         ],
         "acceptance": [
           "Every new command and route in the tables works",
+          "An unknown command, such as `get-page`, fails and names `atelier --help` and `atelier --skill`",
+          "Every command in `SKILL.md`, the references, the templates, and the messages that Atelier writes exists. A test checks this",
           "A request without an initiative cannot reach data of one",
-          "A decision that is created without an id gets a readable one, also if the title is already taken",
-          "`atelier hyperagentic --help` lists everything that the Playbook registers, and no command of Core reaches its records or runs its operations",
+          "A decision that is created without an id gets a readable one, and a title that is already taken is refused with a message that names `--id`",
+          "`atelier hyperagentic --help` lists everything that the Playbook registers, and Core has no command `record` and runs no operation of a Playbook. Commands for pages and records in general, such as `artifact get`, `reconcile`, and `search`, still work on both",
+          "The command of a Playbook refuses an initiative that uses another Playbook, and names the right one",
           "An extension gets its own command, and one with the id of a Core command is refused with a clear message",
+          "An extension without a Playbook, whose folder and id differ, has the same id in its command, its routes, and results",
+          "The command and a route of an extension that adds to the Hyperagentic Playbook work in an initiative that uses it. A test checks this",
           "No result of a command or a route contains a word from the list of old words",
           "The help text shows only new names: `bun test src/names.test.ts`",
-          "`bun run export:pages` works"
-        ]
-      },
-      {
-        "id": "names-agents",
-        "title": "Change what agents read",
-        "description": "Update the tools of the built-in agents, their system instructions, the instructions that the Playbook adds, the names of signal actions, and `SKILL.md`. Try it with a real agent on a copy of the workspace.",
-        "status": "pending",
-        "capability": "implement",
-        "dependsOn": [
-          "names-cli"
-        ],
-        "acceptance": [
-          "Every command in `SKILL.md` and in the instructions exists. A test checks this",
-          "A built-in agent handles a comment, a decision, and a plan step without calling an old command"
+          "`bun run export:pages` works",
+          "The browser, an extension with its own route, and a running controller work with the new routes. This was tried on a copy with a port of its own. The model service from the tests (`src/testing`) is enough for the controller"
         ]
       },
       {
         "id": "names-extension",
         "title": "Change the extension interface",
-        "description": "Give everything that the package exports the new names, in the main entry, the client, the model, and the Playbooks. Move the embedded Playbook to it, and change its id to `hyperagentic`, also in this workspace and in the instructions for upgrading. Results name the Playbook next to everything that it registered, such as agents, page types, and kinds of signals. Tools of built-in agents and blocks in pages start with the id of the Playbook.",
+        "description": "Give everything that the package exports the new names, in the main entry, the client, the model, and the Playbooks. Move the embedded Playbook to it. The standalone program loads extensions in its own way (`src/infrastructure/extensions/standalone-extension-builder.ts`), and today it only registers their blocks. It has to register everything that an extension brings, like the normal build, and offer every name that the client and the model export. The names are in a text there, so renaming with the compiler does not change them, and some are missing already. Derive them from the exports, or compare both in a test. Results name the Playbook next to everything that it registered, such as agents, page types, and kinds of signals. Tools of built-in agents start with the id of the Playbook. The instructions for agents get the new placeholders and tool names in this step too. A placeholder in a page has three parts: `[[hyperagentic:block:phase-questions]]` and `[[hyperagentic:diagram:login]]`. This also applies where Atelier looks for links between pages and records. Convert the placeholders that are shown as a block or a diagram in all pages of this workspace, also in archived ones, but not those in code or in examples, and add this to the instructions for upgrading.",
         "status": "pending",
         "capability": "implement",
         "dependsOn": [
@@ -146,13 +160,30 @@
         "acceptance": [
           "The embedded Playbook uses only the public interface",
           "An extension from the tests, with a Playbook, a view, an operation, an agent, and a source for keys, works with the new names",
-          "The instructions for upgrading list every name that an extension has to change"
+          "The extension from the tests also works in the standalone program, with its view and its placeholder. `bun run check:binary` tries it",
+          "The instructions for upgrading list every name that an extension has to change",
+          "Every block and diagram in a page is shown, also in archived pages, and there are as many as before"
+        ]
+      },
+      {
+        "id": "names-agents",
+        "title": "Change what agents read",
+        "description": "Update the tools of the built-in agents, their system instructions, the instructions that the Playbook adds, and `SKILL.md`. Try it with a real agent on a copy of the workspace, with a port of its own. The copy is another folder, so it has no key. Start it, and ask the user with a question to enter a key there. Say that the trial costs money.",
+        "status": "pending",
+        "capability": "implement",
+        "dependsOn": [
+          "names-cli",
+          "names-extension"
+        ],
+        "acceptance": [
+          "The instructions use the words of the glossary, and describe the grilling, the gate, and waiting for several questions as they work now",
+          "A built-in agent handles a comment, a decision, and a plan step without calling an old command"
         ]
       },
       {
         "id": "names-screens",
         "title": "Require the screens of a Playbook",
-        "description": "A Playbook has to bring the overview of an initiative, the cover of a phase, and Atelier Impact. Make them required in the public interface, and remove the plain screens from Core. If one is missing, Atelier says which Playbook and which screen, and the rest of the browser still works. The parts that a Playbook can build its screens from, such as the list of measures, stay in the public interface. An extension that adds to an existing Playbook does not need them. Update the guide for extensions with a small example of all three screens, and add the change to the instructions for upgrading.",
+        "description": "A Playbook has to bring the overview of an initiative, the cover of a phase, and Atelier Impact. Make them required in the public interface, and remove the plain screens from Core. If one is missing, Atelier says which Playbook and which screen, and the rest of the browser still works. The parts that a Playbook can build its screens from, such as the list of measures, stay in the public interface. An extension that adds to an existing Playbook does not need them. The published export also has to contain the browser code of the extensions. Today, `atelier export` only adds it in the standalone program, and not from npm or this repository. Update the guide for extensions with a small example of all three screens, and add the change to the instructions for upgrading.",
         "status": "pending",
         "capability": "implement",
         "dependsOn": [
@@ -160,14 +191,15 @@
         ],
         "acceptance": [
           "Core has no screen of its own for the overview, the cover of a phase, or Atelier Impact",
-          "A Playbook without one of them does not compile, and in the browser a message names the missing screen",
+          "A Playbook that is written in TypeScript with the new type does not compile without all three. For any other one, such as a Playbook in `playbook.yaml`, the browser names the missing screen",
+          "The three screens of a Playbook from an extension are shown in the web app, in the standalone program, and in an export from npm, from this repository, and from the standalone program. This was tried, and tests cover it",
           "The example from the guide works as it is written, and is part of the tests"
         ]
       },
       {
         "id": "names-browser",
         "title": "Change the browser",
-        "description": "Change labels, tips, messages, empty screens, and dialogs, and the names of components and files. Use Reconcile instead of Align, Queue instead of batch, Iterations, Decisions, Sources, and Glossary. Say page or record instead of artifact. Name the Playbook where you choose or manage something that comes from it. Put the initiative into every address that belongs to one, also in the static export, and remove the memory of the shown initiative that this replaces. Read every screen, because a list of words does not find a sentence that is only odd.",
+        "description": "Change labels, tips, messages, empty screens, and dialogs, and the names of components and files. Use Reconcile instead of Align, Queue instead of batch, Iterations, Decisions, Sources, and Glossary. Say page or record instead of artifact. Name the Playbook where you choose or manage something that comes from it. Put the initiative into every address that belongs to one, also in the static export, and let such an address alone decide which initiative the tab shows. Addresses without an initiative stay, such as `/docs`. For them, the tab still remembers which initiative it showed last. Texts can contain complete addresses, such as `/archive/iter-2dbfc48b/pages/solution-capabilities`. Convert the links in pages, archived pages, and records, and the addresses that comments store. Leave examples as they are, such as the column Today in the tables of the proposal. Add this to the instructions for upgrading. Links also have to work in the published export, which is in a subfolder. Read every screen, because a list of words does not find a sentence that is only odd.",
         "status": "pending",
         "capability": "implement",
         "dependsOn": [
@@ -176,15 +208,17 @@
         ],
         "acceptance": [
           "Every screen was opened and read, in light and dark, and there are screenshots",
-          "Links between pages work, also in archived pages and old comments",
-          "An address opens the same initiative in every tab, also while another initiative is open",
+          "Links between pages work, also in archived pages and old comments, and in the static export in a subfolder",
+          "No link in this workspace and no address that a comment stores is an old one. The report lists the places that were left because they are examples",
+          "An address with an initiative opens the same one in every tab, also while another initiative is open",
+          "If a tab shows an initiative, opens a page of the documentation, and reloads, it still shows the same initiative, also while another one is open. A test checks this",
           "The count for the browser in `src/names.test.ts` is zero"
         ]
       },
       {
         "id": "names-review-code",
         "title": "Review the code and the interfaces",
-        "description": "Look for what the tests do not find: a new name that means something else, two names for one thing, comments in the code that describe the old model, stored data that no upgrade covers, and behavior that changed by accident. Compare with the glossary, term by term.",
+        "description": "Look for what the tests do not find: a new name that means something else, two names for one thing, comments in the code that describe the old model, stored data that no upgrade covers, and behavior that changed by accident. Compare with the glossary, term by term: the code has to use the word, do what the definition says, and keep what the term says is always true.",
         "status": "pending",
         "capability": "review",
         "dependsOn": [
@@ -192,7 +226,27 @@
           "names-browser"
         ],
         "acceptance": [
+          "Every term of the glossary was compared with the code, and the report says so for each area",
           "Every finding is fixed, or is on the page What is left with a reason"
+        ]
+      },
+      {
+        "id": "names-decisions",
+        "title": "Compare the code with every decision",
+        "description": "Read all accepted decisions, one after another, and check in the code that Atelier does what each one says. If the code is wrong and the fix is small and clear, fix it with a test. Start with the three that are known: comments on deleted diagrams and questions are not reported, the search does not find Atelier Impact, and every comment has the size of the window. If a decision is wrong, or it is not clear which side is right, ask the user with a question. Then update the texts of the decisions: commands, addresses, files, and names in the code that this plan changed, and notes about what is not done yet or what this plan will change. About 20 decisions link to pages that are archived. Such a link opens the start page, so point it to the archived page. The choices stay the same. If a verdict has to change, collect all of them in one question, with the old and the new text. Save them once the user has answered, with the answer as the approval. Look for decisions that no longer apply or contradict each other, and ask before one is replaced. Then read the other current content of this workspace: the diagrams, the glossary, and the pages that are not archived. Where it describes Atelier as it is today, bring it in line with the code: commands, routes, files, names of types, and how things work. Update the diagrams in place. Leave proposals, sources, answered questions, and history as they are.",
+        "status": "pending",
+        "capability": "implement",
+        "dependsOn": [
+          "names-review-code"
+        ],
+        "acceptance": [
+          "Every accepted decision was compared with the code, and the report lists the result for each one",
+          "Every command, address, file, and name in the code that an accepted decision presents as current exists, and every link in it opens the right page. Old ones are only left where the text says that they are old",
+          "No diagram, glossary term, or page that is not archived presents a command, route, file, or type as current that does not exist. The report lists what was left as history",
+          "The three known differences are fixed, and their rows are gone from the page What is left",
+          "Every other difference is fixed, or is a question for the user",
+          "No verdict was changed without an answer of the user",
+          "`drift` lists nothing that was not drifted before this step, except what waits for an answer of the user"
         ]
       },
       {
@@ -202,7 +256,7 @@
         "status": "pending",
         "capability": "author",
         "dependsOn": [
-          "names-review-code"
+          "names-decisions"
         ],
         "acceptance": [
           "Every page was read in full",
@@ -212,29 +266,16 @@
         ]
       },
       {
-        "id": "names-convert",
-        "title": "Upgrade the other project through the gate",
-        "description": "Ask the user where the project is. Commit its state or keep a copy. Start the new Atelier there, and give the prompt that it prints to a coding agent, first on a copy and then in the project itself. The agent also reads the pages, records, and extensions there, and changes old words where they mean something in Atelier. If the instructions are unclear, fix the instructions.",
+        "id": "names-review-final",
+        "title": "Review everything together",
+        "description": "Try the whole upgrade once more: give a coding agent the prompt that Atelier prints for the copy of this workspace from before the plan. Work on a second copy, so that the first stays as it was. If the instructions are unclear, fix them and try again. Then start with an empty folder and follow the tutorial. Then use the browser, the CLI, a built-in agent, and an extension. Read the documentation next to them. Remove the counts from the check for names, so that it allows nothing that is not on the list of exceptions.",
         "status": "pending",
-        "capability": "author",
+        "capability": "review",
         "dependsOn": [
           "names-docs"
         ],
         "acceptance": [
-          "Atelier starts there, the workspace is valid, and it has as many pages, records, comments, and iterations as before",
-          "The agent needed nothing that is not in the prompt"
-        ]
-      },
-      {
-        "id": "names-review-final",
-        "title": "Review everything together",
-        "description": "Start with an empty folder and follow the tutorial. Then use the browser, the CLI, a built-in agent, and an extension. Read the documentation next to them. Remove the counts from the check for names, so that it allows nothing that is not on the list of exceptions.",
-        "status": "pending",
-        "capability": "review",
-        "dependsOn": [
-          "names-convert"
-        ],
-        "acceptance": [
+          "The copy from before the plan opens after the upgrade, is valid, and has as many pages, records, comments, and iterations as before. The agent needed nothing that is not in the prompt",
           "All checks of this plan pass",
           "No old word is left without a written reason"
         ]
@@ -308,7 +349,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-27T18:40:30.393Z"
+    "updatedAt": "2026-12-27T20:35:20.279Z"
   },
-  "updatedAt": "2026-12-27T18:40:30.393Z"
+  "updatedAt": "2026-12-27T20:35:20.279Z"
 }

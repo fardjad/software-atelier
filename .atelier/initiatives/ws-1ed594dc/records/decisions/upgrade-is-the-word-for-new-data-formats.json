@@ -1,0 +1,25 @@
+{
+  "id": "upgrade-is-the-word-for-new-data-formats",
+  "collection": "decisions",
+  "data": {
+    "id": "upgrade-is-the-word-for-new-data-formats",
+    "title": "Upgrade is the word for new data formats",
+    "verdict": "The step from an old workspace to a new one is called an upgrade. The glossary gets this term instead of Migration policy, with this definition: The change of a workspace to the data format of a newer version. Atelier compares the versions when it opens the workspace. If the workspace is older, it stops and shows a prompt with all instructions, and your agent does the work.",
+    "rationale": "The messages and the plan already use this word, and people search for it. Migration stood for code that runs by itself, which is what the plan removes.\n\n**In the code:** Today, a Playbook has a `migrationPolicy`, and there is a command `migrate`. Both disappear in the step that builds the gate.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T19:05:12.966Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-plan-upgrade-term",
+      "quote": "Upgrade",
+      "at": "2026-12-27T19:03:23.634Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T19:05:12.966Z"
+}

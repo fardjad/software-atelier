@@ -24,10 +24,11 @@ dependsOn:
   - artifact-and-record-and-grilling-are-terms
   - decisions-have-readable-names
   - replaced-decisions-have-their-own-status
+  - placeholders-name-the-playbook-and-the-kind
 title: One language everywhere
 summary: How the code, all interfaces, and the documentation get the same words
   as the glossary.
-updatedAt: 2026-12-27T18:31:34.328Z
+updatedAt: 2026-12-27T19:02:36.700Z
 ---
 
 The glossary has one word for each thing, but the code and the interfaces still use older ones. This proposal brings everything in line: code, stored files, CLI, HTTP interface, extension interface, browser, agent instructions, and documentation.
@@ -109,7 +110,7 @@ A Playbook is a command and a route of its own. Everything that it registers is 
 | Tools of built-in agents | `atelier_incorporate_decision` | `hyperagentic_incorporate_decision` |
 | Kinds of signals, agents, and page types in results | `"action": "execute-plan"` | A field next to it, `"playbook": "hyperagentic"` |
 | Problems found by `validate` | Some name the Playbook | Each one says who found it |
-| Blocks in the text of pages | `block:phase-questions` | `hyperagentic:phase-questions` |
+| Blocks and diagrams in the text of pages | `[[block:phase-questions]]`, `[[diagram:login]]` | `[[hyperagentic:block:phase-questions]]`, `[[hyperagentic:diagram:login]]` |
 
 `atelier hyperagentic --help` lists everything from the Playbook. An extension works the same way with its own id. An id that is already a command of Core is refused.
 

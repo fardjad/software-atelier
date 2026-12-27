@@ -1,0 +1,25 @@
+{
+  "id": "the-grilling-loop-comes-before-the-new-names",
+  "collection": "decisions",
+  "data": {
+    "id": "the-grilling-loop-comes-before-the-new-names",
+    "title": "The grilling loop comes before the new names",
+    "verdict": "The grilling loop is built before the plan One language everywhere is executed.",
+    "rationale": "The big plan can then be grilled with it. The price is some extra work: the plan changes the commands, routes, and signals that the loop uses.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T19:00:47.373Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-grill-when",
+      "quote": "Before it",
+      "at": "2026-12-27T19:00:27.759Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T19:00:47.373Z"
+}

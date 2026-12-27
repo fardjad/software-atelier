@@ -1,0 +1,38 @@
+{
+  "id": "q-grill-when",
+  "collection": "questions",
+  "data": {
+    "id": "q-grill-when",
+    "phase": "discuss",
+    "title": "When do we build it?",
+    "prompt": "The plan One language everywhere changes commands, routes, the format of signals, and the extension interface. The loop uses all of them.\n\nUntil then, an agent can still do the loop by hand, as I do now for this plan.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "after",
+        "label": "After the plan One language everywhere",
+        "description": "It is built once, with the new names. You wait until 15 steps are done.",
+        "recommended": true
+      },
+      {
+        "id": "before",
+        "label": "Before it",
+        "description": "You have it sooner, and the big plan can use it. Its commands, routes, and tasks are then changed again by the plan, which is some extra work."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "before"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:00:27.759Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:00:00.000Z",
+    "updatedAt": "2026-12-27T19:00:27.759Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:00:27.908Z"
+}

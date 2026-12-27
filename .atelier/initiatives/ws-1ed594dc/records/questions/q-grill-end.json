@@ -1,0 +1,43 @@
+{
+  "id": "q-grill-end",
+  "collection": "questions",
+  "data": {
+    "id": "q-grill-end",
+    "phase": "discuss",
+    "title": "When is the loop finished?",
+    "prompt": "An agent that wrote the last changes tends to agree with itself.\n\n**Example from today:** I had read the plan many times. Only when I compared each step with the code did I notice that one step uses the command `atelier hyperagentic`, although a later step creates that name.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "fresh",
+        "label": "When an agent without earlier context finds nothing new",
+        "description": "The architect works through the rounds with you. Then the reviewer reads the page for the first time. If it finds something, there is another round. It costs one more agent run.",
+        "recommended": true
+      },
+      {
+        "id": "same",
+        "label": "When the same agent finds nothing new",
+        "description": "Cheaper, but it can miss its own mistakes."
+      },
+      {
+        "id": "you",
+        "label": "Only when you stop it",
+        "description": "Each round ends with a summary, and you decide if there is another one."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "fresh"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T18:58:44.459Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:00:00.000Z",
+    "updatedAt": "2026-12-27T18:58:44.459Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T18:58:44.558Z"
+}

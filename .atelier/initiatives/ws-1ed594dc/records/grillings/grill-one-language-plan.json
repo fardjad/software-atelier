@@ -1,0 +1,37 @@
+{
+  "id": "grill-one-language-plan",
+  "collection": "grillings",
+  "data": {
+    "id": "grill-one-language-plan",
+    "page": "one-language-plan",
+    "title": "One language everywhere: plan",
+    "phase": "plan",
+    "dependsOn": [
+      "page:one-language-plan",
+      "record:plan:default"
+    ],
+    "status": "clear",
+    "repeat": true,
+    "maxRounds": 10,
+    "note": "Continues the earlier grillings, which reached their limit. All their findings are corrected.",
+    "startedAt": "2026-12-27T20:35:21.332Z",
+    "finishedAt": "2026-12-27T20:40:57.512Z",
+    "rounds": [
+      {
+        "by": "interview",
+        "summary": "Read the plan again after all corrections. Nothing new came up.",
+        "found": [],
+        "questions": [],
+        "at": "2026-12-27T20:35:23.895Z"
+      },
+      {
+        "by": "fresh",
+        "summary": "An eighth agent without context read the plan, compared it with the code, the stored data, all commands and routes, and the decisions, and tried parts of it on copies. It found nothing.",
+        "found": [],
+        "questions": [],
+        "at": "2026-12-27T20:40:57.512Z"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-27T20:40:57.568Z"
+}

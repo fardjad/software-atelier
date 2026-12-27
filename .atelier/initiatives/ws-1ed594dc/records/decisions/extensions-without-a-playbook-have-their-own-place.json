@@ -1,0 +1,27 @@
+{
+  "id": "extensions-without-a-playbook-have-their-own-place",
+  "collection": "decisions",
+  "data": {
+    "id": "extensions-without-a-playbook-have-their-own-place",
+    "title": "Extensions without a Playbook have their own place",
+    "verdict": "An extension that brings no Playbook uses `/api/initiatives/:id/extensions/<id>/…` for its routes, and `atelier <id> …` for its commands. One that brings a Playbook uses `/playbooks/<id>/…`. An extension has one id for everything: the one in its code, or the name of its folder if it has none.",
+    "rationale": "The address says what something is, and an extension without a Playbook is not called one.\n\n**Example:** The extension in `.atelier/extensions/jira-sync/` adds the operation `import-tickets` and a route for a webhook. The command is `atelier jira-sync import-tickets`, and the route starts with `/api/initiatives/software-atelier/extensions/jira-sync/`.\n\n**In the code:** Today, routes use the id in the code, and operations use the name of the folder (`src/infrastructure/extensions/workspace-extensions.ts`), so one extension can have two names.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "what-a-playbook-adds-is-recognizable"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T19:23:27.190Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-plan-extension-names",
+      "quote": "A place of its own: /extensions/jira-sync",
+      "at": "2026-12-27T19:19:42.869Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T19:23:27.190Z"
+}

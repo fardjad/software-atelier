@@ -1,0 +1,43 @@
+{
+  "id": "q-grill-place",
+  "collection": "questions",
+  "data": {
+    "id": "q-grill-place",
+    "phase": "discuss",
+    "title": "Where does the grilling loop belong?",
+    "prompt": "The page The grilling loop has the details. The loop needs a few things: tasks, waiting for your answers, a list of rounds, and rules for when it is finished.\n\n**Example of the difference:** Somebody writes a Playbook for incident reviews. With the first option, it has no Grill button unless its author builds one, but the parts for it are there. With the second one, every Playbook has it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "playbook",
+        "label": "In the Hyperagentic Playbook",
+        "description": "The Playbook has the action, the rounds, and the rules. Core only learns that a task can wait for several answers, which every Playbook can use. This fits the glossary, where Grilling is in the area Hyperagentic, and the test that keeps the word out of Core.",
+        "recommended": true
+      },
+      {
+        "id": "core-loop",
+        "label": "A general loop in Core, and grilling uses it",
+        "description": "Core gets something like repeat until nothing is found. A second Playbook could use it for its own checks. Today, nothing else needs it, so we would have to guess what it must be able to do."
+      },
+      {
+        "id": "core",
+        "label": "Completely in Core",
+        "description": "Every Playbook has the button. Core then contains a way of working, which it does not have today."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "playbook"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T19:00:21.262Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T19:00:00.000Z",
+    "updatedAt": "2026-12-27T19:00:21.262Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T19:00:21.384Z"
+}

@@ -1,0 +1,28 @@
+{
+  "id": "saved-keys-belong-to-a-project-folder",
+  "collection": "decisions",
+  "data": {
+    "id": "saved-keys-belong-to-a-project-folder",
+    "title": "Saved keys belong to a project folder",
+    "verdict": "In the password store of the system, the name of a key or login contains the folder of the project and the readable id of the initiative. If the folder moves or gets another name, you enter the keys again. You also enter them again once when the initiatives get readable ids.",
+    "rationale": "All projects on a machine share the password store, under the service `software-atelier`. With readable ids, two projects can both have an initiative called `api`, and they would share a key if the name only had the id. The readable id stays the only one, so there is no second name to store or look up.\n\n**In the code:** Today the name is the id of the initiative, such as `ws-1ed594dc`, with the agent or `mcp/<hash>` after it (`src/infrastructure/agents/model-access.ts` and `pi/mcp-connections.ts`).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "an-initiative-has-a-readable-id",
+      "a-key-belongs-to-one-initiative"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T19:02:36.530Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-plan-keys",
+      "quote": "The folder of the project and the readable id",
+      "at": "2026-12-27T19:02:06.559Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T19:02:36.530Z"
+}

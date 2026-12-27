@@ -1,0 +1,25 @@
+{
+  "id": "a-plan-says-if-it-was-not-grilled",
+  "collection": "decisions",
+  "data": {
+    "id": "a-plan-says-if-it-was-not-grilled",
+    "title": "A plan says if it was not grilled",
+    "verdict": "If a plan was never grilled, or its text changed after it was grilled, the plan shows a notice. You can still execute it.",
+    "rationale": "You decide if a plan needs grilling. A small plan often does not, so blocking it would only be in the way.\n\n**Example:** You grill a plan, and a day later somebody adds a step. The plan then says: This plan changed after it was grilled. It looks like the notice that a plan without a review step already has.\n\nAtelier notices the change because the record of the grilling depends on the plan and drifts with it.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T18:59:26.272Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-grill-execute",
+      "quote": "A notice on the plan, and you can still execute it",
+      "at": "2026-12-27T18:59:09.509Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T18:59:26.272Z"
+}
