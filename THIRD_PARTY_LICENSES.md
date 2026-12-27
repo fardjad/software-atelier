@@ -49,3 +49,6 @@ Full license texts for every transitive npm dependency are included in each pack
 ## Standalone binaries (Bun runtime)
 
 Standalone executables distributed via GitHub Releases are compiled with [Bun](https://bun.sh) (`bun build --compile`). Bun is licensed under the MIT License and embeds WebKit/JavaScriptCore components licensed under BSD-2-Clause and LGPL-2.1. See <https://github.com/oven-sh/bun/blob/main/LICENSE.md> for full Bun runtime notices.
+
+- **Pi** (`@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `@earendil-works/pi-tui`, and the other `@earendil-works/pi-*` packages): MIT License, Mario Zechner and Earendil Works
+- **Packages that Pi needs** (such as the SDKs of Anthropic, AWS, Google, and OpenAI): MIT / Apache-2.0 / BSD-3-Clause / ISC / BlueOak-1.0.0 / 0BSD

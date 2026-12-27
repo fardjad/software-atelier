@@ -99,6 +99,21 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(violations).toEqual([]);
   });
 
+  test("only one folder uses Pi, and nothing else loads it", async () => {
+    const folder = "src/infrastructure/agents/pi/";
+    const wrong: string[] = [];
+    for (const path of await listTsFilesRecursive("src")) {
+      if (path.startsWith(folder) || path.endsWith(".test.ts")) continue;
+      const text = await Bun.file(path).text();
+      if (
+        /(from|import)\s*\(?\s*["'](@earendil-works\/|[^"']*\/pi\/)/.test(text)
+      ) {
+        wrong.push(path);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   test("m-playbook-zero-privilege-parity: Playbooks import only public Core entrypoints and never touch filesystem APIs", async () => {
     const playbookFiles = await listTsFilesRecursive("src/playbooks");
     const forbiddenPatterns: readonly {

@@ -117,3 +117,12 @@ export function contextText(
     "Open more with `atelier overview`, `atelier result <id>`, and `atelier result <id> --changes [--file <name>]`.",
   ].join("\n\n");
 }
+
+export function findSource(
+  sources: readonly SourceOverview[],
+  id: string,
+): SourceOverview {
+  const found = sources.find((s) => s.id === id);
+  if (found) return found;
+  throw new Error(`There is no step "${id}". List them with: atelier overview`);
+}

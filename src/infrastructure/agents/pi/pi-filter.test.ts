@@ -3,21 +3,34 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Terminal } from "@xterm/headless";
-import { BUILTIN_SLASH_COMMANDS } from "../../../node_modules/@earendil-works/pi-coding-agent/dist/core/slash-commands.js";
-import { CORE_AGENTS, effectiveSettings } from "../../model/index.ts";
+import { BUILTIN_SLASH_COMMANDS } from "../../../../node_modules/@earendil-works/pi-coding-agent/dist/core/slash-commands.js";
+import { CORE_AGENTS, effectiveSettings } from "../../../model/index.ts";
 import {
-  type InstanceProcess,
-  startInstanceProcess,
-} from "./simulated-instance/process.ts";
-import type { FromInstance, Step } from "./simulated-instance/protocol.ts";
+  type Answer,
+  startModelService,
+} from "../../../testing/model-service.ts";
+import type { InstanceProcess } from "../controller.ts";
+import { createStartInstance } from "../instance-process.ts";
+import type { FromInstance } from "../protocol.ts";
 
 const COLS = 110;
 const ROWS = 40;
 const SKILL = "tidy-pages";
+const MODEL = "example/small";
+
+/** What the model answers to a prompt, one after the other. */
+const scripts = new Map<string, Answer[]>();
+const service = startModelService(({ messages, last }) => {
+  const prompt = messages.findLast((m) => m.role === "user")?.text ?? "";
+  return scripts.get(prompt)?.shift() ?? `Answer to ${last.slice(0, 80)}`;
+});
 
 /** A real process with the real interface of Pi, and a terminal that shows what it draws. */
 class Console {
-  readonly messages: FromInstance[] = [];
+  readonly messages: {
+    readonly name: keyof FromInstance;
+    readonly data: unknown;
+  }[] = [];
   exited = false;
   readonly #term = new Terminal({
     cols: COLS,
@@ -30,12 +43,39 @@ class Console {
     const agent = CORE_AGENTS.agents[0];
     if (!agent) throw new Error("There is no agent");
     const { settings } = effectiveSettings(agent);
-    this.process = startInstanceProcess(
-      { agent, settings, models: ["example/small"], tools: ["Run"], cwd },
+    const start = createStartInstance({ env: { ...process.env, HOME: cwd } });
+    this.process = start(
       {
-        onMessage: (message) => {
-          this.messages.push(message);
-          if (message.type === "draw") this.#term.write(message.data);
+        instanceId: "assistant-1",
+        cwd,
+        agent,
+        settings: { ...settings, model: MODEL, shell: false },
+        models: null,
+        tools: [
+          {
+            name: "atelier_run",
+            label: "Run",
+            description: "Takes a moment",
+            input: {
+              type: "object",
+              properties: { what: { type: "string" } },
+              required: ["what"],
+            },
+          },
+        ],
+      },
+      {
+        hear: (name, data) => {
+          this.messages.push({ name, data });
+          if (name === "draw") {
+            this.#term.write((data as FromInstance["draw"]).text);
+          }
+        },
+        answer: async (name) => {
+          if (name === "key")
+            return { address: service.address, key: "sk-test" };
+          await Bun.sleep(700);
+          return "Ran";
         },
         onExit: () => {
           this.exited = true;
@@ -69,16 +109,16 @@ class Console {
 
   async open(): Promise<void> {
     await this.until("ready", () => this.count("ready") > 0);
-    this.process.send({ type: "show", cols: COLS, rows: ROWS });
-    await this.until("drawn", () => this.screen().includes("example/small"));
+    this.process.tell("console", { type: "show", cols: COLS, rows: ROWS });
+    await this.until("drawn", () => this.screen().includes(MODEL));
   }
 
-  count(type: FromInstance["type"]): number {
-    return this.messages.filter((m) => m.type === type).length;
+  count(name: keyof FromInstance): number {
+    return this.messages.filter((m) => m.name === name).length;
   }
 
   key(data: string): void {
-    this.process.send({ type: "input", data });
+    this.process.tell("console", { type: "input", data });
   }
 
   async type(text: string, enter = "\r"): Promise<void> {
@@ -94,8 +134,9 @@ class Console {
     await this.until(`${text} is refused`, () => this.screen().includes(why));
   }
 
-  task(prompt: string, steps: readonly Step[]): void {
-    this.process.send({ type: "task", prompt, steps });
+  task(prompt: string, answers: Answer[]): void {
+    scripts.set(prompt, answers);
+    this.process.tell("task", { prompt, fresh: true });
   }
 }
 
@@ -117,12 +158,21 @@ beforeAll(async () => {
   );
 });
 
-afterAll(() => {
-  for (const c of consoles) c.process.stop();
+afterAll(async () => {
+  await Promise.all(consoles.map((c) => c.process.quit()));
+  service.stop();
   rmSync(cwd, { recursive: true, force: true });
 });
 
-const WORKS = ["compact", "copy", "hotkeys", "model", "session", "thinking"];
+const WORKS = [
+  "compact",
+  "copy",
+  "export",
+  "hotkeys",
+  "model",
+  "session",
+  "thinking",
+];
 const WITHOUT_TASK = ["reload", "tree"];
 const SPECIAL = ["new", "quit"];
 
@@ -143,8 +193,8 @@ describe("Pi in a console of Atelier", () => {
     await c.refuses("/import /etc/hostname", "/import is not available here.");
     await c.refuses("/new", "Use /clear to empty the context.");
     await c.refuses("!echo hello", "Shell commands are off");
-    expect(c.count("chat")).toBe(0);
-    expect(c.count("cleared")).toBe(0);
+    // None of it reached the model.
+    expect(service.requests.some((r) => /^[/!]/.test(r.last))).toBe(false);
     expect(c.exited).toBe(false);
   }, 30_000);
 
@@ -169,10 +219,7 @@ describe("Pi in a console of Atelier", () => {
   test.concurrent("scrolls with the wheel, also in a terminal that opens later", async () => {
     const c = await start();
     const lines = Array.from({ length: 80 }, (_, i) => `line ${i + 1}.`);
-    c.task("Long", [
-      { kind: "text", text: lines.join("\n\n") },
-      { kind: "result", status: "done", text: "Finished" },
-    ]);
+    c.task("Long", [`${lines.join("\n\n")}\n\nFinished`]);
     await c.until("the end", () => c.screen().includes("Finished"));
     expect(c.screen()).not.toContain("line 1.");
     // Pi turned the mouse on at its start, when no terminal was there.
@@ -186,18 +233,19 @@ describe("Pi in a console of Atelier", () => {
   test.concurrent("marks links, so that the browser can open them", async () => {
     const c = await start();
     c.task("Link", [
-      { kind: "text", text: "Read [the guide](https://example.com/guide)." },
-      { kind: "result", status: "done", text: "Finished" },
+      "Read [the guide](https://example.com/guide).\n\nFinished",
     ]);
     await c.until("the end", () => c.screen().includes("Finished"));
-    const drawn = c.messages.map((m) => (m.type === "draw" ? m.data : ""));
+    const drawn = c.messages.map((m) =>
+      m.name === "draw" ? (m.data as FromInstance["draw"]).text : "",
+    );
     expect(drawn.join("")).toContain("\x1b]8;;https://example.com/guide");
   }, 30_000);
 
   test.concurrent("never ends by itself", async () => {
     const c = await start();
     await c.type("/quit");
-    await c.until("asks Atelier", () => c.count("shut-down") === 1);
+    await c.until("asks Atelier", () => c.count("shutDown") === 1);
     for (const key of ["\x04", "\x03", "\x03", "\x1a"]) c.key(key);
     await c.type("/session");
     await c.until("still works", () => /Tokens/i.test(c.screen()));
@@ -207,36 +255,33 @@ describe("Pi in a console of Atelier", () => {
   test.concurrent("keeps the rules during a task, and after the context is empty", async () => {
     const c = await start();
     c.task("Work", [
-      { kind: "tool", name: "Run", input: "one", output: "1" },
-      { kind: "tool", name: "Run", input: "two", output: "2" },
-      { kind: "tool", name: "Run", input: "three", output: "3" },
-      { kind: "tool", name: "Run", input: "four", output: "4" },
-      { kind: "result", status: "done", text: "Finished" },
+      { tool: "atelier_run", input: { what: "one" } },
+      { tool: "atelier_run", input: { what: "two" } },
+      { tool: "atelier_run", input: { what: "three" } },
+      { tool: "atelier_run", input: { what: "four" } },
+      "Finished",
     ]);
     await c.until("started", () => c.screen().includes("Run one"));
     // Alt+Enter leaves a message for later, and takes another way through Pi.
     await c.refuses("/resume", "/resume is not available here.", "\x1b\r");
     await c.refuses("/clear", "Stop the task first to use /clear.");
     await c.refuses("/tree", "Stop the task first to use /tree.");
-    c.process.send({ type: "stop" });
-    await c.until("stopped", () => c.count("end") === 1);
-    expect(c.messages.find((m) => m.type === "end")).toMatchObject({
-      result: { status: "closed" },
+    c.process.tell("interrupt", null);
+    await c.until("stopped", () => c.count("settled") === 1);
+    expect(c.messages.find((m) => m.name === "settled")?.data).toMatchObject({
+      aborted: true,
     });
     // Atelier reloads an instance without a visible command, and the context stays.
     const draws = c.count("draw");
-    c.process.send({ type: "reload" });
+    c.process.tell("reload", null);
     await c.until("reloaded", () => c.count("draw") > draws);
     await Bun.sleep(300);
-    expect(c.count("cleared")).toBe(0);
     expect(c.screen()).toContain("Run one");
     await c.refuses("/share", "/share is not available here.");
     await c.type("/clear");
-    await c.until("cleared", () => c.count("cleared") === 1);
+    await c.until("cleared", () => !c.screen().includes("Run one"));
     await c.refuses("/fork", "/fork is not available here.");
     await c.type(`/skill:${SKILL}`);
-    await c.until("skill", () =>
-      c.screen().includes(`would now follow the skill ${SKILL}`),
-    );
+    await c.until("skill", () => c.screen().includes("Answer to <skill"));
   }, 30_000);
 });

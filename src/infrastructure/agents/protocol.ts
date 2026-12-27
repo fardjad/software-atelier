@@ -4,8 +4,10 @@ import type {
   Capability,
   EffectiveSettings,
 } from "../../model/index.ts";
+import type { ToolInfo } from "./atelier-tools.ts";
 import type { KeyExtension } from "./key-suppliers.ts";
 import type { Entry } from "./model.ts";
+import type { OfferedModel } from "./model-access.ts";
 
 /** What a controller needs to know about its initiative. It gets it again after each change. */
 export interface ControllerSetup {
@@ -17,6 +19,8 @@ export interface ControllerSetup {
   readonly settings: Readonly<Record<string, EffectiveSettings>>;
   /** Extensions of the workspace that can supply keys. */
   readonly keyExtensions: readonly KeyExtension[];
+  /** What the web app does for agents, with one tool for each operation. */
+  readonly tools: readonly ToolInfo[];
 }
 
 /** What the process of an instance gets when it starts. */
@@ -25,6 +29,16 @@ export interface InstanceSetup {
   readonly cwd: string;
   readonly agent: AgentDefinition;
   readonly settings: EffectiveSettings["settings"];
+  readonly tools: readonly ToolInfo[];
+  /** Null if the service could not be asked. */
+  readonly models: readonly OfferedModel[] | null;
+}
+
+/** What the process adds for itself. */
+export interface InstanceStart extends InstanceSetup {
+  /** An empty folder that Pi uses for its own files. */
+  readonly home: string;
+  readonly retryDelayMs?: number;
 }
 
 export interface InstanceTask {
@@ -43,6 +57,11 @@ export interface ToInstance {
   readonly resume: null;
   /** Until when it may act. After that, somebody else could have its tasks. */
   readonly claim: { readonly until: number };
+  /** Whether it has to stand still. */
+  readonly freeze: { readonly frozen: boolean };
+  readonly models: InstanceSetup["models"];
+  /** Loads skills and instructions again, and keeps the context. */
+  readonly reload: null;
   readonly console:
     | {
         readonly type: "show" | "resize";
@@ -56,6 +75,8 @@ export interface ToInstance {
 /** What an instance tells the controller. */
 export interface FromInstance {
   readonly ready: null;
+  /** The person asked to end this instance. */
+  readonly shutDown: null;
   readonly draw: { readonly text: string };
   readonly entry: Entry;
   /** What it does right now. */
@@ -68,5 +89,7 @@ export interface FromInstance {
     readonly error?: string;
     /** The key that the service rejected, if that is why it stopped. */
     readonly rejectedKey?: string;
+    /** Set if it could not get a key at all. */
+    readonly noAccess?: true;
   };
 }

@@ -192,14 +192,17 @@ export class GitChangeTracker implements ChangeTracker {
     return this.#withIndex("project", index, async (env) => {
       const git = (args: readonly string[], input?: string) =>
         this.#git([`--work-tree=${root}`, ...args], { cwd: root, env, input });
-      await git([
-        "add",
-        "-u",
-        "--",
-        ".",
-        `:(exclude,literal)${own}`,
-        ...NO_DOTENV,
-      ]);
+      // Git refuses to update an empty index, which a new repository has.
+      if (await git(["ls-files", "-z"])) {
+        await git([
+          "add",
+          "-u",
+          "--",
+          ".",
+          `:(exclude,literal)${own}`,
+          ...NO_DOTENV,
+        ]);
+      }
       const listed = await git([
         "ls-files",
         "-z",

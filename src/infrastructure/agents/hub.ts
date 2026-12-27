@@ -9,6 +9,11 @@ import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../extensions/workspace-extensions.ts";
+import {
+  ATELIER_TOOLS,
+  operationToolName,
+  runAtelierTool,
+} from "./atelier-tools.ts";
 import { getErrorMessage } from "./errors.ts";
 import { REFUSED } from "./hub-codes.ts";
 import {
@@ -103,16 +108,18 @@ export function createAgentHub(options: {
   readonly events: EventBus;
   readonly extensions: readonly LoadedWorkspaceExtension[];
 }): AgentHub {
-  const { service, events } = options;
-  const cwd = dirname(options.workspaceDir);
+  const { service, events, workspaceDir } = options;
+  const cwd = dirname(workspaceDir);
   const keyExtensions = options.extensions.flatMap((x) =>
     x.path && x.module.modelKeys ? [{ name: x.namespace, module: x.path }] : [],
   );
   const rooms = new Map<string, Room>();
   const last = new WeakMap<Socket, string>();
   let closing = false;
-  const report = (err: unknown) =>
-    console.error(`[atelier] ${getErrorMessage(err)}`);
+  const report = (err: unknown) => {
+    // What is still running when the web app stops cannot finish.
+    if (!closing) console.error(`[atelier] ${getErrorMessage(err)}`);
+  };
 
   const roomOf = (id: string): Room => {
     const room = rooms.get(id) ?? {
@@ -180,12 +187,15 @@ export function createAgentHub(options: {
   const refresh = async (initiativeId: string) => {
     const room = roomOf(initiativeId);
     await service.inInitiative(initiativeId, async () => {
-      const [catalog, settings, waiting, known] = await Promise.all([
-        service.listAgents(),
-        service.listAgentSettings(),
-        service.listWaitingForAgents(),
-        service.getKnownTools(),
-      ]);
+      const [catalog, settings, waiting, known, operations] = await Promise.all(
+        [
+          service.listAgents(),
+          service.listAgentSettings(),
+          service.listWaitingForAgents(),
+          service.getKnownTools(),
+          service.listOperations(),
+        ],
+      );
       room.setup = {
         initiativeId,
         cwd,
@@ -193,6 +203,15 @@ export function createAgentHub(options: {
         capabilities: catalog.capabilities,
         settings,
         keyExtensions,
+        tools: [
+          ...ATELIER_TOOLS,
+          ...operations.map(({ name, description, input }) => ({
+            name: operationToolName(name),
+            label: name,
+            description,
+            input,
+          })),
+        ],
       };
       room.skills = known.skills;
       room.waiting = waiting.map((task) => ({
@@ -284,6 +303,17 @@ export function createAgentHub(options: {
           .object({ name: z.string(), input: z.unknown() })
           .parse(input);
         return service.runOperation(name, own);
+      },
+      tool: async (input) => {
+        const { name, input: own } = z
+          .object({ name: z.string(), input: z.unknown() })
+          .parse(input);
+        const operation = (await service.listOperations()).find(
+          (o) => operationToolName(o.name) === name,
+        );
+        return operation
+          ? service.runOperation(operation.name, own)
+          : runAtelierTool(name, own, { service, workspaceDir });
       },
       active: async (input) => {
         const { ttlMs, agents, instances } = activeSchema.parse(input);

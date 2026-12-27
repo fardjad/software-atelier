@@ -10,18 +10,24 @@ import {
   type InstanceEvents,
   type StartInstance,
 } from "../infrastructure/agents/controller.ts";
+import { createStartInstance } from "../infrastructure/agents/instance-process.ts";
 import { type AgentsState, NO_ACCESS } from "../infrastructure/agents/model.ts";
 import type { ModelAccesses } from "../infrastructure/agents/model-access.ts";
 import type {
   ControllerSetup,
   InstanceSetup,
 } from "../infrastructure/agents/protocol.ts";
+import { GitChangeTracker } from "../infrastructure/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../infrastructure/events/in-memory-event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../infrastructure/extensions/workspace-extensions.ts";
 import { FilesystemWorkspaceRepository } from "../infrastructure/persistence/filesystem-workspace-repository.ts";
 import { startAtelierServer } from "../infrastructure/web/server.ts";
 import type { Signal } from "../model/index.ts";
 import { BUILTIN_PLAYBOOK_BUNDLES } from "../playbooks/index.ts";
+
+export { accessTo, SLOWER } from "./agent-setup.ts";
+
+import { startModelService } from "./model-service.ts";
 
 /** What a test has to undo. */
 export const cleanups: (() => Promise<unknown>)[] = [];
@@ -114,14 +120,20 @@ export class FakeInstance {
 export async function setUpAgents(
   options: { readonly extensions?: readonly LoadedWorkspaceExtension[] } = {},
 ) {
-  const dir = await mkdtemp(join(tmpdir(), "atelier-controller-"));
-  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  // Agents work in this folder, so nothing else may be in it.
+  const project = await mkdtemp(join(tmpdir(), "atelier-controller-"));
+  cleanups.push(() => rm(project, { recursive: true, force: true }));
+  const dir = join(project, ".atelier");
   const open = (origin: "browser" | "cli") => {
     const events = new InMemoryEventBus();
     const service = new AtelierService(
       new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
       events,
-      { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin },
+      {
+        playbooks: BUILTIN_PLAYBOOK_BUNDLES,
+        origin,
+        changes: new GitChangeTracker(dir),
+      },
     );
     return { events, service };
   };
@@ -154,6 +166,7 @@ export async function setUpAgents(
       setup: ControllerSetup,
       changed: () => void,
     ) => ModelAccesses = freeAccess,
+    startReal?: StartInstance,
   ) => {
     const instances: FakeInstance[] = [];
     const startInstance: StartInstance = (setup, events) => {
@@ -175,6 +188,7 @@ export async function setUpAgents(
         },
       };
     };
+    const logged: string[] = [];
     let refused: string | undefined;
     const app = linkToApp({
       url: url(),
@@ -188,7 +202,8 @@ export async function setUpAgents(
     });
     const controller = createController({
       app,
-      startInstance,
+      startInstance: startReal ?? startInstance,
+      log: (text) => logged.push(text),
       access: (setup) => access(setup, () => controller.hear("access", null)),
       times: { ...FAST, ...times },
     });
@@ -201,19 +216,20 @@ export async function setUpAgents(
       controller,
       app,
       refused: () => refused,
+      logged,
       instance: (n = 0) => until(`instance ${n}`, () => instances[n]),
       /** The connection breaks and nothing says goodbye, as after a crash. */
       crash: () => app.close(),
     };
   };
 
-  const comment = async (body: string, page = "goals") => {
+  const comment = async (body: string, page = "goals", agent = "editor") => {
     const { id } = await user.addComment({
       phase: "discover",
       target: { kind: "page", id: page },
       body,
       author: "human",
-      agent: "editor",
+      agent,
     });
     const signal = await user.flushQueuedComments();
     if (!signal) throw new Error("Nothing was sent");
@@ -224,6 +240,7 @@ export async function setUpAgents(
       ?.tasks?.[0];
 
   return {
+    project,
     dir,
     user,
     initiativeId,
@@ -250,6 +267,26 @@ export async function setUpAgents(
       };
     },
   };
+}
+
+/** Real instances, without the skills and settings of the person who runs the test. */
+export async function realInstances(
+  env: Readonly<Record<string, string>> = {},
+): Promise<StartInstance> {
+  const home = await mkdtemp(join(tmpdir(), "atelier-home-"));
+  cleanups.push(() => rm(home, { recursive: true, force: true }));
+  return createStartInstance({
+    retryDelayMs: 10,
+    env: { ...process.env, HOME: home, ...env },
+  });
+}
+
+export function modelService(
+  ...args: Parameters<typeof startModelService>
+): ReturnType<typeof startModelService> {
+  const service = startModelService(...args);
+  cleanups.push(() => service.stop());
+  return service;
 }
 
 /** Runs the program itself, and collects what it prints. */

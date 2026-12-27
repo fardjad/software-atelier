@@ -1,6 +1,7 @@
 /** `atelier controller`: runs the agents of one initiative in this terminal. */
 import { linkToApp } from "./app-link.ts";
 import { createController } from "./controller.ts";
+import { createStartInstance } from "./instance-process.ts";
 import { createKeySuppliers, type KeyExtension } from "./key-suppliers.ts";
 import { createModelAccesses } from "./model-access.ts";
 import type { ControllerSetup } from "./protocol.ts";
@@ -51,7 +52,7 @@ export async function runController(options: {
   });
   const controller = createController({
     app,
-    startInstance: null,
+    startInstance: createStartInstance(),
     log: say,
     access: () =>
       createModelAccesses({

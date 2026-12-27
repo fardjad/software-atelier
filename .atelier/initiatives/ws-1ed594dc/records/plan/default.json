@@ -271,7 +271,49 @@
         "id": "step-pi-agents",
         "title": "Run one task with Pi",
         "description": "Each instance is a process that runs Pi through its SDK. It claims a task, works, and finishes it with its own result. Claims are renewed while it works. You can stop its task. It then closes as skipped with the reason that you stopped it, so you can send it again, also to another agent. The same happens when you shut the instance down or restart it at once. If a running task is withdrawn, for example because you put its step on hold or delete its comment, the instance stops working on it. In all these cases, the place for project files and the page become free only after the instance and its commands have stopped. A task never counts as done without a result from the agent. If an agent ends its turn without one, Atelier reminds it once to finish the task or to ask you. Without a result after that, the task fails, with its last message as the reason. A message that you type in a console is different: the end of the turn finishes it, and the answer is its result. Any task fails if the model provider still does not answer after the retries of Pi, or if the process ends unexpectedly. If the controller disappears, the instance shuts Pi down in the normal way, because commands that it started would otherwise keep running and change files. Until several instances are possible, each agent starts one when a task arrives. Agents get tools for the outline, pages, records, search, the plan overview, results, comments, and finishing a task, next to the operations that exist. Two operations exist today, and the rest is only in the CLI. Tools that change something always need the revision that the agent read. If a task that edits project files ends early, its result lists the files that changed since it started. The next task that edits files gets this list, and so does a second attempt. Atelier does not revert anything. Everything that imports Pi is in one folder, which the web app and the CLI do not load. Pi becomes a normal dependency, and its licenses are listed. Tests: `src/controller.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:17:09.710Z",
+        "note": "Built-in agents work on tasks. Each instance runs Pi in its own process, with tools for the workspace. Its commands end with the task, and the next agent learns which files a stopped task left changed. Tested with a simulated model only; there is no console and no cost limit yet.",
+        "result": {
+          "changes": {
+            "files": [
+              "THIRD_PARTY_LICENSES.md",
+              "bun.lock",
+              "docs/user/reference/cli.md",
+              "package.json",
+              "src/agent-instances.test.ts",
+              "src/application/signal-tasks.ts",
+              "src/application/source-overview.ts",
+              "src/atelier.test.ts",
+              "src/cli.ts",
+              "src/infrastructure/agents/atelier-tools.ts",
+              "src/infrastructure/agents/commands.ts",
+              "src/infrastructure/agents/controller-command.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instance-process.ts",
+              "src/infrastructure/agents/instructions.ts",
+              "src/infrastructure/agents/model-variables.ts",
+              "src/infrastructure/agents/pi-filter.test.ts",
+              "src/infrastructure/agents/pi-filter.ts",
+              "src/infrastructure/agents/pi/browser-terminal.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/pi/models.ts",
+              "src/infrastructure/agents/pi/pi-filter.test.ts",
+              "src/infrastructure/agents/pi/pi-filter.ts",
+              "src/infrastructure/agents/pi/tools.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/agents/simulated-instance/instance.ts",
+              "src/infrastructure/agents/simulated-instance/process.ts",
+              "src/infrastructure/agents/simulated-instance/protocol.ts",
+              "src/infrastructure/changes/git-change-tracker.ts"
+            ],
+            "fileCount": 36,
+            "artifacts": [],
+            "size": 157531
+          },
+          "taskId": "sig-29dac0a2.10"
+        }
       },
       {
         "id": "step-live-view",
@@ -673,7 +715,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:06:18.671Z"
+    "updatedAt": "2026-12-27T03:17:09.710Z"
   },
-  "updatedAt": "2026-12-27T03:06:18.723Z"
+  "updatedAt": "2026-12-27T03:17:09.811Z"
 }

@@ -87,9 +87,8 @@ export function AgentsView({
         }}
         data-atelier-component="agents-unfinished-note"
       >
-        This is still being built. You can set up the access to models and the
-        settings, but agents cannot work on a task yet. Until then, an agent
-        that you run yourself gets all requests.
+        This is still being built. Agents work on tasks once you start a
+        controller, but there is no console and no cost limit yet.
       </p>
       {state.connected && blocked.length > 0 && section !== "connections" && (
         <p

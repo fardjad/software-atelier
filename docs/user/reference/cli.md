@@ -126,6 +126,8 @@ Atelier has built-in agents, which the Playbook defines. These commands run them
 
 A controller connects to the web app, which has to run on the same machine, and does not open the workspace itself. Each initiative can have one. If the web app restarts, the controller connects again. If it stays away, the agents pause before somebody else could get their tasks. When the controller stops, its unfinished tasks are available again.
 
+Each instance of an agent is a process of its own, which runs [Pi](https://github.com/earendil-works/pi). It works in the folder of your project, and its commands run with your rights. Everything that it starts ends with its task, also servers in the background. If a task that edits project files ends early, nothing is reverted. The next agent that edits files learns which ones were changed. On Windows, a command that the agent left running in the background is not found and keeps running.
+
 The names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`, and a `*` matches anything. What you disable applies first, so this lets the scout only read from a server called `docs`:
 
 ```sh

@@ -6,6 +6,7 @@ import { runAgentsCommand } from "./application/agents-command.ts";
 import { AtelierService } from "./application/atelier-service.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import {
+  findSource,
   overviewText,
   relatedSources,
   resultText,
@@ -1249,12 +1250,3 @@ Options:
 }
 
 // Standalone CLI executable entrypoint lives in src/bin.ts so src/cli.ts stays 100% Core-pure.
-
-function findSource(
-  sources: readonly SourceOverview[],
-  id: string,
-): SourceOverview {
-  const found = sources.find((s) => s.id === id);
-  if (found) return found;
-  throw new Error(`There is no step "${id}". List them with: atelier overview`);
-}

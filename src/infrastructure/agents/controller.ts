@@ -215,7 +215,14 @@ export function createController(options: {
       status: "starting",
       contextTokens: 0,
       process: startInstance(
-        { instanceId: id, cwd: setup.cwd, agent, settings },
+        {
+          instanceId: id,
+          cwd: setup.cwd,
+          agent,
+          settings,
+          tools: setup.tools,
+          models: access?.modelsFor(agent.id) ?? null,
+        },
         {
           hear: (name, data) => {
             if (!instance.gone) onInstance(instance, name, data);
@@ -255,6 +262,9 @@ export function createController(options: {
       case "entry":
         app.tell("entry", { groupId: instance.work?.group.id, entry: data });
         return;
+      case "shutDown":
+        remove(instance).catch(report);
+        return;
       case "settled":
         onSettled(instance, data as FromInstance["settled"]).catch(report);
         return;
@@ -276,7 +286,7 @@ export function createController(options: {
       if (!access) throw new Error("There is no key for the models.");
       return access.keyFor(instance.agentId);
     }
-    if (name === "operation") return app.call(name, input);
+    if (name === "operation" || name === "tool") return app.call(name, input);
     throw new Error(`The controller does not know "${name}".`);
   };
 
@@ -349,12 +359,14 @@ export function createController(options: {
 
   const onSettled = async (
     instance: Instance,
-    { aborted, text, error, rejectedKey }: FromInstance["settled"],
+    settled: FromInstance["settled"],
   ) => {
+    const { aborted, text, error, rejectedKey, noAccess } = settled;
     const { work } = instance;
     if (!work) return;
-    if (rejectedKey !== undefined && !work.stopping && !aborted) {
-      const replaced = await access?.reject(instance.agentId, rejectedKey);
+    if ((rejectedKey ?? noAccess) && !work.stopping && !aborted) {
+      const replaced =
+        rejectedKey && (await access?.reject(instance.agentId, rejectedKey));
       if (instance.work !== work || instance.gone) return;
       if (replaced) {
         instance.process.tell("resume", null);
@@ -587,7 +599,7 @@ export function createController(options: {
     if (instance.status !== "starting") instance.status = "working";
     sendClaim(instance);
     instance.process.tell("task", {
-      prompt: promptFor(claimed, items),
+      prompt: promptFor(items),
       fresh: true,
     });
     publishGroup(work);
@@ -639,6 +651,10 @@ export function createController(options: {
   const onAccessChange = () => {
     publish();
     for (const instance of instances.values()) {
+      instance.process.tell(
+        "models",
+        access?.modelsFor(instance.agentId) ?? null,
+      );
       if (instance.waitsForAccess && !problems()[instance.agentId]) {
         delete instance.waitsForAccess;
         instance.status = "working";
@@ -764,15 +780,31 @@ const MAX_INSTANCES = 1;
 type Claimed = ClaimedWork & { readonly together: readonly ClaimedWork[] };
 
 const reminder = (taskIds: readonly string[]) =>
-  `You stopped without a result for ${taskIds.join(", ")}. Finish it with finish_task now. If you did not do it, say so and why. If you need something from the user, ask them.`;
+  `You stopped without a result for ${taskIds.join(", ")}. Finish it with atelier_finish now. If you did not do it, say so and why. If you need something from the user, ask them.`;
 
 /** What the agent gets to read about its tasks. */
-function promptFor(claimed: Claimed, items: readonly TaskDelivery[]): string {
-  void claimed;
+function promptFor(items: readonly TaskDelivery[]): string {
   return items
     .map((item) => {
       const { title, source } = describeTask(item);
-      return `## Task ${item.taskId}: ${title}\n\nFrom: ${source}\n\n${item.message}`;
+      const { target, answer, dependsOn, context, metadata } = item;
+      const selected = target?.textSelection?.quote;
+      const facts = [
+        `From: ${source}`,
+        ...(target ? [`About: ${target.kind} "${target.id}"`] : []),
+        ...(selected ? [`Selected text: ${JSON.stringify(selected)}`] : []),
+        ...(dependsOn?.length ? [`Builds on: ${dependsOn.join(", ")}`] : []),
+        ...(metadata ? [`Details: ${JSON.stringify(metadata)}`] : []),
+      ];
+      return [
+        `## Task ${item.taskId}: ${title}`,
+        facts.join("\n"),
+        item.message,
+        ...(answer
+          ? [`The answer you waited for:\n${JSON.stringify(answer)}`]
+          : []),
+        ...(context ? [`### What came before\n\n${context}`] : []),
+      ].join("\n\n");
     })
     .join("\n\n");
 }

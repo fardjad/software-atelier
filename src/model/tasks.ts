@@ -55,6 +55,10 @@ export interface Task {
   /** Time spent waiting for a person, which is not the time an agent needed. */
   readonly waitedMs?: number;
   readonly finishedAt?: string;
+  /** Project files that its agent had changed when it ended early. Nobody reverts them. */
+  readonly leftFiles?: readonly string[];
+  /** Set once the next agent that edits the project knows about them. */
+  readonly leftFilesTold?: true;
   /** The signal that offers this work again. */
   readonly sentAgainAs?: string;
 }

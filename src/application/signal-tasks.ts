@@ -70,6 +70,11 @@ export interface ClaimedWork {
   readonly items: readonly TaskDelivery[];
   /** Other agents can hold tasks of the same signal, so use this and not the one of the signal. */
   readonly claimId: string;
+  /** Claims for project files that expired before this one. Their agents may have left changes. */
+  readonly expired?: readonly {
+    readonly claimId: string;
+    readonly initiativeId: string;
+  }[];
 }
 
 export interface FinishInput {
@@ -234,6 +239,16 @@ export class SignalTasks {
         const signal = signals[idx] as Signal;
         const items: TaskDelivery[] = [];
         const tasks: Task[] = [];
+        const expired = signals.flatMap((s) =>
+          (s.tasks ?? []).flatMap((t) =>
+            t.status === "running" &&
+            t.editsProjectFiles &&
+            t.claimId &&
+            isTaskClaimable(t, now)
+              ? [{ claimId: t.claimId, initiativeId: s.initiativeId ?? "" }]
+              : [],
+          ),
+        );
         for (const [i, task] of (signal.tasks ?? []).entries()) {
           const item = signal.items[i];
           if (!item || !wanted.has(i)) {
@@ -272,7 +287,7 @@ export class SignalTasks {
           tasks,
         );
         signals[idx] = next;
-        return { signal: next, items, claimId: claim.claimId };
+        return { signal: next, items, claimId: claim.claimId, expired };
       };
       /** The tasks of a signal that this agent gets now. */
       const choose = async (
@@ -376,6 +391,7 @@ export class SignalTasks {
 
   /** Returns claimed work to the queue and invalidates the claim. */
   async release(signalId: string, claimId?: string): Promise<Signal> {
+    const left = claimId ? await this.#leftFiles(claimId) : [];
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
       const signal = this.#find(signals, signalId);
@@ -395,10 +411,16 @@ export class SignalTasks {
           const {
             claimId: _id,
             claimExpiresAt: _expiry,
-            editsProjectFiles: _editsProjectFiles,
+            editsProjectFiles,
             ...rest
           } = task;
-          return { ...rest, status: "ready" };
+          return {
+            ...rest,
+            status: "ready",
+            ...(editsProjectFiles && left.length > 0
+              ? { leftFiles: left }
+              : {}),
+          };
         }),
       );
       signals[signals.indexOf(signal)] = released;
@@ -502,6 +524,13 @@ export class SignalTasks {
             signal,
             tasks.map((o) => o.task),
             outcome,
+          );
+        }
+        if (result === "failed" || result === "skipped") {
+          this.#leave(
+            signals,
+            open.map((o) => o.task.id),
+            detected?.changes.files ?? [],
           );
         }
       }
@@ -854,19 +883,98 @@ export class SignalTasks {
 
   /** What changed since the claim, for work that others can read about. */
   async #detect({ claimId, result, taskIds }: FinishInput) {
-    if (result !== "done" && result !== "failed") return null;
+    if (result === "waiting") return null;
     const { changes } = this.#host;
     const signal = (await this.#repo.listSignals()).find((s) =>
       s.tasks?.some((t) => t.id === taskIds[0] && t.claimId === claimId),
     );
-    const source = signal?.tasks?.find((t) => t.id === taskIds[0])?.source;
+    const task = signal?.tasks?.find((t) => t.id === taskIds[0]);
     if (!changes || !signal) return null;
+    const { source, editsProjectFiles } = task ?? {};
     return this.#in(signal, async () => {
       const handler = await this.#handler(source);
-      if (!handler?.overview) return null;
+      if (!(handler?.overview && result !== "skipped") && !editsProjectFiles) {
+        return null;
+      }
       const id = await this.#repo.getActiveInitiativeId();
-      return changes.detect(claimId, id, handler.collection);
+      return changes.detect(claimId, id, handler?.collection);
     });
+  }
+
+  /** The project files that changed under a claim which did not end with a result. */
+  async #leftFiles(
+    claimId: string,
+    initiativeId?: string,
+  ): Promise<readonly string[]> {
+    const signals = await this.#repo.listSignals();
+    const own = signals.find((s) =>
+      s.tasks?.some((t) => t.claimId === claimId && t.editsProjectFiles),
+    );
+    const id = initiativeId ?? own?.initiativeId;
+    if (!id) return [];
+    const detected = await this.#host.changes?.detect(claimId, id);
+    return detected?.changes.files.slice(0, MAX_LISTED) ?? [];
+  }
+
+  /** Remembers what an agent left behind in the project, for the next one that edits it. */
+  #leave(
+    signals: Signal[],
+    taskIds: readonly string[],
+    files: readonly string[],
+  ): void {
+    if (files.length === 0) return;
+    for (const [i, signal] of signals.entries()) {
+      if (!signal.tasks?.some((t) => taskIds.includes(t.id))) continue;
+      signals[i] = {
+        ...signal,
+        tasks: signal.tasks.map((t) =>
+          taskIds.includes(t.id) && t.editsProjectFiles
+            ? { ...t, leftFiles: files.slice(0, MAX_LISTED) }
+            : t,
+        ),
+      };
+    }
+  }
+
+  /** What earlier agents left behind. Each next task hears about it once, a second attempt always. */
+  async #takeLeftFiles(work: ClaimedWork): Promise<string | undefined> {
+    const files = new Set<string>();
+    for (const { claimId, initiativeId } of work.expired ?? []) {
+      for (const f of await this.#leftFiles(claimId, initiativeId))
+        files.add(f);
+    }
+    await this.#repo.runExclusive(async () => {
+      const own = work.items.map((i) => i.taskId);
+      const sources = work.items.map((i) => taskSourceOf(i));
+      const signals = [...(await this.#repo.listSignals())];
+      let found = false;
+      for (const [i, signal] of signals.entries()) {
+        const tasks = signal.tasks?.map((task): Task => {
+          const { leftFiles, ...rest } = task;
+          if (!leftFiles) return task;
+          const again =
+            own.includes(task.id) ||
+            (signal.initiativeId === work.signal.initiativeId &&
+              sources.some(
+                (s) =>
+                  s && s.kind === task.source?.kind && s.id === task.source.id,
+              ));
+          if (task.leftFilesTold && !again) return task;
+          for (const f of leftFiles) files.add(f);
+          found = true;
+          return own.includes(task.id)
+            ? rest
+            : { ...task, leftFilesTold: true };
+        });
+        if (tasks) signals[i] = { ...signal, tasks };
+      }
+      if (found) await this.#repo.saveSignals(signals);
+    });
+    if (files.size === 0) return undefined;
+    return [
+      "An earlier task ended before it was done. It left changes in these files of the project, and nothing was reverted. Look at them before you edit.",
+      ...[...files].slice(0, MAX_LISTED).map((f) => `- ${f}`),
+    ].join("\n");
   }
 
   /** The sources of a kind that agents can read about, or of all kinds, in this initiative. */
@@ -891,7 +999,8 @@ export class SignalTasks {
   }
 
   /** Remembers where claimed work starts, and adds what the agent has to know about others. */
-  async prepare(work: ClaimedWork): Promise<ClaimedWork> {
+  async prepare(claimed: ClaimedWork): Promise<ClaimedWork> {
+    const { expired: _expired, ...work } = claimed;
     return this.#in(work.signal, async () => {
       const playbook = await this.#host.currentPlaybook();
       const kinds = new Set(
@@ -899,7 +1008,17 @@ export class SignalTasks {
       );
       const kindOf = (item: TaskDelivery) =>
         taskSourceOf(item)?.kind ?? "comment";
-      if (!work.items.some((item) => kinds.has(kindOf(item)))) return work;
+      const routing = await this.#routing(await this.#repo.listSignals());
+      const ids = work.items.map((i) => i.taskId);
+      let edits = false;
+      for (const [i, task] of (work.signal.tasks ?? []).entries()) {
+        if (!ids.includes(task.id)) continue;
+        edits ||= (await routing.assign(work.signal, i)).editsProjectFiles;
+      }
+      const left = edits ? await this.#takeLeftFiles(claimed) : undefined;
+      if (!edits && !work.items.some((item) => kinds.has(kindOf(item)))) {
+        return work;
+      }
       await this.#host.changes?.remember(
         work.claimId,
         await this.#repo.getActiveInitiativeId(),
@@ -917,7 +1036,12 @@ export class SignalTasks {
           ? await this.overview(kindOf(item))
           : [];
         const own = sources.find((s) => s.id === taskSourceOf(item)?.id);
-        const context = own && contextText(own, sources);
+        const context = [
+          own && contextText(own, sources),
+          items.length === 0 ? left : undefined,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
         items.push(context ? { ...item, context } : item);
       }
       return { ...work, items };
@@ -1132,8 +1256,16 @@ export class SignalTasks {
 
   /** Call this when an instance has stopped working on tasks that no longer run. */
   async freePlaces(taskIds: readonly string[]): Promise<void> {
+    const withdrawn = (await this.#repo.listSignals())
+      .flatMap((s) => s.tasks ?? [])
+      .find((t) => taskIds.includes(t.id) && t.keepsPlace && !t.leftFiles);
+    const left =
+      withdrawn?.editsProjectFiles && withdrawn.claimId
+        ? await this.#leftFiles(withdrawn.claimId)
+        : [];
     await this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
+      this.#leave(signals, withdrawn ? [withdrawn.id] : [], left);
       this.#freePlaces(signals, (t) => taskIds.includes(t.id));
       await this.#repo.saveSignals(signals);
       this.#host.notify("signal-updated");

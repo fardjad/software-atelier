@@ -1,0 +1,120 @@
+/** Starts the process of an instance. Pi itself is only loaded over there. */
+import { mkdtempSync, rmSync } from "node:fs";
+import { devNull, tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  endCommands,
+  findCommands,
+  MARK_VARIABLE,
+  signalAll,
+} from "./commands.ts";
+import type { StartInstance } from "./controller.ts";
+import { withoutModelVariables } from "./model-variables.ts";
+import { createPeer } from "./peer.ts";
+import type { FromInstance } from "./protocol.ts";
+
+const ENTRY = fileURLToPath(new URL("pi/instance.ts", import.meta.url));
+const KEPT_ERRORS = 2_000;
+const SWEEP_MS = 250;
+
+export function createStartInstance(
+  options: {
+    /** Pi waits this long before it repeats a failed request, and then longer. */
+    readonly retryDelayMs?: number;
+    /** An instance that does not shut down in this time is ended. */
+    readonly quitMs?: number;
+    readonly env?: Readonly<Record<string, string | undefined>>;
+  } = {},
+): StartInstance {
+  const { retryDelayMs, quitMs = 5_000, env = process.env } = options;
+  return (setup, events) => {
+    const home = mkdtempSync(join(tmpdir(), "atelier-instance-"));
+    const mark = crypto.randomUUID();
+    const peer = createPeer({
+      send: (message) => {
+        if (child.exitCode === null && !child.killed) child.send(message);
+      },
+      answer: async (name, input) =>
+        name === "setup"
+          ? { ...setup, home, ...(retryDelayMs ? { retryDelayMs } : {}) }
+          : events.answer(name, input),
+      hear: (name, data) =>
+        events.hear(name as keyof FromInstance, data as never),
+    });
+    const child = Bun.spawn(
+      // The project can have files that Bun would load by itself.
+      [process.execPath, "--no-env-file", `--config=${devNull}`, ENTRY],
+      {
+        cwd: setup.cwd,
+        env: {
+          ...withoutModelVariables(env),
+          [MARK_VARIABLE]: mark,
+          // Settings and logins that the user has for Pi are not for this process.
+          PI_CODING_AGENT_DIR: join(home, "pi"),
+          PI_OFFLINE: "1",
+          PI_CLIPBOARD_OSC52: "1",
+          TERM: "xterm-256color",
+          COLORTERM: "truecolor",
+        },
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        serialization: "json",
+        ipc: (message) => peer.receive(message),
+      },
+    );
+    let problem = "";
+    const errors = (async () => {
+      const decoder = new TextDecoder();
+      for await (const chunk of child.stderr) {
+        problem = (problem + decoder.decode(chunk, { stream: true })).slice(
+          -KEPT_ERRORS,
+        );
+      }
+    })();
+    // Pi copies text with a control sequence on its standard output, for the terminal of the user.
+    const drawn = (async () => {
+      const decoder = new TextDecoder();
+      for await (const chunk of child.stdout) {
+        events.hear("draw", { text: decoder.decode(chunk, { stream: true }) });
+      }
+    })();
+    const ended = child.exited.then(async () => {
+      clearInterval(sweep);
+      peer.close();
+      // A command can keep these open, so end the commands first.
+      await endCommands(mark, []);
+      await Promise.race([Promise.all([errors, drawn]), Bun.sleep(500)]);
+      rmSync(home, { recursive: true, force: true });
+      events.onExit(problem.trim());
+    });
+
+    let sweep: ReturnType<typeof setInterval> | undefined;
+    const stopCommands = async (signal: "SIGSTOP" | "SIGCONT") => {
+      const pids = await findCommands(mark, [child.pid]);
+      // It can have changed while this was looking.
+      if ((signal === "SIGSTOP") === (sweep !== undefined)) {
+        signalAll(pids, signal);
+      }
+    };
+    return {
+      tell: (name, data) => peer.tell(name, data),
+      freeze: (frozen) => {
+        // The instance starts nothing new, and what it started before stands still.
+        peer.tell("freeze", { frozen });
+        clearInterval(sweep);
+        sweep = frozen
+          ? setInterval(() => void stopCommands("SIGSTOP"), SWEEP_MS)
+          : undefined;
+        void stopCommands(frozen ? "SIGSTOP" : "SIGCONT");
+      },
+      quit: async () => {
+        child.kill("SIGTERM");
+        await Promise.race([child.exited, Bun.sleep(quitMs)]);
+        if (child.exitCode === null) child.kill("SIGKILL");
+        await ended;
+      },
+    };
+  };
+}
