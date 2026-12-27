@@ -56,7 +56,7 @@ If a project brings its own, the controller asks once whether you trust it. Afte
 
 Each step of a plan needs a capability, such as `implement` or `review`. It can name the steps that come first and what has to be true when it is done. **Execute Actionable** sends all open steps. Afterwards, the editor has the checks of the plan run and submits a build report.
 
-If a review fails, a button on the plan page sends its findings to the step that has to be fixed, and the review runs again.
+A review fails if the plan is not met, or if it finds a problem that can happen in realistic use or that an attacker could cause. Smaller problems are only mentioned in its result. If a review fails, a button on the plan page sends its findings to the step that has to be fixed, and the review runs again.
 
 ## Know what instructions cannot prevent
 

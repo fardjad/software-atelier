@@ -1,0 +1,38 @@
+{
+  "id": "q-review-strictness",
+  "collection": "questions",
+  "data": {
+    "id": "q-review-strictness",
+    "phase": "discuss",
+    "title": "When should a review fail?",
+    "prompt": "In the second comparison, GPT-6.2 Sol failed a review because a limit of more than 9 quadrillion login attempts would not work. That is true, but nobody would ever set such a limit, and the code did what the plan asked for.\n\nThe instructions of the reviewer only say that a review fails if something has to be fixed. They do not say how serious a problem has to be. Each failed review waits for you, and trying the step again costs money.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "realistic",
+        "label": "Only for problems that can really happen",
+        "description": "A review fails if the plan is not met, or if a problem can happen in realistic use. The reviewer still mentions smaller problems in its result, but they stop nothing.",
+        "recommended": true
+      },
+      {
+        "id": "strict",
+        "label": "For every problem, as today",
+        "description": "Nothing is overlooked, but you get more false alarms."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "realistic"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T08:28:06.042Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T08:27:08.043Z",
+    "updatedAt": "2026-12-27T08:28:06.042Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T08:28:06.134Z"
+}

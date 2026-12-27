@@ -303,7 +303,7 @@ Executing a plan: every step in an \`execute-plan\` signal has its own task, and
 - A step comes with the results of the steps it depends on (\`context\`), if they have any. \`atelier overview\` shows one line for each step, and \`atelier result <step-id>\` what came of one. Add \`--changes --file <name>\` only if you need to see a change, for example because your step touches the same file.
 - When you finish a step, tell the next agent with \`--next\` what it could not see in the changes, in a few sentences. Atelier lists the changed files itself.
 - \`checks\` lists what has to be true when a step is done. Run them before you finish it, and report each with its number, such as \`--check 1=passed --check "2=not-run: needs a login"\`. A check that you do not report counts as not run, and a step with a failed check is not done.
-- If a review finds a problem that has to be fixed, finish the review as failed with its findings as the summary, and name the step they are about with \`--about <step-id>\`.
+- If a review finds that the plan is not met, or a problem that can happen in realistic use or that an attacker could cause, finish the review as failed with its findings as the summary, and name the step they are about with \`--about <step-id>\`. Smaller problems do not fail it. Mention them in the summary.
 
 Only if you got the whole plan, you also see its end:
 - If a step fails or waits, continue with the steps that do not depend on it.
