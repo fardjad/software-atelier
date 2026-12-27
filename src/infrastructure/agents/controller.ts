@@ -1,0 +1,710 @@
+/**
+ * Runs the agents of one initiative: it claims their tasks from the web app, gives them to
+ * instances, keeps the claims, and saves the results. It knows neither the workspace nor the SDK
+ * that runs an agent.
+ */
+import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
+import { describeTask } from "../../application/signal-tasks.ts";
+import {
+  type AgentDefinition,
+  settingsProblem,
+  type TaskDelivery,
+} from "../../model/index.ts";
+import type { AppLink } from "./app-link.ts";
+import { getErrorMessage } from "./errors.ts";
+import {
+  type AgentAction,
+  type AgentInstance,
+  type ControllerState,
+  EMPTY_CONTROLLER_STATE,
+  type GroupTask,
+  type TaskGroup,
+} from "./model.ts";
+import { DisconnectedError } from "./peer.ts";
+import type {
+  ControllerSetup,
+  FromInstance,
+  InstanceSetup,
+  ToInstance,
+} from "./protocol.ts";
+
+/** The process of an instance, seen from the controller. */
+export interface InstanceProcess {
+  readonly tell: <K extends keyof ToInstance>(
+    name: K,
+    data: ToInstance[K],
+  ) => void;
+  /** Freezes the process and the commands that it started, or lets them continue. */
+  readonly freeze: (frozen: boolean) => void;
+  /** Ends it and every command that it started. Done when all of them are gone. */
+  readonly quit: () => Promise<void>;
+}
+
+export interface InstanceEvents {
+  readonly hear: <K extends keyof FromInstance>(
+    name: K,
+    data: FromInstance[K],
+  ) => void;
+  /** Answers a call of the instance. */
+  readonly answer: (name: string, input: unknown) => Promise<unknown>;
+  /** It ended without being asked to. `problem` is the end of its error output. */
+  readonly onExit: (problem: string) => void;
+}
+
+export type StartInstance = (
+  setup: InstanceSetup,
+  events: InstanceEvents,
+) => InstanceProcess;
+
+export interface ControllerTimes {
+  /** After this without a renewal, others can have the tasks. */
+  readonly leaseMs: number;
+  readonly renewMs: number;
+  /** An instance pauses this long before its claim ends. */
+  readonly marginMs: number;
+  /** How long the agents still count as running after the last sign of life. */
+  readonly activeMs: number;
+  readonly tickMs: number;
+  /** How long an instance gets to stop its work before its process is ended. */
+  readonly interruptMs: number;
+}
+
+export const CONTROLLER_TIMES: ControllerTimes = {
+  leaseMs: 3 * 60_000,
+  renewMs: 30_000,
+  marginMs: 10_000,
+  activeMs: 60_000,
+  tickMs: 1000,
+  interruptMs: 10_000,
+};
+
+/** After this many failed starts in a row, an agent stops trying. */
+const MAX_FAILED_STARTS = 3;
+
+export const STOPPED_BY_USER =
+  "You stopped this. Changes made so far stay, and you can send it again.";
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** The tasks that an instance works on. */
+interface Work {
+  readonly group: Mutable<Omit<TaskGroup, "tasks">> & {
+    tasks: Mutable<GroupTask>[];
+  };
+  readonly claimId: string;
+  readonly signalIds: readonly string[];
+  readonly items: readonly TaskDelivery[];
+  claimUntil: number;
+  renewedAt: number;
+  reminded: boolean;
+  /** Set while the instance has to stop. The result for tasks without one. */
+  stopping?: { readonly reason: string; readonly result: "skipped" | "failed" };
+}
+
+type Instance = Mutable<AgentInstance> & {
+  readonly process: InstanceProcess;
+  work?: Work;
+  /** Called when it has stopped what it was doing. */
+  onSettled?: () => void;
+  gone?: boolean;
+};
+
+export interface Controller {
+  readonly hear: (name: string, data: unknown) => void;
+  readonly onConnection: (connected: boolean) => void;
+  readonly state: () => ControllerState;
+  /** Ends all instances and gives their tasks back. */
+  readonly stop: () => Promise<void>;
+}
+
+export function createController(options: {
+  readonly app: AppLink;
+  /** Null as long as nothing can run an agent. All tasks then stay with your own agent. */
+  readonly startInstance: StartInstance | null;
+  readonly times?: Partial<ControllerTimes>;
+  readonly log?: (text: string) => void;
+}): Controller {
+  const { app, startInstance } = options;
+  const log = options.log ?? (() => {});
+  const times = { ...CONTROLLER_TIMES, ...options.times };
+  let setup: ControllerSetup | undefined;
+  let stopped = false;
+  const instances = new Map<string, Instance>();
+  const failedStarts = new Map<string, number>();
+  let saidActive = "";
+  let saidActiveAt = 0;
+
+  // --- What others see ---
+
+  const problems = (): Record<string, string> => {
+    const found: Record<string, string> = {};
+    for (const agent of setup?.agents ?? []) {
+      const settings = setup?.settings[agent.id];
+      if (!settings?.settings.active) continue;
+      const problem =
+        settingsProblem(agent, settings, null) ??
+        ((failedStarts.get(agent.id) ?? 0) >= MAX_FAILED_STARTS
+          ? `The ${agent.name.toLowerCase()} could not start. The terminal of the controller shows why`
+          : undefined);
+      if (problem) found[agent.id] = problem;
+    }
+    return found;
+  };
+
+  const state = (): ControllerState => ({
+    ...EMPTY_CONTROLLER_STATE,
+    problems: problems(),
+    instances: [...instances.values()].map(
+      ({
+        process: _process,
+        work: _work,
+        onSettled: _onSettled,
+        gone: _gone,
+        ...seen
+      }) => seen,
+    ),
+  });
+
+  const publish = () => app.tell("state", state());
+  const publishGroup = (work: Work) => app.tell("group", work.group);
+
+  /** The agents that run, so that the web app sends their tasks here and not to your own agent. */
+  const activeAgents = (): readonly AgentDefinition[] =>
+    startInstance
+      ? (setup?.agents ?? []).filter(
+          (a) => setup?.settings[a.id]?.settings.active,
+        )
+      : [];
+
+  const sayActive = async () => {
+    const found = problems();
+    const active = {
+      agents: activeAgents().map(({ id }) => ({
+        id,
+        ...(found[id] ? { problem: found[id] } : {}),
+      })),
+      instances: [...instances.keys()],
+    };
+    const text = JSON.stringify(active);
+    const now = Date.now();
+    if (text === saidActive && now - saidActiveAt < times.activeMs / 3) return;
+    await app.call("active", { ...active, ttlMs: times.activeMs });
+    saidActive = text;
+    saidActiveAt = now;
+  };
+
+  // --- Instances ---
+
+  const start = (agent: AgentDefinition, id: string): Instance | undefined => {
+    const settings = setup?.settings[agent.id]?.settings;
+    if (!setup || !settings || !startInstance) return undefined;
+    const instance: Instance = {
+      id,
+      agentId: agent.id,
+      status: "starting",
+      contextTokens: 0,
+      process: startInstance(
+        { instanceId: id, cwd: setup.cwd, agent, settings },
+        {
+          hear: (name, data) => {
+            if (!instance.gone) onInstance(instance, name, data);
+          },
+          answer: (name, input) => answer(instance, name, input),
+          onExit: (problem) => {
+            if (!instance.gone) onCrash(instance, problem);
+          },
+        },
+      ),
+    };
+    instances.set(id, instance);
+    return instance;
+  };
+
+  const onInstance = (
+    instance: Instance,
+    name: keyof FromInstance,
+    data: unknown,
+  ) => {
+    switch (name) {
+      case "ready":
+        failedStarts.delete(instance.agentId);
+        if (instance.status === "starting") {
+          instance.status = instance.work ? "working" : "idle";
+        }
+        break;
+      case "draw":
+        app.tell("draw", {
+          instanceId: instance.id,
+          ...(data as FromInstance["draw"]),
+        });
+        return;
+      case "action":
+        instance.action = (data as FromInstance["action"]).text;
+        break;
+      case "entry":
+        app.tell("entry", { groupId: instance.work?.group.id, entry: data });
+        return;
+      case "settled":
+        onSettled(instance, data as FromInstance["settled"]).catch(report);
+        return;
+    }
+    publish();
+  };
+
+  const answer = async (
+    instance: Instance,
+    name: string,
+    input: unknown,
+  ): Promise<unknown> => {
+    const { work } = instance;
+    if (name === "finish") {
+      if (!work) throw new Error("There is no task to finish.");
+      return finish(work, input as FinishCall, instance);
+    }
+    if (name === "operation") return app.call(name, input);
+    throw new Error(`The controller does not know "${name}".`);
+  };
+
+  // --- Results ---
+
+  interface FinishCall {
+    readonly taskIds: readonly string[];
+    readonly result: "done" | "failed" | "skipped" | "waiting";
+    readonly summary?: string;
+    readonly next?: string;
+    readonly waitsFor?: { readonly collection: string; readonly id: string };
+  }
+
+  /** Waits for the web app if it is away. A result must not get lost. */
+  const callUntilAnswered = async (name: string, input: unknown) => {
+    for (;;) {
+      try {
+        return { answer: await app.call(name, input), again: false };
+      } catch (error) {
+        if (!(error instanceof DisconnectedError) || stopped) throw error;
+        while (!app.connected() && !stopped) await Bun.sleep(50);
+      }
+    }
+  };
+
+  const mark = (
+    work: Work,
+    taskIds: readonly string[],
+    status: GroupTask["status"],
+  ) => {
+    for (const task of work.group.tasks) {
+      if (task.id && taskIds.includes(task.id)) task.status = status;
+    }
+  };
+
+  const finish = async (work: Work, call: FinishCall, instance?: Instance) => {
+    const unknown = call.taskIds.find(
+      (id) => !work.group.tasks.some((t) => t.id === id && t.status === "open"),
+    );
+    if (unknown) throw new Error(`You have no open task "${unknown}".`);
+    const input = {
+      ...call,
+      claimId: work.claimId,
+      leaseMs: times.leaseMs,
+    };
+    let outcome: unknown;
+    try {
+      outcome = (await callUntilAnswered("finish", input)).answer;
+    } catch (error) {
+      // The first try can have arrived although its answer did not.
+      if (!/already has a result/.test(getErrorMessage(error))) throw error;
+    }
+    const status = { skipped: "closed" as const };
+    mark(
+      work,
+      call.taskIds,
+      call.result === "skipped" ? status.skipped : call.result,
+    );
+    work.claimUntil = Date.now() + times.leaseMs;
+    if (instance) sendClaim(instance);
+    publishGroup(work);
+    schedule();
+    return outcome;
+  };
+
+  const openTasks = (work: Work): string[] =>
+    work.group.tasks.flatMap((t) =>
+      t.id && t.status === "open" ? [t.id] : [],
+    );
+
+  const onSettled = async (
+    instance: Instance,
+    { aborted, text, error }: FromInstance["settled"],
+  ) => {
+    const { work } = instance;
+    if (!work) return;
+    const open = openTasks(work);
+    if (!work.stopping && open.length > 0) {
+      if (aborted) {
+        work.stopping = { reason: STOPPED_BY_USER, result: "skipped" };
+      } else if (error) {
+        work.stopping = { reason: error, result: "failed" };
+      } else if (!work.reminded) {
+        work.reminded = true;
+        instance.process.tell("remind", { text: reminder(open) });
+        return;
+      } else {
+        work.stopping = {
+          reason: text.trim() || "The agent ended without a result.",
+          result: "failed",
+        };
+      }
+    }
+    await endWork(instance, work);
+    instance.onSettled?.();
+  };
+
+  /** Saves a result for what is still open, and makes the instance free. */
+  const endWork = async (instance: Instance, work: Work) => {
+    if (instance.work !== work) return;
+    const { stopping } = work;
+    const open = openTasks(work);
+    if (stopping && open.length > 0) {
+      await finish(work, {
+        taskIds: open,
+        result: stopping.result,
+        summary: stopping.reason,
+      }).catch(report);
+      work.group.reason = stopping.reason;
+    }
+    // Withdrawn tasks keep the project files until the agent has really stopped.
+    await callUntilAnswered(
+      "free",
+      work.items.map((i) => i.taskId),
+    ).catch(report);
+    const { tasks } = work.group;
+    work.group.status = tasks.some((t) => t.status === "failed")
+      ? "failed"
+      : tasks.some((t) => t.status === "closed" || t.status === "open")
+        ? "closed"
+        : "done";
+    work.group.endedAt = Date.now();
+    delete instance.work;
+    delete instance.groupId;
+    delete instance.action;
+    delete instance.paused;
+    instance.status = "idle";
+    publishGroup(work);
+    publish();
+    schedule();
+  };
+
+  /** Stops what an instance does now. Done when it and its commands have stopped. */
+  const stopWork = async (
+    instance: Instance,
+    stopping: NonNullable<Work["stopping"]>,
+  ) => {
+    const { work } = instance;
+    if (!work) return;
+    work.stopping ??= stopping;
+    const settled = new Promise<true>((resolve) => {
+      instance.onSettled = () => resolve(true);
+    });
+    if (instance.paused) setPaused(instance, false);
+    instance.process.tell("interrupt", null);
+    if (await Promise.race([settled, Bun.sleep(times.interruptMs)])) return;
+    await remove(instance);
+  };
+
+  /** Ends the process of an instance, and then what it was working on. */
+  const remove = async (instance: Instance) => {
+    if (instance.gone) return;
+    instance.gone = true;
+    if (instance.paused) instance.process.freeze(false);
+    await instance.process.quit();
+    if (instance.work) {
+      instance.work.stopping ??= { reason: STOPPED_BY_USER, result: "skipped" };
+      await endWork(instance, instance.work);
+    }
+    instances.delete(instance.id);
+    publish();
+    schedule();
+  };
+
+  const onCrash = (instance: Instance, problem: string) => {
+    log(`${instance.id} ended unexpectedly. ${problem}`.trim());
+    if (instance.status === "starting") {
+      const { agentId } = instance;
+      failedStarts.set(agentId, (failedStarts.get(agentId) ?? 0) + 1);
+    }
+    if (instance.work) {
+      instance.work.stopping ??= {
+        reason: "The instance ended unexpectedly.",
+        result: "failed",
+      };
+    }
+    remove(instance).catch(report);
+  };
+
+  // --- Claims ---
+
+  const sendClaim = (instance: Instance) => {
+    if (instance.work) {
+      instance.process.tell("claim", {
+        until: instance.work.claimUntil - times.marginMs,
+      });
+    }
+  };
+
+  const setPaused = (instance: Instance, paused: boolean) => {
+    if (Boolean(instance.paused) === paused) return;
+    if (paused) instance.paused = true;
+    else delete instance.paused;
+    instance.process.freeze(paused);
+    publish();
+  };
+
+  /** Asks whether the tasks are still there, and extends the claim if `renew` is set. */
+  const hold = async (instance: Instance, renew: boolean) => {
+    const { work } = instance;
+    const open = work ? openTasks(work) : [];
+    if (!work || work.stopping || open.length === 0) return;
+    const before = Date.now();
+    const { tasks, until } = (await app.call("hold", {
+      claimId: work.claimId,
+      signalIds: work.signalIds,
+      taskIds: open,
+      ...(renew ? { leaseMs: times.leaseMs } : {}),
+    })) as { readonly tasks: readonly HeldTask[]; readonly until?: string };
+    if (instance.work !== work || work.stopping) return;
+    const lost = tasks.filter((t) => !t.held && openTasks(work).includes(t.id));
+    if (lost.length > 0) {
+      // The agent keeps the others. It learns that these are gone when it finishes them.
+      const all = lost.length === openTasks(work).length;
+      if (all) {
+        const reason = lost[0]?.reason ?? "This was withdrawn.";
+        work.group.reason = reason;
+        for (const task of lost) mark(work, [task.id], "closed");
+        await stopWork(instance, { reason, result: "skipped" });
+        return;
+      }
+    }
+    if (until) {
+      work.renewedAt = before;
+      work.claimUntil = Date.parse(until);
+      sendClaim(instance);
+      setPaused(instance, false);
+    }
+  };
+
+  const tick = () => {
+    const now = Date.now();
+    for (const instance of instances.values()) {
+      const { work } = instance;
+      if (!work) continue;
+      if (now > work.claimUntil - times.marginMs) setPaused(instance, true);
+      if (app.connected() && now - work.renewedAt > times.renewMs) {
+        // Do not ask again before this one is answered.
+        work.renewedAt = now;
+        hold(instance, true).catch(ignoreDisconnect);
+      }
+    }
+    if (app.connected() && setup) sayActive().catch(ignoreDisconnect);
+  };
+  const timer = setInterval(tick, times.tickMs);
+
+  const report = (error: unknown) => {
+    if (!(error instanceof DisconnectedError)) log(getErrorMessage(error));
+  };
+  const ignoreDisconnect = report;
+
+  // --- Handing out tasks ---
+
+  const assign = (instance: Instance, claimed: Claimed) => {
+    const works = [claimed, ...claimed.together];
+    const items = works.flatMap((w) => w.items);
+    const first = items[0];
+    if (!first) return;
+    const titles = items.map(describeTask);
+    const until = Date.parse(
+      claimed.signal.tasks?.find((t) => t.claimId === claimed.claimId)
+        ?.claimExpiresAt ?? "",
+    );
+    const now = Date.now();
+    const work: Work = {
+      claimId: claimed.claimId,
+      signalIds: works.map((w) => w.signal.id),
+      items,
+      claimUntil: until || now + times.leaseMs,
+      renewedAt: now,
+      reminded: false,
+      group: {
+        id: `run-${crypto.randomUUID().slice(0, 8)}`,
+        agentId: instance.agentId,
+        title: titles[0]?.title ?? "",
+        source: titles[0]?.source ?? "",
+        status: "running",
+        instanceId: instance.id,
+        tasks: items.map((item, i) => ({
+          id: item.taskId,
+          label: titles[i]?.title ?? "",
+          status: "open",
+        })),
+        startedAt: now,
+        tokens: { input: 0, cached: 0, output: 0 },
+        cost: null,
+      },
+    };
+    instance.work = work;
+    instance.groupId = work.group.id;
+    if (instance.status !== "starting") instance.status = "working";
+    sendClaim(instance);
+    instance.process.tell("task", {
+      prompt: promptFor(claimed, items),
+      fresh: true,
+    });
+    publishGroup(work);
+    publish();
+  };
+
+  const freeInstance = (agent: AgentDefinition) => {
+    const own = [...instances.values()].filter((i) => i.agentId === agent.id);
+    const idle = own.find((i) => i.status === "idle" && !i.work && !i.gone);
+    if (idle) return idle.id;
+    return own.length < MAX_INSTANCES ? `${agent.id}-1` : undefined;
+  };
+
+  let scheduling = false;
+  let again = false;
+  const schedule = () => {
+    again = true;
+    if (scheduling || stopped) return;
+    scheduling = true;
+    void (async () => {
+      while (again && !stopped && app.connected() && setup) {
+        again = false;
+        // The web app only gives tasks to agents that it knows to be running.
+        await sayActive();
+        const found = problems();
+        for (const agent of activeAgents()) {
+          if (found[agent.id]) continue;
+          const id = freeInstance(agent);
+          if (!id) continue;
+          const claimed = (await app.call("claim", {
+            agent: agent.id,
+            instance: id,
+            leaseMs: times.leaseMs,
+          })) as Claimed | null;
+          if (!claimed) continue;
+          const instance = instances.get(id) ?? start(agent, id);
+          if (instance) assign(instance, claimed);
+          await sayActive();
+        }
+      }
+    })()
+      .catch(report)
+      .finally(() => {
+        scheduling = false;
+      });
+  };
+
+  // --- What the web app and the user want ---
+
+  const act = async (action: AgentAction) => {
+    const target = (id: string) => instances.get(id);
+    switch (action.type) {
+      case "interrupt": {
+        const instance = target(action.instanceId);
+        if (instance) {
+          await stopWork(instance, {
+            reason: STOPPED_BY_USER,
+            result: "skipped",
+          });
+        }
+        return;
+      }
+      case "shut-down": {
+        const instance = target(action.instanceId);
+        if (instance) await remove(instance);
+        return;
+      }
+      default:
+        log(`"${action.type}" is not possible yet.`);
+    }
+  };
+
+  return {
+    state,
+    hear: (name, data) => {
+      switch (name) {
+        case "setup":
+          setup = data as ControllerSetup;
+          publish();
+          schedule();
+          return;
+        case "changed":
+          for (const instance of instances.values()) {
+            hold(instance, false).catch(report);
+          }
+          schedule();
+          return;
+        case "act":
+          act(data as AgentAction).catch(report);
+          return;
+        case "console": {
+          const { instanceId, ...message } = data as ToInstance["console"] & {
+            readonly instanceId: string;
+          };
+          instances.get(instanceId)?.process.tell("console", message);
+        }
+      }
+    },
+    onConnection: (connected) => {
+      if (!connected) return;
+      saidActive = "";
+      publish();
+      for (const instance of instances.values()) {
+        if (instance.work) publishGroup(instance.work);
+        hold(instance, true).catch(report);
+      }
+      schedule();
+    },
+    stop: async () => {
+      stopped = true;
+      clearInterval(timer);
+      await Promise.all(
+        [...instances.values()].map(async (instance) => {
+          instance.gone = true;
+          if (instance.paused) instance.process.freeze(false);
+          await instance.process.quit();
+          const { work } = instance;
+          if (!work || !app.connected()) return;
+          await app.call("release", {
+            claimId: work.claimId,
+            signalIds: work.signalIds,
+          });
+          await app.call(
+            "free",
+            work.items.map((i) => i.taskId),
+          );
+        }),
+      ).catch(report);
+      instances.clear();
+      app.tell("bye");
+    },
+  };
+}
+
+/** Until several instances are possible. */
+const MAX_INSTANCES = 1;
+
+type Claimed = ClaimedWork & { readonly together: readonly ClaimedWork[] };
+
+const reminder = (taskIds: readonly string[]) =>
+  `You stopped without a result for ${taskIds.join(", ")}. Finish it with finish_task now. If you did not do it, say so and why. If you need something from the user, ask them.`;
+
+/** What the agent gets to read about its tasks. */
+function promptFor(claimed: Claimed, items: readonly TaskDelivery[]): string {
+  void claimed;
+  return items
+    .map((item) => {
+      const { title, source } = describeTask(item);
+      return `## Task ${item.taskId}: ${title}\n\nFrom: ${source}\n\n${item.message}`;
+    })
+    .join("\n\n");
+}

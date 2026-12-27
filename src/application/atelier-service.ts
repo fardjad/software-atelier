@@ -88,7 +88,9 @@ import {
   type ClaimedWork,
   type FinishInput,
   type FinishOutcome,
+  type HeldTask,
   SignalTasks,
+  type WaitingTask,
 } from "./signal-tasks.ts";
 import type { Claimant } from "./task-routing.ts";
 
@@ -210,6 +212,7 @@ export class AtelierService {
   readonly #tasks: SignalTasks;
   readonly #changes: ChangeTracker | undefined;
   readonly #initiativeNamed = new AsyncLocalStorage<boolean>();
+  readonly #byAgent = new AsyncLocalStorage<boolean>();
 
   constructor(
     repo: WorkspaceRepository,
@@ -319,12 +322,22 @@ export class AtelierService {
     );
   }
 
+  /** Runs `fn` as a built-in agent, which must not approve or answer anything for the user. */
+  asAgent<T>(fn: () => Promise<T>): Promise<T> {
+    return this.#byAgent.run(true, fn);
+  }
+
+  #originNow(): ChangeOrigin {
+    return this.#byAgent.getStore() ? "agent" : this.#origin;
+  }
+
   /**
    * Rejects a change from the CLI that does not say which initiative it means while an agent
    * holds work from one that is not open. The change could otherwise reach the wrong initiative.
    */
   async #assertInitiativeIsClear(): Promise<void> {
-    if (this.#origin === "browser" || this.#initiativeNamed.getStore()) return;
+    if (this.#originNow() === "browser" || this.#initiativeNamed.getStore())
+      return;
     const openId = await this.#repo.getOpenInitiativeId();
     const now = Date.now();
     const held = (await this.#repo.listSignals()).find(
@@ -1017,7 +1030,7 @@ export class AtelierService {
               snap.records[collection]?.find((r) => r.id === id) ?? null,
             records: snap.records,
             comments: snap.comments,
-            origin: this.#origin,
+            origin: this.#originNow(),
           })
         : validated,
       updatedAt: now,
@@ -1417,6 +1430,24 @@ export class AtelierService {
   /** Call this when an instance has stopped working on tasks that no longer run. */
   async freePlaces(taskIds: readonly string[]): Promise<void> {
     await this.#tasks.freePlaces(taskIds);
+  }
+
+  /** Tasks of this initiative that wait for a built-in agent. */
+  listWaitingForAgents(): Promise<readonly WaitingTask[]> {
+    return this.#tasks.waitingForAgents();
+  }
+
+  getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
+    return this.#repo.getActiveAgents();
+  }
+
+  /** What became of tasks that an agent holds. The user can withdraw them at any time. */
+  async checkTasks(
+    claimId: string,
+    taskIds: readonly string[],
+  ): Promise<readonly HeldTask[]> {
+    await this.#tasks.refreshStored();
+    return this.#tasks.held(claimId, taskIds);
   }
 
   /** Finishes one or more claimed tasks with the same result. */

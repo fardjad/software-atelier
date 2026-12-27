@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Terminal } from "@xterm/headless";
 import { BUILTIN_SLASH_COMMANDS } from "../../../node_modules/@earendil-works/pi-coding-agent/dist/core/slash-commands.js";
+import { CORE_AGENTS, effectiveSettings } from "../../model/index.ts";
 import {
   type InstanceProcess,
   startInstanceProcess,
-} from "./instance-process.ts";
-import type { FromInstance } from "./instance-protocol.ts";
-import { AGENTS, freshSettings, type Step } from "./simulated-tasks.ts";
+} from "./simulated-instance/process.ts";
+import type { FromInstance, Step } from "./simulated-instance/protocol.ts";
 
 const COLS = 110;
 const ROWS = 40;
@@ -27,9 +27,9 @@ class Console {
   readonly process: InstanceProcess;
 
   constructor(cwd: string) {
-    const agent = AGENTS[0];
-    const settings = freshSettings().assistant;
-    if (!agent || !settings) throw new Error("There is no agent");
+    const agent = CORE_AGENTS.agents[0];
+    if (!agent) throw new Error("There is no agent");
+    const { settings } = effectiveSettings(agent);
     this.process = startInstanceProcess(
       { agent, settings, models: ["example/small"], tools: ["Run"], cwd },
       {

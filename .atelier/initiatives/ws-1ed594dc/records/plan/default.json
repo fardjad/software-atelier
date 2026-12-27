@@ -184,7 +184,49 @@
         "id": "step-controller",
         "title": "Start and stop a controller",
         "description": "Add `atelier controller --initiative <id>`. It connects to the web app, and a second one for the same initiative is refused. It reconnects after the web app restarts. Over this connection it claims, renews, and finishes tasks, and runs operations. The web app has no such interface today. Every call names its initiative. Changes by an agent are recorded as made by an agent. Today everything that arrives through the web app counts as made by you in the browser, so an agent could accept its own decision or answer your question. Claims of a controller last a few minutes and are renewed, so work is available again soon after a crash. Finishing one task keeps the duration of the claim. If a claim cannot be renewed, for example while the web app is down or the laptop sleeps, the instance pauses before the claim ends. It renews the claim before it continues, and ends the task if another agent has it. An instance ends when it loses its controller. The browser shows whether the controller is connected, or the command to start it. Ctrl+C stops the instances and gives their tasks back. From this step on, the screens show the state of the controller. Remove the simulated state, its file, and the actions that only the simulation needs. A part that is not built yet says so. Tests: `src/controller.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T02:57:34.954Z",
+        "note": "atelier controller connects to the web app, claims tasks for its instances, keeps the claims, and gives the tasks back when it stops. A second one is refused. An agent cannot approve or answer for you. The screens show the real state and say that agents cannot work yet.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/application/atelier-service.ts",
+              "src/application/signal-tasks.ts",
+              "src/cli.ts",
+              "src/controller.test.ts",
+              "src/infrastructure/agents/agents-server.ts",
+              "src/infrastructure/agents/app-link.ts",
+              "src/infrastructure/agents/controller-command.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/errors.ts",
+              "src/infrastructure/agents/hub-codes.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instance-process.ts",
+              "src/infrastructure/agents/instance-protocol.ts",
+              "src/infrastructure/agents/model.ts",
+              "src/infrastructure/agents/peer.ts",
+              "src/infrastructure/agents/pi-filter.test.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/agents/simulated-instance.ts",
+              "src/infrastructure/agents/simulated-instance/instance.ts",
+              "src/infrastructure/agents/simulated-instance/process.ts",
+              "src/infrastructure/agents/simulated-instance/protocol.ts",
+              "src/infrastructure/agents/simulated-tasks.ts",
+              "src/infrastructure/agents/simulation.test.ts",
+              "src/infrastructure/agents/simulation.ts",
+              "src/infrastructure/web/client/agents/AgentsView.tsx",
+              "src/infrastructure/web/client/agents/InstanceConsole.tsx",
+              "src/infrastructure/web/client/agents/ModelAccess.tsx",
+              "src/infrastructure/web/client/agents/shared.tsx",
+              "src/infrastructure/web/client/agents/source.ts"
+            ],
+            "fileCount": 35,
+            "artifacts": [],
+            "size": 214831
+          },
+          "taskId": "sig-29dac0a2.8"
+        }
       },
       {
         "id": "step-model-access",
@@ -598,7 +640,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T02:49:20.883Z"
+    "updatedAt": "2026-12-27T02:57:34.954Z"
   },
-  "updatedAt": "2026-12-27T02:49:20.972Z"
+  "updatedAt": "2026-12-27T02:57:34.996Z"
 }

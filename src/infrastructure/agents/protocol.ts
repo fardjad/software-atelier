@@ -1,0 +1,65 @@
+/** What the web app, the controller, and its instances tell each other. */
+import type {
+  AgentDefinition,
+  Capability,
+  EffectiveSettings,
+} from "../../model/index.ts";
+import type { Entry } from "./model.ts";
+
+/** What a controller needs to know about its initiative. It gets it again after each change. */
+export interface ControllerSetup {
+  readonly initiativeId: string;
+  /** The folder of the project. */
+  readonly cwd: string;
+  readonly agents: readonly AgentDefinition[];
+  readonly capabilities: readonly Capability[];
+  readonly settings: Readonly<Record<string, EffectiveSettings>>;
+}
+
+/** What the process of an instance gets when it starts. */
+export interface InstanceSetup {
+  readonly instanceId: string;
+  readonly cwd: string;
+  readonly agent: AgentDefinition;
+  readonly settings: EffectiveSettings["settings"];
+}
+
+export interface InstanceTask {
+  readonly prompt: string;
+  /** Whether the context has to be emptied first. */
+  readonly fresh: boolean;
+}
+
+/** What the controller tells an instance. */
+export interface ToInstance {
+  readonly task: InstanceTask;
+  /** A message for the current tasks. */
+  readonly remind: { readonly text: string };
+  readonly interrupt: null;
+  /** Until when it may act. After that, somebody else could have its tasks. */
+  readonly claim: { readonly until: number };
+  readonly console:
+    | {
+        readonly type: "show" | "resize";
+        readonly cols: number;
+        readonly rows: number;
+      }
+    | { readonly type: "input"; readonly data: string }
+    | { readonly type: "hide" };
+}
+
+/** What an instance tells the controller. */
+export interface FromInstance {
+  readonly ready: null;
+  readonly draw: { readonly text: string };
+  readonly entry: Entry;
+  /** What it does right now. */
+  readonly action: { readonly text: string };
+  /** It has nothing left to do. */
+  readonly settled: {
+    readonly aborted: boolean;
+    /** The last thing that it wrote. */
+    readonly text: string;
+    readonly error?: string;
+  };
+}

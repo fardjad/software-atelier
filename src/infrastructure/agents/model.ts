@@ -1,23 +1,18 @@
 /**
- * What the agent screens show. An agent says what to run and how many, like a deployment.
- * An instance is a running copy that gets one group of tasks after another, and has a console, like a pod.
- * The words are defined in the glossary of the workspace, in the area "Agents".
- * A task is like a request: it is routed to an instance when one is free and the rules allow it.
- * The simulation fills this now, and the controller will later. The console itself is a terminal
- * that Pi draws, so it is not part of this.
+ * What the agent screens show, and what a person can do there. An agent says what to run and how
+ * many, like a deployment. An instance is a running copy that gets one group of tasks after
+ * another, and has a console, like a pod. A task is like a request: it is routed to an instance
+ * when one is free and the rules allow it. The glossary of the workspace defines these words.
  */
 import { z } from "zod";
-import type { AgentSettings, PersonalSettings } from "../../model/index.ts";
+import type {
+  AgentDefinition,
+  AgentSettings,
+  PersonalSettings,
+} from "../../model/index.ts";
 
 export type { AgentSettings, PersonalSettings };
-
-export interface AgentInfo {
-  readonly id: string;
-  readonly name: string;
-  readonly work: string;
-  readonly capabilities: readonly string[];
-  readonly systemInstructions: string;
-}
+export type AgentInfo = AgentDefinition;
 
 export type InstanceStatus = "starting" | "idle" | "working" | "waiting";
 
@@ -32,12 +27,6 @@ export type Entry =
       readonly text: string;
     }
   | { readonly kind: "note"; readonly text: string }
-  | {
-      readonly kind: "handover";
-      readonly from: string;
-      readonly text: string;
-      readonly changed: readonly string[];
-    }
   | { readonly kind: "text"; readonly text: string }
   | {
       readonly kind: "tool";
@@ -71,8 +60,10 @@ export interface AgentInstance {
   readonly agentId: string;
   readonly status: InstanceStatus;
   readonly groupId?: string;
-  /** What happened since the context was empty. */
-  readonly log: readonly Entry[];
+  /** What it does right now, in a few words. */
+  readonly action?: string;
+  /** Its connection is gone for so long that it could lose its tasks. */
+  readonly paused?: boolean;
   /** How much of its context is in use. */
   readonly contextTokens: number;
   /** What happens to it when its tasks are done. */
@@ -84,18 +75,15 @@ export interface TaskGroup {
   readonly id: string;
   readonly agentId: string;
   readonly title: string;
-  /** Where it comes from, such as "plan step 2". */
+  /** Where it comes from, such as "plan step". */
   readonly source: string;
   readonly status: TaskStatus;
-  /** Why it is not running yet. */
+  /** Why it is not running yet, or why it ended. */
   readonly reason?: string;
   readonly instanceId?: string;
   /** The group whose instance sent this one to the scout. */
   readonly parentId?: string;
-  readonly tasks: readonly {
-    readonly label: string;
-    readonly status: "open" | "done" | "failed";
-  }[];
+  readonly tasks: readonly GroupTask[];
   readonly startedAt?: number;
   readonly endedAt?: number;
   readonly tokens: {
@@ -105,9 +93,19 @@ export interface TaskGroup {
   };
   /** In dollars. Null means that the price of the model is unknown. */
   readonly cost: number | null;
-  /** What happened during these tasks, once they are over. */
-  readonly log?: readonly Entry[];
 }
+
+export interface GroupTask {
+  /** The id of the task in the workspace. A message in a console has none. */
+  readonly id?: string;
+  readonly label: string;
+  readonly status: "open" | "waiting" | "done" | "failed" | "closed";
+}
+
+export const isGroupOver = (group: Pick<TaskGroup, "status">): boolean =>
+  group.status === "done" ||
+  group.status === "failed" ||
+  group.status === "closed";
 
 /** An MCP server that was found on this machine. The login is the same for all agents. */
 export interface McpServer {
@@ -127,7 +125,7 @@ export interface ModelAccess {
   /** "key" is one that you entered. Anything else is the name of an extension. */
   readonly source: string;
   readonly hasKey: boolean;
-  readonly status: "works" | "rejected" | "missing";
+  readonly status: "works" | "rejected" | "missing" | "unknown";
   readonly checkedAt: number;
 }
 
@@ -145,22 +143,46 @@ export const settingsOf = (
   return shared && { ...shared, ...state.personal[agentId] };
 };
 
-export interface AgentsState {
-  readonly connected: boolean;
-  readonly agents: readonly AgentInfo[];
-  readonly settings: Readonly<Record<string, AgentSettings>>;
-  /** By agent. */
-  readonly personal: Readonly<Record<string, PersonalSettings>>;
+/** The part of the state that only the controller knows. */
+export interface ControllerState {
+  readonly instances: readonly AgentInstance[];
   readonly models: readonly { readonly id: string; readonly price: string }[];
-  readonly skills: readonly string[];
   readonly mcpServers: readonly McpServer[];
-  /** For every agent that has no access of its own. */
   readonly sharedAccess: ModelAccess;
   /** By agent. A key can have its own limits and allowed models. */
   readonly ownAccess: Readonly<Record<string, ModelAccess>>;
   /** The names of the extensions that can supply a key. */
   readonly keyExtensions: readonly string[];
-  readonly instances: readonly AgentInstance[];
+  /** By agent. Why it cannot start, such as a missing model. */
+  readonly problems: Readonly<Record<string, string>>;
+}
+
+export const NO_ACCESS: ModelAccess = {
+  address: "https://openrouter.ai/api/v1",
+  source: "key",
+  hasKey: false,
+  status: "missing",
+  checkedAt: 0,
+};
+
+/** Without a controller. */
+export const EMPTY_CONTROLLER_STATE: ControllerState = {
+  instances: [],
+  models: [],
+  mcpServers: [],
+  sharedAccess: NO_ACCESS,
+  ownAccess: {},
+  keyExtensions: [],
+  problems: {},
+};
+
+export interface AgentsState extends ControllerState {
+  readonly connected: boolean;
+  readonly agents: readonly AgentInfo[];
+  readonly settings: Readonly<Record<string, AgentSettings>>;
+  /** By agent. */
+  readonly personal: Readonly<Record<string, PersonalSettings>>;
+  readonly skills: readonly string[];
   /** In the order in which it was requested. */
   readonly groups: readonly TaskGroup[];
 }
@@ -202,16 +224,12 @@ export const agentActionSchema = z.discriminatedUnion("type", [
     ...forAgent,
     address: z.url({ protocol: /^https?$/ }),
     source: z.string(),
-    /** The simulation does not send the key itself. */
-    newKey: z.boolean(),
+    /** Missing if the saved one stays. It goes to the controller and is never sent back. */
+    key: z.string().min(1).exactOptional(),
   }),
   z.object({ type: z.literal("check-model-access"), ...forAgent }),
   /** Removes the access that only this agent has. */
   z.object({ type: z.literal("use-shared-access"), agentId: z.string() }),
-  /** Only for the simulation. */
-  z.object({ type: z.literal("reset") }),
-  z.object({ type: z.literal("set-connected"), connected: z.boolean() }),
-  z.object({ type: z.literal("reject-key"), ...forAgent }),
 ]);
 export type AgentAction = z.infer<typeof agentActionSchema>;
 

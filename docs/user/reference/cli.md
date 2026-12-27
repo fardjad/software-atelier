@@ -115,13 +115,16 @@ If the result contains `conflicts`, nothing was saved and the command fails. Eac
 
 ## Agent commands
 
-Atelier has built-in agents, which the Playbook defines. These commands show them and change what they may use.
+Atelier has built-in agents, which the Playbook defines. These commands run them, show them, and change what they may use.
 
 | Command                             | Purpose                                                                                              |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `controller`                        | Run the agents of one initiative until you press Ctrl+C (`--initiative <id>`, `--port`)              |
 | `agents list`                       | List the agents and their capabilities (`--format json`, `--workspace`)                              |
 | `agents tools [<agent>,...\|all]`   | List the skills, MCP servers, and tools of agents, and which are on (`--format json`, `--workspace`) |
 | `agents set-tools <agent>,...\|all` | Turn them on or off (`--disable <name>,...`, `--enable <name>,...`, `--format json`, `--workspace`)  |
+
+A controller connects to the web app, which has to run on the same machine, and does not open the workspace itself. Each initiative can have one. If the web app restarts, the controller connects again. If it stays away, the agents pause before somebody else could get their tasks. When the controller stops, its unfinished tasks are available again.
 
 The names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`, and a `*` matches anything. What you disable applies first, so this lets the scout only read from a server called `docs`:
 

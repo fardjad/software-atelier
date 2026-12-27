@@ -3,11 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type {
-  FromInstance,
-  InstanceSetup,
-  ToInstance,
-} from "./instance-protocol.ts";
+import type { FromInstance, InstanceSetup, ToInstance } from "./protocol.ts";
 
 export interface InstanceProcess {
   readonly send: (message: ToInstance) => void;
@@ -23,7 +19,7 @@ export type StartInstance = (
   },
 ) => InstanceProcess;
 
-const ENTRY = fileURLToPath(new URL("simulated-instance.ts", import.meta.url));
+const ENTRY = fileURLToPath(new URL("instance.ts", import.meta.url));
 const KEPT_ERRORS = 2_000;
 
 export const startInstanceProcess: StartInstance = (setup, events) => {

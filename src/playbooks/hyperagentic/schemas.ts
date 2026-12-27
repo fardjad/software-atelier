@@ -27,7 +27,7 @@ export const approvalSchema = z.object({
   kind: z.enum(["comment", "question", "quote", "button"]),
   id: z.string().optional(),
   quote: z.string().optional(),
-  answeredIn: z.enum(["browser", "cli"]).optional(),
+  answeredIn: z.enum(["browser", "cli", "agent"]).optional(),
   at: z.string().optional(),
 }) as z.ZodType<Approval>;
 
@@ -128,7 +128,7 @@ export const questionSchema = z.object({
       selectedOptionIds: z.array(z.string()),
       freeText: z.string().default(""),
       answeredAt: z.string(),
-      answeredIn: z.enum(["browser", "cli"]).optional(),
+      answeredIn: z.enum(["browser", "cli", "agent"]).optional(),
     })
     .optional(),
   createdAt: z.string().default(() => new Date().toISOString()),

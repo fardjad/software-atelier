@@ -155,13 +155,9 @@ export function TaskRecord({
         tabIndex={0}
         className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 break-words"
       >
-        {group.log ? (
-          <Entries entries={group.log} onOpenTask={onOpenTask} />
-        ) : (
-          <p style={MUTED}>
-            {group.reason ?? "There is no record of this task."}
-          </p>
-        )}
+        <p style={MUTED}>
+          {group.reason ?? "There is no record of this task."}
+        </p>
         <Checklist group={group} />
       </div>
     </ConsoleFrame>
@@ -345,16 +341,6 @@ function EntryLines({
           )}
         </div>
       );
-    case "handover":
-      return (
-        <div>
-          <p style={ACCENT}>From {entry.from}</p>
-          <Indented>
-            <Rich text={entry.text} />
-            <Changed items={entry.changed} />
-          </Indented>
-        </div>
-      );
     case "text":
       return (
         <p className="whitespace-pre-wrap">
@@ -525,7 +511,13 @@ function Rich({ text }: { readonly text: string }) {
   });
 }
 
-const CHECK = { open: "[ ]", done: "[x]", failed: "[-]" } as const;
+const CHECK = {
+  open: "[ ]",
+  waiting: "[?]",
+  done: "[x]",
+  failed: "[-]",
+  closed: "[-]",
+} as const;
 
 /** The tasks of a group, if there are several. */
 function Checklist({ group }: { readonly group: TaskGroup }) {

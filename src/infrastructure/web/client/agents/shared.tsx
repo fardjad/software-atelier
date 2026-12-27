@@ -112,21 +112,7 @@ export function Elapsed({ group }: { readonly group: TaskGroup }) {
 /** What the instance is doing right now, in a few words. */
 export function currentAction(instance: AgentInstance): string {
   if (instance.status === "starting") return "Starting";
+  if (instance.paused) return "Paused until the web app answers again";
   if (instance.status === "idle") return "Waits for a task or a message";
-  const last = instance.log.at(-1);
-  switch (last?.kind) {
-    case "tool":
-      return `${last.name}: ${last.input}`;
-    case "scout":
-      return last.answer ? "Read the scout's answer" : "Waits for the scout";
-    case "question":
-      return last.answer ? "Continues with your answer" : last.text;
-    case "text":
-    case "result":
-      return last.text.replace(/[`*]/g, "");
-    case "user":
-      return "Reads your message";
-    default:
-      return "Reads the task";
-  }
+  return instance.action ?? "Reads the task";
 }

@@ -101,6 +101,8 @@ export interface ActiveAgents {
   }[];
   /** The ids of the instances that exist. */
   readonly instances: readonly string[];
+  /** The controller that runs them, so that no second one starts while the web app is away. */
+  readonly controllerId?: string;
   /** After this, the agents count as stopped. */
   readonly expiresAt: string;
 }

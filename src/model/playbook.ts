@@ -265,8 +265,8 @@ export interface Playbook {
   readonly source: "builtin" | "custom";
 }
 
-/** Where a change was made. */
-export type ChangeOrigin = "browser" | "cli";
+/** Where a change was made. `agent` is a built-in agent, which never speaks for the user. */
+export type ChangeOrigin = "browser" | "cli" | "agent";
 
 /** Everything a Playbook can look at before one of its records is saved. */
 export interface RecordSaveContext {

@@ -92,6 +92,9 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
       ]
         .filter(Boolean)
         .join(". ");
+      if (ctx.origin === "agent" && answer?.answeredIn === "agent") {
+        throw new Error(`Question "${id}" was not answered by the user.`);
+      }
       if (question.status !== "answered" || !answer || !words) {
         throw new Error(`Question "${id}" is not answered.`);
       }
@@ -104,6 +107,12 @@ function resolveApproval(given: Approval, ctx: RecordSaveContext): Approval {
       };
     }
     case "quote":
+      // Atelier knows everything that the user tells a built-in agent, so it can link to it.
+      if (ctx.origin === "agent") {
+        throw new Error(
+          "Link to the comment or the question in which the user approved this. A quote is not enough.",
+        );
+      }
       if (!quote?.trim()) {
         throw new Error("Quote the message in which the user approved this.");
       }
@@ -129,6 +138,11 @@ function recordWhereAnswered({ data, previous, origin }: RecordSaveContext) {
     before.answeredAt === answer.answeredAt &&
     before.freeText === answer.freeText &&
     before.selectedOptionIds.join() === answer.selectedOptionIds.join();
+  if (!unchanged && origin === "agent") {
+    throw new Error(
+      "Only the user can answer a question. Save it without an answer, and wait for it.",
+    );
+  }
   const answeredIn = unchanged ? before.answeredIn : origin;
   return {
     ...data,

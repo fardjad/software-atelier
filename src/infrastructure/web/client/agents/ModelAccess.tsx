@@ -163,6 +163,7 @@ const ACCESS_STATUS = {
   works: { label: "Works", color: "var(--positive-text)" },
   rejected: { label: "The key was rejected", color: "var(--danger-text)" },
   missing: { label: "There is no key", color: "var(--warn-text)" },
+  unknown: { label: "Not checked", color: "var(--text-muted)" },
 } as const;
 
 function AccessForm({
@@ -198,7 +199,7 @@ function AccessForm({
           ...target,
           address,
           source,
-          newKey: source === "key" && key !== "",
+          ...(source === "key" && key ? { key } : {}),
         });
         setKey("");
         onSaved?.();
@@ -250,10 +251,7 @@ function AccessForm({
         </select>
       </Field>
       {source === "key" ? (
-        <Field
-          label="Key"
-          help="Do not enter a real key yet. The simulation throws it away."
-        >
+        <Field label="Key">
           <input
             type="password"
             autoComplete="off"
@@ -272,14 +270,6 @@ function AccessForm({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
-          hidden={saved.status === "missing"}
-          className="mr-auto text-xs underline"
-          onClick={() => agentsSource.act({ type: "reject-key", ...target })}
-        >
-          Simulate a rejected key
-        </button>
         <button
           type="submit"
           disabled={!changed}

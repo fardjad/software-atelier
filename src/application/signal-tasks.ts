@@ -80,11 +80,50 @@ export interface FinishInput {
   /** What the next agent should know, beyond the summary. */
   readonly next?: string;
   readonly waitsFor?: RecordRef;
+  /** How long the claim on the remaining tasks lasts from now on. */
+  readonly leaseMs?: number;
 }
 
 /** The next agent gets this without asking, so it has to stay short. */
 const MAX_NEXT = 1000;
 const MAX_LISTED = 30;
+
+export interface WaitingTask {
+  readonly id: string;
+  readonly agent: string;
+  readonly title: string;
+  /** Where it comes from, such as "plan step". */
+  readonly source: string;
+  readonly status: "ready" | "waiting";
+  /** Why it cannot start yet, even if an instance is free. */
+  readonly reason?: string;
+}
+
+const MAX_TITLE = 100;
+
+/** A short title for a task, and where it comes from. */
+export function describeTask(item: SignalItem): {
+  readonly title: string;
+  readonly source: string;
+} {
+  const kind = taskSourceOf(item)?.kind ?? item.action;
+  const label = item.target?.label;
+  const text = item.message.trim().split("\n")[0] ?? "";
+  // The target of a comment is what it is about, and not what somebody wants.
+  const isComment = kind === "comment";
+  const title = (isComment ? text : label) || text || kind;
+  return {
+    title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE)}…` : title,
+    source: `${kind.replaceAll("-", " ")}${isComment && label ? ` on ${label}` : ""}`,
+  };
+}
+
+export interface HeldTask {
+  readonly id: string;
+  readonly held: boolean;
+  /** Why the agent does not have it any more. */
+  readonly reason?: string;
+}
 
 export interface FinishOutcome {
   readonly finished: readonly string[];
@@ -309,6 +348,32 @@ export class SignalTasks {
     });
   }
 
+  /** Whether an agent still has these tasks, and why not. */
+  async held(
+    claimId: string,
+    taskIds: readonly string[],
+  ): Promise<readonly HeldTask[]> {
+    const tasks = (await this.#repo.listSignals()).flatMap(
+      (s) => s.tasks ?? [],
+    );
+    return taskIds.map((id) => {
+      const task = tasks.find((t) => t.id === id);
+      const held = task?.status === "running" && task.claimId === claimId;
+      return {
+        id,
+        held,
+        ...(held
+          ? {}
+          : {
+              reason:
+                task?.status === "closed" && task.summary
+                  ? task.summary
+                  : "Another agent has this task now.",
+            }),
+      };
+    });
+  }
+
   /** Returns claimed work to the queue and invalidates the claim. */
   async release(signalId: string, claimId?: string): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
@@ -445,7 +510,7 @@ export class SignalTasks {
         withdrawn.some((w) => w.taskId === t.id),
       );
       // The agent is still there, so it keeps the steps that depend on this one.
-      this.#extend(signals, claimId, DEFAULT_CLAIM_LEASE_MS);
+      this.#extend(signals, claimId, input.leaseMs ?? DEFAULT_CLAIM_LEASE_MS);
       await this.#skipUnreachable(signals);
       await this.#repo.saveSignals(signals);
       await detected?.keep(open.map((o) => o.task.id));
@@ -966,6 +1031,37 @@ export class SignalTasks {
           };
         }).catch(() => null), // The initiative is gone, so refreshing closes its tasks.
     });
+  }
+
+  /** Tasks of this initiative that wait for a built-in agent, in the order of the requests. */
+  async waitingForAgents(): Promise<readonly WaitingTask[]> {
+    const signals = await this.#repo.listSignals();
+    const routing = await this.#routing(signals);
+    const initiativeId = await this.#repo.getActiveInitiativeId();
+    const found: WaitingTask[] = [];
+    for (const signal of signals) {
+      if (signal.initiativeId !== initiativeId) continue;
+      for (const [i, task] of (signal.tasks ?? []).entries()) {
+        const item = signal.items[i];
+        if (!item || (task.status !== "ready" && task.status !== "waiting")) {
+          continue;
+        }
+        const assignment = await routing.assign(signal, i);
+        if (!assignment.agent || !assignment.active) continue;
+        const holdup =
+          task.status === "ready"
+            ? await routing.holdup(signal, i, assignment, task.instance)
+            : null;
+        found.push({
+          id: task.id,
+          agent: assignment.agent,
+          status: task.status,
+          ...describeTask(item),
+          ...(holdup ? { reason: holdup.reason } : {}),
+        });
+      }
+    }
+    return found;
   }
 
   /** Why tasks of this initiative cannot start yet. Empty if no built-in agents run. */

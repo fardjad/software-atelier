@@ -6,9 +6,7 @@ import type {
   AgentsState,
   TaskGroup,
 } from "../../../agents/model.ts";
-import { accessOf } from "../../../agents/model.ts";
 import type { PhaseViewTarget } from "../navigation.ts";
-import { AgentConnections } from "./AgentConnections.tsx";
 import { AgentCosts } from "./AgentCosts.tsx";
 import { AgentSettingsView } from "./AgentSettingsView.tsx";
 import { InstanceConsole, TaskRecord } from "./InstanceConsole.tsx";
@@ -56,10 +54,6 @@ export function AgentsView({
       </p>
     );
   }
-  const blocked = state.agents.filter(
-    (a) =>
-      state.settings[a.id]?.active && accessOf(state, a.id).status !== "works",
-  );
   const openInstance = (instanceId: string) =>
     onNavigate({ kind: "agents", instanceId });
   // The console of a running task is live, and a finished task has a record.
@@ -77,33 +71,19 @@ export function AgentsView({
       className="mx-auto max-w-5xl space-y-4"
       data-atelier-component="agents-view"
     >
-      <SimulationNote connected={state.connected} />
-      {blocked.length > 0 && section !== "connections" && (
-        <p
-          role="alert"
-          className="border px-3 py-2 text-sm"
-          style={{
-            backgroundColor: "var(--danger-subtle)",
-            borderColor: "var(--danger-border)",
-            color: "var(--danger-text)",
-          }}
-          data-atelier-component="agents-access-problem"
-        >
-          {blocked.length === state.agents.length
-            ? "The agents have"
-            : `${blocked.map((a) => a.name).join(", ")} ${blocked.length === 1 ? "has" : "have"}`}{" "}
-          no access to the models, so tasks wait.{" "}
-          <button
-            type="button"
-            className="font-semibold underline"
-            onClick={() =>
-              onNavigate({ kind: "agents", section: "connections" })
-            }
-          >
-            Open Connections
-          </button>
-        </p>
-      )}
+      <p
+        className="border px-3 py-2 text-xs"
+        style={{
+          backgroundColor: "var(--warn-subtle)",
+          borderColor: "var(--warn-border)",
+          color: "var(--warn-text)",
+        }}
+        data-atelier-component="agents-unfinished-note"
+      >
+        This is still being built. The controller connects and the settings are
+        saved, but agents cannot reach a model or work on a task yet. Until
+        then, an agent that you run yourself gets all requests.
+      </p>
       {view.instanceId ? (
         <InstanceConsole
           key={view.instanceId}
@@ -158,7 +138,11 @@ export function AgentsView({
           {section === "costs" && (
             <AgentCosts state={state} onOpenTask={openTask} />
           )}
-          {section === "connections" && <AgentConnections state={state} />}
+          {section === "connections" && (
+            <p className="at-text-support text-sm">
+              Access to models and MCP servers is not built yet.
+            </p>
+          )}
           {section === "settings" && (
             <AgentSettingsView
               state={state}
@@ -169,44 +153,6 @@ export function AgentsView({
           )}
         </>
       )}
-    </div>
-  );
-}
-
-function SimulationNote({ connected }: { readonly connected: boolean }) {
-  return (
-    <div
-      className="flex flex-wrap items-center justify-between gap-2 border px-3 py-2 text-xs"
-      style={{
-        backgroundColor: "var(--warn-subtle)",
-        borderColor: "var(--warn-border)",
-        color: "var(--warn-text)",
-      }}
-      data-atelier-component="agents-simulation-note"
-    >
-      <span>
-        The consoles show the real interface of Pi, but the answers and tools
-        are simulated. Nothing here changes your workspace or costs money. An
-        idle minute lasts one second.
-      </span>
-      <span className="flex gap-3">
-        <button
-          type="button"
-          className="font-semibold underline"
-          onClick={() =>
-            agentsSource.act({ type: "set-connected", connected: !connected })
-          }
-        >
-          {connected ? "Show it without a controller" : "Connect again"}
-        </button>
-        <button
-          type="button"
-          className="font-semibold underline"
-          onClick={() => agentsSource.act({ type: "reset" })}
-        >
-          Start over
-        </button>
-      </span>
     </div>
   );
 }

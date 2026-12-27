@@ -1,5 +1,9 @@
 /** The agents as the server knows them. The server sends all of it after each change. */
-import type { AgentAction, AgentsState } from "../../../agents/model.ts";
+import {
+  type AgentAction,
+  type AgentsState,
+  EMPTY_CONTROLLER_STATE,
+} from "../../../agents/model.ts";
 import {
   getShownInitiative,
   onShownInitiativeChange,
@@ -8,29 +12,19 @@ import { openSocket } from "../socket.ts";
 
 /** Until the first message arrives. */
 const LOADING: AgentsState = {
+  ...EMPTY_CONTROLLER_STATE,
   connected: true,
   agents: [],
   settings: {},
-  models: [],
-  skills: [],
-  mcpServers: [],
-  sharedAccess: {
-    address: "",
-    source: "key",
-    hasKey: false,
-    status: "works",
-    checkedAt: 0,
-  },
-  ownAccess: {},
   personal: {},
-  keyExtensions: [],
-  instances: [],
+  skills: [],
   groups: [],
 };
 
 export function agentsSocketUrl(path: string): string {
   const url = new URL(`/api/agents/${path}`, window.location.href);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.searchParams.set("initiative", getShownInitiative() ?? "");
   return url.href;
 }
 

@@ -1,0 +1,537 @@
+/**
+ * The part of the web app that connects controllers with the browser and the workspace. A
+ * controller never touches the files of the workspace: it asks here, and every call is about the
+ * initiative that it belongs to. This file must not load the SDK that runs the agents.
+ */
+import { dirname } from "node:path";
+import type { Server, WebSocketHandler } from "bun";
+import { z } from "zod";
+import type { AtelierService } from "../../application/atelier-service.ts";
+import type { EventBus } from "../../application/ports/event-bus.ts";
+import { getErrorMessage } from "./errors.ts";
+import { REFUSED } from "./hub-codes.ts";
+import {
+  type AgentsState,
+  agentActionSchema,
+  type ControllerState,
+  consoleMessageSchema,
+  EMPTY_CONTROLLER_STATE,
+  isGroupOver,
+  type TaskGroup,
+} from "./model.ts";
+import { createPeer, type Peer } from "./peer.ts";
+import type { ControllerSetup } from "./protocol.ts";
+
+const PATH = "/api/agents/";
+const PUBLISH_MS = 60;
+const MAX_FINISHED = 200;
+
+type Socket = Bun.ServerWebSocket<AgentsSocketData>;
+
+export type AgentsSocketData = { readonly initiativeId: string } & (
+  | { readonly kind: "state" }
+  | { readonly kind: "console"; readonly instanceId: string }
+  | {
+      readonly kind: "controller";
+      readonly controllerId: string;
+      peer?: Peer;
+      /** It said goodbye, so its agents do not count as active any longer. */
+      done?: boolean;
+    }
+);
+
+export interface AgentHub {
+  /** Null if the request is for something else. The caller checks that it is local. */
+  readonly upgrade: (
+    request: Request,
+    server: Server<AgentsSocketData>,
+  ) => Response | undefined | null;
+  readonly websocket: WebSocketHandler<AgentsSocketData> & {
+    readonly maxPayloadLength: number;
+  };
+  readonly close: () => void;
+}
+
+/** Everything about the agents of one initiative. */
+interface Room {
+  controller?: Socket;
+  state: ControllerState;
+  setup?: ControllerSetup;
+  sentSetup: string;
+  waiting: readonly TaskGroup[];
+  readonly groups: Map<string, TaskGroup>;
+  skills: readonly string[];
+  readonly tabs: Set<Socket>;
+  /** The open consoles of each instance. */
+  readonly viewers: Map<string, Set<Socket>>;
+}
+
+const claimSchema = z.object({
+  agent: z.string(),
+  instance: z.string(),
+  leaseMs: z.number().int().positive(),
+});
+const holdSchema = z.object({
+  signalIds: z.array(z.string()),
+  claimId: z.string(),
+  taskIds: z.array(z.string()),
+  /** Missing if it only asks whether it still has the tasks. */
+  leaseMs: z.number().int().positive().optional(),
+});
+const finishSchema = z.object({
+  claimId: z.string(),
+  taskIds: z.array(z.string()).min(1),
+  result: z.enum(["done", "failed", "skipped", "waiting"]),
+  summary: z.string().exactOptional(),
+  next: z.string().exactOptional(),
+  waitsFor: z
+    .object({ collection: z.string(), id: z.string() })
+    .exactOptional(),
+  leaseMs: z.number().int().positive(),
+});
+const activeSchema = z.object({
+  agents: z.array(z.object({ id: z.string(), problem: z.string().optional() })),
+  instances: z.array(z.string()),
+  /** For how long this holds if the controller does not say it again. */
+  ttlMs: z.number().int().positive(),
+});
+
+export function createAgentHub(options: {
+  readonly workspaceDir: string;
+  readonly service: AtelierService;
+  readonly events: EventBus;
+}): AgentHub {
+  const { service, events } = options;
+  const cwd = dirname(options.workspaceDir);
+  const rooms = new Map<string, Room>();
+  const last = new WeakMap<Socket, string>();
+  let closing = false;
+  const report = (err: unknown) =>
+    console.error(`[atelier] ${getErrorMessage(err)}`);
+
+  const roomOf = (id: string): Room => {
+    const room = rooms.get(id) ?? {
+      state: EMPTY_CONTROLLER_STATE,
+      sentSetup: "",
+      waiting: [],
+      groups: new Map(),
+      skills: [],
+      tabs: new Set(),
+      viewers: new Map(),
+    };
+    rooms.set(id, room);
+    return room;
+  };
+  const peerOf = (room: Room | undefined): Peer | undefined => {
+    const data = room?.controller?.data;
+    return data?.kind === "controller" ? data.peer : undefined;
+  };
+
+  // --- What the browser sees ---
+
+  let publishing: ReturnType<typeof setTimeout> | undefined;
+  const publish = () => {
+    publishing ??= setTimeout(() => {
+      publishing = undefined;
+      for (const room of rooms.values()) {
+        if (room.tabs.size === 0 || !room.setup) continue;
+        const text = JSON.stringify(stateOf(room, room.setup));
+        for (const tab of room.tabs) {
+          if (text === last.get(tab)) continue;
+          last.set(tab, text);
+          tab.send(text);
+        }
+      }
+    }, PUBLISH_MS);
+  };
+
+  const stateOf = (room: Room, setup: ControllerSetup): AgentsState => {
+    const own = [...room.groups.values()];
+    const known = new Set(
+      own
+        .filter((g) => !isGroupOver(g))
+        .flatMap((g) => g.tasks.flatMap((t) => (t.id ? [t.id] : []))),
+    );
+    return {
+      ...room.state,
+      connected: room.controller !== undefined,
+      agents: setup.agents,
+      settings: Object.fromEntries(
+        Object.entries(setup.settings).map(([id, s]) => [id, s.shared]),
+      ),
+      personal: Object.fromEntries(
+        Object.entries(setup.settings).map(([id, s]) => [id, s.personal]),
+      ),
+      skills: room.skills,
+      groups: [
+        ...own,
+        // The controller may know about one of them already.
+        ...room.waiting.filter((g) => !known.has(g.id)),
+      ],
+    };
+  };
+
+  /** Reads what the workspace says about agents again, and tells the controller about it. */
+  const refresh = async (initiativeId: string) => {
+    const room = roomOf(initiativeId);
+    await service.inInitiative(initiativeId, async () => {
+      const [catalog, settings, waiting, known] = await Promise.all([
+        service.listAgents(),
+        service.listAgentSettings(),
+        service.listWaitingForAgents(),
+        service.getKnownTools(),
+      ]);
+      room.setup = {
+        initiativeId,
+        cwd,
+        agents: catalog.agents,
+        capabilities: catalog.capabilities,
+        settings,
+      };
+      room.skills = known.skills;
+      room.waiting = waiting.map((task) => ({
+        id: task.id,
+        agentId: task.agent,
+        title: task.title,
+        source: task.source,
+        status: task.status,
+        ...(task.reason ? { reason: task.reason } : {}),
+        tasks: [{ id: task.id, label: task.title, status: "open" as const }],
+        tokens: { input: 0, cached: 0, output: 0 },
+        cost: 0,
+      }));
+    });
+    const setup = JSON.stringify(room.setup);
+    if (room.controller && setup !== room.sentSetup) {
+      room.sentSetup = setup;
+      peerOf(room)?.tell("setup", room.setup);
+    }
+    publish();
+  };
+
+  let refreshing: ReturnType<typeof setTimeout> | undefined;
+  const unsubscribe = events.subscribe(() => {
+    // One request can cause many events.
+    refreshing ??= setTimeout(() => {
+      refreshing = undefined;
+      for (const [id, room] of rooms) {
+        if (!room.controller && room.tabs.size === 0) continue;
+        refresh(id)
+          .then(() => peerOf(room)?.tell("changed"))
+          .catch(report);
+      }
+    }, PUBLISH_MS);
+  });
+
+  // --- What a controller can ask for ---
+
+  const answer = (initiativeId: string, controllerId: string) => {
+    const calls: Record<string, (input: unknown) => Promise<unknown>> = {
+      claim: async (input) => {
+        const { agent, instance, leaseMs } = claimSchema.parse(input);
+        return service.claimNextPendingSignal(undefined, leaseMs, undefined, {
+          agent,
+          instance,
+          initiativeId,
+        });
+      },
+      hold: async (input) => {
+        const { claimId, signalIds, taskIds, leaseMs } =
+          holdSchema.parse(input);
+        const tasks = await service.checkTasks(claimId, taskIds);
+        if (leaseMs === undefined || !tasks.some((t) => t.held)) {
+          return { tasks };
+        }
+        for (const id of signalIds) {
+          try {
+            const signal = await service.renewSignalClaim(id, claimId, leaseMs);
+            const until = signal.tasks?.find(
+              (t) => t.claimId === claimId && t.claimExpiresAt,
+            )?.claimExpiresAt;
+            return { tasks, until };
+          } catch {
+            // Its tasks of this signal are finished. A claim can cover others.
+          }
+        }
+        return { tasks };
+      },
+      finish: async (input) => service.finishTasks(finishSchema.parse(input)),
+      release: async (input) => {
+        const { signalIds, claimId } = holdSchema
+          .pick({ signalIds: true, claimId: true })
+          .parse(input);
+        for (const id of signalIds) {
+          // Some of them can be finished, which is fine.
+          await service.releaseSignal(id, claimId).catch(() => {});
+        }
+      },
+      free: async (input) =>
+        service.freePlaces(z.array(z.string()).parse(input)),
+      place: async (input) => {
+        const { claimId, take } = z
+          .object({ claimId: z.string(), take: z.boolean() })
+          .parse(input);
+        return service.setProjectPlace(claimId, take);
+      },
+      operation: async (input) => {
+        const { name, input: own } = z
+          .object({ name: z.string(), input: z.unknown() })
+          .parse(input);
+        return service.runOperation(name, own);
+      },
+      active: async (input) => {
+        const { ttlMs, agents, instances } = activeSchema.parse(input);
+        await service.setActiveAgents(
+          initiativeId,
+          {
+            agents: agents.map(({ id, problem }) => ({
+              id,
+              ...(problem ? { problem } : {}),
+            })),
+            instances,
+            controllerId,
+          },
+          ttlMs,
+        );
+      },
+    };
+    return async (name: string, input: unknown) => {
+      const call = Object.hasOwn(calls, name) ? calls[name] : undefined;
+      if (!call) throw new Error(`The web app does not know "${name}".`);
+      return service.inInitiative(initiativeId, () =>
+        service.asAgent(() => call(input)),
+      );
+    };
+  };
+
+  const hear = (room: Room, ws: Socket, name: string, data: unknown) => {
+    switch (name) {
+      case "state":
+        room.state = data as ControllerState;
+        closeGoneConsoles(room);
+        publish();
+        return;
+      case "group": {
+        const group = data as TaskGroup;
+        room.groups.set(group.id, group);
+        const over = [...room.groups.values()].filter(isGroupOver);
+        for (const old of over.slice(0, -MAX_FINISHED)) {
+          room.groups.delete(old.id);
+        }
+        publish();
+        return;
+      }
+      case "draw": {
+        const { instanceId, text } = data as {
+          readonly instanceId: string;
+          readonly text: string;
+        };
+        for (const tab of room.viewers.get(instanceId) ?? []) tab.send(text);
+        return;
+      }
+      case "bye":
+        if (ws.data.kind === "controller") ws.data.done = true;
+    }
+  };
+
+  const connectController = async (ws: Socket) => {
+    const { data } = ws;
+    if (data.kind !== "controller") return;
+    const { initiativeId, controllerId } = data;
+    const known = (await service.listInitiatives()).some(
+      (i) => i.id === initiativeId,
+    );
+    if (!known) {
+      ws.close(REFUSED, `There is no initiative "${initiativeId}".`);
+      return;
+    }
+    const room = roomOf(initiativeId);
+    const owner = (await service.getActiveAgents())[initiativeId];
+    const other =
+      owner?.controllerId !== undefined &&
+      owner.controllerId !== controllerId &&
+      Date.parse(owner.expiresAt) > Date.now();
+    if (room.controller || other) {
+      ws.close(
+        REFUSED,
+        "A controller already runs for this initiative. Stop it first with Ctrl+C in its terminal.",
+      );
+      return;
+    }
+    data.peer = createPeer({
+      send: (message) => void ws.send(JSON.stringify(message)),
+      answer: answer(initiativeId, controllerId),
+      hear: (name, value) => hear(room, ws, name, value),
+    });
+    room.controller = ws;
+    room.sentSetup = "";
+    // Its tasks from before a restart of the web app arrive again.
+    await refresh(initiativeId);
+  };
+
+  const disconnectController = async (ws: Socket) => {
+    const { data } = ws;
+    if (data.kind !== "controller") return;
+    data.peer?.close();
+    // The controller comes back after a restart of the web app, and keeps its place until then.
+    if (closing) return;
+    const room = rooms.get(data.initiativeId);
+    if (!room || room.controller !== ws) return;
+    delete room.controller;
+    room.state = {
+      ...room.state,
+      instances: [],
+      problems: {},
+    };
+    closeGoneConsoles(room);
+    for (const [id, group] of room.groups) {
+      if (!isGroupOver(group)) room.groups.delete(id);
+    }
+    publish();
+    const active = (await service.getActiveAgents())[data.initiativeId];
+    if (active?.controllerId !== data.controllerId) return;
+    if (data.done) {
+      await service.setActiveAgents(data.initiativeId, null);
+      return;
+    }
+    // It may come back, so your own agent gets nothing until then. Another one can take over.
+    const { expiresAt, controllerId: _gone, ...rest } = active;
+    await service.setActiveAgents(
+      data.initiativeId,
+      rest,
+      Math.max(0, Date.parse(expiresAt) - Date.now()),
+    );
+  };
+
+  // --- Consoles ---
+
+  const closeGoneConsoles = (room: Room) => {
+    const running = new Set(room.state.instances.map((i) => i.id));
+    for (const [id, viewers] of room.viewers) {
+      if (running.has(id)) continue;
+      room.viewers.delete(id);
+      for (const tab of viewers) tab.close(4404, NOT_RUNNING);
+    }
+  };
+
+  const openConsole = (ws: Socket) => {
+    const { data } = ws;
+    if (data.kind !== "console") return;
+    const room = rooms.get(data.initiativeId);
+    if (!room?.state.instances.some((i) => i.id === data.instanceId)) {
+      ws.close(4404, NOT_RUNNING);
+      return;
+    }
+    const viewers = room.viewers.get(data.instanceId) ?? new Set();
+    room.viewers.set(data.instanceId, viewers);
+    viewers.add(ws);
+  };
+
+  const closeConsole = (ws: Socket) => {
+    const { data } = ws;
+    if (data.kind !== "console") return;
+    const room = rooms.get(data.initiativeId);
+    const viewers = room?.viewers.get(data.instanceId);
+    viewers?.delete(ws);
+    if (viewers?.size !== 0) return;
+    room?.viewers.delete(data.instanceId);
+    peerOf(room)?.tell("console", {
+      instanceId: data.instanceId,
+      type: "hide",
+    });
+  };
+
+  /** A tab that sends its size for the first time needs everything that is on the screen. */
+  const drawn = new WeakSet<Socket>();
+
+  const onMessage = (ws: Socket, message: string | Buffer) => {
+    const { data } = ws;
+    if (data.kind === "controller") {
+      data.peer?.receive(message);
+      return;
+    }
+    let json: unknown;
+    try {
+      json = JSON.parse(String(message));
+    } catch {
+      return;
+    }
+    const peer = peerOf(rooms.get(data.initiativeId));
+    if (data.kind === "state") {
+      const action = agentActionSchema.safeParse(json);
+      if (action.success) peer?.tell("act", action.data);
+      return;
+    }
+    const parsed = consoleMessageSchema.safeParse(json);
+    if (!parsed.success) return;
+    const { instanceId } = data;
+    if (parsed.data.type === "input") {
+      peer?.tell("console", { instanceId, ...parsed.data });
+      return;
+    }
+    const { cols, rows } = parsed.data;
+    const type = drawn.has(ws) ? "resize" : "show";
+    drawn.add(ws);
+    peer?.tell("console", { instanceId, type, cols, rows });
+  };
+
+  return {
+    upgrade: (request, server) => {
+      const { pathname, searchParams } = new URL(request.url);
+      if (!pathname.startsWith(PATH)) return null;
+      const [section, id] = pathname.slice(PATH.length).split("/");
+      const initiativeId = searchParams.get("initiative");
+      const controllerId = searchParams.get("controller");
+      const data: AgentsSocketData | undefined = !initiativeId
+        ? undefined
+        : section === "state"
+          ? { kind: "state", initiativeId }
+          : section === "console" && id
+            ? {
+                kind: "console",
+                initiativeId,
+                instanceId: decodeURIComponent(id),
+              }
+            : section === "controller" && controllerId
+              ? { kind: "controller", initiativeId, controllerId }
+              : undefined;
+      if (data && server.upgrade(request, { data })) return undefined;
+      return new Response("Not Found", { status: 404 });
+    },
+    websocket: {
+      maxPayloadLength: 16 * 1024 * 1024,
+      open: (ws) => {
+        const { data } = ws;
+        if (data.kind === "controller") {
+          connectController(ws).catch((err) => {
+            report(err);
+            ws.close(1011, "The web app had a problem");
+          });
+        } else if (data.kind === "console") {
+          openConsole(ws);
+        } else {
+          roomOf(data.initiativeId).tabs.add(ws);
+          refresh(data.initiativeId).catch(report);
+        }
+      },
+      message: onMessage,
+      close: (ws) => {
+        if (ws.data.kind === "controller") {
+          disconnectController(ws).catch(report);
+        } else if (ws.data.kind === "console") {
+          closeConsole(ws);
+        } else {
+          rooms.get(ws.data.initiativeId)?.tabs.delete(ws);
+        }
+      },
+    },
+    close: () => {
+      closing = true;
+      unsubscribe();
+      clearTimeout(publishing);
+      clearTimeout(refreshing);
+    },
+  };
+}
+
+const NOT_RUNNING = "This instance is not running";

@@ -167,6 +167,8 @@ async function readJsonArg(value: string): Promise<unknown> {
 }
 
 /** Commands that concern the whole workspace instead of one initiative. */
+const DEFAULT_PORT = 4173;
+
 const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
   "serve",
   "init",
@@ -251,6 +253,8 @@ Operations:
   operation run <name> --json <path-or-json> [--workspace <dir>]
 
 Built-in agents:
+  controller --initiative <id> [--port <n>]
+    Runs the agents of one initiative until you press Ctrl+C. The web app has to run on this port.
   agents list [--format json] [--workspace <dir>]
   agents tools [<agent>,...|all] [--format json] [--workspace <dir>]
   agents set-tools <agent>,...|all [--disable <name>,...] [--enable <name>,...] [--format json] [--workspace <dir>]
@@ -335,6 +339,23 @@ Options:
     },
   });
 
+  if (command === "controller") {
+    if (!values.initiative || positionals.length > 0) {
+      throw new Error(
+        "Usage: atelier controller --initiative <id> [--port <n>]",
+      );
+    }
+    // Loaded only here, because nothing else needs it.
+    const { runController } = await import(
+      "./infrastructure/agents/controller-command.ts"
+    );
+    await runController({
+      initiativeId: values.initiative,
+      url: `http://localhost:${values.port ?? DEFAULT_PORT}`,
+    });
+    return;
+  }
+
   const workspaceDir = resolveWorkspaceDir(values.workspace);
   const verbose = Boolean(values.verbose);
   const ifRevision = values["if-revision"];
@@ -358,7 +379,7 @@ Options:
   async function execute(): Promise<void> {
     switch (command) {
       case "serve": {
-        const port = values.port ? Number(values.port) : 4173;
+        const port = Number(values.port ?? DEFAULT_PORT);
         const selfDev = Boolean(values["self-dev"]);
         const { server } = await startAtelierServer({
           service,

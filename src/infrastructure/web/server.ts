@@ -21,7 +21,7 @@ import {
   type SignalMode,
   type SignalTarget,
 } from "../../model/index.ts";
-import type { AgentsSocketData } from "../agents/agents-server.ts";
+import { type AgentsSocketData, createAgentHub } from "../agents/hub.ts";
 import { scanDocsExplorer } from "../docs/filesystem-docs-scanner.ts";
 import {
   buildStandaloneExtensions,
@@ -779,15 +779,7 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     extensions,
     clientAssets: client.assets,
   });
-  // The agents are a simulation for now, which needs packages that only a checkout has.
-  const agents =
-    options.selfDev && !getEmbeddedAssets()
-      ? (await import("../agents/agents-server.ts")).createAgentsServer(
-          options.workspaceDir,
-          options.service,
-          options.events,
-        )
-      : undefined;
+  const agents = createAgentHub(options);
   // Only the agents code gets the sockets that it opened itself.
   const ofAgents = (ws: ServerWebSocket<SocketData>) =>
     ws as ServerWebSocket<AgentsSocketData>;
@@ -802,29 +794,25 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
           ? undefined
           : new Response("Expected a WebSocket", { status: 426 });
       }
-      const upgraded = agents?.upgrade(
+      const upgraded = agents.upgrade(
         request,
         bunServer as Bun.Server<AgentsSocketData>,
       );
-      return upgraded === null || !agents
-        ? app.fetch(request, bunServer)
-        : upgraded;
+      return upgraded === null ? app.fetch(request, bunServer) : upgraded;
     },
     websocket: {
-      ...(agents
-        ? { maxPayloadLength: agents.websocket.maxPayloadLength }
-        : {}),
+      maxPayloadLength: agents.websocket.maxPayloadLength,
       open: (ws) => {
         if (isEvents(ws)) openEvents(ws, options.events, client.assets.version);
-        else void agents?.websocket.open?.(ofAgents(ws));
+        else void agents.websocket.open?.(ofAgents(ws));
       },
       message: (ws, message) => {
         if (!isEvents(ws))
-          void agents?.websocket.message?.(ofAgents(ws), message);
+          void agents.websocket.message?.(ofAgents(ws), message);
       },
       close: (ws, code, reason) => {
         if (isEvents(ws)) ws.data.unsubscribe?.();
-        else void agents?.websocket.close?.(ofAgents(ws), code, reason);
+        else void agents.websocket.close?.(ofAgents(ws), code, reason);
       },
     },
     idleTimeout: 120,
@@ -841,7 +829,7 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     close: async () => {
       stopWatching();
       client.close();
-      agents?.close();
+      agents.close();
       await server.stop(true);
     },
   };

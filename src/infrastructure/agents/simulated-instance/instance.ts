@@ -25,14 +25,14 @@ import {
   type Theme,
 } from "@earendil-works/pi-coding-agent";
 import { type Terminal, Text, type TUI } from "@earendil-works/pi-tui";
+import type { Entry } from "../model.ts";
+import { createPiFilter, RELOAD_COMMAND } from "../pi-filter.ts";
 import type {
   FromInstance,
   InstanceSetup,
+  Step,
   ToInstance,
-} from "./instance-protocol.ts";
-import type { Entry } from "./model.ts";
-import { createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
-import type { Step } from "./simulated-tasks.ts";
+} from "./protocol.ts";
 
 const STEP_MS = 700;
 const TOKENS_PER_SECOND = 80;

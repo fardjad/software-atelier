@@ -1,6 +1,22 @@
-/** What the process of a simulated instance and the server say to each other. */
-import type { AgentInfo, AgentSettings, Entry } from "./model.ts";
-import type { Step } from "./simulated-tasks.ts";
+/**
+ * What a simulated instance and the test of the command filter say to each other. The real
+ * instances replace it.
+ */
+import type { AgentInfo, AgentSettings, Entry } from "../model.ts";
+
+/** What the scripted model does next. "{answer}" stands for the last answer of the user. */
+export type Step =
+  | Extract<Entry, { readonly kind: "text" | "tool" | "question" | "result" }>
+  | {
+      readonly kind: "check-off";
+      readonly index: number;
+      readonly status: "done" | "failed";
+    }
+  | {
+      readonly kind: "send-scout";
+      readonly question: string;
+      readonly steps: readonly Step[];
+    };
 
 /** The first argument of the process, as JSON. */
 export interface InstanceSetup {
