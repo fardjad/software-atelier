@@ -9,7 +9,7 @@ You can still use your own coding agent with `atelier listen`. It gets the reque
 1. Start the web app in your project with `atelier serve`.
 2. Open **Agents** in the sidebar. It shows the command that starts the controller for the open initiative, such as `atelier controller --initiative ws-1a2b3c4d`. Run it in a second terminal and leave it running.
 3. Open **Agents > Connections** and enter your key. OpenRouter has a separate address for the EU. Atelier keeps the key in the password store of your system.
-4. Open **Agents > Settings** and choose a model for each agent that you want to use. An agent without a model does nothing, and its requests wait.
+4. Open **Agents > Settings** and choose a model for each agent that you want to use. The list shows the price for a million tokens of input and output, and the score for intelligence. Below your choice, you also see the price for large requests, and whether the service keeps prompts. An agent without a model does nothing, and its requests wait. **Agents > Instances** says so too.
 
 Then write a comment on a page and send it. Under **Agents**, you see who works on it, and the result appears at your comment. If you press Ctrl+C in the terminal of the controller, unfinished requests are available again.
 
@@ -24,9 +24,13 @@ Then write a comment on a page and send it. Under **Agents**, you see who works 
 | Implementer | Code steps with a known approach                              |
 | Reviewer    | Plans, risky code, and contradictions between pages           |
 
-With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent when you send something. If the agent does not run, your own coding agent gets the request. If your own agent asked a question, your answer goes back to it, also while built-in agents run.
+With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent when you send something. If the agent does not run, your own coding agent gets the request. If your own agent asked a question, your answer goes back to it, also while built-in agents run. For questions of built-in agents, the editor records an answer that only selects an option. The architect gets answers in your own words.
+
+The reviewer only works on plan steps with the capability `review`, or if you choose it. Agents add such a step after risky or larger code changes. If a plan changes code without one, its page says so, and you can still execute it.
 
 A strong model helps the architect most. The scout reads a lot and answers briefly, so a cheap model saves the most there.
+
+Every request sends everything that the instance remembers. Above 400,000 tokens, or earlier if the model holds less, the older part is therefore replaced by a summary. The agent may then read some files again.
 
 ## Work with an agent
 

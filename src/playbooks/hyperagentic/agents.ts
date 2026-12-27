@@ -61,7 +61,7 @@ export const HYPERAGENTIC_AGENTS: AgentContribution = {
       name: "Editor",
       work: "Simple comments, applying decisions, and documentation",
       capabilities: ["author"],
-      systemInstructions: `You change pages and documentation as asked. Do not accept decisions, delete pages, or change the steps of a plan. If something needs a decision or is too much for you, finish the rest and say what you left open. ${ASK_SCOUT}`,
+      systemInstructions: `You change pages and documentation as asked. If the user answered a question, record what they chose where the question belongs, such as in a decision that links to the answer, and do nothing beyond that. Do not accept decisions that the user did not make, delete pages, or change the steps of a plan. If something needs a decision or is too much for you, finish the rest and say what you left open. ${ASK_SCOUT}`,
       defaults: { max: 2, costLimit: 0.25 },
     },
     {
@@ -89,6 +89,8 @@ export const HYPERAGENTIC_AGENTS: AgentContribution = {
     "self-dev-edit": "implementer",
     grill: "architect",
     "answer-question": "architect",
+    // An answer that only selects what the question offered.
+    "record-choice": "editor",
     "fetch-source": "scout",
   },
 };

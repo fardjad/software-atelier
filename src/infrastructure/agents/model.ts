@@ -155,10 +155,28 @@ export const settingsOf = (
   return shared && { ...shared, ...state.personal[agentId] };
 };
 
+/** `flagged` means that only prompts are kept that look unsafe. */
+export type Retention = "none" | "flagged" | "kept";
+
+/** What helps to choose a model. */
+export interface ModelInfo {
+  readonly id: string;
+  readonly price: string;
+  /** The price and the score in a few characters. */
+  readonly brief?: string;
+  /** The price for large requests, if it is different. */
+  readonly largePrice?: string;
+  readonly scores?: {
+    readonly intelligence?: number;
+    readonly coding?: number;
+  };
+  readonly retention?: Retention;
+}
+
 /** The part of the state that only the controller knows. */
 export interface ControllerState {
   readonly instances: readonly AgentInstance[];
-  readonly models: readonly { readonly id: string; readonly price: string }[];
+  readonly models: readonly ModelInfo[];
   readonly mcpServers: readonly McpServer[];
   /** Skills and MCP servers that could not be read, and why. */
   readonly loadProblems: readonly string[];

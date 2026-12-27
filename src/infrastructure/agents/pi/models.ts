@@ -35,7 +35,12 @@ function toPiModel(offered: OfferedModel, known: Model<Api> | undefined) {
     baseUrl: PLACEHOLDER,
     reasoning: known?.reasoning ?? offered.thinking,
     input: offered.images ? (["text", "image"] as const) : (["text"] as const),
-    cost: price ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    cost: (price as Model<typeof API>["cost"]) ?? {
+      input: 0,
+      output: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+    },
     contextWindow: offered.contextWindow,
     maxTokens: offered.maxTokens,
     ...(known?.thinkingLevelMap

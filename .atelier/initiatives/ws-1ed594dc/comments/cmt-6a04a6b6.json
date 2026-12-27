@@ -1,0 +1,35 @@
+{
+  "id": "cmt-6a04a6b6",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my5k0pkn",
+    "label": "\"Do this at about 150,000 tokens. The agent may h…\" (Cost)",
+    "selector": "#page-agent-improvements",
+    "textSelection": {
+      "quote": "Do this at about 150,000 tokens. The agent may have to read some files again.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Cost",
+      "pageSlug": "agent-improvements"
+    }
+  },
+  "author": "human",
+  "body": "isn't 150k too little?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/agent-improvements",
+    "targetExcerpt": "Do this at about 150,000 tokens. The agent may have to read some files again.",
+    "viewport": {
+      "width": 1264,
+      "height": 700
+    }
+  },
+  "createdAt": "2026-12-27T07:56:05.905Z",
+  "signalId": "sig-a3669c31",
+  "handledBy": "editor",
+  "resolutionNote": "You chose a larger fixed value for summarizing older parts, for example 400,000 tokens. The page now says this instead of 150,000. The exact number is still yours to set.",
+  "resolvedAt": "2026-12-27T07:59:15.267Z"
+}

@@ -227,6 +227,9 @@ export function AgentsView({
           {section === "instances" && (
             <Instances
               state={state}
+              onOpenSettings={(agentId) =>
+                onNavigate({ kind: "agents", section: "settings", agentId })
+              }
               onOpenInstance={openInstance}
               onOpenTask={openTask}
             />
@@ -238,6 +241,10 @@ export function AgentsView({
           {section === "settings" && (
             <AgentSettingsView
               state={state}
+              agentId={view.agentId}
+              onSelect={(agentId) =>
+                onNavigate({ kind: "agents", section: "settings", agentId })
+              }
               onOpenConnections={() =>
                 onNavigate({ kind: "agents", section: "connections" })
               }
@@ -310,10 +317,12 @@ const isOver = (g: TaskGroup) => g.endedAt !== undefined;
 
 function Instances({
   state,
+  onOpenSettings,
   onOpenInstance,
   onOpenTask,
 }: {
   readonly state: AgentsState;
+  readonly onOpenSettings: (agentId: string) => void;
   readonly onOpenInstance: (id: string) => void;
   readonly onOpenTask: (id: string) => void;
 }) {
@@ -331,6 +340,7 @@ function Instances({
             key={agent.id}
             state={state}
             agent={agent}
+            onOpenSettings={() => onOpenSettings(agent.id)}
             onOpenInstance={onOpenInstance}
           />
         ))}
@@ -376,10 +386,12 @@ function Instances({
 function AgentGroup({
   state,
   agent,
+  onOpenSettings,
   onOpenInstance,
 }: {
   readonly state: AgentsState;
   readonly agent: AgentInfo;
+  readonly onOpenSettings: () => void;
   readonly onOpenInstance: (id: string) => void;
 }) {
   const settings = state.settings[agent.id];
@@ -389,12 +401,29 @@ function AgentGroup({
   );
   if (!settings) return null;
   const full = instances.length >= settings.max;
+  const problem = state.problems[agent.id];
   return (
     <section data-atelier-component="agent-group">
       <header className="flex flex-wrap items-center gap-3 bg-[var(--bg-subtle)] px-3 py-2">
         <div className="min-w-0 flex-1 basis-48">
           <h3 className="text-sm font-semibold">{agent.name}</h3>
           <p className="at-text-support truncate text-xs">{agent.work}</p>
+          {settings.active && problem && (
+            <p
+              className="text-xs"
+              style={{ color: "var(--danger-text)" }}
+              data-atelier-component="agent-problem"
+            >
+              {problem}.{" "}
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={onOpenSettings}
+              >
+                Open its settings
+              </button>
+            </p>
+          )}
         </div>
         <p className="at-text-support shrink-0 text-right text-xs tabular-nums">
           {settings.active ? (

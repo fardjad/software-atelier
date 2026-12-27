@@ -1,0 +1,42 @@
+{
+  "id": "q-8196a9ab",
+  "collection": "questions",
+  "data": {
+    "id": "q-8196a9ab",
+    "phase": "discuss",
+    "title": "At what context size should Pi summarize older parts?",
+    "prompt": "You asked whether 150,000 tokens is too little for Pi to summarize the older part of a context. The proposal was \"Do this at about 150,000 tokens. The agent may have to read some files again.\" Today Pi waits until the context is almost full, about 980,000 tokens with your models.\n\nToo low a value makes the agent summarize often and read files again. Too high a value keeps long, expensive requests. A fixed 150,000 was only my first guess. For reference: a model with a 200,000-token window cannot hold much more than 150,000 including its answer.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "A larger fixed value (recommended)",
+        "description": "For example 400,000 tokens. Enough to keep several files in mind, and well below the 980,000 tokens of your models."
+      },
+      {
+        "id": "option-2",
+        "label": "A share of each model's context window",
+        "description": "For example 40%. A model with a large window keeps more before it summarizes; a small one is not overfilled. It is set per agent, because models differ."
+      },
+      {
+        "id": "option-3",
+        "label": "Leave it as Pi does today",
+        "description": "Summarize only when the context is almost full. The row is dropped from the page."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T07:59:11.438Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T07:58:34.567Z",
+    "updatedAt": "2026-12-27T07:59:11.438Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-27T07:59:11.545Z"
+}

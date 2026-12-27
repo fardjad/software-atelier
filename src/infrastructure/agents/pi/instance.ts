@@ -622,6 +622,12 @@ const offer = (models: InstanceStart["models"]) =>
   offerModels(modelRuntime, models, settings.model, getKey);
 offer(models);
 
+/**
+ * With more tokens, Pi replaces the older part of the context with a summary. It would otherwise
+ * only do it when the context is almost full, and every request sends the whole context.
+ */
+const LARGEST_CONTEXT = 400_000;
+
 /** One that is sent by others must never wait for the project files that they have. */
 const mayEdit = !agent.answersAgents;
 const excluded = [
@@ -642,6 +648,15 @@ const settingsManager = SettingsManager.inMemory({
   terminal: { hyperlinks: true },
   ...(setup.retryDelayMs ? { retry: { baseDelayMs: setup.retryDelayMs } } : {}),
 });
+const reservedByPi =
+  settingsManager.getCompactionReserveTokens.bind(settingsManager);
+// Pi asks for how much of the context has to stay free.
+settingsManager.getCompactionReserveTokens = (model) =>
+  Math.max(
+    reservedByPi(model),
+    ((model as { contextWindow?: number } | undefined)?.contextWindow ?? 0) -
+      LARGEST_CONTEXT,
+  );
 settingsManager.setProjectTrusted(trusted);
 const runtime = await createAgentSessionRuntime(
   async ({ cwd, sessionManager, sessionStartEvent }) => {

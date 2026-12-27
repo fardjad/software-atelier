@@ -1,0 +1,48 @@
+{
+  "id": "q-plan-review",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-review",
+    "phase": "discuss",
+    "title": "When should a plan include a review?",
+    "prompt": "The reviewer only works if a plan has a review step, or if you choose it yourself. If a plan has no such step, nobody reviews its code, and Atelier does not say so.\n\nA review costs up to $2 with the current limit, and more if steps have to be done again.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "instruct-and-notice",
+        "label": "Ask for it in the planning instructions, and show a notice",
+        "description": "Whoever writes a plan adds a review step after risky or larger code changes. If a plan changes code without one, the plan page says so. You can still execute it.",
+        "recommended": true
+      },
+      {
+        "id": "instruct",
+        "label": "Only ask for it in the planning instructions",
+        "description": "There is no notice, so you do not see it if the step was forgotten."
+      },
+      {
+        "id": "always",
+        "label": "Review every code step automatically",
+        "description": "Nothing is forgotten, but small changes also cost time and money."
+      },
+      {
+        "id": "nothing",
+        "label": "Leave it as it is",
+        "description": "You add a review step when you want one."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "instruct-and-notice"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T08:09:19Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-27T08:08:29.852Z",
+    "updatedAt": "2026-12-27T08:08:29.850Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T08:09:19.660Z"
+}

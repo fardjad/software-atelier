@@ -39,6 +39,8 @@ export interface SignalItem {
   readonly announces?: RecordRef;
   /** Built-in agents leave it to an agent that the user runs, unless the user chose one of them. */
   readonly forExternalAgent?: boolean;
+  /** The rule of Auto to use, if it is not the one for the action. */
+  readonly autoRule?: string;
 }
 
 export interface Signal {

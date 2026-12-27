@@ -214,6 +214,30 @@ describe("which agent gets a task", () => {
     expect(architect?.items[0]?.target?.id).toBe("from-inside");
   });
 
+  test("an answer that only selects an option goes to a cheaper agent", async () => {
+    const { activate, claim, plan, service } = await setup();
+    await activate();
+    const answer = async (id: string, body: object) => {
+      await service.asAgent(() =>
+        service.upsertRecord(
+          "questions",
+          { title: id, options: [{ id: "yes", label: "Yes" }] },
+          id,
+        ),
+      );
+      await plan("POST", `questions/${id}/answer`, {
+        selectedOptionIds: ["yes"],
+        ...body,
+      });
+    };
+    await answer("simple", {});
+    expect(await claim("architect")).toBeNull();
+    await (await claim("editor"))?.finish();
+    await answer("with-words", { freeText: "But only at night" });
+    expect(await claim("editor")).toBeNull();
+    expect(await claim("architect")).not.toBeNull();
+  });
+
   test("a built-in agent gets the answer for another one if the user chose it", async () => {
     const { activate, claim, send } = await setup();
     await activate();

@@ -70,6 +70,7 @@ import {
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
+import { lacksReview } from "./plan-review.ts";
 import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import type {
   Approval,
@@ -1249,6 +1250,20 @@ function ExecutablePlanBlock({
             <p className="at-text-muted mt-0.5 text-xs">
               Check off manually, hold/resume, or send any step to the agent.
             </p>
+            {!readOnly && lacksReview(plan.steps) && (
+              <p
+                className="mt-2 border px-3 py-2 text-xs"
+                style={{
+                  backgroundColor: "var(--warn-subtle)",
+                  borderColor: "var(--warn-border)",
+                  color: "var(--warn-text)",
+                }}
+                data-atelier-component="plan-without-review"
+              >
+                This plan changes code, but no upcoming step reviews it. You can
+                still execute it, or ask for a review step in a comment.
+              </p>
+            )}
           </div>
 
           <div className="at-border-subtle mt-4 divide-y">

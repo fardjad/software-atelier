@@ -10,6 +10,8 @@ export type Answer =
   | {
       readonly text?: string;
       readonly calls: readonly ToolCall[];
+      /** How large the context is, as the service reports it. */
+      readonly inputTokens?: number;
     }
   | { readonly status: number; readonly message: string };
 
@@ -64,14 +66,16 @@ export function startModelService(
       if (pathname === "/v1/key") return Response.json({ data: {} });
       if (pathname === "/v1/models/user") {
         return Response.json({
-          data: ["a/model", "b/model", "no-price/model"].map((id) => ({
-            id,
-            context_length: 200_000,
-            ...(id === "no-price/model"
-              ? {}
-              : { pricing: { prompt: "0.000003", completion: "0.000015" } }),
-            supported_parameters: ["tools", "reasoning"],
-          })),
+          data: ["a/model", "b/model", "no-price/model", "large/model"].map(
+            (id) => ({
+              id,
+              context_length: id === "large/model" ? 1_000_000 : 200_000,
+              ...(id === "no-price/model"
+                ? {}
+                : { pricing: { prompt: "0.000003", completion: "0.000015" } }),
+              supported_parameters: ["tools", "reasoning"],
+            }),
+          ),
         });
       }
       if (pathname !== "/v1/chat/completions") return failed(404, pathname);
@@ -119,10 +123,13 @@ export function startModelService(
           model: body.model,
           choices: [{ index: 0, delta, finish_reason: finish }],
         })}\n\n`;
+      const input =
+        (typeof next === "object" && "calls" in next && next.inputTokens) ||
+        1000;
       const usage = {
-        prompt_tokens: 1000,
+        prompt_tokens: input,
         completion_tokens: 100,
-        total_tokens: 1100,
+        total_tokens: input + 100,
         prompt_tokens_details: { cached_tokens: 800 },
         cost: 0.002,
       };

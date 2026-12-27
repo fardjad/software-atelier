@@ -286,7 +286,7 @@ Registered collections (accessed via uniform \`atelier record <list|get|upsert|d
 - \`plan\` (singleton \`--id default\`) — executable steps (including affected project documentation updates), verification checks, and hypothesis measures
 - \`report\` (singleton \`--id default\`) — post-build verification report
 
-Planning rule: every Executable Plan must account for updating affected project documentation (\`README.md\`, \`docs/\`, \`references/\`, CLI/API guides, or \`SKILL.md\`) whenever user-visible, maintainer-visible, CLI, API, or architectural behavior changes.
+Planning rule: every Executable Plan must account for updating affected project documentation (\`README.md\`, \`docs/\`, \`references/\`, CLI/API guides, or \`SKILL.md\`) whenever user-visible, maintainer-visible, CLI, API, or architectural behavior changes. A plan with risky or larger code changes also needs a step with the capability \`review\` that depends on the steps it reviews. Nobody reviews the code otherwise. Leave it out for small changes. The plan page then says that there is no review, and the user decides.
 
 Accepting a decision: only the user can do that. They click Accept in the browser, or you save the decision with \`"status": "accepted"\` and link to what they said:
 - \`"approval": {"kind": "comment", "id": "<comment-id>"}\` for a comment that asks for exactly this

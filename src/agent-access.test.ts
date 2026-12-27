@@ -6,6 +6,7 @@ import { createKeySuppliers } from "./infrastructure/agents/key-suppliers.ts";
 import {
   createModelAccesses,
   KEY_VARIABLE,
+  readRetention,
 } from "./infrastructure/agents/model-access.ts";
 import { modelErrorKind } from "./infrastructure/agents/model-errors.ts";
 import type { SecretStore } from "./infrastructure/agents/secret-store.ts";
@@ -16,6 +17,7 @@ function startService(keys: readonly string[]) {
   const known = new Set(keys);
   const asked: { readonly path: string; readonly key: string }[] = [];
   let models = ["a/model", "b/model"];
+  let extra: readonly object[] = [];
   const server = Bun.serve({
     port: 0,
     fetch: (request) => {
@@ -40,6 +42,7 @@ function startService(keys: readonly string[]) {
             pricing: { prompt: "0.000003", completion: "0.000015" },
             supported_parameters: ["tools"],
           })),
+          ...extra,
           { id: "no/tools", supported_parameters: [] },
           { broken: true },
         ],
@@ -51,8 +54,9 @@ function startService(keys: readonly string[]) {
     address: `http://localhost:${server.port}/api/v1`,
     known,
     asked,
-    offer: (next: string[]) => {
+    offer: (next: string[], more: readonly object[] = []) => {
       models = next;
+      extra = more;
     },
   };
 }
@@ -89,6 +93,78 @@ function openAccess(
 }
 
 describe("access to models", () => {
+  test("says what helps to choose a model", async () => {
+    const service = startService(["key-1"]);
+    service.offer(
+      ["a/model"],
+      [
+        {
+          id: "z/tiers",
+          pricing: {
+            prompt: "0.0000001",
+            completion: "0.0000005",
+            overrides: [
+              {
+                min_prompt_tokens: 100_000,
+                prompt: "0.0000005",
+                completion: "0.0000025",
+              },
+              {
+                min_prompt_tokens: 1,
+                utc_start: 3,
+                prompt: "9",
+                completion: "9",
+              },
+            ],
+          },
+          benchmarks: {
+            artificial_analysis: {
+              intelligence_index: 34,
+              coding_agent_index: null,
+            },
+          },
+        },
+      ],
+    );
+    const { access } = openAccess();
+    await access.open([]);
+    await access.save({
+      address: service.address,
+      source: "key",
+      key: "key-1",
+    });
+    expect(access.state().models).toEqual([
+      {
+        id: "a/model",
+        price: "$3 in and $15 out, per million tokens",
+        brief: "$3 / $15",
+      },
+      {
+        id: "z/tiers",
+        price: "$0.1 in and $0.5 out, per million tokens",
+        brief: "$0.1 / $0.5, score 34",
+        largePrice: "$0.5 in and $2.5 out above 100,000 tokens",
+        scores: { intelligence: 34 },
+      },
+    ]);
+  });
+
+  test("knows which models are available without keeping prompts", () => {
+    const list = readRetention({
+      data: [
+        { model_id: "a", safety_retention: true },
+        { model_id: "a", safety_retention: false },
+        { model_id: "b", safety_retention: true },
+        { model_id: "c" },
+      ],
+    });
+    expect(Object.fromEntries(list)).toEqual({
+      a: "none",
+      b: "flagged",
+      c: "none",
+    });
+  });
+
   test("keeps a key for one initiative, and never sends it to another address", async () => {
     const eu = startService(["key-1", "key-2"]);
     const { saved, store } = memoryStore();

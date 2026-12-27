@@ -144,7 +144,12 @@ export class TaskRouting {
       (needs
         ? (able.find((a) => running.has(a.id)) ?? able[0])?.id
         : (this.#threadAgent(signal, item, running) ??
-          autoAgentFor(catalog, item.action)));
+          autoAgentFor(
+            catalog,
+            item.autoRule && catalog.auto[item.autoRule]
+              ? item.autoRule
+              : item.action,
+          )));
     const definition = catalog.agents.find((a) => a.id === agent);
     if (!definition) return { ...none, needs };
 

@@ -1,0 +1,35 @@
+{
+  "id": "cmt-17f1427a",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my5jzusa",
+    "label": "\"A setting under Connections that adds this to ev…\" (Safety)",
+    "selector": "#page-agent-improvements",
+    "textSelection": {
+      "quote": "A setting under Connections that adds this to every request. A model without it is then refused.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Safety",
+      "pageSlug": "agent-improvements"
+    }
+  },
+  "author": "human",
+  "body": "No, I can use openrouter guardrails for this",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/agent-improvements",
+    "targetExcerpt": "A setting under Connections that adds this to every request. A model without it is then refused.",
+    "viewport": {
+      "width": 1264,
+      "height": 700
+    }
+  },
+  "createdAt": "2026-12-27T07:55:26.006Z",
+  "signalId": "sig-a3669c31",
+  "resolutionNote": "Updated \"Improvements for the built-in agents\". The zero data retention row is replaced by a note that you use OpenRouter's guardrails in your account, so Atelier sends no such setting and refuses no model. Marked the other three proposals as agreed: a cheaper agent records simple answers, the Instances tab shows an agent without a model with a link to its settings, and the model list also shows the large-request price, scores, and data retention.",
+  "resolvedAt": "2026-12-27T07:58:34.331Z",
+  "handledBy": "editor"
+}

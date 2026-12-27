@@ -54,6 +54,10 @@ export function registerHyperagenticServerRoutes(
               announces: { collection: "questions", id },
               // An agent that the user runs knows why it asked. A built-in one would start over.
               ...(q.askedIn === "cli" ? { forExternalAgent: true } : {}),
+              // Only recording a choice is simple. Own words can need more thought.
+              ...(body.selectedOptionIds?.length && !body.freeText?.trim()
+                ? { autoRule: "record-choice" }
+                : {}),
               message:
                 [
                   ...(body.selectedOptionIds?.length

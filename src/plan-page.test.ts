@@ -5,6 +5,7 @@ import {
   extendAgentCatalog,
   type PageDocument,
 } from "./model/index.ts";
+import { lacksReview } from "./playbooks/hyperagentic/plan-review.ts";
 import { DEFAULT_PLAYBOOK_ID } from "./playbooks/hyperagentic/playbook.ts";
 import { planSchema } from "./playbooks/hyperagentic/schemas.ts";
 import { HYPERAGENTIC_DOCUMENT_TEMPLATES } from "./playbooks/hyperagentic/templates.ts";
@@ -144,4 +145,22 @@ test("steps name a capability that exists and steps that come first", () => {
   ).toEqual([
     "error These steps depend on each other, so none can start: a → c → b → a.",
   ]);
+});
+
+test("a plan says when nobody reviews its code", () => {
+  const step = (
+    capability?: string,
+    status: "pending" | "done" | "on-hold" = "pending",
+  ) => ({ status, ...(capability ? { capability } : {}) });
+  expect(lacksReview([step("implement")])).toBe(true);
+  expect(lacksReview([step("implement-hard"), step("author")])).toBe(true);
+  expect(lacksReview([step("implement"), step("review")])).toBe(false);
+  // This review is over, or is not going to happen.
+  expect(lacksReview([step("implement"), step("review", "done")])).toBe(true);
+  expect(lacksReview([step("implement"), step("review", "on-hold")])).toBe(
+    true,
+  );
+  // Nothing is going to change code.
+  expect(lacksReview([step("implement", "done")])).toBe(false);
+  expect(lacksReview([step("author"), step()])).toBe(false);
 });

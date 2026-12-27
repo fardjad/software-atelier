@@ -3,7 +3,9 @@ import {
   type AgentInfo,
   type AgentSettings,
   type AgentsState,
+  type ModelInfo,
   type PersonalSettings,
+  type Retention,
   settingsOf,
 } from "../../../agents/model.ts";
 import { saveAgentSettings } from "../api.ts";
@@ -15,15 +17,15 @@ import { AccessSummary } from "./ModelAccess.tsx";
 
 export function AgentSettingsView({
   state,
+  agentId,
+  onSelect,
   onOpenConnections,
 }: {
   readonly state: AgentsState;
+  readonly agentId: string | undefined;
+  readonly onSelect: (agentId: string) => void;
   readonly onOpenConnections: () => void;
 }) {
-  const [agentId, setAgentId] = useDraft(
-    "agents:settings-agent",
-    state.agents[0]?.id ?? "",
-  );
   const agent = state.agents.find((a) => a.id === agentId) ?? state.agents[0];
   const saved = agent && state.settings[agent.id];
   return (
@@ -36,7 +38,7 @@ export function AgentSettingsView({
                 <button
                   type="button"
                   aria-current={a.id === agent?.id ? "true" : undefined}
-                  onClick={() => setAgentId(a.id)}
+                  onClick={() => onSelect(a.id)}
                   className="w-full px-3 py-2 text-left"
                   style={
                     a.id === agent?.id
@@ -76,7 +78,7 @@ function Row({
   children,
 }: {
   readonly label: string;
-  readonly help?: string;
+  readonly help?: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
@@ -188,9 +190,40 @@ const ThinkingOptions = () =>
 const ModelOptions = ({ state }: { readonly state: AgentsState }) =>
   state.models.map((m) => (
     <option key={m.id} value={m.id}>
-      {m.id}
+      {m.brief ? `${m.id} (${m.brief})` : m.id}
     </option>
   ));
+
+const RETENTION: Record<Retention, string> = {
+  none: "Available without keeping prompts.",
+  flagged: "Available without keeping prompts, except those that look unsafe.",
+  kept: "The service may keep prompts.",
+};
+
+/** What helps to choose a model. */
+function ModelFacts({ info }: { readonly info: ModelInfo }) {
+  const { intelligence, coding } = info.scores ?? {};
+  return (
+    <>
+      Price: {info.price}
+      {info.largePrice && `, and ${info.largePrice}`}.
+      {(intelligence !== undefined || coding !== undefined) && (
+        <>
+          {" "}
+          Scores by Artificial Analysis, up to 100:{" "}
+          {[
+            ...(intelligence === undefined
+              ? []
+              : [`${intelligence} for intelligence`]),
+            ...(coding === undefined ? [] : [`${coding} as a coding agent`]),
+          ].join(" and ")}
+          .
+        </>
+      )}
+      {info.retention && ` ${RETENTION[info.retention]}`}
+    </>
+  );
+}
 
 /** A chosen model has to show up even if the access does not offer it, or not yet. */
 const SavedModelOption = ({
@@ -235,7 +268,7 @@ function AgentForm({
   );
   const own = ownDraft ?? savedOwn;
   const model = own.model ?? form.model;
-  const price = state.models.find((m) => m.id === model)?.price;
+  const info = state.models.find((m) => m.id === model);
   const changed =
     JSON.stringify(form) !== JSON.stringify(saved) ||
     own.model !== savedOwn.model ||
@@ -310,13 +343,15 @@ function AgentForm({
         <Row
           label="Your model"
           help={
-            !model
-              ? "The agent cannot start without a model, so its tasks wait"
-              : price
-                ? `Price: ${price}`
-                : state.models.length > 0
-                  ? "Its price is unknown"
-                  : "The controller finds its price"
+            !model ? (
+              "The agent cannot start without a model, so its tasks wait"
+            ) : info ? (
+              <ModelFacts info={info} />
+            ) : state.models.length > 0 ? (
+              "Its price is unknown"
+            ) : (
+              "The controller finds its price"
+            )
           }
         >
           <select
@@ -435,7 +470,9 @@ function AgentForm({
         <Row
           label="Cost limit for each task, in dollars"
           help={
-            model && !price && state.models.length > 0
+            model &&
+            (!info || info.price === "unknown") &&
+            state.models.length > 0
               ? "This limit cannot work, because the price of the model is unknown."
               : "The agent stops there and asks you. Leave it empty for no limit."
           }

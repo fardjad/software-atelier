@@ -4,7 +4,7 @@
  * controller, except to the instance that needs the key for a request.
  */
 import { z } from "zod";
-import type { ModelAccess } from "./model.ts";
+import type { ModelAccess, ModelInfo, Retention } from "./model.ts";
 import { NO_ACCESS } from "./model.ts";
 import { modelErrorKind } from "./model-errors.ts";
 import type { SecretStore } from "./secret-store.ts";
@@ -30,7 +30,22 @@ export interface OfferedModel {
     readonly output: number;
     readonly cacheRead: number;
     readonly cacheWrite: number;
+    /** Other prices for a whole request with more input tokens than this. */
+    readonly tiers?: readonly {
+      readonly inputTokensAbove: number;
+      readonly input: number;
+      readonly output: number;
+      readonly cacheRead: number;
+      readonly cacheWrite: number;
+    }[];
   } | null;
+  /** From 0 to 100, by Artificial Analysis. */
+  readonly scores?: {
+    readonly intelligence?: number;
+    readonly coding?: number;
+  };
+  /** Whether prompts are kept. Missing if the service does not say it. */
+  readonly retention?: Retention;
 }
 
 export interface SuppliedKey {
@@ -94,7 +109,7 @@ export interface ModelAccesses {
     readonly sharedAccess: ModelAccess;
     readonly ownAccess: Readonly<Record<string, ModelAccess>>;
     readonly keyExtensions: readonly string[];
-    readonly models: readonly { readonly id: string; readonly price: string }[];
+    readonly models: readonly ModelInfo[];
   };
 }
 
@@ -362,9 +377,9 @@ export function createModelAccesses(options: {
 
     state: () => {
       const shared = accesses.get(SHARED);
-      const models = new Map<string, string>();
+      const models = new Map<string, ModelInfo>();
       for (const { models: offered } of accesses.values()) {
-        for (const m of offered ?? []) models.set(m.id, describePrice(m));
+        for (const m of offered ?? []) models.set(m.id, describe(m));
       }
       return {
         sharedAccess: shared ? seen(shared) : NO_ACCESS,
@@ -374,18 +389,36 @@ export function createModelAccesses(options: {
             .map(([id, access]) => [id, seen(access)]),
         ),
         keyExtensions: suppliers.names(),
-        models: [...models]
-          .map(([id, price]) => ({ id, price }))
-          .sort((a, b) => a.id.localeCompare(b.id)),
+        models: [...models.values()].sort((a, b) => a.id.localeCompare(b.id)),
       };
     },
   };
 }
 
-const describePrice = ({ price }: OfferedModel): string =>
-  price
-    ? `$${round(price.input)} in and $${round(price.output)} out, per million tokens`
-    : "unknown";
+function describe({ id, price, scores, retention }: OfferedModel): ModelInfo {
+  const prices = (p: { readonly input: number; readonly output: number }) =>
+    `$${round(p.input)} in and $${round(p.output)} out`;
+  const brief = [
+    ...(price ? [`$${round(price.input)} / $${round(price.output)}`] : []),
+    ...(scores?.intelligence === undefined
+      ? []
+      : [`score ${round(scores.intelligence)}`]),
+  ].join(", ");
+  const largePrice = (price?.tiers ?? [])
+    .map(
+      (t) =>
+        `${prices(t)} above ${t.inputTokensAbove.toLocaleString("en")} tokens`,
+    )
+    .join(", ");
+  return {
+    id,
+    price: price ? `${prices(price)}, per million tokens` : "unknown",
+    brief,
+    ...(largePrice ? { largePrice } : {}),
+    ...(scores ? { scores } : {}),
+    ...(retention ? { retention } : {}),
+  };
+}
 const round = (n: number) => Number(n.toFixed(3));
 
 // --- The service ---
@@ -401,8 +434,33 @@ const modelSchema = z.object({
       completion: priceSchema,
       input_cache_read: priceSchema,
       input_cache_write: priceSchema,
+      overrides: z
+        .array(
+          z.object({
+            min_prompt_tokens: z.number().optional(),
+            // Such a price only counts at some times of the day.
+            utc_start: z.unknown().optional(),
+            prompt: priceSchema,
+            completion: priceSchema,
+            input_cache_read: priceSchema,
+            input_cache_write: priceSchema,
+          }),
+        )
+        .optional()
+        .catch(undefined),
     })
     .optional()
+    .catch(undefined),
+  benchmarks: z
+    .object({
+      artificial_analysis: z
+        .object({
+          intelligence_index: z.number().nullish(),
+          coding_agent_index: z.number().nullish(),
+        })
+        .nullish(),
+    })
+    .nullish()
     .catch(undefined),
   top_provider: z
     .object({
@@ -437,6 +495,24 @@ function toOffered(data: unknown): OfferedModel | null {
   }
   const { prompt, completion, input_cache_read, input_cache_write } =
     m.pricing ?? {};
+  const tiers = (m.pricing?.overrides ?? []).flatMap((o) =>
+    o.min_prompt_tokens === undefined ||
+    o.utc_start != null ||
+    o.prompt === undefined ||
+    o.completion === undefined
+      ? []
+      : [
+          {
+            inputTokensAbove: o.min_prompt_tokens,
+            input: o.prompt * MILLION,
+            output: o.completion * MILLION,
+            cacheRead: (o.input_cache_read ?? o.prompt) * MILLION,
+            cacheWrite: (o.input_cache_write ?? o.prompt) * MILLION,
+          },
+        ],
+  );
+  const { intelligence_index: intelligence, coding_agent_index: coding } =
+    m.benchmarks?.artificial_analysis ?? {};
   return {
     id: m.id,
     name: m.name ?? m.id,
@@ -453,8 +529,65 @@ function toOffered(data: unknown): OfferedModel | null {
             output: completion * MILLION,
             cacheRead: (input_cache_read ?? prompt) * MILLION,
             cacheWrite: (input_cache_write ?? prompt) * MILLION,
+            ...(tiers.length > 0 ? { tiers } : {}),
           },
+    ...(intelligence != null || coding != null
+      ? {
+          scores: {
+            ...(intelligence != null ? { intelligence } : {}),
+            ...(coding != null ? { coding } : {}),
+          },
+        }
+      : {}),
   };
+}
+
+const HOUR_MS = 60 * 60_000;
+const retentions = new Map<
+  string,
+  {
+    readonly at: number;
+    readonly found: Promise<Map<string, Retention> | null>;
+  }
+>();
+
+/** Which models OpenRouter offers without keeping prompts. The list is public. */
+function retentionAt(address: string): Promise<Map<string, Retention> | null> {
+  const { hostname } = new URL(address);
+  if (hostname !== "openrouter.ai" && !hostname.endsWith(".openrouter.ai")) {
+    return Promise.resolve(null);
+  }
+  const known = retentions.get(hostname);
+  if (known && Date.now() - known.at < HOUR_MS) return known.found;
+  const found = fetch(`https://${hostname}/api/v1/endpoints/zdr`, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+    .then(async (res) => (res.ok ? readRetention(await res.json()) : null))
+    .catch(() => null);
+  retentions.set(hostname, { at: Date.now(), found });
+  void found.then((list) => {
+    if (!list) retentions.delete(hostname);
+  });
+  return found;
+}
+
+export function readRetention(answer: unknown): Map<string, Retention> {
+  const { data } = z
+    .object({
+      data: z.array(
+        z.object({
+          model_id: z.string(),
+          safety_retention: z.boolean().nullish(),
+        }),
+      ),
+    })
+    .parse(answer);
+  const list = new Map<string, Retention>();
+  for (const { model_id: id, safety_retention: flagged } of data) {
+    if (!flagged) list.set(id, "none");
+    else if (!list.has(id)) list.set(id, "flagged");
+  }
+  return list;
 }
 
 /** Asks the service whether it knows this key, and which models it offers for it. */
@@ -503,8 +636,14 @@ async function askForKey(
   const { data } = z
     .object({ data: z.array(z.unknown()) })
     .parse(await list.json());
+  const retention = await retentionAt(address);
   return {
     kind: null,
-    models: data.map(toOffered).filter((m) => m !== null),
+    models: data
+      .map(toOffered)
+      .filter((m) => m !== null)
+      .map((m) =>
+        retention ? { ...m, retention: retention.get(m.id) ?? "kept" } : m,
+      ),
   };
 }

@@ -703,7 +703,7 @@ What forced this decision.
     defaultSummary:
       "Self-contained build specification: intent, invariants, constraints, and deterministic checks.",
     guidance:
-      "Keep the active Executable Plan minimal: list only unexecuted (upcoming or on-hold) slices, plus ongoing invariants, documentation updates, and verification checks. Always account for updating affected project documentation (README, docs/, references, API/CLI docs) when behavior or architecture changes. Mark deferred items `on-hold` so the agent skips them. Once work is executed and verified, archive completed steps and submit the build report via `atelier record upsert --collection report --id default`.",
+      "Keep the active Executable Plan minimal: list only unexecuted (upcoming or on-hold) slices, plus ongoing invariants, documentation updates, and verification checks. Always account for updating affected project documentation (README, docs/, references, API/CLI docs) when behavior or architecture changes. Add a step with the capability `review` after risky or larger code changes. Mark deferred items `on-hold` so the agent skips them. Once work is executed and verified, archive completed steps and submit the build report via `atelier record upsert --collection report --id default`.",
     initialBody: `## Intent & Scope
 
 State the exact outcome and why it matters.
@@ -746,7 +746,7 @@ After all verification checks pass and affected project docs are updated, submit
         label: "Synthesize Plan from Upstream Docs",
         signalAction: "update-downstream",
         prompt:
-          "Synthesize and update the structured Executable Plan (intent, invariants, steps, documentation updates, deterministic checks, hypothesis measures) from all upstream Discover, Discuss, and Model documents. Explicitly include updating affected project documentation (README, docs/, references, CLI/API docs) whenever behavior or architecture changes.",
+          "Synthesize and update the structured Executable Plan (intent, invariants, steps, documentation updates, deterministic checks, hypothesis measures) from all upstream Discover, Discuss, and Model documents. Explicitly include updating affected project documentation (README, docs/, references, CLI/API docs) whenever behavior or architecture changes. Add a step with the capability `review` after risky or larger code changes.",
         style: "primary",
       },
     ],

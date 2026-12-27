@@ -117,6 +117,48 @@ describe("instances", () => {
   );
 
   test(
+    "summarizes a long context before the model is full",
+    async () => {
+      const long = bash("head -c 45000 /dev/zero | tr '\\0' x");
+      const isSummary = (r: { readonly last: string }) =>
+        r.last.startsWith("# Conversation");
+      let turn = 0;
+      let task: readonly string[] = [];
+      const service = modelService((request) => {
+        if (isSummary(request)) return "They looked at long files.";
+        if (turn === 0) task = request.taskIds;
+        turn += 1;
+        // The model could hold a million tokens.
+        if (turn <= 4) {
+          return { calls: [long], inputTokens: turn < 4 ? 380_000 : 410_000 };
+        }
+        return finishCall(task);
+      });
+      const { user, comment, connect, taskOf, watch } = await setUpAgents();
+      await user.changeSharedSettings(["editor"], () => ({
+        model: "large/model",
+        costLimit: null,
+      }));
+      const sent = await comment("Shorten the goals");
+      const tab = await watch();
+      connect(SLOWER, accessTo(service.address), await realInstances());
+      await until("done", async () => (await taskOf(sent))?.finishedAt);
+      expect((await taskOf(sent))?.status).toBe("done");
+      const summary = service.requests.findIndex(isSummary);
+      expect(summary).toBe(4);
+      expect(service.requests[summary + 1]?.messages[0]?.text).toContain(
+        "They looked at long files.",
+      );
+      // The summary costs money too.
+      await until(
+        "costs",
+        () => tab.state().usage.total.requests === service.requests.length,
+      );
+    },
+    LIMIT,
+  );
+
+  test(
     "reminds once about a missing result, and then the task fails",
     async () => {
       const service = modelService(() => "I looked at it.");

@@ -12,6 +12,8 @@ export type PhaseViewTarget =
       readonly section?: "instances" | "costs" | "connections" | "settings";
       readonly instanceId?: string;
       readonly taskId?: string;
+      /** The agent whose settings are open. */
+      readonly agentId?: string;
     }
   | {
       readonly kind: "archive";
@@ -65,6 +67,9 @@ export function formatNavigationUrl(state: NavigationState): string {
       }
       if (v.taskId) {
         return `/agents/tasks/${encodeURIComponent(v.taskId)}${hash}`;
+      }
+      if (v.section === "settings" && v.agentId) {
+        return `/agents/settings/${encodeURIComponent(v.agentId)}${hash}`;
       }
       return v.section && v.section !== "instances"
         ? `/agents/${v.section}${hash}`
@@ -149,6 +154,7 @@ export function parseNavigationUrl(
       view: {
         kind: "agents",
         ...(section ? { section } : {}),
+        ...(section === "settings" && parts[2] ? { agentId: parts[2] } : {}),
         ...(instanceId ? { instanceId } : {}),
         ...(taskId ? { taskId } : {}),
       },
