@@ -2713,22 +2713,32 @@ export function App() {
                   className="at-input mt-1 w-full p-2 text-xs"
                 />
               </label>
-              {snapshot.playbooks.length > 1 && (
-                <label className="block text-xs font-semibold">
-                  Playbook
-                  <select
-                    value={newInitPlaybookId || snapshot.playbook.id}
-                    onChange={(e) => setNewInitPlaybookId(e.target.value)}
-                    className="at-input mt-1 w-full px-2.5 py-1.5 text-xs"
-                  >
-                    {snapshot.playbooks.map((pb) => (
-                      <option key={pb.id} value={pb.id}>
-                        {pb.name} (v{pb.version})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+              <label className="block text-xs font-semibold">
+                Playbook
+                <select
+                  value={newInitPlaybookId || snapshot.playbook.id}
+                  onChange={(e) => setNewInitPlaybookId(e.target.value)}
+                  aria-describedby="new-initiative-playbook"
+                  className="at-input mt-1 w-full px-2.5 py-1.5 text-xs"
+                >
+                  {snapshot.playbooks.map((pb) => (
+                    <option key={pb.id} value={pb.id}>
+                      {pb.name} (v{pb.version})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p
+                id="new-initiative-playbook"
+                className="at-text-support text-xs"
+              >
+                {
+                  snapshot.playbooks.find(
+                    (pb) =>
+                      pb.id === (newInitPlaybookId || snapshot.playbook.id),
+                  )?.description
+                }
+              </p>
             </div>
             <div className="flex justify-end gap-2 pt-1">
               <button
