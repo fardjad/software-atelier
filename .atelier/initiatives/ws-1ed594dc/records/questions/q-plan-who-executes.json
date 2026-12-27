@@ -1,0 +1,38 @@
+{
+  "id": "q-plan-who-executes",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-who-executes",
+    "phase": "discuss",
+    "title": "Which agents execute the plan \"One language everywhere\"?",
+    "prompt": "The plan was written for one external agent that does everything. Now four are connected, and each has its own roles. With **Auto**, the steps are shared like this (tried on a copy of the workspace):\n\n| Agent | Steps |\n| --- | --- |\n| Claude Code (Sonnet) | The check for names, then the command line, the extension interface, the agents, the screens, the browser, the decisions, and the documentation |\n| Claude Code (Opus) | The upgrade gate, the model, the initiative, and the signals |\n| Codex (Astra) | Both reviews |\n| Claude Code (Haiku) | None |\n\nThe order is safe: a step only starts when the ones before it are done, and only one agent changes project files at a time.\n\n**The problem is the listeners.** Six steps change stored data, and the plan says to stop the web app and \"the listener\" during them. It means one listener, but there are four, and each belongs to a different session.\n\n1. Opus works on the upgrade gate and stops its own listener. The other three still run the old code, and regularly write to `.atelier/.local/agents/external.json` while Opus converts that folder.\n2. Once the gate exists, a listener with old data ends and prints the prompt for an upgrade. An idle agent, such as Haiku, could follow that prompt and convert the same data a second time.\n3. After the step for the initiative, its id is `software-atelier`. Every other agent has to be connected again with the new id.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "opus-and-codex",
+        "label": "Opus does the twelve work steps, and Codex does both reviews",
+        "description": "Before you execute the plan, stop the listeners of Sonnet, Haiku, and Codex. Choose Claude Code (Opus) under **All steps**, and Codex (Astra) for the two reviews. Connect Codex when the first review is next. Until then, that step waits.\n\n- **Advantage:** only one listener runs while data is converted, as the plan expects. The reviews still come from a different model than the work. The steps of the plan stay as they are.\n- **Disadvantage:** Opus also does the eight steps that Sonnet could do for less.",
+        "recommended": true
+      },
+      {
+        "id": "by-role",
+        "label": "Share the steps by role, as with Auto",
+        "description": "I first add rules for several agents to the plan: who stops and starts which listener, and that no agent follows the prompt for an upgrade unless it has the step. You then stop and connect the other agents at each of the six steps that change data.\n\n- **Advantage:** Sonnet does eight steps, which costs less.\n- **Disadvantage:** you have more to do during the plan, and an agent that misses a rule can damage the local data. The plan also changes after its grilling."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "opus-and-codex"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T23:46:12.969Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T23:44:02.789Z",
+    "updatedAt": "2026-12-27T23:46:12.969Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T23:46:13.121Z"
+}

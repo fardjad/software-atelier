@@ -42,7 +42,7 @@ dependsOn:
 title: "One language everywhere: plan"
 summary: Fourteen steps that bring the code, all interfaces, and the
   documentation in line with the glossary.
-updatedAt: 2026-12-27T23:30:42.667Z
+updatedAt: 2026-12-27T23:46:35.993Z
 ---
 
 This plan carries out the proposal [One language everywhere](page:one-language). It changes names in the whole project. On the way, it simplifies signals and initiatives, and replaces migrations with a gate.
@@ -50,8 +50,10 @@ This plan carries out the proposal [One language everywhere](page:one-language).
 ## How to execute it
 
 1. Commit the finished work first, so that every change in this plan is easy to see.
-2. Stop the controller. The built-in agents would otherwise run on the code that they change. With Auto, all steps then go to your external agent, such as Claude Code. You can also choose it under **All steps**.
-3. Execute the plan. You can also send only some steps, and every step leaves Atelier in a working state.
+2. Stop the controller. The built-in agents would otherwise run on the code that they change.
+3. Stop the listeners of Claude Code (Sonnet), Claude Code (Haiku), and Codex (Astra). Only one listener then runs while data is converted, as the plan expects.
+4. Choose Claude Code (Opus) under **All steps**, and Codex (Astra) for the two reviews. Opus does the twelve work steps. The reviews come from a different model than the work.
+5. Execute the plan. Connect Codex again when the first review is next. Until then, that step waits. You can also send only some steps, and every step leaves Atelier in a working state.
 
 Six steps change stored data: the gate, the model, the initiative, the signals, the extension interface, and the browser. The web app is not available while the agent works on one of them. Everything that you wrote before stays.
 
