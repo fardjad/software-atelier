@@ -28,7 +28,7 @@ const { values: options } = parseArgs({
     implementer: { type: "string", default: "openai/gpt-6.1-terra" },
     assistant: { type: "string", default: "google/gemini-4-hydrogen" },
     editor: { type: "string", default: "deepseek/deepseek-v4.1-flash-1214" },
-    scout: { type: "string", default: "mistralai/mistral-5-nano" },
+    researcher: { type: "string", default: "mistralai/mistral-5-nano" },
     simulated: { type: "boolean", default: false },
   },
 });
@@ -41,7 +41,7 @@ const LONGEST_MS = options.simulated ? 60_000 : 30 * 60_000;
 const AGENTS = [
   "assistant",
   "architect",
-  "scout",
+  "researcher",
   "editor",
   "implementer",
   "reviewer",
@@ -53,7 +53,7 @@ const VARIANTS: Readonly<Record<string, Readonly<Record<AgentId, string>>>> = {
   "one model": {
     assistant: strong,
     architect: strong,
-    scout: strong,
+    researcher: strong,
     editor: strong,
     implementer: strong,
     reviewer: strong,
@@ -61,7 +61,7 @@ const VARIANTS: Readonly<Record<string, Readonly<Record<AgentId, string>>>> = {
   "a model for each agent": {
     assistant: options.assistant,
     architect: options.architect,
-    scout: options.scout,
+    researcher: options.researcher,
     editor: options.editor,
     implementer: options.implementer,
     reviewer: options.reviewer,
@@ -72,7 +72,7 @@ const VARIANTS: Readonly<Record<string, Readonly<Record<AgentId, string>>>> = {
 const THINKING: Readonly<Record<AgentId, string>> = {
   assistant: "off",
   architect: "high",
-  scout: "off",
+  researcher: "off",
   editor: "off",
   implementer: "low",
   reviewer: "medium",
@@ -227,14 +227,14 @@ const PLAN = {
       title: "Add the setting maxAttempts",
       description:
         "createLimiter accepts an optional object with maxAttempts, the number of attempts that a user has. The default stays 5. A value that is not a whole number of at least 1 throws a RangeError. Add tests.",
-      capability: "implement",
+      role: "implementer",
       acceptance: ["`bun test` passes"],
     },
     {
       id: "limit-docs",
       title: "Document maxAttempts",
       description: "Add the new setting to docs/settings.md.",
-      capability: "author",
+      role: "editor",
       dependsOn: ["limit-setting"],
     },
     {
@@ -242,7 +242,7 @@ const PLAN = {
       title: "Review the setting and its documentation",
       description:
         "Check that the code, the tests, and docs/settings.md agree with each other and with the first step.",
-      capability: "review",
+      role: "reviewer",
       dependsOn: ["limit-setting", "limit-docs"],
     },
     {
@@ -250,7 +250,7 @@ const PLAN = {
       title: "Find out why sessions disappear",
       description:
         "Some users are logged out right after they logged in, mostly when they open the service in several tabs at once. Find the cause in src/sessions.ts and fix it. Users must not wait for each other, and an error of the store must not affect later calls. Keep the interface, and add a test that fails without the fix.",
-      capability: "implement-hard",
+      role: "engineer",
       acceptance: ["`bun test` passes"],
     },
   ],

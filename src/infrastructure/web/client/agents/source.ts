@@ -15,7 +15,7 @@ import { openSocket } from "../socket.ts";
 const LOADING: AgentsState = {
   ...EMPTY_CONTROLLER_STATE,
   connected: true,
-  agents: [],
+  roles: [],
   settings: {},
   personal: {},
   skills: [],

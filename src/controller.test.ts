@@ -15,7 +15,7 @@ describe("controller", () => {
     expect(tab.state().connected).toBe(false);
     const sent = await comment("Shorten the goals");
     const editor = await connect().instance();
-    expect(editor.setup.agent.id).toBe("editor");
+    expect(editor.setup.role.id).toBe("editor");
     await until("task", () => editor.taskIds().length === 1);
     expect(editor.prompt()).toContain("Shorten the goals");
     await until("running", () =>
@@ -42,12 +42,12 @@ describe("controller", () => {
     const { user, watch } = await setUp();
     const tab = await watch();
     const limit = () => tab.state().settings.editor?.costLimit;
-    const readSettings = AtelierService.prototype.listAgentSettings;
+    const readSettings = AtelierService.prototype.listRoleSettings;
     let slow = 0;
     let ended = false;
     const spy = spyOn(
       AtelierService.prototype,
-      "listAgentSettings",
+      "listRoleSettings",
     ).mockImplementation(async function (this: AtelierService) {
       const found = await readSettings.call(this);
       // Saving them reads them as well.

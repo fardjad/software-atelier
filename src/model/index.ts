@@ -1,4 +1,3 @@
-export * from "./agents.ts";
 export * from "./collections.ts";
 export * from "./dependencies.ts";
 export * from "./docs.ts";
@@ -9,6 +8,7 @@ export * from "./migration.ts";
 export * from "./operations.ts";
 export * from "./playbook.ts";
 export * from "./revisions.ts";
+export * from "./roles.ts";
 export * from "./search.ts";
 export * from "./signals.ts";
 export * from "./tasks.ts";

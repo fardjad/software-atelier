@@ -1,8 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   type ActiveAgents,
-  type AgentCatalog,
-  type AgentSettings,
   type ArchivedIteration,
   type ArchivedIterationPage,
   type ArchivedPhaseSnapshot,
@@ -60,6 +58,8 @@ import {
   planWorkspaceMigration,
   type QuestionSupport,
   type RecordedImpactMeasure,
+  type RoleCatalog,
+  type RoleSettings,
   recordArtifactBaseline,
   recordArtifactId,
   recordSavedArtifacts,
@@ -81,10 +81,6 @@ import {
   type WorkspaceValidationReport,
   waitingFor,
 } from "../model/index.ts";
-import {
-  agentSettingsSchema,
-  personalSettingsSchema,
-} from "./agent-settings.ts";
 import type { KnownTools } from "./agent-tools.ts";
 import { threadFor } from "./conversation.ts";
 import { parseChangeSet } from "./operations/apply-change-set.ts";
@@ -96,6 +92,7 @@ import type {
   WorkspaceRepository,
   WorkspaceSnapshot,
 } from "./ports/workspace-repository.ts";
+import { personalSettingsSchema, roleSettingsSchema } from "./role-settings.ts";
 import {
   type ClaimedWork,
   type FinishInput,
@@ -215,8 +212,7 @@ function preparePage(
 const ACTIVE_AGENTS_TTL_MS = 60_000;
 const isSameProfile = (a: ExternalAgentProfile, b: ExternalAgentProfile) =>
   a.name === b.name &&
-  [...(a.capabilities ?? [])].sort().join() ===
-    [...(b.capabilities ?? [])].sort().join();
+  [...(a.roles ?? [])].sort().join() === [...(b.roles ?? [])].sort().join();
 
 /** A listener that says nothing for this long is gone. */
 export const LISTENING_TTL_MS = 30_000;
@@ -293,7 +289,7 @@ export class AtelierService {
       notify: (reason) => this.#notify(reason),
       inInitiative: (id, fn) => this.inInitiative(id, fn),
       assertWritable: () => this.#assertWritable(),
-      agents: () => this.listAgents(),
+      roles: () => this.listRoles(),
       currentPlaybook: async () => {
         const { playbookId } = await this.#repo.getConfig();
         return (await this.#hasPlaybook(playbookId))
@@ -417,34 +413,34 @@ export class AtelierService {
     return this.#registry.operations(playbookId);
   }
 
-  /** The settings of every agent, with your own choices and where each value comes from. */
-  async listAgentSettings(): Promise<
+  /** The settings of every role, with your own choices and where each value comes from. */
+  async listRoleSettings(): Promise<
     Readonly<Record<string, EffectiveSettings>>
   > {
-    const { agents } = await this.listAgents();
+    const { roles } = await this.listRoles();
     const [shared, personal] = await Promise.all([
-      this.#repo.getSharedAgentSettings(),
-      this.#repo.getPersonalAgentSettings(),
+      this.#repo.getSharedRoleSettings(),
+      this.#repo.getPersonalRoleSettings(),
     ]);
     return Object.fromEntries(
-      agents.map((agent) => [
-        agent.id,
-        effectiveSettings(agent, shared[agent.id], personal[agent.id]),
+      roles.map((role) => [
+        role.id,
+        effectiveSettings(role, shared[role.id], personal[role.id]),
       ]),
     );
   }
 
-  /** Changes what everyone gets for some agents, or nothing if `change` throws for one. */
+  /** Changes what everyone gets for some roles, or nothing if `change` throws for one. */
   async changeSharedSettings(
-    agentIds: readonly string[],
-    change: (settings: AgentSettings) => Partial<AgentSettings>,
+    roleIds: readonly string[],
+    change: (settings: RoleSettings) => Partial<RoleSettings>,
   ): Promise<Readonly<Record<string, EffectiveSettings>>> {
     return this.#change(async () => {
-      const all = await this.listAgentSettings();
-      const next = agentIds.map((id) => {
+      const all = await this.listRoleSettings();
+      const next = roleIds.map((id) => {
         const own = all[id];
-        if (!own) throw new Error(`There is no agent "${id}".`);
-        const merged = agentSettingsSchema.parse({
+        if (!own) throw new Error(`There is no role "${id}".`);
+        const merged = roleSettingsSchema.parse({
           ...own.shared,
           ...change(own.shared),
         });
@@ -454,37 +450,37 @@ export class AtelierService {
         // Values that nobody changed stay unset, so a later version can change their default.
         const changed = Object.entries(merged).filter(
           ([key, value]) =>
-            !Bun.deepEquals(value, own.shared[key as keyof AgentSettings]),
+            !Bun.deepEquals(value, own.shared[key as keyof RoleSettings]),
         );
         return { id, changed: Object.fromEntries(changed) };
       });
-      const saved = await this.#repo.getSharedAgentSettings();
+      const saved = await this.#repo.getSharedRoleSettings();
       for (const { id, changed } of next) {
         if (Object.keys(changed).length === 0) continue;
-        await this.#repo.saveSharedAgentSettings(id, {
+        await this.#repo.saveSharedRoleSettings(id, {
           ...saved[id],
           ...changed,
         });
       }
-      this.#notify("agent-settings-updated");
-      return this.listAgentSettings();
+      this.#notify("role-settings-updated");
+      return this.listRoleSettings();
     });
   }
 
   /** Saves your own model and thinking level. A value that is missing means the shared one. */
   async savePersonalSettings(
-    agentId: string,
+    roleId: string,
     settings: PersonalSettings,
   ): Promise<void> {
     await this.#change(async () => {
-      if (!(await this.listAgentSettings())[agentId]) {
-        throw new Error(`There is no agent "${agentId}".`);
+      if (!(await this.listRoleSettings())[roleId]) {
+        throw new Error(`There is no role "${roleId}".`);
       }
-      await this.#repo.savePersonalAgentSettings(
-        agentId,
+      await this.#repo.savePersonalRoleSettings(
+        roleId,
         personalSettingsSchema.parse(settings),
       );
-      this.#notify("agent-settings-updated");
+      this.#notify("role-settings-updated");
     });
   }
 
@@ -497,10 +493,10 @@ export class AtelierService {
   }
 
   /** The built-in agents of the open or named initiative. */
-  async listAgents(): Promise<AgentCatalog> {
+  async listRoles(): Promise<RoleCatalog> {
     await this.ensureInitialized();
     const { playbookId } = await this.#repo.getConfig();
-    return this.#registry.agents(playbookId);
+    return this.#registry.roles(playbookId);
   }
 
   /**
@@ -662,10 +658,10 @@ export class AtelierService {
     return {
       ...snapshot,
       agents: {
-        catalog: this.#registry.agents(snapshot.playbook.id),
+        catalog: this.#registry.roles(snapshot.playbook.id),
         running:
           entry && Date.parse(entry.expiresAt) > Date.now()
-            ? entry.agents.map((a) => a.id)
+            ? entry.roles.map((a) => a.id)
             : [],
         external: external.filter(
           (a) => a.initiativeId === snapshot.activeInitiativeId,
@@ -1542,8 +1538,8 @@ export class AtelierService {
         active &&
         Date.parse(before.expiresAt) > Date.now() &&
         Bun.deepEquals(
-          [before.agents, before.instances],
-          [active.agents, active.instances],
+          [before.roles, before.instances],
+          [active.roles, active.instances],
         );
       if (!same && (before || active)) this.#notify("signal-updated");
     });
@@ -1608,7 +1604,7 @@ export class AtelierService {
     agent: Omit<ExternalAgent, "listeningUntil" | "before">,
     ttlMs: number = LISTENING_TTL_MS,
   ): Promise<ExternalAgent> {
-    const { id, initiativeId, capabilities } = agent;
+    const { id, initiativeId, roles } = agent;
     if (!EXTERNAL_AGENT_ID.test(id)) {
       throw new Error(
         `Invalid agent "${id}": use lowercase letters, digits, dots, and dashes, such as claude-code.`,
@@ -1616,13 +1612,13 @@ export class AtelierService {
     }
     const catalogs = this.#registry
       .list()
-      .map((b) => this.#registry.agents(b.manifest.id));
-    if (catalogs.some((c) => c.agents.some((a) => a.id === id))) {
+      .map((b) => this.#registry.roles(b.manifest.id));
+    if (catalogs.some((c) => c.roles.some((r) => r.id === id))) {
       throw new Error(
-        `"${id}" is a built-in agent. Use another name for your own agent.`,
+        `"${id}" is a role in Atelier. Use another name for your own agent.`,
       );
     }
-    this.#checkCapabilities(capabilities);
+    this.#checkRoles(roles);
     return this.runExclusive(async () => {
       const initiatives = await this.#repo.listInitiatives();
       if (!initiatives.some((i) => i.id === initiativeId)) {
@@ -1636,12 +1632,12 @@ export class AtelierService {
       const keepsChange =
         saved?.before !== undefined &&
         [saved.before, saved].some((p) => isSameProfile(p, agent));
-      const { name, capabilities: can, ...rest } = agent;
+      const { name: _name, roles: _roles, ...rest } = agent;
       const profile = keepsChange ? saved : agent;
       const next: ExternalAgent = {
         ...rest,
         name: profile.name,
-        ...(profile.capabilities ? { capabilities: profile.capabilities } : {}),
+        ...(profile.roles ? { roles: profile.roles } : {}),
         ...(keepsChange && saved.before ? { before: saved.before } : {}),
         listeningUntil,
       };
@@ -1655,7 +1651,7 @@ export class AtelierService {
   }
 
   /**
-   * Changes the name and the capabilities of an agent in this initiative. Its id stays, so threads
+   * Changes the name and the roles of an agent in this initiative. Its id stays, so threads
    * and tasks that wait for it still find it.
    */
   async changeExternalAgent(
@@ -1664,7 +1660,7 @@ export class AtelierService {
   ): Promise<void> {
     const name = profile.name.trim();
     if (!name) throw new Error("The agent needs a name.");
-    this.#checkCapabilities(profile.capabilities);
+    this.#checkRoles(profile.roles);
     await this.runExclusive(async () => {
       const { id: initiativeId } = await this.#repo.getConfig();
       const agents = await this.#repo.getExternalAgents();
@@ -1672,22 +1668,20 @@ export class AtelierService {
       const agent = here.find((a) => a.id === id);
       if (!agent) throw new Error(`There is no external agent "${id}".`);
       const others = [
-        ...(await this.listAgents()).agents,
+        ...(await this.listRoles()).roles,
         ...here.filter((a) => a !== agent),
       ];
       if (others.some((a) => a.name.toLowerCase() === name.toLowerCase())) {
         throw new Error(`Another agent is called ${name} already.`);
       }
-      const { capabilities: _can, ...rest } = agent;
+      const { roles: _roles, ...rest } = agent;
       const next: ExternalAgent = {
         ...rest,
         name,
-        ...(profile.capabilities?.length
-          ? { capabilities: profile.capabilities }
-          : {}),
+        ...(profile.roles?.length ? { roles: profile.roles } : {}),
         before: agent.before ?? {
           name: agent.name,
-          ...(agent.capabilities ? { capabilities: agent.capabilities } : {}),
+          ...(agent.roles ? { roles: agent.roles } : {}),
         },
       };
       await this.#repo.saveExternalAgents(
@@ -1697,18 +1691,18 @@ export class AtelierService {
     });
   }
 
-  #checkCapabilities(capabilities: readonly string[] | undefined): void {
+  #checkRoles(roles: readonly string[] | undefined): void {
     const known = new Set(
       this.#registry
         .list()
         .flatMap((b) =>
-          this.#registry.agents(b.manifest.id).capabilities.map((k) => k.id),
+          this.#registry.roles(b.manifest.id).roles.map((r) => r.id),
         ),
     );
-    const unknown = capabilities?.find((c) => !known.has(c));
+    const unknown = roles?.find((r) => !known.has(r));
     if (unknown) {
       throw new Error(
-        `Unknown capability "${unknown}". Known: ${[...known].sort().join(", ")}.`,
+        `Unknown role "${unknown}". Known: ${[...known].sort().join(", ")}.`,
       );
     }
   }
@@ -2161,7 +2155,7 @@ export class AtelierService {
       iterations: snap.iterations,
       mermaidFailures,
       ...(bundle?.validators ? { extraValidators: bundle.validators } : {}),
-      agents: this.#registry.agents(snap.playbook.id),
+      roles: this.#registry.roles(snap.playbook.id),
     });
   }
 

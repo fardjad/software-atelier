@@ -16,7 +16,7 @@ import {
   DEFAULT_ROUNDS,
   grillingIdOf,
   grillingOf,
-  nextRole,
+  nextPart,
   openQuestions,
 } from "./grilling-state.ts";
 import { answerText } from "./questions.ts";
@@ -55,8 +55,8 @@ function roundTask(
   records: CollectionRecordsMap,
 ): SignalItem {
   const { page, title, phase, note, rounds } = grilling;
-  const role = nextRole(grilling);
-  const agent = role === "fresh" ? grilling.freshAgent : grilling.agent;
+  const part = nextPart(grilling);
+  const agent = part === "fresh" ? grilling.freshAgent : grilling.agent;
   const last = rounds.at(-1);
   const answers = (last?.questions ?? []).flatMap((id) => {
     const data = records.questions?.find((r) => r.id === id)?.data;
@@ -66,7 +66,7 @@ function roundTask(
   });
   const isPlan = grilling.dependsOn.includes(PLAN);
   const parts =
-    role === "fresh"
+    part === "fresh"
       ? [
           `Check the page "${title}" (${page}) with fresh eyes. Other agents think that everything about it is clear. Do not assume that they are right. If you know this page from earlier work, give the check to a subagent without that context, and report what it found.`,
           "Find contradictions, gaps, wrong assumptions, and cases that nobody thought of. Compare what the page says with the code and with the decisions that it links to. Check each suspicion before you report it, and leave out matters of style. Do not change anything. The task is done when you have reported, also if you found problems.",
@@ -77,12 +77,12 @@ function roundTask(
         ];
   if (isPlan) parts.push(PLAN_CHECKS);
   if (note) parts.push(`The user wants you to look at this: ${note}`);
-  if (role === "interview" && last) {
+  if (part === "interview" && last) {
     parts.push(
       `What the earlier rounds found is in \`atelier record get ${grilling.id} --collection grillings\`.`,
     );
   }
-  if (role === "interview" && answers.length > 0) {
+  if (part === "interview" && answers.length > 0) {
     parts.push(
       `The user answered the questions of the last round. Record each answer where it belongs, such as in a decision that links to the question, and apply it to the page. Then look at what follows from it.\n${answers.join("\n")}`,
     );
@@ -93,7 +93,7 @@ function roundTask(
     );
   }
   parts.push(
-    `At the end, run the operation \`save-grilling-round\` with the page \`${page}\`, and then finish this task. List in \`found\` what was wrong or missing${role === "fresh" ? "" : ", also if you corrected it"}, and put the questions in \`questions\` instead of saving them yourself. If you found nothing, leave both empty. Atelier sends the next round.`,
+    `At the end, run the operation \`save-grilling-round\` with the page \`${page}\`, and then finish this task. List in \`found\` what was wrong or missing${part === "fresh" ? "" : ", also if you corrected it"}, and put the questions in \`questions\` instead of saving them yourself. If you found nothing, leave both empty. Atelier sends the next round.`,
   );
   return {
     action: "grill",
@@ -117,9 +117,9 @@ export const grillingTasks: TaskSourceHandler = {
     const found = roundOf(sourceId, records);
     const by =
       found &&
-      (found.grilling.rounds[found.round - 1]?.by ?? nextRole(found.grilling));
+      (found.grilling.rounds[found.round - 1]?.by ?? nextPart(found.grilling));
     return {
-      capability: by === "fresh" ? "review" : "reason",
+      role: by === "fresh" ? "reviewer" : "architect",
       dependencies: [],
     };
   },
@@ -317,7 +317,7 @@ export const saveGrillingRound = define(
     }
     const at = new Date().toISOString();
     const round: GrillingRound = {
-      by: nextRole(before),
+      by: nextPart(before),
       summary,
       found,
       questions: questions.map((q) => q.id),

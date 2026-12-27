@@ -275,12 +275,12 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
       {
         id: "a",
         title: "First",
-        capability: "implement",
+        role: "implementer",
         acceptance: ["`bun test` passes", "It is documented"],
       },
-      { id: "b", title: "Second", capability: "implement", dependsOn: ["a"] },
-      { id: "r", title: "Review", capability: "review", dependsOn: ["b"] },
-      { id: "d", title: "Docs", capability: "author", dependsOn: ["r"] },
+      { id: "b", title: "Second", role: "implementer", dependsOn: ["a"] },
+      { id: "r", title: "Review", role: "reviewer", dependsOn: ["b"] },
+      { id: "d", title: "Docs", role: "editor", dependsOn: ["r"] },
     ],
     checks: [{ id: "tests", description: "All tests", command: "bun test" }],
   });
@@ -350,7 +350,7 @@ describe("a plan that several agents share", () => {
     // The steps after it are skipped, and nothing is left to do.
     await plan.end("b", "failed");
     const editor = await plan.reporting();
-    expect(editor.setup.agent.id).toBe("editor");
+    expect(editor.setup.role.id).toBe("editor");
     expect(editor.prompt()).toContain("- tests: All tests (`bun test`)");
     expect(editor.prompt()).toContain("Say what it cost.");
     expect((await plan.steps()).r?.status).toBe("pending");
@@ -464,7 +464,7 @@ describe("a plan that several agents share", () => {
     expect(await plan.post("plan/steps/b/send-back")).toBe(400);
     expect(await plan.post("plan/steps/r/send-back")).toBe(201);
     const again = await plan.doing("a");
-    expect(again.setup.agent.id).toBe("implementer");
+    expect(again.setup.role.id).toBe("implementer");
     expect(again.prompt()).toContain("The total is wrong for 0.");
     // The step in between is still done, but the review waits for the one that is fixed.
     const { a, b, r } = await plan.steps();
@@ -511,9 +511,9 @@ describe("a plan that several agents share", () => {
     await plan.user.upsertRecord("plan", {
       title: "P",
       steps: [
-        { id: "a", title: "First", capability: "implement" },
-        { id: "b", title: "Second", capability: "implement" },
-        { id: "r", title: "Review", capability: "review" },
+        { id: "a", title: "First", role: "implementer" },
+        { id: "b", title: "Second", role: "implementer" },
+        { id: "r", title: "Review", role: "reviewer" },
       ],
     });
     await plan.post("plan/execute");

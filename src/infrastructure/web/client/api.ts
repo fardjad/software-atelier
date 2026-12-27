@@ -1,6 +1,5 @@
 import type { WorkspaceSnapshot } from "../../../application/ports/workspace-repository.ts";
 import type {
-  AgentSettings,
   ArchivedIteration,
   CollectionRecord,
   Comment,
@@ -14,6 +13,7 @@ import type {
   PersonalSettings,
   PhaseId,
   RecordedImpactMeasure,
+  RoleSettings,
   SearchHit,
   SearchRecordKind,
   SearchResultGroup,
@@ -169,14 +169,14 @@ export async function patchConfig(patch: {
   });
 }
 
-export async function saveAgentSettings(
-  agentId: string,
+export async function saveRoleSettings(
+  roleId: string,
   settings: {
-    readonly shared: AgentSettings;
+    readonly shared: RoleSettings;
     readonly personal: PersonalSettings;
   },
 ): Promise<void> {
-  await requestJson(`/api/agent-settings/${encodeURIComponent(agentId)}`, {
+  await requestJson(`/api/role-settings/${encodeURIComponent(roleId)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(settings),
@@ -425,10 +425,10 @@ export async function chooseTaskAgent(
   });
 }
 
-/** An empty list of capabilities means that the agent can do everything. */
+/** An empty list of roles means all of them. */
 export async function changeExternalAgent(
   id: string,
-  profile: { readonly name: string; readonly capabilities: readonly string[] },
+  profile: { readonly name: string; readonly roles: readonly string[] },
 ): Promise<void> {
   await requestJson(`/api/external-agents/${encodeURIComponent(id)}`, {
     method: "PATCH",

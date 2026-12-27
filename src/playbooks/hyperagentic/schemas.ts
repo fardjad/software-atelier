@@ -297,7 +297,7 @@ export interface PlanStep {
   readonly waitsFor?: RecordRef;
   readonly alsoWaitsFor?: readonly RecordRef[];
   /** The one kind of work that this step is. It decides which agent gets it. */
-  readonly capability?: string;
+  readonly role?: string;
   /** The steps that have to be done first. */
   readonly dependsOn?: readonly string[];
   /** What has to be true when the step is done. Commands are in backticks. */
@@ -371,7 +371,7 @@ export const planSchema = z.looseObject({
         alsoWaitsFor: z
           .array(z.object({ collection: z.string(), id: z.string() }))
           .optional(),
-        capability: z.string().min(1).optional(),
+        role: z.string().min(1).optional(),
         dependsOn: z.array(z.string().min(1)).optional(),
         acceptance: z.array(z.string().min(1)).optional(),
         result: z
@@ -480,11 +480,11 @@ export const reportSchema = z.object({
 });
 
 // --- Grilling ---
-export type GrillingRole = "interview" | "fresh";
+export type GrillingPart = "interview" | "fresh";
 
 export interface GrillingRound {
   /** `fresh` is a check by an agent that has not seen the page before. */
-  readonly by: GrillingRole;
+  readonly by: GrillingPart;
   readonly summary: string;
   /** What was wrong or missing. Without this and without questions, the round found nothing. */
   readonly found: readonly string[];

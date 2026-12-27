@@ -1,6 +1,6 @@
 /** How many instances of an agent run. */
 import { afterEach, expect, test } from "bun:test";
-import type { AgentSettings } from "./model/index.ts";
+import type { RoleSettings } from "./model/index.ts";
 import {
   cleanups,
   type FakeInstance,
@@ -13,12 +13,12 @@ afterEach(async () => {
 });
 
 async function start(
-  editor: Partial<AgentSettings>,
+  editor: Partial<RoleSettings>,
   /** A minute of idle time, much shorter. */
   minuteMs = 60_000,
 ) {
   const web = await setUpAgents();
-  const change = (agent: string, settings: Partial<AgentSettings>) =>
+  const change = (agent: string, settings: Partial<RoleSettings>) =>
     web.user.changeSharedSettings([agent], () => settings);
   await change("editor", editor);
   const running = web.connect({ minuteMs });
@@ -65,7 +65,7 @@ test("five comments with two editors: two run, three wait, and all finish", asyn
     return (await statuses()).every((s) => s === "done");
   });
   expect(
-    web.instances.filter((i) => i.setup.agent.id === "editor"),
+    web.instances.filter((i) => i.setup.role.id === "editor"),
   ).toHaveLength(2);
   // They stop when their idle time is over, and the minimum keeps running.
   await until("editors stopped", () => web.ids().length === 1);
@@ -101,9 +101,9 @@ test("the user starts one and shuts one down, and the minimum comes back", async
   const web = await start({ min: 1, max: 2 });
   const tab = await web.watch();
   await until("the minimum", () => web.ids().length === 1);
-  tab.act({ type: "start", agentId: "editor" });
+  tab.act({ type: "start", roleId: "editor" });
   await until("one more", () => web.ids().length === 2);
-  tab.act({ type: "start", agentId: "editor" });
+  tab.act({ type: "start", roleId: "editor" });
   await Bun.sleep(80);
   expect(web.ids()).toHaveLength(2);
   tab.act({ type: "shut-down", instanceId: "editor-1" });
@@ -134,7 +134,7 @@ test("an instance that waits for an answer keeps its place", async () => {
 test("an instance that somebody types in does not stop", async () => {
   const web = await start({ max: 1, idleMinutes: 1 }, 200);
   const tab = await web.watch();
-  tab.act({ type: "start", agentId: "editor" });
+  tab.act({ type: "start", roleId: "editor" });
   await until("editor", () => web.ids().length === 1);
   const console = await web.openConsole("editor-1");
   for (let i = 0; i < 10; i++) {

@@ -4,7 +4,7 @@ import type {
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import type { AgentDefinition } from "../../../model/index.ts";
+import type { Role } from "../../../model/index.ts";
 import type { ToolInfo } from "../atelier-tools.ts";
 import type { AskCall, PlaceAnswer, SendCall } from "../protocol.ts";
 
@@ -156,11 +156,7 @@ const HELPER_PREFIX = "atelier_ask_";
 export const isRecordedElsewhere = (name: string): boolean =>
   name === FINISH_TOOL || name === ASK_TOOL || name.startsWith(HELPER_PREFIX);
 
-const helperTool = ({
-  id,
-  name,
-  answersAgents,
-}: AgentDefinition): ToolInfo => ({
+const helperTool = ({ id, name, answersAgents }: Role): ToolInfo => ({
   name: `${HELPER_PREFIX}${id}`,
   label: `Ask the ${name.toLowerCase()}`,
   description: `Sends the ${name.toLowerCase()} with a question and waits for a short answer. It looks in its own context, so what it reads does not fill yours. It knows nothing about your task, so say everything that it needs, such as commands and file names. ${answersAgents ?? ""}`,
@@ -210,7 +206,7 @@ export const describeInput = (input: unknown): string => {
 export function addAtelierTools(
   pi: ExtensionAPI,
   tools: readonly ToolInfo[],
-  helpers: readonly AgentDefinition[],
+  helpers: readonly Role[],
   call: (name: string, input: unknown) => Promise<unknown>,
   ask: (
     input: AskCall,
@@ -287,7 +283,7 @@ export function addAtelierTools(
   for (const helper of helpers) {
     add(helperTool(helper), async (input, _ctx, signal) => {
       const { question } = input as SendCall;
-      const sent = call("send", { agentId: helper.id, question });
+      const sent = call("send", { roleId: helper.id, question });
       return { text: String(await unlessStopped(sent, signal)) };
     });
   }

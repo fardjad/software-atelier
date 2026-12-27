@@ -1,9 +1,9 @@
 import { z } from "zod";
-import type { AgentSettings, PersonalSettings } from "../model/index.ts";
+import type { PersonalSettings, RoleSettings } from "../model/index.ts";
 
 const thinking = z.enum(["off", "low", "medium", "high"]);
 
-export const agentSettingsSchema = z.object({
+export const roleSettingsSchema = z.object({
   active: z.boolean(),
   additionalInstructions: z.string().max(20_000),
   model: z.string(),
@@ -15,7 +15,7 @@ export const agentSettingsSchema = z.object({
   costLimit: z.number().positive().nullable(),
   skillsOff: z.array(z.string()).readonly(),
   mcpTools: z.record(z.string(), z.array(z.string()).readonly()),
-}) satisfies z.ZodType<AgentSettings>;
+}) satisfies z.ZodType<RoleSettings>;
 
 export const personalSettingsSchema = z.object({
   model: z.string().min(1).exactOptional(),
@@ -23,8 +23,8 @@ export const personalSettingsSchema = z.object({
 }) satisfies z.ZodType<PersonalSettings>;
 
 /** What the settings screen sends for one agent. */
-export const saveAgentSettingsSchema = z.object({
-  shared: agentSettingsSchema,
+export const saveRoleSettingsSchema = z.object({
+  shared: roleSettingsSchema,
   personal: personalSettingsSchema,
 });
 
@@ -45,8 +45,8 @@ function readEach<T extends object>(
   return read as Partial<T>;
 }
 
-export const readSharedSettings = (data: unknown): Partial<AgentSettings> =>
-  readEach<AgentSettings>(agentSettingsSchema, data);
+export const readSharedSettings = (data: unknown): Partial<RoleSettings> =>
+  readEach<RoleSettings>(roleSettingsSchema, data);
 
 export const readPersonalSettings = (data: unknown): PersonalSettings =>
   readEach<PersonalSettings>(personalSettingsSchema, data);

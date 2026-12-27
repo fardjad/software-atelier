@@ -95,7 +95,7 @@ Saving a page or record never clears its drifted mark. `incorporate-decision` cl
 
 ## Built-in agents
 
-The controller is a process of its own that runs the agents of one initiative. It connects to the web app and asks it for tasks, so only the web app and the CLI open the workspace. Each instance of an agent is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/agents/pi/` knows Pi. The rest of Core knows agents, tasks, and results, and the Playbook defines most of the agents and which tasks they get.
+The controller is a process of its own that runs the agents of one initiative. It connects to the web app and asks it for tasks, so only the web app and the CLI open the workspace. Each instance of a role is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/agents/pi/` knows Pi. The rest of Core knows roles, tasks, and results, and the Playbook defines most of the roles and which tasks they get.
 
 A claim protects against work that is done twice. The controller renews the claims of its instances. If it cannot reach the web app, it pauses them before a claim ends, so nobody else works on the same task at that moment.
 
@@ -103,11 +103,11 @@ Two things can only be used by one task at a time: the project files, and each p
 
 ## External agents
 
-An external agent is one that you run yourself, such as Claude Code. Its listener writes its name, its capabilities, and the time until which it counts as listening to `.local/agents/external.json`. The listener renews this about every 10 seconds, and the entry is valid for 30 seconds. While the agent works, its claim says that it is there, because `listen --once` ends with each signal.
+An external agent is one that you run yourself, such as Claude Code. Its listener writes its name, its roles, and the time until which it counts as listening to `.local/agents/external.json`. The listener renews this about every 10 seconds, and the entry is valid for 30 seconds. While the agent works, its claim says that it is there, because `listen --once` ends with each signal.
 
-A task that you gave to an agent waits for that agent. For all others, a running built-in agent comes first. If there is none, an external agent gets the task if it has the capability of the plan step, or one of the capabilities of the built-in agent that would do this work. Several listeners with the same name are one agent, so Atelier does not keep them from changing the same files.
+A task that you gave to an agent waits for that agent. For all others, a role that runs comes first. If it does not run, an external agent gets the task if it has the role that the plan step names, or the one that would do this work with Auto. Several listeners with the same name are one agent, so Atelier does not keep them from changing the same files.
 
-Two external agents follow the same rules about project files, pages, and records as built-in ones. An agent that listed only capabilities that do not edit project files does not have to wait for them.
+Two external agents follow the same rules about project files, pages, and records as built-in ones. An agent that listed only roles that do not edit project files does not have to wait for them.
 
 ## Approvals
 

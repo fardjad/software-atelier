@@ -37,7 +37,7 @@ describe("atelier agents", () => {
     );
     await service.ensureInitialized("A");
     await service.saveKnownTools(KNOWN);
-    await service.changeSharedSettings(["scout"], () => ({
+    await service.changeSharedSettings(["researcher"], () => ({
       skillsOff: ["git-commit-hygiene"],
       mcpTools: {
         confluence: ["search", "get_page", "get_comments"],
@@ -60,14 +60,16 @@ describe("atelier agents", () => {
       json,
     });
   const saved = async (id: string) => {
-    const own = (await service.listAgentSettings())[id]?.shared;
+    const own = (await service.listRoleSettings())[id]?.shared;
     return { skillsOff: own?.skillsOff, mcpTools: own?.mcpTools };
   };
 
   test("lists what each agent may use, with names that can be changed", async () => {
-    const [scout] = JSON.parse(await run(["tools", "scout"], {}, true));
+    const [researcher] = JSON.parse(
+      await run(["tools", "researcher"], {}, true),
+    );
     const state = (name: string) =>
-      scout.tools.find((t: { name: string }) => t.name === name);
+      researcher.tools.find((t: { name: string }) => t.name === name);
     expect(state("skill:git-commit-hygiene").state).toBe("off");
     expect(state("skill:test-hygiene").state).toBe("on");
     expect(state("mcp:confluence").state).toBe("some");
@@ -115,7 +117,7 @@ describe("atelier agents", () => {
     ).rejects.toThrow('Nothing matches "skill:typo"');
     await expect(
       run(["set-tools", "nobody"], { disable: "skill:*" }),
-    ).rejects.toThrow('There is no agent "nobody"');
+    ).rejects.toThrow('There is no role "nobody"');
     // Its tools are unknown until someone signed in.
     await expect(
       run(["set-tools", "assistant"], { disable: "mcp:jira/get_issue" }),
@@ -144,7 +146,7 @@ test("the browser and the CLI change the same settings, for one initiative", asy
     selfDev: false,
   });
   const save = (initiative: string, shared: object, personal = {}) =>
-    fetch(new URL("/api/agent-settings/editor", server.url), {
+    fetch(new URL("/api/role-settings/editor", server.url), {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -154,7 +156,7 @@ test("the browser and the CLI change the same settings, for one initiative", asy
     });
   const editorOf = (initiative: string) =>
     service.inInitiative(initiative, async () => {
-      const own = (await service.listAgentSettings()).editor;
+      const own = (await service.listRoleSettings()).editor;
       if (!own) throw new Error("No editor");
       return own;
     });

@@ -60,7 +60,7 @@ export interface KeySuppliers {
   readonly version: (name: string) => Promise<string>;
   readonly supply: (
     name: string,
-    request: { readonly agentId: string; readonly rejected: boolean },
+    request: { readonly roleId: string; readonly rejected: boolean },
   ) => Promise<SuppliedKey>;
 }
 
@@ -87,24 +87,24 @@ const SHARED = "";
 
 export interface ModelAccesses {
   /** Reads what is saved, and checks it. */
-  readonly open: (agentIds: readonly string[]) => Promise<void>;
+  readonly open: (roleIds: readonly string[]) => Promise<void>;
   readonly save: (change: {
-    readonly agentId?: string;
+    readonly roleId?: string;
     readonly address: string;
     readonly source: string;
     readonly key?: string;
   }) => Promise<void>;
-  readonly dropOwn: (agentId: string) => Promise<void>;
-  readonly check: (agentId?: string) => Promise<void>;
+  readonly dropOwn: (roleId: string) => Promise<void>;
+  readonly check: (roleId?: string) => Promise<void>;
   /** The key for the next request of an agent. Fails if it has no access. */
   readonly keyFor: (
-    agentId: string,
+    roleId: string,
   ) => Promise<{ readonly address: string; readonly key: string }>;
   /** Call this when a request failed because of the key. True if there is a new one. */
-  readonly reject: (agentId: string, key: string) => Promise<boolean>;
-  readonly modelsFor: (agentId: string) => readonly OfferedModel[] | null;
+  readonly reject: (roleId: string, key: string) => Promise<boolean>;
+  readonly modelsFor: (roleId: string) => readonly OfferedModel[] | null;
   /** Why an agent cannot reach the models. */
-  readonly problem: (agentId: string) => string | undefined;
+  readonly problem: (roleId: string) => string | undefined;
   readonly state: () => {
     readonly sharedAccess: ModelAccess;
     readonly ownAccess: Readonly<Record<string, ModelAccess>>;
@@ -129,8 +129,8 @@ export function createModelAccesses(options: {
 
   const nameOf = (id: string) =>
     id === SHARED ? initiativeId : `${initiativeId}/${id}`;
-  const accessOf = (agentId: string) =>
-    accesses.get(agentId) ?? accesses.get(SHARED);
+  const accessOf = (roleId: string) =>
+    accesses.get(roleId) ?? accesses.get(SHARED);
 
   const add = (id: string, stored: Stored): Access => {
     const access: Access = {
@@ -157,7 +157,7 @@ export function createModelAccesses(options: {
   /** The key of an access for one agent, from the extension if it has one. */
   const currentKey = async (
     access: Access,
-    agentId: string,
+    roleId: string,
     rejected = false,
   ): Promise<string> => {
     const { source, key, allowed } = access.stored;
@@ -165,12 +165,12 @@ export function createModelAccesses(options: {
       if (!key) throw new Error("There is no key for the models.");
       return key;
     }
-    const known = access.supplied.get(agentId);
+    const known = access.supplied.get(roleId);
     const expired =
       known?.expiresAt !== undefined &&
       known.expiresAt - EXPIRY_MARGIN_MS < Date.now();
     if (known && !rejected && !expired) return known.key;
-    access.supplied.delete(agentId);
+    access.supplied.delete(roleId);
     if (!suppliers.names().includes(source)) {
       throw refuse(access, `The extension "${source}" is missing.`);
     }
@@ -182,12 +182,12 @@ export function createModelAccesses(options: {
     }
     let supplied: SuppliedKey;
     try {
-      supplied = await suppliers.supply(source, { agentId, rejected });
+      supplied = await suppliers.supply(source, { roleId, rejected });
     } catch {
       // Its error can contain a login.
       throw refuse(access, `The extension "${source}" could not supply a key.`);
     }
-    access.supplied.set(agentId, supplied);
+    access.supplied.set(roleId, supplied);
     return supplied.key;
   };
 
@@ -265,7 +265,7 @@ export function createModelAccesses(options: {
   });
 
   return {
-    open: async (agentIds) => {
+    open: async (roleIds) => {
       try {
         const shared = await read(SHARED);
         if (shared) add(SHARED, shared);
@@ -287,7 +287,7 @@ export function createModelAccesses(options: {
         }
       }
       if (hasStore) {
-        for (const id of agentIds) {
+        for (const id of roleIds) {
           const own = await read(id);
           if (own) add(id, own);
         }
@@ -297,14 +297,14 @@ export function createModelAccesses(options: {
       await Promise.all([...accesses.keys()].map(check));
     },
 
-    save: async ({ agentId = SHARED, address, source, key }) => {
-      const before = accesses.get(agentId)?.stored;
+    save: async ({ roleId = SHARED, address, source, key }) => {
+      const before = accesses.get(roleId)?.stored;
       if (source !== "key" && !suppliers.names().includes(source)) {
         throw new Error(`There is no extension "${source}".`);
       }
       // A saved key never goes to another address. Somebody has to enter it again.
       const kept = before?.address === address ? before.key : undefined;
-      const access = add(agentId, {
+      const access = add(roleId, {
         address,
         source,
         ...(source === "key"
@@ -314,30 +314,30 @@ export function createModelAccesses(options: {
           : { allowed: await suppliers.version(source) }),
       });
       onChange();
-      await persist(agentId, access);
-      await check(agentId);
+      await persist(roleId, access);
+      await check(roleId);
     },
 
-    dropOwn: async (agentId) => {
-      if (!accesses.delete(agentId)) return;
-      if (hasStore) await store.delete(nameOf(agentId));
+    dropOwn: async (roleId) => {
+      if (!accesses.delete(roleId)) return;
+      if (hasStore) await store.delete(nameOf(roleId));
       onChange();
     },
 
-    check: (agentId = SHARED) => check(agentId),
+    check: (roleId = SHARED) => check(roleId),
 
-    keyFor: async (agentId) => {
-      const access = accessOf(agentId);
+    keyFor: async (roleId) => {
+      const access = accessOf(roleId);
       if (!access) throw new Error("There is no key for the models.");
       if (access.status === "rejected") {
         throw new Error("The key for the models was rejected.");
       }
-      const key = await currentKey(access, agentId);
+      const key = await currentKey(access, roleId);
       return { address: access.stored.address, key };
     },
 
-    reject: async (agentId, key) => {
-      const access = accessOf(agentId);
+    reject: async (roleId, key) => {
+      const access = accessOf(roleId);
       if (!access) return false;
       if (access.stored.source === "key") {
         // Somebody may have entered a new one in the meantime.
@@ -347,9 +347,9 @@ export function createModelAccesses(options: {
         onChange();
         return false;
       }
-      if (access.supplied.get(agentId)?.key !== key) return true;
+      if (access.supplied.get(roleId)?.key !== key) return true;
       try {
-        const next = await currentKey(access, agentId, true);
+        const next = await currentKey(access, roleId, true);
         if (next !== key) return true;
         fail(access, "rejected");
       } catch {
@@ -359,10 +359,10 @@ export function createModelAccesses(options: {
       return false;
     },
 
-    modelsFor: (agentId) => accessOf(agentId)?.models ?? null,
+    modelsFor: (roleId) => accessOf(roleId)?.models ?? null,
 
-    problem: (agentId) => {
-      const access = accessOf(agentId);
+    problem: (roleId) => {
+      const access = accessOf(roleId);
       // Until then, nobody knows whether the service offers the model of the agent.
       if (!opened || (access?.status === "unknown" && !access.checkedAt)) {
         return "The access to the models is being checked";

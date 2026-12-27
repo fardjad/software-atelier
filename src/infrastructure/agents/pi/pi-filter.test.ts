@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Terminal } from "@xterm/headless";
 import { BUILTIN_SLASH_COMMANDS } from "../../../../node_modules/@earendil-works/pi-coding-agent/dist/core/slash-commands.js";
-import { CORE_AGENTS, effectiveSettings } from "../../../model/index.ts";
+import { CORE_ROLES, effectiveSettings } from "../../../model/index.ts";
 import {
   type Answer,
   startModelService,
@@ -41,10 +41,10 @@ class Console {
   readonly settings: InstanceSetup["settings"];
 
   constructor(cwd: string) {
-    const agent = CORE_AGENTS.agents[0];
-    if (!agent) throw new Error("There is no agent");
+    const role = CORE_ROLES.roles[0];
+    if (!role) throw new Error("There is no role");
     this.settings = {
-      ...effectiveSettings(agent).settings,
+      ...effectiveSettings(role).settings,
       model: MODEL,
       shell: false,
     };
@@ -53,7 +53,7 @@ class Console {
       {
         instanceId: "assistant-1",
         cwd,
-        agent,
+        role,
         settings: this.settings,
         trusted: true,
         models: null,

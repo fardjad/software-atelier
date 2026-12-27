@@ -6,10 +6,10 @@ import {
 } from "./model/external-agents.ts";
 import { shellQuote } from "./model/shell-quote.ts";
 
-const promptFor = (name: string, capabilities: readonly string[] = []) =>
+const promptFor = (name: string, roles: readonly string[] = []) =>
   connectPrompt({
     name,
-    capabilities: capabilities.map((c) => ({ id: c, description: `Do ${c}` })),
+    roles: roles.map((id) => ({ id, work: `Work of the ${id}` })),
     initiative: { id: "shop", title: "Shop" },
     workspaceDir: "/home/me/my shop/.atelier",
     url: "http://localhost:4173",
@@ -24,10 +24,10 @@ test("the prompt has the name, the initiative, and the workspace", () => {
   expect(promptFor("owl")).toContain("--agent owl --initiative");
 });
 
-test("an agent for some kinds of work gets capabilities for them", () => {
-  const prompt = promptFor("Critic", ["review", "research"]);
-  expect(prompt).toContain("--can review --can research");
-  expect(prompt).toContain("- review: Do review");
+test("an agent with some roles gets them in its command", () => {
+  const prompt = promptFor("Critic", ["reviewer", "researcher"]);
+  expect(prompt).toContain("--role reviewer --role researcher");
+  expect(prompt).toContain("- reviewer: Work of the reviewer");
 });
 
 test("a name becomes an id that a listener accepts", () => {

@@ -1,5 +1,4 @@
 import type { Playbook, PlaybookBundle } from "../../model/index.ts";
-import { HYPERAGENTIC_AGENTS } from "./agents.ts";
 import { checkApprovals } from "./approvals.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { decisionTasks } from "./decision-tasks.ts";
@@ -13,6 +12,7 @@ import {
 } from "./policies.ts";
 import { QUESTIONS } from "./questions.ts";
 import { requestDecisionTask } from "./request-decision-task.ts";
+import { HYPERAGENTIC_ROLES } from "./roles.ts";
 import { registerHyperagenticServerRoutes } from "./server.ts";
 import { DEFAULT_DOCUMENT_TEMPLATES } from "./templates.ts";
 import { HYPERAGENTIC_VALIDATORS } from "./validators.ts";
@@ -288,7 +288,7 @@ Registered collections (accessed via uniform \`atelier record <list|get|upsert|d
 - \`plan\` (singleton \`--id default\`) — executable steps (including affected project documentation updates), verification checks, and hypothesis measures
 - \`report\` (singleton \`--id default\`) — post-build verification report
 
-Planning rule: every Executable Plan must account for updating affected project documentation (\`README.md\`, \`docs/\`, \`references/\`, CLI/API guides, or \`SKILL.md\`) whenever user-visible, maintainer-visible, CLI, API, or architectural behavior changes. A plan with risky or larger code changes also needs a step with the capability \`review\` that depends on the steps it reviews. Nobody reviews the code otherwise. Leave it out for small changes. The plan page then says that there is no review, and the user decides.
+Planning rule: every Executable Plan must account for updating affected project documentation (\`README.md\`, \`docs/\`, \`references/\`, CLI/API guides, or \`SKILL.md\`) whenever user-visible, maintainer-visible, CLI, API, or architectural behavior changes. A plan with risky or larger code changes also needs a step with the role \`reviewer\` that depends on the steps it reviews. Nobody reviews the code otherwise. Leave it out for small changes. The plan page then says that there is no review, and the user decides.
 
 Accepting a decision: only the user can do that. They click Accept in the browser, or you save the decision with \`"status": "accepted"\` and link to what they said:
 - \`"approval": {"kind": "comment", "id": "<comment-id>"}\` for a comment that asks for exactly this
@@ -304,7 +304,7 @@ After a decision is accepted or changed, run the operation \`incorporate-decisio
 Grilling a page: if the user asks for it, run the operation \`start-grilling\`. Each round is a task with the action \`grill\` and the source \`grilling\`. Do what its message says, then run \`save-grilling-round\` and finish the task. Atelier waits for the answers and sends the next round. It ends when an agent that has not seen the page before finds nothing. If you get that check and know the page already, give it to an agent without your context, such as a subagent. A \`grill\` task without this source is a single round.
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
-- A step can name its \`capability\`, the steps it depends on (\`dependsOn\`), and when it is done (\`acceptance\`). Start it only after the steps it depends on are done.
+- A step can name its \`role\`, the steps it depends on (\`dependsOn\`), and when it is done (\`acceptance\`). Start it only after the steps it depends on are done.
 - Read the constraints, checks, and report instruction with \`atelier record get default --collection plan\` before you start.
 - A step comes with the results of the steps it depends on (\`context\`), if they have any. \`atelier overview\` shows one line for each step, and \`atelier result <step-id>\` what came of one. Add \`--changes --file <name>\` only if you need to see a change, for example because your step touches the same file.
 - When you finish a step, tell the next agent with \`--next\` what it could not see in the changes, in a few sentences. Atelier lists the changed files itself.
@@ -335,7 +335,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
     requestDecisionTask,
     ...GRILLING_OPERATIONS,
   ],
-  agents: HYPERAGENTIC_AGENTS,
+  roles: HYPERAGENTIC_ROLES,
   questions: QUESTIONS,
   isRecordSettled: ({ collection, data }) => {
     if (collection === "questions") return data.status === "answered";

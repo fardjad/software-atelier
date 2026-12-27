@@ -6,8 +6,8 @@ import {
   externalAgentIdFrom,
 } from "../../../../model/external-agents.ts";
 import type { ClientSnapshot } from "../api.ts";
-import { CapabilityChoice } from "./CapabilityChoice.tsx";
 import { connectPrompt } from "./connect-prompt.ts";
+import { RoleChoice } from "./RoleChoice.tsx";
 
 export function ConnectAgent({
   snapshot,
@@ -17,13 +17,13 @@ export function ConnectAgent({
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [copied, setCopied] = useState("");
-  const all = snapshot.agents?.catalog.capabilities ?? [];
+  const all = snapshot.agents?.catalog.roles ?? [];
   const id = externalAgentIdFrom(name);
-  const builtIn = snapshot.agents?.catalog.agents.some((a) => a.id === id);
+  const builtIn = snapshot.agents?.catalog.roles.some((a) => a.id === id);
   const same = snapshot.agents?.external.find((a) => a.id === id);
   const isUsable = EXTERNAL_AGENT_ID.test(id) && !builtIn;
   const note = builtIn
-    ? "A built-in agent has this name. Choose another one."
+    ? "This is the name of a role. Choose another one."
     : name.trim() && !isUsable
       ? "Use at least one letter from a to z, or a digit."
       : same
@@ -31,7 +31,7 @@ export function ConnectAgent({
         : null;
   const prompt = connectPrompt({
     name,
-    capabilities: all.filter((c) => chosen.includes(c.id)),
+    roles: all.filter((r) => chosen.includes(r.id)),
     initiative: {
       id: snapshot.activeInitiativeId,
       title: snapshot.config.title,
@@ -69,11 +69,7 @@ export function ConnectAgent({
             </p>
           )}
         </div>
-        <CapabilityChoice
-          snapshot={snapshot}
-          value={chosen}
-          onChange={setChosen}
-        />
+        <RoleChoice snapshot={snapshot} value={chosen} onChange={setChosen} />
         {isUsable && (
           <>
             <pre className="at-subtle max-h-80 overflow-auto border p-2 font-mono text-xs break-words whitespace-pre-wrap">

@@ -21,7 +21,7 @@ export const planStepTasks: TaskSourceHandler = {
     const plan = planOf(records.plan);
     const step = plan?.steps.find((s) => s.id === stepId);
     return {
-      ...(step?.capability ? { capability: step.capability } : {}),
+      ...(step?.role ? { role: step.role } : {}),
       dependencies: dependenciesOf(plan, stepId),
       ...(step?.acceptance?.length ? { checks: step.acceptance } : {}),
     };
@@ -69,7 +69,7 @@ export const planStepTasks: TaskSourceHandler = {
 export const planReportTasks: TaskSourceHandler = {
   kind: PLAN_REPORT_SOURCE,
   collection: "report",
-  needs: () => ({ capability: "author", dependencies: [] }),
+  needs: () => ({ role: "editor", dependencies: [] }),
   wantsResult: (_execution, records) => planOf(records.plan) !== undefined,
   // The agent saves the report itself.
   saveResult: async () => {},

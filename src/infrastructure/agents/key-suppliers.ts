@@ -71,12 +71,12 @@ export function createKeySuppliers(
   return {
     names: () => extensions().map((x) => x.name),
     version: async (name) => versionOf(find(name)),
-    supply: async (name, { agentId, rejected }) => {
+    supply: async (name, { roleId, rejected }) => {
       const supplier = await load(name);
       const result = await Promise.race([
         supplier.getKey({
           initiativeId,
-          agentId,
+          roleId,
           rejected,
           signal: AbortSignal.timeout(TIMEOUT_MS),
         }),

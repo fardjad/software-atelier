@@ -1,39 +1,39 @@
 import { type ReactNode, useState } from "react";
 import {
-  type AgentInfo,
-  type AgentSettings,
   type AgentsState,
   type ModelInfo,
   type PersonalSettings,
   type Retention,
+  type Role,
+  type RoleSettings,
   settingsOf,
 } from "../../../agents/model.ts";
-import { saveAgentSettings } from "../api.ts";
+import { saveRoleSettings } from "../api.ts";
 import { useDraft } from "../drafts.ts";
 import { BulkButtons } from "./BulkButtons.tsx";
 import { LoadProblems } from "./LoadProblems.tsx";
 import { McpToolsSetting } from "./McpToolsSetting.tsx";
 import { AccessSummary } from "./ModelAccess.tsx";
 
-export function AgentSettingsView({
+export function RoleSettingsView({
   state,
-  agentId,
+  roleId,
   onSelect,
   onOpenConnections,
 }: {
   readonly state: AgentsState;
-  readonly agentId: string | undefined;
-  readonly onSelect: (agentId: string) => void;
+  readonly roleId: string | undefined;
+  readonly onSelect: (roleId: string) => void;
   readonly onOpenConnections: () => void;
 }) {
-  const agent = state.agents.find((a) => a.id === agentId) ?? state.agents[0];
+  const agent = state.roles.find((a) => a.id === roleId) ?? state.roles[0];
   const saved = agent && state.settings[agent.id];
   return (
     <div className="space-y-6" data-atelier-component="agents-settings">
       <div className="grid gap-4 md:grid-cols-[13rem_1fr]">
         <nav aria-label="Agent to set up">
           <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
-            {state.agents.map((a) => (
+            {state.roles.map((a) => (
               <li key={a.id}>
                 <button
                   type="button"
@@ -172,7 +172,7 @@ function SkillsSetting({
   );
 }
 
-type Thinking = AgentSettings["thinking"];
+type Thinking = RoleSettings["thinking"];
 const THINKING: Record<Thinking, string> = {
   off: "Off",
   low: "Low",
@@ -250,11 +250,11 @@ function AgentForm({
   onOpenConnections,
 }: {
   readonly state: AgentsState;
-  readonly agent: AgentInfo;
-  readonly saved: AgentSettings;
+  readonly agent: Role;
+  readonly saved: RoleSettings;
   readonly onOpenConnections: () => void;
 }) {
-  const [draft, setDraft] = useDraft<Partial<AgentSettings>>(
+  const [draft, setDraft] = useDraft<Partial<RoleSettings>>(
     `agents:settings:${agent.id}`,
     {},
   );
@@ -273,7 +273,7 @@ function AgentForm({
     JSON.stringify(form) !== JSON.stringify(saved) ||
     own.model !== savedOwn.model ||
     own.thinking !== savedOwn.thinking;
-  const change = (next: Partial<AgentSettings>) => {
+  const change = (next: Partial<RoleSettings>) => {
     setJustSaved(false);
     setDraft((d) => ({ ...d, ...next }));
   };
@@ -295,7 +295,7 @@ function AgentForm({
       onSubmit={(e) => {
         e.preventDefault();
         setProblem("");
-        saveAgentSettings(agent.id, { shared: form, personal: own }).then(
+        saveRoleSettings(agent.id, { shared: form, personal: own }).then(
           () => {
             clear();
             setJustSaved(true);
@@ -307,9 +307,6 @@ function AgentForm({
       <div>
         <h3 className="text-base font-bold">{agent.name}</h3>
         <p className="at-text-support text-sm">{agent.work}</p>
-        <p className="at-text-muted mt-1 text-xs">
-          Capabilities: {agent.capabilities.join(", ")}
-        </p>
       </div>
       {!state.connected && (
         <p className="at-text-support text-xs">
@@ -331,7 +328,7 @@ function AgentForm({
               The address and key for the models
             </span>
           </span>
-          <AccessSummary state={state} agentId={agent.id} />
+          <AccessSummary state={state} roleId={agent.id} />
           <button
             type="button"
             className="at-btn-secondary px-2 py-0.5 text-xs"
@@ -384,7 +381,7 @@ function AgentForm({
         title="For everyone"
         help="Saved with the initiative and shared through Git."
       >
-        <Row label="Use this agent">
+        <Row label="Use this role">
           <input
             type="checkbox"
             className={CHECKBOX}
@@ -508,7 +505,7 @@ function AgentForm({
               Additional instructions
             </span>
             <span className="at-text-support mt-0.5 mb-2 block text-xs">
-              Added to the system instructions, for this agent in this
+              Added to the system instructions, for this role in this
               initiative.
             </span>
             <textarea

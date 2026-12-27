@@ -10,8 +10,8 @@ import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
 import { describeTask } from "../../application/signal-tasks.ts";
 import type { InstanceClaimant } from "../../application/task-routing.ts";
 import {
-  type AgentDefinition,
   MESSAGE_ACTION,
+  type Role,
   settingsProblem,
   type TaskDelivery,
   type UserMessage,
@@ -217,14 +217,14 @@ export function createController(options: {
   const problems = (): Record<string, string> =>
     setup?.dayProblem
       ? Object.fromEntries(
-          activeAgents().map(({ id }) => [id, setup?.dayProblem ?? ""]),
+          activeRoles().map(({ id }) => [id, setup?.dayProblem ?? ""]),
         )
-      : agentProblems();
+      : roleProblems();
 
-  /** Why an agent cannot work at all. */
-  const agentProblems = (): Record<string, string> => {
+  /** Why a role cannot work at all. */
+  const roleProblems = (): Record<string, string> => {
     const found: Record<string, string> = {};
-    for (const agent of setup?.agents ?? []) {
+    for (const agent of setup?.roles ?? []) {
       const settings = setup?.settings[agent.id];
       if (!settings?.settings.active) continue;
       const problem =
@@ -238,8 +238,8 @@ export function createController(options: {
     return found;
   };
 
-  const offeredModels = (agentId: string) =>
-    access?.modelsFor(agentId)?.map((m) => m.id) ?? null;
+  const offeredModels = (roleId: string) =>
+    access?.modelsFor(roleId)?.map((m) => m.id) ?? null;
 
   const state = (): ControllerState => ({
     ...EMPTY_CONTROLLER_STATE,
@@ -278,10 +278,10 @@ export function createController(options: {
     for (const { name, data } of unsent.splice(0)) app.tell(name, data);
   };
 
-  /** The agents that run, so that the web app sends their tasks here and not to your own agent. */
-  const activeAgents = (): readonly AgentDefinition[] =>
+  /** The roles that run, so that the web app sends their tasks here and not to your own agent. */
+  const activeRoles = (): readonly Role[] =>
     startInstance
-      ? (setup?.agents ?? []).filter(
+      ? (setup?.roles ?? []).filter(
           (a) => setup?.settings[a.id]?.settings.active,
         )
       : [];
@@ -289,7 +289,7 @@ export function createController(options: {
   const sayActive = async () => {
     const found = problems();
     const active = {
-      agents: activeAgents().map(({ id }) => ({
+      roles: activeRoles().map(({ id }) => ({
         id,
         ...(found[id] ? { problem: found[id] } : {}),
       })),
@@ -305,29 +305,29 @@ export function createController(options: {
 
   // --- Instances ---
 
-  const start = (agent: AgentDefinition, id: string): Instance | undefined => {
-    const settings = setup?.settings[agent.id]?.settings;
+  const start = (role: Role, id: string): Instance | undefined => {
+    const settings = setup?.settings[role.id]?.settings;
     if (!setup || !settings || !startInstance) return undefined;
     const instance: Instance = {
       id,
-      agentId: agent.id,
+      roleId: role.id,
       status: "starting",
       contextTokens: 0,
       idleSince: Date.now(),
-      loaded: loadedSettings(agent.id),
+      loaded: loadedSettings(role.id),
       shell: settings.shell,
       process: startInstance(
         {
           instanceId: id,
           cwd: setup.cwd,
-          agent,
+          role,
           settings,
           trusted: isTrusted(),
           tools: setup.tools,
-          helpers: agent.answersAgents
+          helpers: role.answersAgents
             ? []
-            : setup.agents.filter((a) => a.answersAgents),
-          models: access?.modelsFor(agent.id) ?? null,
+            : setup.roles.filter((a) => a.answersAgents),
+          models: access?.modelsFor(role.id) ?? null,
         },
         {
           hear: (name, data) => {
@@ -351,7 +351,7 @@ export function createController(options: {
   ) => {
     switch (name) {
       case "ready":
-        failedStarts.delete(instance.agentId);
+        failedStarts.delete(instance.roleId);
         if (instance.status === "starting") {
           instance.status = instance.work ? "working" : "idle";
           if (instance.next === "reload") reload(instance);
@@ -425,7 +425,7 @@ export function createController(options: {
     }
     if (name === "key") {
       if (!access) throw new Error("There is no key for the models.");
-      return access.keyFor(instance.agentId);
+      return access.keyFor(instance.roleId);
     }
     if (name === "message") {
       return message(instance, input as InstanceMessage);
@@ -465,7 +465,7 @@ export function createController(options: {
     const { work } = instance;
     const entry: UsageEntry = {
       ...usage,
-      agentId: instance.agentId,
+      roleId: instance.roleId,
       instanceId: instance.id,
       ...(work ? { groupId: work.group.id } : {}),
     };
@@ -486,8 +486,8 @@ export function createController(options: {
   };
 
   /** What the tasks may cost. A limit that somebody raised in the settings applies right away. */
-  const limitOf = ({ agentId, work }: Instance): number | null => {
-    const limit = setup?.settings[agentId]?.settings.costLimit ?? null;
+  const limitOf = ({ roleId, work }: Instance): number | null => {
+    const limit = setup?.settings[roleId]?.settings.costLimit ?? null;
     return limit === null ? null : Math.max(limit, work?.raised ?? 0);
   };
 
@@ -689,7 +689,7 @@ export function createController(options: {
         answer: text = "",
         withdrawn,
       } = (await app.call("continue", {
-        agent: instance.agentId,
+        agent: instance.roleId,
         instance: instance.id,
         leaseMs: times.leaseMs,
         taskIds: waiting,
@@ -743,7 +743,7 @@ export function createController(options: {
     if (!work) return;
     if (work.sentBy && !work.stopping) {
       const replaced =
-        rejectedKey && (await access?.reject(instance.agentId, rejectedKey));
+        rejectedKey && (await access?.reject(instance.roleId, rejectedKey));
       if (instance.work !== work || instance.gone) return;
       if (replaced) {
         instance.process.tell("resume", null);
@@ -763,7 +763,7 @@ export function createController(options: {
     }
     if ((rejectedKey ?? noAccess) && !work.stopping && !aborted) {
       const replaced =
-        rejectedKey && (await access?.reject(instance.agentId, rejectedKey));
+        rejectedKey && (await access?.reject(instance.roleId, rejectedKey));
       if (instance.work !== work || instance.gone) return;
       if (replaced) {
         instance.process.tell("resume", null);
@@ -897,11 +897,11 @@ export function createController(options: {
   };
 
   /** Starts a new process with the name of one that is gone. */
-  const replace = ({ id, agentId }: Instance) => {
-    const agent = activeAgents().find((a) => a.id === agentId);
-    const max = setup?.settings[agentId]?.settings.max ?? 0;
-    if (stopped || !agent || agentProblems()[agentId]) return;
-    if (instances.has(id) || instancesOf(agentId).length >= max) return;
+  const replace = ({ id, roleId }: Instance) => {
+    const agent = activeRoles().find((a) => a.id === roleId);
+    const max = setup?.settings[roleId]?.settings.max ?? 0;
+    if (stopped || !agent || roleProblems()[roleId]) return;
+    if (instances.has(id) || instancesOf(roleId).length >= max) return;
     start(agent, id);
   };
 
@@ -926,8 +926,8 @@ export function createController(options: {
   const onCrash = (instance: Instance, problem: string) => {
     log(`${instance.id} ended unexpectedly. ${problem}`.trim());
     if (instance.status === "starting") {
-      const { agentId } = instance;
-      failedStarts.set(agentId, (failedStarts.get(agentId) ?? 0) + 1);
+      const { roleId } = instance;
+      failedStarts.set(roleId, (failedStarts.get(roleId) ?? 0) + 1);
     }
     if (instance.work) {
       instance.work.stopping ??= {
@@ -958,12 +958,12 @@ export function createController(options: {
 
   /** Runs even if the maximum is reached, so that the agent never waits for a free one. */
   const send = async (
-    { agentId, work: parent }: Instance,
-    { agentId: helperId, question }: SendCall,
+    { roleId, work: parent }: Instance,
+    { roleId: helperId, question }: SendCall,
   ): Promise<string> => {
-    const find = (id: string) => setup?.agents.find((a) => a.id === id);
+    const find = (id: string) => setup?.roles.find((a) => a.id === id);
     const agent = find(helperId);
-    if (!agent?.answersAgents || find(agentId)?.answersAgents) {
+    if (!agent?.answersAgents || find(roleId)?.answersAgents) {
       throw new Error("You cannot send this agent.");
     }
     if (!parent || parent.stopping) throw new Error("There is no task for it.");
@@ -973,7 +973,7 @@ export function createController(options: {
         `The ${name} did not answer. ${reason.replace(/\.?$/, ".")} Go on without it, and keep outputs short, for example by searching in them.`,
       );
     const problem = setup?.settings[helperId]?.settings.active
-      ? agentProblems()[helperId]
+      ? roleProblems()[helperId]
       : `The ${name} is turned off`;
     if (problem) throw without(problem);
     const free = instancesOf(helperId).find(
@@ -990,7 +990,7 @@ export function createController(options: {
       settle = { answer, fail: (reason) => reject(without(reason)) };
     });
     const title = question.trim().split("\n")[0]?.slice(0, 100) ?? "";
-    const source = `Sent by the ${find(agentId)?.name.toLowerCase()}`;
+    const source = `Sent by the ${find(roleId)?.name.toLowerCase()}`;
     const { group } = beginWork(instance, {
       claimId: "",
       signalIds: [],
@@ -1008,7 +1008,8 @@ export function createController(options: {
     });
     const remember = (answer: string) =>
       record(parent.group.id, {
-        kind: "scout",
+        kind: "helper",
+        name: agent.name,
         question,
         groupId: group.id,
         answer,
@@ -1189,7 +1190,7 @@ export function createController(options: {
       group: {
         ...group,
         id: `run-${crypto.randomUUID().slice(0, 8)}`,
-        agentId: instance.agentId,
+        roleId: instance.roleId,
         status: "running",
         instanceId: instance.id,
         tasks,
@@ -1221,7 +1222,7 @@ export function createController(options: {
     const { items, group } = work;
     instance.context = known ?? {
       threads: new Set(),
-      key: contextKey(instance.agentId),
+      key: contextKey(instance.roleId),
       seen: new Map(),
     };
     for (const thread of threads) instance.context.threads.add(thread);
@@ -1253,9 +1254,9 @@ export function createController(options: {
   };
 
   /** What a context depends on. With another model or other instructions, it is of no use. */
-  const contextKey = (agentId: string) => {
-    const agent = setup?.agents.find((a) => a.id === agentId);
-    const settings = setup?.settings[agentId]?.settings;
+  const contextKey = (roleId: string) => {
+    const agent = setup?.roles.find((a) => a.id === roleId);
+    const settings = setup?.settings[roleId]?.settings;
     return JSON.stringify([
       agent?.systemInstructions,
       settings?.additionalInstructions,
@@ -1265,10 +1266,10 @@ export function createController(options: {
 
   /** Whether an instance can continue with what it knows. */
   const hasContext = (i: Instance, now = Date.now()) => {
-    const minutes = setup?.settings[i.agentId]?.settings.idleMinutes ?? 0;
+    const minutes = setup?.settings[i.roleId]?.settings.idleMinutes ?? 0;
     return (
       i.context !== undefined &&
-      i.context.key === contextKey(i.agentId) &&
+      i.context.key === contextKey(i.roleId) &&
       now - i.idleSince < minutes * times.minuteMs
     );
   };
@@ -1317,7 +1318,7 @@ export function createController(options: {
     try {
       claimed = (await app.call("message", {
         text,
-        agent: instance.agentId,
+        agent: instance.roleId,
         instance: instance.id,
         leaseMs: times.leaseMs,
       })) as Claimed;
@@ -1328,7 +1329,7 @@ export function createController(options: {
     if (!work) {
       instance.context ??= {
         threads: new Set(),
-        key: contextKey(instance.agentId),
+        key: contextKey(instance.roleId),
         seen: new Map(),
       };
       remember(newWork(instance, claimed));
@@ -1357,29 +1358,29 @@ export function createController(options: {
   /** The instance that gets the next task. It must not stop meanwhile. */
   let reserved: string | undefined;
 
-  const instancesOf = (agentId: string) =>
-    [...instances.values()].filter((i) => i.agentId === agentId);
+  const instancesOf = (roleId: string) =>
+    [...instances.values()].filter((i) => i.roleId === roleId);
 
   const isFree = (i: Instance) =>
     !i.work && !i.gone && (i.status === "idle" || i.status === "starting");
 
-  const newId = (agentId: string) => {
+  const newId = (roleId: string) => {
     for (let n = 1; ; n++) {
-      if (!instances.has(`${agentId}-${n}`)) return `${agentId}-${n}`;
+      if (!instances.has(`${roleId}-${n}`)) return `${roleId}-${n}`;
     }
   };
 
   /** The instance for the next task, which can be one that does not run yet. */
-  const nextInstance = (agent: AgentDefinition): string | undefined => {
-    const max = setup?.settings[agent.id]?.settings.max ?? 0;
-    const own = instancesOf(agent.id);
+  const nextInstance = (role: Role): string | undefined => {
+    const max = setup?.settings[role.id]?.settings.max ?? 0;
+    const own = instancesOf(role.id);
     const free = own.filter(isFree);
     if (own.length - free.length >= max) return undefined;
     // One that is ready answers sooner, and the first one is used most, so the others can stop.
     const empty = free.filter((i) => !hasContext(i));
     const next = empty.find((i) => i.status === "idle") ?? empty[0];
     if (next) return next.id;
-    if (own.length < max) return newId(agent.id);
+    if (own.length < max) return newId(role.id);
     // A reply could still come for each of the others, so take the one that waits longest.
     return free.sort((a, b) => a.idleSince - b.idleSince)[0]?.id;
   };
@@ -1387,8 +1388,8 @@ export function createController(options: {
   /** Starts what is missing for the minimum, and stops what is idle for too long. */
   const fitPool = (now: number) => {
     if (!setup || !startInstance || stopped) return;
-    const found = agentProblems();
-    for (const agent of setup.agents) {
+    const found = roleProblems();
+    for (const agent of setup.roles) {
       const settings = setup.settings[agent.id]?.settings;
       if (!settings) continue;
       const { active, idleMinutes } = settings;
@@ -1419,12 +1420,12 @@ export function createController(options: {
     }
   };
 
-  const startOne = (agentId: string) => {
-    const agent = activeAgents().find((a) => a.id === agentId);
-    const max = setup?.settings[agentId]?.settings.max ?? 0;
-    if (!agent || agentProblems()[agentId]) return;
-    if (instancesOf(agentId).length >= max) return;
-    start(agent, newId(agentId));
+  const startOne = (roleId: string) => {
+    const agent = activeRoles().find((a) => a.id === roleId);
+    const max = setup?.settings[roleId]?.settings.max ?? 0;
+    if (!agent || roleProblems()[roleId]) return;
+    if (instancesOf(roleId).length >= max) return;
+    start(agent, newId(roleId));
     publish();
     schedule();
   };
@@ -1441,7 +1442,7 @@ export function createController(options: {
         // The web app only gives tasks to agents that it knows to be running.
         await sayActive();
         const found = problems();
-        for (const agent of activeAgents()) {
+        for (const agent of activeRoles()) {
           if (found[agent.id]) continue;
           // Each agent gets one task in a round, so that none waits for all tasks of another.
           if ((await claimReply(agent)) || (await claimNext(agent))) {
@@ -1459,19 +1460,21 @@ export function createController(options: {
   };
 
   const claimFor = async (
-    agent: AgentDefinition,
+    role: Role,
     id: string,
     threads: Pick<InstanceClaimant, "threads" | "notThreads">,
   ): Promise<boolean> => {
     reserved = id;
     const claimed = (await app.call("claim", {
-      agent: agent.id,
+      agent: role.id,
       instance: id,
       leaseMs: times.leaseMs,
       ...threads,
+    } satisfies Omit<InstanceClaimant, "initiativeId"> & {
+      readonly leaseMs: number;
     })) as Claimed | null;
     if (!claimed) return false;
-    const instance = instances.get(id) ?? start(agent, id);
+    const instance = instances.get(id) ?? start(role, id);
     if (instance && isFree(instance)) await assign(instance, claimed);
     else await giveBack(claimed);
     return true;
@@ -1482,22 +1485,22 @@ export function createController(options: {
     hasContext(instance) ? [...(instance.context?.threads ?? [])] : [];
 
   /** A reply goes to the instance that still knows the thread. */
-  const claimReply = async (agent: AgentDefinition): Promise<boolean> => {
-    for (const instance of instancesOf(agent.id)) {
+  const claimReply = async (role: Role): Promise<boolean> => {
+    for (const instance of instancesOf(role.id)) {
       const threads = threadsOf(instance);
       if (!isFree(instance) || threads.length === 0) continue;
-      if (await claimFor(agent, instance.id, { threads })) return true;
+      if (await claimFor(role, instance.id, { threads })) return true;
     }
     return false;
   };
 
-  const claimNext = async (agent: AgentDefinition): Promise<boolean> => {
-    const id = nextInstance(agent);
+  const claimNext = async (role: Role): Promise<boolean> => {
+    const id = nextInstance(role);
     if (!id) return false;
-    const others = instancesOf(agent.id).filter(
+    const others = instancesOf(role.id).filter(
       (i) => i.id !== id && !i.gone && !i.work,
     );
-    return claimFor(agent, id, { notThreads: others.flatMap(threadsOf) });
+    return claimFor(role, id, { notThreads: others.flatMap(threadsOf) });
   };
 
   /** The instance was shut down, or the user typed something in it, during the claim. */
@@ -1516,9 +1519,9 @@ export function createController(options: {
       checkLimit(instance);
       instance.process.tell(
         "models",
-        access?.modelsFor(instance.agentId) ?? null,
+        access?.modelsFor(instance.roleId) ?? null,
       );
-      if (instance.waitsForAccess && !agentProblems()[instance.agentId]) {
+      if (instance.waitsForAccess && !roleProblems()[instance.roleId]) {
         delete instance.waitsForAccess;
         instance.status = "working";
         instance.process.tell("resume", null);
@@ -1527,8 +1530,8 @@ export function createController(options: {
     schedule();
   };
 
-  const loadedSettings = (agentId: string) => {
-    const s = setup?.settings[agentId]?.settings;
+  const loadedSettings = (roleId: string) => {
+    const s = setup?.settings[roleId]?.settings;
     return JSON.stringify([
       s?.model,
       s?.thinking,
@@ -1542,7 +1545,7 @@ export function createController(options: {
 
   /** Loads skills, MCP servers, and instructions again. A working instance does it afterwards. */
   const reload = (instance: Instance) => {
-    const settings = setup?.settings[instance.agentId]?.settings;
+    const settings = setup?.settings[instance.roleId]?.settings;
     if (!settings) return;
     if (instance.next === "restart") return;
     if (instance.status !== "idle" || instance.work) {
@@ -1550,7 +1553,7 @@ export function createController(options: {
       return;
     }
     delete instance.next;
-    instance.loaded = loadedSettings(instance.agentId);
+    instance.loaded = loadedSettings(instance.roleId);
     instance.process.tell("reload", { settings, trusted: isTrusted() });
   };
 
@@ -1594,8 +1597,7 @@ export function createController(options: {
 
   const usersOf = (server: string) =>
     [...instances.values()].filter(
-      (i) =>
-        setup?.settings[i.agentId]?.settings.mcpTools[server]?.length !== 0,
+      (i) => setup?.settings[i.roleId]?.settings.mcpTools[server]?.length !== 0,
     );
 
   /** Idle instances connect again right away, and the others before their next request. */
@@ -1621,11 +1623,11 @@ export function createController(options: {
 
   const act = async (action: AgentAction) => {
     const target = (id: string) => instances.get(id);
-    const targetsOf = ({ instanceId, agentId }: AgentTarget) =>
+    const targetsOf = ({ instanceId, roleId }: AgentTarget) =>
       [...instances.values()].filter(
         (i) =>
           (instanceId === undefined || i.id === instanceId) &&
-          (agentId === undefined || i.agentId === agentId),
+          (roleId === undefined || i.roleId === roleId),
       );
     switch (action.type) {
       case "interrupt": {
@@ -1639,7 +1641,7 @@ export function createController(options: {
         return;
       }
       case "start":
-        startOne(action.agentId);
+        startOne(action.roleId);
         return;
       case "reload":
         // What is new on this machine shows up everywhere.
@@ -1648,8 +1650,8 @@ export function createController(options: {
         publish();
         return;
       case "restart":
-        for (const { agentId } of targetsOf(action.target)) {
-          failedStarts.delete(agentId);
+        for (const { roleId } of targetsOf(action.target)) {
+          failedStarts.delete(roleId);
         }
         await Promise.all(
           targetsOf(action.target).map((i) => restart(i, action.now)),
@@ -1676,12 +1678,12 @@ export function createController(options: {
         return;
       }
       case "save-model-access": {
-        const { agentId, address, source, key } = action;
-        if (agentId && !setup?.agents.some((a) => a.id === agentId)) return;
+        const { roleId, address, source, key } = action;
+        if (roleId && !setup?.roles.some((a) => a.id === roleId)) return;
         await access?.save({
           address,
           source,
-          ...(agentId ? { agentId } : {}),
+          ...(roleId ? { roleId } : {}),
           ...(key ? { key } : {}),
         });
         return;
@@ -1690,10 +1692,10 @@ export function createController(options: {
         await answerTrust(action.trusted);
         return;
       case "check-model-access":
-        await access?.check(action.agentId);
+        await access?.check(action.roleId);
         return;
       case "use-shared-access":
-        await access?.dropOwn(action.agentId);
+        await access?.dropOwn(action.roleId);
         return;
     }
   };
@@ -1706,7 +1708,7 @@ export function createController(options: {
           setup = data as ControllerSetup;
           if (!access) {
             access = options.access(setup);
-            access.open(setup.agents.map((a) => a.id)).catch(report);
+            access.open(setup.roles.map((a) => a.id)).catch(report);
             const { cwd } = setup;
             servers = options.servers?.(setup, {
               onChange: onServersChange,
@@ -1726,10 +1728,10 @@ export function createController(options: {
               .catch(report);
           }
           for (const instance of instances.values()) {
-            const { shell } = setup.settings[instance.agentId]?.settings ?? {};
+            const { shell } = setup.settings[instance.roleId]?.settings ?? {};
             if (shell !== undefined && shell !== instance.shell) {
               restart(instance).catch(report);
-            } else if (instance.loaded !== loadedSettings(instance.agentId)) {
+            } else if (instance.loaded !== loadedSettings(instance.roleId)) {
               reload(instance);
             }
           }

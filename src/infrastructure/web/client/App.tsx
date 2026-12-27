@@ -1498,7 +1498,7 @@ export function App() {
               {nav.view.kind === "agents" &&
                 (nav.view.instanceId ||
                 nav.view.taskId ||
-                (nav.view.agentId && !nav.view.section) ? (
+                (nav.view.roleId && !nav.view.section) ? (
                   <>
                     <button
                       type="button"
@@ -1510,7 +1510,7 @@ export function App() {
                     <ChevronRight className="at-text-muted h-3 w-3 shrink-0" />
                     <span className="font-semibold">
                       {nav.view.instanceId ??
-                        (nav.view.taskId ? "Task" : nav.view.agentId)}
+                        (nav.view.taskId ? "Task" : nav.view.roleId)}
                     </span>
                   </>
                 ) : (

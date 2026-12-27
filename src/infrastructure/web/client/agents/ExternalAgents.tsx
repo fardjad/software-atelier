@@ -9,8 +9,8 @@ import {
   isStaticReadOnlyMode,
 } from "../api.ts";
 import { STATUS_LABEL } from "../components/AgentChoice.tsx";
-import { CapabilityChoice } from "./CapabilityChoice.tsx";
 import { ConnectAgent } from "./ConnectAgent.tsx";
+import { RoleChoice } from "./RoleChoice.tsx";
 
 export function ExternalAgents({
   snapshot,
@@ -60,9 +60,7 @@ export function ExternalAgents({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{a.name}</p>
                   <p className="at-text-support truncate text-xs">
-                    {a.capabilities
-                      ? `Can: ${a.capabilities.join(", ")}`
-                      : "Can do everything"}
+                    {a.roles ? `Roles: ${a.roles.join(", ")}` : "All roles"}
                     {a.target ? ` · Only ${a.target} signals` : ""}
                     {work ? ` · ${work}` : ""}
                   </p>
@@ -83,7 +81,7 @@ export function ExternalAgents({
                 {!readOnly && (
                   <button
                     type="button"
-                    title="Change its name and what it does"
+                    title="Change its name and roles"
                     aria-label={`Change ${a.name}`}
                     className="at-text-muted shrink-0 p-0.5 hover:opacity-70"
                     onClick={() => setEdited(a.id)}
@@ -134,7 +132,7 @@ function EditAgent({
   readonly onClose: () => void;
 }) {
   const [name, setName] = useState(agent.name);
-  const [can, setCan] = useState<readonly string[]>(agent.capabilities ?? []);
+  const [roles, setRoles] = useState<readonly string[]>(agent.roles ?? []);
   const [error, setError] = useState<string | null>(null);
   return (
     <form
@@ -143,9 +141,8 @@ function EditAgent({
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
-        changeExternalAgent(agent.id, { name, capabilities: can }).then(
-          onClose,
-          (err) => setError(err instanceof Error ? err.message : String(err)),
+        changeExternalAgent(agent.id, { name, roles }).then(onClose, (err) =>
+          setError(err instanceof Error ? err.message : String(err)),
         );
       }}
     >
@@ -157,7 +154,7 @@ function EditAgent({
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      <CapabilityChoice snapshot={snapshot} value={can} onChange={setCan} />
+      <RoleChoice snapshot={snapshot} value={roles} onChange={setRoles} />
       <p className="at-text-support text-xs">
         This applies at once, and the agent does not have to connect again. In
         commands it is still called{" "}

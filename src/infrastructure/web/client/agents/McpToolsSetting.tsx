@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import type { AgentSettings, McpServer } from "../../../agents/model.ts";
+import type { McpServer, RoleSettings } from "../../../agents/model.ts";
 import { BulkButtons } from "./BulkButtons.tsx";
 import { McpStatus } from "./McpStatus.tsx";
 
-type McpTools = AgentSettings["mcpTools"];
+type McpTools = RoleSettings["mcpTools"];
 
 type Chosen = readonly string[] | undefined;
 
@@ -156,7 +156,7 @@ function ServerRow({
               {some
                 ? "New tools stay off. Choose All to include them."
                 : chosen
-                  ? "The server is off for this agent."
+                  ? "The server is off for this role."
                   : "New tools are included."}
             </span>
             <BulkButtons

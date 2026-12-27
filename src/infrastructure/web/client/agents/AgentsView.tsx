@@ -1,9 +1,9 @@
 import { Copy, Plus } from "lucide-react";
 import { useState } from "react";
 import type {
-  AgentInfo,
   AgentInstance,
   AgentsState,
+  Role,
   TaskGroup,
 } from "../../../agents/model.ts";
 import { accessOf, isOverDay } from "../../../agents/model.ts";
@@ -11,10 +11,10 @@ import type { ClientSnapshot } from "../api.ts";
 import type { PhaseViewTarget } from "../navigation.ts";
 import { AgentConnections } from "./AgentConnections.tsx";
 import { AgentCosts } from "./AgentCosts.tsx";
-import { AgentSettingsView } from "./AgentSettingsView.tsx";
 import { ExternalAgents } from "./ExternalAgents.tsx";
 import { InstanceConsole, TaskRecord } from "./InstanceConsole.tsx";
 import { ManageButtons } from "./ManageButtons.tsx";
+import { RoleSettingsView } from "./RoleSettingsView.tsx";
 import {
   agentName,
   currentAction,
@@ -91,14 +91,14 @@ const SECTIONS = [
 export function AgentsView({ view, snapshot, onNavigate }: AgentsViewProps) {
   const state = useAgents();
   const section = view.section ?? "instances";
-  if (state.agents.length === 0) {
+  if (state.roles.length === 0) {
     return (
       <p className="at-text-support text-sm" role="status">
         Loading the agents…
       </p>
     );
   }
-  const blocked = state.agents.filter(
+  const blocked = state.roles.filter(
     (a) =>
       state.settings[a.id]?.active &&
       ["missing", "rejected"].includes(accessOf(state, a.id).status),
@@ -148,7 +148,7 @@ export function AgentsView({ view, snapshot, onNavigate }: AgentsViewProps) {
           }}
           data-atelier-component="agents-access-problem"
         >
-          {blocked.length === state.agents.length
+          {blocked.length === state.roles.length
             ? "The agents have"
             : `${blocked.map((a) => a.name).join(", ")} ${blocked.length === 1 ? "has" : "have"}`}{" "}
           no access to the models, so tasks wait.{" "}
@@ -193,12 +193,12 @@ export function AgentsView({ view, snapshot, onNavigate }: AgentsViewProps) {
           taskId={view.taskId}
           onOpenTask={openTask}
         />
-      ) : view.agentId && !view.section ? (
+      ) : view.roleId && !view.section ? (
         <AgentCover
           state={state}
-          agentId={view.agentId}
-          onOpenSettings={(agentId) =>
-            onNavigate({ kind: "agents", section: "settings", agentId })
+          roleId={view.roleId}
+          onOpenSettings={(roleId) =>
+            onNavigate({ kind: "agents", section: "settings", roleId })
           }
           onOpenInstance={openInstance}
           onOpenTask={openTask}
@@ -236,8 +236,8 @@ export function AgentsView({ view, snapshot, onNavigate }: AgentsViewProps) {
             <Instances
               snapshot={snapshot}
               state={state}
-              onOpenSettings={(agentId) =>
-                onNavigate({ kind: "agents", section: "settings", agentId })
+              onOpenSettings={(roleId) =>
+                onNavigate({ kind: "agents", section: "settings", roleId })
               }
               onOpenInstance={openInstance}
               onOpenTask={openTask}
@@ -248,11 +248,11 @@ export function AgentsView({ view, snapshot, onNavigate }: AgentsViewProps) {
           )}
           {section === "connections" && <AgentConnections state={state} />}
           {section === "settings" && (
-            <AgentSettingsView
+            <RoleSettingsView
               state={state}
-              agentId={view.agentId}
-              onSelect={(agentId) =>
-                onNavigate({ kind: "agents", section: "settings", agentId })
+              roleId={view.roleId}
+              onSelect={(roleId) =>
+                onNavigate({ kind: "agents", section: "settings", roleId })
               }
               onOpenConnections={() =>
                 onNavigate({ kind: "agents", section: "connections" })
@@ -333,7 +333,7 @@ function Instances({
 }: {
   readonly snapshot: ClientSnapshot;
   readonly state: AgentsState;
-  readonly onOpenSettings: (agentId: string) => void;
+  readonly onOpenSettings: (roleId: string) => void;
   readonly onOpenInstance: (id: string) => void;
   readonly onOpenTask: (id: string) => void;
 }) {
@@ -346,7 +346,7 @@ function Instances({
         className="at-surface divide-y divide-[var(--border-default)] border"
         data-atelier-component="agents-instances"
       >
-        {state.agents.map((agent) => (
+        {state.roles.map((agent) => (
           <AgentGroup
             key={agent.id}
             state={state}
@@ -377,7 +377,7 @@ function Instances({
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {t.title}{" "}
                     <span className="at-text-muted text-xs">
-                      {agentName(state, t.agentId)}, {t.source}
+                      {agentName(state, t.roleId)}, {t.source}
                     </span>
                   </span>
                   <StatusLabel status={t.status} />
@@ -396,21 +396,21 @@ function Instances({
 
 function AgentCover({
   state,
-  agentId,
+  roleId,
   onOpenSettings,
   onOpenInstance,
   onOpenTask,
 }: {
   readonly state: AgentsState;
-  readonly agentId: string;
-  readonly onOpenSettings: (agentId: string) => void;
+  readonly roleId: string;
+  readonly onOpenSettings: (roleId: string) => void;
   readonly onOpenInstance: (id: string) => void;
   readonly onOpenTask: (id: string) => void;
 }) {
-  const agent = state.agents.find((a) => a.id === agentId);
+  const agent = state.roles.find((a) => a.id === roleId);
   if (!agent) return <p role="status">Agent not found.</p>;
   const finished = state.groups
-    .filter((group) => group.agentId === agentId && isOver(group))
+    .filter((group) => group.roleId === roleId && isOver(group))
     .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
   return (
     <div className="space-y-4" data-atelier-component="agent-cover">
@@ -419,7 +419,7 @@ function AgentCover({
         <p className="at-text-support mt-1 text-sm">{agent.work}</p>
         <button
           type="button"
-          onClick={() => onOpenSettings(agentId)}
+          onClick={() => onOpenSettings(roleId)}
           className="mt-2 text-sm font-semibold underline"
         >
           Open settings
@@ -430,7 +430,7 @@ function AgentCover({
           state={state}
           agent={agent}
           onCover
-          onOpenSettings={() => onOpenSettings(agentId)}
+          onOpenSettings={() => onOpenSettings(roleId)}
           onOpenInstance={onOpenInstance}
         />
       </div>
@@ -472,16 +472,16 @@ function AgentGroup({
   onOpenInstance,
 }: {
   readonly state: AgentsState;
-  readonly agent: AgentInfo;
+  readonly agent: Role;
   /** The cover of an agent already shows its name and its work. */
   readonly onCover?: boolean;
   readonly onOpenSettings: () => void;
   readonly onOpenInstance: (id: string) => void;
 }) {
   const settings = state.settings[agent.id];
-  const instances = state.instances.filter((i) => i.agentId === agent.id);
+  const instances = state.instances.filter((i) => i.roleId === agent.id);
   const queued = state.groups.filter(
-    (t) => t.agentId === agent.id && t.status === "ready",
+    (t) => t.roleId === agent.id && t.status === "ready",
   );
   if (!settings) return null;
   const full = instances.length >= settings.max;
@@ -526,7 +526,7 @@ function AgentGroup({
         </p>
         <ManageButtons
           state={state}
-          target={{ agentId: agent.id }}
+          target={{ roleId: agent.id }}
           of={`all ${agent.name} instances`}
         />
         <button
@@ -539,7 +539,7 @@ function AgentGroup({
           }
           aria-label={`Start another ${agent.name} instance`}
           className="at-btn-secondary shrink-0 p-1.5 disabled:opacity-40"
-          onClick={() => agentsSource.act({ type: "start", agentId: agent.id })}
+          onClick={() => agentsSource.act({ type: "start", roleId: agent.id })}
         >
           <Plus className="h-3.5 w-3.5" />
         </button>

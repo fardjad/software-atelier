@@ -179,11 +179,11 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
       return {
         ...rest,
         steps: steps.map(
-          ({ id, title, description, capability, dependsOn, acceptance }) => ({
+          ({ id, title, description, role, dependsOn, acceptance }) => ({
             id,
             title,
             description,
-            capability,
+            role,
             dependsOn,
             acceptance,
           }),

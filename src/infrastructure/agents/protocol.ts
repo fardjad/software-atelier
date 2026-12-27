@@ -1,9 +1,8 @@
 /** What the web app, the controller, and its instances tell each other. */
 import type {
-  AgentDefinition,
   AskedQuestion,
-  Capability,
   EffectiveSettings,
+  Role,
 } from "../../model/index.ts";
 import type { ToolInfo } from "./atelier-tools.ts";
 import type { KeyExtension } from "./key-suppliers.ts";
@@ -16,8 +15,7 @@ export interface ControllerSetup {
   readonly initiativeId: string;
   /** The folder of the project. */
   readonly cwd: string;
-  readonly agents: readonly AgentDefinition[];
-  readonly capabilities: readonly Capability[];
+  readonly roles: readonly Role[];
   readonly settings: Readonly<Record<string, EffectiveSettings>>;
   /** Extensions of the workspace that can supply keys. */
   readonly keyExtensions: readonly KeyExtension[];
@@ -33,13 +31,13 @@ export interface ControllerSetup {
 export interface InstanceSetup {
   readonly instanceId: string;
   readonly cwd: string;
-  readonly agent: AgentDefinition;
+  readonly role: Role;
   readonly settings: EffectiveSettings["settings"];
   /** Whether it may load the skills and MCP servers of the project. */
   readonly trusted: boolean;
   readonly tools: readonly ToolInfo[];
-  /** The agents that it can send with a question. */
-  readonly helpers: readonly AgentDefinition[];
+  /** The roles that it can send with a question. */
+  readonly helpers: readonly Role[];
   /** Null if the service could not be asked. */
   readonly models: readonly OfferedModel[] | null;
 }
@@ -66,9 +64,9 @@ export interface InstanceMessage {
   readonly idle?: true;
 }
 
-/** A question for another agent, such as the scout. */
+/** A question for another role, such as the researcher. */
 export interface SendCall {
-  readonly agentId: string;
+  readonly roleId: string;
   readonly question: string;
 }
 
@@ -150,7 +148,7 @@ export interface ToInstance {
 
 export type RequestUsage = Omit<
   UsageEntry,
-  "agentId" | "instanceId" | "groupId"
+  "roleId" | "instanceId" | "groupId"
 >;
 
 /** The answer to an instance that wants to send a request. */

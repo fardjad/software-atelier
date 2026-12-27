@@ -192,7 +192,7 @@ const continueSchema = claimSchema.extend({
   taskIds: z.array(z.string()).min(1),
 });
 const activeSchema = z.object({
-  agents: z.array(z.object({ id: z.string(), problem: z.string().optional() })),
+  roles: z.array(z.object({ id: z.string(), problem: z.string().optional() })),
   instances: z.array(z.string()),
   /** For how long this holds if the controller does not say it again. */
   ttlMs: z.number().int().positive(),
@@ -313,7 +313,7 @@ export function createAgentHub(options: {
       ...room.state,
       connected: room.controller !== undefined,
       outdated: room.outdated,
-      agents: setup.agents,
+      roles: setup.roles,
       settings: Object.fromEntries(
         Object.entries(setup.settings).map(([id, s]) => [id, s.shared]),
       ),
@@ -370,8 +370,8 @@ export function createAgentHub(options: {
     await service.inInitiative(initiativeId, async () => {
       const [catalog, settings, waiting, known, operations, config] =
         await Promise.all([
-          service.listAgents(),
-          service.listAgentSettings(),
+          service.listRoles(),
+          service.listRoleSettings(),
           service.listWaitingForAgents(),
           service.getKnownTools(),
           service.listOperations(),
@@ -385,8 +385,7 @@ export function createAgentHub(options: {
       room.setup = {
         initiativeId,
         cwd,
-        agents: catalog.agents,
-        capabilities: catalog.capabilities,
+        roles: catalog.roles,
         settings,
         keyExtensions,
         ...(sourceDir ? { sourceDir } : {}),
@@ -404,7 +403,7 @@ export function createAgentHub(options: {
       room.known = known;
       room.waiting = waiting.map((task) => ({
         id: task.id,
-        agentId: task.agent,
+        roleId: task.agent,
         title: task.title,
         source: task.source,
         status: task.status,
@@ -586,13 +585,13 @@ export function createAgentHub(options: {
       active: async (input) => {
         // A new day can have started.
         checkDay(initiativeId).catch(report);
-        const { ttlMs, agents, instances } = activeSchema.parse(input);
+        const { ttlMs, roles, instances } = activeSchema.parse(input);
         // It has stopped in the meantime. This would block the next controller.
         if (connection.gone) return;
         connection.saving = service.setActiveAgents(
           initiativeId,
           {
-            agents: agents.map(({ id, problem }) => ({
+            roles: roles.map(({ id, problem }) => ({
               id,
               ...(problem ? { problem } : {}),
             })),

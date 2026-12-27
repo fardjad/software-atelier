@@ -164,7 +164,7 @@ export interface SourceOverview {
 /** What has to be true before the work on a source can start. */
 export interface TaskNeeds {
   /** The kind of work, which decides the agent. */
-  readonly capability?: string;
+  readonly role?: string;
   readonly dependencies: readonly {
     readonly id: string;
     readonly title: string;

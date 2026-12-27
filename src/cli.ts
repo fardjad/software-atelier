@@ -137,7 +137,7 @@ function buildRearmListenerCommand(
         ...(agent.name === agent.id
           ? []
           : [` --name ${shellQuote(agent.name)}`]),
-        ...(agent.capabilities ?? []).map((c) => ` --can ${c}`),
+        ...(agent.roles ?? []).map((r) => ` --role ${r}`),
       ].join("")
     : " --agent <your-name>";
   return `atelier listen${agentPart} --initiative ${initiativeId ?? "<id>"} --workspace ${shellQuote(wsArg)}${targetPart} --once`;
@@ -246,12 +246,12 @@ Usage: atelier <command> [options]
 
 Core Commands:
   serve [--workspace <dir>] [--port <n>] [--self-dev]
-  listen --agent <id> --initiative <id> [--name <text>] [--can <capability>]... [--target workspace|self-dev] [--once]
+  listen --agent <id> --initiative <id> [--name <text>] [--role <role>]... [--target workspace|self-dev] [--once]
          [--lease <minutes>] [--workspace <dir>]
     --agent: who listens, such as claude-code. The user can choose this agent for a task.
     --initiative: the agent only gets work of this one.
     --name: what the user sees. Without it, that is the id.
-    --can: what the agent can do, such as review. Without it, the agent can do everything.
+    --role: a role that the agent takes, such as reviewer. Without it, the agent takes all of them.
   finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
          [--check <number>=passed|failed|not-run[: <note>]]... [--about <step-id>]... [--workspace <dir>]
     --next: what the agent that continues should know. Atelier lists the changed files itself.
@@ -296,8 +296,8 @@ Built-in agents:
   controller --initiative <id> [--port <n>]
     Runs the agents of one initiative until you press Ctrl+C. The web app has to run on this port.
   agents list [--format json] [--workspace <dir>]
-  agents tools [<agent>,...|all] [--format json] [--workspace <dir>]
-  agents set-tools <agent>,...|all [--disable <name>,...] [--enable <name>,...] [--format json] [--workspace <dir>]
+  agents tools [<role>,...|all] [--format json] [--workspace <dir>]
+  agents set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...] [--format json] [--workspace <dir>]
     Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.
 
 Archive, Impact, Alignment & Search (Core):
@@ -347,7 +347,7 @@ Options:
       about: { type: "string", multiple: true },
       agent: { type: "string" },
       name: { type: "string" },
-      can: { type: "string", multiple: true },
+      role: { type: "string", multiple: true },
       changes: { type: "boolean", default: false },
       file: { type: "string" },
       lease: { type: "string" },
@@ -447,7 +447,7 @@ Options:
         const leaseMs = parseLeaseMs(values.lease);
         if (!values.agent) {
           throw new Error(
-            "Say which agent listens, so that the user can choose it: atelier listen --agent claude-code --initiative <id> --once. Add --can <capability> if it cannot do everything.",
+            "Say which agent listens, so that the user can choose it: atelier listen --agent claude-code --initiative <id> --once. Add --role <role> if it does not take all roles.",
           );
         }
         if (!values.initiative) {
@@ -462,7 +462,7 @@ Options:
           id: values.agent,
           initiativeId: values.initiative,
           name: values.name?.trim() || values.agent,
-          ...(values.can ? { capabilities: values.can } : {}),
+          ...(values.role ? { roles: values.role } : {}),
           ...(target ? { target } : {}),
         };
         let announcedAt = 0;
@@ -499,7 +499,7 @@ Options:
               external: true,
               initiativeId: agent.initiativeId,
               agent: agent.id,
-              ...(values.can ? { capabilities: values.can } : {}),
+              ...(values.role ? { roles: values.role } : {}),
             },
           );
           if (claimed) {

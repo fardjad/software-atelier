@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BUN_OPTIONS } from "./infrastructure/agents/bun-options.ts";
 import { createMcpConnections } from "./infrastructure/agents/pi/mcp-connections.ts";
-import type { AgentSettings } from "./model/index.ts";
+import type { RoleSettings } from "./model/index.ts";
 import {
   accessTo,
   cleanups,
@@ -82,9 +82,9 @@ const loginServer = () => {
 };
 
 /** With instances that the test plays. */
-async function start(settings: Partial<AgentSettings> = {}) {
+async function start(settings: Partial<RoleSettings> = {}) {
   const web = await setUpAgents();
-  const change = (next: Partial<AgentSettings>) =>
+  const change = (next: Partial<RoleSettings>) =>
     web.user.changeSharedSettings(["editor"], () => next);
   await change({ min: 1, max: 1, ...settings });
   const running = web.connect();
@@ -102,7 +102,7 @@ describe("reload", () => {
     await until("both", () => web.status("editor-2")?.status === "idle");
     const { signal } = await web.comment("Work");
     await until("task", () => one?.has("task"));
-    web.tab.act({ type: "reload", target: { agentId: "editor" } });
+    web.tab.act({ type: "reload", target: { roleId: "editor" } });
     await until("reload", () => two?.has("reload"));
     expect(one?.has("reload")).toBe(false);
     expect(web.status("editor-1")?.next).toBe("reload");

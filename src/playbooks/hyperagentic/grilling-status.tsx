@@ -19,7 +19,7 @@ import {
   DEFAULT_ROUNDS,
   grillingIdOf,
   grillingOf,
-  nextRole,
+  nextPart,
   openQuestions,
 } from "./grilling-state.ts";
 import type { Grilling } from "./schemas.ts";
@@ -179,7 +179,7 @@ export function GrillDialog({
           snapshot={snapshot}
           value={agent}
           onChange={setAgent}
-          auto={{ capability: "reason" }}
+          auto={{ role: "architect" }}
         />
         {repeat && (
           <AgentChoice
@@ -187,7 +187,7 @@ export function GrillDialog({
             snapshot={snapshot}
             value={freshAgent}
             onChange={setFreshAgent}
-            auto={{ capability: "review" }}
+            auto={{ role: "reviewer" }}
           />
         )}
         {error && (
@@ -317,7 +317,7 @@ function describe(grilling: Grilling, open: number): string {
       return `Being grilled. Round ${rounds.length} waits for ${count(open, "answer")}.`;
     }
     const next = `Round ${rounds.length + 1}${repeat ? ` of at most ${maxRounds}` : ""}`;
-    return nextRole(grilling) === "fresh"
+    return nextPart(grilling) === "fresh"
       ? `Being grilled. ${next}: an agent checks the page with fresh eyes.`
       : `Being grilled. ${next}: an agent looks for open points.`;
   }

@@ -3,20 +3,18 @@ import { existsSync, statSync } from "node:fs";
 import { mkdir, readdir, rename, rm, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import YAML from "yaml";
-import {
-  readPersonalSettings,
-  readSharedSettings,
-} from "../../application/agent-settings.ts";
 import type { KnownTools } from "../../application/agent-tools.ts";
 import type {
   WorkspaceRepository,
   WorkspaceSnapshot,
 } from "../../application/ports/workspace-repository.ts";
 import {
+  readPersonalSettings,
+  readSharedSettings,
+} from "../../application/role-settings.ts";
+import {
   type ActiveAgents,
-  type AgentSettings,
   type ArchivedIteration,
-  agentCatalogOf,
   type CollectionRecord,
   type Comment,
   computePageRevision,
@@ -41,7 +39,9 @@ import {
   type PhaseId,
   type Playbook,
   type PlaybookBundle,
+  type RoleSettings,
   resolvePlaybook,
+  roleCatalogOf,
   type Signal,
   type WorkspaceConfig,
   withTasks,
@@ -1132,20 +1132,20 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     await this.#writeJson(this.#agentsPath("external.json"), agents);
   }
 
-  /** Each agent has its own file, so changes to two agents do not conflict in Git. */
-  async #sharedAgentSettingsDir(): Promise<string> {
+  /** Each role has its own file, so changes to two roles do not conflict in Git. */
+  async #sharedRoleSettingsDir(): Promise<string> {
     return join(
       this.#initiativeDir(await this.getActiveInitiativeId()),
-      "agents",
+      "roles",
     );
   }
 
-  async getSharedAgentSettings(): Promise<
-    Readonly<Record<string, Partial<AgentSettings>>>
+  async getSharedRoleSettings(): Promise<
+    Readonly<Record<string, Partial<RoleSettings>>>
   > {
-    const dir = await this.#sharedAgentSettingsDir();
+    const dir = await this.#sharedRoleSettingsDir();
     const names = existsSync(dir) ? await readdir(dir) : [];
-    const settings: Record<string, Partial<AgentSettings>> = {};
+    const settings: Record<string, Partial<RoleSettings>> = {};
     for (const name of names) {
       if (!name.endsWith(".json")) continue;
       settings[name.slice(0, -5)] = readSharedSettings(
@@ -1155,17 +1155,17 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return settings;
   }
 
-  async saveSharedAgentSettings(
-    agentId: string,
-    settings: Partial<AgentSettings>,
+  async saveSharedRoleSettings(
+    roleId: string,
+    settings: Partial<RoleSettings>,
   ): Promise<void> {
-    const path = join(await this.#sharedAgentSettingsDir(), `${agentId}.json`);
+    const path = join(await this.#sharedRoleSettingsDir(), `${roleId}.json`);
     // Keep what a newer version saved and this one does not know.
     const before = await this.#readJsonOr<object>(path, {});
     await this.#writeJson(path, { ...before, ...settings });
   }
 
-  async getPersonalAgentSettings(): Promise<
+  async getPersonalRoleSettings(): Promise<
     Readonly<Record<string, PersonalSettings>>
   > {
     const all = await this.#readPersonal();
@@ -1175,15 +1175,15 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     );
   }
 
-  async savePersonalAgentSettings(
-    agentId: string,
+  async savePersonalRoleSettings(
+    roleId: string,
     settings: PersonalSettings,
   ): Promise<void> {
     const id = await this.getActiveInitiativeId();
     const all = await this.#readPersonal();
     await this.#writeJson(this.#agentsPath("personal.json"), {
       ...all,
-      [id]: { ...all[id], [agentId]: settings },
+      [id]: { ...all[id], [roleId]: settings },
     });
   }
 
@@ -1384,7 +1384,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       ...(activeBundle?.validators
         ? { extraValidators: activeBundle.validators }
         : {}),
-      agents: agentCatalogOf(this.#bundles, playbook.id),
+      roles: roleCatalogOf(this.#bundles, playbook.id),
     });
 
     const collectionsMeta = collectionSpecs.map((spec) => ({

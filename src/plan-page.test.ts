@@ -1,10 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  agentCatalogOf,
-  CORE_AGENTS,
-  extendAgentCatalog,
-  type PageDocument,
-} from "./model/index.ts";
+import { type PageDocument, roleCatalogOf } from "./model/index.ts";
 import { lacksReview } from "./playbooks/hyperagentic/plan-review.ts";
 import { DEFAULT_PLAYBOOK_ID } from "./playbooks/hyperagentic/playbook.ts";
 import { planSchema } from "./playbooks/hyperagentic/schemas.ts";
@@ -45,7 +40,7 @@ function issuesOf(
       pages: [page],
       templates: HYPERAGENTIC_DOCUMENT_TEMPLATES,
       records: { plan: [plan] },
-      agents: agentCatalogOf(BUILTIN_PLAYBOOK_BUNDLES, DEFAULT_PLAYBOOK_ID),
+      roles: roleCatalogOf(BUILTIN_PLAYBOOK_BUNDLES, DEFAULT_PLAYBOOK_ID),
     }),
   );
 }
@@ -79,40 +74,7 @@ test("a plan keeps fields that this version does not know", () => {
   });
 });
 
-test("a capability that no agent has is a warning, and an old step without one is fine", () => {
-  const catalog = extendAgentCatalog(CORE_AGENTS, {
-    capabilities: [
-      { id: "juggle", description: "Juggle", editsProjectFiles: false },
-    ],
-  });
-  const issues = (step: object) =>
-    HYPERAGENTIC_VALIDATORS.flatMap((validate) =>
-      validate({
-        pages: [],
-        templates: [],
-        agents: catalog,
-        records: {
-          plan: [
-            {
-              id: "default",
-              collection: "plan",
-              data: { title: "P", steps: [{ id: "a", title: "A", ...step }] },
-              updatedAt: "",
-            },
-          ],
-        },
-      }),
-    )
-      .filter((i) => i.code.startsWith("plan-step-"))
-      .map((i) => [i.severity, i.code]);
-  expect(issues({ capability: "juggle" })).toEqual([
-    ["warning", "plan-step-without-agent"],
-  ]);
-  expect(issues({ capability: "juggle", status: "done" })).toEqual([]);
-  expect(issues({})).toEqual([]);
-});
-
-test("steps name a capability that exists and steps that come first", () => {
+test("steps name a role that exists and steps that come first", () => {
   const step = (id: string, rest: object = {}) => ({
     id,
     title: id.toUpperCase(),
@@ -126,13 +88,15 @@ test("steps name a capability that exists and steps that come first", () => {
   expect(
     issues(
       step("a"),
-      step("b", { capability: "implement", dependsOn: ["a", "old"] }),
-      step("c", { capability: "review", dependsOn: ["b"] }),
+      step("b", { role: "implementer", dependsOn: ["a", "old"] }),
+      step("c", { role: "reviewer", dependsOn: ["b"] }),
     ),
   ).toEqual([]);
-  expect(issues(step("a", { capability: "juggle" }))).toEqual([
-    'error Step "A" has the unknown capability "juggle".',
+  expect(issues(step("a", { role: "juggle" }))).toEqual([
+    'error Step "A" has the unknown role "juggle".',
   ]);
+  // It is over, so a role that is gone or missing does not matter.
+  expect(issues(step("a", { role: "juggle", status: "done" }))).toEqual([]);
   expect(issues(step("a", { dependsOn: ["gone"] }))).toEqual([
     'error Step "A" depends on "gone", which does not exist.',
   ]);
@@ -149,18 +113,20 @@ test("steps name a capability that exists and steps that come first", () => {
 
 test("a plan says when nobody reviews its code", () => {
   const step = (
-    capability?: string,
+    role?: string,
     status: "pending" | "done" | "on-hold" = "pending",
-  ) => ({ status, ...(capability ? { capability } : {}) });
-  expect(lacksReview([step("implement")])).toBe(true);
-  expect(lacksReview([step("implement-hard"), step("author")])).toBe(true);
-  expect(lacksReview([step("implement"), step("review")])).toBe(false);
+  ) => ({ status, ...(role ? { role } : {}) });
+  expect(lacksReview([step("implementer")])).toBe(true);
+  expect(lacksReview([step("engineer"), step("editor")])).toBe(true);
+  expect(lacksReview([step("implementer"), step("reviewer")])).toBe(false);
   // This review is over, or is not going to happen.
-  expect(lacksReview([step("implement"), step("review", "done")])).toBe(true);
-  expect(lacksReview([step("implement"), step("review", "on-hold")])).toBe(
+  expect(lacksReview([step("implementer"), step("reviewer", "done")])).toBe(
+    true,
+  );
+  expect(lacksReview([step("implementer"), step("reviewer", "on-hold")])).toBe(
     true,
   );
   // Nothing is going to change code.
-  expect(lacksReview([step("implement", "done")])).toBe(false);
-  expect(lacksReview([step("author"), step()])).toBe(false);
+  expect(lacksReview([step("implementer", "done")])).toBe(false);
+  expect(lacksReview([step("editor"), step()])).toBe(false);
 });

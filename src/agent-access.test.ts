@@ -224,7 +224,7 @@ describe("access to models", () => {
       key: "shared",
     });
     await access.save({
-      agentId: "architect",
+      roleId: "architect",
       address: own.address,
       source: "key",
       key: "own",
@@ -315,8 +315,8 @@ describe("access to models", () => {
 appendFileSync(${JSON.stringify(trace)}, "loaded\\n");
 let n = 0;
 export const modelKeys = {
-  getKey: async ({ agentId, rejected }) => {
-    appendFileSync(${JSON.stringify(trace)}, \`\${agentId || "check"} \${rejected}\\n\`);
+  getKey: async ({ roleId, rejected }) => {
+    appendFileSync(${JSON.stringify(trace)}, \`\${roleId || "check"} \${rejected}\\n\`);
     n++;
     if (n > 3) throw new Error("login secret-login failed");
     return { key: \`ext-\${n > 2 ? 2 : 1}\`, expiresAt: new Date(Date.now() + 3_600_000).toISOString() };

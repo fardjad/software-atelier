@@ -1,9 +1,3 @@
-import {
-  type AgentCatalog,
-  type AgentContribution,
-  CORE_AGENTS,
-  extendAgentCatalog,
-} from "./agents.ts";
 import type {
   CollectionRecord,
   CollectionRecordsMap,
@@ -11,6 +5,12 @@ import type {
 } from "./collections.ts";
 import type { ArtifactEdge, InitiativeDriftReport } from "./dependencies.ts";
 import type { Operation } from "./operations.ts";
+import {
+  CORE_ROLES,
+  extendRoleCatalog,
+  type RoleCatalog,
+  type RoleContribution,
+} from "./roles.ts";
 import type { TaskSourceHandler } from "./tasks.ts";
 import type { DocumentTemplate, DocumentType } from "./templates.ts";
 import { mergeDocumentTemplates } from "./templates.ts";
@@ -331,8 +331,8 @@ export interface PlaybookBundle {
   readonly validators?: readonly PlaybookValidator[];
   /** What agents can do in one call in an initiative that uses this Playbook. */
   readonly operations?: readonly Operation[];
-  /** The agents that Atelier can run in an initiative that uses this Playbook. */
-  readonly agents?: AgentContribution;
+  /** The roles that agents can take in an initiative that uses this Playbook. */
+  readonly roles?: RoleContribution;
   /**
    * Tells Core that a record a task waits for is settled, such as an answered question.
    */
@@ -603,16 +603,16 @@ export function toArchivedIterationPage(
   };
 }
 
-/** The agents of Core, of a Playbook, and of the extensions of that Playbook, in this order. */
-export function agentCatalogOf(
+/** The roles of Core, of a Playbook, and of the extensions of that Playbook, in this order. */
+export function roleCatalogOf(
   bundles: readonly PlaybookBundle[],
   playbookId: string,
-): AgentCatalog {
+): RoleCatalog {
   return [
     ...bundles.filter((b) => b.manifest.id === playbookId),
     ...bundles.filter((b) => b.manifest.extendsPlaybookId === playbookId),
   ].reduce(
-    (catalog, { agents }) => extendAgentCatalog(catalog, agents ?? {}),
-    CORE_AGENTS,
+    (catalog, { roles }) => extendRoleCatalog(catalog, roles ?? {}),
+    CORE_ROLES,
   );
 }

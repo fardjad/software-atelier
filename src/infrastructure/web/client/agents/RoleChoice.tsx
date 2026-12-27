@@ -1,7 +1,7 @@
-/** What an agent of the user does with Auto. */
+/** The roles that an agent of the user takes. */
 import type { ClientSnapshot } from "../api.ts";
 
-export function CapabilityChoice({
+export function RoleChoice({
   snapshot,
   value,
   onChange,
@@ -10,18 +10,19 @@ export function CapabilityChoice({
   readonly value: readonly string[];
   readonly onChange: (value: readonly string[]) => void;
 }) {
-  const all = snapshot.agents?.catalog.capabilities ?? [];
+  const all = snapshot.agents?.catalog.roles ?? [];
   if (all.length === 0) return null;
   return (
     <fieldset>
       <legend className="mb-1">
-        What it does with Auto. Choose nothing for everything.
+        Its roles. With Auto, it only gets their work. Choose none for all
+        roles.
       </legend>
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {all.map((c) => (
           <label
             key={c.id}
-            title={c.description}
+            title={c.work}
             className="flex items-center gap-1.5"
           >
             <input
@@ -35,7 +36,7 @@ export function CapabilityChoice({
                 )
               }
             />
-            {c.id}
+            {c.name}
           </label>
         ))}
       </div>

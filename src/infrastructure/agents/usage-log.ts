@@ -9,7 +9,7 @@ import { type AgentsUsage, NO_USAGE, type Totals } from "./model.ts";
 export interface UsageEntry {
   /** When it ended, as an ISO time. */
   readonly at: string;
-  readonly agentId: string;
+  readonly roleId: string;
   readonly instanceId: string;
   /** Missing for a request without a task, such as making the context shorter. */
   readonly groupId?: string;
@@ -74,9 +74,9 @@ export function createUsageLog(workspaceDir: string): UsageLog {
       ...usage,
       today: usage.today + (line.cost ?? 0),
       total: plus(usage.total, line),
-      agents: {
-        ...usage.agents,
-        [line.agentId]: plus(usage.agents[line.agentId], line),
+      roles: {
+        ...usage.roles,
+        [line.roleId]: plus(usage.roles[line.roleId], line),
       },
     };
   };

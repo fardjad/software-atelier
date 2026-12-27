@@ -6,13 +6,12 @@
  */
 import { z } from "zod";
 import type {
-  AgentDefinition,
-  AgentSettings,
   PersonalSettings,
+  Role,
+  RoleSettings,
 } from "../../model/index.ts";
 
-export type { AgentSettings, PersonalSettings };
-export type AgentInfo = AgentDefinition;
+export type { PersonalSettings, Role, RoleSettings };
 
 export type InstanceStatus = "starting" | "idle" | "working" | "waiting";
 
@@ -35,7 +34,9 @@ export type Entry =
       readonly output: string;
     }
   | {
-      readonly kind: "scout";
+      readonly kind: "helper";
+      /** The name of its role. */
+      readonly name: string;
       readonly question: string;
       readonly groupId: string;
       readonly answer?: string;
@@ -57,7 +58,7 @@ export type Entry =
 export interface AgentInstance {
   /** For example "editor-1". */
   readonly id: string;
-  readonly agentId: string;
+  readonly roleId: string;
   readonly status: InstanceStatus;
   readonly groupId?: string;
   /** What it does right now, in a few words. */
@@ -75,7 +76,7 @@ export interface AgentInstance {
 /** Tasks that one instance gets together. Most groups have one task. */
 export interface TaskGroup {
   readonly id: string;
-  readonly agentId: string;
+  readonly roleId: string;
   readonly title: string;
   /** Where it comes from, such as "plan step". */
   readonly source: string;
@@ -83,7 +84,7 @@ export interface TaskGroup {
   /** Why it is not running yet, or why it ended. */
   readonly reason?: string;
   readonly instanceId?: string;
-  /** The group whose instance sent this one to the scout. */
+  /** The group whose instance sent this one with a question. */
   readonly parentId?: string;
   readonly tasks: readonly GroupTask[];
   readonly startedAt?: number;
@@ -143,16 +144,16 @@ export interface ModelAccess {
 
 export const accessOf = (
   state: Pick<AgentsState, "sharedAccess" | "ownAccess">,
-  agentId: string,
-): ModelAccess => state.ownAccess[agentId] ?? state.sharedAccess;
+  roleId: string,
+): ModelAccess => state.ownAccess[roleId] ?? state.sharedAccess;
 
-/** The shared settings of an agent with your own choices on top. */
+/** The shared settings of a role with your own choices on top. */
 export const settingsOf = (
   state: Pick<AgentsState, "settings" | "personal">,
-  agentId: string,
-): AgentSettings | undefined => {
-  const shared = state.settings[agentId];
-  return shared && { ...shared, ...state.personal[agentId] };
+  roleId: string,
+): RoleSettings | undefined => {
+  const shared = state.settings[roleId];
+  return shared && { ...shared, ...state.personal[roleId] };
 };
 
 /** `flagged` means that only prompts are kept that look unsafe. */
@@ -225,8 +226,8 @@ export interface Totals {
 /** What the agents of an initiative used on this machine. */
 export interface AgentsUsage {
   readonly total: Totals;
-  /** By agent. */
-  readonly agents: Readonly<Record<string, Totals>>;
+  /** By role. */
+  readonly roles: Readonly<Record<string, Totals>>;
   /** The day that `today` and `allowedToday` are about. */
   readonly day: string;
   readonly today: number;
@@ -236,7 +237,7 @@ export interface AgentsUsage {
 
 export const NO_USAGE: AgentsUsage = {
   total: { cost: 0, unknown: 0, requests: 0, input: 0, cached: 0, output: 0 },
-  agents: {},
+  roles: {},
   day: "",
   today: 0,
   allowedToday: 0,
@@ -256,31 +257,31 @@ export interface AgentsState extends ControllerState {
   readonly connected: boolean;
   /** Whether the controller runs other code than the web app. */
   readonly outdated: boolean;
-  readonly agents: readonly AgentInfo[];
-  readonly settings: Readonly<Record<string, AgentSettings>>;
-  /** By agent. */
+  readonly roles: readonly Role[];
+  readonly settings: Readonly<Record<string, RoleSettings>>;
+  /** By role. */
   readonly personal: Readonly<Record<string, PersonalSettings>>;
   readonly skills: readonly string[];
   /** In the order in which it was requested. */
   readonly groups: readonly TaskGroup[];
 }
 
-/** One instance, all instances of an agent, or everything if both are missing. */
+/** One instance, all instances of a role, or everything if both are missing. */
 const targetSchema = z.object({
   instanceId: z.string().optional(),
-  agentId: z.string().optional(),
+  roleId: z.string().optional(),
 });
 export type AgentTarget = z.infer<typeof targetSchema>;
 
 /** Without an agent, it is about the access that agents share. */
-const forAgent = { agentId: z.string().optional() };
+const forAgent = { roleId: z.string().optional() };
 
 /** What a person can do with the agents, apart from typing in a console. */
 export const agentActionSchema = z.discriminatedUnion("type", [
   /** Closes the current tasks. The instance keeps running. */
   z.object({ type: z.literal("interrupt"), instanceId: z.string() }),
   /** Starts one more instance, up to the maximum. */
-  z.object({ type: z.literal("start"), agentId: z.string() }),
+  z.object({ type: z.literal("start"), roleId: z.string() }),
   /** Lets the current tasks of an instance cost this much, in dollars. */
   z.object({
     type: z.literal("raise-limit"),
@@ -317,7 +318,7 @@ export const agentActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("trust-project"), trusted: z.boolean() }),
   z.object({ type: z.literal("check-model-access"), ...forAgent }),
   /** Removes the access that only this agent has. */
-  z.object({ type: z.literal("use-shared-access"), agentId: z.string() }),
+  z.object({ type: z.literal("use-shared-access"), roleId: z.string() }),
 ]);
 export type AgentAction = z.infer<typeof agentActionSchema>;
 

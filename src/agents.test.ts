@@ -7,9 +7,9 @@ import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import {
-  type AgentContribution,
-  autoAgentFor,
+  autoRoleFor,
   type PlaybookBundle,
+  type RoleContribution,
   settingsProblem,
 } from "./model/index.ts";
 import {
@@ -24,10 +24,10 @@ afterEach(async () => {
 
 const PLAYBOOK = HYPERAGENTIC_PLAYBOOK_BUNDLE.manifest.id;
 
-/** An extension of the Playbook that brings agents. */
+/** An extension of the Playbook that brings roles. */
 const extension = (
   id: string,
-  agents: AgentContribution,
+  roles: RoleContribution,
   extendsPlaybookId: string | undefined = PLAYBOOK,
 ): PlaybookBundle => ({
   manifest: {
@@ -41,22 +41,16 @@ const extension = (
     ...(extendsPlaybookId ? { extendsPlaybookId } : {}),
   },
   collections: [],
-  agents,
+  roles,
 });
 
 const translator = {
   id: "translator",
   name: "Translator",
   work: "Translations",
-  capabilities: ["translate"],
+  editsProjectFiles: false,
   systemInstructions: "Translate.",
 };
-const translate = {
-  id: "translate",
-  description: "Translate pages",
-  editsProjectFiles: false,
-};
-
 async function cli(dir: string, ...args: string[]) {
   const run = Bun.spawn(
     [
@@ -77,32 +71,33 @@ async function cli(dir: string, ...args: string[]) {
   return { out, err, code };
 }
 
-describe("agents of an initiative", () => {
+describe("roles of an initiative", () => {
   test("come from Core and the Playbook", () => {
     const registry = new PlaybookRegistry(BUILTIN_PLAYBOOK_BUNDLES);
-    const catalog = registry.agents(PLAYBOOK);
-    expect(catalog.agents.map((a) => a.id)).toEqual([
+    const catalog = registry.roles(PLAYBOOK);
+    expect(catalog.roles.map((a) => a.id)).toEqual([
       "assistant",
       "architect",
-      "scout",
+      "researcher",
       "editor",
+      "engineer",
       "implementer",
       "reviewer",
     ]);
-    for (const agent of catalog.agents) {
+    for (const agent of catalog.roles) {
       expect(agent.systemInstructions).not.toBe("");
     }
     expect(
-      catalog.capabilities.filter((c) => c.editsProjectFiles).map((c) => c.id),
-    ).toEqual(["implement", "implement-hard"]);
-    // A Playbook without agents still has the assistant.
-    expect(registry.agents("other").agents.map((a) => a.id)).toEqual([
+      catalog.roles.filter((r) => r.editsProjectFiles).map((r) => r.id),
+    ).toEqual(["engineer", "implementer"]);
+    // A Playbook without roles still has the assistant.
+    expect(registry.roles("other").roles.map((a) => a.id)).toEqual([
       "assistant",
     ]);
   });
 
   test("get the requests that the fixed rules say", () => {
-    const catalog = new PlaybookRegistry(BUILTIN_PLAYBOOK_BUNDLES).agents(
+    const catalog = new PlaybookRegistry(BUILTIN_PLAYBOOK_BUNDLES).roles(
       PLAYBOOK,
     );
     expect(
@@ -114,14 +109,14 @@ describe("agents of an initiative", () => {
         "answer-question",
         "fetch-source",
         "something-else",
-      ].map((action) => autoAgentFor(catalog, action)),
+      ].map((action) => autoRoleFor(catalog, action)),
     ).toEqual([
       "editor",
       "editor",
       "implementer",
       "architect",
       "architect",
-      "scout",
+      "researcher",
       "assistant",
     ]);
   });
@@ -129,29 +124,23 @@ describe("agents of an initiative", () => {
   test("can come from an extension of the Playbook", () => {
     const registry = new PlaybookRegistry(BUILTIN_PLAYBOOK_BUNDLES);
     const bundle = extension("translations", {
-      capabilities: [translate],
-      agents: [translator],
+      roles: [translator],
       auto: { translate: "translator" },
     });
     registry.register(bundle);
     // Registering it again replaces it.
     registry.register(bundle);
-    const catalog = registry.agents(PLAYBOOK);
-    expect(catalog.agents.at(-1)).toEqual(translator);
-    expect(autoAgentFor(catalog, "translate")).toBe("translator");
-    expect(registry.agents("other").agents).toHaveLength(1);
+    const catalog = registry.roles(PLAYBOOK);
+    expect(catalog.roles.at(-1)).toEqual(translator);
+    expect(autoRoleFor(catalog, "translate")).toBe("translator");
+    expect(registry.roles("other").roles).toHaveLength(1);
   });
 
-  test.each<[string, AgentContribution, string]>([
+  test.each<[string, RoleContribution, string]>([
     [
       "a taken name",
-      { agents: [{ ...translator, id: "editor", capabilities: ["author"] }] },
-      'There is already an agent named "editor".',
-    ],
-    [
-      "an unknown capability",
-      { agents: [translator] },
-      'has the unknown capability "translate"',
+      { roles: [{ ...translator, id: "editor" }] },
+      'There is already a role named "editor".',
     ],
     [
       "a rule that exists",
@@ -159,22 +148,21 @@ describe("agents of an initiative", () => {
       'There is already a rule for "comment".',
     ],
     [
-      "a rule for an unknown agent",
+      "a rule for an unknown role",
       { auto: { translate: "nobody" } },
-      'names the unknown agent "nobody"',
+      'names the unknown role "nobody"',
     ],
     [
       "limits that contradict each other",
       {
-        capabilities: [translate],
-        agents: [{ ...translator, defaults: { min: 2 } }],
+        roles: [{ ...translator, defaults: { min: 2 } }],
       },
       "needs a maximum",
     ],
-  ])("refuse %s", (_name, agents, message) => {
+  ])("refuse %s", (_name, roles, message) => {
     const registry = new PlaybookRegistry(BUILTIN_PLAYBOOK_BUNDLES);
-    expect(() => registry.register(extension("bad", agents))).toThrow(message);
-    expect(registry.agents(PLAYBOOK).agents).toHaveLength(6);
+    expect(() => registry.register(extension("bad", roles))).toThrow(message);
+    expect(registry.roles(PLAYBOOK).roles).toHaveLength(7);
   });
 
   test("are listed by the CLI, with those of an extension", async () => {
@@ -185,21 +173,20 @@ describe("agents of an initiative", () => {
       join(dir, "extensions", "translations", "server.js"),
       `export const playbookBundle = ${JSON.stringify(
         extension("translations", {
-          capabilities: [translate],
-          agents: [translator],
+          roles: [translator],
         }),
       )};`,
     );
     const text = await cli(dir, "agents", "list");
     expect(text.err).toBe("");
-    expect(text.out.trim().split("\n")).toHaveLength(7);
-    expect(text.out).toContain("translator (translate): Translations");
+    expect(text.out.trim().split("\n")).toHaveLength(8);
+    expect(text.out).toContain("translator: Translations");
     const json = await cli(dir, "agents", "list", "--format", "json");
-    expect(JSON.parse(json.out).agents[0].id).toBe("assistant");
+    expect(JSON.parse(json.out).roles[0].id).toBe("assistant");
   }, 20_000);
 });
 
-describe("settings of agents", () => {
+describe("settings of roles", () => {
   async function open() {
     const dir = await mkdtemp(join(tmpdir(), "atelier-settings-"));
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
@@ -210,7 +197,7 @@ describe("settings of agents", () => {
     );
     const { id } = await service.ensureInitialized("A");
     const editor = async () => {
-      const own = (await service.listAgentSettings()).editor;
+      const own = (await service.listRoleSettings()).editor;
       if (!own) throw new Error("No editor");
       return own;
     };
@@ -254,7 +241,7 @@ describe("settings of agents", () => {
     await service.changeSharedSettings(["editor"], () => ({
       additionalInstructions,
     }));
-    const others = Object.entries(await service.listAgentSettings());
+    const others = Object.entries(await service.listRoleSettings());
     for (const [agent, { settings }] of others) {
       expect(settings.additionalInstructions).toBe(
         agent === "editor" ? additionalInstructions : "",
@@ -270,7 +257,7 @@ describe("settings of agents", () => {
 
   test("a wrong value in a shared file does not turn off the rest", async () => {
     const { dir, service, id, editor } = await open();
-    const path = join(dir, "initiatives", id, "agents", "editor.json");
+    const path = join(dir, "initiatives", id, "roles", "editor.json");
     await Bun.write(path, '{"model":"team/model","max":"many","later":1}');
     expect((await editor()).settings).toMatchObject({
       model: "team/model",
@@ -286,7 +273,7 @@ describe("settings of agents", () => {
 
   test("say why an agent cannot start", async () => {
     const { service, editor } = await open();
-    const agent = (await service.listAgents()).agents.find(
+    const agent = (await service.listRoles()).roles.find(
       (a) => a.id === "editor",
     );
     if (!agent) throw new Error("No editor");

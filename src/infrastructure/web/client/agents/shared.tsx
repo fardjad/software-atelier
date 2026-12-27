@@ -26,7 +26,7 @@ export function useAgents(): AgentsState {
 }
 
 export function agentName(state: AgentsState, id: string): string {
-  return state.agents.find((a) => a.id === id)?.name ?? id;
+  return state.roles.find((a) => a.id === id)?.name ?? id;
 }
 
 type Status = InstanceStatus | TaskStatus;

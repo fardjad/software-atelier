@@ -30,7 +30,7 @@ atelier listen --agent claude-code --initiative <id> --workspace /path/to/repo/.
 
 `--initiative` is the id of the initiative that you work for. You only get its signals. If the user did not name it, look it up with `atelier list-initiatives`, and ask if there are several. For another initiative, start another listener.
 
-`--agent` says who you are, so that the user can choose you for a task. Use the same short name each time, such as `claude-code`, and never the name of a built-in agent. If several sessions of you run at once, each needs its own name. `--name "Claude Code"` sets what the user sees. If you can only do some kinds of work, list them, for example `--can review --can research`. Without `--can`, you can get every task.
+`--agent` says who you are, so that the user can choose you for a task. Use the same short name each time, such as `claude-code`, and never the name of a role. If several sessions of you run at once, each needs its own name. `--name "Claude Code"` sets what the user sees. If you only take some roles, list them, for example `--role reviewer --role researcher`. Without `--role`, you can get every task.
 
 When a signal arrives:
 
@@ -88,12 +88,12 @@ Atelier has agents of its own, which run while the user has a controller open. T
 The user can ask you to change which skills, MCP servers, and tools they may use:
 
 ```bash
-atelier agents tools editor,scout
-atelier agents set-tools scout --disable mcp:docs --enable "mcp:docs/get_*"
+atelier agents tools editor,researcher
+atelier agents set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 ```
 
 - `agents tools` lists the names with their state. Read it first, because a name that matches nothing changes nothing.
-- Names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`. A `*` matches anything, and `all` stands for all agents.
+- Names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`. A `*` matches anything, and `all` stands for all roles.
 - What you disable applies before what you enable. The change is shared with the project and applies from the next task on.
 - Do not start a controller, choose models, or enter keys yourself. The user does that in the browser, under Agents.
 

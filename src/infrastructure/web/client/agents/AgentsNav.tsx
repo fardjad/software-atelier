@@ -1,5 +1,5 @@
 import { Bot, ChevronDown, ChevronRight } from "lucide-react";
-import type { AgentInfo, AgentsState } from "../../../agents/model.ts";
+import type { AgentsState, Role } from "../../../agents/model.ts";
 import type { PhaseViewTarget } from "../navigation.ts";
 import type { AgentsViewTarget } from "./AgentsView.tsx";
 import { StatusIcon, useAgents } from "./shared.tsx";
@@ -35,7 +35,7 @@ export function AgentsNav({
     activeView.kind === "agents" &&
     !activeView.instanceId &&
     !activeView.taskId &&
-    (!activeView.agentId || activeView.section === "settings");
+    (!activeView.roleId || activeView.section === "settings");
   return (
     <div data-atelier-component="agents-nav">
       <div
@@ -77,7 +77,7 @@ export function AgentsNav({
       </div>
       {open && (
         <div className="at-border-subtle ml-4 border-l pl-1">
-          {state.agents
+          {state.roles
             .filter((a) => state.settings[a.id]?.active)
             .map((agent) => (
               <AgentNavGroup
@@ -105,13 +105,13 @@ function AgentNavGroup({
   onToggle,
 }: {
   readonly state: AgentsState;
-  readonly agent: AgentInfo;
+  readonly agent: Role;
   readonly activeView: PhaseViewTarget;
   readonly onSelect: (view: AgentsViewTarget) => void;
   readonly open: boolean;
   readonly onToggle: () => void;
 }) {
-  const instances = state.instances.filter((i) => i.agentId === agent.id);
+  const instances = state.instances.filter((i) => i.roleId === agent.id);
   const max = state.settings[agent.id]?.max ?? 0;
   const waiting = instances.some((i) => i.status === "waiting");
   // The instance that is open stays recognizable if its agent is folded.
@@ -121,7 +121,7 @@ function AgentNavGroup({
       : undefined;
   const active =
     (activeView.kind === "agents" &&
-      activeView.agentId === agent.id &&
+      activeView.roleId === agent.id &&
       !activeView.section &&
       !activeView.instanceId &&
       !activeView.taskId) ||
@@ -143,7 +143,7 @@ function AgentNavGroup({
         />
         <button
           type="button"
-          onClick={() => onSelect({ kind: "agents", agentId: agent.id })}
+          onClick={() => onSelect({ kind: "agents", roleId: agent.id })}
           className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 py-1 pr-2 text-left"
         >
           <span className="truncate">{agent.name}</span>

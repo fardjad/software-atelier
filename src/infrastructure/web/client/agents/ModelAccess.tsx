@@ -1,9 +1,9 @@
 import { type ReactNode, useState } from "react";
 import {
-  type AgentInfo,
   type AgentsState,
   accessOf,
   type ModelAccess,
+  type Role,
 } from "../../../agents/model.ts";
 import { useDraft } from "../drafts.ts";
 import { agentsSource } from "./source.ts";
@@ -14,7 +14,7 @@ const ADDRESSES = [
 ] as const;
 
 export function ModelAccessSection({ state }: { readonly state: AgentsState }) {
-  const own = state.agents.filter((a) => state.ownAccess[a.id]);
+  const own = state.roles.filter((a) => state.ownAccess[a.id]);
   return (
     <section data-atelier-component="agents-model-access-section">
       <h3 className="text-sm font-semibold">Model access</h3>
@@ -29,7 +29,7 @@ export function ModelAccessSection({ state }: { readonly state: AgentsState }) {
             <span className="at-text-support block text-xs">
               {own.length === 0
                 ? "All agents use it"
-                : own.length === state.agents.length
+                : own.length === state.roles.length
                   ? "No agent uses it, because all have their own"
                   : `All agents use it except ${own.map((a) => a.name).join(", ")}`}
             </span>
@@ -49,12 +49,12 @@ export function ModelAccessSection({ state }: { readonly state: AgentsState }) {
           extensions={state.keyExtensions}
         />
       </div>
-      <h4 className="mt-4 text-sm font-semibold">Access for each agent</h4>
+      <h4 className="mt-4 text-sm font-semibold">Access for each role</h4>
       <p className="at-text-support mb-2 text-xs">
-        Give an agent its own key if it needs other limits or models.
+        Give a role its own key if it needs other limits or models.
       </p>
       <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
-        {state.agents.map((a) => (
+        {state.roles.map((a) => (
           <AgentAccessRow key={a.id} agent={a} state={state} />
         ))}
       </ul>
@@ -66,7 +66,7 @@ function AgentAccessRow({
   agent,
   state,
 }: {
-  readonly agent: AgentInfo;
+  readonly agent: Role;
   readonly state: AgentsState;
 }) {
   const [open, setOpen] = useState(false);
@@ -100,7 +100,7 @@ function AgentAccessRow({
               setOpen(false);
               agentsSource.act({
                 type: "use-shared-access",
-                agentId: agent.id,
+                roleId: agent.id,
               });
             }}
           >
@@ -111,7 +111,7 @@ function AgentAccessRow({
       {open && (
         <div className="border-t border-[var(--border-subtle)]">
           <AccessForm
-            agentId={agent.id}
+            roleId={agent.id}
             saved={
               own ?? {
                 ...state.sharedAccess,
@@ -132,15 +132,15 @@ function AgentAccessRow({
 /** For the settings of one agent, which only refer to the access. */
 export function AccessSummary({
   state,
-  agentId,
+  roleId,
 }: {
   readonly state: AgentsState;
-  readonly agentId: string;
+  readonly roleId: string;
 }) {
   return (
     <span className="text-sm">
-      {state.ownAccess[agentId] ? "Own" : "Shared"}{" "}
-      <AccessStatus access={accessOf(state, agentId)} />
+      {state.ownAccess[roleId] ? "Own" : "Shared"}{" "}
+      <AccessStatus access={accessOf(state, roleId)} />
     </span>
   );
 }
@@ -167,19 +167,19 @@ const ACCESS_STATUS = {
 } as const;
 
 function AccessForm({
-  agentId,
+  roleId,
   saved,
   extensions,
   onSaved,
 }: {
   /** Missing for the access that agents share. */
-  readonly agentId?: string;
+  readonly roleId?: string;
   readonly saved: ModelAccess;
   readonly extensions: readonly string[];
   readonly onSaved?: () => void;
 }) {
-  const draft = `agents:access:${agentId ?? "shared"}`;
-  const target = agentId ? { agentId } : {};
+  const draft = `agents:access:${roleId ?? "shared"}`;
+  const target = roleId ? { roleId } : {};
   const [address, setAddress] = useDraft(`${draft}:address`, saved.address);
   const [source, setSource] = useDraft(`${draft}:source`, saved.source);
   // Not a draft, because drafts are stored in the browser.
@@ -272,7 +272,7 @@ function AccessForm({
         </Field>
       ) : (
         <p className="at-text-support text-xs">
-          The extension supplies a key when an agent needs one, and a new one if
+          The extension supplies a key when a role needs one, and a new one if
           it expires or is rejected. If you allow it, its code runs on your
           machine and can use your logins. Atelier asks you again when the code
           changes.

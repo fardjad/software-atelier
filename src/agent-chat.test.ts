@@ -1,7 +1,7 @@
 /** Typing to agents in their consoles, with real instances and a service that plays the model. */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import type { AgentSettings } from "./model/index.ts";
+import type { RoleSettings } from "./model/index.ts";
 import {
   accessTo,
   modelService,
@@ -518,7 +518,7 @@ describe("what agents cost", () => {
   };
   /** Fresh, so that earlier results of tools do not count. */
   const start = async (
-    settings: Partial<AgentSettings> = {},
+    settings: Partial<RoleSettings> = {},
     answer: (request: ModelRequest) => Answer | Promise<Answer> = working,
   ) => {
     const service = modelService(answer);
@@ -558,7 +558,7 @@ describe("what agents cost", () => {
         output: 300,
       });
       expect(usage.total.cost).toBeGreaterThan(0);
-      expect(usage.agents.editor).toEqual(usage.total);
+      expect(usage.roles.editor).toEqual(usage.total);
       expect(usage.today).toBeCloseTo(usage.total.cost);
       const group = await until("the task", () =>
         web.tab.state().groups.find((g) => g.status === "done"),

@@ -1,6 +1,6 @@
 /** What the state of a grilling means. The browser and the operations both use this. */
 import type { CollectionRecordsMap } from "../../model/index.ts";
-import type { Grilling, GrillingRole, Question } from "./schemas.ts";
+import type { Grilling, GrillingPart, Question } from "./schemas.ts";
 
 export const DEFAULT_ROUNDS = 5;
 
@@ -29,7 +29,7 @@ export function openQuestions(
 }
 
 /** Who does the next round. A fresh agent checks once the interview has nothing left to ask. */
-export function nextRole({ rounds }: Grilling): GrillingRole {
+export function nextPart({ rounds }: Grilling): GrillingPart {
   const last = rounds.at(-1);
   if (!last || last.questions.length > 0) return "interview";
   return last.by === "fresh" ? "interview" : "fresh";

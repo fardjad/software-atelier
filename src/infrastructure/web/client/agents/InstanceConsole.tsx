@@ -406,11 +406,11 @@ function EntryLines({
           <Output text={entry.output} />
         </div>
       );
-    case "scout":
+    case "helper":
       return (
         <div>
           <p>
-            <span className="font-bold">Scout</span>{" "}
+            <span className="font-bold">{entry.name}</span>{" "}
             <span style={SUPPORT}>{entry.question}</span>
           </p>
           <Indented>
@@ -425,7 +425,7 @@ function EntryLines({
               style={ACCENT}
               onClick={() => onOpenTask(entry.groupId)}
             >
-              See what the scout did
+              See what it did
             </button>
           </Indented>
         </div>

@@ -909,23 +909,21 @@ function StepRequirements({
     if (index >= 0) return `#${index + 1} ${plan.steps[index]?.title}`;
     return plan.archivedSteps?.find((s) => s.id === id)?.title ?? id;
   };
-  // A finished step from before capabilities existed does not need one any more.
-  if (isDone && !step.capability) return null;
+  // A finished step from before roles existed does not need one any more.
+  if (isDone && !step.role) return null;
   return (
     <div
       data-atelier-component="plan-step-requirements"
       className="at-text-muted mt-1.5 space-y-1 text-[11px]"
     >
       <p>
-        {step.capability ? (
+        {step.role ? (
           <>
-            Capability{" "}
-            <code style={{ color: "var(--text-default)" }}>
-              {step.capability}
-            </code>
+            Role{" "}
+            <code style={{ color: "var(--text-default)" }}>{step.role}</code>
           </>
         ) : (
-          "No capability, so no built-in agent takes this step"
+          "No role, so only your own agents take this step"
         )}
         {step.dependsOn && step.dependsOn.length > 0 && (
           <> · After {step.dependsOn.map(nameOf).join(", ")}</>
@@ -1601,7 +1599,7 @@ function ExecutablePlanBlock({
                                   [step.id]: agent,
                                 }))
                               }
-                              auto={{ capability: step.capability }}
+                              auto={{ role: step.role }}
                             />
                           )}
                           {status !== "on-hold" && !taskStatus && (

@@ -1,10 +1,10 @@
-/** `atelier agents`: reads and changes what each agent may use, without the browser. */
+/** `atelier agents`: reads and changes what each role may use, without the browser. */
 import { changeTools, listTools } from "./agent-tools.ts";
 import type { AtelierService } from "./atelier-service.ts";
 
 export const AGENTS_USAGE = `Usage: atelier agents list [--format json]
-       atelier agents tools [<agent>,...|all] [--format json]
-       atelier agents set-tools <agent>,...|all [--disable <name>,...] [--enable <name>,...] [--format json]
+       atelier agents tools [<role>,...|all] [--format json]
+       atelier agents set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...] [--format json]
 Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.`;
 
 const split = (value: string | undefined) =>
@@ -23,7 +23,7 @@ export async function runAgentsCommand(options: {
   const { service } = options;
   const [action, who, ...extra] = options.args;
   if (action === "list" && options.args.length === 1) {
-    const catalog = await service.listAgents();
+    const catalog = await service.listRoles();
     const { id: here } = await service.getConfig();
     const external = (await service.listExternalAgents()).filter(
       (a) => a.initiativeId === here,
@@ -31,12 +31,10 @@ export async function runAgentsCommand(options: {
     return options.json
       ? JSON.stringify({ ...catalog, external }, null, 2)
       : [
-          ...catalog.agents.map(
-            (a) => `${a.id} (${a.capabilities.join(", ")}): ${a.work}`,
-          ),
+          ...catalog.roles.map((r) => `${r.id}: ${r.work}`),
           ...external.map(
             (a) =>
-              `${a.id} (${a.capabilities?.join(", ") ?? "everything"}): your own agent, ${a.status}`,
+              `${a.id} (${a.roles?.join(", ") ?? "all roles"}): your own agent, ${a.status}`,
           ),
         ].join("\n");
   }
@@ -50,13 +48,13 @@ export async function runAgentsCommand(options: {
     throw new Error(AGENTS_USAGE);
   }
   const known = await service.getKnownTools();
-  const all = await service.listAgentSettings();
+  const all = await service.listRoleSettings();
   const ids =
     who === undefined || who === "all" ? Object.keys(all) : split(who);
   for (const id of ids) {
     if (all[id]) continue;
     throw new Error(
-      `There is no agent "${id}". The agents are ${Object.keys(all).join(", ")}.`,
+      `There is no role "${id}". The roles are ${Object.keys(all).join(", ")}.`,
     );
   }
   const next = changes
@@ -66,15 +64,15 @@ export async function runAgentsCommand(options: {
       )
     : all;
 
-  const result = ids.flatMap((agent) => {
-    const own = next[agent]?.shared;
-    return own ? [{ agent, tools: listTools(own, known) }] : [];
+  const result = ids.flatMap((role) => {
+    const own = next[role]?.shared;
+    return own ? [{ role, tools: listTools(own, known) }] : [];
   });
   if (options.json) return JSON.stringify(result, null, 2);
   return result
-    .map(({ agent, tools }) =>
+    .map(({ role, tools }) =>
       [
-        agent,
+        role,
         ...tools.map(({ name, state, onThisMachine, tools: own }) => {
           const on = own?.filter((t) => t.on).map((t) => t.name);
           return [

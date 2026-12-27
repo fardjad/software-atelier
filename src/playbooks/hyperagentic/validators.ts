@@ -1,9 +1,9 @@
 import {
-  type AgentCatalog,
   buildArtifactDependencyGraph,
   detectDirectedCycles,
   isRecordedLink,
   type PlaybookValidator,
+  type RoleCatalog,
   recordArtifactId,
   type ValidationIssue,
 } from "../../model/index.ts";
@@ -329,13 +329,13 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
     });
   },
 
-  // 5. Steps that no agent can take, or that can never start
+  // 5. Steps with an unknown role, or that can never start
   (input) =>
     (input.records?.plan ?? []).flatMap((rec) =>
       planStepIssues(
         rec.data as unknown as ExecutablePlan,
         `record:plan:${rec.id}`,
-        input.agents,
+        input.roles,
       ),
     ),
 ];
@@ -343,7 +343,7 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
 function planStepIssues(
   plan: ExecutablePlan,
   artifactId: string,
-  catalog: AgentCatalog | undefined,
+  catalog: RoleCatalog | undefined,
 ): readonly ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const report = (
@@ -366,27 +366,21 @@ function planStepIssues(
     [...plan.steps, ...(plan.archivedSteps ?? [])].map((s) => s.id),
   );
 
-  for (const { id, title, capability, dependsOn, status } of plan.steps) {
-    if (catalog && capability) {
-      if (!catalog.capabilities.some((c) => c.id === capability)) {
-        report(
-          "error",
-          "plan-step-unknown-capability",
-          id,
-          `Step "${title}" has the unknown capability "${capability}".`,
-          `Use one of ${catalog.capabilities.map((c) => c.id).join(", ")}.`,
-        );
-      } else if (
-        status !== "done" &&
-        !catalog.agents.some((a) => a.capabilities.includes(capability))
-      ) {
-        report(
-          "warning",
-          "plan-step-without-agent",
-          id,
-          `No built-in agent has the capability "${capability}" of step "${title}".`,
-        );
-      }
+  for (const { id, title, role, dependsOn, status } of plan.steps) {
+    // A finished step can have a role that does not exist any more.
+    if (
+      catalog &&
+      role &&
+      status !== "done" &&
+      !catalog.roles.some((r) => r.id === role)
+    ) {
+      report(
+        "error",
+        "plan-step-unknown-role",
+        id,
+        `Step "${title}" has the unknown role "${role}".`,
+        `Use one of ${catalog.roles.map((r) => r.id).join(", ")}.`,
+      );
     }
     for (const dep of dependsOn ?? []) {
       if (!known.has(dep)) {

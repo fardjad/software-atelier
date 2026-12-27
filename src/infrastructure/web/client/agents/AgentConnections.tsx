@@ -48,8 +48,8 @@ export function AgentConnections({ state }: { readonly state: AgentsState }) {
         <p className="at-text-support text-xs">
           Found on this machine:{" "}
           {state.skills.join(", ") || "none yet, an agent looks when it starts"}
-          . Which agent gets which skill is in the settings of each agent.
-          Reload the agents after you add or change one.
+          . Which role gets which skill is in the settings of each role. Reload
+          the agents after you add or change one.
         </p>
       </section>
     </div>
@@ -66,7 +66,7 @@ function McpRow({
   readonly state: AgentsState;
 }) {
   const { name, status, login } = server;
-  const users = state.agents.filter(
+  const users = state.roles.filter(
     (a) => state.settings[a.id]?.mcpTools[name]?.length !== 0,
   );
   const actions: readonly (readonly [McpAction, string])[] =
@@ -88,7 +88,7 @@ function McpRow({
           {server.address}
         </span>
         <span className="at-text-support block text-xs">
-          {users.length === state.agents.length
+          {users.length === state.roles.length
             ? "Used by all agents"
             : users.length === 0
               ? "No agent uses it"

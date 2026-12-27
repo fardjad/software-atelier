@@ -1,8 +1,8 @@
 import {
-  type AgentCatalog,
-  agentCatalogOf,
   type Operation,
   type PlaybookBundle,
+  type RoleCatalog,
+  roleCatalogOf,
 } from "../model/index.ts";
 import { applyChangeSet } from "./operations/apply-change-set.ts";
 
@@ -31,7 +31,7 @@ export class PlaybookRegistry {
       );
     }
     this.#assertNewOperations(bundle.operations ?? [], id, null);
-    this.#assertAgentsFit(bundle);
+    this.#assertRolesFit(bundle);
     this.#bundles.set(id, bundle);
   }
 
@@ -58,16 +58,16 @@ export class PlaybookRegistry {
     );
   }
 
-  /** The agents for an initiative: those of Core, its Playbook, and the extensions of it. */
-  agents(playbookId: string): AgentCatalog {
-    return agentCatalogOf(this.list(), playbookId);
+  /** The roles for an initiative: those of Core, its Playbook, and the extensions of it. */
+  roles(playbookId: string): RoleCatalog {
+    return roleCatalogOf(this.list(), playbookId);
   }
 
-  /** Throws if the agents of a Playbook do not fit the ones that it is used with. */
-  #assertAgentsFit(bundle: PlaybookBundle): void {
+  /** Throws if the roles of a Playbook do not fit the ones that it is used with. */
+  #assertRolesFit(bundle: PlaybookBundle): void {
     const { id, extendsPlaybookId } = bundle.manifest;
     const others = this.list().filter((b) => b.manifest.id !== id);
-    agentCatalogOf([...others, bundle], extendsPlaybookId ?? id);
+    roleCatalogOf([...others, bundle], extendsPlaybookId ?? id);
   }
 
   /** Registering the same owner again replaces its operations, so those do not count as taken. */

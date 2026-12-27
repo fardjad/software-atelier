@@ -471,7 +471,7 @@ describe("instances", () => {
       // You chose the implementer, so only a new instance of it gets the task.
       const next = "implementer-9";
       await user.setActiveAgents(initiativeId, {
-        agents: [{ id: "implementer" }],
+        roles: [{ id: "implementer" }],
         instances: [next],
       });
       const mine = await until("the task", () =>

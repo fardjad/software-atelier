@@ -4,17 +4,17 @@ import { formatNavigationUrl, parseNavigationUrl } from "./navigation.ts";
 test("agent covers have shareable URLs without changing settings or instance routes", () => {
   const cover = {
     phase: "",
-    view: { kind: "agents", agentId: "a/b" },
+    view: { kind: "agents", roleId: "a/b" },
   } as const;
   expect(formatNavigationUrl(cover)).toBe("/agents/by-id/a%2Fb");
   expect(parseNavigationUrl("/agents/by-id/a%2Fb")).toEqual(cover);
-  expect(parseNavigationUrl("/agents/settings/scout")?.view).toEqual({
+  expect(parseNavigationUrl("/agents/settings/researcher")?.view).toEqual({
     kind: "agents",
     section: "settings",
-    agentId: "scout",
+    roleId: "researcher",
   });
-  expect(parseNavigationUrl("/agents/instances/scout-1")?.view).toEqual({
+  expect(parseNavigationUrl("/agents/instances/researcher-1")?.view).toEqual({
     kind: "agents",
-    instanceId: "scout-1",
+    instanceId: "researcher-1",
   });
 });

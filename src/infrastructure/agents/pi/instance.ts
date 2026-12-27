@@ -619,7 +619,7 @@ const { terminal, handle } = createBrowserTerminal((text) =>
 );
 let tui: TUI | undefined;
 let { models } = setup;
-const { agent, tools } = setup;
+const { role, tools } = setup;
 let { settings, trusted } = setup;
 const agentDir = join(setup.home, "pi");
 const modelRuntime = await ModelRuntime.create({
@@ -639,7 +639,7 @@ offer(models);
 const LARGEST_CONTEXT = 400_000;
 
 /** One that is sent by others must never wait for the project files that they have. */
-const mayEdit = !agent.answersAgents;
+const mayEdit = !role.answersAgents;
 const excluded = [
   // Scripts of codemode could call them although the model does not see them.
   ...(settings.shell ? [] : ["bash", "powershell"]),
@@ -695,7 +695,7 @@ const runtime = await createAgentSessionRuntime(
         appendSystemPromptOverride: () =>
           [
             TASK_INSTRUCTIONS,
-            agent.systemInstructions,
+            role.systemInstructions,
             settings.additionalInstructions,
           ].filter(Boolean),
         extensionFactories: [

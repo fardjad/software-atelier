@@ -12,7 +12,7 @@ afterEach(async () => {
 
 const entry = (at: Date, cost: number | null = 1) => ({
   at: at.toISOString(),
-  agentId: "editor",
+  roleId: "editor",
   instanceId: "editor-1",
   model: "a/model",
   input: 10,

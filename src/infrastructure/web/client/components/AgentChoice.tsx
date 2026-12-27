@@ -1,8 +1,7 @@
 import { type ReactNode, useState } from "react";
 import {
   ASSISTANT_ID,
-  autoAgentFor,
-  capabilitiesOf,
+  autoRoleFor,
   type ExternalAgentStatus,
   isAble,
   isTaskClaimable,
@@ -20,7 +19,7 @@ import {
  */
 export type AutoRule =
   | { readonly action: string; readonly last?: string }
-  | { readonly capability: string | undefined }
+  | { readonly role: string | undefined }
   | { readonly external: true };
 
 export const STATUS_LABEL: Readonly<Record<ExternalAgentStatus, string>> = {
@@ -33,7 +32,7 @@ export const STATUS_LABEL: Readonly<Record<ExternalAgentStatus, string>> = {
 function resolveAuto(
   { catalog, running, external }: NonNullable<ClientSnapshot["agents"]>,
   rule: AutoRule,
-): { readonly name: string; readonly oneOf: readonly string[] | null } {
+): { readonly name: string; readonly role: string | null } {
   const target =
     "action" in rule && rule.action === "self-dev-edit"
       ? "self-dev"
@@ -42,29 +41,22 @@ function resolveAuto(
     (a) => a.status !== "away" && (!a.target || a.target === target),
   );
   let builtIn: string | undefined;
-  let oneOf: readonly string[] | null = null;
+  let role: string | null = null;
   if ("action" in rule) {
     const { last } = rule;
     const lastExternal = there.find((a) => a.id === last);
     builtIn =
-      last && running.includes(last)
-        ? last
-        : autoAgentFor(catalog, rule.action);
-    oneOf = capabilitiesOf(catalog, builtIn);
-    if (lastExternal) return { name: lastExternal.name, oneOf };
-  } else if ("capability" in rule && rule.capability) {
-    const { capability } = rule;
-    const able = catalog.agents.filter((a) =>
-      a.capabilities.includes(capability),
-    );
-    builtIn = (able.find((a) => running.includes(a.id)) ?? able[0])?.id;
-    oneOf = [capability];
+      last && running.includes(last) ? last : autoRoleFor(catalog, rule.action);
+    role = builtIn;
+    if (lastExternal) return { name: lastExternal.name, role };
+  } else if ("role" in rule && rule.role) {
+    role = builtIn = rule.role;
   }
   const name =
     builtIn && running.includes(builtIn)
-      ? catalog.agents.find((a) => a.id === builtIn)?.name
-      : there.find((a) => isAble(a, oneOf))?.name;
-  return { name: name ?? "your own agent", oneOf };
+      ? catalog.roles.find((a) => a.id === builtIn)?.name
+      : there.find((a) => isAble(a, role))?.name;
+  return { name: name ?? "your own agent", role };
 }
 
 /** Chooses the agent for a request. An empty value means Auto. */
@@ -78,7 +70,7 @@ export function AgentChoice({
 }: {
   readonly snapshot: ClientSnapshot;
   readonly value: string;
-  readonly onChange: (agentId: string) => void;
+  readonly onChange: (agent: string) => void;
   /** Leave it out if it is not known here. */
   readonly auto?: AutoRule;
   readonly compact?: boolean;
@@ -89,12 +81,12 @@ export function AgentChoice({
   const { catalog, running, external } = agents;
   const auto = rule && resolveAuto(agents, rule);
   const own = external.find((a) => a.id === value);
-  const builtIn = catalog.agents.find((a) => a.id === value);
+  const builtIn = catalog.roles.find((a) => a.id === value);
   const note = own
     ? own.status === "away"
       ? `${own.name} is not there. This waits until it listens.`
-      : auto && !isAble(own, auto.oneOf)
-        ? `${own.name} did not say that it can do this (${auto.oneOf?.join(" or ")}).`
+      : auto && !isAble(own, auto.role)
+        ? `${own.name} does not have the role for this (${auto.role}).`
         : null
     : builtIn && !running.includes(value)
       ? `The ${builtIn.name} does not run. This waits until it does.`
@@ -113,8 +105,8 @@ export function AgentChoice({
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">{auto ? `Auto (${auto.name})` : "Auto"}</option>
-        <optgroup label="Built-in agents">
-          {[...catalog.agents]
+        <optgroup label="Roles">
+          {[...catalog.roles]
             .sort(
               (a, b) =>
                 Number(b.id === ASSISTANT_ID) - Number(a.id === ASSISTANT_ID),
@@ -231,6 +223,6 @@ export const agentNameOf = (
   id: string | undefined,
 ): string | undefined =>
   id &&
-  (snapshot?.agents?.catalog.agents.find((a) => a.id === id)?.name ??
+  (snapshot?.agents?.catalog.roles.find((a) => a.id === id)?.name ??
     snapshot?.agents?.external.find((a) => a.id === id)?.name ??
     id);

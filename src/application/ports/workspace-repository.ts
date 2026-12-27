@@ -1,7 +1,5 @@
 import type {
   ActiveAgents,
-  AgentCatalog,
-  AgentSettings,
   ArchivedIteration,
   CollectionRecord,
   CollectionRecordsMap,
@@ -21,6 +19,8 @@ import type {
   PersonalSettings,
   Playbook,
   PlaybookBundle,
+  RoleCatalog,
+  RoleSettings,
   Signal,
   WorkspaceConfig,
   WorkspaceValidationReport,
@@ -57,7 +57,7 @@ export interface WorkspaceSnapshot {
   readonly validation: WorkspaceValidationReport;
   /** The built-in agents of this initiative, and which of them run now. */
   readonly agents?: {
-    readonly catalog: AgentCatalog;
+    readonly catalog: RoleCatalog;
     readonly running: readonly string[];
     /** The agents that the user runs. */
     readonly external: readonly ExternalAgentState[];
@@ -133,19 +133,19 @@ export interface WorkspaceRepository {
   getExternalAgents(): Promise<readonly ExternalAgent[]>;
   saveExternalAgents(agents: readonly ExternalAgent[]): Promise<void>;
   /** What the current initiative saved for each agent, without values that are not set. */
-  getSharedAgentSettings(): Promise<
-    Readonly<Record<string, Partial<AgentSettings>>>
+  getSharedRoleSettings(): Promise<
+    Readonly<Record<string, Partial<RoleSettings>>>
   >;
-  saveSharedAgentSettings(
-    agentId: string,
-    settings: Partial<AgentSettings>,
+  saveSharedRoleSettings(
+    roleId: string,
+    settings: Partial<RoleSettings>,
   ): Promise<void>;
   /** The choices of this person for the current initiative. They stay on this machine. */
-  getPersonalAgentSettings(): Promise<
+  getPersonalRoleSettings(): Promise<
     Readonly<Record<string, PersonalSettings>>
   >;
-  savePersonalAgentSettings(
-    agentId: string,
+  savePersonalRoleSettings(
+    roleId: string,
     settings: PersonalSettings,
   ): Promise<void>;
   /** The skills and MCP servers that agents found on this machine. */

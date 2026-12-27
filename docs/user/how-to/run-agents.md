@@ -1,6 +1,6 @@
 # Run built-in agents
 
-Atelier has agents of its own that work on your comments, decisions, and plans. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service. If you turn off shell commands for an agent, it needs [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd) on your computer to search files.
+Atelier has agents of its own that work on your comments, decisions, and plans. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service. If you turn off shell commands for a role, it needs [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd) on your computer to search files.
 
 You can still use your own coding agent, also together with the built-in ones. See [Use your own agents](#use-your-own-agents).
 
@@ -9,32 +9,35 @@ You can still use your own coding agent, also together with the built-in ones. S
 1. Start the web app in your project with `atelier serve`.
 2. Open **Agents** in the sidebar. It shows the command that starts the controller for the open initiative, such as `atelier controller --initiative ws-1a2b3c4d`. Run it in a second terminal and leave it running.
 3. Open **Agents > Connections** and enter your key. OpenRouter has a separate address for the EU. Atelier keeps the key in the password store of your system.
-4. Open **Agents > Settings** and choose a model for each agent that you want to use. The list shows the price for a million tokens of input and output, and the score for intelligence. Below your choice, you also see the price for large requests, and whether the service keeps prompts. An agent without a model does nothing, and its tasks wait. **Agents > Instances** says so too.
+4. Open **Agents > Settings** and choose a model for each role that you want to use. The list shows the price for a million tokens of input and output, and the score for intelligence. Below your choice, you also see the price for large requests, and whether the service keeps prompts. A role without a model does nothing, and its tasks wait. **Agents > Instances** says so too.
 
 Then write a comment on a page and send it. Under **Agents**, you see who works on it, and the result appears at your comment. If you press Ctrl+C in the terminal of the controller, unfinished tasks are available again.
 
-## Choose an agent
+## Choose a role or an agent
 
-| Agent       | Work                                                          |
+A role is the setup for one kind of work, with its own instructions, model, tools, and limits. Each instance runs one role.
+
+| Role        | Work                                                          |
 | ----------- | ------------------------------------------------------------- |
 | Assistant   | Chat, questions about the project, and small mixed tasks      |
-| Architect   | Decisions, grilling, design, plans, and hard code steps       |
-| Scout       | Finds things out in sources, logs, and code, and reports back |
+| Architect   | Decisions, grilling, design, and plans                        |
+| Researcher  | Finds things out in sources, logs, and code, and reports back |
 | Editor      | Simple comments, applying decisions, and documentation        |
-| Implementer | Code steps with a known approach                              |
+| Engineer    | Hard code steps that need design along the way                |
+| Implementer | Clear code steps with a known approach                        |
 | Reviewer    | Plans, risky code, and contradictions between pages           |
 
-With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent wherever you send something: for a comment, a plan step or a whole plan, a grilling, an answer, and next to the buttons that send work. If you chose an agent that is not there, the task waits for it, and you can give it to another one while it waits. If one of your own agents asked a question, your answer goes to your own agents, also while built-in agents run. If you have several, choose one next to the answer. For questions of built-in agents, the editor records an answer that only selects an option. The architect gets answers in your own words.
+With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the role that it names. You can choose another role or one of your own agents wherever you send something: for a comment, a plan step or a whole plan, a grilling, an answer, and next to the buttons that send work. If you chose one that is not there, the task waits for it, and you can give it to another one while it waits. If one of your own agents asked a question, your answer goes to your own agents, also while built-in agents run. If you have several, choose one next to the answer. For questions of built-in agents, the editor records an answer that only selects an option. The architect gets answers in your own words.
 
-The reviewer works on plan steps with the capability `review`, checks a page at the end of a grilling, and does what you send to it yourself. Agents add such a step after risky or larger code changes. If a plan changes code without one, its page says so, and you can still execute it.
+The reviewer works on plan steps with the role `reviewer`, checks a page at the end of a grilling, and does what you send to it yourself. Agents add such a step after risky or larger code changes. If a plan changes code without one, its page says so, and you can still execute it.
 
-A strong model helps the architect most. The scout reads a lot and answers briefly, so a cheap model saves the most there.
+A strong model helps the architect and the engineer most. The researcher reads a lot and answers briefly, so a cheap model saves the most there.
 
 Every request sends everything that the instance remembers. Above 400,000 tokens, or earlier if the model holds less, the older part is therefore replaced by a summary. The agent may then read some files again.
 
 ## Use your own agents
 
-An agent that you run yourself, such as Claude Code, works for one initiative. Open **Agents** in this initiative, give the agent a name under **Connect an agent**, choose what it does, copy the prompt, and give it to the agent in the folder of your project.
+An agent that you run yourself, such as Claude Code, works for one initiative. Open **Agents** in this initiative, give the agent a name under **Connect an agent**, choose its roles, copy the prompt, and give it to the agent in the folder of your project.
 
 The prompt tells it to read the instructions of Atelier and to start a listener:
 
@@ -44,34 +47,34 @@ atelier listen --agent claude-code --name "Claude Code" --initiative <id> --once
 
 It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
 
-The pencil next to an agent changes its name and what it does. This applies at once, and the agent does not have to connect again.
+The pencil next to an agent changes its name and its roles. This applies at once, and the agent does not have to connect again.
 
 Agents that are not there can be removed from the list, and they come back when they listen again.
 
-Such an agent can do everything, unless its listener says what it can do. This one only gets reviews and research with **Auto**:
+Such an agent takes all roles, unless its listener lists some. This one only gets reviews and research with **Auto**:
 
 ```bash
-atelier listen --agent critic --can review --can research --initiative <id> --once
+atelier listen --agent critic --role reviewer --role researcher --initiative <id> --once
 ```
 
-With **Auto**, a built-in agent that runs comes first, and your own agents get the rest. To give your own agent more, choose it when you send something. Atelier does not know the model or the cost of your own agents.
+With **Auto**, Atelier uses a role that runs first, and your own agents get the rest. To give your own agent more, choose it when you send something. Atelier does not know the model or the cost of your own agents.
 
 ## Work with an agent
 
 - Open an instance to see its console, and type to it. A message changes what it is doing, and Alt+Enter sends one for afterwards. Esc stops it.
 - An agent asks you if it needs a decision. Answer in its console or on the page with the open questions.
 - Reply to a comment to continue the conversation.
-- Set a limit for each task in the settings of an agent, and one for each day under **Costs**.
+- Set a limit for each task in the settings of a role, and one for each day under **Costs**.
 
 ## Add instructions, skills, and MCP servers
 
-Agents follow the `AGENTS.md` of your project. You can add instructions for one agent in its settings. The instructions that it already has are shown there as well, and they cannot be changed.
+Agents follow the `AGENTS.md` of your project. You can add instructions for one role in its settings. The instructions that it already has are shown there as well, and they cannot be changed.
 
-Skills and MCP servers come from the same files as for [Pi](https://github.com/earendil-works/pi). Turn off what an agent does not need, in its settings or for several agents at once:
+Skills and MCP servers come from the same files as for [Pi](https://github.com/earendil-works/pi). Turn off what a role does not need, in its settings or for several roles at once:
 
 ```bash
 atelier agents tools
-atelier agents set-tools editor,scout --disable "mcp:wiki/delete_*"
+atelier agents set-tools editor,researcher --disable "mcp:wiki/delete_*"
 ```
 
 If a project brings its own, the controller asks once whether you trust it. After you changed these files, reload the agents.
@@ -92,7 +95,7 @@ To do a single round without the last check, turn off **Repeat until nothing is 
 
 ## Execute a plan
 
-Each step of a plan needs a capability, such as `implement` or `review`. It can name the steps that come first and what has to be true when it is done. **Execute Actionable** sends all open steps. Afterwards, the editor has the checks of the plan run and submits a build report.
+Each step of a plan names a role, such as `implementer` or `reviewer`. It can name the steps that come first and what has to be true when it is done. **Execute Actionable** sends all open steps. Afterwards, the editor has the checks of the plan run and submits a build report.
 
 A review fails if the plan is not met, or if it finds a problem that can happen in realistic use or that an attacker could cause. Smaller problems are only mentioned in its result. If a review fails, a button on the plan page sends its findings to the step that has to be fixed, and the review runs again.
 
@@ -104,7 +107,7 @@ Instructions tell an agent what to do. They do not stop it from doing something 
 - Without a shell, an agent can still read and change files with its file tools, also outside the project. These tools refuse `.env` files and wait while another agent changes the project.
 - What an agent reads is sent to the model service, and text in it can mislead the agent.
 
-Every agent has a shell until you turn it off in its settings. Use agents only on projects that you trust, turn the shell off where it is not needed, and use a key with a spending limit. The [security policy](../../../SECURITY.md#built-in-agents) lists the details.
+Every role has a shell until you turn it off in its settings. Use agents only on projects that you trust, turn the shell off where it is not needed, and use a key with a spending limit. The [security policy](../../../SECURITY.md#built-in-agents) lists the details.
 
 ## Look things up
 

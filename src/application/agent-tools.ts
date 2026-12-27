@@ -2,9 +2,9 @@
  * Turns skills, MCP servers, and single tools on or off by name, for the CLI.
  * The names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`, and `*` matches anything.
  */
-import type { AgentSettings } from "../model/index.ts";
+import type { RoleSettings } from "../model/index.ts";
 
-type ToolSettings = Pick<AgentSettings, "skillsOff" | "mcpTools">;
+type ToolSettings = Pick<RoleSettings, "skillsOff" | "mcpTools">;
 
 /** What was found on this machine. */
 export interface KnownTools {

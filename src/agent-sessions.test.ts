@@ -1,6 +1,6 @@
 /** Which tasks an instance gets together, and when it keeps its context. */
 import { afterEach, describe, expect, test } from "bun:test";
-import type { AgentSettings } from "./model/index.ts";
+import type { RoleSettings } from "./model/index.ts";
 import {
   accessTo,
   cleanups,
@@ -23,12 +23,12 @@ interface Told {
 }
 
 async function start(
-  editor: Partial<AgentSettings> = {},
+  editor: Partial<RoleSettings> = {},
   /** A minute of idle time. */
   minuteMs = 60_000,
 ) {
   const web = await setUpAgents();
-  const change = (settings: Partial<AgentSettings>) =>
+  const change = (settings: Partial<RoleSettings>) =>
     web.user.changeSharedSettings(["editor"], () => settings);
   await change(editor);
   const page = (slug: string, body: string) =>
@@ -229,7 +229,7 @@ describe("a reply", () => {
     });
     await web.send();
     const { instance } = await web.next(1);
-    expect(instance.setup.agent.id).toBe("architect");
+    expect(instance.setup.role.id).toBe("architect");
     // A reply waits for what comes before it in the thread.
     const early = await web.reply(root.id, "Also the price");
     await Bun.sleep(80);
@@ -246,7 +246,7 @@ describe("a reply", () => {
 
     await web.reply(root.id, "Fix the typo", "editor");
     const third = await until("the editor", () =>
-      web.all().find((t) => t.instance.setup.agent.id === "editor"),
+      web.all().find((t) => t.instance.setup.role.id === "editor"),
     );
     expect(third.fresh).toBe(true);
     expect(third.prompt).toContain("- User: Also the price");
@@ -255,7 +255,7 @@ describe("a reply", () => {
     await web.reply(early.comment.id, "And this");
     const fourth = await until(
       "the editor again",
-      () => web.all().filter((t) => t.instance.setup.agent.id === "editor")[1],
+      () => web.all().filter((t) => t.instance.setup.role.id === "editor")[1],
     );
     expect(fourth.fresh).toBe(false);
     await web.complete(fourth.instance);

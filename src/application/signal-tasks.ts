@@ -1,5 +1,4 @@
 import {
-  type AgentCatalog,
   awaitedRecords,
   type ChangeList,
   type CheckResult,
@@ -14,6 +13,7 @@ import {
   MESSAGE_ACTION,
   type PlaybookBundle,
   type RecordRef,
+  type RoleCatalog,
   type Signal,
   type SignalItem,
   type SignalMode,
@@ -64,7 +64,7 @@ export interface TaskHost {
   readonly notify: (reason: string) => void;
   readonly inInitiative: <T>(id: string, fn: () => Promise<T>) => Promise<T>;
   /** What the Playbook of the current initiative adds to tasks, or null if it is not loaded. */
-  readonly agents: () => Promise<AgentCatalog>;
+  readonly roles: () => Promise<RoleCatalog>;
   readonly currentPlaybook: () => Promise<Pick<
     PlaybookBundle,
     "isRecordSettled" | "taskSources"
@@ -1054,10 +1054,10 @@ export class SignalTasks {
       (a) => a.id === by.agent && a.initiativeId === by.initiativeId,
     );
     if (!saved) return by;
-    const { capabilities: _said, ...rest } = by;
+    const { roles: _said, ...rest } = by;
     return {
       ...rest,
-      ...(saved.capabilities ? { capabilities: saved.capabilities } : {}),
+      ...(saved.roles ? { roles: saved.roles } : {}),
     };
   }
 
@@ -1599,7 +1599,7 @@ export class SignalTasks {
           const handlers = playbook.taskSources?.filter((h) => h.needs) ?? [];
           const records = handlers.length > 0 ? await this.#records() : {};
           return {
-            catalog: await this.#host.agents(),
+            catalog: await this.#host.roles(),
             needsOf: (source: TaskSource) =>
               handlers
                 .find((h) => h.kind === source.kind)
@@ -1685,7 +1685,7 @@ export class SignalTasks {
             agent: null,
             active: false,
             editsProjectFiles: true,
-            oneOf: null,
+            role: null,
             needs: null,
           },
           { instance: held.tasks?.[index]?.instance },

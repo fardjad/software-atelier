@@ -16,11 +16,11 @@ export function ManageButtons({
   const instances = state.instances.filter(
     (i) =>
       (target.instanceId === undefined || i.id === target.instanceId) &&
-      (target.agentId === undefined || i.agentId === target.agentId),
+      (target.roleId === undefined || i.roleId === target.roleId),
   );
   const waiting = instances.filter((i) => i.next === "restart");
   const off = instances.length === 0 || !state.connected;
-  const all = target.instanceId === undefined && target.agentId === undefined;
+  const all = target.instanceId === undefined && target.roleId === undefined;
   const suffix = all ? " all" : "";
   const style =
     "at-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-xs disabled:opacity-40";

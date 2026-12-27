@@ -20,8 +20,9 @@ afterEach(async () => {
 const ALL = [
   "assistant",
   "architect",
-  "scout",
+  "researcher",
   "editor",
+  "engineer",
   "implementer",
   "reviewer",
 ];
@@ -55,7 +56,7 @@ async function setup() {
     service.setActiveAgents(
       initiative,
       {
-        agents: agents.map((id) => ({
+        roles: agents.map((id) => ({
           id,
           ...(id === noModel ? { problem: `The ${id} has no model` } : {}),
         })),
@@ -158,9 +159,9 @@ async function setup() {
 }
 
 const chain = [
-  { id: "a", capability: "implement" },
-  { id: "b", capability: "implement", dependsOn: ["a"] },
-  { id: "c", capability: "review", dependsOn: ["b"] },
+  { id: "a", role: "implementer" },
+  { id: "b", role: "implementer", dependsOn: ["a"] },
+  { id: "c", role: "reviewer", dependsOn: ["b"] },
 ];
 
 describe("which agent gets a task", () => {
@@ -172,7 +173,7 @@ describe("which agent gets a task", () => {
       ["self-dev-edit", "implementer"],
       ["grill", "architect"],
       ["answer-question", "architect"],
-      ["fetch-source", "scout"],
+      ["fetch-source", "researcher"],
       ["chat", "assistant"],
     ] as const) {
       await send({ action });
@@ -293,7 +294,7 @@ describe("which agent gets a task", () => {
     const { activate, claim, savePlan, execute, send, open, home } =
       await setup();
     await activate(["editor"]);
-    await savePlan([{ id: "a" }, { id: "b", capability: "implement" }]);
+    await savePlan([{ id: "a" }, { id: "b", role: "implementer" }]);
     await execute();
     await send({ message: "for the editor" });
     const own = await claim();
@@ -345,7 +346,7 @@ describe("agents that the user runs", () => {
           id,
           initiativeId,
           name: id.toUpperCase(),
-          ...(can ? { capabilities: can } : {}),
+          ...(can ? { roles: can } : {}),
           ...(target ? { target } : {}),
         },
         ttl,
@@ -364,7 +365,7 @@ describe("agents that the user runs", () => {
           external: true,
           initiativeId,
           agent: id,
-          ...(can ? { capabilities: can } : {}),
+          ...(can ? { roles: can } : {}),
         },
       );
       if (!work) return null;
@@ -437,26 +438,26 @@ describe("agents that the user runs", () => {
     expect(await claim("architect")).not.toBeNull();
   });
 
-  test("Auto gives an agent only what it can do", async () => {
+  test("Auto gives an agent only the work of its roles", async () => {
     const { claimAs, listen, savePlan, execute, send, holdups } =
       await setupOwn();
     await savePlan([
-      { id: "a", capability: "implement" },
-      { id: "b", capability: "review" },
+      { id: "a", role: "implementer" },
+      { id: "b", role: "reviewer" },
     ]);
     await execute();
-    await listen("critic", ["review"]);
+    await listen("critic", ["reviewer"]);
     expect(await holdups()).toEqual([
-      "No agent that is there can do this. It needs the capability implement",
+      "No agent with the role implementer is there",
     ]);
-    const work = await claimAs("critic", ["review"]);
+    const work = await claimAs("critic", ["reviewer"]);
     expect(work?.ids).toEqual(["b"]);
     await work?.finish();
     await send({ message: "a comment" });
-    expect(await claimAs("critic", ["review"])).toBeNull();
+    expect(await claimAs("critic", ["reviewer"])).toBeNull();
     // It chose itself what it lists, so your choice counts more.
     await send({ message: "chosen", agent: "critic" });
-    expect((await claimAs("critic", ["review"]))?.ids).toEqual(["chosen"]);
+    expect((await claimAs("critic", ["reviewer"]))?.ids).toEqual(["chosen"]);
   });
 
   test("agents share a plan, and a step waits for the one before it", async () => {
@@ -486,7 +487,7 @@ describe("agents that the user runs", () => {
     const { claimAs, listen, send, statusOf, holdups } = await setupOwn();
     await listen("claude");
     await listen("other");
-    await listen("critic", ["review"]);
+    await listen("critic", ["reviewer"]);
     await send({ message: "one", agent: "claude" });
     const one = await claimAs("claude");
     expect(await statusOf("claude")).toBe("working");
@@ -495,7 +496,7 @@ describe("agents that the user runs", () => {
     expect(await holdups()).toEqual(['Project files are in use by "one"']);
     // A reviewer changes no files, so it does not have to wait.
     await send({ message: "three", agent: "critic" });
-    expect((await claimAs("critic", ["review"]))?.ids).toEqual(["three"]);
+    expect((await claimAs("critic", ["reviewer"]))?.ids).toEqual(["three"]);
     await one?.finish();
     expect((await claimAs("other"))?.ids).toEqual(["two"]);
   });
@@ -581,26 +582,26 @@ describe("agents that the user runs", () => {
     ]);
   });
 
-  test("the user can change its name and what it does", async () => {
+  test("the user can change its name and roles", async () => {
     const { api, claimAs, listen, savePlan, execute, send, service, holdups } =
       await setupOwn();
-    await listen("critic", ["review"]);
-    await savePlan([{ id: "a", capability: "implement" }]);
+    await listen("critic", ["reviewer"]);
+    await savePlan([{ id: "a", role: "implementer" }]);
     await execute();
-    expect(await claimAs("critic", ["review"])).toBeNull();
-    const change = (name: string, capabilities: readonly string[]) =>
-      api("PATCH", "/api/external-agents/critic", { name, capabilities });
-    expect((await change("Maker", ["implement"])).status).toBe(200);
+    expect(await claimAs("critic", ["reviewer"])).toBeNull();
+    const change = (name: string, roles: readonly string[]) =>
+      api("PATCH", "/api/external-agents/critic", { name, roles });
+    expect((await change("Maker", ["implementer"])).status).toBe(200);
     // Its listener still runs with the old command, and says the same as before.
     const agent = async () =>
       (await service.getSnapshot()).agents?.external?.[0];
-    await listen("critic", ["review"]);
+    await listen("critic", ["reviewer"]);
     expect(await agent()).toMatchObject({
       id: "critic",
       name: "Maker",
-      capabilities: ["implement"],
+      roles: ["implementer"],
     });
-    const work = await claimAs("critic", ["review"]);
+    const work = await claimAs("critic", ["reviewer"]);
     expect(work?.ids).toEqual(["a"]);
     await work?.finish();
 
@@ -608,19 +609,19 @@ describe("agents that the user runs", () => {
     const [home] = (await service.listExternalAgents()).map(
       (a) => a.initiativeId,
     );
-    const say = (name: string, capabilities: readonly string[]) =>
+    const say = (name: string, roles: readonly string[]) =>
       service.announceExternalAgent({
         id: "critic",
         initiativeId: home ?? "",
         name,
-        capabilities,
+        roles,
       });
-    expect((await say("Maker", ["implement"])).name).toBe("Maker");
-    expect((await say("CRITIC", ["review"])).name).toBe("Maker");
+    expect((await say("Maker", ["implementer"])).name).toBe("Maker");
+    expect((await say("CRITIC", ["reviewer"])).name).toBe("Maker");
     // Somebody connected it again with something else.
-    expect(await say("Writer", ["author"])).toMatchObject({
+    expect(await say("Writer", ["editor"])).toMatchObject({
       name: "Writer",
-      capabilities: ["author"],
+      roles: ["editor"],
     });
 
     expect((await change("Editor", [])).status).toBeGreaterThanOrEqual(400);
@@ -629,8 +630,8 @@ describe("agents that the user runs", () => {
       400,
     );
     await change("Critic", []);
-    expect((await agent())?.capabilities).toBeUndefined();
-    await listen("critic", ["author"], -1);
+    expect((await agent())?.roles).toBeUndefined();
+    await listen("critic", ["editor"], -1);
     await send({ agent: "critic" });
     expect(await holdups()).toEqual([
       "Waits for CRITIC, which is not listening",
@@ -672,7 +673,7 @@ describe("agents that the user runs", () => {
   test("acknowledging a signal leaves the work of others alone", async () => {
     const { claimAs, listen, send, service } = await setupOwn();
     await listen("claude");
-    await listen("other", ["review"]);
+    await listen("other", ["reviewer"]);
     const signal = await send(
       { message: "one", agent: "claude" },
       { message: "two", agent: "other" },
@@ -682,15 +683,15 @@ describe("agents that the user runs", () => {
     const statuses = async () =>
       (await service.getSnapshot()).signals[0]?.tasks?.map((t) => t.status);
     expect(await statuses()).toEqual(["done", "ready"]);
-    expect((await claimAs("other", ["review"]))?.ids).toEqual(["two"]);
+    expect((await claimAs("other", ["reviewer"]))?.ids).toEqual(["two"]);
   });
 
   test("says who it is, and can be removed when it is gone", async () => {
     const { listen, service, statusOf, api } = await setupOwn();
     await expect(listen("Claude Code")).rejects.toThrow("Invalid agent");
-    await expect(listen("editor")).rejects.toThrow("built-in agent");
+    await expect(listen("editor")).rejects.toThrow("is a role in Atelier");
     await expect(listen("claude", ["dance"])).rejects.toThrow(
-      /Unknown capability "dance". Known: .*review/,
+      /Unknown role "dance". Known: .*reviewer/,
     );
     await listen("claude");
     expect(await statusOf("claude")).toBe("listening");
@@ -828,27 +829,27 @@ describe("project files and pages", () => {
       await setup();
     await activate();
     await savePlan([
-      { id: "a", capability: "implement" },
-      { id: "b", capability: "implement-hard" },
-      { id: "c", capability: "research" },
+      { id: "a", role: "implementer" },
+      { id: "b", role: "engineer" },
+      { id: "c", role: "researcher" },
     ]);
     await execute();
     const a = await claim("implementer");
-    expect(await claim("architect")).toBeNull();
-    const scout = await claim("scout");
-    expect(scout?.ids).toEqual(["c"]);
+    expect(await claim("engineer")).toBeNull();
+    const researcher = await claim("researcher");
+    expect(researcher?.ids).toEqual(["c"]);
     expect(await holdups()).toEqual(['Project files are in use by "Step a"']);
     // An agent that needs the files later has to wait as well.
-    expect(await service.setProjectPlace(scout?.claimId ?? "", true)).toContain(
-      "Step a",
-    );
+    expect(
+      await service.setProjectPlace(researcher?.claimId ?? "", true),
+    ).toContain("Step a");
     await a?.finish();
     expect(
-      await service.setProjectPlace(scout?.claimId ?? "", true),
+      await service.setProjectPlace(researcher?.claimId ?? "", true),
     ).toBeNull();
-    expect(await claim("architect")).toBeNull();
-    await service.setProjectPlace(scout?.claimId ?? "", false);
-    expect((await claim("architect"))?.ids).toEqual(["b"]);
+    expect(await claim("engineer")).toBeNull();
+    await service.setProjectPlace(researcher?.claimId ?? "", false);
+    expect((await claim("engineer"))?.ids).toEqual(["b"]);
   });
 
   test("the place is shared by all initiatives and your own agent", async () => {
@@ -858,7 +859,7 @@ describe("project files and pages", () => {
     await service.switchInitiative(home);
     await activate();
     await activate(ALL, { initiative: other.id });
-    await savePlan([{ id: "a", capability: "implement" }]);
+    await savePlan([{ id: "a", role: "implementer" }]);
     await execute();
     await service.inInitiative(other.id, () =>
       send({ action: "self-dev-edit", message: "elsewhere" }),
@@ -869,7 +870,7 @@ describe("project files and pages", () => {
     await a?.finish();
     const b = await claim("implementer", other.id);
     expect(b?.ids).toEqual(["elsewhere"]);
-    // A step without a capability goes to your own agent, which counts as changing files.
+    // A step without a role goes to your own agent, which counts as changing files.
     await savePlan([{ id: "own" }]);
     await execute();
     expect(await claim()).toBeNull();
@@ -911,21 +912,21 @@ describe("project files and pages", () => {
     await activate();
     await service.upsertRecord("questions", { title: "Which?" }, "q");
     await savePlan([
-      { id: "a", capability: "implement" },
-      { id: "b", capability: "implement-hard" },
+      { id: "a", role: "implementer" },
+      { id: "b", role: "engineer" },
     ]);
     await execute();
     const a = await claim("implementer");
     await a?.finish("waiting", undefined, "q");
-    expect(await claim("architect")).toBeNull();
+    expect(await claim("engineer")).toBeNull();
     expect((await holdups())[0]).toContain("which waits for your answer");
     // Its instance is gone, so nothing can change the files any more.
-    await activate(ALL, { instances: ["architect"] });
-    const b = await claim("architect");
+    await activate(ALL, { instances: ["engineer"] });
+    const b = await claim("engineer");
     expect(b?.ids).toEqual(["b"]);
 
     await plan("PATCH", "plan/steps/b", { status: "on-hold" });
-    await savePlan([{ id: "c", capability: "implement" }]);
+    await savePlan([{ id: "c", role: "implementer" }]);
     await execute();
     await activate();
     expect(await claim("implementer")).toBeNull();
@@ -988,7 +989,7 @@ describe("choosing an agent", () => {
   test("a step goes to the chosen agent, and the plan does not say so", async () => {
     const { activate, claim, savePlan, plan, service } = await setup();
     await activate();
-    await savePlan([{ id: "a", capability: "implement" }]);
+    await savePlan([{ id: "a", role: "implementer" }]);
     await plan("POST", "plan/execute", { agents: { a: "architect" } });
     expect(await claim("implementer")).toBeNull();
     const work = await claim("architect");

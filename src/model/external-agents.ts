@@ -1,11 +1,10 @@
 /** The agents that the user runs, such as Claude Code. Atelier only knows what their listeners say. */
-import type { AgentCatalog } from "./agents.ts";
 import type { Signal, SignalTarget } from "./signals.ts";
 
 export const EXTERNAL_AGENT_ID = /^[a-z0-9][a-z0-9.-]*$/;
 
 /** What the user can change while the agent is connected. */
-export type ExternalAgentProfile = Pick<ExternalAgent, "name" | "capabilities">;
+export type ExternalAgentProfile = Pick<ExternalAgent, "name" | "roles">;
 
 export interface ExternalAgent {
   readonly id: string;
@@ -13,10 +12,10 @@ export interface ExternalAgent {
   readonly initiativeId: string;
   /** What the user sees. */
   readonly name: string;
-  /** The capabilities that it listed. Without this field, it can do everything. */
-  readonly capabilities?: readonly string[];
+  /** The roles that it takes. Without this field, it takes all of them. */
+  readonly roles?: readonly string[];
   /**
-   * Set if the user changed the name or the capabilities. This is what the listener said before,
+   * Set if the user changed the name or the roles. This is what the listener said before,
    * so an agent that repeats its old command does not undo the change.
    */
   readonly before?: ExternalAgentProfile;
@@ -57,21 +56,11 @@ export function externalAgentStatus(
   return Date.parse(agent.listeningUntil) > now ? "listening" : "away";
 }
 
-/** Whether it has one of these capabilities. Null means that any agent can do the work. */
+/** Whether it takes this role. Null means that any agent can do the work. */
 export const isAble = (
-  agent: Pick<ExternalAgent, "capabilities">,
-  oneOf: readonly string[] | null,
-): boolean =>
-  !agent.capabilities ||
-  !oneOf ||
-  oneOf.some((id) => agent.capabilities?.includes(id));
-
-/** What an agent needs for a kind of work that has no capability of its own. */
-export const capabilitiesOf = (
-  catalog: AgentCatalog,
-  agentId: string | undefined,
-): readonly string[] | null =>
-  catalog.agents.find((a) => a.id === agentId)?.capabilities ?? null;
+  agent: Pick<ExternalAgent, "roles">,
+  role: string | null,
+): boolean => !agent.roles || !role || agent.roles.includes(role);
 
 /** Makes an id from the name that the user chose. It is empty if the name has nothing to use. */
 export const externalAgentIdFrom = (name: string): string =>

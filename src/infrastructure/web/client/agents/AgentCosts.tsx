@@ -14,11 +14,11 @@ export function AgentCosts({
 }) {
   const started = state.groups.filter((s) => s.startedAt);
   const { usage } = state;
-  const rows = Object.entries(usage.agents)
+  const rows = Object.entries(usage.roles)
     .map(([id, totals]) => ({ id, ...totals }))
     .sort((a, b) => b.cost - a.cost);
   const highest = Math.max(...rows.map((r) => r.cost), 0.0001);
-  // A scout counts toward the task that asked for it.
+  // A helper counts toward the task that asked for it.
   const groups = started
     .filter((s) => !s.parentId)
     .map((s) => ({
@@ -44,12 +44,12 @@ export function AgentCosts({
       </p>
       <DayLimit state={state} />
       <section data-atelier-component="agents-costs-by-agent">
-        <h3 className="mb-1.5 text-sm font-semibold">By agent</h3>
+        <h3 className="mb-1.5 text-sm font-semibold">By role</h3>
         <div className="at-surface overflow-x-auto border">
           <table className="w-full text-left text-sm">
             <thead className="at-text-muted text-xs">
               <tr>
-                <th className="px-3 py-2 font-medium">Agent</th>
+                <th className="px-3 py-2 font-medium">Role</th>
                 <th className="w-2/5 px-3 py-2 font-medium">Cost</th>
                 <th className="px-3 py-2 text-right font-medium">Input</th>
                 <th className="px-3 py-2 text-right font-medium">Cached</th>
@@ -109,7 +109,7 @@ export function AgentCosts({
                 <span className="min-w-0 truncate">
                   {group.title}{" "}
                   <span className="at-text-muted text-xs">
-                    {agentName(state, group.agentId)}
+                    {agentName(state, group.roleId)}
                   </span>
                 </span>
                 <span className="shrink-0 tabular-nums">

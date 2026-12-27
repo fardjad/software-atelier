@@ -6,10 +6,10 @@ import type {
   McpServerConfig,
   McpServerEntry,
 } from "@earendil-works/pi-coding-agent";
-import type { AgentSettings } from "../../../model/index.ts";
+import type { RoleSettings } from "../../../model/index.ts";
 
 type Json = Readonly<Record<string, unknown>>;
-type McpTools = AgentSettings["mcpTools"];
+type McpTools = RoleSettings["mcpTools"];
 
 const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);

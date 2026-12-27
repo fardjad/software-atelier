@@ -9,7 +9,7 @@ import {
 } from "./infrastructure/agents/bun-options.ts";
 import { codeVersion } from "./infrastructure/agents/code-version.ts";
 import { openProjectTrust } from "./infrastructure/agents/project-trust.ts";
-import type { AgentSettings } from "./model/index.ts";
+import type { RoleSettings } from "./model/index.ts";
 import {
   accessTo,
   cleanups,
@@ -38,7 +38,7 @@ const mcpServer = (exposure = "direct") => ({
 
 async function start(
   answer: (request: ModelRequest) => Answer,
-  settings: Partial<AgentSettings> = {},
+  settings: Partial<RoleSettings> = {},
   trusted = true,
 ) {
   const home = await mkdtemp(join(tmpdir(), "atelier-user-"));
@@ -326,7 +326,7 @@ describe("the project and the code", () => {
     await web.user.flushQueuedComments("self-dev");
     const implementer = await instance();
     const prompt = await until("task", () => implementer.prompt());
-    expect(implementer.setup.agent.id).toBe("implementer");
+    expect(implementer.setup.role.id).toBe("implementer");
     expect(prompt).toContain(join(import.meta.dir, ".."));
     expect(prompt).toContain("http://localhost:4173");
     await web.stopWeb();

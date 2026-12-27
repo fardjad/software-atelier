@@ -5,9 +5,9 @@ import type { ServerWebSocket } from "bun";
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
-import { saveAgentSettingsSchema } from "../../application/agent-settings.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
+import { saveRoleSettingsSchema } from "../../application/role-settings.ts";
 import { getEmbeddedAssets } from "../../embedded-assets.ts";
 import {
   type CommentTarget,
@@ -604,12 +604,12 @@ export function createAtelierApp(options: ServerOptions): Hono {
   });
 
   app.patch("/api/external-agents/:id", async (c) => {
-    const { name, capabilities } = z
-      .object({ name: z.string(), capabilities: z.array(z.string()) })
+    const { name, roles } = z
+      .object({ name: z.string(), roles: z.array(z.string()) })
       .parse(await c.req.json());
     await service.changeExternalAgent(c.req.param("id"), {
       name,
-      capabilities,
+      roles,
     });
     return c.json({ ok: true });
   });
@@ -640,13 +640,13 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(await service.cancelSignal(c.req.param("id"), taskId));
   });
 
-  app.put("/api/agent-settings/:id", async (c) => {
-    const agentId = c.req.param("id");
-    const { shared, personal } = saveAgentSettingsSchema.parse(
+  app.put("/api/role-settings/:id", async (c) => {
+    const roleId = c.req.param("id");
+    const { shared, personal } = saveRoleSettingsSchema.parse(
       await c.req.json(),
     );
-    await service.changeSharedSettings([agentId], () => shared);
-    await service.savePersonalSettings(agentId, personal);
+    await service.changeSharedSettings([roleId], () => shared);
+    await service.savePersonalSettings(roleId, personal);
     return c.json({ ok: true });
   });
 

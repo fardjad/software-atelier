@@ -2,14 +2,13 @@
 
 import {
   type ActiveAgents,
-  type AgentCatalog,
-  autoAgentFor,
-  capabilitiesOf,
+  autoRoleFor,
   type ExternalAgent,
   externalAgentStatus,
   isAble,
   isTaskClaimable,
   isTaskFinal,
+  type RoleCatalog,
   type Signal,
   type SignalItem,
   type Task,
@@ -35,8 +34,8 @@ export interface ExternalClaimant {
   readonly external: true;
   readonly initiativeId: string;
   readonly agent: string;
-  /** Without them, it can do everything. */
-  readonly capabilities?: readonly string[];
+  /** Without them, it takes all roles. */
+  readonly roles?: readonly string[];
 }
 
 export type Claimant = InstanceClaimant | ExternalClaimant;
@@ -48,14 +47,14 @@ interface Holder {
 }
 
 export interface Assignment {
-  /** The built-in agent that handles the task, or null if none can. */
+  /** The role that handles the task in Atelier itself, or null if none can. */
   readonly agent: string | null;
-  /** Whether that agent runs now. */
+  /** Whether that role runs now. */
   readonly active: boolean;
   /** The only external agent that gets the task. The user chose it, or it had the thread before. */
   readonly external?: string;
-  /** An external agent needs one of these capabilities. Null means that any agent can do it. */
-  readonly oneOf: readonly string[] | null;
+  /** An external agent needs this role. Null means that any agent can do it. */
+  readonly role: string | null;
   /** The user chose this agent, and it is not there. The task waits for it. */
   readonly away?: string;
   /** Whether the task has the project files for itself from the start. */
@@ -75,7 +74,7 @@ export interface Holdup {
 }
 
 export interface InitiativeRules {
-  readonly catalog: AgentCatalog;
+  readonly catalog: RoleCatalog;
   readonly needsOf: (source: TaskSource) => TaskNeeds | null;
 }
 
@@ -162,7 +161,7 @@ export class TaskRouting {
       agent: null,
       active: false,
       editsProjectFiles: true,
-      oneOf: null,
+      role: null,
       needs: null,
     };
     if (!item || !rules) return none;
@@ -170,7 +169,7 @@ export class TaskRouting {
     const { catalog } = rules;
     const source = taskSourceOf(item);
     const needs = source ? rules.needsOf(source) : null;
-    const running = new Set(this.activeIn(signal)?.agents.map((a) => a.id));
+    const running = new Set(this.activeIn(signal)?.roles.map((a) => a.id));
 
     // The agent that asked still knows what the answer is for.
     const asked = this.askerOf(signal, index);
@@ -179,7 +178,7 @@ export class TaskRouting {
     }
 
     const chosen = asked ?? item.agent;
-    if (chosen && !catalog.agents.some((a) => a.id === chosen)) {
+    if (chosen && !catalog.roles.some((a) => a.id === chosen)) {
       return {
         ...none,
         needs,
@@ -196,42 +195,30 @@ export class TaskRouting {
       return { ...none, external: last };
     }
 
-    // The capability is read now, because the plan may have changed since the step was sent.
-    const able = catalog.agents.filter(
-      (a) => needs?.capability && a.capabilities.includes(needs.capability),
-    );
+    // The role is read now, because the plan may have changed since the step was sent.
     const agent =
       chosen ??
       (needs
-        ? (able.find((a) => running.has(a.id)) ?? able[0])?.id
+        ? needs.role
         : ((last && running.has(last) ? last : undefined) ??
-          autoAgentFor(
+          autoRoleFor(
             catalog,
             item.autoRule && catalog.auto[item.autoRule]
               ? item.autoRule
               : item.action,
           )));
-    const definition = catalog.agents.find((a) => a.id === agent);
-    const oneOf = needs?.capability
-      ? [needs.capability]
-      : needs
-        ? null
-        : capabilitiesOf(catalog, agent);
-    if (!definition) return { ...none, needs, oneOf };
+    const definition = catalog.roles.find((r) => r.id === agent);
+    const role = (needs ? needs.role : definition?.id) ?? null;
+    if (!definition) return { ...none, needs, role };
 
-    const work = needs
-      ? needs.capability
-        ? [needs.capability]
-        : []
-      : definition.capabilities;
-    const edits = (id: string) =>
-      catalog.capabilities.find((c) => c.id === id)?.editsProjectFiles ?? true;
+    // If you chose another role for a step, the work is still that of the step.
+    const work = catalog.roles.find((r) => r.id === role);
     return {
       agent: definition.id,
       active: running.has(definition.id),
-      editsProjectFiles: work.every(edits),
+      editsProjectFiles: work?.editsProjectFiles ?? true,
       needs,
-      oneOf,
+      role,
       ...(chosen && !running.has(chosen)
         ? { away: `the ${definition.name}, which does not run` }
         : {}),
@@ -316,7 +303,7 @@ export class TaskRouting {
       return false;
     } else if (assignment.external) {
       if (assignment.external !== by?.agent) return false;
-    } else if (assignment.away || !isAble(external ?? {}, assignment.oneOf)) {
+    } else if (assignment.away || !isAble(external ?? {}, assignment.role)) {
       return false;
     }
     if (!by && !this.anyActive) return true;
@@ -336,7 +323,7 @@ export class TaskRouting {
     if (away && !(external && external === by.agent)) {
       return { kind: "agent", reason: `Waits for ${away}` };
     }
-    const missing = entry?.agents.find(
+    const missing = entry?.roles.find(
       (a) => a.id === assignment.agent,
     )?.problem;
     if (missing) return { kind: "model", reason: missing };
@@ -403,14 +390,13 @@ export class TaskRouting {
   async editsAsExternal(
     signal: Signal,
     { needs }: Assignment,
-    { capabilities }: ExternalClaimant,
+    { roles }: ExternalClaimant,
   ): Promise<boolean> {
     const rules = await this.#rulesOf(signal);
     const edits = (id: string) =>
-      rules?.catalog.capabilities.find((c) => c.id === id)?.editsProjectFiles ??
-      true;
-    if (needs?.capability) return edits(needs.capability);
-    return capabilities?.some(edits) ?? true;
+      rules?.catalog.roles.find((r) => r.id === id)?.editsProjectFiles ?? true;
+    if (needs?.role) return edits(needs.role);
+    return roles?.some(edits) ?? true;
   }
 
   /** Whether this agent also has the task for a step, or gets it now. */
@@ -455,23 +441,22 @@ export class TaskRouting {
     const able = there.filter((a) =>
       assignment.external
         ? a.id === assignment.external
-        : isAble(a, assignment.oneOf),
+        : isAble(a, assignment.role),
     );
     if (able.length === 0) {
-      if (assignment.oneOf && (there.length > 0 || this.activeIn(signal))) {
-        const names = assignment.oneOf.join(" or ");
-        return `No agent that is there can do this. It needs the capability ${names}`;
+      if (assignment.role && (there.length > 0 || this.activeIn(signal))) {
+        return `No agent with the role ${assignment.role} is there`;
       }
       if (!this.anyActive) return null;
       return (await this.holdup(signal, index, assignment, {}))?.reason ?? null;
     }
     let first: string | null = null;
-    for (const { id, initiativeId, capabilities } of able) {
+    for (const { id, initiativeId, roles } of able) {
       const by: ExternalClaimant = {
         external: true,
         initiativeId,
         agent: id,
-        ...(capabilities ? { capabilities } : {}),
+        ...(roles ? { roles } : {}),
       };
       const holdup = await this.holdup(signal, index, assignment, by);
       if (!holdup) return null;

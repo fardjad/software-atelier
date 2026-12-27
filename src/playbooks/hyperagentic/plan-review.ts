@@ -1,22 +1,20 @@
-import { HYPERAGENTIC_AGENTS } from "./agents.ts";
+import { HYPERAGENTIC_ROLES } from "./roles.ts";
 import type { PlanStep } from "./schemas.ts";
 
-const REVIEW = "review";
+const REVIEWER = "reviewer";
 const CHANGES_CODE = new Set(
-  HYPERAGENTIC_AGENTS.capabilities
-    ?.filter((c) => c.editsProjectFiles)
-    .map((c) => c.id),
+  HYPERAGENTIC_ROLES.roles?.filter((r) => r.editsProjectFiles).map((r) => r.id),
 );
 
 /** Whether code steps are going to run, and no review is. A step on hold does not run. */
 export function lacksReview(
-  steps: readonly Pick<PlanStep, "capability" | "status">[],
+  steps: readonly Pick<PlanStep, "role" | "status">[],
 ): boolean {
   const upcoming = steps.filter(
     (s) => s.status !== "done" && s.status !== "on-hold",
   );
   return (
-    upcoming.some((s) => s.capability && CHANGES_CODE.has(s.capability)) &&
-    !upcoming.some((s) => s.capability === REVIEW)
+    upcoming.some((s) => s.role && CHANGES_CODE.has(s.role)) &&
+    !upcoming.some((s) => s.role === REVIEWER)
   );
 }
