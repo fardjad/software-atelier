@@ -1,0 +1,37 @@
+{
+  "id": "q-agentic-comparison-architect",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-comparison-architect",
+    "phase": "discuss",
+    "title": "Should the comparison include a hard code step for the architect?",
+    "prompt": "The coding plan in the comparison is easy, so the architect gets no work. The result then says nothing about Gemini 4 Neon, the most expensive model you chose.\n\nI can add a harder step that goes to the architect. For example, the sample project has a bug that only appears when two logins happen at the same moment, and the architect has to find and fix it. Claude Sonnet 5.6 does the same step on the other side, and the script checks both results.\n\nThis only matters if you run the comparison.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "add",
+        "label": "Add the hard step",
+        "description": "The comparison also tests the architect. It costs somewhat more, within the same limit.",
+        "recommended": true
+      },
+      {
+        "id": "leave-out",
+        "label": "Leave it out",
+        "description": "The comparison stays smaller. You judge the architect on your own work."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "add"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T07:39:35.485Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T07:38:49.674Z",
+    "updatedAt": "2026-12-27T07:39:35.485Z"
+  },
+  "updatedAt": "2026-12-27T07:39:35.561Z"
+}

@@ -3,51 +3,102 @@
   "collection": "report",
   "data": {
     "status": "passed",
-    "summary": "All 14 steps are done, and every check passes. Agents can now report a result for each comment and each plan step, and apply a decision with one checked command. An agent can only accept a decision by linking to what you said.\n\nThe three targets are met, one of them only just. With four comments of which one cannot be done, all 4 get the right status (3 before). Applying a decision to three pages takes 5 calls instead of 10. The output an agent reads for that fell from 4464 to 4357 bytes, which is only 2%. For the four comments it grew from 5141 to 5576 bytes. The script does not count what an agent has to write, and nothing was measured with a real model.",
+    "summary": "Atelier runs its own agents. All 25 steps are done, and all checks pass: 232 tests, with a simulated model. In one small comparison with real models, a model for each agent cost more than Claude Sonnet 5.6 for everything: $0.46 and $0.29. The goal was at least 40% less. Gemini 4 Neon as the architect caused this. The other agents together cost 62% less.",
     "builtItems": [
-      "Each comment and plan step has its own task and result. A task can wait for an answer from you and continues afterwards.",
-      "Commands and browser tabs keep working on their own initiative when another one is opened.",
-      "Core, Playbooks, and extensions can offer operations. Core has apply-change-set, and the Playbook has incorporate-decision.",
-      "New decisions are proposed until you accept them, with a button or through a link to what you said. The browser shows your words and marks approvals that only an agent reported.",
-      "Pages show their linked records, and decisions show their pages. Validation warns about an accepted decision without a page.",
-      "Saving a page no longer clears its outdated mark.",
-      "The documentation, the agent instructions, and the pages in this workspace match the new behavior. Two of the five problems are marked as solved, and one as partly solved."
+      "Six agents that the Playbook defines, with a model, instructions, and limits for each. You set them up under Agents.",
+      "A controller that you start with `atelier controller`. It runs each instance as its own process and gives the tasks back when it stops.",
+      "A console for each instance, where you watch, redirect, stop, and continue the conversation. Agents ask you when they need a decision.",
+      "Plans that several agents execute together, with dependencies, checks for each step, reviews that send findings back, and one build report at the end.",
+      "Costs for each agent, task, and initiative, with limits for a task and a day.",
+      "One key for each initiative or agent, kept in the password store of your system, or supplied by an extension.",
+      "Skills and MCP servers that you turn on or off for each agent, in the browser or with `atelier agents`.",
+      "A standalone program that also runs the agents, a guide for them, and a list of what instructions cannot prevent."
     ],
     "checkResults": [
       {
-        "checkId": "check-initiatives",
+        "checkId": "check-agent-definitions",
         "passed": true,
-        "details": "5 tests, and a run in a real browser"
+        "details": "All tests in src/agents.test.ts pass."
       },
       {
-        "checkId": "check-tasks",
+        "checkId": "check-routing",
         "passed": true,
-        "details": "15 tests, and a run in a real browser"
+        "details": "All tests in src/agent-routing.test.ts pass."
       },
       {
-        "checkId": "check-plan-steps",
+        "checkId": "check-overlap",
         "passed": true,
-        "details": "5 tests"
+        "details": "All tests in src/agent-conflicts.test.ts pass. The model is simulated, so it is not known whether a real one asks you about a contradiction."
       },
       {
-        "checkId": "check-operations",
+        "checkId": "check-shared-work",
         "passed": true,
-        "details": "15 tests, including the example from the extension guide"
+        "details": "All tests in src/plan-overview.test.ts pass. The overview of a plan with twenty finished steps has 3,729 characters."
       },
       {
-        "checkId": "check-approval",
+        "checkId": "check-controller",
         "passed": true,
-        "details": "7 tests, and the Accept button in a real browser"
+        "details": "All tests in src/controller.test.ts and src/agent-instances.test.ts pass."
+      },
+      {
+        "checkId": "check-pool",
+        "passed": true,
+        "details": "All tests in src/agent-pool.test.ts pass."
+      },
+      {
+        "checkId": "check-scout",
+        "passed": true,
+        "details": "All tests in src/agent-scout.test.ts pass."
+      },
+      {
+        "checkId": "check-grouping",
+        "passed": true,
+        "details": "All tests in src/agent-sessions.test.ts pass."
+      },
+      {
+        "checkId": "check-chat-cost",
+        "passed": true,
+        "details": "All tests in src/agent-chat.test.ts pass."
+      },
+      {
+        "checkId": "check-console-commands",
+        "passed": true,
+        "details": "All tests in src/infrastructure/agents/pi/pi-filter.test.ts pass. Pi 1.12.0"
+      },
+      {
+        "checkId": "check-model-access",
+        "passed": true,
+        "details": "All tests in src/agent-access.test.ts pass. With a simulated OpenRouter"
+      },
+      {
+        "checkId": "check-manage-agents",
+        "passed": true,
+        "details": "All tests in src/agent-manage.test.ts pass. The login to an MCP server was simulated."
+      },
+      {
+        "checkId": "check-agent-tools",
+        "passed": true,
+        "details": "All tests in src/agent-tools.test.ts and src/agent-setup.test.ts pass."
+      },
+      {
+        "checkId": "check-agents-browser",
+        "passed": true,
+        "details": "In a browser without Self-Dev mode, with a simulated model: sent a comment, watched the agent, reloaded in the middle, redirected it, stopped another task, and saw the costs. The model was set with the call that the settings screen uses, and not by clicking."
+      },
+      {
+        "checkId": "check-binary",
+        "passed": true,
+        "details": "On Linux x64, the program works without the repository. It grew from 204.6 to 220.4 MB, which is 16 MB more."
       },
       {
         "checkId": "check-boundaries",
         "passed": true,
-        "details": "7 tests"
+        "details": "All tests in src/atelier.test.ts pass."
       },
       {
         "checkId": "check-all-tests",
         "passed": true,
-        "details": "73 tests"
+        "details": "232 pass, 0 fail"
       },
       {
         "checkId": "check-types",
@@ -62,29 +113,36 @@
       {
         "checkId": "check-client",
         "passed": true,
-        "details": "Built"
+        "details": "Builds"
       },
       {
         "checkId": "check-workspace",
         "passed": true,
-        "details": "18 pages, 160 records, no errors or warnings"
+        "details": "0 errors, 0 warnings"
       }
     ],
     "blockers": [],
     "deviations": [
-      "Eight accepted decisions had no page: DEC-001, DEC-005, DEC-006, DEC-007, DEC-009, DEC-010, DEC-011, and dec-mermaid-version. I marked all eight as affecting no page, because they are about how Atelier itself works and the pages here are about agentic execution. Each one has its reason in the rationale. Tell me if one should have a page instead.",
-      "The context command no longer repeats the title and links of a page or record. This was not in the plan, but it was needed to keep the output below the baseline."
+      "The standalone program grew by 16 MB. The plan expected about 13 MB.",
+      "CI also builds the standalone program and runs an agent with it, on Linux.",
+      "The comparison is a script, `scripts/compare-agent-models.ts`, so it can be repeated. It checks the results itself. The results are in `scripts/measurements/agent-models.json`.",
+      "You chose the models with a ranking by score and price, and added a hard code step for the architect to the comparison."
     ],
     "remainingWork": [
-      "The commits are on main and not pushed.",
+      "Cost: the goal of 40% less was not reached. One side cost $0.290 and took 73 seconds, and the other cost $0.463 and took 194 seconds. The architect cost $0.378 with Gemini 4 Neon and $0.064 with Sonnet 5.6 for the same fix. This was one small run, so it is a hint and not proof.",
+      "Corrections: the results of all three comments, the decision, and the plan were right on both sides. With a model for each agent, one task stayed open, because the editor tried to commit the report without being asked and then had a question about it.",
+      "While a controller runs, the answer to a question from an agent that you run yourself goes to the built-in architect.",
+      "Atelier does not ask OpenRouter for zero data retention. Your account or key has to require it.",
+      "Not tested: real logins to MCP servers, macOS, and Windows.",
+      "On Windows, commands that an agent left running in the background are not found.",
       "If Atelier crashes while it writes a change set, a part of it can be saved.",
-      "Permissions for agents, dependencies between plan steps, and the built-in agents still need a plan.",
-      "Forwarding a port from a container no longer reaches the server, because it only accepts local connections."
+      "If you change a decision while an agent applies it and then accept it without applying it, pages that were already changed are only marked as outdated.",
+      "The commits are on main and not pushed."
     ],
     "machineryImprovements": [
-      "scripts/measure-agent-workflow.ts repeats the comparison. Both results are in scripts/measurements."
+      "`bun run check:binary` checks the standalone program in about ten seconds."
     ],
-    "updatedAt": "2026-12-26T19:31:18.772Z"
+    "updatedAt": "2026-12-27T07:52:46.292Z"
   },
-  "updatedAt": "2026-12-26T19:48:21.827Z"
+  "updatedAt": "2026-12-27T07:52:46.292Z"
 }

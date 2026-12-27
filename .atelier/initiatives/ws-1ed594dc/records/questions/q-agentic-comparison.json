@@ -1,0 +1,42 @@
+{
+  "id": "q-agentic-comparison",
+  "collection": "questions",
+  "data": {
+    "id": "q-agentic-comparison",
+    "phase": "discuss",
+    "title": "Which models should the comparison use, and what may it cost?",
+    "prompt": "The last step of the plan compares one strong model for everything with a model for each agent. Both get the same three comments, one decision, and a plan with three steps, in a small sample project. Nothing from your project is sent to a model.\n\nI do not know what it will cost, because no real model was used yet. It uses models that OpenRouter offers in the EU with zero data retention, as you asked. Claude Sonnet 5.6 costs $2.20 for a million input tokens and $11 for a million output tokens. Of the other models, only Gemini 4 Neon costs more, with $3.30 and $16.50. Atelier starts no new task when half of the amount is used on one side, but running tasks finish, so the total can go a little over it.\n\nAfter your answer, I give you a command for your own terminal. It asks for your key there, so I do not see it. To use other models, another address, or another amount, choose the second option and write it down.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "run-10",
+        "label": "Run it for up to about $10",
+        "description": "One side uses Claude Sonnet 5.6 for everything. The other uses Gemini 4 Neon for the architect, Sonnet 5.6 for the reviewer, GPT-6.1 Terra for the implementer, Gemini 4 Hydrogen for the assistant, DeepSeek V4.1 Flash for the editor, and Mistral 5 Nano for the scout.",
+        "recommended": true
+      },
+      {
+        "id": "run-other",
+        "label": "Run it differently",
+        "description": "Write which models, which address, or which amount you want."
+      },
+      {
+        "id": "skip",
+        "label": "Skip the comparison",
+        "description": "Everything else works without it. We then do not know whether a model for each agent saves money."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "run-10"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T07:39:38.138Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T04:38:14.358Z",
+    "updatedAt": "2026-12-27T07:39:38.138Z"
+  },
+  "updatedAt": "2026-12-27T07:39:38.226Z"
+}

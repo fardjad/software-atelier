@@ -1,0 +1,109 @@
+{
+  "at": "2026-12-27T07:48:48.903Z",
+  "limit": 10,
+  "results": [
+    {
+      "name": "one model",
+      "models": {
+        "assistant": "anthropic/claude-sonnet-5.6",
+        "architect": "anthropic/claude-sonnet-5.6",
+        "scout": "anthropic/claude-sonnet-5.6",
+        "editor": "anthropic/claude-sonnet-5.6",
+        "implementer": "anthropic/claude-sonnet-5.6",
+        "reviewer": "anthropic/claude-sonnet-5.6"
+      },
+      "total": {
+        "cost": 0.29009991999999996,
+        "unknown": 0,
+        "requests": 35,
+        "input": 422710,
+        "cached": 370427,
+        "output": 9602
+      },
+      "seconds": 73,
+      "parts": {
+        "Comments": {
+          "seconds": 15,
+          "cost": 0.058899830000000014
+        },
+        "Decision": {
+          "seconds": 8,
+          "cost": 0.032598829999999995
+        },
+        "Plan": {
+          "seconds": 50,
+          "cost": 0.19860125999999995
+        }
+      },
+      "checks": {
+        "The time is 10 minutes everywhere, and the other limit is still 15": true,
+        "The background is short and keeps the reason": true,
+        "The page about tokens says what the code does": true,
+        "Both pages about reset links say 60 minutes": true,
+        "The time for reports is still 24 hours": true,
+        "The tests of the project pass": true,
+        "The setting does what the plan says": true,
+        "Sessions do not disappear any more": true,
+        "The setting is documented with its default": true
+      },
+      "tasks": 9,
+      "unfinished": [],
+      "corrections": 0,
+      "files": "/tmp/atelier-comparison-SWB6Vy"
+    },
+    {
+      "name": "a model for each agent",
+      "models": {
+        "assistant": "google/gemini-4-hydrogen",
+        "architect": "google/gemini-4-neon",
+        "scout": "mistralai/mistral-5-nano",
+        "editor": "deepseek/deepseek-v4.1-flash-1214",
+        "implementer": "openai/gpt-6.1-terra",
+        "reviewer": "anthropic/claude-sonnet-5.6"
+      },
+      "total": {
+        "cost": 0.4630175367499999,
+        "unknown": 0,
+        "requests": 64,
+        "input": 682666,
+        "cached": 555373,
+        "output": 19526
+      },
+      "seconds": 194,
+      "parts": {
+        "Comments": {
+          "seconds": 5,
+          "cost": 0.0021068147999999997
+        },
+        "Decision": {
+          "seconds": 7,
+          "cost": 0.002133108
+        },
+        "Plan": {
+          "seconds": 182,
+          "cost": 0.4587776139499999
+        }
+      },
+      "checks": {
+        "The time is 10 minutes everywhere, and the other limit is still 15": true,
+        "The background is short and keeps the reason": true,
+        "The page about tokens says what the code does": true,
+        "Both pages about reset links say 60 minutes": true,
+        "The time for reports is still 24 hours": true,
+        "The tests of the project pass": true,
+        "The setting does what the plan says": true,
+        "Sessions do not disappear any more": true,
+        "The setting is documented with its default": true
+      },
+      "tasks": 9,
+      "unfinished": [
+        {
+          "status": "waiting",
+          "summary": ""
+        }
+      ],
+      "corrections": 1,
+      "files": "/tmp/atelier-comparison-o0keHW"
+    }
+  ]
+}

@@ -812,7 +812,12 @@
         "id": "step-agent-comparison",
         "title": "Compare one model with a model for each agent",
         "description": "Handle the same comments, one decision, and a small plan twice, with one strong model for everything and with a model for each agent. Compare cost, time, and corrections. This run uses real models, so the agent asks you first. Everything else is finished without it.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T07:52:45.913Z",
+        "note": "Compared Claude Sonnet 5.6 for everything with a model for each agent, once, with real models. One model cost $0.29 and took 73 seconds. A model for each agent cost $0.46 and took 194 seconds, because Gemini 4 Neon needed $0.38 for the hard code step and Sonnet $0.06. The other agents cost 62% less. All results were right on both sides. One task stayed open, because the editor tried to commit without being asked.",
+        "result": {
+          "taskId": "sig-29dac0a2.25"
+        }
       }
     ],
     "archivedSteps": [
@@ -1124,7 +1129,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T04:34:11.964Z"
+    "updatedAt": "2026-12-27T07:52:45.913Z"
   },
-  "updatedAt": "2026-12-27T04:34:12.034Z"
+  "updatedAt": "2026-12-27T07:52:45.982Z"
 }

@@ -34,7 +34,7 @@ dependsOn:
 title: First built-in agents
 summary: What the first version of the built-in agents includes. All questions
   so far are answered.
-updatedAt: 2026-12-27T02:21:22.112Z
+updatedAt: 2026-12-27T07:52:46.734Z
 ---
 
 You decided that instructions set the scope of each agent, and that different agents mainly exist to use different models. The next step is therefore to let Atelier run agents itself.
