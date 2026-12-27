@@ -119,6 +119,8 @@ export interface McpServer {
   /** The names of its tools. Empty until it was connected once. */
   readonly tools: readonly string[];
   readonly problem?: string;
+  /** Set while you sign in. The page to open for it. */
+  readonly signInPage?: string;
 }
 
 /** How agents reach the models. The browser never gets the key. */

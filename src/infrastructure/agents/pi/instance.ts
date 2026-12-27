@@ -16,6 +16,7 @@ import {
   type ExtensionAPI,
   type ExtensionContext,
   InteractiveMode,
+  type McpExtensionOptions,
   ModelRuntime,
   type PromptOptions,
   SessionManager,
@@ -40,6 +41,7 @@ import type {
   InstanceMessage,
   InstanceStart,
   MayAsk,
+  McpTokenCall,
   ToInstance,
 } from "../protocol.ts";
 import { createBrowserTerminal } from "./browser-terminal.ts";
@@ -524,6 +526,46 @@ const prompt = async (
   await runtime.session.prompt(text, { ...options, source: "extension" });
 };
 
+// --- Logins to MCP servers ---
+
+/** Counts how often the login of a server changed, so that Pi connects again. */
+const loginChanges = new Map<string, number>();
+const onlyInBrowser = () => {
+  throw new Error("Sign in and out in the browser, under Agents, Connections");
+};
+/** The controller holds the logins of all agents. This one only gets the current token. */
+const sharedLogins = {
+  forServer: (name: string, url: string) => {
+    let last: string | undefined;
+    const ask = (refused?: string) =>
+      controller.call("mcpToken", {
+        name,
+        url,
+        ...(refused ? { refused } : {}),
+      } satisfies McpTokenCall) as Promise<string | null>;
+    return {
+      load: async () => {
+        const token = await ask();
+        last = token ?? undefined;
+        return token
+          ? {
+              serverUrl: url,
+              tokens: { access_token: token, token_type: "Bearer" },
+            }
+          : undefined;
+      },
+      save: onlyInBrowser,
+      // Pi calls this when the server refused the token that it had.
+      withRefreshLock: async <T>(use: () => Promise<T>) => {
+        if (last) await ask(last);
+        return use();
+      },
+    };
+  },
+  tokens: (name: string) => loginChanges.get(name),
+  remove: onlyInBrowser,
+} as unknown as NonNullable<McpExtensionOptions["credentials"]>;
+
 // --- Pi ---
 
 const { terminal, handle } = createBrowserTerminal((text) =>
@@ -576,10 +618,16 @@ const runtime = await createAgentSessionRuntime(
         // Extensions of the project would run right away. The two below are still loaded.
         noExtensions: true,
         additionalSkillPaths: [join(setup.piDir, "skills")].filter(existsSync),
-        skillsOverride: ({ skills, diagnostics }) => ({
-          skills: skills.filter((s) => !settings.skillsOff.includes(s.name)),
-          diagnostics,
-        }),
+        skillsOverride: ({ skills, diagnostics }) => {
+          tell(
+            "skills",
+            skills.map((s) => s.name),
+          );
+          return {
+            skills: skills.filter((s) => !settings.skillsOff.includes(s.name)),
+            diagnostics,
+          };
+        },
         // A function, because a reload can bring new instructions.
         appendSystemPromptOverride: () =>
           [
@@ -598,6 +646,7 @@ const runtime = await createAgentSessionRuntime(
                 settings.mcpTools,
                 { [MARK_VARIABLE]: serverMark(mark) },
               ),
+            credentials: sharedLogins,
             // What a console changes there would only apply to this instance.
             updateConfig: () => {
               throw new Error("Choose the tools in the settings of the agent");
@@ -715,6 +764,11 @@ onTold = (name, data) => {
           tell("entry", { kind: "note", text: getErrorMessage(error) }),
         );
       return;
+    case "login": {
+      const { name } = data as ToInstance["login"];
+      loginChanges.set(name, (loginChanges.get(name) ?? 0) + 1);
+      return;
+    }
     case "claim":
       claimUntil = (data as ToInstance["claim"]).until;
       return;

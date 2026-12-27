@@ -646,7 +646,37 @@
         "id": "step-manage-agents",
         "title": "Reload, restart, and MCP servers",
         "description": "Reload or restart one instance, the instances of an agent, or all of them. A working instance does this after its task, and a restart can also happen right away. List all MCP servers in one place with their state, and let you sign in, sign out, and reconnect there, once for all agents. Changed skills or tools of an agent reload only its instances. Tests: `src/agent-manage.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T04:12:24.174Z",
+        "note": "You can reload or restart one instance, an agent, or all of them. A working instance waits for its task unless you restart it now. MCP servers are listed under Agents, Connections, with their state, and you sign in there once for all agents. Tested with simulated agents, real Pi, and a simulated login service, and tried in a browser. A real MCP login has not been tested.",
+        "result": {
+          "changes": {
+            "files": [
+              "bun.lock",
+              "docs/user/reference/cli.md",
+              "package.json",
+              "src/agent-manage.test.ts",
+              "src/atelier.test.ts",
+              "src/infrastructure/agents/controller-command.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instance-process.ts",
+              "src/infrastructure/agents/mcp-connections.ts",
+              "src/infrastructure/agents/model.ts",
+              "src/infrastructure/agents/pi/config-value.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/pi/mcp-connections.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/web/client/agents/AgentConnections.tsx",
+              "src/infrastructure/web/client/agents/ManageButtons.tsx",
+              "src/testing/mcp-login-server.ts"
+            ],
+            "fileCount": 18,
+            "artifacts": [],
+            "size": 69422
+          },
+          "taskId": "sig-29dac0a2.20"
+        }
       },
       {
         "id": "step-settings-screen",
@@ -988,7 +1018,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T04:05:23.755Z"
+    "updatedAt": "2026-12-27T04:12:24.174Z"
   },
-  "updatedAt": "2026-12-27T04:05:23.807Z"
+  "updatedAt": "2026-12-27T04:12:24.249Z"
 }

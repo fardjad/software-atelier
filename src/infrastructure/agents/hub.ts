@@ -6,6 +6,7 @@
 import { dirname } from "node:path";
 import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
+import type { KnownTools } from "../../application/agent-tools.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import type { UserMessage } from "../../model/index.ts";
@@ -77,7 +78,7 @@ interface Room {
   readonly groups: Map<string, TaskGroup>;
   /** Done when the groups from before are there. */
   readonly loaded: Promise<void>;
-  skills: readonly string[];
+  known: KnownTools;
   outdated: boolean;
   usage: AgentsUsage;
   dayLimit: number | null;
@@ -90,6 +91,11 @@ const claimSchema = z.object({
   agent: z.string(),
   instance: z.string(),
   leaseMs: z.number().int().positive(),
+});
+const foundSchema = z.object({
+  skills: z.array(z.string()).exactOptional(),
+  /** The tools of each server. Null if they are not known at the moment. */
+  servers: z.record(z.string(), z.array(z.string()).nullable()).exactOptional(),
 });
 const threadsSchema = z.object({
   /** Only replies in these threads. */
@@ -243,7 +249,7 @@ export function createAgentHub(options: {
       waiting: [],
       groups,
       loaded: load(id, groups).catch(report),
-      skills: [],
+      known: { skills: [], mcpTools: {} },
       outdated: false,
       usage: NO_USAGE,
       dayLimit: null,
@@ -294,7 +300,12 @@ export function createAgentHub(options: {
       personal: Object.fromEntries(
         Object.entries(setup.settings).map(([id, s]) => [id, s.personal]),
       ),
-      skills: room.skills,
+      skills: room.known.skills,
+      mcpServers: room.state.mcpServers.map((s) =>
+        s.tools.length > 0
+          ? s
+          : { ...s, tools: room.known.mcpTools[s.name] ?? [] },
+      ),
       usage: room.usage,
       dayLimit: room.dayLimit,
       groups: [
@@ -343,7 +354,7 @@ export function createAgentHub(options: {
           })),
         ],
       };
-      room.skills = known.skills;
+      room.known = known;
       room.waiting = waiting.map((task) => ({
         id: task.id,
         agentId: task.agent,
@@ -416,6 +427,26 @@ export function createAgentHub(options: {
         return { tasks };
       },
       finish: async (input) => service.finishTasks(finishSchema.parse(input)),
+      /** Keeps what was found on this machine, for the settings and the CLI. */
+      found: async (input) => {
+        const { skills, servers } = foundSchema.parse(input);
+        const known = await service.getKnownTools();
+        const next = {
+          skills: skills ? [...new Set(skills)].sort() : known.skills,
+          mcpTools: servers
+            ? Object.fromEntries(
+                Object.entries(servers).map(([name, tools]) => [
+                  name,
+                  tools ?? known.mcpTools[name] ?? [],
+                ]),
+              )
+            : known.mcpTools,
+        };
+        if (JSON.stringify(next) === JSON.stringify(known)) return;
+        await service.saveKnownTools(next);
+        await refresh(initiativeId);
+        publish();
+      },
       release: async (input) => {
         const { signalIds, claimId } = holdSchema
           .pick({ signalIds: true, claimId: true })

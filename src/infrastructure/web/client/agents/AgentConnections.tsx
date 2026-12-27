@@ -44,9 +44,10 @@ export function AgentConnections({ state }: { readonly state: AgentsState }) {
       <section>
         <h3 className="text-sm font-semibold">Skills</h3>
         <p className="at-text-support text-xs">
-          Found on this machine: {state.skills.join(", ") || "none yet"}. Which
-          agent gets which skill is in the settings of each agent. Reload the
-          agents after you add or change one.
+          Found on this machine:{" "}
+          {state.skills.join(", ") || "none yet, an agent looks when it starts"}
+          . Which agent gets which skill is in the settings of each agent.
+          Reload the agents after you add or change one.
         </p>
       </section>
     </div>
@@ -67,10 +68,10 @@ function McpRow({
     (a) => state.settings[a.id]?.mcpTools[name]?.length !== 0,
   );
   const actions: readonly (readonly [McpAction, string])[] =
-    status === "connecting"
+    status === "connecting" || !state.connected
       ? []
       : status === "signed-out"
-        ? [["sign-in", "Sign in"]]
+        ? [["sign-in", server.signInPage ? "Start again" : "Sign in"]]
         : [
             ["reconnect", "Reconnect"],
             ...(login && status === "connected"
@@ -91,6 +92,16 @@ function McpRow({
               ? "No agent uses it"
               : `Used by ${users.map((a) => a.name).join(", ")}`}
         </span>
+        {server.signInPage && (
+          <a
+            href={server.signInPage}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs font-semibold underline"
+          >
+            Open the page to sign in
+          </a>
+        )}
         {server.problem && (
           <span
             className="block text-xs"

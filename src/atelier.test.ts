@@ -104,7 +104,11 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const wrong: string[] = [];
     for (const path of await listTsFilesRecursive("src")) {
       if (path.startsWith(folder) || path.endsWith(".test.ts")) continue;
-      const text = await Bun.file(path).text();
+      let text = await Bun.file(path).text();
+      // The controller checks MCP servers and holds their logins.
+      if (path === "src/infrastructure/agents/controller-command.ts") {
+        text = text.replace('await import("./pi/mcp-connections.ts")', "");
+      }
       if (
         /(from|import)\s*\(?\s*["'](@earendil-works\/|[^"']*\/pi\/)/.test(text)
       ) {
@@ -112,6 +116,14 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       }
     }
     expect(wrong).toEqual([]);
+    // What the controller loads from there only needs the types of the agent SDK.
+    for (const name of ["mcp-connections", "mcp", "config-value"]) {
+      const text = await Bun.file(`${folder}${name}.ts`).text();
+      const { imports } = new Bun.Transpiler({ loader: "ts" }).scan(text);
+      expect(imports.map((i) => i.path)).not.toContain(
+        "@earendil-works/pi-coding-agent",
+      );
+    }
   });
 
   test("m-playbook-zero-privilege-parity: Playbooks import only public Core entrypoints and never touch filesystem APIs", async () => {

@@ -72,6 +72,13 @@ export interface SendCall {
   readonly question: string;
 }
 
+/** Asks for the token of an MCP server. `refused` is one that the server did not take. */
+export interface McpTokenCall {
+  readonly name: string;
+  readonly url: string;
+  readonly refused?: string;
+}
+
 /** What the agent asks, or the id of a question that somebody asked already. */
 export interface AskCall {
   readonly taskIds: readonly string[];
@@ -109,6 +116,8 @@ export interface ToInstance {
   readonly models: InstanceSetup["models"];
   /** Loads skills and instructions again, and keeps the context. */
   readonly reload: Pick<InstanceSetup, "settings" | "trusted">;
+  /** Somebody signed in to an MCP server or out of it. */
+  readonly login: { readonly name: string };
   readonly console:
     | {
         readonly type: "show" | "resize";
@@ -136,6 +145,8 @@ export interface FromInstance {
   /** The person asked to end this instance. */
   readonly shutDown: null;
   readonly draw: { readonly text: string };
+  /** The names of all skills that it found, also of those that are off for it. */
+  readonly skills: readonly string[];
   /** The size of its context. It is 0 after the person emptied it. */
   readonly context: { readonly tokens: number };
   readonly entry: Entry;

@@ -31,7 +31,8 @@ export function ManageButtons({
     >
       <button
         type="button"
-        disabled={off}
+        // Without instances, it still looks for new skills and MCP servers.
+        disabled={all ? !state.connected : off}
         className={style}
         aria-label={`Reload ${of}`}
         title="Loads skills, MCP servers, and instructions again. The context stays. A working instance does this after its task."

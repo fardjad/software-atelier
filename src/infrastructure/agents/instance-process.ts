@@ -20,6 +20,12 @@ const ENTRY = fileURLToPath(new URL("pi/instance.ts", import.meta.url));
 const KEPT_ERRORS = 2_000;
 const SWEEP_MS = 250;
 
+/** The folder where the user keeps skills and MCP servers for Pi. */
+export const piDir = (
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string =>
+  env.PI_CODING_AGENT_DIR ?? join(env.HOME ?? homedir(), ".pi", "agent");
+
 export function createStartInstance(
   options: {
     /** Pi waits this long before it repeats a failed request, and then longer. */
@@ -42,9 +48,7 @@ export function createStartInstance(
           ? {
               ...setup,
               home,
-              piDir:
-                env.PI_CODING_AGENT_DIR ??
-                join(env.HOME ?? homedir(), ".pi", "agent"),
+              piDir: piDir(env),
               ...(retryDelayMs ? { retryDelayMs } : {}),
             }
           : events.answer(name, input),

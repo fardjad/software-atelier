@@ -19,9 +19,11 @@ import {
 import type { AppLink } from "./app-link.ts";
 import { filesChangedSince } from "./changed-files.ts";
 import { getErrorMessage } from "./errors.ts";
+import type { McpConnections, McpEvents } from "./mcp-connections.ts";
 import {
   type AgentAction,
   type AgentInstance,
+  type AgentTarget,
   type ControllerState,
   EMPTY_CONTROLLER_STATE,
   type Entry,
@@ -39,6 +41,7 @@ import type {
   InstanceMessage,
   InstanceSetup,
   MayAsk,
+  McpTokenCall,
   RequestUsage,
   SendCall,
   ToInstance,
@@ -156,6 +159,8 @@ type Instance = Mutable<AgentInstance> & {
   };
   /** The settings that it works with, as far as a reload can change them. */
   loaded: string;
+  /** Whether it has a shell. Only a new process can change that. */
+  readonly shell: boolean;
   /** Since when it has nothing to do. */
   idleSince: number;
   /** Its key was rejected in the middle of a task, which continues with a new one. */
@@ -176,6 +181,10 @@ export function createController(options: {
   readonly startInstance: StartInstance | null;
   readonly access: (setup: ControllerSetup) => ModelAccesses;
   readonly trust?: (setup: ControllerSetup) => Promise<ProjectTrust>;
+  readonly servers?: (
+    setup: ControllerSetup,
+    events: McpEvents,
+  ) => McpConnections;
   /** Asks the user in the terminal. The browser asks as well. */
   readonly askForTrust?: (project: string) => void;
   /** Where the web app is, for agents that change Atelier itself. */
@@ -189,6 +198,7 @@ export function createController(options: {
   let setup: ControllerSetup | undefined;
   let access: ModelAccesses | undefined;
   let trust: ProjectTrust | undefined;
+  let servers: McpConnections | undefined;
   let stopped = false;
   const instances = new Map<string, Instance>();
   const failedStarts = new Map<string, number>();
@@ -227,6 +237,7 @@ export function createController(options: {
 
   const state = (): ControllerState => ({
     ...EMPTY_CONTROLLER_STATE,
+    mcpServers: servers?.state() ?? [],
     ...access?.state(),
     trust: trust?.state() ?? null,
     problems: problems(),
@@ -237,6 +248,7 @@ export function createController(options: {
         gone: _gone,
         idleSince: _idleSince,
         loaded: _loaded,
+        shell: _shell,
         context: _context,
         waitsForAccess: _waitsForAccess,
         ...seen
@@ -296,6 +308,7 @@ export function createController(options: {
       contextTokens: 0,
       idleSince: Date.now(),
       loaded: loadedSettings(agent.id),
+      shell: settings.shell,
       process: startInstance(
         {
           instanceId: id,
@@ -352,6 +365,9 @@ export function createController(options: {
       case "entry":
         if (instance.work) record(instance.work.group.id, data as Entry);
         return;
+      case "skills":
+        saveFound({ skills: data as FromInstance["skills"] });
+        return;
       case "context":
         instance.contextTokens = (data as FromInstance["context"]).tokens;
         // Only the person does this while there is no task.
@@ -385,6 +401,7 @@ export function createController(options: {
       return message(instance, input as InstanceMessage);
     }
     if (name === "mayAsk") return mayAsk(instance);
+    if (name === "mcpToken") return mcpToken(instance, input as McpTokenCall);
     if (name === "raise") {
       return raise(instance, (input as { readonly limit: number }).limit);
     }
@@ -788,6 +805,7 @@ export function createController(options: {
     instance.status = "idle";
     instance.idleSince = Date.now();
     if (instance.next === "reload") reload(instance);
+    if (instance.next === "restart") remove(instance).catch(report);
     work.over.resolve();
     publishGroup(work);
     publish();
@@ -821,8 +839,36 @@ export function createController(options: {
       await endWork(instance, instance.work);
     }
     instances.delete(instance.id);
+    if (instance.next === "restart") replace(instance);
     publish();
     schedule();
+  };
+
+  /** Starts a new process with the name of one that is gone. */
+  const replace = ({ id, agentId }: Instance) => {
+    const agent = activeAgents().find((a) => a.id === agentId);
+    const max = setup?.settings[agentId]?.settings.max ?? 0;
+    if (stopped || !agent || agentProblems()[agentId]) return;
+    if (instances.has(id) || instancesOf(agentId).length >= max) return;
+    start(agent, id);
+  };
+
+  /** Replaces its process. A working instance does it afterwards, unless it has to be now. */
+  const restart = async (instance: Instance, now = false) => {
+    if (instance.gone) return;
+    instance.next = "restart";
+    publish();
+    if (instance.status !== "idle" && instance.status !== "starting") {
+      if (now) {
+        await stopWork(instance, {
+          reason:
+            "You restarted the agent. Changes made so far stay, and you can send this again.",
+          result: "skipped",
+        });
+      }
+      return;
+    }
+    if (!instance.work) await remove(instance);
   };
 
   const onCrash = (instance: Instance, problem: string) => {
@@ -1446,6 +1492,7 @@ export function createController(options: {
   const reload = (instance: Instance) => {
     const settings = setup?.settings[instance.agentId]?.settings;
     if (!settings) return;
+    if (instance.next === "restart") return;
     if (instance.status !== "idle" || instance.work) {
       instance.next = "reload";
       return;
@@ -1463,14 +1510,71 @@ export function createController(options: {
         ? "You trust this project. Agents get its skills and MCP servers."
         : "Agents work without the skills and MCP servers of this project.",
     );
+    openServers();
     for (const instance of instances.values()) reload(instance);
     publish();
+  };
+
+  // --- Skills and MCP servers ---
+
+  const saveFound = (found: {
+    readonly skills?: readonly string[];
+    readonly servers?: Readonly<Record<string, readonly string[] | null>>;
+  }) => {
+    callUntilAnswered("found", found).catch(report);
+  };
+
+  /** Reads which servers there are, and checks them. */
+  const openServers = () => {
+    servers?.open(isTrusted()).catch(report);
+  };
+
+  const onServersChange = () => {
+    publish();
+    const found = servers?.state() ?? [];
+    if (found.some((s) => s.status === "connecting")) return;
+    saveFound({
+      servers: Object.fromEntries(
+        found.map((s) => [s.name, s.status === "connected" ? s.tools : null]),
+      ),
+    });
+  };
+
+  const usersOf = (server: string) =>
+    [...instances.values()].filter(
+      (i) =>
+        setup?.settings[i.agentId]?.settings.mcpTools[server]?.length !== 0,
+    );
+
+  /** Idle instances connect again right away, and the others before their next request. */
+  const onLogin = (name: string) => {
+    for (const instance of usersOf(name)) {
+      instance.process.tell("login", { name });
+      if (instance.status === "idle" && !instance.work) reload(instance);
+    }
+  };
+
+  const mcpToken = async (
+    instance: Instance,
+    { name, url, refused }: McpTokenCall,
+  ) => {
+    if (!usersOf(name).includes(instance)) {
+      throw new Error(`${name} is off for this agent`);
+    }
+    if (refused) await servers?.refuse(name, url, refused);
+    return servers?.token(name, url) ?? null;
   };
 
   // --- What the web app and the user want ---
 
   const act = async (action: AgentAction) => {
     const target = (id: string) => instances.get(id);
+    const targetsOf = ({ instanceId, agentId }: AgentTarget) =>
+      [...instances.values()].filter(
+        (i) =>
+          (instanceId === undefined || i.id === instanceId) &&
+          (agentId === undefined || i.agentId === agentId),
+      );
     switch (action.type) {
       case "interrupt": {
         const instance = target(action.instanceId);
@@ -1485,6 +1589,30 @@ export function createController(options: {
       case "start":
         startOne(action.agentId);
         return;
+      case "reload":
+        // What is new on this machine shows up everywhere.
+        openServers();
+        for (const instance of targetsOf(action.target)) reload(instance);
+        publish();
+        return;
+      case "restart":
+        for (const { agentId } of targetsOf(action.target)) {
+          failedStarts.delete(agentId);
+        }
+        await Promise.all(
+          targetsOf(action.target).map((i) => restart(i, action.now)),
+        );
+        return;
+      case "mcp": {
+        const { name } = action;
+        if (action.do === "sign-in") await servers?.signIn(name);
+        else if (action.do === "sign-out") await servers?.signOut(name);
+        else {
+          for (const instance of usersOf(name)) reload(instance);
+          await servers?.check(name);
+        }
+        return;
+      }
       case "raise-limit": {
         const instance = target(action.instanceId);
         if (instance) raise(instance, action.limit);
@@ -1515,8 +1643,6 @@ export function createController(options: {
       case "use-shared-access":
         await access?.dropOwn(action.agentId);
         return;
-      default:
-        log(`"${action.type}" is not possible yet.`);
     }
   };
 
@@ -1530,10 +1656,16 @@ export function createController(options: {
             access = options.access(setup);
             access.open(setup.agents.map((a) => a.id)).catch(report);
             const { cwd } = setup;
+            servers = options.servers?.(setup, {
+              onChange: onServersChange,
+              onLogin,
+            });
+            if (!options.trust) openServers();
             options
               .trust?.(setup)
               .then((found) => {
                 trust = found;
+                openServers();
                 // Nothing waits for the answer, so whoever started before it reloads.
                 for (const instance of instances.values()) reload(instance);
                 publish();
@@ -1542,7 +1674,10 @@ export function createController(options: {
               .catch(report);
           }
           for (const instance of instances.values()) {
-            if (instance.loaded !== loadedSettings(instance.agentId)) {
+            const { shell } = setup.settings[instance.agentId]?.settings ?? {};
+            if (shell !== undefined && shell !== instance.shell) {
+              restart(instance).catch(report);
+            } else if (instance.loaded !== loadedSettings(instance.agentId)) {
               reload(instance);
             }
           }
@@ -1587,6 +1722,7 @@ export function createController(options: {
     },
     stop: async () => {
       stopped = true;
+      servers?.stop();
       clearInterval(timer);
       await Promise.all(
         [...instances.values()].map(async (instance) => {

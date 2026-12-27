@@ -4,7 +4,7 @@ import { linkToApp } from "./app-link.ts";
 import { bunOptionsProblem } from "./bun-options.ts";
 import { codeVersion } from "./code-version.ts";
 import { createController } from "./controller.ts";
-import { createStartInstance } from "./instance-process.ts";
+import { createStartInstance, piDir } from "./instance-process.ts";
 import { createKeySuppliers, type KeyExtension } from "./key-suppliers.ts";
 import { createModelAccesses } from "./model-access.ts";
 import { openProjectTrust } from "./project-trust.ts";
@@ -22,6 +22,8 @@ export async function runController(options: {
   const problem = await bunOptionsProblem();
   if (problem) throw new Error(problem);
   const store = systemSecretStore();
+  // Only a controller needs it. This is the MCP client of Pi, and not Pi itself.
+  const { createMcpConnections } = await import("./pi/mcp-connections.ts");
   let extensions: readonly KeyExtension[] = [];
   let answers: Interface | undefined;
   let refused: string | undefined;
@@ -63,6 +65,15 @@ export async function runController(options: {
     startInstance: createStartInstance(),
     log: say,
     appUrl: url,
+    servers: ({ cwd }, events) =>
+      createMcpConnections({
+        initiativeId,
+        cwd,
+        piDir: piDir(),
+        store,
+        log: say,
+        ...events,
+      }),
     trust: ({ cwd }) => openProjectTrust(cwd),
     askForTrust: (project) => {
       say(
