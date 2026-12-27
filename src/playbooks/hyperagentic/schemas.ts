@@ -297,14 +297,18 @@ export interface ExecutablePlan {
   readonly updatedAt: string;
 }
 
-export const planSchema = z.object({
+/**
+ * Keeps fields that it does not know. Every save rewrites the whole plan, so a process with an
+ * older version would otherwise delete what a newer one added.
+ */
+export const planSchema = z.looseObject({
   title: z.string().min(1),
   intent: z.string().default(""),
   constraints: z.array(z.string()).default([]),
   invariants: z.array(z.string()).default([]),
   steps: z
     .array(
-      z.object({
+      z.looseObject({
         id: z.string().min(1),
         title: z.string().min(1),
         description: z.string().default(""),
@@ -329,7 +333,7 @@ export const planSchema = z.object({
   archivedSteps: z.array(z.any()).optional(),
   checks: z
     .array(
-      z.object({
+      z.looseObject({
         id: z.string().min(1),
         label: z.string().optional(),
         description: z.string().optional(),
@@ -342,7 +346,7 @@ export const planSchema = z.object({
     .default([]),
   measures: z
     .array(
-      z.object({
+      z.looseObject({
         id: z.string().min(1),
         metric: z.string().min(1),
         target: z.string().default(""),

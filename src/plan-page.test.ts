@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PageDocument } from "./model/index.ts";
+import { planSchema } from "./playbooks/hyperagentic/schemas.ts";
 import { HYPERAGENTIC_DOCUMENT_TEMPLATES } from "./playbooks/hyperagentic/templates.ts";
 import { HYPERAGENTIC_VALIDATORS } from "./playbooks/hyperagentic/validators.ts";
 
@@ -42,4 +43,19 @@ test("a plan with unfinished steps needs a page that shows it", () => {
   expect(planIssues("executable-plan", ["pending"])).toEqual([]);
   expect(planIssues("note", ["done"])).toEqual([]);
   expect(planIssues("note", [])).toEqual([]);
+});
+
+test("a plan keeps fields that this version does not know", () => {
+  const step = { id: "a", title: "A", description: "", status: "pending" };
+  const plan = planSchema.parse({
+    title: "My plan",
+    later: 1,
+    steps: [{ ...step, later: ["x"] }],
+    checks: [{ id: "c", kind: "invariant", later: true }],
+  });
+  expect(plan).toMatchObject({
+    later: 1,
+    steps: [{ ...step, later: ["x"] }],
+    checks: [{ id: "c", later: true }],
+  });
 });

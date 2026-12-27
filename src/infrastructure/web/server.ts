@@ -134,7 +134,7 @@ const signalEmitSchema = z.object({
   mode: z.enum(["single", "batch"]).default("single"),
   signalTarget: z.enum(["workspace", "self-dev"]).default("workspace"),
   items: z.array(
-    z.object({
+    z.looseObject({
       action: z.string().min(1),
       phase: phaseSchema.optional(),
       target: commentTargetSchema.optional(),
