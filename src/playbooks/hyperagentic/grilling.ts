@@ -1,4 +1,4 @@
-/** Grills a page in rounds until a fresh agent finds nothing. Each round is a task of its own. */
+/** Grills a page in rounds until a fresh agent finds nothing that matters. Each round is a task of its own. */
 import { z } from "zod";
 import {
   type CollectionRecordsMap,
@@ -13,10 +13,13 @@ import {
   type TaskSourceHandler,
 } from "../../model/index.ts";
 import {
+  correctedPoints,
   DEFAULT_ROUNDS,
+  endOf,
   grillingIdOf,
   grillingOf,
   nextPart,
+  nextScope,
   openQuestions,
 } from "./grilling-state.ts";
 import { answerText } from "./questions.ts";
@@ -50,11 +53,58 @@ const PLAN_CHECKS = `This is a plan. Read its steps with \`atelier record get de
 - Can each condition in \`acceptance\` be checked, and could it be true although the goal is missed?
 - Is every decision behind the plan covered, and does a step contradict one?`;
 
+const SERIOUS_OR_MINOR =
+  "Put a point in `found` if someone who follows the page would get a wrong result, lose data, or get stuck, or if it contradicts a decision. Put it in `minor` if a careful person would settle it correctly anyway. If you are not sure, it belongs in `found`.";
+
+const FRESH_EYES =
+  "Do not assume that they are right. If you know this page from earlier work, give the check to a subagent without that context, and report what it found.";
+
+const listOf = (points: readonly string[]): string =>
+  points.map((p) => `- ${p}`).join("\n");
+
+/** What the agent does in a round, without what depends on earlier ones. */
+function instructionsOf(grilling: Grilling): readonly string[] {
+  const { page, title } = grilling;
+  const scope = nextScope(grilling);
+  if (scope === "minor-points") {
+    return [
+      `Correct the page "${title}" (${page}). A fresh agent checked it and only found small points. Check each one, and correct it where it applies. Do not look for anything else.`,
+    ];
+  }
+  if (scope === "corrections") {
+    return [
+      `Check the last corrections of the page "${title}" (${page}) with fresh eyes. Other agents think that they are right. ${FRESH_EYES}`,
+      `Look only at the parts of the page that belong to the points below, and at what depends on them. Is each point really settled? Does a correction contradict another part of the page, the code, or a decision? Check each suspicion before you report it, and leave out matters of style. Do not change anything. The task is done when you have reported, also if you found problems.\n${listOf(correctedPoints(grilling))}`,
+      SERIOUS_OR_MINOR,
+    ];
+  }
+  return nextPart(grilling) === "fresh"
+    ? [
+        `Check the page "${title}" (${page}) with fresh eyes. Other agents think that everything about it is clear. ${FRESH_EYES}`,
+        "Find contradictions, gaps, wrong assumptions, and cases that nobody thought of. Compare what the page says with the code and with the decisions that it links to. Check each suspicion before you report it, and leave out matters of style. Do not change anything. The task is done when you have reported, also if you found problems.",
+        SERIOUS_OR_MINOR,
+      ]
+    : [
+        `Grill the page "${title}" (${page}). Read it, what it links to, and the code that it is about. Look for contradictions, gaps, wrong assumptions, and cases that nobody thought of. Check each suspicion before you act on it.`,
+        "If there is only one right answer, correct the page yourself. If it is a real choice, ask the user, with a recommendation, examples, and the technical details that matter. Never ask for a fact that you can look up. Go on until you find nothing more, except what depends on an answer.",
+      ];
+}
+
+const reportOf = (grilling: Grilling): string => {
+  if (nextScope(grilling) === "minor-points") {
+    return "List in `minor` what you corrected. The grilling is finished then. Only use `found` or `questions` if you notice something that would lead someone who follows the page to a wrong result, because the grilling then goes on.";
+  }
+  return nextPart(grilling) === "fresh"
+    ? "List in `found` and `minor` what was wrong or missing, and put the questions in `questions` instead of saving them yourself. If you found nothing, leave all of them empty. Atelier sends the next round."
+    : "List in `found` what was wrong or missing, also if you corrected it, and put the questions in `questions` instead of saving them yourself. If you found nothing, leave both empty. Atelier sends the next round.";
+};
+
 function roundTask(
   grilling: Grilling,
   records: CollectionRecordsMap,
 ): SignalItem {
   const { page, title, phase, note, rounds } = grilling;
+  const scope = nextScope(grilling);
   const part = nextPart(grilling);
   const agent = part === "fresh" ? grilling.freshAgent : grilling.agent;
   const last = rounds.at(-1);
@@ -65,18 +115,10 @@ function roundTask(
     return [`- ${question.title} (question ${id}): ${answerText(question)}`];
   });
   const isPlan = grilling.dependsOn.includes(PLAN);
-  const parts =
-    part === "fresh"
-      ? [
-          `Check the page "${title}" (${page}) with fresh eyes. Other agents think that everything about it is clear. Do not assume that they are right. If you know this page from earlier work, give the check to a subagent without that context, and report what it found.`,
-          "Find contradictions, gaps, wrong assumptions, and cases that nobody thought of. Compare what the page says with the code and with the decisions that it links to. Check each suspicion before you report it, and leave out matters of style. Do not change anything. The task is done when you have reported, also if you found problems.",
-        ]
-      : [
-          `Grill the page "${title}" (${page}). Read it, what it links to, and the code that it is about. Look for contradictions, gaps, wrong assumptions, and cases that nobody thought of. Check each suspicion before you act on it.`,
-          "If there is only one right answer, correct the page yourself. If it is a real choice, ask the user, with a recommendation, examples, and the technical details that matter. Never ask for a fact that you can look up. Go on until you find nothing more, except what depends on an answer.",
-        ];
-  if (isPlan) parts.push(PLAN_CHECKS);
-  if (note) parts.push(`The user wants you to look at this: ${note}`);
+  const parts = [...instructionsOf(grilling)];
+  if (isPlan && scope === "page") parts.push(PLAN_CHECKS);
+  if (note && scope === "page")
+    parts.push(`The user wants you to look at this: ${note}`);
   if (part === "interview" && last) {
     parts.push(
       `What the earlier rounds found is in \`atelier record get ${grilling.id} --collection grillings\`.`,
@@ -87,13 +129,15 @@ function roundTask(
       `The user answered the questions of the last round. Record each answer where it belongs, such as in a decision that links to the question, and apply it to the page. Then look at what follows from it.\n${answers.join("\n")}`,
     );
   }
-  if (last?.by === "fresh" && last.found.length > 0) {
+  const reported =
+    last?.by === "fresh" ? [...last.found, ...(last.minor ?? [])] : [];
+  if (reported.length > 0) {
     parts.push(
-      `A fresh agent found this. Check it, and correct the page or ask the user:\n${last.found.map((f) => `- ${f}`).join("\n")}`,
+      `A fresh agent found this. Check it, and correct the page or ask the user:\n${listOf(reported)}`,
     );
   }
   parts.push(
-    `At the end, run the operation \`save-grilling-round\` with the page \`${page}\`, and then finish this task. List in \`found\` what was wrong or missing${part === "fresh" ? "" : ", also if you corrected it"}, and put the questions in \`questions\` instead of saving them yourself. If you found nothing, leave both empty. Atelier sends the next round.`,
+    `At the end, run the operation \`save-grilling-round\` with the page \`${page}\`, and then finish this task. ${reportOf(grilling)}`,
   );
   return {
     action: "grill",
@@ -218,7 +262,7 @@ const sentOutput = z.object({
 
 export const startGrilling = define(
   "start-grilling",
-  "Starts to grill a page in rounds, until a fresh agent finds nothing. Use it only if the user asks for it.",
+  "Starts to grill a page in rounds, until a fresh agent finds nothing that matters. Use it only if the user asks for it.",
   z.strictObject({
     page: pageInput,
     repeat: z.boolean().default(true).describe("False for a single round"),
@@ -280,6 +324,12 @@ export const saveGrillingRound = define(
       .array(z.string().trim().min(1))
       .default([])
       .describe("What was wrong or missing, one entry for each"),
+    minor: z
+      .array(z.string().trim().min(1))
+      .default([])
+      .describe(
+        "Small points that lead nobody who follows the page to a wrong result",
+      ),
     questions: z
       .array(
         questionSchema
@@ -300,7 +350,7 @@ export const saveGrillingRound = define(
     status: z.enum(["running", "clear", "stopped"]),
     waitsFor: z.array(z.string()).describe("Questions without an answer"),
   }),
-  async ({ page, summary, found, questions }, ctx) => {
+  async ({ page, summary, found, minor, questions }, ctx) => {
     const { records } = await ctx.read();
     const before = grillingOf(records, page);
     if (!before || (before.status !== "running" && before.reason !== "agent")) {
@@ -320,25 +370,15 @@ export const saveGrillingRound = define(
       by: nextPart(before),
       summary,
       found,
+      ...(minor.length > 0 ? { minor } : {}),
       questions: questions.map((q) => q.id),
       at,
     };
     const { reason: _reason, finishedAt: _finishedAt, ...rest } = before;
     const rounds = [...before.rounds, round];
-    const end =
-      round.by === "fresh" && found.length + questions.length === 0
-        ? { status: "clear" as const }
-        : !before.repeat
-          ? { status: "stopped" as const, reason: "one-round" as const }
-          : rounds.length >= before.maxRounds
-            ? { status: "stopped" as const, reason: "limit" as const }
-            : null;
-    const grilling: Grilling = {
-      ...rest,
-      status: "running",
-      rounds,
-      ...(end ? { ...end, finishedAt: at } : {}),
-    };
+    const next: Grilling = { ...rest, status: "running", rounds };
+    const end = endOf(next);
+    const grilling = end ? { ...next, ...end, finishedAt: at } : next;
     const conflicts = await save(
       ctx,
       grilling,

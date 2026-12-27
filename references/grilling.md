@@ -13,12 +13,16 @@ If the task has the source `grilling`, Atelier keeps track of the rounds. Its me
 3. Save the round, and then finish the task. The operation saves the questions, so do not save them yourself:
 
    ```bash
-   atelier operation run save-grilling-round --json '{"page":"<slug>","summary":"...","found":["..."],"questions":[]}'
+   atelier operation run save-grilling-round --json '{"page":"<slug>","summary":"...","found":["..."],"minor":["..."],"questions":[]}'
    ```
 
 4. Do not wait for the answers. Atelier sends the next round when all of them are there, and the message has them.
 
-When a round finds nothing, Atelier asks for a check with fresh eyes. It goes to an agent that has not seen the page. If you know the page already, give the check to a subagent without your context. That check only reports what it finds and changes nothing. If it finds nothing either, the page is clear.
+When a round finds nothing, Atelier asks for a check with fresh eyes. It goes to an agent that has not seen the page. If you know the page already, give the check to a subagent without your context. That check only reports what it finds and changes nothing. It puts a point in `found` if someone who follows the page would get a wrong result, lose data, or get stuck, or if it contradicts a decision. Everything smaller goes in `minor`. If you are not sure, use `found`.
+
+- **Nothing found:** the page is clear.
+- **Only `minor`:** the next round corrects these points, and the page is clear.
+- **Something in `found`:** the rounds go on. If the limit is reached after a correction, one last check looks only at what was corrected.
 
 To start this for the user, run `start-grilling` with the page. `maxRounds`, `note`, `agent` for the rounds, and `freshAgent` for the check with fresh eyes are optional. Run `stop-grilling` to end it.
 

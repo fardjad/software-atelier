@@ -1,6 +1,11 @@
 /** What the state of a grilling means. The browser and the operations both use this. */
 import type { CollectionRecordsMap } from "../../model/index.ts";
-import type { Grilling, GrillingPart, Question } from "./schemas.ts";
+import type {
+  Grilling,
+  GrillingPart,
+  GrillingRound,
+  Question,
+} from "./schemas.ts";
 
 export const DEFAULT_ROUNDS = 5;
 
@@ -33,4 +38,70 @@ export function nextPart({ rounds }: Grilling): GrillingPart {
   const last = rounds.at(-1);
   if (!last || last.questions.length > 0) return "interview";
   return last.by === "fresh" ? "interview" : "fresh";
+}
+
+const isSerious = ({ found, questions }: GrillingRound): boolean =>
+  found.length + questions.length > 0;
+
+/** Whether a fresh agent only found small points in this round. */
+const hasOnlyMinor = (round: GrillingRound | undefined): boolean =>
+  round?.by === "fresh" && !isSerious(round) && (round.minor?.length ?? 0) > 0;
+
+/** What the next round is about. */
+export function nextScope(
+  grilling: Grilling,
+): "page" | "minor-points" | "corrections" {
+  const { rounds, maxRounds } = grilling;
+  if (hasOnlyMinor(rounds.at(-1))) return "minor-points";
+  return nextPart(grilling) === "fresh" &&
+    rounds.length >= maxRounds &&
+    correctedPoints(grilling).length > 0
+    ? "corrections"
+    : "page";
+}
+
+/** What the last interview corrected, and what the check before it found. */
+export function correctedPoints({ rounds }: Grilling): readonly string[] {
+  const last = rounds.at(-1);
+  if (last?.by !== "interview") return [];
+  const check = rounds.at(-2);
+  return [...(check?.by === "fresh" ? [check] : []), last].flatMap((r) => [
+    ...r.found,
+    ...(r.minor ?? []),
+  ]);
+}
+
+/** How a grilling ends after its last round. Null if there is another one. */
+export function endOf({
+  rounds,
+  maxRounds,
+  repeat,
+}: Grilling): Pick<Grilling, "status" | "reason"> | null {
+  const last = rounds.at(-1);
+  if (!last) return null;
+  const atLimit = rounds.length >= maxRounds;
+  const limit = { status: "stopped", reason: "limit" } as const;
+  if (last.by === "fresh") {
+    if (isSerious(last)) return atLimit ? limit : null;
+    return hasOnlyMinor(last) ? null : { status: "clear" };
+  }
+  if (!repeat) return { status: "stopped", reason: "one-round" };
+  if (hasOnlyMinor(rounds.at(-2)) && !isSerious(last)) {
+    return { status: "clear" };
+  }
+  if (!atLimit) return null;
+  // The limit does not end a grilling on a correction. One last check follows, but only once.
+  const hadLastCheck = rounds.slice(maxRounds).some((r) => r.by === "fresh");
+  return hadLastCheck || last.questions.length > 0 ? limit : null;
+}
+
+/** How many points nobody settled yet. An interview corrects or asks, but a fresh agent only reports. */
+export function openPoints(
+  grilling: Grilling,
+  records: CollectionRecordsMap,
+): number {
+  const last = grilling.rounds.at(-1);
+  const reported =
+    last?.by === "fresh" ? last.found.length + (last.minor?.length ?? 0) : 0;
+  return openQuestions(grilling, records).length + reported;
 }

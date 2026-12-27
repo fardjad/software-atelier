@@ -87,11 +87,13 @@ Grilling finds out what is unclear or wrong in a page before anyone builds it. I
 2. Choose how many rounds there can be, which agent asks and corrects, and which one checks with fresh eyes. You can also say what to look at.
 3. Answer the questions of the round. The top of the page links to them. The next round starts when all of them have an answer.
 
-With **Auto**, the architect does the rounds. It corrects what is clearly wrong and asks you about real choices. When it finds nothing more, the reviewer reads the page without knowing the earlier rounds. If it finds something, there is another round. If not, the page is clear. If you choose the same agent of your own for both, it gives the last check to a subagent that has not seen the page.
+With **Auto**, the architect does the rounds. It corrects what is clearly wrong and asks you about real choices. When it finds nothing more, the reviewer reads the page without knowing the earlier rounds. If it finds something, there is another round. If it finds nothing, the page is clear. If it only finds small points, such as a missing row that nobody would trip over, the architect corrects them, and the page is clear without another check. If you choose the same agent of your own for both, it gives the last check to a subagent that has not seen the page.
 
 The page shows the state and what each round found, and it says if the text changed afterwards. A plan also says if it was never grilled. You can still execute it.
 
-To do a single round without the last check, turn off **Repeat until nothing is found**.
+The limit never ends a grilling on a correction. If the last round corrected something, one more check looks only at that. If it finds a serious problem, the grilling stops, and the page says how many points are open.
+
+To do a single round without a check, turn off **Repeat until nothing important is found**.
 
 ## Execute a plan
 

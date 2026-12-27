@@ -155,6 +155,69 @@ test("a grilling stops at its limit, after one round, or when the user says so",
   expect(await state()).toMatchObject({ status: "stopped", reason: "agent" });
 });
 
+test("small points are corrected once, and the grilling is clear then", async () => {
+  const { post, round, state } = await setup();
+  await post("grillings", { page: "login" });
+  await round({ found: ["One"] });
+  expect(await round({ minor: ["A missing row"] })).toContain("`minor`");
+  const correction = await round({ minor: ["A missing row"] });
+  expect(correction).toContain("only found small points");
+  expect(correction).toContain("- A missing row");
+  expect(await round()).toBeNull();
+  expect(await state()).toMatchObject({ status: "clear" });
+
+  // Something serious that turns up on the way is checked like any other correction.
+  await post("grillings", { page: "login" });
+  await round();
+  await round({ minor: ["A missing row"] });
+  await round({ found: ["The row was missing for a reason"] });
+  expect(await round()).toContain("with fresh eyes");
+  expect(await state()).toMatchObject({ status: "clear" });
+});
+
+test("the limit does not end a grilling on a correction", async () => {
+  const { post, round, state } = await setup("executable-plan");
+  const upToLimit = async () => {
+    await post("grillings", { page: "login", maxRounds: 3 });
+    await round({ found: ["One"] });
+    await round({ found: ["Two"] });
+    await round({ found: ["Two, corrected"] });
+  };
+  await upToLimit();
+  const check = await round();
+  expect(check).toContain("Check the last corrections");
+  expect(check).toContain("- Two\n- Two, corrected");
+  expect(check).not.toContain("- One");
+  expect(await round()).toBeNull();
+  expect(await state()).toMatchObject({ status: "clear" });
+
+  // It happens once, so a grilling always ends.
+  await upToLimit();
+  await round({ found: ["Three"] });
+  expect(await round()).toBeNull();
+  expect(await state()).toMatchObject({ status: "stopped", reason: "limit" });
+
+  await upToLimit();
+  await round({ minor: ["Small"] });
+  await round({ found: ["Four"] });
+  expect(await round()).toBeNull();
+  expect(await state()).toMatchObject({ status: "stopped", reason: "limit" });
+});
+
+test("a single round has no check, also at the limit", async () => {
+  const { post, round, state } = await setup();
+  await post("grillings", { page: "login", repeat: false, maxRounds: 1 });
+  await round({ found: ["One"] });
+  expect(await round()).toBeNull();
+  expect(await state()).toMatchObject({ reason: "one-round" });
+
+  // Nothing was corrected, so the check is about the whole page.
+  await post("grillings", { page: "login", maxRounds: 1 });
+  await round();
+  expect(await round()).toContain("Find contradictions");
+  expect(await state()).toMatchObject({ status: "clear" });
+});
+
 test("you choose an agent for the rounds and one for the check", async () => {
   const { service, post, round } = await setup();
   await post("grillings", { page: "login", agent: "a", freshAgent: "b" });

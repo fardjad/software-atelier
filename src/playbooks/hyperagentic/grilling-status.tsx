@@ -20,6 +20,8 @@ import {
   grillingIdOf,
   grillingOf,
   nextPart,
+  nextScope,
+  openPoints,
   openQuestions,
 } from "./grilling-state.ts";
 import type { Grilling } from "./schemas.ts";
@@ -48,6 +50,16 @@ const isChanged = (snapshot: ClientSnapshot, page: string): boolean =>
       n.id === recordArtifactId("grillings", grillingIdOf(page)) && n.drifted,
   );
 
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
+function stoppedHow(grilling: Grilling, snapshot: ClientSnapshot): string {
+  const points = openPoints(grilling, snapshot.records);
+  if (points > 0) return `stopped with ${count(points, "open point")}`;
+  return grilling.reason === "limit"
+    ? "reached its limit, and nobody checked its last corrections"
+    : "ended without a check with fresh eyes";
+}
+
 /** What the user should know before they execute a plan. Null if its last grilling still counts. */
 export function planGrillingNotice(
   snapshot: ClientSnapshot,
@@ -59,7 +71,7 @@ export function planGrillingNotice(
     : grilling.status === "running"
       ? "This plan is still being grilled."
       : grilling.status === "stopped"
-        ? "The last grilling of this plan stopped before everything was clear."
+        ? `The last grilling of this plan ${stoppedHow(grilling, snapshot)}.`
         : isChanged(snapshot, page)
           ? "This plan changed since it was grilled."
           : null;
@@ -141,7 +153,7 @@ export function GrillDialog({
               checked={repeat}
               onChange={(e) => setRepeat(e.target.checked)}
             />
-            Repeat until nothing is found
+            Repeat until nothing important is found
           </label>
           {repeat && (
             <label className="mt-2 ml-5 flex items-center gap-1.5">
@@ -160,7 +172,7 @@ export function GrillDialog({
           )}
           <p className="at-text-muted mt-2 ml-5 leading-relaxed">
             {repeat
-              ? "It ends when an agent that has not seen the page before finds nothing."
+              ? "It ends when an agent that has not seen the page before finds nothing important. After the last round, one more check looks at what was corrected."
               : "One round, without a check at the end."}
           </p>
         </div>
@@ -306,17 +318,24 @@ export function GrillPhaseDialog({
   );
 }
 
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
-
 /** One sentence about the state of a grilling. */
-function describe(grilling: Grilling, open: number): string {
+function describe(grilling: Grilling, open: number, points: number): string {
   const { status, reason, rounds, maxRounds, repeat, finishedAt } = grilling;
   const done = count(rounds.length, "round");
   if (status === "running") {
     if (open > 0) {
       return `Being grilled. Round ${rounds.length} waits for ${count(open, "answer")}.`;
     }
-    const next = `Round ${rounds.length + 1}${repeat ? ` of at most ${maxRounds}` : ""}`;
+    const scope = nextScope(grilling);
+    if (scope === "minor-points") {
+      return "Being grilled. Only small points are left, and an agent corrects them.";
+    }
+    if (scope === "corrections") {
+      return "Being grilled. Last check: an agent looks at the corrections with fresh eyes.";
+    }
+    const limit =
+      repeat && rounds.length < maxRounds ? ` of at most ${maxRounds}` : "";
+    const next = `Round ${rounds.length + 1}${limit}`;
     return nextPart(grilling) === "fresh"
       ? `Being grilled. ${next}: an agent checks the page with fresh eyes.`
       : `Being grilled. ${next}: an agent looks for open points.`;
@@ -326,9 +345,6 @@ function describe(grilling: Grilling, open: number): string {
     month: "long",
   });
   if (status === "clear") return `Grilled on ${on}, ${done}, nothing open.`;
-  // What an interview finds, it corrects or asks. A fresh agent only reports.
-  const last = rounds.at(-1);
-  const points = open + (last?.by === "fresh" ? last.found.length : 0);
   const left =
     points > 0
       ? `${count(points, "point")} open`
@@ -362,7 +378,13 @@ export function GrillingStatus({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="at-text-support" role="status">
-          {grilling ? describe(grilling, open.length) : "Not grilled yet."}
+          {grilling
+            ? describe(
+                grilling,
+                open.length,
+                openPoints(grilling, snapshot.records),
+              )
+            : "Not grilled yet."}
           {grilling && !running && isChanged(snapshot, page.slug)
             ? " The text changed since then."
             : ""}
@@ -414,6 +436,16 @@ export function GrillingStatus({
                       <li key={f}>{f}</li>
                     ))}
                   </ul>
+                )}
+                {round.minor && round.minor.length > 0 && (
+                  <>
+                    <p className="at-text-muted mt-1">Small points:</p>
+                    <ul className="at-text-support mt-1 list-disc space-y-1 pl-4">
+                      {round.minor.map((m) => (
+                        <li key={m}>{m}</li>
+                      ))}
+                    </ul>
+                  </>
                 )}
               </li>
             ))}

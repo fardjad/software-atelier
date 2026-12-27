@@ -488,6 +488,8 @@ export interface GrillingRound {
   readonly summary: string;
   /** What was wrong or missing. Without this and without questions, the round found nothing. */
   readonly found: readonly string[];
+  /** What does not lead anyone who follows the page to a wrong result. */
+  readonly minor?: readonly string[];
   /** The ids of the questions that the round asked the user. */
   readonly questions: readonly string[];
   readonly at: string;
@@ -537,6 +539,7 @@ export const grillingSchema = z.object({
         by: z.enum(["interview", "fresh"]),
         summary: z.string(),
         found: z.array(z.string()),
+        minor: z.array(z.string()).optional(),
         questions: z.array(z.string()),
         at: z.string(),
       }),
