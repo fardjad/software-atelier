@@ -207,6 +207,19 @@ function preparePage(
 /** Long enough for a short restart of the web app. */
 const ACTIVE_AGENTS_TTL_MS = 60_000;
 
+/** Now, or right after the last comment, because the time decides their order. */
+const timeAfter = (comments: readonly Comment[]): string => {
+  const now = Date.now();
+  const last = Math.max(
+    0,
+    ...comments
+      .map((c) => Date.parse(c.createdAt))
+      // The clock of somebody else can be wrong.
+      .filter((time) => time < now + 1000),
+  );
+  return new Date(Math.max(now, last + 1)).toISOString();
+};
+
 export class AtelierService {
   readonly #repo: WorkspaceRepository;
   readonly #events: EventBus;
@@ -1245,7 +1258,7 @@ export class AtelierService {
         ...(input.context ? { context: input.context } : {}),
         ...(input.agent ? { agent: input.agent } : {}),
         ...(input.replyTo ? { replyTo: input.replyTo } : {}),
-        createdAt: nowIso(),
+        createdAt: timeAfter(await this.#repo.listComments()),
       };
       await this.#repo.saveComment(comment);
       this.#notify("comment-added");

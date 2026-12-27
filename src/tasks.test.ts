@@ -42,7 +42,6 @@ async function sendComments(service: Service, ...texts: readonly string[]) {
       target: { kind: "page", id: "p", label: "P" },
       body,
     });
-    await Bun.sleep(2); // Comments are sorted by the time they were created.
   }
   const signal = await service.flushQueuedComments();
   if (!signal) throw new Error("Nothing was sent");
@@ -519,4 +518,13 @@ test("cancelling leaves work that waits for an answer alone", async () => {
   await service.cancelSignal(id);
   await answerQuestion(service);
   expect((await claim(service)).items.map((i) => i.message)).toEqual(["one"]);
+});
+
+test("comments that are written in the same moment keep their order", async () => {
+  const { service } = await setup();
+  const texts = Array.from({ length: 12 }, (_, i) => `Comment ${i}`);
+  const { id } = await sendComments(service, ...texts);
+  const { signal } = await claim(service);
+  expect(signal.id).toBe(id);
+  expect(signal.items.map((i) => i.message)).toEqual(texts);
 });
