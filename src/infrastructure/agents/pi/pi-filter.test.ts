@@ -219,7 +219,15 @@ describe("Pi in a console of Atelier", () => {
       await Bun.sleep(25);
     }
     expect([...seen].sort()).toEqual(
-      [...WORKS, ...WITHOUT_TASK, "clear", "quit", `skill:${SKILL}`].sort(),
+      [
+        ...WORKS,
+        ...WITHOUT_TASK,
+        "clear",
+        "quit",
+        // From an extension, and those are on.
+        "mcp",
+        `skill:${SKILL}`,
+      ].sort(),
     );
   }, 30_000);
 

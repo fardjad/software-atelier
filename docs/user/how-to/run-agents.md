@@ -1,6 +1,6 @@
 # Run built-in agents
 
-Atelier has agents of its own that work on your comments, decisions, and plans. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service.
+Atelier has agents of its own that work on your comments, decisions, and plans. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service. If you turn off shell commands for an agent, it needs [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd) on your computer to search files.
 
 You can still use your own coding agent with `atelier listen`. It gets the requests that no built-in agent handles.
 

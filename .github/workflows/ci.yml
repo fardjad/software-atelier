@@ -21,6 +21,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run typecheck
+      # Agents without shell commands search with it, and the tests try that.
+      - run: sudo apt-get update && sudo apt-get install -y ripgrep
       - run: bun test
       - run: bun run check:binary
       - run: bun run export:pages
