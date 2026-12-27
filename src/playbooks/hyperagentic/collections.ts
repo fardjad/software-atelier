@@ -9,7 +9,9 @@ import {
   diagramSchema,
   type ExecutablePlan,
   type GlossaryTerm,
+  type Grilling,
   glossarySchema,
+  grillingSchema,
   planSchema,
   type Question,
   questionSchema,
@@ -63,6 +65,24 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
           .join("\n"),
         phase: q.phase ?? "discuss",
         sectionTitle: q.status === "open" ? "Open" : "Answered",
+      };
+    },
+  },
+  {
+    id: "grillings",
+    label: "Grillings",
+    cardinality: "list",
+    archiveRelevance: "none",
+    validate: (data) =>
+      grillingSchema.parse(data) as unknown as Record<string, unknown>,
+    summarize: (raw) => {
+      const g = raw as unknown as Grilling;
+      return {
+        title: `Grilling of ${g.title}`,
+        searchText: g.rounds.flatMap((r) => [r.summary, ...r.found]).join("\n"),
+        phase: g.phase,
+        dependsOn: g.dependsOn,
+        sectionTitle: g.status,
       };
     },
   },
@@ -148,6 +168,28 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
     archiveRelevance: "none",
     validate: (data) =>
       planSchema.parse(data) as unknown as Record<string, unknown>,
+    // Doing a step does not change what the plan says.
+    contentOf: (raw) => {
+      const {
+        steps,
+        archivedSteps: _,
+        updatedAt: _at,
+        ...rest
+      } = raw as unknown as ExecutablePlan;
+      return {
+        ...rest,
+        steps: steps.map(
+          ({ id, title, description, capability, dependsOn, acceptance }) => ({
+            id,
+            title,
+            description,
+            capability,
+            dependsOn,
+            acceptance,
+          }),
+        ),
+      };
+    },
     summarize: (raw) => {
       const p = raw as unknown as ExecutablePlan;
       return {

@@ -478,3 +478,65 @@ export const reportSchema = z.object({
   machineryImprovements: z.array(z.string()).default([]),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
+
+// --- Grilling ---
+export type GrillingRole = "interview" | "fresh";
+
+export interface GrillingRound {
+  /** `fresh` is a check by an agent that has not seen the page before. */
+  readonly by: GrillingRole;
+  readonly summary: string;
+  /** What was wrong or missing. Without this and without questions, the round found nothing. */
+  readonly found: readonly string[];
+  /** The ids of the questions that the round asked the user. */
+  readonly questions: readonly string[];
+  readonly at: string;
+}
+
+/** The last grilling of a page. It depends on the page, so it drifts if the page changes. */
+export interface Grilling {
+  readonly id: string;
+  readonly page: string;
+  readonly title: string;
+  readonly phase: string;
+  readonly dependsOn: readonly string[];
+  /** `clear` means that a fresh agent found nothing. */
+  readonly status: "running" | "clear" | "stopped";
+  /** Why it stopped. `agent` means that an agent ended a round without saving it. */
+  readonly reason?: "one-round" | "limit" | "user" | "agent";
+  readonly repeat: boolean;
+  readonly maxRounds: number;
+  readonly note?: string;
+  /** The agent that the user chose for the interview. */
+  readonly agent?: string;
+  readonly startedAt: string;
+  readonly finishedAt?: string;
+  readonly rounds: readonly GrillingRound[];
+}
+
+export const grillingSchema = z.object({
+  id: z.string().min(1),
+  page: z.string().min(1),
+  title: z.string(),
+  phase: z.string().min(1),
+  dependsOn: z.array(z.string()).default([]),
+  status: z.enum(["running", "clear", "stopped"]),
+  reason: z.enum(["one-round", "limit", "user", "agent"]).optional(),
+  repeat: z.boolean(),
+  maxRounds: z.number().int().min(1).max(20),
+  note: z.string().optional(),
+  agent: z.string().optional(),
+  startedAt: z.string(),
+  finishedAt: z.string().optional(),
+  rounds: z
+    .array(
+      z.object({
+        by: z.enum(["interview", "fresh"]),
+        summary: z.string(),
+        found: z.array(z.string()),
+        questions: z.array(z.string()),
+        at: z.string(),
+      }),
+    )
+    .default([]),
+});

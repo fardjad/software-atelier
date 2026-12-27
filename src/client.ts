@@ -28,6 +28,7 @@ export {
   listRegisteredInlineEmbeds,
   listRegisteredSidebarViews,
   type PlaybookContextAction,
+  type PlaybookPageStatusProps,
   type PlaybookViewsSpec,
   registerBlocks,
   registerCustomBlocks,

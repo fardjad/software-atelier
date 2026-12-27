@@ -76,6 +76,11 @@ import {
   type DecisionCheck,
   doubtAbout,
 } from "./decision-checks.ts";
+import {
+  GrillDialog,
+  GrillingStatus,
+  planGrillingNotice,
+} from "./grilling-status.tsx";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
 import { lacksReview } from "./plan-review.ts";
 import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
@@ -985,6 +990,7 @@ function StepResult({
 }
 
 function ExecutablePlanBlock({
+  page,
   snapshot,
   onReload,
   onNavigateView,
@@ -1033,6 +1039,8 @@ function ExecutablePlanBlock({
     const st = s.status ?? "pending";
     return (st === "pending" || st === "in-progress") && !stepTasks.has(s.id);
   });
+  const grillingNotice =
+    actionableSteps.length > 0 ? planGrillingNotice(snapshot, page.slug) : null;
   const archivedSteps = plan.archivedSteps ?? [];
   const pct =
     totalSteps === 0 ? 100 : Math.round((doneSteps / totalSteps) * 100);
@@ -1257,6 +1265,19 @@ function ExecutablePlanBlock({
             <p className="at-text-muted mt-0.5 text-xs">
               Check off manually, hold/resume, or send any step to the agent.
             </p>
+            {!readOnly && grillingNotice && (
+              <p
+                className="mt-2 border px-3 py-2 text-xs"
+                style={{
+                  backgroundColor: "var(--warn-subtle)",
+                  borderColor: "var(--warn-border)",
+                  color: "var(--warn-text)",
+                }}
+                data-atelier-component="plan-not-grilled"
+              >
+                {grillingNotice}
+              </p>
+            )}
             {!readOnly && lacksReview(plan.steps) && (
               <p
                 className="mt-2 border px-3 py-2 text-xs"
@@ -3567,7 +3588,9 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
     );
   },
 
-  contextActions: ({ scope, snapshot, onReload }) => {
+  pageStatus: GrillingStatus,
+
+  contextActions: ({ scope, snapshot, onReload, openDialog }) => {
     if (scope.kind === "phase") {
       const pbPhase = snapshot.playbook.phases.find(
         (p) => p.id === scope.phase,
@@ -3602,33 +3625,20 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
       ];
     }
     const { page } = scope;
-    const pbPhase = snapshot.playbook.phases.find((p) => p.id === page.phase);
-    const phaseLabel = pbPhase?.label ?? page.phase;
     return [
       {
         id: "grill-page",
         label: `Grill "${page.title}"`,
         icon: <Flame className="h-3.5 w-3.5 shrink-0 text-orange-500" />,
-        onSelect: async () => {
-          await emitSignal({
-            mode: "single",
-            signalTarget: "workspace",
-            items: [
-              {
-                action: "grill",
-                phase: page.phase,
-                target: { kind: "page", id: page.slug, label: page.title },
-                message: `Grill the page "${page.title}" (${page.slug}) in phase "${phaseLabel}" to surface hidden assumptions, contradictions, gaps, and edge cases.`,
-                metadata: {
-                  scope: "page",
-                  pageSlug: page.slug,
-                  docType: page.docType,
-                },
-              },
-            ],
-          });
-          onReload();
-        },
+        onSelect: () =>
+          openDialog((close) => (
+            <GrillDialog
+              page={page}
+              snapshot={snapshot}
+              onClose={close}
+              onStarted={onReload}
+            />
+          )),
       },
     ];
   },

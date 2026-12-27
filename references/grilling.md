@@ -4,6 +4,26 @@
 
 When the user triggers Grill (signal action `grill`), interview them relentlessly until you reach a shared understanding.
 
+## Rounds of a page
+
+If the task has the source `grilling`, Atelier keeps track of the rounds. Its message says what this round is about.
+
+1. Look for contradictions, gaps, wrong assumptions, a wrong order, and cases that nobody thought of. Compare the page with the code and with the decisions that it links to. Check each suspicion before you act on it.
+2. If there is only one right answer, correct the page. If it is a real choice, prepare a question as described below.
+3. Save the round, and then finish the task. The operation saves the questions, so do not save them yourself:
+
+   ```bash
+   atelier operation run save-grilling-round --json '{"page":"<slug>","summary":"...","found":["..."],"questions":[]}'
+   ```
+
+4. Do not wait for the answers. Atelier sends the next round when all of them are there, and the message has them.
+
+When a round finds nothing, Atelier asks for a check with fresh eyes. It goes to an agent that has not seen the page. If you know the page already, give the check to a subagent without your context. That check only reports what it finds and changes nothing. If it finds nothing either, the page is clear.
+
+To start this for the user, run `start-grilling` with the page. `maxRounds` and `note` are optional. Run `stop-grilling` to end it.
+
+A `grill` task without this source, such as one for a phase or from a button of a page template, is a single round. Follow the steps below yourself.
+
 ## Design-tree rounds
 
 1. Map open ambiguities as a design tree where each decision branches into downstream decisions.

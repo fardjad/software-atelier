@@ -32,6 +32,7 @@ import {
   reconcileArtifacts,
   savePage,
 } from "../api.ts";
+import { resolvePlaybookViews } from "../block-registry.ts";
 import { useDraft } from "../drafts.ts";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -60,6 +61,7 @@ interface DocumentCardProps {
   readonly onFocusComment?: (commentId: string) => void;
   readonly onNavigatePage?: (slug: string) => void;
   readonly onDeleted?: () => void;
+  readonly onReload?: () => void;
   readonly renderEmbeddedBlock?: (block: TemplateBlockKind) => ReactNode;
   readonly onOpenView: (viewId: string, anchor: string) => void;
 }
@@ -332,6 +334,7 @@ export function DocumentCard({
   onNavigatePage,
   onOpenView,
   onDeleted,
+  onReload,
   renderEmbeddedBlock,
 }: DocumentCardProps) {
   const [draft, setDraft] = useDraft<PageDraft | null>(
@@ -339,6 +342,8 @@ export function DocumentCard({
     null,
   );
   const editing = draft !== null;
+  const PageStatus =
+    snapshot && resolvePlaybookViews(snapshot.playbook.id)?.pageStatus;
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -592,6 +597,15 @@ export function DocumentCard({
               />
             </p>
           ))}
+
+        {snapshot && PageStatus && (
+          <PageStatus
+            page={page}
+            snapshot={snapshot}
+            onOpenView={onOpenView}
+            onReload={() => onReload?.()}
+          />
+        )}
 
         {validationIssues.length > 0 &&
           (() => {

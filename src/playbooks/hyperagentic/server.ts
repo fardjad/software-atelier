@@ -1,3 +1,4 @@
+import type { Context } from "hono";
 import type { PlaybookServerContext } from "../../index.ts";
 import {
   awaitedRecords,
@@ -6,6 +7,7 @@ import {
   waitingFor,
 } from "../../model/index.ts";
 import { decisionTask } from "./decision-tasks.ts";
+import { openQuestions } from "./grilling-state.ts";
 import {
   dependenciesOf,
   leftBehind,
@@ -16,6 +18,7 @@ import { withAnswer } from "./questions.ts";
 import type {
   Decision,
   ExecutablePlan,
+  Grilling,
   PlanStepStatus,
   Question,
 } from "./schemas.ts";
@@ -48,6 +51,22 @@ export function registerHyperagenticServerRoutes(
         withAnswer(q, body.selectedOptionIds ?? [], body.freeText ?? ""),
         id,
       );
+      // A grilling goes on with all answers of a round, and not with each one.
+      const { records } = await service.getSnapshot();
+      const grilling = (records.grillings ?? [])
+        .map((r) => r.data as unknown as Grilling)
+        .find(
+          (g) =>
+            g.status === "running" && g.rounds.at(-1)?.questions.includes(id),
+        );
+      if (grilling) {
+        if (openQuestions(grilling, records).length === 0) {
+          await service.runOperation("continue-grilling", {
+            page: grilling.page,
+          });
+        }
+        return c.json(updated);
+      }
       // Work that waits for this question gets the answer with its own task.
       if (
         body.emitSignal !== false &&
@@ -86,6 +105,27 @@ export function registerHyperagenticServerRoutes(
       return c.json(updated);
     });
   });
+
+  const grill = async (c: Context, name: string, input: unknown) => {
+    try {
+      const { conflicts } = await service.runOperation(name, input);
+      const [first] = conflicts;
+      return first
+        ? c.json({ error: first.reason }, 409)
+        : c.json({ ok: true }, 201);
+    } catch (err) {
+      return c.json(
+        { error: err instanceof Error ? err.message : String(err) },
+        400,
+      );
+    }
+  };
+  router.post("/grillings", async (c) =>
+    grill(c, "start-grilling", await c.req.json()),
+  );
+  router.post("/grillings/:page/stop", (c) =>
+    grill(c, "stop-grilling", { page: c.req.param("page") }),
+  );
 
   // Accept a decision with the button in the browser
   router.post("/decisions/:id/accept", async (c) => {

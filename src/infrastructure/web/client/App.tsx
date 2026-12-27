@@ -21,7 +21,14 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   type ArtifactDriftNode,
   type CommentTarget,
@@ -301,6 +308,9 @@ export function App() {
     useState<WorkspaceValidationReport | null>(null);
   const [validationOpen, setValidationOpen] = useState(false);
   const [validating, setValidating] = useState(false);
+  const [playbookDialog, setPlaybookDialog] = useState<
+    ((close: () => void) => ReactNode) | null
+  >(null);
   const [alignPreview, setAlignPreview] = useState<{
     readonly targetLabel: string;
     readonly phase: PhaseId;
@@ -1251,6 +1261,7 @@ export function App() {
                       scope,
                       snapshot,
                       onReload: () => void load(),
+                      openDialog: (render) => setPlaybookDialog(() => render),
                     }) ?? [],
                 }
               : {})}
@@ -1612,6 +1623,7 @@ export function App() {
                       : {})}
                     template={activePageTemplate}
                     onOpenView={openView}
+                    onReload={() => void load()}
                     snapshot={snapshot}
                     comments={snapshot.comments}
                     {...(activeDriftNode ? { driftNode: activeDriftNode } : {})}
@@ -2318,6 +2330,8 @@ export function App() {
           setAlignPreview(null);
         }}
       />
+
+      {playbookDialog?.(() => setPlaybookDialog(null))}
 
       <ConfirmDialog
         open={Boolean(pendingConfirm)}

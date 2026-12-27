@@ -1,0 +1,174 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AtelierService } from "./application/atelier-service.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
+import type { Grilling } from "./playbooks/hyperagentic/schemas.ts";
+import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+async function setup(docType = "note") {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-grilling-"));
+  dirs.push(dir);
+  const events = new InMemoryEventBus();
+  const service = new AtelierService(
+    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    events,
+    { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin: "browser" },
+  );
+  await service.ensureInitialized("A");
+  const { app } = await createAtelierAppWithExtensions({
+    service,
+    events,
+    workspaceDir: dir,
+    port: 0,
+    selfDev: false,
+  });
+  const edit = (body: string) =>
+    service.upsertPage({
+      slug: "login",
+      phase: "plan",
+      docType,
+      title: "Login",
+      summary: "",
+      body,
+    });
+  await edit("Text");
+  const post = async (path: string, body: object = {}) =>
+    (
+      await app.request(`/api/ext/hyperagentic-software/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+    ).status;
+  /** Does the next round like an agent, and returns what it was asked to do. */
+  const round = async (input: object = {}, save = true) => {
+    const claimed = await service.claimNextPendingSignal();
+    if (!claimed) return null;
+    const item = claimed.items[0];
+    if (save) {
+      const { conflicts } = await service.runOperation("save-grilling-round", {
+        page: "login",
+        summary: "Looked at it",
+        ...input,
+      });
+      expect(conflicts).toEqual([]);
+    }
+    await service.finishTasks({
+      taskIds: claimed.items.map((i) => i.taskId),
+      claimId: claimed.claimId,
+      result: "done",
+      summary: "Done",
+    });
+    return item?.message ?? "";
+  };
+  const state = async () =>
+    (await service.getRecord("grillings", "grill-login"))
+      ?.data as unknown as Grilling;
+  const isDrifted = async () =>
+    (await service.getSnapshot()).drift.nodes.find(
+      (n) => n.id === "record:grillings:grill-login",
+    )?.drifted;
+  return { service, post, edit, round, state, isDrifted };
+}
+
+const question = (id: string) => ({ id, title: `Which ${id}?` });
+
+test("a grilling waits for all answers and ends when a fresh agent finds nothing", async () => {
+  const { service, post, edit, round, state, isDrifted } = await setup();
+  expect(await post("grillings", { page: "login", note: "The errors" })).toBe(
+    201,
+  );
+  expect(await post("grillings", { page: "login" })).toBe(409);
+
+  const first = await round({ questions: [question("q1"), question("q2")] });
+  expect(first).toContain("The user wants you to look at this: The errors");
+  await post("questions/q1/answer", { freeText: "A" });
+  expect(await round()).toBeNull();
+  await post("questions/q2/answer", { freeText: "B" });
+
+  // One task has both answers, and nobody gets them a second time.
+  await edit("With the answers");
+  const second = await round({ found: ["A gap, corrected"] });
+  expect(second).toContain("Which q1? (question q1): A");
+  expect(second).toContain("Which q2? (question q2): B");
+
+  const fresh = await round({
+    found: ["The page forgets the timeout"],
+    questions: [question("q3")],
+  });
+  expect(fresh).toContain("with fresh eyes");
+  await post("questions/q3/answer", { freeText: "C" });
+  const third = await round();
+  expect(third).toContain("The page forgets the timeout");
+  expect(third).toContain("Which q3? (question q3): C");
+  expect(await round()).toContain("with fresh eyes");
+  expect(await round()).toBeNull();
+  const { status, rounds } = await state();
+  expect(status).toBe("clear");
+  expect(rounds.map((r) => r.by)).toEqual([
+    "interview",
+    "interview",
+    "fresh",
+    "interview",
+    "fresh",
+  ]);
+
+  expect(await isDrifted()).toBe(false);
+  await edit("Changed later");
+  expect(await isDrifted()).toBe(true);
+  expect((await service.getSnapshot()).validation.issues).toEqual([]);
+});
+
+test("a grilling stops at its limit, after one round, or when the user says so", async () => {
+  const { post, round, state } = await setup();
+  await post("grillings", { page: "login", maxRounds: 2 });
+  await round({ found: ["One"] });
+  await round({ found: ["Two"] });
+  expect(await round()).toBeNull();
+  expect(await state()).toMatchObject({ status: "stopped", reason: "limit" });
+
+  await post("grillings", { page: "login", repeat: false });
+  await round({ questions: [question("q1")] });
+  expect(await state()).toMatchObject({ reason: "one-round" });
+  // The grilling is over, so the answer is work of its own again.
+  await post("questions/q1/answer", { freeText: "A" });
+  expect(await round({}, false)).toBe("A");
+
+  await post("grillings", { page: "login" });
+  expect(await post("grillings/login/stop")).toBe(201);
+  expect(await round()).toBeNull();
+  expect(await state()).toMatchObject({ reason: "user" });
+
+  await post("grillings", { page: "login" });
+  await round({}, false);
+  expect(await state()).toMatchObject({ status: "stopped", reason: "agent" });
+});
+
+test("a grilled plan only counts as changed if its text changes", async () => {
+  const { service, post, round, isDrifted } = await setup("executable-plan");
+  const plan = (step: object) =>
+    service.upsertRecord("plan", {
+      title: "P",
+      steps: [{ id: "a", title: "Build it", ...step }],
+    });
+  await plan({});
+  await post("grillings", { page: "login" });
+  expect(await round()).toContain("This is a plan.");
+  await round();
+
+  await plan({ status: "done", note: "Built" });
+  expect(await isDrifted()).toBe(false);
+  await plan({ description: "Something else" });
+  expect(await isDrifted()).toBe(true);
+});

@@ -26,7 +26,7 @@ Then write a comment on a page and send it. Under **Agents**, you see who works 
 
 With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent when you send something. If the agent does not run, your own coding agent gets the task. If your own agent asked a question, your answer goes back to it, also while built-in agents run. For questions of built-in agents, the editor records an answer that only selects an option. The architect gets answers in your own words.
 
-The reviewer only works on plan steps with the capability `review`, or if you choose it. Agents add such a step after risky or larger code changes. If a plan changes code without one, its page says so, and you can still execute it.
+The reviewer works on plan steps with the capability `review`, checks a page at the end of a grilling, and does what you send to it yourself. Agents add such a step after risky or larger code changes. If a plan changes code without one, its page says so, and you can still execute it.
 
 A strong model helps the architect most. The scout reads a lot and answers briefly, so a cheap model saves the most there.
 
@@ -51,6 +51,20 @@ atelier agents set-tools editor,scout --disable "mcp:wiki/delete_*"
 ```
 
 If a project brings its own, the controller asks once whether you trust it. After you changed these files, reload the agents.
+
+## Grill a page
+
+Grilling finds out what is unclear or wrong in a page before anyone builds it. It works for every page, and it is most useful for a plan.
+
+1. Click **Grill** at the top of a page, or in its menu in the sidebar.
+2. Choose how many rounds there can be. You can also say what to look at.
+3. Answer the questions of the round. The top of the page links to them. The next round starts when all of them have an answer.
+
+In each round, the architect corrects what is clearly wrong and asks you about real choices. When it finds nothing more, the reviewer reads the page without knowing the earlier rounds. If it finds something, there is another round. If not, the page is clear.
+
+The page shows the state and what each round found, and it says if the text changed afterwards. A plan also says if it was never grilled. You can still execute it.
+
+To do a single round without the last check, turn off **Repeat until nothing is found**.
 
 ## Execute a plan
 

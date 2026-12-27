@@ -126,7 +126,7 @@ Export a `WorkspaceClientExtension` registering any combination of:
 - `blocks`: custom document blocks referenced by template `blocks[]`
 - `inlineEmbeds`: custom Markdown embeds matching `[[<kind>:<id>]]`
 - `sidebarViews`: collection or artifact views, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`
-- `views` (`PlaybookViewsSpec`): `initiativeHome`, `phaseCover`, `impactView`, `archiveStageExtras`, right-click outline `contextActions`, and custom `AgentActivityBar` `formatSignalLabel`
+- `views` (`PlaybookViewsSpec`): `initiativeHome`, `phaseCover`, `impactView`, `archiveStageExtras`, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, and custom `AgentActivityBar` `formatSignalLabel`
 
 Use `useDraft(id, empty)` instead of `useState` for text the user types, so that it survives a reload. It is kept for each browser tab and initiative until you set it back to `empty`.
 

@@ -3,6 +3,7 @@ import { HYPERAGENTIC_AGENTS } from "./agents.ts";
 import { checkApprovals } from "./approvals.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { decisionTasks } from "./decision-tasks.ts";
+import { GRILLING_OPERATIONS, grillingTasks } from "./grilling.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
 import { HYPERAGENTIC_MIGRATIONS } from "./migrations.ts";
 import { planReportTasks, planStepTasks } from "./plan-step-tasks.ts";
@@ -280,6 +281,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
 Registered collections (accessed via uniform \`atelier record <list|get|upsert|delete> --collection <name>\`):
 - \`decisions\` — reversal-cost decisions (\`hard\` / \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
 - \`questions\` — structured Open Questions (\`status: "open" | "answered"\`, \`options[]\`)
+- \`grillings\` — the last grilling of a page, with its rounds. Only change it with the operations for it
 - \`glossary\` — ubiquitous-language terms (\`area\`, \`term\`, \`definition\`)
 - \`diagrams\` — interactive \`svg-declarative\` or \`mermaid\` diagrams embedded via \`[[diagram:<id>]]\`
 - \`sources\` — discovery evidence notes, links, and attachments
@@ -298,6 +300,8 @@ Changing the verdict of an accepted decision needs a new approval. Never treat s
 Replacing a decision: before you record a decision, search the accepted ones for the same topic. If the new one contradicts or replaces an old one, tell the user which, and ask. Then save the old one with \`"status": "replaced"\` and \`"replacement": {"by": ["<decision-id>"], "approval": {...}}\`, or with a \`reason\` if nothing replaces it, for example because its work is finished. The approval is what the user said about replacing it. Keep the verdict as it was. Never follow a replaced decision. Pages and decisions that depend on it have to be checked, and \`atelier validate\` lists them.
 
 After a decision is accepted or changed, run the operation \`incorporate-decision\`, or \`request-decision-task\` if another agent should edit the pages. If it changes again during an \`apply-decision\` task, that task is withdrawn and a new one is sent. A built-in agent that records a decision always requests the task. \`atelier context --for record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
+
+Grilling a page: if the user asks for it, run the operation \`start-grilling\`. Each round is a task with the action \`grill\` and the source \`grilling\`. Do what its message says, then run \`save-grilling-round\` and finish the task. Atelier waits for the answers and sends the next round. It ends when an agent that has not seen the page before finds nothing. If you get that check and know the page already, give it to an agent without your context, such as a subagent. A \`grill\` task without this source is a single round.
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
 - A step can name its \`capability\`, the steps it depends on (\`dependsOn\`), and when it is done (\`acceptance\`). Start it only after the steps it depends on are done.
@@ -324,9 +328,13 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
   migrations: HYPERAGENTIC_MIGRATIONS,
   validators: HYPERAGENTIC_VALIDATORS,
-  taskSources: [planStepTasks, planReportTasks, decisionTasks],
+  taskSources: [planStepTasks, planReportTasks, decisionTasks, grillingTasks],
   checkRecordSave: checkApprovals,
-  operations: [incorporateDecision, requestDecisionTask],
+  operations: [
+    incorporateDecision,
+    requestDecisionTask,
+    ...GRILLING_OPERATIONS,
+  ],
   agents: HYPERAGENTIC_AGENTS,
   questions: QUESTIONS,
   isRecordSettled: ({ collection, data }) => {

@@ -69,6 +69,13 @@ export interface SidebarViewSpec {
   readonly render: (props: SidebarViewRenderProps) => ReactNode;
 }
 
+export interface PlaybookPageStatusProps {
+  readonly page: PageDocument;
+  readonly snapshot: ClientSnapshot;
+  readonly onOpenView: ((viewId: string, anchor: string) => void) | undefined;
+  readonly onReload: () => void;
+}
+
 export interface PlaybookViewsSpec {
   readonly initiativeHome?: (props: {
     readonly snapshot: ClientSnapshot;
@@ -117,7 +124,11 @@ export interface PlaybookViewsSpec {
       | { readonly kind: "page"; readonly page: PageDocument };
     readonly snapshot: ClientSnapshot;
     readonly onReload: () => void;
+    /** Shows a dialog until it calls `close`. */
+    readonly openDialog: (render: (close: () => void) => ReactNode) => void;
   }) => readonly PlaybookContextAction[];
+  /** What the Playbook has to say about a page. It appears above the text of each page. */
+  readonly pageStatus?: (props: PlaybookPageStatusProps) => ReactNode;
   /** Optional Playbook-specific activity bar label formatter for custom signal actions. */
   readonly formatSignalLabel?: (signal: Signal) => string | null;
 }

@@ -7,6 +7,7 @@ import {
   recordArtifactId,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
+import { grillingIdOf } from "./grilling-state.ts";
 import type { BuildReport, Decision, ExecutablePlan } from "./schemas.ts";
 
 export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
@@ -196,7 +197,18 @@ export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {
     plan: "compiled into executable work & verified",
   },
   snapshotCollections: ["decisions", "diagrams"],
-  onCloseIteration: async ({ pagesToArchive, records, upsertRecord }) => {
+  onCloseIteration: async ({
+    pagesToArchive,
+    records,
+    upsertRecord,
+    deleteRecord,
+  }) => {
+    for (const { slug } of pagesToArchive) {
+      const id = grillingIdOf(slug);
+      if (records.grillings?.some((r) => r.id === id)) {
+        await deleteRecord("grillings", id);
+      }
+    }
     const relevantDecisions = selectRelevantCollectionRecords(
       records.decisions ?? [],
       pagesToArchive,

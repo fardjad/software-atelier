@@ -378,7 +378,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     }
   });
 
-  test("m-uniform-record-cli-parity: all 7 Hyperagentic collections work through uniform record primitives, search, drift, and <3 KB outline", async () => {
+  test("m-uniform-record-cli-parity: all Hyperagentic collections work through uniform record primitives, search, drift, and <3 KB outline", async () => {
     const { dir, service } = await makeTempService([
       HYPERAGENTIC_PLAYBOOK_BUNDLE,
     ]);
@@ -444,6 +444,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         "decisions",
         "diagrams",
         "glossary",
+        "grillings",
         "plan",
         "questions",
         "report",
