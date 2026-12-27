@@ -39,6 +39,7 @@ import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import {
   AwaitedRecordLink,
   type CustomBlockRenderProps,
+  cancelSignal,
   deleteRecord,
   emitSignal,
   extensionApiUrl,
@@ -885,6 +886,7 @@ function ExecutablePlanBlock({
   const [launching, setLaunching] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const readOnly = isStaticReadOnlyMode();
 
   if (!plan) {
@@ -911,8 +913,26 @@ function ExecutablePlanBlock({
       .filter((s) => s.initiativeId === snapshot.activeInitiativeId)
       .flatMap((s) => s.tasks ?? [])
       .filter((t) => t.source?.kind === PLAN_STEP_SOURCE && !isTaskFinal(t))
-      .map((t) => [t.source?.id, t.status] as const),
+      .map((t) => [t.source?.id, t] as const),
   );
+  /** Steps that were left open because this one was not done, directly or through others. */
+  const leftBehind = (id: string): readonly string[] => {
+    const found = new Set([id]);
+    for (let size = 0; size < found.size; ) {
+      size = found.size;
+      for (const s of plan.steps) {
+        if (
+          (s.status ?? "pending") === "pending" &&
+          !stepTasks.has(s.id) &&
+          s.dependsOn?.some((dep) => found.has(dep))
+        ) {
+          found.add(s.id);
+        }
+      }
+    }
+    found.delete(id);
+    return [...found];
+  };
   const actionableSteps = plan.steps.filter((s) => {
     const st = s.status ?? "pending";
     return (st === "pending" || st === "in-progress") && !stepTasks.has(s.id);
@@ -955,13 +975,29 @@ function ExecutablePlanBlock({
 
   const runSteps = async (stepIds?: readonly string[]) => {
     setLaunching(true);
+    setNotice(null);
     try {
-      await fetch(extensionApiUrl(PLAYBOOK_ID, "plan/execute"), {
+      const res = await fetch(extensionApiUrl(PLAYBOOK_ID, "plan/execute"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(stepIds ? { stepIds } : {}),
       });
+      const { error, missing = [] } = (await res.json()) as {
+        readonly error?: string;
+        readonly missing?: readonly {
+          readonly title: string;
+          readonly needs: string;
+        }[];
+      };
+      setNotice(
+        error ??
+          (missing.length > 0
+            ? `Not sent: ${missing.map((m) => `"${m.title}" needs "${m.needs}" first`).join(", ")}.`
+            : null),
+      );
       onReload();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : String(err));
     } finally {
       setLaunching(false);
     }
@@ -1066,6 +1102,17 @@ function ExecutablePlanBlock({
           </div>
         </div>
 
+        {notice && (
+          <p
+            role="alert"
+            data-atelier-component="plan-notice"
+            className="mt-3 text-xs"
+            style={{ color: "var(--warn-text)" }}
+          >
+            {notice}
+          </p>
+        )}
+
         {/* Progress Bar */}
         <div className="mt-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
@@ -1115,7 +1162,10 @@ function ExecutablePlanBlock({
             {plan.steps.map((step, idx) => {
               const status: PlanStepStatus = step.status ?? "pending";
               const isDone = status === "done";
-              const taskStatus = stepTasks.get(step.id);
+              const task = stepTasks.get(step.id);
+              const taskStatus = task?.status;
+              const after =
+                status === "blocked" && !task ? leftBehind(step.id) : [];
               const badge = PLAN_STEP_BADGE[status] ?? PLAN_STEP_BADGE.pending;
               return (
                 <div
@@ -1202,6 +1252,11 @@ function ExecutablePlanBlock({
                               : "Waiting for an agent"}
                           </span>
                         )}
+                        {task && snapshot.taskHoldups?.[task.id] && (
+                          <span className="at-text-muted text-[11px]">
+                            {snapshot.taskHoldups[task.id]}
+                          </span>
+                        )}
                       </div>
 
                       {!readOnly && !isDone && (
@@ -1230,6 +1285,34 @@ function ExecutablePlanBlock({
                               </>
                             )}
                           </button>
+                          {task && taskStatus === "ready" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void cancelSignal(
+                                  task.id.slice(0, task.id.lastIndexOf(".")),
+                                  task.id,
+                                )
+                                  .catch((err) => setNotice(String(err)))
+                                  .finally(onReload)
+                              }
+                              title="Withdraw this step. You can send it again later."
+                              className="at-btn-secondary px-2 py-1 text-[11px] font-semibold"
+                            >
+                              Cancel
+                            </button>
+                          )}
+                          {after.length > 0 && (
+                            <button
+                              type="button"
+                              disabled={launching}
+                              onClick={() => void runSteps([step.id, ...after])}
+                              title="Also send the steps that were left open because of this one"
+                              className="at-btn-secondary px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
+                            >
+                              Try again with {after.length} more
+                            </button>
+                          )}
                           {status !== "on-hold" && !taskStatus && (
                             <button
                               type="button"

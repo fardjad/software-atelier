@@ -1,0 +1,498 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AtelierService } from "./application/atelier-service.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
+import type { SignalItem, TaskResultKind } from "./model/index.ts";
+import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
+import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+const ALL = [
+  "assistant",
+  "architect",
+  "scout",
+  "editor",
+  "implementer",
+  "reviewer",
+];
+
+async function setup() {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-routing-"));
+  dirs.push(dir);
+  const events = new InMemoryEventBus();
+  const open = () =>
+    new AtelierService(
+      new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+      events,
+      { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin: "browser" },
+    );
+  const service = open();
+  await service.ensureInitialized("A");
+  const { app } = await createAtelierAppWithExtensions({
+    service,
+    events,
+    workspaceDir: dir,
+    port: 0,
+    selfDev: false,
+  });
+  const home = (await service.getSnapshot()).activeInitiativeId;
+
+  /** Says which agents run, as a controller would. */
+  const activate = (
+    agents: readonly string[] = ALL,
+    { instances = ALL, noModel = "", ttl = 60_000, initiative = home } = {},
+  ) =>
+    service.setActiveAgents(
+      initiative,
+      {
+        agents: agents.map((id) => ({
+          id,
+          ...(id === noModel ? { problem: `The ${id} has no model` } : {}),
+        })),
+        instances,
+      },
+      ttl,
+    );
+  /** Claims as a built-in agent, or as the user's own if there is no name. */
+  const claim = async (agent?: string, initiative = home, leaseMs?: number) => {
+    const work = await service.claimNextPendingSignal(
+      undefined,
+      leaseMs,
+      undefined,
+      agent ? { agent, instance: agent, initiativeId: initiative } : undefined,
+    );
+    if (!work) return null;
+    return {
+      ...work,
+      ids: work.items.map((i) => i.source?.id ?? i.message),
+      finish: (
+        result: TaskResultKind = "done",
+        index?: number,
+        waitsFor?: string,
+      ) =>
+        service.finishTasks({
+          taskIds: work.items
+            .filter((_, i) => index === undefined || i === index)
+            .map((i) => i.taskId),
+          claimId: work.claimId,
+          result,
+          summary: "Because",
+          ...(waitsFor
+            ? { waitsFor: { collection: "questions", id: waitsFor } }
+            : {}),
+        }),
+    };
+  };
+  const send = (...items: readonly (Partial<SignalItem> & object)[]) =>
+    service.emitSignal({
+      mode: items.length > 1 ? "batch" : "single",
+      items: items.map((item, i) => ({
+        action: "comment",
+        phase: "plan",
+        message: `m${i}`,
+        ...item,
+      })),
+    });
+  const savePlan = (steps: readonly object[], archivedSteps: object[] = []) =>
+    service.upsertRecord("plan", {
+      title: "P",
+      steps: steps.map((s) => ({
+        title: `Step ${(s as { id: string }).id}`,
+        ...s,
+      })),
+      archivedSteps,
+    });
+  const api = (method: string, path: string, body: object = {}) =>
+    app.request(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const plan = (method: string, path: string, body?: object) =>
+    api(method, `/api/ext/hyperagentic-software/${path}`, body);
+  const execute = async (...stepIds: string[]) => {
+    const res = await plan(
+      "POST",
+      "plan/execute",
+      stepIds.length ? { stepIds } : {},
+    );
+    return (await res.json()) as {
+      error?: string;
+      signal?: { id: string };
+      missing?: { stepId: string; needs: string }[];
+    };
+  };
+  const steps = async () => {
+    const data = (await service.getRecord("plan", "default"))
+      ?.data as unknown as ExecutablePlan;
+    return Object.fromEntries(
+      data.steps.map((s) => [s.id, `${s.status}: ${s.note ?? ""}`]),
+    );
+  };
+  const holdups = async () =>
+    Object.values((await service.getSnapshot()).taskHoldups ?? {});
+  return {
+    service,
+    open,
+    home,
+    activate,
+    claim,
+    send,
+    savePlan,
+    api,
+    plan,
+    execute,
+    steps,
+    holdups,
+  };
+}
+
+const chain = [
+  { id: "a", capability: "implement" },
+  { id: "b", capability: "implement", dependsOn: ["a"] },
+  { id: "c", capability: "review", dependsOn: ["b"] },
+];
+
+describe("which agent gets a task", () => {
+  test("follows the rules for Auto, and a choice wins", async () => {
+    const { activate, claim, send } = await setup();
+    await activate();
+    for (const [action, agent] of [
+      ["comment", "editor"],
+      ["self-dev-edit", "implementer"],
+      ["grill", "architect"],
+      ["answer-question", "architect"],
+      ["fetch-source", "scout"],
+      ["chat", "assistant"],
+    ] as const) {
+      await send({ action });
+      for (const other of ALL.filter((id) => id !== agent)) {
+        expect(await claim(other)).toBeNull();
+      }
+      expect(await claim()).toBeNull();
+      await (await claim(agent))?.finish();
+    }
+    await send({ action: "comment", agent: "architect" });
+    expect(await claim("editor")).toBeNull();
+    expect(await claim("architect")).not.toBeNull();
+  });
+
+  test("two agents share a signal, and each gets its own tasks", async () => {
+    const { activate, claim, send, service } = await setup();
+    await activate();
+    await send(
+      { message: "one" },
+      { message: "two", action: "grill" },
+      { message: "three" },
+    );
+    const editor = await claim("editor");
+    const architect = await claim("architect");
+    expect(editor?.ids).toEqual(["one", "three"]);
+    expect(architect?.ids).toEqual(["two"]);
+    expect(editor?.claimId).not.toBe(architect?.claimId);
+    expect(await claim("editor")).toBeNull();
+    await editor?.finish();
+    await architect?.finish();
+    expect((await service.getSnapshot()).signals[0]?.status).toBe("completed");
+  });
+
+  test("without a controller, your own agent gets everything", async () => {
+    const { claim, savePlan, execute, send } = await setup();
+    await savePlan(chain);
+    await execute();
+    const work = await claim();
+    expect(work?.ids).toEqual(["a", "b", "c"]);
+    expect(work?.items.map((i) => i.dependsOn)).toEqual([
+      undefined,
+      ["a"],
+      ["b"],
+    ]);
+    // It holds the whole plan, so a failure does not take the other steps from it.
+    await work?.finish("failed", 0);
+    await work?.finish("done", 1);
+    await work?.finish("done", 2);
+    await send({ action: "grill" });
+    expect(await claim()).not.toBeNull();
+  });
+
+  test("your own agent gets what is left while a controller runs", async () => {
+    const { activate, claim, savePlan, execute, send, open, home } =
+      await setup();
+    await activate(["editor"]);
+    await savePlan([{ id: "a" }, { id: "b", capability: "implement" }]);
+    await execute();
+    await send({ message: "for the editor" });
+    const own = await claim();
+    expect(own?.ids).toEqual(["a", "b"]);
+    await own?.finish();
+    expect(await claim()).toBeNull();
+
+    // The web app restarts, and the entry it saved is still valid.
+    const restarted = open();
+    expect(await restarted.claimNextPendingSignal()).toBeNull();
+    await restarted.setActiveAgents(home, null);
+    expect((await claim())?.ids).toEqual(["for the editor"]);
+  });
+
+  test("an entry that is not renewed ends", async () => {
+    const { activate, claim, send } = await setup();
+    await activate(ALL, { ttl: -1 });
+    await send({});
+    expect(await claim()).not.toBeNull();
+  });
+
+  test("a task waits for an agent without a model", async () => {
+    const { activate, claim, send, holdups } = await setup();
+    await activate(ALL, { noModel: "editor" });
+    await send({});
+    expect(await claim("editor")).toBeNull();
+    expect(await claim()).toBeNull();
+    expect(await holdups()).toEqual(["The editor has no model"]);
+    await activate();
+    expect(await holdups()).toEqual([]);
+    expect(await claim("editor")).not.toBeNull();
+  });
+});
+
+describe("the order of steps", () => {
+  test("a step starts when the ones before it are done", async () => {
+    const { activate, claim, savePlan, execute, holdups } = await setup();
+    await activate();
+    await savePlan(
+      [{ ...chain[0], dependsOn: ["old"] }, chain[1] as object],
+      [{ id: "old", title: "Old", status: "done" }],
+    );
+    await execute();
+    const a = await claim("implementer");
+    expect(a?.ids).toEqual(["a"]);
+    expect(await claim("implementer")).toBeNull();
+    expect(await holdups()).toEqual(['After "Step a"']);
+    await a?.finish();
+    expect((await claim("implementer"))?.ids).toEqual(["b"]);
+  });
+
+  test("a failed step skips the whole chain after it", async () => {
+    const { activate, claim, savePlan, execute, steps } = await setup();
+    await activate();
+    await savePlan(chain);
+    await execute();
+    await (await claim("implementer"))?.finish("failed");
+    const reason = 'This needs "Step a" first, which was not done.';
+    expect(await steps()).toEqual({
+      a: "blocked: Because",
+      b: `pending: ${reason}`,
+      c: `pending: ${reason}`,
+    });
+    // Nothing is sent that could never start.
+    const again = await execute();
+    expect(again.error).toBe(
+      '"Step b" needs "Step a" first, which is not done.',
+    );
+    expect(again.missing?.map((m) => m.stepId)).toEqual(["b", "c"]);
+
+    // Trying it again can take the skipped steps along.
+    expect((await execute("a", "b", "c")).missing).toEqual([]);
+    await (await claim("implementer"))?.finish();
+    await (await claim("implementer"))?.finish();
+    await (await claim("reviewer"))?.finish();
+    expect(Object.values(await steps())).toEqual(
+      Array(3).fill("done: Because"),
+    );
+  });
+
+  test("steps on hold, removed, or cancelled skip what comes after", async () => {
+    const { activate, savePlan, execute, steps, plan, api, service } =
+      await setup();
+    await activate();
+    await savePlan(chain);
+    await execute();
+    await plan("PATCH", "plan/steps/a", { status: "on-hold" });
+    expect((await steps()).c).toContain("needs");
+    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+
+    await plan("PATCH", "plan/steps/a", { status: "pending" });
+    const { signal } = await execute();
+    const first = `${signal?.id}.1`;
+    await api("POST", `/api/signals/${signal?.id}/cancel`, { taskId: first });
+    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+
+    await execute();
+    await savePlan(chain.slice(1));
+    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+  });
+
+  test("a waiting step keeps the ones after it waiting", async () => {
+    const { activate, claim, savePlan, execute, service } = await setup();
+    await activate();
+    await service.upsertRecord("questions", { title: "Which?" }, "q");
+    await savePlan(chain);
+    await execute();
+    await (await claim("implementer"))?.finish("waiting", undefined, "q");
+    expect(await service.listUnfinishedSources("plan-step")).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(await claim("implementer")).toBeNull();
+  });
+
+  test("a step can be sent while the one before it runs", async () => {
+    const { activate, claim, savePlan, execute } = await setup();
+    await activate();
+    await savePlan(chain);
+    await execute("a");
+    const a = await claim("implementer");
+    expect((await execute("b")).error).toBeUndefined();
+    expect(await claim("implementer")).toBeNull();
+    await a?.finish();
+    expect((await claim("implementer"))?.ids).toEqual(["b"]);
+  });
+
+  test("no step is stuck if your own agent disappears with a plan", async () => {
+    const { claim, savePlan, execute, steps, service, plan } = await setup();
+    await savePlan(chain);
+    await execute();
+    const lost = await claim(undefined, undefined, 1);
+    await Bun.sleep(5);
+    // It reports back late, so it is still there and keeps the rest.
+    await lost?.finish("failed", 0);
+    expect((await steps()).b).toBe("pending: ");
+    await service.releaseSignal(lost?.signal.id ?? "", lost?.claimId);
+    expect(await claim()).toBeNull();
+    expect((await steps()).b).toContain("needs");
+    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+
+    // The same if its claim expires.
+    await execute("a", "b", "c");
+    await claim(undefined, undefined, 1);
+    await Bun.sleep(5);
+    await plan("PATCH", "plan/steps/a", { status: "on-hold" });
+    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+  });
+});
+
+describe("project files and pages", () => {
+  test("only one claim changes project files, and research continues", async () => {
+    const { activate, claim, savePlan, execute, holdups, service } =
+      await setup();
+    await activate();
+    await savePlan([
+      { id: "a", capability: "implement" },
+      { id: "b", capability: "implement-hard" },
+      { id: "c", capability: "research" },
+    ]);
+    await execute();
+    const a = await claim("implementer");
+    expect(await claim("architect")).toBeNull();
+    const scout = await claim("scout");
+    expect(scout?.ids).toEqual(["c"]);
+    expect(await holdups()).toEqual(['Project files are in use by "Step a"']);
+    // An agent that needs the files later has to wait as well.
+    expect(await service.setProjectPlace(scout?.claimId ?? "", true)).toContain(
+      "Step a",
+    );
+    await a?.finish();
+    expect(
+      await service.setProjectPlace(scout?.claimId ?? "", true),
+    ).toBeNull();
+    expect(await claim("architect")).toBeNull();
+    await service.setProjectPlace(scout?.claimId ?? "", false);
+    expect((await claim("architect"))?.ids).toEqual(["b"]);
+  });
+
+  test("the place is shared by all initiatives and your own agent", async () => {
+    const { activate, claim, savePlan, execute, service, send, home } =
+      await setup();
+    const other = await service.createInitiative({ title: "B" });
+    await service.switchInitiative(home);
+    await activate();
+    await activate(ALL, { initiative: other.id });
+    await savePlan([{ id: "a", capability: "implement" }]);
+    await execute();
+    await service.inInitiative(other.id, () =>
+      send({ action: "self-dev-edit", message: "elsewhere" }),
+    );
+    const a = await claim("implementer");
+    expect(a?.ids).toEqual(["a"]);
+    expect(await claim("implementer", other.id)).toBeNull();
+    await a?.finish();
+    const b = await claim("implementer", other.id);
+    expect(b?.ids).toEqual(["elsewhere"]);
+    // A step without a capability goes to your own agent, which counts as changing files.
+    await savePlan([{ id: "own" }]);
+    await execute();
+    expect(await claim()).toBeNull();
+    await b?.finish();
+    expect((await claim())?.ids).toEqual(["own"]);
+  });
+
+  test("two agents do not change the same page at once", async () => {
+    const { activate, claim, send, holdups } = await setup();
+    await activate();
+    const target = { kind: "page", id: "goals", label: "Goals" };
+    await send({ target });
+    await send({ target, action: "grill" });
+    await send({ target: { ...target, id: "other" }, action: "grill" });
+    const editor = await claim("editor");
+    const architect = await claim("architect");
+    expect(architect?.items[0]?.target?.id).toBe("other");
+    expect(await holdups()).toEqual([
+      'Another agent is changing the same page or record for "Goals"',
+    ]);
+    await editor?.finish();
+    expect((await claim("architect"))?.items[0]?.target?.id).toBe("goals");
+  });
+
+  test("an agent that waits or still stops keeps its place", async () => {
+    const { activate, claim, savePlan, execute, service, plan, holdups } =
+      await setup();
+    await activate();
+    await service.upsertRecord("questions", { title: "Which?" }, "q");
+    await savePlan([
+      { id: "a", capability: "implement" },
+      { id: "b", capability: "implement-hard" },
+    ]);
+    await execute();
+    const a = await claim("implementer");
+    await a?.finish("waiting", undefined, "q");
+    expect(await claim("architect")).toBeNull();
+    expect((await holdups())[0]).toContain("which waits for your answer");
+    // Its instance is gone, so nothing can change the files any more.
+    await activate(ALL, { instances: ["architect"] });
+    const b = await claim("architect");
+    expect(b?.ids).toEqual(["b"]);
+
+    await plan("PATCH", "plan/steps/b", { status: "on-hold" });
+    await savePlan([{ id: "c", capability: "implement" }]);
+    await execute();
+    await activate();
+    expect(await claim("implementer")).toBeNull();
+    await service.freePlaces(b?.items.map((i) => i.taskId) ?? []);
+    expect((await claim("implementer"))?.ids).toEqual(["c"]);
+  });
+});
+
+test("ack and release without a claim leave built-in agents alone", async () => {
+  const { activate, claim, send, service } = await setup();
+  await activate(["editor"]);
+  const signal = await send(
+    { message: "one" },
+    { message: "two", action: "grill" },
+  );
+  const editor = await claim("editor");
+  await service.releaseSignal(signal.id);
+  await service.acknowledgeSignal(signal.id, "Done");
+  const tasks = (await service.getSnapshot()).signals[0]?.tasks;
+  expect(tasks?.map((t) => t.status)).toEqual(["running", "done"]);
+  await editor?.finish();
+});

@@ -8,6 +8,7 @@ import type {
   WorkspaceSnapshot,
 } from "../../application/ports/workspace-repository.ts";
 import {
+  type ActiveAgents,
   type ArchivedIteration,
   agentCatalogOf,
   type CollectionRecord,
@@ -1077,6 +1078,21 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   async saveSignals(signals: readonly Signal[]): Promise<void> {
     await this.#ensureLocalGitignore();
     await this.#writeJson(join(this.#localDir(), "signals.json"), signals);
+  }
+
+  async getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
+    return this.#readJson(this.#activeAgentsPath(), {});
+  }
+
+  async saveActiveAgents(
+    active: Readonly<Record<string, ActiveAgents>>,
+  ): Promise<void> {
+    await this.#writeJson(this.#activeAgentsPath(), active);
+  }
+
+  /** Live updates ignore this folder, because renewing the entry would reload every tab. */
+  #activeAgentsPath(): string {
+    return join(this.#localDir(), "agents", "active.json");
   }
 
   async getDependencyBaseline(): Promise<DependencyBaseline> {

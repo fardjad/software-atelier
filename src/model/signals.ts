@@ -23,6 +23,8 @@ export interface SignalItem {
   readonly target?: CommentTarget;
   readonly message: string;
   readonly metadata?: Readonly<Record<string, unknown>>;
+  /** The agent that the user chose. Without it, fixed rules decide. */
+  readonly agent?: string;
   /** What the work is for, if it is something other than a comment. */
   readonly source?: TaskSource;
   /** The settled record this item reports, so a task that waits for it does not get it twice. */

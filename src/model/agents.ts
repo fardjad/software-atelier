@@ -49,6 +49,19 @@ export interface AgentCatalog {
   readonly auto: Readonly<Partial<Record<SignalAction, string>>>;
 }
 
+/** The built-in agents that run for an initiative. The web app renews this while they do. */
+export interface ActiveAgents {
+  readonly agents: readonly {
+    readonly id: string;
+    /** Why it cannot start yet, such as a missing model. Its tasks wait for it. */
+    readonly problem?: string;
+  }[];
+  /** The ids of the instances that exist. */
+  readonly instances: readonly string[];
+  /** After this, the agents count as stopped. */
+  readonly expiresAt: string;
+}
+
 export const DEFAULT_AGENT_DEFAULTS: AgentDefaults = {
   thinking: "off",
   min: 0,

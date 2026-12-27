@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
+  type ActiveAgents,
   type AgentCatalog,
   type ArchivedIteration,
   type ArchivedIterationPage,
@@ -80,6 +81,7 @@ import {
   type FinishOutcome,
   SignalTasks,
 } from "./signal-tasks.ts";
+import type { Claimant } from "./task-routing.ts";
 
 function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -186,6 +188,9 @@ function preparePage(
   };
 }
 
+/** Long enough for a short restart of the web app. */
+const ACTIVE_AGENTS_TTL_MS = 60_000;
+
 export class AtelierService {
   readonly #repo: WorkspaceRepository;
   readonly #events: EventBus;
@@ -244,6 +249,7 @@ export class AtelierService {
       notify: (reason) => this.#notify(reason),
       inInitiative: (id, fn) => this.inInitiative(id, fn),
       assertWritable: () => this.#assertWritable(),
+      agents: () => this.listAgents(),
       currentPlaybook: async () => {
         const { playbookId } = await this.#repo.getConfig();
         return (await this.#hasPlaybook(playbookId))
@@ -492,7 +498,13 @@ export class AtelierService {
 
   async getSnapshot(): Promise<WorkspaceSnapshot> {
     await this.ensureInitialized();
-    return this.#repo.getSnapshot();
+    const [snapshot, taskHoldups] = await Promise.all([
+      this.#repo.getSnapshot(),
+      this.#tasks.holdups(),
+    ]);
+    return Object.keys(taskHoldups).length > 0
+      ? { ...snapshot, taskHoldups }
+      : snapshot;
   }
 
   async getOutline(): Promise<CompactOutline> {
@@ -1200,6 +1212,8 @@ export class AtelierService {
     target?: SignalTarget,
     leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
     onSkipped?: (initiativeId: string) => void,
+    /** Set for a built-in agent, which gets only its own tasks. */
+    by?: Claimant,
   ): Promise<
     | (ClaimedWork & {
         readonly contextBundle?: SignalContextBundle;
@@ -1209,7 +1223,7 @@ export class AtelierService {
     | null
   > {
     await this.ensureInitialized();
-    const claimed = await this.#tasks.claimNext(target, leaseMs, onSkipped);
+    const claimed = await this.#tasks.claimNext(target, leaseMs, onSkipped, by);
     if (!claimed) return null;
     const work = await this.#tasks.prepare(claimed.work);
     const { together } = claimed;
@@ -1258,8 +1272,50 @@ export class AtelierService {
     return this.#tasks.release(id, claimId);
   }
 
-  async cancelSignal(id: string): Promise<Signal> {
-    return this.#tasks.cancel(id);
+  async cancelSignal(id: string, taskId?: string): Promise<Signal> {
+    return this.#tasks.cancel(id, taskId);
+  }
+
+  /**
+   * Saves which built-in agents run for an initiative. This has to be repeated before `ttlMs` is
+   * over. Null means that they stopped.
+   */
+  async setActiveAgents(
+    initiativeId: string,
+    active: Omit<ActiveAgents, "expiresAt"> | null,
+    ttlMs: number = ACTIVE_AGENTS_TTL_MS,
+  ): Promise<void> {
+    await this.runExclusive(async () => {
+      const { [initiativeId]: before, ...others } =
+        await this.#repo.getActiveAgents();
+      const expiresAt = new Date(Date.now() + ttlMs).toISOString();
+      await this.#repo.saveActiveAgents({
+        ...others,
+        ...(active ? { [initiativeId]: { ...active, expiresAt } } : {}),
+      });
+      const same =
+        before &&
+        active &&
+        Date.parse(before.expiresAt) > Date.now() &&
+        Bun.deepEquals(
+          [before.agents, before.instances],
+          [active.agents, active.instances],
+        );
+      if (!same && (before || active)) this.#notify("signal-updated");
+    });
+  }
+
+  /** Takes the project files for a claim, or gives them back. Returns why it has to wait. */
+  async setProjectPlace(
+    claimId: string,
+    take: boolean,
+  ): Promise<string | null> {
+    return this.#tasks.setProjectPlace(claimId, take);
+  }
+
+  /** Call this when an instance has stopped working on tasks that no longer run. */
+  async freePlaces(taskIds: readonly string[]): Promise<void> {
+    await this.#tasks.freePlaces(taskIds);
   }
 
   /** Finishes one or more claimed tasks with the same result. */

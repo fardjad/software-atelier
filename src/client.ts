@@ -1,6 +1,7 @@
 export {
   addComment,
   type ClientSnapshot,
+  cancelSignal,
   closeIteration,
   deleteRecord,
   emitSignal,

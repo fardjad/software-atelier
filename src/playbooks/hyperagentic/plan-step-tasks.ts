@@ -10,6 +10,15 @@ export const planStepTasks: TaskSourceHandler = {
   ackMeansDone: false,
   collection: "plan",
 
+  needs: (stepId, records) => {
+    const plan = planOf(records.plan);
+    const step = plan?.steps.find((s) => s.id === stepId);
+    return {
+      ...(step?.capability ? { capability: step.capability } : {}),
+      dependencies: dependenciesOf(plan, stepId),
+    };
+  },
+
   overview: (records) => {
     const plan = planOf(records.plan);
     return [...(plan?.archivedSteps ?? []), ...(plan?.steps ?? [])].map(
@@ -42,6 +51,20 @@ export const planStepTasks: TaskSourceHandler = {
     });
   },
 };
+
+/** The steps that come first. One that was archived is done, and one that was removed is not. */
+export function dependenciesOf(plan: ExecutablePlan | undefined, id: string) {
+  const step = plan?.steps.find((s) => s.id === id);
+  return (step?.dependsOn ?? []).map((dep) => {
+    const active = plan?.steps.find((s) => s.id === dep);
+    const archived = plan?.archivedSteps?.find((s) => s.id === dep);
+    return {
+      id: dep,
+      title: (active ?? archived)?.title ?? dep,
+      done: active ? active.status === "done" : archived !== undefined,
+    };
+  });
+}
 
 function planOf(
   records: Parameters<TaskSourceHandler["wantsResult"]>[1][string] | undefined,

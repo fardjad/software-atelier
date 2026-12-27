@@ -69,7 +69,36 @@
         "id": "step-routing",
         "title": "Route each task to the right agent",
         "description": "Every task has an agent: your choice, or the one that Auto finds. An agent claims only its own tasks, also if they belong to one signal. Steps wait for the steps they depend on. A step that no agent holds at the moment, also because a claim expired, closes as skipped, with the reason, when a step it depends on is not done and has no unfinished task. This also covers longer chains and steps that you put on hold or remove. The skipped step goes back to Todo. If a step waits, the ones after it keep waiting. Execute Actionable and Run Step do not send a step whose dependency is not done, has no unfinished task, and is not sent with it. They say which one is missing. When you try a step again, you can send the steps that were skipped because of it as well. Capability and dependencies are read when a task starts. Only one claim at a time can edit project files, such as code or `docs/`, also across initiatives, because they share one folder. Several such tasks in one claim are fine, because one agent does them in order. A task whose capability edits project files takes this place when it starts, and any other task when it first edits such a file. A step without a capability and the work of your own agent count as editing them. A task also waits to start while another instance changes the same page or record, if the page is known. A running task never waits for a page, so two tasks cannot wait for each other. The list shows the reason. The web app saves which built-in agents are active, with a short expiry that it renews, because your own listener does not talk to the web app. While the entry is valid, your listener gets only tasks that no active built-in agent handles. A short restart of the web app does not change that. The entry is in a folder that live updates ignore, because each renewal would otherwise reload all tabs. The histories and usage of later steps go there too. Without a controller, your listener gets everything as it does today, including a whole plan at once with its dependencies listed. An `ack` or `release` without a claim leaves tasks alone that a built-in agent holds. You can cancel one waiting task while others of the same signal run. An active agent without a model still counts as active, so its tasks wait for it and do not go to your own listener. The browser says that the model is missing and links to the settings. If you turn the agent off there, your own listener gets the tasks. Auto sends Self-Dev comments to the implementer, because they ask for changes to the code of Atelier. Tests: `src/agent-routing.test.ts`, with a saved entry instead of a controller.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T02:39:46.421Z",
+        "note": "Tasks go to the agent that you chose or that Auto and the capability give. Steps wait for the ones before them and are skipped if those are not going to be done. Only one claim at a time changes project files, and two agents do not change the same page. Without a controller, listeners work as before.",
+        "result": {
+          "changes": {
+            "files": [
+              "references/plan-report-contract.md",
+              "src/agent-routing.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/ports/workspace-repository.ts",
+              "src/application/signal-tasks.ts",
+              "src/application/task-routing.ts",
+              "src/cli.ts",
+              "src/client.ts",
+              "src/infrastructure/persistence/filesystem-workspace-repository.ts",
+              "src/infrastructure/web/client/api.ts",
+              "src/infrastructure/web/server.ts",
+              "src/model/agents.ts",
+              "src/model/signals.ts",
+              "src/model/tasks.ts",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/plan-step-tasks.ts",
+              "src/playbooks/hyperagentic/server.ts"
+            ],
+            "fileCount": 17,
+            "artifacts": [],
+            "size": 74719
+          },
+          "taskId": "sig-29dac0a2.5"
+        }
       },
       {
         "id": "step-agent-choice",
@@ -501,7 +530,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T02:33:44.596Z"
+    "updatedAt": "2026-12-27T02:39:46.421Z"
   },
-  "updatedAt": "2026-12-27T02:33:44.672Z"
+  "updatedAt": "2026-12-27T02:39:46.500Z"
 }

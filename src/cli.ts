@@ -408,6 +408,7 @@ Options:
             const { tasks: _tasks, ...signal } = claimed.signal;
             const payload = {
               ...signal,
+              claimId: claimed.claimId,
               items: claimed.items,
               ...(claimed.together.length > 0
                 ? {
@@ -422,10 +423,10 @@ Options:
                 : {}),
               nextStep: {
                 initiative: `Add --initiative ${claimed.signal.initiativeId} to every command that reads or changes this initiative.`,
-                finish: `atelier finish <taskId>... --claim ${claimed.signal.claimId} --as done|failed|skipped --summary "..."`,
-                waitForUser: `atelier finish <taskId>... --claim ${claimed.signal.claimId} --waits-for questions/<id>`,
-                ack: `atelier ack ${claimed.signal.id} --claim ${claimed.signal.claimId} --summary "..."`,
-                renew: `atelier renew ${claimed.signal.id} --claim ${claimed.signal.claimId}`,
+                finish: `atelier finish <taskId>... --claim ${claimed.claimId} --as done|failed|skipped --summary "..."`,
+                waitForUser: `atelier finish <taskId>... --claim ${claimed.claimId} --waits-for questions/<id>`,
+                ack: `atelier ack ${claimed.signal.id} --claim ${claimed.claimId} --summary "..."`,
+                renew: `atelier renew ${claimed.signal.id} --claim ${claimed.claimId}`,
                 rearm: buildRearmListenerCommand(values.workspace, target),
               },
             };

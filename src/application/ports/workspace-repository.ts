@@ -1,4 +1,5 @@
 import type {
+  ActiveAgents,
   ArchivedIteration,
   CollectionRecord,
   CollectionRecordsMap,
@@ -48,6 +49,8 @@ export interface WorkspaceSnapshot {
   readonly iterations: readonly ArchivedIteration[];
   readonly impactReport: EvaluatedImpactReport;
   readonly validation: WorkspaceValidationReport;
+  /** Why tasks cannot start yet, by task id. Only while built-in agents run. */
+  readonly taskHoldups?: Readonly<Record<string, string>>;
 }
 
 export interface WorkspaceRepository {
@@ -111,6 +114,11 @@ export interface WorkspaceRepository {
 
   listSignals(): Promise<readonly Signal[]>;
   saveSignals(signals: readonly Signal[]): Promise<void>;
+  /** The built-in agents that run, by initiative. An entry can be expired. */
+  getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>>;
+  saveActiveAgents(
+    active: Readonly<Record<string, ActiveAgents>>,
+  ): Promise<void>;
 
   getDependencyBaseline(): Promise<DependencyBaseline>;
   saveDependencyBaseline(baseline: DependencyBaseline): Promise<void>;

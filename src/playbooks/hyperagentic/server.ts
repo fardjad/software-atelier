@@ -1,5 +1,5 @@
 import type { PlaybookServerContext } from "../../index.ts";
-import { PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
+import { dependenciesOf, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import type { ExecutablePlan, PlanStepStatus, Question } from "./schemas.ts";
 
 /**
@@ -203,7 +203,7 @@ export function registerHyperagenticServerRoutes(
       const busy = new Set(
         await service.listUnfinishedSources(PLAN_STEP_SOURCE),
       );
-      const steps = plan.steps.filter(({ id, status = "pending" }) => {
+      let steps = plan.steps.filter(({ id, status = "pending" }) => {
         if (busy.has(id) || status === "done" || status === "on-hold") {
           return false;
         }
@@ -212,9 +212,35 @@ export function registerHyperagenticServerRoutes(
           ? selected.has(id)
           : status === "pending" || status === "in-progress";
       });
+      // A step whose dependency nobody is going to do could never start.
+      const missing: { stepId: string; title: string; needs: string }[] = [];
+      for (let found = true; found; ) {
+        const sent = new Set(steps.map((s) => s.id));
+        const kept = steps.filter((step) => {
+          const first = dependenciesOf(plan, step.id).find(
+            (d) => !d.done && !busy.has(d.id) && !sent.has(d.id),
+          );
+          if (first) {
+            missing.push({
+              stepId: step.id,
+              title: step.title,
+              needs: first.title,
+            });
+          }
+          return !first;
+        });
+        found = kept.length < steps.length;
+        steps = kept;
+      }
       if (steps.length === 0) {
+        const [first] = missing;
         return c.json(
-          { error: "No step to execute that an agent does not already have" },
+          {
+            error: first
+              ? `"${first.title}" needs "${first.needs}" first, which is not done.`
+              : "No step to execute that an agent does not already have",
+            missing,
+          },
           400,
         );
       }
@@ -245,7 +271,7 @@ export function registerHyperagenticServerRoutes(
           message: `Execute this step of the plan "${plan.title}": ${s.title}${s.description ? `\n${s.description}` : ""}`,
         })),
       });
-      return c.json({ signal }, 201);
+      return c.json({ signal, missing }, 201);
     });
   });
 }

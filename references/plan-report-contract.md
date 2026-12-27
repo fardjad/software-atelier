@@ -28,6 +28,8 @@ Every step in an `execute-plan` signal has its own task. Finishing the task with
 | `--as skipped`               | `pending`, with the reason                                                                 |
 | `--waits-for questions/<id>` | `waiting`, with a link to the question. It becomes `pending` once the question is answered |
 
+If you hold a whole plan, you decide the order yourself, and `dependsOn` of each task lists what comes first. Once no agent holds a step any more, Atelier closes its task as skipped if a step it depends on is not done and nobody is going to do it. This also covers steps that the user put on hold, cancelled, or removed. The browser refuses to send such a step and says which one is missing.
+
 Add `--next "..."` to a result to tell the next agent what it could not see in the changes, in at most 1000 characters. Atelier compares the project and the initiative with the moment you claimed the work, or with your last result, and lists what changed. It leaves out dotenv files. If others changed something in the same time, it is in the list as well. Without Git, there is no list.
 
 These commands show the work of others without their whole history:

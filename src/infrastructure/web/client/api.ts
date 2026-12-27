@@ -330,9 +330,11 @@ export async function postComment(input: {
 }
 
 /** Withdraws work that no agent has started. */
-export async function cancelSignal(id: string): Promise<void> {
+export async function cancelSignal(id: string, taskId?: string): Promise<void> {
   await requestJson(`/api/signals/${encodeURIComponent(id)}/cancel`, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(taskId ? { taskId } : {}),
   });
 }
 

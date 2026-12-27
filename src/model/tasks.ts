@@ -33,6 +33,16 @@ export interface Task {
   /** The current claim, or the last one if the task is no longer running. */
   readonly claimId?: string;
   readonly claimExpiresAt?: string;
+  /** The built-in agent that has or had this task. An agent of the user leaves it out. */
+  readonly agent?: string;
+  readonly instance?: string;
+  /** Set while the task has the project files for itself. */
+  readonly editsProjectFiles?: true;
+  /**
+   * Set on a task that no longer runs, while its agent still has the project files or the page:
+   * because it waits for an answer, or because it has not stopped yet.
+   */
+  readonly keepsPlace?: true;
   /** The result, or the reason why there is none. */
   readonly summary?: string;
   /** Set on a closed task that an agent did not try. */
@@ -98,6 +108,17 @@ export interface SourceOverview {
   readonly result?: SourceResult;
 }
 
+/** What has to be true before the work on a source can start. */
+export interface TaskNeeds {
+  /** The kind of work, which decides the agent. */
+  readonly capability?: string;
+  readonly dependencies: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly done: boolean;
+  }[];
+}
+
 /** Lets a Playbook give work from its own records to agents and save what came of it. */
 export interface TaskSourceHandler {
   readonly kind: string;
@@ -120,6 +141,11 @@ export interface TaskSourceHandler {
   ) => Promise<void>;
   /** The collection that the sources are in. Saving a result changes it. */
   readonly collection?: string;
+  /** What a source needs. Without this, Auto chooses the agent by the kind of request. */
+  readonly needs?: (
+    sourceId: string,
+    records: CollectionRecordsMap,
+  ) => TaskNeeds;
   /** Lets agents see each other's work: each source, with its result. */
   readonly overview?: (
     records: CollectionRecordsMap,
@@ -135,6 +161,8 @@ export interface TaskDelivery extends SignalItem {
   readonly answer?: CollectionRecord;
   /** The results this work builds on, and one line for each other related source. */
   readonly context?: string;
+  /** Ids of the sources that have to be done first. */
+  readonly dependsOn?: readonly string[];
 }
 
 export function isTaskFinal(task: Task): boolean {
