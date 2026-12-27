@@ -1,0 +1,38 @@
+{
+  "id": "q-external-not-there",
+  "collection": "questions",
+  "data": {
+    "id": "q-external-not-there",
+    "phase": "discuss",
+    "title": "What happens if the agent that you chose is not there?",
+    "prompt": "You can also choose an agent that is not listening right now.\n\n**Example:** You give a plan step to Claude Code, but its session is closed. It could come back in a minute, or never.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "wait",
+        "label": "The task waits for it",
+        "description": "The status says: Waits for Claude Code, which is not listening. You can choose another agent there. Your choice is never changed without you. This is also how a built-in agent without a model works.",
+        "recommended": true
+      },
+      {
+        "id": "fallback",
+        "label": "Auto takes over after a while",
+        "description": "For example after 10 minutes. Nothing gets stuck, but a task can go to an agent that you did not want, such as a more expensive one."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "wait"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T21:51:25.663Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T21:46:14.241Z",
+    "updatedAt": "2026-12-27T21:51:25.663Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T21:51:25.780Z"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "an-external-agent-works-for-one-initiative",
+  "collection": "decisions",
+  "data": {
+    "id": "an-external-agent-works-for-one-initiative",
+    "title": "An external agent works for one initiative",
+    "verdict": "A listener names its initiative: `atelier listen --agent claude-code --initiative <id>`. It only gets work of this one, and only the menus of this one offer it. The page Agents of each initiative has a prompt to copy, which connects an agent to it. You choose the kind of agent, such as Claude Code or Codex, and what it does.",
+    "rationale": "Built-in agents already belong to one initiative through their controller. An agent for all of them could get work of an initiative that you did not mean. An agent that works for two initiatives needs two listeners.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "every-listener-names-its-agent"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T22:15:53.283Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-2481c2fa",
+      "quote": "Wait, so external agent should not be listening for all. Each initiative in the agents tab in the UI should give the right prompt (easy to copy) to give to the agent to connect it to the web application and the right initiative. We should even have prompts for different types of agents",
+      "at": "2026-12-27T22:15:53.284Z"
+    }
+  },
+  "updatedAt": "2026-12-27T22:15:53.283Z"
+}

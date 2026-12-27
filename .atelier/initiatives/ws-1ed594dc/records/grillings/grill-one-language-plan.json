@@ -10,28 +10,74 @@
       "page:one-language-plan",
       "record:plan:default"
     ],
-    "status": "clear",
+    "status": "stopped",
+    "reason": "limit",
     "repeat": true,
-    "maxRounds": 10,
-    "note": "Continues the earlier grillings, which reached their limit. All their findings are corrected.",
-    "startedAt": "2026-12-27T20:35:21.332Z",
-    "finishedAt": "2026-12-27T20:40:57.512Z",
+    "maxRounds": 5,
+    "note": "The plan was clear before. Since then, external agents say who they are and can be chosen for any task (page choose-the-agent). Check above all that the plan covers these new parts and that nothing in it became wrong.",
+    "agent": "claude-code",
+    "freshAgent": "claude-code",
+    "startedAt": "2026-12-27T22:04:45.236Z",
+    "finishedAt": "2026-12-27T22:22:11.399Z",
     "rounds": [
       {
         "by": "interview",
-        "summary": "Read the plan again after all corrections. Nothing new came up.",
+        "summary": "Compared the plan with the choice of external agents. The parts that it affects were corrected right before this round: the options of the listener, the route for external agents, the list of external agents in a workspace without data, and tasks that wait for a chosen agent. Nothing else was found.",
         "found": [],
         "questions": [],
-        "at": "2026-12-27T20:35:23.895Z"
+        "at": "2026-12-27T22:05:05.157Z"
       },
       {
         "by": "fresh",
-        "summary": "An eighth agent without context read the plan, compared it with the code, the stored data, all commands and routes, and the decisions, and tried parts of it on copies. It found nothing.",
-        "found": [],
+        "summary": "An agent without earlier context compared the plan with the code and the decisions. It found one gap.",
+        "found": [
+          "The trial with a real agent uses a copy of the workspace. The copy also has the open signal of this plan, and nobody renews its claim there. After at most 30 minutes, a built-in agent in the copy could start to execute the plan itself, which costs money."
+        ],
         "questions": [],
-        "at": "2026-12-27T20:40:57.512Z"
+        "at": "2026-12-27T22:08:26.856Z"
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected what the fresh agent found, and changed the plan for two comments of the user: external agents and the inbox now belong to one initiative.",
+        "found": [
+          "Before a trial on a copy, all open signals in the copy are now finished or cancelled, also the one of this plan.",
+          "The item of a signal and its task both have a field called agent, with different meanings. The step that merges them now says that they need two names.",
+          "The routes for the inbox and for external agents said that both cover all initiatives. They now name the initiative.",
+          "The step that gives this initiative a readable id left out the inbox and the list of external agents. The listener also needs the new id from then on.",
+          "The plan said that a listener waits in a workspace without an initiative. It now fails with a message, because it names its initiative, and waits only if the initiative disappears while it runs."
+        ],
+        "questions": [],
+        "at": "2026-12-27T22:16:54.357Z"
+      },
+      {
+        "by": "fresh",
+        "summary": "Another agent without earlier context compared the plan with the code and the decisions. The order of the steps holds. It found six points.",
+        "found": [
+          "Messages in the inbox and external agents of an initiative that is only missing on this branch are lost, and no condition would notice it.",
+          "A listener fails in a workspace without an initiative, but an accepted decision says that it waits.",
+          "Plan pages in workspaces from 0.2.0 contain an old command, and the instructions for upgrading do not cover it.",
+          "The snapshot and Atelier Impact count the signals of all initiatives, and no step separates them.",
+          "The new id of the initiative is only mentioned for open signals, but finished ones are used too.",
+          "No result can be free of old words if it contains the text of a page, so this condition cannot be met. The plan page also does not depend on the decisions about external agents and the inbox."
+        ],
+        "questions": [],
+        "at": "2026-12-27T22:21:17.922Z"
+      },
+      {
+        "by": "interview",
+        "summary": "Checked and corrected the six points of the fresh agent. None of them needs a decision of the user.",
+        "found": [
+          "The inbox and external agents of an initiative that is missing on this branch now stay. The code is fixed already, and the plan has a test with two initiatives.",
+          "A listener now waits in a workspace without an initiative, as the decision says. It only fails if there are others but not its own.",
+          "The instructions for upgrading now also replace old commands in current pages and in messages of open tasks. This is part of the step for the browser, which converts links in pages anyway.",
+          "The step for signals now separates the snapshot and Atelier Impact by initiative.",
+          "The new id of the initiative now goes into all signals and into the file that remembers the open initiative.",
+          "The condition about old words now covers names of fields and values that Atelier writes, and not the text of pages. The plan page depends on the decisions about external agents and the inbox."
+        ],
+        "questions": [],
+        "at": "2026-12-27T22:22:11.399Z"
       }
     ]
   },
-  "updatedAt": "2026-12-27T20:40:57.568Z"
+  "updatedAt": "2026-12-27T22:22:11.468Z"
 }

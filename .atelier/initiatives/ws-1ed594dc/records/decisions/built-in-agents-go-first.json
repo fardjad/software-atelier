@@ -4,8 +4,8 @@
   "data": {
     "id": "built-in-agents-go-first",
     "title": "Built-in agents go first",
-    "verdict": "While built-in agents are running, an agent you run yourself gets only the tasks that no built-in agent handles. When you stop the built-in agents, it gets everything again.",
-    "rationale": "You can then predict which model does the work, and agents that you run yourself keep working as they do now.",
+    "verdict": "With Auto, a built-in agent that runs gets the tasks that it handles. An external agent gets what no running built-in agent handles, and everything that you choose it for. When you stop the built-in agents, it gets all tasks with Auto that it can do.",
+    "rationale": "You can then predict which model does the work and what it costs. An external agent that can do everything would otherwise take all tasks while it listens.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -17,11 +17,12 @@
     ],
     "updatedAt": "2026-12-26T22:21:19.587Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:19:28.356Z",
-      "kind": "quote",
-      "quote": "we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
-      "at": "2026-12-26T22:21:19.588Z"
+      "kind": "question",
+      "id": "q-external-auto",
+      "quote": "The built-in agent",
+      "at": "2026-12-27T21:50:40.602Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T18:19:28.356Z"
+  "updatedAt": "2026-12-27T21:53:58.585Z"
 }

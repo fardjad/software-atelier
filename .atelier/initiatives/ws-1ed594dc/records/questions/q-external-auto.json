@@ -1,0 +1,43 @@
+{
+  "id": "q-external-auto",
+  "collection": "questions",
+  "data": {
+    "id": "q-external-auto",
+    "phase": "discuss",
+    "title": "Who gets a task with Auto if a built-in agent and your own agent could both do it?",
+    "prompt": "This only matters while the controller runs and your own agent listens at the same time.\n\n**Example:** The editor runs and Claude Code listens. You write a comment and leave the menu on Auto. Both could answer it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "built-in",
+        "label": "The built-in agent",
+        "description": "As today. Your own agent gets what no running built-in agent can do, and everything that you give it yourself. Costs stay predictable, because each kind of work has a model that you chose for it.",
+        "recommended": true
+      },
+      {
+        "id": "external",
+        "label": "Your own agent",
+        "description": "Whoever starts a listener wants it to work. But then the built-in agents have almost nothing to do while an agent listens that can do everything, unless you limit it with `--can`."
+      },
+      {
+        "id": "setting",
+        "label": "You set it for each kind of work",
+        "description": "For example comments to Claude Code, and sources to the scout. It is the most flexible choice, but needs a new setting on the page Agents. It can also be added later on top of the first choice."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "built-in"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T21:50:40.602Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T21:46:14.059Z",
+    "updatedAt": "2026-12-27T21:50:40.602Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T21:50:40.722Z"
+}

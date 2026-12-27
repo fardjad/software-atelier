@@ -1,0 +1,28 @@
+{
+  "id": "a-grilling-has-an-agent-for-each-role",
+  "collection": "decisions",
+  "data": {
+    "id": "a-grilling-has-an-agent-for-each-role",
+    "title": "A grilling has an agent for each role",
+    "verdict": "The dialog for a grilling has two menus: one for the agent that asks and corrects, and one for the agent that checks with fresh eyes. Both start with Auto. If you choose the same external agent for both, its task tells it to give the check to a subagent without the earlier context.",
+    "rationale": "The check is only worth something if whoever does it did not write the page. With one menu, an agent would check its own work even if a reviewer runs.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "grilling-ends-when-a-fresh-agent-finds-nothing",
+      "you-can-choose-the-agent-for-a-task"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T21:51:41.490Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-external-grilling",
+      "quote": "Two menus",
+      "at": "2026-12-27T21:51:04.867Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T21:51:41.490Z"
+}

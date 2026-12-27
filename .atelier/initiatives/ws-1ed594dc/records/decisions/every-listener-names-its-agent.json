@@ -1,0 +1,27 @@
+{
+  "id": "every-listener-names-its-agent",
+  "collection": "decisions",
+  "data": {
+    "id": "every-listener-names-its-agent",
+    "title": "Every listener names its agent",
+    "verdict": "An agent that listens says who it is: `atelier listen --agent claude-code`. Without a name, the command fails and says how to add one. The agent can list its capabilities with `--can`. Without them, it can do everything.",
+    "rationale": "You then always see who has a task, and can choose the agent. Several agents without a name would look like one.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "agents-use-the-cli-and-listen-for-signals"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T21:52:51.916Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-external-unnamed",
+      "quote": "No, it needs a name",
+      "at": "2026-12-27T21:51:32.713Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T21:52:51.916Z"
+}

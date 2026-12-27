@@ -1,0 +1,36 @@
+{
+  "id": "cmt-c732d15a",
+  "phase": "plan",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my6ei1xd",
+    "label": "\"/api/inbox\" (HTTP routes)",
+    "selector": "#page-one-language-plan",
+    "textSelection": {
+      "quote": "/api/inbox",
+      "containerComponent": "markdown-viewer",
+      "heading": "HTTP routes",
+      "pageSlug": "one-language-plan"
+    }
+  },
+  "author": "human",
+  "body": "Why not have a separate inbox per initiative?",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/one-language-plan",
+    "targetExcerpt": "/api/inbox",
+    "viewport": {
+      "width": 3056,
+      "height": 1628
+    }
+  },
+  "agent": "claude-code",
+  "createdAt": "2026-12-27T22:09:23.529Z",
+  "signalId": "sig-5590d544",
+  "resolutionNote": "There was no good reason, so each initiative has its own inbox now. Reading and clearing affect only that one, and each keeps its last 50 messages. The plan uses `/api/initiatives/:id/inbox`.\n\nOne consequence: you no longer see in one initiative that an agent in another one waits for your answer. If you miss that, a number next to the initiative in the switcher could show it. The decision \"Each initiative has its own inbox\" is proposed, so accept it if this is what you want.",
+  "resolvedAt": "2026-12-27T22:16:38.761Z",
+  "handledBy": "claude-code"
+}

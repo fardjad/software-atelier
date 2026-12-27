@@ -1,0 +1,27 @@
+{
+  "id": "tasks-wait-for-the-agent-you-chose",
+  "collection": "decisions",
+  "data": {
+    "id": "tasks-wait-for-the-agent-you-chose",
+    "title": "Tasks wait for the agent that you chose",
+    "verdict": "If you choose an agent that is not there, the task waits for it. Its status says so, and you can choose another agent there. Atelier never changes your choice by itself.",
+    "rationale": "A task could otherwise go to an agent that you did not want, such as a more expensive one. A built-in agent without a model works the same way.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "you-can-choose-the-agent-for-a-task"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T21:51:41.330Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-external-not-there",
+      "quote": "The task waits for it",
+      "at": "2026-12-27T21:51:25.663Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T21:51:41.330Z"
+}

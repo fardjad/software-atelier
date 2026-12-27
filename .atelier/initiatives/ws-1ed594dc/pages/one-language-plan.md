@@ -5,6 +5,9 @@ phase: plan
 order: 10
 dependsOn:
   - one-language
+  - an-external-agent-works-for-one-initiative
+  - every-listener-names-its-agent
+  - each-initiative-has-its-own-inbox
   - only-you-create-an-initiative
   - playbooks-bring-their-own-views
   - an-unknown-command-says-where-to-look
@@ -35,7 +38,7 @@ dependsOn:
 title: "One language everywhere: plan"
 summary: Fourteen steps that bring the code, all interfaces, and the
   documentation in line with the glossary.
-updatedAt: 2026-12-27T20:35:20.449Z
+updatedAt: 2026-12-27T22:21:48.475Z
 ---
 
 This plan carries out the proposal [One language everywhere](page:one-language). It changes names in the whole project. On the way, it simplifies signals and initiatives, and replaces migrations with a gate.
@@ -43,7 +46,7 @@ This plan carries out the proposal [One language everywhere](page:one-language).
 ## How to execute it
 
 1. Commit the finished work first, so that every change in this plan is easy to see.
-2. Stop the controller. The built-in agents would otherwise run on the code that they change. All steps then go to your external agent.
+2. Stop the controller. The built-in agents would otherwise run on the code that they change. With Auto, all steps then go to your external agent, such as Claude Code. You can also choose it under **All steps**.
 3. Execute the plan. You can also send only some steps, and every step leaves Atelier in a working state.
 
 Six steps change stored data: the gate, the model, the initiative, the signals, the extension interface, and the browser. The web app is not available while the agent works on one of them. Everything that you wrote before stays.
@@ -115,7 +118,7 @@ This workspace changes together with each step. The last step tries the whole up
 | `--lease <minutes>` | `--claim-for <minutes>` |
 | `--type <docType>` | `--type <page type>` |
 
-These stay: `serve`, `init`, `listen`, `finish`, `controller`, `outline`, `search`, `validate`, `drift`, `reconcile`, and `operation` for the operations of Core.
+These stay: `serve`, `init`, `listen`, `finish`, `controller`, `outline`, `search`, `validate`, `drift`, `reconcile`, and `operation` for the operations of Core. The listener keeps its options `--agent`, `--initiative`, `--name`, `--can`, and `--target`.
 
 ## HTTP routes
 
@@ -134,7 +137,8 @@ Every route for the content of an initiative starts with `/api/initiatives/:id`,
 | `/api/agents/state?initiative=<id>`, `/console`, `/record/<id>` | `/api/initiatives/:id/agents/state`, `/console`, `/record/<id>` |
 | `/api/agents/controller?initiative=<id>` | `/api/initiatives/:id/controller` |
 | `/api/ext/<extension>/…`, for an extension without a Playbook | `/api/initiatives/:id/extensions/<extension>/…` |
-| `/api/inbox` | Stays, because there is one inbox for all initiatives |
+| `/api/inbox` | `/api/initiatives/:id/inbox` |
+| `/api/external-agents/:agent` | `/api/initiatives/:id/external-agents/:agent` |
 | `/api/initiatives`, `/api/docs`, `/api/events` | Stay |
 
 ## Glossary and decisions

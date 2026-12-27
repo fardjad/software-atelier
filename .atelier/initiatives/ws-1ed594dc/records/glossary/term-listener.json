@@ -5,12 +5,13 @@
     "id": "term-listener",
     "area": "Signals",
     "term": "Listener",
-    "definition": "The command that waits for signals for an external agent. It claims the next one and gives it to the agent.",
+    "definition": "The command that waits for signals of one initiative for an external agent. It claims the next one and gives it to the agent.",
     "aliases": [],
     "invariants": [
-      "While a controller runs, the listener only gets the tasks that no built-in agent handles."
+      "It names the agent and the initiative that it listens for.",
+      "With Auto, it only gets tasks that no running built-in agent can do."
     ],
-    "updatedAt": "2026-12-27T17:15:22.697Z"
+    "updatedAt": "2026-12-27T22:16:06.188Z"
   },
-  "updatedAt": "2026-12-27T17:15:22.697Z"
+  "updatedAt": "2026-12-27T22:16:06.188Z"
 }

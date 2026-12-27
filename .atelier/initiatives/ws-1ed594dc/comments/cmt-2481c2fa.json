@@ -1,0 +1,36 @@
+{
+  "id": "cmt-2481c2fa",
+  "phase": "plan",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my6eh1w9",
+    "label": "\"/api/external-agents/:id\" (HTTP routes)",
+    "selector": "#page-one-language-plan",
+    "textSelection": {
+      "quote": "/api/external-agents/:id",
+      "containerComponent": "markdown-viewer",
+      "heading": "HTTP routes",
+      "pageSlug": "one-language-plan"
+    }
+  },
+  "author": "human",
+  "body": "Wait, so external agent should not be listening for all. Each initiative in the agents tab in the UI should give the right prompt (easy to copy) to give to the agent to connect it to the web application and the right initiative. We should even have prompts for different types of agents",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/one-language-plan",
+    "targetExcerpt": "/api/external-agents/:id",
+    "viewport": {
+      "width": 3056,
+      "height": 1628
+    }
+  },
+  "agent": "claude-code",
+  "createdAt": "2026-12-27T22:08:36.862Z",
+  "signalId": "sig-a282edad",
+  "resolutionNote": "You are right, and it works this way now. An external agent listens for one initiative (`atelier listen --agent claude-code --initiative <id>`), gets only its work, and appears only in its menus.\n\nUnder Agents, \"Connect an agent\" has a prompt to copy for this initiative. You choose the kind (Claude Code, Codex, or another agent) and what it does, for example only `review`. The kind matters because Claude Code can wait in the background, while the others wait in the foreground.\n\nThe plan now uses `/api/initiatives/:id/external-agents/:agent`. I recorded this as the decision \"An external agent works for one initiative\".",
+  "resolvedAt": "2026-12-27T22:16:38.592Z",
+  "handledBy": "claude-code"
+}

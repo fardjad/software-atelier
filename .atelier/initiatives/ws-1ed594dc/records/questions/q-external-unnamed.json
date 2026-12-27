@@ -1,0 +1,38 @@
+{
+  "id": "q-external-unnamed",
+  "collection": "questions",
+  "data": {
+    "id": "q-external-unnamed",
+    "phase": "discuss",
+    "title": "Can an agent listen without saying who it is?",
+    "prompt": "You said that an agent does not have to list its capabilities, and can then do everything. This question is only about its name.\n\n**Example:** An agent runs `atelier listen --once`, as its older instructions say.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "required",
+        "label": "No, it needs a name",
+        "description": "The command fails and says how to add one: `atelier listen --agent claude-code`. You then always see who has a task. The instructions in `SKILL.md` tell agents to do this.",
+        "recommended": true
+      },
+      {
+        "id": "optional",
+        "label": "Yes, it is then called External agent",
+        "description": "Old commands and scripts keep working. But several agents without a name look like one, and you cannot choose between them."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "required"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T21:51:32.713Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T21:46:14.590Z",
+    "updatedAt": "2026-12-27T21:51:32.713Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T21:51:32.874Z"
+}

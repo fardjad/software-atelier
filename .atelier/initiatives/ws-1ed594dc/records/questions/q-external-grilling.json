@@ -1,0 +1,38 @@
+{
+  "id": "q-external-grilling",
+  "collection": "questions",
+  "data": {
+    "id": "q-external-grilling",
+    "phase": "discuss",
+    "title": "How do you choose the agents for a grilling?",
+    "prompt": "A grilling has two roles. One agent asks you and corrects the page. Another one then checks it with fresh eyes. Today the dialog has one menu, and it only applies to the first role. The check goes to an agent that can `review`.\n\n**Example:** You choose Claude Code for the grilling, and the reviewer runs too.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "two",
+        "label": "Two menus",
+        "description": "One is called Asks and corrects, the other one Checks with fresh eyes. Both start with Auto. If you choose the same external agent for both, its task tells it to give the check to a subagent without the earlier context. The plan was grilled that way today.",
+        "recommended": true
+      },
+      {
+        "id": "one",
+        "label": "One menu for both",
+        "description": "This is simpler, but the same agent checks its own work, even if a reviewer runs. The check then depends on whether it really uses a subagent."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "two"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T21:51:04.867Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T21:46:14.404Z",
+    "updatedAt": "2026-12-27T21:51:04.867Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T21:51:05.000Z"
+}

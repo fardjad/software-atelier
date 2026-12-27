@@ -5,14 +5,14 @@
     "id": "term-agents-external-agent",
     "area": "Agents",
     "term": "External agent",
-    "definition": "An agent that you run yourself, such as Claude Code. It listens through the CLI and gets the tasks that no built-in agent handles.",
+    "definition": "An agent that you run yourself, such as Claude Code. It listens through the CLI for one initiative, says who it is, and can say what it can do. It gets the tasks that you choose it for, and with Auto those that no running built-in agent can do.",
     "aliases": [
       "your own agent"
     ],
     "invariants": [
       "Atelier does not know its cost."
     ],
-    "updatedAt": "2026-12-27T17:15:23.266Z"
+    "updatedAt": "2026-12-27T22:16:05.921Z"
   },
-  "updatedAt": "2026-12-27T17:15:23.266Z"
+  "updatedAt": "2026-12-27T22:16:05.921Z"
 }

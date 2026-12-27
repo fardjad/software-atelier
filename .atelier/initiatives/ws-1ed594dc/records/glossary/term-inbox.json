@@ -5,12 +5,13 @@
     "id": "term-inbox",
     "area": "Signals",
     "term": "Inbox",
-    "definition": "The messages from agents to you, about what they finished, could not do, or need from you.",
+    "definition": "The messages from the agents of an initiative to you, about what they finished, could not do, or need from you.",
     "aliases": [],
     "invariants": [
+      "Each initiative has its own inbox.",
       "The inbox stays on your machine."
     ],
-    "updatedAt": "2026-12-27T17:15:22.408Z"
+    "updatedAt": "2026-12-27T22:16:06.457Z"
   },
-  "updatedAt": "2026-12-27T17:15:22.408Z"
+  "updatedAt": "2026-12-27T22:16:06.457Z"
 }

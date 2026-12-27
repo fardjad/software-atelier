@@ -1,0 +1,22 @@
+{
+  "id": "each-initiative-has-its-own-inbox",
+  "collection": "decisions",
+  "data": {
+    "id": "each-initiative-has-its-own-inbox",
+    "title": "Each initiative has its own inbox",
+    "verdict": "The inbox shows only the messages of the initiative that you have open. Marking as read and clearing change only this one, and each keeps its last 50 messages.",
+    "rationale": "Everything else in the browser belongs to one initiative already. You do not see from one initiative that another one has news.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T22:15:53.482Z",
+    "approval": {
+      "kind": "button",
+      "at": "2026-12-27T22:24:13.891Z"
+    }
+  },
+  "updatedAt": "2026-12-27T22:24:13.880Z"
+}

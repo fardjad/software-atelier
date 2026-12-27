@@ -3,9 +3,9 @@
   "collection": "decisions",
   "data": {
     "id": "one-external-agent-handles-a-whole-plan",
-    "title": "One external agent handles a whole plan",
-    "verdict": "One agent receives all steps of a plan. Several agents sharing a plan comes with the built-in agents.",
-    "rationale": "This is simpler, and two agents never change the code in the same folder at once. Each step still records its kind of work and its dependencies, so sharing can be added later.",
+    "title": "Built-in and external agents can share a plan",
+    "verdict": "Each step of a plan goes to the agent that you choose for it, or that Auto finds. That can be a built-in or an external agent. If one external agent can do all steps and no controller runs, it gets the whole plan at once. Plans contain no names of agents.",
+    "rationale": "You decide who does which step. A step still waits for the steps that it depends on if another agent does them, and only one agent at a time changes project files. An agent that has the whole plan follows the order itself. The first version gave the whole plan to one external agent, because that was simpler.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -16,12 +16,11 @@
     ],
     "updatedAt": "2026-12-26T20:12:12.427Z",
     "approval": {
-      "kind": "question",
-      "id": "q-perm-4-share",
-      "quote": "Not yet, one agent handles the whole plan",
-      "at": "2026-12-26T20:11:58.627Z",
-      "answeredIn": "browser"
+      "confirmedAt": "2026-12-27T22:24:35.599Z",
+      "kind": "quote",
+      "quote": "the intention is to let the user recognize and choose the external agents as handler of tasks or things agents do. So for example we should be able to do these: 1. choose the external agent to handle a comment 2. choose the external agent to do a step of the task 3. choose the external agent to do the grilling",
+      "at": "2026-12-27T21:52:52.443Z"
     }
   },
-  "updatedAt": "2026-12-26T20:12:12.427Z"
+  "updatedAt": "2026-12-27T22:24:35.599Z"
 }

@@ -13,7 +13,7 @@ dependsOn:
 title: The grilling loop
 summary: How Grill becomes a loop that goes on until everything about a page is
   clear, and where that belongs.
-updatedAt: 2026-12-27T19:15:51.825Z
+updatedAt: 2026-12-27T22:04:37.547Z
 ---
 
 **Grill** is a loop that goes on until everything about a page is clear. It works for any page, and a plan is the most important case. It is built, and this page describes how it works.
@@ -38,7 +38,7 @@ The glossary already described a loop: an agent questions you "until everything 
 2. The agent reads the page and everything that it links to, and compares it with the code. It looks for contradictions, gaps, wrong assumptions, a wrong order, and cases that nobody thought of.
 3. What has only one right answer, it fixes on the page. For a real choice, it asks you a question with a recommendation.
 4. It waits until you answered all questions of the round. Then it applies the answers and starts the next one, because an answer can open new questions.
-5. When a round finds nothing, the reviewer reads the page for the first time, without any earlier context. If it finds something, there is another round. If not, the grilling is finished, and the page shows it: *Grilled on 27 December, 3 rounds, nothing open.*
+5. When a round finds nothing, the reviewer, or the agent that you chose for it, reads the page for the first time, without any earlier context. If it finds something, there is another round. If not, the grilling is finished, and the page shows it: *Grilled on 27 December, 3 rounds, nothing open.*
 6. If the text changes afterwards, the page says so, and you can start again. A plan also says it if it was never grilled. You can still execute it.
 
 You can stop the loop at any time. The cost limit of the agent also applies to it.
@@ -52,11 +52,12 @@ The dialog has these options. **Grill** for a whole phase and the buttons of pag
 | Repeat until nothing is found | On | If it is off, Grill does one round, as today |
 | At most … rounds | 5 | The loop stops there, even if something is still open. The page then says so: *Stopped after 5 rounds, 2 points open.* You can then grill it again |
 | What to look at | Empty | A note for the agent, for example *only the upgrade steps* |
-| Agent | Auto | As for a comment. Auto takes the architect |
+| Asks and corrects | Auto | The agent for the rounds. Auto takes the architect |
+| Checks with fresh eyes | Auto | The agent for the check at the end. Auto takes the reviewer. If you choose the same external agent for both, it gives the check to a subagent |
 
 A round only counts if the agent looked for something new. Waiting for your answers does not use one up.
 
-Agents have the same options, in the operation `start-grilling`: `atelier operation run start-grilling --json '{"page":"...","maxRounds":5,"note":"..."}'`.
+Agents have the same options, in the operation `start-grilling`: `atelier operation run start-grilling --json '{"page":"...","maxRounds":5,"note":"...","agent":"...","freshAgent":"..."}'`.
 
 **For a plan**, the agent checks more: whether each step can work with what the steps before it leave behind, whether its criteria can be tested, and whether every decision behind the plan is covered.
 
