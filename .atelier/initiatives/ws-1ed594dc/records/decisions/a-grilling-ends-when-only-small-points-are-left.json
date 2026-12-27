@@ -1,0 +1,23 @@
+{
+  "id": "a-grilling-ends-when-only-small-points-are-left",
+  "collection": "decisions",
+  "data": {
+    "id": "a-grilling-ends-when-only-small-points-are-left",
+    "title": "A grilling ends when only small points are left",
+    "verdict": "The architect works through the rounds of a grilling with you, and an agent without any earlier context checks the page. If this check finds nothing, the grilling is finished. If it only finds small points, the architect corrects them, and the grilling is finished too. If it finds something serious, there is another round. The limit never ends a grilling on a correction: one last check follows, which only looks at what was corrected.",
+    "rationale": "Before, a grilling only ended well if a check found nothing at all. An agent that reads a long page for the first time nearly always finds something, so this was rare.\n\n**Example:** The plan One language everywhere had three grillings in a row with five rounds each. All six checks in them found something, from a step that would have run twice to a missing row in a table. Round 5 always corrected what round 4 had found, and nobody checked those corrections. The plan said each time that its grilling had stopped.\n\nA point is serious if someone who follows the page would get a wrong result, lose data, or get stuck, or if it contradicts a decision. The agent that checks decides this, and a doubtful point counts as serious. The last check happens only once, so a grilling always ends, at most a few rounds after its limit.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T23:21:10.189Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "yes",
+      "at": "2026-12-27T23:20:39.370Z"
+    }
+  },
+  "updatedAt": "2026-12-27T23:21:10.189Z"
+}

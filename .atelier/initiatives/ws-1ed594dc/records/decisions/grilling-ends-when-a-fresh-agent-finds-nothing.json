@@ -7,19 +7,29 @@
     "verdict": "The architect works through the rounds of a grilling with you. When it finds nothing more, the reviewer reads the page without any earlier context. If the reviewer finds something, there is another round. The grilling is finished when the reviewer finds nothing.",
     "rationale": "An agent that wrote the last changes tends to agree with itself.\n\n**Example:** The plan One language everywhere had been read many times. The first agent that had not seen it before found 14 problems, for example that the browser would have stopped working for several steps.\n\nIt costs one more run of an agent for each check. A maximum number of rounds, which you set when you start, limits that.",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-27T18:59:04.249Z",
+    "updatedAt": "2026-12-27T23:20:39.608Z",
     "approval": {
       "kind": "question",
       "id": "q-grill-end",
       "quote": "When an agent without earlier context finds nothing new",
       "at": "2026-12-27T18:58:44.459Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "a-grilling-ends-when-only-small-points-are-left"
+      ],
+      "approval": {
+        "kind": "quote",
+        "quote": "yes",
+        "at": "2026-12-27T23:20:39.610Z"
+      }
     }
   },
-  "updatedAt": "2026-12-27T18:59:04.249Z"
+  "updatedAt": "2026-12-27T23:20:39.608Z"
 }

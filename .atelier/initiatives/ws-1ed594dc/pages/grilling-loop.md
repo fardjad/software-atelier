@@ -6,14 +6,14 @@ order: 8
 dependsOn:
   - you-can-choose-the-agent-for-a-task
   - artifact-and-record-and-grilling-are-terms
-  - grilling-ends-when-a-fresh-agent-finds-nothing
   - a-plan-says-if-it-was-not-grilled
   - grilling-belongs-to-the-hyperagentic-playbook
   - the-grilling-loop-comes-before-the-new-names
+  - a-grilling-ends-when-only-small-points-are-left
 title: The grilling loop
 summary: How Grill becomes a loop that goes on until everything about a page is
   clear, and where that belongs.
-updatedAt: 2026-12-27T22:04:37.547Z
+updatedAt: 2026-12-27T23:20:39.982Z
 ---
 
 **Grill** is a loop that goes on until everything about a page is clear. It works for any page, and a plan is the most important case. It is built, and this page describes how it works.
@@ -38,7 +38,7 @@ The glossary already described a loop: an agent questions you "until everything 
 2. The agent reads the page and everything that it links to, and compares it with the code. It looks for contradictions, gaps, wrong assumptions, a wrong order, and cases that nobody thought of.
 3. What has only one right answer, it fixes on the page. For a real choice, it asks you a question with a recommendation.
 4. It waits until you answered all questions of the round. Then it applies the answers and starts the next one, because an answer can open new questions.
-5. When a round finds nothing, the reviewer, or the agent that you chose for it, reads the page for the first time, without any earlier context. If it finds something, there is another round. If not, the grilling is finished, and the page shows it: *Grilled on 27 December, 3 rounds, nothing open.*
+5. When a round finds nothing, the reviewer, or the agent that you chose for it, reads the page for the first time, without any earlier context. If it finds something serious, there is another round. If it finds nothing, the grilling is finished, and the page shows it: *Grilled on 27 December, 3 rounds, nothing open.* If it only finds small points, one more round corrects them, and then the grilling is finished too.
 6. If the text changes afterwards, the page says so, and you can start again. A plan also says it if it was never grilled. You can still execute it.
 
 You can stop the loop at any time. The cost limit of the agent also applies to it.
@@ -49,8 +49,8 @@ The dialog has these options. **Grill** for a whole phase and the buttons of pag
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| Repeat until nothing is found | On | If it is off, Grill does one round, as today |
-| At most … rounds | 5 | The loop stops there, even if something is still open. The page then says so: *Stopped after 5 rounds, 2 points open.* You can then grill it again |
+| Repeat until nothing important is found | On | If it is off, Grill does one round, as today |
+| At most … rounds | 5 | If the last round corrected something, one more check looks only at these corrections. The loop stops if this check, or a check in the last round, finds something serious. The page then says so: *Stopped after 6 rounds, 2 points open.* You can then grill it again |
 | What to look at | Empty | A note for the agent, for example *only the upgrade steps* |
 | Asks and corrects | Auto | The agent for the rounds. Auto takes the architect |
 | Checks with fresh eyes | Auto | The agent for the check at the end. Auto takes the reviewer. If you choose the same external agent for both, it gives the check to a subagent |
@@ -60,6 +60,29 @@ A round only counts if the agent looked for something new. Waiting for your answ
 Agents have the same options, in the operation `start-grilling`: `atelier operation run start-grilling --json '{"page":"...","maxRounds":5,"note":"...","agent":"...","freshAgent":"..."}'`.
 
 **For a plan**, the agent checks more: whether each step can work with what the steps before it leave behind, whether its criteria can be tested, and whether every decision behind the plan is covered.
+
+### What counts as a small point
+
+The agent with fresh eyes puts each point in one of two lists, `found` or `minor`. If it is not sure, the point is serious.
+
+| | Serious (`found`) | Small (`minor`) |
+| --- | --- | --- |
+| Someone who follows the page | gets a wrong result, loses data, or gets stuck. Or the page contradicts a decision | would settle it correctly anyway |
+| **Example** from the plan [One language everywhere](page:one-language-plan) | No step renewed the claim, so a long step would have been given out twice | The table of commands did not say that `archive list` disappears |
+
+### How the end is decided
+
+`endOf` in `src/playbooks/hyperagentic/grilling-state.ts` decides after each round if there is another one. **Example** with at most 5 rounds:
+
+| Round | What happens | Then |
+| --- | --- | --- |
+| 4, check | Finds something serious | Round 5 corrects it |
+| 5, correction | Reaches the limit | One last check of the corrections |
+| 6, last check | Finds nothing | Finished |
+| | Finds only small points | Round 7 corrects them, and it is finished |
+| | Finds something serious | Stops, with the number of open points |
+
+The last check happens only once, so the loop always ends.
 
 ## Where it belongs
 

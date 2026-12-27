@@ -1,0 +1,34 @@
+{
+  "id": "cmt-5ba9d6c8",
+  "phase": "plan",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my6gx90x",
+    "label": "\"The last grilling of this plan stopped before ev…\" (Implementation Todo List (0/14))",
+    "selector": "[data-atelier-component=\"plan-not-grilled\"]",
+    "textSelection": {
+      "quote": "The last grilling of this plan stopped before everything was clear. You can still execute it.",
+      "containerComponent": "plan-not-grilled",
+      "heading": "Implementation Todo List (0/14)"
+    }
+  },
+  "author": "human",
+  "body": "What is this?!",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/pages/one-language-plan",
+    "targetExcerpt": "The last grilling of this plan stopped before everything was clear. You can still execute it.",
+    "viewport": {
+      "width": 3056,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T23:17:11.851Z",
+  "signalId": "sig-372c8227",
+  "resolutionNote": "This is the notice you chose for plans whose grilling did not end with \"nothing found\". It does not block anything, and nothing is open: there are no questions, and all findings are corrected. It appears because the grilling reached its limit of five rounds. A grilling only counts as clear if a check with fresh eyes finds nothing. The last check found seven points. I corrected them in round 5, and then no round was left for another check. You can execute the plan now, which I recommend, or grill it again to have those corrections checked. The text is too vague, because it sounds as if something was still unanswered. I suggest: \"The last grilling reached its limit of 5 rounds. Its last corrections were not checked again. You can still execute the plan.\" I did not change it. Reply here if you want that.",
+  "resolvedAt": "2026-12-27T23:17:28.468Z",
+  "handledBy": "claude-code"
+}

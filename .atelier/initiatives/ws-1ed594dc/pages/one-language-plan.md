@@ -42,7 +42,7 @@ dependsOn:
 title: "One language everywhere: plan"
 summary: Fourteen steps that bring the code, all interfaces, and the
   documentation in line with the glossary.
-updatedAt: 2026-12-27T23:16:01.478Z
+updatedAt: 2026-12-27T23:30:42.667Z
 ---
 
 This plan carries out the proposal [One language everywhere](page:one-language). It changes names in the whole project. On the way, it simplifies signals and initiatives, and replaces migrations with a gate.
@@ -126,6 +126,18 @@ This workspace changes together with each step. The last step tries the whole up
 | `--type <docType>` | `--type <page type>` |
 
 These stay: `serve`, `init`, `listen`, `finish`, `controller`, `outline`, `search`, `validate`, `drift`, `reconcile`, and `operation` for the operations of Core. The listener keeps its options `--agent`, `--initiative`, `--name`, `--role`, and `--target`.
+
+## Actions of signals
+
+| Today | Then |
+| --- | --- |
+| `batch-comments` | `comment`. A signal with several comments has one task for each |
+| `update-downstream`, to reconcile a page or record | `reconcile` |
+| `update-downstream`, from the button of a page template | `update-page` |
+| `update-downstream`, to check the measures of Atelier Impact | `check-measures` |
+| `migrate` | Removed |
+
+These stay: `comment`, `message`, `self-dev-edit`, and those of the Playbook, such as `answer-question`, `record-choice`, `apply-decision`, `fetch-source`, `grill`, `execute-plan`, and `report-plan`.
 
 ## HTTP routes
 
