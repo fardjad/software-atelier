@@ -2,7 +2,7 @@ import { Bot, ChevronDown, ChevronRight } from "lucide-react";
 import type { AgentInfo, AgentsState } from "../../../agents/model.ts";
 import type { PhaseViewTarget } from "../navigation.ts";
 import type { AgentsViewTarget } from "./AgentsView.tsx";
-import { agentName, StatusIcon, useAgents } from "./shared.tsx";
+import { StatusIcon, useAgents } from "./shared.tsx";
 
 const ROOT = "grp-agents";
 const ACTIVE = {

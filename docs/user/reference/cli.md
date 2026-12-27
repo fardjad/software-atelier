@@ -113,6 +113,26 @@ An operation does a complete piece of work in one call. Everything is checked be
 
 If the result contains `conflicts`, nothing was saved and the command fails. Each conflict names the artifact and, if it changed, its current revision.
 
+## Agent commands
+
+Atelier has built-in agents, which the Playbook defines. These commands show them and change what they may use.
+
+| Command                             | Purpose                                                                                              |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `agents list`                       | List the agents and their capabilities (`--format json`, `--workspace`)                              |
+| `agents tools [<agent>,...\|all]`   | List the skills, MCP servers, and tools of agents, and which are on (`--format json`, `--workspace`) |
+| `agents set-tools <agent>,...\|all` | Turn them on or off (`--disable <name>,...`, `--enable <name>,...`, `--format json`, `--workspace`)  |
+
+The names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`, and a `*` matches anything. What you disable applies first, so this lets the scout only read from a server called `docs`:
+
+```sh
+atelier agents set-tools scout --disable mcp:docs --enable "mcp:docs/get_*"
+```
+
+If a name matches nothing, the command changes nothing and fails. A server without a choice of tools offers all of them, including ones that it adds later.
+
+The settings of each agent are saved in `initiatives/<id>/agents/<agent>.json` in the workspace, which you can share through Git. Your own model and thinking level stay on your machine, in `.local/agents/personal.json`, and take priority.
+
 ## Archive, impact, alignment, and search commands
 
 | Command              | Purpose                                                                                                                                                                                                         |

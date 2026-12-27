@@ -3,12 +3,18 @@ import { existsSync, statSync } from "node:fs";
 import { mkdir, readdir, rename, rm, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import YAML from "yaml";
+import {
+  readPersonalSettings,
+  readSharedSettings,
+} from "../../application/agent-settings.ts";
+import type { KnownTools } from "../../application/agent-tools.ts";
 import type {
   WorkspaceRepository,
   WorkspaceSnapshot,
 } from "../../application/ports/workspace-repository.ts";
 import {
   type ActiveAgents,
+  type AgentSettings,
   type ArchivedIteration,
   agentCatalogOf,
   type CollectionRecord,
@@ -30,6 +36,7 @@ import {
   missingPlaybook,
   normalizeEnabledPhases,
   type PageDocument,
+  type PersonalSettings,
   type PhaseId,
   type Playbook,
   type PlaybookBundle,
@@ -1081,18 +1088,98 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
-    return this.#readJson(this.#activeAgentsPath(), {});
+    return this.#readJson(this.#agentsPath("active.json"), {});
   }
 
   async saveActiveAgents(
     active: Readonly<Record<string, ActiveAgents>>,
   ): Promise<void> {
-    await this.#writeJson(this.#activeAgentsPath(), active);
+    await this.#writeJson(this.#agentsPath("active.json"), active);
   }
 
-  /** Live updates ignore this folder, because renewing the entry would reload every tab. */
-  #activeAgentsPath(): string {
-    return join(this.#localDir(), "agents", "active.json");
+  /** Each agent has its own file, so changes to two agents do not conflict in Git. */
+  async #sharedAgentSettingsDir(): Promise<string> {
+    return join(
+      this.#initiativeDir(await this.getActiveInitiativeId()),
+      "agents",
+    );
+  }
+
+  async getSharedAgentSettings(): Promise<
+    Readonly<Record<string, Partial<AgentSettings>>>
+  > {
+    const dir = await this.#sharedAgentSettingsDir();
+    const names = existsSync(dir) ? await readdir(dir) : [];
+    const settings: Record<string, Partial<AgentSettings>> = {};
+    for (const name of names) {
+      if (!name.endsWith(".json")) continue;
+      settings[name.slice(0, -5)] = readSharedSettings(
+        await this.#readJsonOr(join(dir, name), {}),
+      );
+    }
+    return settings;
+  }
+
+  async saveSharedAgentSettings(
+    agentId: string,
+    settings: Partial<AgentSettings>,
+  ): Promise<void> {
+    const path = join(await this.#sharedAgentSettingsDir(), `${agentId}.json`);
+    // Keep what a newer version saved and this one does not know.
+    const before = await this.#readJsonOr<object>(path, {});
+    await this.#writeJson(path, { ...before, ...settings });
+  }
+
+  async getPersonalAgentSettings(): Promise<
+    Readonly<Record<string, PersonalSettings>>
+  > {
+    const all = await this.#readPersonal();
+    const own = all[await this.getActiveInitiativeId()] ?? {};
+    return Object.fromEntries(
+      Object.entries(own).map(([id, data]) => [id, readPersonalSettings(data)]),
+    );
+  }
+
+  async savePersonalAgentSettings(
+    agentId: string,
+    settings: PersonalSettings,
+  ): Promise<void> {
+    const id = await this.getActiveInitiativeId();
+    const all = await this.#readPersonal();
+    await this.#writeJson(this.#agentsPath("personal.json"), {
+      ...all,
+      [id]: { ...all[id], [agentId]: settings },
+    });
+  }
+
+  #readPersonal(): Promise<Record<string, Record<string, unknown>>> {
+    return this.#readJsonOr(this.#agentsPath("personal.json"), {});
+  }
+
+  async getKnownTools(): Promise<KnownTools> {
+    return this.#readJsonOr(this.#agentsPath("known-tools.json"), {
+      skills: [],
+      mcpTools: {},
+    });
+  }
+
+  async saveKnownTools(known: KnownTools): Promise<void> {
+    await this.#writeJson(this.#agentsPath("known-tools.json"), known);
+  }
+
+  /** Like `#readJson`, but a file that somebody broke counts as empty. */
+  async #readJsonOr<T>(path: string, fallback: T): Promise<T> {
+    try {
+      return await this.#readJson(path, fallback);
+    } catch {
+      console.error(`[atelier] ${path} is not valid JSON, so it is ignored.`);
+      return fallback;
+    }
+  }
+
+  /** Live updates ignore this folder, because the entry of running agents changes often. */
+  #agentsPath(name: string): string {
+    return join(this.#localDir(), "agents", name);
   }
 
   async getDependencyBaseline(): Promise<DependencyBaseline> {

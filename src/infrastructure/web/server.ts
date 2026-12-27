@@ -5,6 +5,7 @@ import type { ServerWebSocket } from "bun";
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
+import { saveAgentSettingsSchema } from "../../application/agent-settings.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import { getEmbeddedAssets } from "../../embedded-assets.ts";
@@ -596,6 +597,16 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(await service.cancelSignal(c.req.param("id"), taskId));
   });
 
+  app.put("/api/agent-settings/:id", async (c) => {
+    const agentId = c.req.param("id");
+    const { shared, personal } = saveAgentSettingsSchema.parse(
+      await c.req.json(),
+    );
+    await service.changeSharedSettings([agentId], () => shared);
+    await service.savePersonalSettings(agentId, personal);
+    return c.json({ ok: true });
+  });
+
   app.post("/api/inbox/read", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { id?: string };
     await service.markInboxRead(body.id);
@@ -773,6 +784,8 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     options.selfDev && !getEmbeddedAssets()
       ? (await import("../agents/agents-server.ts")).createAgentsServer(
           options.workspaceDir,
+          options.service,
+          options.events,
         )
       : undefined;
   // Only the agents code gets the sockets that it opened itself.

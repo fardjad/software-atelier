@@ -7,6 +7,9 @@
  * that Pi draws, so it is not part of this.
  */
 import { z } from "zod";
+import type { AgentSettings, PersonalSettings } from "../../model/index.ts";
+
+export type { AgentSettings, PersonalSettings };
 
 export interface AgentInfo {
   readonly id: string;
@@ -15,35 +18,6 @@ export interface AgentInfo {
   readonly capabilities: readonly string[];
   readonly systemInstructions: string;
 }
-
-/** Saved with the initiative, so everyone gets them. */
-export interface AgentSettings {
-  readonly active: boolean;
-  /** Added to the system instructions, for this initiative. */
-  readonly additionalInstructions: string;
-  readonly model: string;
-  readonly thinking: "off" | "low" | "medium" | "high";
-  readonly shell: boolean;
-  /** This many instances run even if there is no task. */
-  readonly min: number;
-  readonly max: number;
-  /** After this time without a task, an instance above the minimum stops. */
-  readonly idleMinutes: number;
-  /** In dollars for each group of tasks. Null means that there is no limit. */
-  readonly costLimit: number | null;
-  /**
-   * The tools that this agent may use, for each MCP server by name. Without an entry, it may use
-   * all of them, also ones that the server adds later. An empty list turns the server off.
-   */
-  readonly mcpTools: Readonly<Record<string, readonly string[]>>;
-  /** The names of the skills that this agent does not get. New skills are on. */
-  readonly skillsOff: readonly string[];
-}
-
-/** What a person uses instead of the shared settings, on their machine. */
-export type PersonalSettings = Partial<
-  Pick<AgentSettings, "model" | "thinking">
->;
 
 export type InstanceStatus = "starting" | "idle" | "working" | "waiting";
 
@@ -198,22 +172,6 @@ const targetSchema = z.object({
 });
 export type AgentTarget = z.infer<typeof targetSchema>;
 
-const thinkingSchema = z.enum(["off", "low", "medium", "high"]);
-
-export const agentSettingsSchema = z.object({
-  active: z.boolean(),
-  additionalInstructions: z.string(),
-  model: z.string(),
-  thinking: thinkingSchema,
-  shell: z.boolean(),
-  min: z.number().int().min(0),
-  max: z.number().int().min(0).max(20),
-  idleMinutes: z.number().min(0),
-  costLimit: z.number().nullable(),
-  skillsOff: z.array(z.string()).readonly(),
-  mcpTools: z.record(z.string(), z.array(z.string()).readonly()),
-});
-
 /** Without an agent, it is about the access that agents share. */
 const forAgent = { agentId: z.string().optional() };
 
@@ -250,15 +208,6 @@ export const agentActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("check-model-access"), ...forAgent }),
   /** Removes the access that only this agent has. */
   z.object({ type: z.literal("use-shared-access"), agentId: z.string() }),
-  z.object({
-    type: z.literal("save-settings"),
-    agentId: z.string(),
-    settings: agentSettingsSchema,
-    personal: z.object({
-      model: z.string().exactOptional(),
-      thinking: thinkingSchema.exactOptional(),
-    }),
-  }),
   /** Only for the simulation. */
   z.object({ type: z.literal("reset") }),
   z.object({ type: z.literal("set-connected"), connected: z.boolean() }),

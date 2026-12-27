@@ -72,6 +72,7 @@ export interface AgentSimulation {
   /** Uses settings that something else saved, such as the CLI. */
   readonly setSettings: (
     settings: Readonly<Record<string, AgentSettings>>,
+    personal?: Readonly<Record<string, PersonalSettings>>,
   ) => void;
   /** Connects a terminal to an instance. Undefined if it is not running. */
   readonly open: (
@@ -112,7 +113,7 @@ export function createAgentSimulation(options: {
   const addInstance = (agentId: string, id?: string) => {
     const agent = AGENTS.find((a) => a.id === agentId);
     const own = settingsOf({ settings, personal }, agentId);
-    if (!agent || !own || !canStart(agentId)) return;
+    if (!agent || !own?.model || !canStart(agentId)) return;
     const used = new Set(ofAgent(agentId).map((i) => i.id));
     let n = 1;
     while (used.has(`${agentId}-${n}`)) n++;
@@ -626,16 +627,8 @@ export function createAgentSimulation(options: {
           });
           break;
         }
-        case "save-settings": {
-          if (!settings[action.agentId]) return;
-          changeSettings({ ...settings, [action.agentId]: action.settings });
-          personal = { ...personal, [action.agentId]: action.personal };
-          break;
-        }
         case "reset":
           reset();
-          settings = freshSettings();
-          personal = {};
           break;
         case "set-connected":
           connected = action.connected;
@@ -677,7 +670,8 @@ export function createAgentSimulation(options: {
       timer = setInterval(tick, TICK_MS);
       tick();
     },
-    setSettings: (next) => {
+    setSettings: (next, own = personal) => {
+      personal = own;
       changeSettings(next);
       onChange();
     },

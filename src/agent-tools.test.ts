@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runAgentsCommand } from "./application/agents-command.ts";
+import { AtelierService } from "./application/atelier-service.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { startAtelierServer } from "./infrastructure/web/server.ts";
+import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+
+/** What agents found on this machine. Nobody signed in to jira, so its tools are unknown. */
+const KNOWN = {
+  skills: ["git-commit-hygiene", "test-hygiene", "safe-dotenv"],
+  mcpTools: {
+    confluence: [
+      "search",
+      "get_page",
+      "get_comments",
+      "create_page",
+      "update_page",
+      "delete_page",
+    ],
+    jira: [],
+  },
+};
+
+describe("atelier agents", () => {
+  let workspaceDir = "";
+  let service: AtelierService;
+  beforeEach(async () => {
+    workspaceDir = mkdtempSync(join(tmpdir(), "atelier-agents-cli-"));
+    service = new AtelierService(
+      new FilesystemWorkspaceRepository(workspaceDir, BUILTIN_PLAYBOOK_BUNDLES),
+      new InMemoryEventBus(),
+      { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+    );
+    await service.ensureInitialized("A");
+    await service.saveKnownTools(KNOWN);
+    await service.changeSharedSettings(["scout"], () => ({
+      skillsOff: ["git-commit-hygiene"],
+      mcpTools: {
+        confluence: ["search", "get_page", "get_comments"],
+        "error-tracker": ["search_errors"],
+      },
+    }));
+  });
+  afterEach(() => rmSync(workspaceDir, { recursive: true, force: true }));
+
+  const run = (
+    args: readonly string[],
+    change: { readonly enable?: string; readonly disable?: string } = {},
+    json = false,
+  ) =>
+    runAgentsCommand({
+      service,
+      args,
+      enable: change.enable,
+      disable: change.disable,
+      json,
+    });
+  const saved = async (id: string) => {
+    const own = (await service.listAgentSettings())[id]?.shared;
+    return { skillsOff: own?.skillsOff, mcpTools: own?.mcpTools };
+  };
+
+  test("lists what each agent may use, with names that can be changed", async () => {
+    const [scout] = JSON.parse(await run(["tools", "scout"], {}, true));
+    const state = (name: string) =>
+      scout.tools.find((t: { name: string }) => t.name === name);
+    expect(state("skill:git-commit-hygiene").state).toBe("off");
+    expect(state("skill:test-hygiene").state).toBe("on");
+    expect(state("mcp:confluence").state).toBe("some");
+    expect(state("mcp:confluence").tools).toContainEqual({
+      name: "mcp:confluence/delete_page",
+      on: false,
+    });
+    expect(state("mcp:error-tracker").onThisMachine).toBe(false);
+    expect(await run(["tools"])).toContain("implementer\n");
+  });
+
+  test("turns skills, servers, and tools on and off", async () => {
+    await run(["set-tools", "assistant"], {
+      disable: "skill:*,mcp:confluence,mcp:jira",
+      enable: "skill:safe-dotenv,mcp:confluence/get_*",
+    });
+    expect(await saved("assistant")).toEqual({
+      skillsOff: ["git-commit-hygiene", "test-hygiene"],
+      mcpTools: { confluence: ["get_page", "get_comments"], jira: [] },
+    });
+    // The whole server includes tools that it adds later, so there is no list.
+    await run(["set-tools", "assistant"], {
+      enable: "mcp:confluence/*,mcp:jira",
+    });
+    expect((await saved("assistant")).mcpTools).toEqual({});
+    await run(["set-tools", "assistant"], {
+      disable: "mcp:confluence/delete_page",
+    });
+    expect((await saved("assistant")).mcpTools?.confluence).toHaveLength(5);
+  });
+
+  test("changes several agents, and leaves the others alone", async () => {
+    const before = await saved("reviewer");
+    await run(["set-tools", "assistant,editor"], { disable: "mcp:*" });
+    expect((await saved("assistant")).mcpTools?.jira).toEqual([]);
+    expect((await saved("editor")).mcpTools?.jira).toEqual([]);
+    expect(await saved("reviewer")).toEqual(before);
+    await run(["set-tools", "all"], { disable: "skill:test-hygiene" });
+    expect((await saved("reviewer")).skillsOff).toEqual(["test-hygiene"]);
+  });
+
+  test("saves nothing if a name is wrong", async () => {
+    await expect(
+      run(["set-tools", "all"], { disable: "skill:safe-dotenv,skill:typo" }),
+    ).rejects.toThrow('Nothing matches "skill:typo"');
+    await expect(
+      run(["set-tools", "nobody"], { disable: "skill:*" }),
+    ).rejects.toThrow('There is no agent "nobody"');
+    // Its tools are unknown until someone signed in.
+    await expect(
+      run(["set-tools", "assistant"], { disable: "mcp:jira/get_issue" }),
+    ).rejects.toThrow("connected once");
+    await expect(run(["set-tools", "all"])).rejects.toThrow("Usage");
+    expect((await saved("assistant")).skillsOff).toEqual([]);
+  });
+});
+
+test("the browser and the CLI change the same settings, for one initiative", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "atelier-agents-web-"));
+  const events = new InMemoryEventBus();
+  const service = new AtelierService(
+    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    events,
+    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+  );
+  const first = await service.ensureInitialized("A");
+  const { id: second } = await service.createInitiative({ title: "B" });
+  await service.saveKnownTools(KNOWN);
+  const { server, close } = await startAtelierServer({
+    service,
+    events,
+    workspaceDir: dir,
+    port: 0,
+    selfDev: false,
+  });
+  const save = (initiative: string, shared: object, personal = {}) =>
+    fetch(new URL("/api/agent-settings/editor", server.url), {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Atelier-Initiative": initiative,
+      },
+      body: JSON.stringify({ shared, personal }),
+    });
+  const editorOf = (initiative: string) =>
+    service.inInitiative(initiative, async () => {
+      const own = (await service.listAgentSettings()).editor;
+      if (!own) throw new Error("No editor");
+      return own;
+    });
+  try {
+    const before = (await editorOf(first.id)).shared;
+    const skillsOff = ["test-hygiene"];
+    const saved = await save(
+      first.id,
+      { ...before, skillsOff },
+      { model: "my/model" },
+    );
+    expect(saved.status).toBe(200);
+    const own = await editorOf(first.id);
+    expect(own.settings).toMatchObject({ skillsOff, model: "my/model" });
+    // Values that nobody changed keep following their default.
+    expect(own.origins.max).toBe("default");
+    expect((await editorOf(second)).settings).toEqual(before);
+    const listed = await service.inInitiative(first.id, () =>
+      runAgentsCommand({
+        service,
+        args: ["tools", "editor"],
+        enable: undefined,
+        disable: undefined,
+        json: false,
+      }),
+    );
+    expect(listed).toContain("off  skill:test-hygiene");
+
+    const wrong = await save(first.id, { ...before, min: 5, max: 1 });
+    expect(wrong.ok).toBe(false);
+    expect((await editorOf(first.id)).settings.skillsOff).toEqual(skillsOff);
+  } finally {
+    await close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

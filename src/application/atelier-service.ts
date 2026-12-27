@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import {
   type ActiveAgents,
   type AgentCatalog,
+  type AgentSettings,
   type ArchivedIteration,
   type ArchivedIterationPage,
   type ArchivedPhaseSnapshot,
@@ -27,6 +28,8 @@ import {
   type DocsExplorerReport,
   type DocumentTemplate,
   type DocumentType,
+  type EffectiveSettings,
+  effectiveSettings,
   evaluateWorkspaceValidation,
   extractMermaidBlocks,
   extractPageHeadings,
@@ -43,6 +46,7 @@ import {
   type OperationConflict,
   type OperationResult,
   type PageDocument,
+  type PersonalSettings,
   type PhaseId,
   type Playbook,
   type PlaybookBundle,
@@ -66,6 +70,11 @@ import {
   type WorkspaceConfig,
   type WorkspaceValidationReport,
 } from "../model/index.ts";
+import {
+  agentSettingsSchema,
+  personalSettingsSchema,
+} from "./agent-settings.ts";
+import type { KnownTools } from "./agent-tools.ts";
 import { parseChangeSet } from "./operations/apply-change-set.ts";
 import { PlaybookRegistry } from "./playbook-registry.ts";
 import type { ChangeTracker } from "./ports/change-tracker.ts";
@@ -355,6 +364,85 @@ export class AtelierService {
     await this.ensureInitialized();
     const { playbookId } = await this.#repo.getConfig();
     return this.#registry.operations(playbookId);
+  }
+
+  /** The settings of every agent, with your own choices and where each value comes from. */
+  async listAgentSettings(): Promise<
+    Readonly<Record<string, EffectiveSettings>>
+  > {
+    const { agents } = await this.listAgents();
+    const [shared, personal] = await Promise.all([
+      this.#repo.getSharedAgentSettings(),
+      this.#repo.getPersonalAgentSettings(),
+    ]);
+    return Object.fromEntries(
+      agents.map((agent) => [
+        agent.id,
+        effectiveSettings(agent, shared[agent.id], personal[agent.id]),
+      ]),
+    );
+  }
+
+  /** Changes what everyone gets for some agents, or nothing if `change` throws for one. */
+  async changeSharedSettings(
+    agentIds: readonly string[],
+    change: (settings: AgentSettings) => Partial<AgentSettings>,
+  ): Promise<Readonly<Record<string, EffectiveSettings>>> {
+    return this.#change(async () => {
+      const all = await this.listAgentSettings();
+      const next = agentIds.map((id) => {
+        const own = all[id];
+        if (!own) throw new Error(`There is no agent "${id}".`);
+        const merged = agentSettingsSchema.parse({
+          ...own.shared,
+          ...change(own.shared),
+        });
+        if (merged.min > merged.max) {
+          throw new Error("The minimum of instances is above the maximum.");
+        }
+        // Values that nobody changed stay unset, so a later version can change their default.
+        const changed = Object.entries(merged).filter(
+          ([key, value]) =>
+            !Bun.deepEquals(value, own.shared[key as keyof AgentSettings]),
+        );
+        return { id, changed: Object.fromEntries(changed) };
+      });
+      const saved = await this.#repo.getSharedAgentSettings();
+      for (const { id, changed } of next) {
+        if (Object.keys(changed).length === 0) continue;
+        await this.#repo.saveSharedAgentSettings(id, {
+          ...saved[id],
+          ...changed,
+        });
+      }
+      this.#notify("agent-settings-updated");
+      return this.listAgentSettings();
+    });
+  }
+
+  /** Saves your own model and thinking level. A value that is missing means the shared one. */
+  async savePersonalSettings(
+    agentId: string,
+    settings: PersonalSettings,
+  ): Promise<void> {
+    await this.#change(async () => {
+      if (!(await this.listAgentSettings())[agentId]) {
+        throw new Error(`There is no agent "${agentId}".`);
+      }
+      await this.#repo.savePersonalAgentSettings(
+        agentId,
+        personalSettingsSchema.parse(settings),
+      );
+      this.#notify("agent-settings-updated");
+    });
+  }
+
+  getKnownTools(): Promise<KnownTools> {
+    return this.#repo.getKnownTools();
+  }
+
+  async saveKnownTools(known: KnownTools): Promise<void> {
+    await this.runExclusive(() => this.#repo.saveKnownTools(known));
   }
 
   /** The built-in agents of the open or named initiative. */

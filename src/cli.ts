@@ -2,6 +2,7 @@
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { runAgentsCommand } from "./application/agents-command.ts";
 import { AtelierService } from "./application/atelier-service.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import {
@@ -249,7 +250,7 @@ Operations:
   operation describe <name> [--workspace <dir>]
   operation run <name> --json <path-or-json> [--workspace <dir>]
 
-Built-in agents (a simulation for now, only in a checkout of Atelier):
+Built-in agents:
   agents list [--format json] [--workspace <dir>]
   agents tools [<agent>,...|all] [--format json] [--workspace <dir>]
   agents set-tools <agent>,...|all [--disable <name>,...] [--enable <name>,...] [--format json] [--workspace <dir>]
@@ -939,28 +940,9 @@ Options:
       }
 
       case "agents": {
-        if (positionals[0] === "list" && positionals.length === 1) {
-          const catalog = await service.listAgents();
-          console.log(
-            values.format === "json"
-              ? JSON.stringify(catalog, null, 2)
-              : catalog.agents
-                  .map(
-                    (a) => `${a.id} (${a.capabilities.join(", ")}): ${a.work}`,
-                  )
-                  .join("\n"),
-          );
-          break;
-        }
-        if (getEmbeddedAssets()) {
-          throw new Error("This version has no built-in agents yet.");
-        }
-        const { runAgentsCommand } = await import(
-          "./infrastructure/agents/agents-cli.ts"
-        );
         console.log(
-          runAgentsCommand({
-            workspaceDir,
+          await runAgentsCommand({
+            service,
             args: positionals,
             enable: values.enable,
             disable: values.disable,

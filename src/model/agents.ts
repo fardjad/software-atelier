@@ -49,6 +49,49 @@ export interface AgentCatalog {
   readonly auto: Readonly<Partial<Record<SignalAction, string>>>;
 }
 
+/** Saved with the initiative, so everyone gets them. */
+export interface AgentSettings {
+  readonly active: boolean;
+  /** Added to the system instructions, for this initiative. */
+  readonly additionalInstructions: string;
+  /** Empty until someone chooses one. Tasks wait until then. */
+  readonly model: string;
+  readonly thinking: "off" | "low" | "medium" | "high";
+  readonly shell: boolean;
+  /** This many instances run even if there is no task. */
+  readonly min: number;
+  readonly max: number;
+  /** After this time without a task, an instance above the minimum stops. */
+  readonly idleMinutes: number;
+  /** In dollars for each group of tasks. Null means that there is no limit. */
+  readonly costLimit: number | null;
+  /**
+   * The tools that this agent may use, for each MCP server by name. Without an entry, it may use
+   * all of them, also ones that the server adds later. An empty list turns the server off.
+   */
+  readonly mcpTools: Readonly<Record<string, readonly string[]>>;
+  /** The names of the skills that this agent does not get. New skills are on. */
+  readonly skillsOff: readonly string[];
+}
+
+/** What a person uses instead of the shared settings, on their machine. */
+export type PersonalSettings = Partial<
+  Pick<AgentSettings, "model" | "thinking">
+>;
+
+/** Where the value of a setting comes from. */
+export type SettingOrigin = "default" | "shared" | "yours";
+
+/** The settings that an agent runs with, and where each one comes from. */
+export interface EffectiveSettings {
+  /** Your own choices on top of the shared settings. */
+  readonly settings: AgentSettings;
+  /** What everyone gets. */
+  readonly shared: AgentSettings;
+  readonly personal: PersonalSettings;
+  readonly origins: Readonly<Record<keyof AgentSettings, SettingOrigin>>;
+}
+
 /** The built-in agents that run for an initiative. The web app renews this while they do. */
 export interface ActiveAgents {
   readonly agents: readonly {
@@ -167,3 +210,56 @@ export const autoAgentFor = (
   catalog: AgentCatalog,
   action: SignalAction,
 ): string => catalog.auto[action] ?? ASSISTANT_ID;
+
+/** Combines what the agent starts with, what the initiative saved, and your own choices. */
+export function effectiveSettings(
+  agent: AgentDefinition,
+  saved: Partial<AgentSettings> = {},
+  personal: PersonalSettings = {},
+): EffectiveSettings {
+  const { thinking, min, max, idleMinutes, costLimit } = {
+    ...DEFAULT_AGENT_DEFAULTS,
+    ...agent.defaults,
+  };
+  const start: AgentSettings = {
+    active: true,
+    additionalInstructions: "",
+    model: "",
+    thinking,
+    shell: true,
+    min,
+    max,
+    idleMinutes,
+    costLimit,
+    mcpTools: {},
+    skillsOff: [],
+  };
+  const shared = { ...start, ...saved };
+  const originOf = (key: string): SettingOrigin =>
+    key in personal ? "yours" : key in saved ? "shared" : "default";
+  return {
+    settings: { ...shared, ...personal },
+    shared,
+    personal,
+    origins: Object.fromEntries(
+      Object.keys(start).map((key) => [key, originOf(key)]),
+    ) as EffectiveSettings["origins"],
+  };
+}
+
+/**
+ * Why an agent cannot start with these settings, or undefined if it can. `offered` are the models
+ * of its access, or null if they are not known yet.
+ */
+export function settingsProblem(
+  agent: AgentDefinition,
+  { settings, origins }: EffectiveSettings,
+  offered: readonly string[] | null,
+): string | undefined {
+  const { model } = settings;
+  if (!model) return `The ${agent.name.toLowerCase()} has no model yet`;
+  if (!offered || offered.includes(model)) return undefined;
+  return origins.model === "yours"
+    ? `Your access does not offer "${model}", which you chose for the ${agent.name.toLowerCase()}`
+    : `Your access does not offer "${model}", the shared model of the ${agent.name.toLowerCase()}. Choose one for yourself in its settings`;
+}

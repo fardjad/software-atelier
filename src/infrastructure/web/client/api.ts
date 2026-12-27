@@ -1,5 +1,6 @@
 import type { WorkspaceSnapshot } from "../../../application/ports/workspace-repository.ts";
 import type {
+  AgentSettings,
   ArchivedIteration,
   CollectionRecord,
   Comment,
@@ -10,6 +11,7 @@ import type {
   EvaluatedImpactReport,
   ImpactVerdict,
   PageDocument,
+  PersonalSettings,
   PhaseId,
   RecordedImpactMeasure,
   SearchHit,
@@ -161,6 +163,20 @@ export async function patchConfig(patch: {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(patch),
+  });
+}
+
+export async function saveAgentSettings(
+  agentId: string,
+  settings: {
+    readonly shared: AgentSettings;
+    readonly personal: PersonalSettings;
+  },
+): Promise<void> {
+  await requestJson(`/api/agent-settings/${encodeURIComponent(agentId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
   });
 }
 

@@ -7,6 +7,7 @@ const STORAGE_KEY = "atelier-shown-initiative";
  * tab or an agent that opens a different initiative cannot take unsaved text away.
  */
 let shown: string | null = null;
+const listeners = new Set<() => void>();
 
 try {
   shown = globalThis.sessionStorage?.getItem(STORAGE_KEY) ?? null;
@@ -18,8 +19,16 @@ export function getShownInitiative(): string | null {
   return shown;
 }
 
+/** Calls `listener` after the tab switched to another initiative. Returns how to stop. */
+export function onShownInitiativeChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function setShownInitiative(id: string | null): void {
+  if (shown === id) return;
   shown = id;
+  for (const listener of listeners) listener();
   try {
     if (id) globalThis.sessionStorage?.setItem(STORAGE_KEY, id);
     else globalThis.sessionStorage?.removeItem(STORAGE_KEY);

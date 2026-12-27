@@ -1,6 +1,7 @@
 import type {
   ActiveAgents,
   AgentCatalog,
+  AgentSettings,
   ArchivedIteration,
   CollectionRecord,
   CollectionRecordsMap,
@@ -15,12 +16,14 @@ import type {
   InitiativeSummary,
   IterationState,
   PageDocument,
+  PersonalSettings,
   Playbook,
   PlaybookBundle,
   Signal,
   WorkspaceConfig,
   WorkspaceValidationReport,
 } from "../../model/index.ts";
+import type { KnownTools } from "../agent-tools.ts";
 
 export interface WorkspaceSnapshot {
   readonly config: WorkspaceConfig;
@@ -122,6 +125,25 @@ export interface WorkspaceRepository {
   saveSignals(signals: readonly Signal[]): Promise<void>;
   /** The built-in agents that run, by initiative. An entry can be expired. */
   getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>>;
+  /** What the current initiative saved for each agent, without values that are not set. */
+  getSharedAgentSettings(): Promise<
+    Readonly<Record<string, Partial<AgentSettings>>>
+  >;
+  saveSharedAgentSettings(
+    agentId: string,
+    settings: Partial<AgentSettings>,
+  ): Promise<void>;
+  /** The choices of this person for the current initiative. They stay on this machine. */
+  getPersonalAgentSettings(): Promise<
+    Readonly<Record<string, PersonalSettings>>
+  >;
+  savePersonalAgentSettings(
+    agentId: string,
+    settings: PersonalSettings,
+  ): Promise<void>;
+  /** The skills and MCP servers that agents found on this machine. */
+  getKnownTools(): Promise<KnownTools>;
+  saveKnownTools(known: KnownTools): Promise<void>;
   saveActiveAgents(
     active: Readonly<Record<string, ActiveAgents>>,
   ): Promise<void>;

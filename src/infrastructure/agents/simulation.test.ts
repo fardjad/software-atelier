@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { FromInstance, ToInstance } from "./instance-protocol.ts";
-import { settingsOf } from "./model.ts";
+import { type AgentSettings, settingsOf } from "./model.ts";
 import { createAgentSimulation } from "./simulation.ts";
 
 /** The simulation with processes that do nothing by themselves. */
@@ -219,12 +219,12 @@ describe("simulated agents", () => {
       process("implementer").say({ type: "ready" });
       const own = simulation.state().settings.assistant;
       if (!own) throw new Error("no settings");
-      simulation.act({
-        type: "save-settings",
-        agentId: "assistant",
-        settings: { ...own, mcpTools: { jira: [] } },
-        personal: {},
-      });
+      const save = (change: Partial<AgentSettings>) =>
+        simulation.setSettings({
+          ...simulation.state().settings,
+          assistant: { ...own, ...change },
+        });
+      save({ mcpTools: { jira: [] } });
       await wait(() => reloads("assistant") === 1);
       expect(
         simulation.state().instances.filter((i) => i.next === "reload"),
@@ -238,16 +238,7 @@ describe("simulated agents", () => {
       );
       await Bun.sleep(300);
       expect(reloads("assistant")).toBe(1);
-      simulation.act({
-        type: "save-settings",
-        agentId: "assistant",
-        settings: {
-          ...own,
-          mcpTools: { jira: [] },
-          skillsOff: ["safe-dotenv"],
-        },
-        personal: {},
-      });
+      save({ mcpTools: { jira: [] }, skillsOff: ["safe-dotenv"] });
       await wait(() => reloads("assistant") === 2);
     } finally {
       simulation.stop();
@@ -290,12 +281,7 @@ describe("simulated agents", () => {
       const shared = settings.assistant;
       const other = models.find((m) => m.id !== shared?.model)?.id;
       if (!shared || !other) throw new Error("no settings");
-      simulation.act({
-        type: "save-settings",
-        agentId: "assistant",
-        settings: shared,
-        personal: { model: other },
-      });
+      simulation.setSettings(settings, { assistant: { model: other } });
       const now = simulation.state();
       expect(now.settings.assistant?.model).toBe(shared.model);
       expect(settingsOf(now, "assistant")).toEqual({ ...shared, model: other });

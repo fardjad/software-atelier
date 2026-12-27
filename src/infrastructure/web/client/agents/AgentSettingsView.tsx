@@ -6,11 +6,11 @@ import {
   type PersonalSettings,
   settingsOf,
 } from "../../../agents/model.ts";
+import { saveAgentSettings } from "../api.ts";
 import { useDraft } from "../drafts.ts";
 import { BulkButtons } from "./BulkButtons.tsx";
 import { McpToolsSetting } from "./McpToolsSetting.tsx";
 import { AccessSummary } from "./ModelAccess.tsx";
-import { agentsSource } from "./source.ts";
 
 export function AgentSettingsView({
   state,
@@ -46,7 +46,7 @@ export function AgentSettingsView({
                   <span className="block text-sm font-semibold">{a.name}</span>
                   <span className="at-text-muted block truncate text-xs">
                     {state.settings[a.id]?.active
-                      ? settingsOf(state, a.id)?.model
+                      ? settingsOf(state, a.id)?.model || "No model yet"
                       : "Off"}
                   </span>
                 </button>
@@ -210,6 +210,7 @@ function AgentForm({
     {},
   );
   const [justSaved, setJustSaved] = useState(false);
+  const [problem, setProblem] = useState("");
   const form = { ...saved, ...draft };
   const savedOwn = state.personal[agent.id] ?? {};
   const [ownDraft, setOwnDraft] = useDraft<PersonalSettings | null>(
@@ -244,14 +245,14 @@ function AgentForm({
       data-atelier-component="agent-settings-form"
       onSubmit={(e) => {
         e.preventDefault();
-        agentsSource.act({
-          type: "save-settings",
-          agentId: agent.id,
-          settings: form,
-          personal: own,
-        });
-        clear();
-        setJustSaved(true);
+        setProblem("");
+        saveAgentSettings(agent.id, { shared: form, personal: own }).then(
+          () => {
+            clear();
+            setJustSaved(true);
+          },
+          (err: Error) => setProblem(`Not saved: ${err.message}`),
+        );
       }}
     >
       <div>
@@ -280,14 +281,20 @@ function AgentForm({
         </div>
         <Row
           label="Your model"
-          help={price ? `Price: ${price}` : "Its price is unknown"}
+          help={
+            !model
+              ? "The agent cannot start without a model, so its tasks wait"
+              : price
+                ? `Price: ${price}`
+                : "Its price is unknown"
+          }
         >
           <select
             className={CONTROL}
             value={own.model ?? ""}
             onChange={(e) => changeOwn({ model: e.target.value || undefined })}
           >
-            <option value="">Shared: {form.model}</option>
+            <option value="">Shared: {form.model || "no model yet"}</option>
             <ModelOptions state={state} />
           </select>
         </Row>
@@ -325,6 +332,10 @@ function AgentForm({
             value={form.model}
             onChange={(e) => change({ model: e.target.value })}
           >
+            <option value="">No model yet</option>
+            {form.model && !state.models.some((m) => m.id === form.model) && (
+              <option value={form.model}>{form.model} (not offered)</option>
+            )}
             <ModelOptions state={state} />
           </select>
         </Row>
@@ -398,7 +409,7 @@ function AgentForm({
         >
           <input
             type="number"
-            min={0}
+            min={0.05}
             step="0.05"
             className={CONTROL}
             value={form.costLimit ?? ""}
@@ -456,11 +467,12 @@ function AgentForm({
       </Group>
       <div className="at-border-subtle flex flex-wrap items-center justify-end gap-2 border-t pt-4">
         <p className="at-text-support mr-auto text-xs" role="status">
-          {justSaved
-            ? "Saved. It applies from the next task on."
-            : changed
-              ? "Not saved yet"
-              : ""}
+          {problem ||
+            (justSaved
+              ? "Saved. It applies from the next task on."
+              : changed
+                ? "Not saved yet"
+                : "")}
         </p>
         <button
           type="button"

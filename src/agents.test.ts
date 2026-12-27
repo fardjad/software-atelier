@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { AtelierService } from "./application/atelier-service.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import {
   type AgentContribution,
   autoAgentFor,
   type PlaybookBundle,
+  settingsProblem,
 } from "./model/index.ts";
 import {
   BUILTIN_PLAYBOOK_BUNDLES,
@@ -193,4 +197,107 @@ describe("agents of an initiative", () => {
     const json = await cli(dir, "agents", "list", "--format", "json");
     expect(JSON.parse(json.out).agents[0].id).toBe("assistant");
   }, 20_000);
+});
+
+describe("settings of agents", () => {
+  async function open() {
+    const dir = await mkdtemp(join(tmpdir(), "atelier-settings-"));
+    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+    const service = new AtelierService(
+      new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+      new InMemoryEventBus(),
+      { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+    );
+    const { id } = await service.ensureInitialized("A");
+    const editor = async () => {
+      const own = (await service.listAgentSettings()).editor;
+      if (!own) throw new Error("No editor");
+      return own;
+    };
+    /** Everything that Git could share. */
+    const shared = async () => {
+      const files = await readdir(dir, { recursive: true });
+      const texts = files
+        .filter((f) => !f.startsWith(".local") && /\.\w+$/.test(f))
+        .map((f) => Bun.file(join(dir, f)).text());
+      return (await Promise.all(texts)).join("\n");
+    };
+    return { dir, service, id, editor, shared };
+  }
+
+  test("your own model wins and never gets into a shared file", async () => {
+    const { service, editor, shared } = await open();
+    expect(await editor()).toMatchObject({
+      settings: { model: "", max: 2, costLimit: 0.25 },
+      origins: { model: "default", max: "default" },
+    });
+    await service.changeSharedSettings(["editor"], () => ({
+      model: "team/model",
+      max: 3,
+    }));
+    await service.savePersonalSettings("editor", { model: "my/model" });
+    expect(await editor()).toMatchObject({
+      settings: { model: "my/model", max: 3 },
+      shared: { model: "team/model" },
+      origins: { model: "yours", max: "shared", thinking: "default" },
+    });
+    const text = await shared();
+    expect(text).toContain("team/model");
+    expect(text).not.toContain("my/model");
+    await service.savePersonalSettings("editor", {});
+    expect((await editor()).settings.model).toBe("team/model");
+  });
+
+  test("instructions belong to one agent in one initiative", async () => {
+    const { service, id, editor } = await open();
+    const additionalInstructions = "Write in British English.";
+    await service.changeSharedSettings(["editor"], () => ({
+      additionalInstructions,
+    }));
+    const others = Object.entries(await service.listAgentSettings());
+    for (const [agent, { settings }] of others) {
+      expect(settings.additionalInstructions).toBe(
+        agent === "editor" ? additionalInstructions : "",
+      );
+    }
+    await service.createInitiative({ title: "B" });
+    expect((await editor()).settings.additionalInstructions).toBe("");
+    await service.switchInitiative(id);
+    expect((await editor()).settings.additionalInstructions).toBe(
+      additionalInstructions,
+    );
+  });
+
+  test("a wrong value in a shared file does not turn off the rest", async () => {
+    const { dir, service, id, editor } = await open();
+    const path = join(dir, "initiatives", id, "agents", "editor.json");
+    await Bun.write(path, '{"model":"team/model","max":"many","later":1}');
+    expect((await editor()).settings).toMatchObject({
+      model: "team/model",
+      max: 2,
+    });
+    // What a newer version saved stays in the file.
+    await service.changeSharedSettings(["editor"], () => ({ min: 1 }));
+    expect(await Bun.file(path).json()).toMatchObject({ later: 1, min: 1 });
+    await expect(
+      service.changeSharedSettings(["editor"], () => ({ min: 9 })),
+    ).rejects.toThrow("above the maximum");
+  });
+
+  test("say why an agent cannot start", async () => {
+    const { service, editor } = await open();
+    const agent = (await service.listAgents()).agents.find(
+      (a) => a.id === "editor",
+    );
+    if (!agent) throw new Error("No editor");
+    const problem = async (offered: readonly string[] | null) =>
+      settingsProblem(agent, await editor(), offered);
+    expect(await problem(null)).toBe("The editor has no model yet");
+    await service.changeSharedSettings(["editor"], () => ({ model: "a" }));
+    expect(await problem(null)).toBeUndefined();
+    expect(await problem(["a"])).toBeUndefined();
+    expect(await problem(["b"])).toContain("Choose one for yourself");
+    await service.savePersonalSettings("editor", { model: "c" });
+    expect(await problem(["b"])).toContain("which you chose");
+  });
 });

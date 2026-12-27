@@ -141,7 +141,44 @@
         "id": "step-agent-settings",
         "title": "Save the settings of agents",
         "description": "Save the settings of each agent with the initiative, including its model and thinking level. Save your own model or thinking level on your machine, where it takes priority. Atelier can tell for each value where it comes from. An agent without a model, or with one that its access does not offer, does not start and says what is missing. Save the skills, MCP servers, and tools of each agent with the initiative, by name. Keep names that are missing on this machine. The CLI lists and changes the skills, MCP servers, and tools of one or more agents by name, with patterns, and saves nothing if a name matches nothing. The settings screen reads and saves these settings from this step on, so the browser and the CLI never disagree. Tests: `src/agents.test.ts` and `src/agent-tools.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T02:49:20.883Z",
+        "note": "The settings of each agent are saved with the initiative, and your own model and thinking level on your machine. The browser and the CLI use the same files. Atelier can say where each value comes from and why an agent cannot start. The list of skills and MCP servers still comes from the simulation until the agents run on Pi.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/agent-tools.test.ts",
+              "src/agents.test.ts",
+              "src/application/agent-settings.ts",
+              "src/application/agent-tools.ts",
+              "src/application/agents-command.ts",
+              "src/application/atelier-service.ts",
+              "src/application/ports/workspace-repository.ts",
+              "src/cli.ts",
+              "src/infrastructure/agents/agent-tools.ts",
+              "src/infrastructure/agents/agents-cli.test.ts",
+              "src/infrastructure/agents/agents-cli.ts",
+              "src/infrastructure/agents/agents-server.ts",
+              "src/infrastructure/agents/model.ts",
+              "src/infrastructure/agents/settings-file.ts",
+              "src/infrastructure/agents/simulation.test.ts",
+              "src/infrastructure/agents/simulation.ts",
+              "src/infrastructure/persistence/filesystem-workspace-repository.ts",
+              "src/infrastructure/web/client/agents/AgentSettingsView.tsx",
+              "src/infrastructure/web/client/agents/AgentsNav.tsx",
+              "src/infrastructure/web/client/agents/source.ts",
+              "src/infrastructure/web/client/api.ts",
+              "src/infrastructure/web/client/shown-initiative.ts",
+              "src/infrastructure/web/server.ts",
+              "src/model/agents.ts"
+            ],
+            "fileCount": 25,
+            "artifacts": [],
+            "size": 82697
+          },
+          "taskId": "sig-29dac0a2.7"
+        }
       },
       {
         "id": "step-controller",
@@ -561,7 +598,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T02:43:22.585Z"
+    "updatedAt": "2026-12-27T02:49:20.883Z"
   },
-  "updatedAt": "2026-12-27T02:43:22.644Z"
+  "updatedAt": "2026-12-27T02:49:20.972Z"
 }
