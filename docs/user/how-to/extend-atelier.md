@@ -99,6 +99,26 @@ Agents find it with `atelier operation list` and run it with `atelier operation 
 
 A packaged Playbook lists its operations in `PlaybookBundle.operations`.
 
+## Keys for models (`server.ts`)
+
+An extension can supply the key with which the built-in agents reach the models, for example with the login of your company. Export `modelKeys` from `server.ts`:
+
+```ts
+import type { ModelKeySupplier } from "software-atelier/model";
+
+export const modelKeys: ModelKeySupplier = {
+  async getKey({ initiativeId, agentId, rejected, signal }) {
+    const response = await fetch("https://keys.example.com/new", { signal });
+    const { key, expiresAt } = await response.json();
+    return { key, expiresAt };
+  },
+};
+```
+
+`agentId` is empty when Atelier checks the shared access. `rejected` is true if the service refused the previous key. Atelier uses a key until it is rejected or about to expire. `expiresAt` is an ISO date and can be missing.
+
+The controller only calls `getKey` after you chose the extension under **Agents > Connections** and allowed it. If a file in the folder of the extension changes, you have to allow it again. This covers `getKey` only: the web app still loads `server.ts` when it starts, like that of every extension, so do not log in at the top level of the file. Atelier does not show the text of errors from `getKey`, because it could contain a login.
+
 ## Client blocks, embeds, views, and hooks (`client.tsx`)
 
 Export a `WorkspaceClientExtension` registering any combination of:

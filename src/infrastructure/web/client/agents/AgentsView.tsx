@@ -6,7 +6,9 @@ import type {
   AgentsState,
   TaskGroup,
 } from "../../../agents/model.ts";
+import { accessOf } from "../../../agents/model.ts";
 import type { PhaseViewTarget } from "../navigation.ts";
+import { AgentConnections } from "./AgentConnections.tsx";
 import { AgentCosts } from "./AgentCosts.tsx";
 import { AgentSettingsView } from "./AgentSettingsView.tsx";
 import { InstanceConsole, TaskRecord } from "./InstanceConsole.tsx";
@@ -54,6 +56,11 @@ export function AgentsView({
       </p>
     );
   }
+  const blocked = state.agents.filter(
+    (a) =>
+      state.settings[a.id]?.active &&
+      ["missing", "rejected"].includes(accessOf(state, a.id).status),
+  );
   const openInstance = (instanceId: string) =>
     onNavigate({ kind: "agents", instanceId });
   // The console of a running task is live, and a finished task has a record.
@@ -80,10 +87,36 @@ export function AgentsView({
         }}
         data-atelier-component="agents-unfinished-note"
       >
-        This is still being built. The controller connects and the settings are
-        saved, but agents cannot reach a model or work on a task yet. Until
-        then, an agent that you run yourself gets all requests.
+        This is still being built. You can set up the access to models and the
+        settings, but agents cannot work on a task yet. Until then, an agent
+        that you run yourself gets all requests.
       </p>
+      {state.connected && blocked.length > 0 && section !== "connections" && (
+        <p
+          role="alert"
+          className="border px-3 py-2 text-sm"
+          style={{
+            backgroundColor: "var(--danger-subtle)",
+            borderColor: "var(--danger-border)",
+            color: "var(--danger-text)",
+          }}
+          data-atelier-component="agents-access-problem"
+        >
+          {blocked.length === state.agents.length
+            ? "The agents have"
+            : `${blocked.map((a) => a.name).join(", ")} ${blocked.length === 1 ? "has" : "have"}`}{" "}
+          no access to the models, so tasks wait.{" "}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() =>
+              onNavigate({ kind: "agents", section: "connections" })
+            }
+          >
+            Open Connections
+          </button>
+        </p>
+      )}
       {view.instanceId ? (
         <InstanceConsole
           key={view.instanceId}
@@ -138,11 +171,7 @@ export function AgentsView({
           {section === "costs" && (
             <AgentCosts state={state} onOpenTask={openTask} />
           )}
-          {section === "connections" && (
-            <p className="at-text-support text-sm">
-              Access to models and MCP servers is not built yet.
-            </p>
-          )}
+          {section === "connections" && <AgentConnections state={state} />}
           {section === "settings" && (
             <AgentSettingsView
               state={state}

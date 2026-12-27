@@ -19,8 +19,8 @@ export function ModelAccessSection({ state }: { readonly state: AgentsState }) {
     <section data-atelier-component="agents-model-access-section">
       <h3 className="text-sm font-semibold">Model access</h3>
       <p className="at-text-support mb-2 text-xs">
-        Saved on this machine. A new key applies right away, also to instances
-        that are working.
+        Saved in the password store of your system, for this initiative only. A
+        new key applies right away, also to instances that are working.
       </p>
       <div className="at-surface border">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-[var(--bg-subtle)] px-4 py-2 text-sm">
@@ -154,7 +154,7 @@ function AccessStatus({ access }: { readonly access: ModelAccess }) {
       style={{ color }}
       title={`Checked at ${new Date(access.checkedAt).toLocaleTimeString()}`}
     >
-      {label}
+      {access.problem ?? label}
     </span>
   );
 }
@@ -186,8 +186,15 @@ function AccessForm({
   const [key, setKey] = useState("");
   const known = ADDRESSES.some((a) => a.address === address);
   const [custom, setCustom] = useState(!known);
+  /** Saving allows the extension to run, and it can need this again after it changed. */
+  const allows = source !== "key";
   const changed =
-    address !== saved.address || source !== saved.source || key !== "";
+    address !== saved.address ||
+    source !== saved.source ||
+    key !== "" ||
+    (allows && saved.status !== "works");
+  // A saved key stays with the address that it was entered for.
+  const hasKey = saved.hasKey && address === saved.address;
   return (
     <form
       className="space-y-4 p-4 text-sm"
@@ -256,8 +263,8 @@ function AccessForm({
             type="password"
             autoComplete="off"
             spellCheck={false}
-            required={!saved.hasKey}
-            placeholder={saved.hasKey ? "Saved. Type to replace it" : ""}
+            required={!hasKey}
+            placeholder={hasKey ? "Saved. Type to replace it" : ""}
             className="at-input h-9 w-full px-2 font-mono text-xs"
             value={key}
             onChange={(e) => setKey(e.target.value)}
@@ -266,7 +273,9 @@ function AccessForm({
       ) : (
         <p className="at-text-support text-xs">
           The extension supplies a key when an agent needs one, and a new one if
-          it expires or is rejected.
+          it expires or is rejected. If you allow it, its code runs on your
+          machine and can use your logins. Atelier asks you again when the code
+          changes.
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -275,7 +284,7 @@ function AccessForm({
           disabled={!changed}
           className="at-btn-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
         >
-          Save
+          {allows ? "Allow and save" : "Save"}
         </button>
       </div>
     </form>

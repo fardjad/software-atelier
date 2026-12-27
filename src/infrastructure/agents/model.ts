@@ -126,6 +126,8 @@ export interface ModelAccess {
   readonly source: string;
   readonly hasKey: boolean;
   readonly status: "works" | "rejected" | "missing" | "unknown";
+  /** What is wrong, if the status does not say it. */
+  readonly problem?: string;
   readonly checkedAt: number;
 }
 

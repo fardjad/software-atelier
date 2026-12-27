@@ -232,7 +232,40 @@
         "id": "step-model-access",
         "title": "Manage the access to models",
         "description": "The controller holds the access to models. All agents of an initiative share one access, and an agent can have its own instead. Support OpenRouter with a key and an address that you choose, such as the one for the EU. Keep a key and its address in the password store of the system, separately for each initiative and for each agent with its own key. No other initiative uses it. A new initiative has no key, and the browser asks for one. An extension can supply the key instead, once you allowed it on your machine. It learns which agent needs the key, and is asked for a new one when it expires or is rejected. Instances ask the controller before each request, so a new key applies right away. Where there is no password store, the controller reads the key from one documented environment variable, which applies to the initiative that you start it for. Do not use logins from Pi, or model keys that are set in your terminal, which Pi would use by itself. Instances start without these variables, and `/model` offers only what is set up in Atelier. The key never appears in logs, the browser, a plan, or the environment of an instance. The tasks of an agent wait while it has no access, and the browser says why. Connect the screen from the design, where you enter keys and see whether they work. If the service refuses a model or the budget of a key is used up, the task stops and says which of the two it was. The controller checks that Bun is new enough for the password store. Everything else keeps the current minimum version. Until instances exist, the tests ask for the key over the same connection that an instance will use. Tests: `src/agent-access.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:06:18.671Z",
+        "note": "Agents get access to models through the controller. Keys and addresses are kept in the password store per initiative and per agent, or supplied by an extension that the user allowed. Tested with a simulated service; no real key was used.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "package.json",
+              "src/agent-access.test.ts",
+              "src/controller.test.ts",
+              "src/infrastructure/agents/controller-command.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/key-suppliers.ts",
+              "src/infrastructure/agents/model-access.ts",
+              "src/infrastructure/agents/model-errors.ts",
+              "src/infrastructure/agents/model.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/agents/secret-store.ts",
+              "src/infrastructure/extensions/workspace-extensions.ts",
+              "src/infrastructure/web/client/agents/AgentConnections.tsx",
+              "src/infrastructure/web/client/agents/AgentsView.tsx",
+              "src/infrastructure/web/client/agents/ModelAccess.tsx",
+              "src/infrastructure/web/server.ts",
+              "src/model/agents.ts",
+              "src/testing/agent-harness.ts"
+            ],
+            "fileCount": 21,
+            "artifacts": [],
+            "size": 84550
+          },
+          "taskId": "sig-29dac0a2.9"
+        }
       },
       {
         "id": "step-pi-agents",
@@ -640,7 +673,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T02:57:34.954Z"
+    "updatedAt": "2026-12-27T03:06:18.671Z"
   },
-  "updatedAt": "2026-12-27T02:57:34.996Z"
+  "updatedAt": "2026-12-27T03:06:18.723Z"
 }

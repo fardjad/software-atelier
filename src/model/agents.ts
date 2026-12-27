@@ -265,3 +265,22 @@ export function settingsProblem(
     ? `Your access does not offer "${model}", which you chose for the ${agent.name.toLowerCase()}`
     : `Your access does not offer "${model}", the shared model of the ${agent.name.toLowerCase()}. Choose one for yourself in its settings`;
 }
+
+/**
+ * Supplies the key for the models from an extension, for example with the login of a company.
+ * It runs in the controller, and only after the user allowed it.
+ */
+export interface ModelKeySupplier {
+  readonly getKey: (request: {
+    readonly initiativeId: string;
+    /** The agent that needs it. Empty when the shared access is checked. */
+    readonly agentId: string;
+    /** Whether the service rejected the previous key. */
+    readonly rejected: boolean;
+    readonly signal: AbortSignal;
+  }) => Promise<{
+    readonly key: string;
+    /** When it expires, as an ISO date. Atelier asks again shortly before. */
+    readonly expiresAt?: string;
+  }>;
+}

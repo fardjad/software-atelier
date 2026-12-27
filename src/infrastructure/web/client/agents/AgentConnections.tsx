@@ -11,7 +11,17 @@ import { agentsSource } from "./source.ts";
 export function AgentConnections({ state }: { readonly state: AgentsState }) {
   return (
     <div className="space-y-6" data-atelier-component="agents-connections">
-      <ModelAccessSection state={state} />
+      {state.connected ? (
+        <ModelAccessSection state={state} />
+      ) : (
+        <section>
+          <h3 className="text-sm font-semibold">Model access</h3>
+          <p className="at-text-support text-xs">
+            The controller holds the access to models. Start it to see or change
+            the access.
+          </p>
+        </section>
+      )}
       <section data-atelier-component="agents-mcp-servers">
         <h3 className="text-sm font-semibold">MCP servers</h3>
         <p className="at-text-support mb-2 text-xs">
@@ -19,7 +29,13 @@ export function AgentConnections({ state }: { readonly state: AgentsState }) {
           Which agent uses which server and tools is in the settings of each
           agent.
         </p>
-        <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
+        {state.mcpServers.length === 0 && (
+          <p className="at-text-muted text-xs">None are connected yet.</p>
+        )}
+        <ul
+          hidden={state.mcpServers.length === 0}
+          className="at-surface divide-y divide-[var(--border-subtle)] border"
+        >
           {state.mcpServers.map((s) => (
             <McpRow key={s.name} server={s} state={state} />
           ))}
@@ -28,9 +44,9 @@ export function AgentConnections({ state }: { readonly state: AgentsState }) {
       <section>
         <h3 className="text-sm font-semibold">Skills</h3>
         <p className="at-text-support text-xs">
-          Found on this machine: {state.skills.join(", ")}. Which agent gets
-          which skill is in the settings of each agent. Reload the agents after
-          you add or change one.
+          Found on this machine: {state.skills.join(", ") || "none yet"}. Which
+          agent gets which skill is in the settings of each agent. Reload the
+          agents after you add or change one.
         </p>
       </section>
     </div>

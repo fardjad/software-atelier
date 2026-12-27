@@ -45,6 +45,7 @@
   "files": [
     "src",
     "!src/**/*.test.ts",
+    "!src/testing",
     "scripts/build-client.ts",
     "dist/client/client.js",
     "dist/client/client.js.map",

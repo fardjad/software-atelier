@@ -1,0 +1,510 @@
+/**
+ * Holds the access to models of one initiative. All agents share one, and an agent can have its
+ * own. The key and its address are kept in the password store of the system. They never leave the
+ * controller, except to the instance that needs the key for a request.
+ */
+import { z } from "zod";
+import type { ModelAccess } from "./model.ts";
+import { NO_ACCESS } from "./model.ts";
+import { modelErrorKind } from "./model-errors.ts";
+import type { SecretStore } from "./secret-store.ts";
+
+/** For machines without a password store. An address can stand before the key. */
+export const KEY_VARIABLE = "ATELIER_MODEL_KEY";
+
+const TIMEOUT_MS = 15_000;
+/** A key of an extension is replaced this long before it expires. */
+const EXPIRY_MARGIN_MS = 60_000;
+
+/** A model that an access offers. */
+export interface OfferedModel {
+  readonly id: string;
+  readonly name: string;
+  readonly contextWindow: number;
+  readonly maxTokens: number;
+  readonly thinking: boolean;
+  readonly images: boolean;
+  /** In dollars per million tokens. Null means that the service does not say it. */
+  readonly price: {
+    readonly input: number;
+    readonly output: number;
+    readonly cacheRead: number;
+    readonly cacheWrite: number;
+  } | null;
+}
+
+export interface SuppliedKey {
+  readonly key: string;
+  readonly expiresAt?: number;
+}
+
+/** Asks the extensions of the workspace for a key. */
+export interface KeySuppliers {
+  readonly names: () => readonly string[];
+  /** Identifies the code of an extension, so that a change needs a new permission. */
+  readonly version: (name: string) => Promise<string>;
+  readonly supply: (
+    name: string,
+    request: { readonly agentId: string; readonly rejected: boolean },
+  ) => Promise<SuppliedKey>;
+}
+
+const storedSchema = z.object({
+  address: z.string(),
+  source: z.string(),
+  key: z.string().optional(),
+  /** The version of the extension that the user allowed. */
+  allowed: z.string().optional(),
+});
+type Stored = z.infer<typeof storedSchema>;
+
+interface Access {
+  stored: Stored;
+  status: ModelAccess["status"];
+  problem?: string;
+  checkedAt: number;
+  models: readonly OfferedModel[] | null;
+  /** The keys that an extension supplied, by agent. */
+  readonly supplied: Map<string, SuppliedKey>;
+}
+
+const SHARED = "";
+
+export interface ModelAccesses {
+  /** Reads what is saved, and checks it. */
+  readonly open: (agentIds: readonly string[]) => Promise<void>;
+  readonly save: (change: {
+    readonly agentId?: string;
+    readonly address: string;
+    readonly source: string;
+    readonly key?: string;
+  }) => Promise<void>;
+  readonly dropOwn: (agentId: string) => Promise<void>;
+  readonly check: (agentId?: string) => Promise<void>;
+  /** The key for the next request of an agent. Fails if it has no access. */
+  readonly keyFor: (
+    agentId: string,
+  ) => Promise<{ readonly address: string; readonly key: string }>;
+  /** Call this when a request failed because of the key. True if there is a new one. */
+  readonly reject: (agentId: string, key: string) => Promise<boolean>;
+  readonly modelsFor: (agentId: string) => readonly OfferedModel[] | null;
+  /** Why an agent cannot reach the models. */
+  readonly problem: (agentId: string) => string | undefined;
+  readonly state: () => {
+    readonly sharedAccess: ModelAccess;
+    readonly ownAccess: Readonly<Record<string, ModelAccess>>;
+    readonly keyExtensions: readonly string[];
+    readonly models: readonly { readonly id: string; readonly price: string }[];
+  };
+}
+
+export function createModelAccesses(options: {
+  readonly initiativeId: string;
+  readonly store: SecretStore;
+  readonly suppliers: KeySuppliers;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly onChange: () => void;
+  /** Must never get a key, or an error that could contain one. */
+  readonly log: (text: string) => void;
+}): ModelAccesses {
+  const { initiativeId, store, suppliers, onChange, log } = options;
+  const accesses = new Map<string, Access>();
+  let hasStore = true;
+  let opened = false;
+
+  const nameOf = (id: string) =>
+    id === SHARED ? initiativeId : `${initiativeId}/${id}`;
+  const accessOf = (agentId: string) =>
+    accesses.get(agentId) ?? accesses.get(SHARED);
+
+  const add = (id: string, stored: Stored): Access => {
+    const access: Access = {
+      stored,
+      status: stored.source === "key" && !stored.key ? "missing" : "unknown",
+      checkedAt: 0,
+      models: null,
+      supplied: new Map(),
+    };
+    accesses.set(id, access);
+    return access;
+  };
+
+  const fail = (
+    access: Access,
+    status: ModelAccess["status"],
+    problem?: string,
+  ) => {
+    access.status = status;
+    if (problem) access.problem = problem;
+    else delete access.problem;
+  };
+
+  /** The key of an access for one agent, from the extension if it has one. */
+  const currentKey = async (
+    access: Access,
+    agentId: string,
+    rejected = false,
+  ): Promise<string> => {
+    const { source, key, allowed } = access.stored;
+    if (source === "key") {
+      if (!key) throw new Error("There is no key for the models.");
+      return key;
+    }
+    const known = access.supplied.get(agentId);
+    const expired =
+      known?.expiresAt !== undefined &&
+      known.expiresAt - EXPIRY_MARGIN_MS < Date.now();
+    if (known && !rejected && !expired) return known.key;
+    access.supplied.delete(agentId);
+    if (!suppliers.names().includes(source)) {
+      throw refuse(access, `The extension "${source}" is missing.`);
+    }
+    if ((await suppliers.version(source).catch(() => "")) !== allowed) {
+      throw refuse(
+        access,
+        `The extension "${source}" changed. Allow it again to continue.`,
+      );
+    }
+    let supplied: SuppliedKey;
+    try {
+      supplied = await suppliers.supply(source, { agentId, rejected });
+    } catch {
+      // Its error can contain a login.
+      throw refuse(access, `The extension "${source}" could not supply a key.`);
+    }
+    access.supplied.set(agentId, supplied);
+    return supplied.key;
+  };
+
+  const refuse = (access: Access, problem: string) => {
+    fail(access, "missing", problem);
+    onChange();
+    return new Error(problem);
+  };
+
+  const check = async (id: string) => {
+    const access = accesses.get(id);
+    if (!access) return;
+    try {
+      const key = await currentKey(access, id);
+      const { address } = access.stored;
+      const answer = await askForKey(address, key);
+      if (accesses.get(id) !== access) return;
+      if (answer.kind === "key") {
+        fail(access, "rejected");
+      } else if (answer.kind) {
+        fail(access, "unknown", answer.problem);
+      } else {
+        access.models = answer.models;
+        fail(access, "works");
+      }
+    } catch (error) {
+      if (access.status === "works" || access.status === "unknown") {
+        fail(
+          access,
+          "unknown",
+          error instanceof TypeError || error instanceof DOMException
+            ? "The service does not answer."
+            : "The service could not be checked.",
+        );
+      }
+    }
+    access.checkedAt = Date.now();
+    onChange();
+  };
+
+  const persist = async (id: string, access: Access) => {
+    if (!hasStore) return;
+    try {
+      await store.set(nameOf(id), JSON.stringify(access.stored));
+    } catch {
+      log(
+        "The access to the models could not be saved in the password store, so it is forgotten when the controller stops.",
+      );
+    }
+  };
+
+  const read = async (id: string): Promise<Stored | null> => {
+    const text = await store.get(nameOf(id));
+    if (!text) return null;
+    try {
+      return storedSchema.parse(JSON.parse(text));
+    } catch {
+      log("A saved access to the models is not readable, so it is ignored.");
+      return null;
+    }
+  };
+
+  const seen = ({
+    stored,
+    status,
+    checkedAt,
+    problem,
+  }: Access): ModelAccess => ({
+    address: stored.address,
+    source: stored.source,
+    hasKey: stored.key !== undefined,
+    status,
+    checkedAt,
+    ...(problem ? { problem } : {}),
+  });
+
+  return {
+    open: async (agentIds) => {
+      try {
+        const shared = await read(SHARED);
+        if (shared) add(SHARED, shared);
+      } catch {
+        hasStore = false;
+        const [first = "", second] = (options.env?.[KEY_VARIABLE] ?? "")
+          .trim()
+          .split(/\s+/);
+        const key = second ?? first;
+        log(
+          `This machine has no password store. ${key ? `The key comes from ${KEY_VARIABLE}` : `Set ${KEY_VARIABLE} before you start the controller`}, and what you enter in the browser is forgotten when the controller stops.`,
+        );
+        if (key) {
+          add(SHARED, {
+            address: second ? first : NO_ACCESS.address,
+            source: "key",
+            key,
+          });
+        }
+      }
+      if (hasStore) {
+        for (const id of agentIds) {
+          const own = await read(id);
+          if (own) add(id, own);
+        }
+      }
+      opened = true;
+      onChange();
+      await Promise.all([...accesses.keys()].map(check));
+    },
+
+    save: async ({ agentId = SHARED, address, source, key }) => {
+      const before = accesses.get(agentId)?.stored;
+      if (source !== "key" && !suppliers.names().includes(source)) {
+        throw new Error(`There is no extension "${source}".`);
+      }
+      // A saved key never goes to another address. Somebody has to enter it again.
+      const kept = before?.address === address ? before.key : undefined;
+      const access = add(agentId, {
+        address,
+        source,
+        ...(source === "key"
+          ? (key ?? kept)
+            ? { key: key ?? kept }
+            : {}
+          : { allowed: await suppliers.version(source) }),
+      });
+      onChange();
+      await persist(agentId, access);
+      await check(agentId);
+    },
+
+    dropOwn: async (agentId) => {
+      if (!accesses.delete(agentId)) return;
+      if (hasStore) await store.delete(nameOf(agentId));
+      onChange();
+    },
+
+    check: (agentId = SHARED) => check(agentId),
+
+    keyFor: async (agentId) => {
+      const access = accessOf(agentId);
+      if (!access) throw new Error("There is no key for the models.");
+      if (access.status === "rejected") {
+        throw new Error("The key for the models was rejected.");
+      }
+      const key = await currentKey(access, agentId);
+      return { address: access.stored.address, key };
+    },
+
+    reject: async (agentId, key) => {
+      const access = accessOf(agentId);
+      if (!access) return false;
+      if (access.stored.source === "key") {
+        // Somebody may have entered a new one in the meantime.
+        if (access.stored.key !== key) return access.status !== "rejected";
+        fail(access, "rejected");
+        access.checkedAt = Date.now();
+        onChange();
+        return false;
+      }
+      if (access.supplied.get(agentId)?.key !== key) return true;
+      try {
+        const next = await currentKey(access, agentId, true);
+        if (next !== key) return true;
+        fail(access, "rejected");
+      } catch {
+        // The access says why.
+      }
+      onChange();
+      return false;
+    },
+
+    modelsFor: (agentId) => accessOf(agentId)?.models ?? null,
+
+    problem: (agentId) => {
+      const access = accessOf(agentId);
+      // Until then, nobody knows whether the service offers the model of the agent.
+      if (!opened || (access?.status === "unknown" && !access.checkedAt)) {
+        return "The access to the models is being checked";
+      }
+      if (!access || access.status === "missing") {
+        return access?.problem ?? "There is no key for the models yet";
+      }
+      return access.status === "rejected"
+        ? "The key for the models was rejected"
+        : undefined;
+    },
+
+    state: () => {
+      const shared = accesses.get(SHARED);
+      const models = new Map<string, string>();
+      for (const { models: offered } of accesses.values()) {
+        for (const m of offered ?? []) models.set(m.id, describePrice(m));
+      }
+      return {
+        sharedAccess: shared ? seen(shared) : NO_ACCESS,
+        ownAccess: Object.fromEntries(
+          [...accesses]
+            .filter(([id]) => id !== SHARED)
+            .map(([id, access]) => [id, seen(access)]),
+        ),
+        keyExtensions: suppliers.names(),
+        models: [...models]
+          .map(([id, price]) => ({ id, price }))
+          .sort((a, b) => a.id.localeCompare(b.id)),
+      };
+    },
+  };
+}
+
+const describePrice = ({ price }: OfferedModel): string =>
+  price
+    ? `$${round(price.input)} in and $${round(price.output)} out, per million tokens`
+    : "unknown";
+const round = (n: number) => Number(n.toFixed(3));
+
+// --- The service ---
+
+const priceSchema = z.coerce.number().min(0).optional().catch(undefined);
+const modelSchema = z.object({
+  id: z.string(),
+  name: z.string().optional().catch(undefined),
+  context_length: z.number().nullish().catch(undefined),
+  pricing: z
+    .object({
+      prompt: priceSchema,
+      completion: priceSchema,
+      input_cache_read: priceSchema,
+      input_cache_write: priceSchema,
+    })
+    .optional()
+    .catch(undefined),
+  top_provider: z
+    .object({
+      context_length: z.number().nullish(),
+      max_completion_tokens: z.number().nullish(),
+    })
+    .nullish()
+    .catch(undefined),
+  supported_parameters: z.array(z.string()).optional().catch(undefined),
+  architecture: z
+    .object({
+      input_modalities: z.array(z.string()).optional(),
+      output_modalities: z.array(z.string()).optional(),
+    })
+    .nullish()
+    .catch(undefined),
+});
+
+const MILLION = 1_000_000;
+const DEFAULT_CONTEXT = 128_000;
+const DEFAULT_OUTPUT = 16_384;
+
+function toOffered(data: unknown): OfferedModel | null {
+  const parsed = modelSchema.safeParse(data);
+  if (!parsed.success) return null;
+  const m = parsed.data;
+  const can = m.supported_parameters;
+  const makes = m.architecture?.output_modalities;
+  // An agent cannot work without tools or text.
+  if ((can && !can.includes("tools")) || (makes && !makes.includes("text"))) {
+    return null;
+  }
+  const { prompt, completion, input_cache_read, input_cache_write } =
+    m.pricing ?? {};
+  return {
+    id: m.id,
+    name: m.name ?? m.id,
+    contextWindow:
+      m.top_provider?.context_length || m.context_length || DEFAULT_CONTEXT,
+    maxTokens: m.top_provider?.max_completion_tokens || DEFAULT_OUTPUT,
+    thinking: can?.includes("reasoning") ?? false,
+    images: m.architecture?.input_modalities?.includes("image") ?? false,
+    price:
+      prompt === undefined || completion === undefined
+        ? null
+        : {
+            input: prompt * MILLION,
+            output: completion * MILLION,
+            cacheRead: (input_cache_read ?? prompt) * MILLION,
+            cacheWrite: (input_cache_write ?? prompt) * MILLION,
+          },
+  };
+}
+
+/** Asks the service whether it knows this key, and which models it offers for it. */
+async function askForKey(
+  address: string,
+  key: string,
+): Promise<
+  | { readonly kind: null; readonly models: readonly OfferedModel[] }
+  | {
+      readonly kind: "key" | "budget" | "model" | "other";
+      readonly problem: string;
+    }
+> {
+  const get = async (path: string) =>
+    fetch(`${address.replace(/\/+$/, "")}${path}`, {
+      headers: { accept: "application/json", authorization: `Bearer ${key}` },
+      // The key must not follow a redirect to another address.
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  // The list of all models is public, so it says nothing about the key.
+  const own = await get("/key");
+  if (!own.ok && own.status !== 404) {
+    const kind = modelErrorKind(own.status, await own.text());
+    return {
+      kind: kind === "budget" ? "budget" : own.status === 401 ? "key" : "other",
+      problem:
+        kind === "budget"
+          ? "The budget of the key is used up."
+          : `The service answered with the code ${own.status}.`,
+    };
+  }
+  await own.body?.cancel();
+  let list = await get("/models/user");
+  if (!list.ok) {
+    await list.body?.cancel();
+    list = await get("/models");
+  }
+  if (!list.ok) {
+    await list.body?.cancel();
+    return {
+      kind: list.status === 401 ? "key" : "other",
+      problem: `The service answered with the code ${list.status}.`,
+    };
+  }
+  const { data } = z
+    .object({ data: z.array(z.unknown()) })
+    .parse(await list.json());
+  return {
+    kind: null,
+    models: data.map(toOffered).filter((m) => m !== null),
+  };
+}

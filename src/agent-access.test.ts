@@ -1,0 +1,359 @@
+import { describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createKeySuppliers } from "./infrastructure/agents/key-suppliers.ts";
+import {
+  createModelAccesses,
+  KEY_VARIABLE,
+} from "./infrastructure/agents/model-access.ts";
+import { modelErrorKind } from "./infrastructure/agents/model-errors.ts";
+import type { SecretStore } from "./infrastructure/agents/secret-store.ts";
+import { cleanups, setUpAgents, until } from "./testing/agent-harness.ts";
+
+/** Answers like OpenRouter for the keys that it knows. */
+function startService(keys: readonly string[]) {
+  const known = new Set(keys);
+  const asked: { readonly path: string; readonly key: string }[] = [];
+  let models = ["a/model", "b/model"];
+  const server = Bun.serve({
+    port: 0,
+    fetch: (request) => {
+      const path = new URL(request.url).pathname;
+      const key = (request.headers.get("authorization") ?? "").slice(7);
+      asked.push({ path, key });
+      if (path.endsWith("/moved")) return Response.redirect("/api/v1/key");
+      if (!known.has(key)) {
+        return Response.json(
+          { error: { code: 401, message: `No auth: ${key}` } },
+          { status: 401 },
+        );
+      }
+      if (path === "/api/v1/key") return Response.json({ data: { usage: 0 } });
+      if (path !== "/api/v1/models/user")
+        return new Response("", { status: 404 });
+      return Response.json({
+        data: [
+          ...models.map((id) => ({
+            id,
+            context_length: 1000,
+            pricing: { prompt: "0.000003", completion: "0.000015" },
+            supported_parameters: ["tools"],
+          })),
+          { id: "no/tools", supported_parameters: [] },
+          { broken: true },
+        ],
+      });
+    },
+  });
+  cleanups.push(() => server.stop(true));
+  return {
+    address: `http://localhost:${server.port}/api/v1`,
+    known,
+    asked,
+    offer: (next: string[]) => {
+      models = next;
+    },
+  };
+}
+
+function memoryStore() {
+  const saved = new Map<string, string>();
+  const store: SecretStore = {
+    get: async (name) => saved.get(name) ?? null,
+    set: async (name, value) => void saved.set(name, value),
+    delete: async (name) => void saved.delete(name),
+  };
+  return { saved, store };
+}
+
+const noSuppliers = {
+  names: () => [],
+  version: async () => "",
+  supply: async () => ({ key: "" }),
+};
+
+function openAccess(
+  options: Partial<Parameters<typeof createModelAccesses>[0]> = {},
+) {
+  const log: string[] = [];
+  const access = createModelAccesses({
+    initiativeId: "ws-1",
+    store: memoryStore().store,
+    suppliers: noSuppliers,
+    onChange: () => {},
+    log: (text) => log.push(text),
+    ...options,
+  });
+  return { access, log };
+}
+
+describe("access to models", () => {
+  test("keeps a key for one initiative, and never sends it to another address", async () => {
+    const eu = startService(["key-1", "key-2"]);
+    const { saved, store } = memoryStore();
+    const { access } = openAccess({ store });
+    await access.open(["editor"]);
+    expect(access.problem("editor")).toContain("no key");
+    await access.save({ address: eu.address, source: "key", key: "key-1" });
+    expect(await access.keyFor("editor")).toEqual({
+      address: eu.address,
+      key: "key-1",
+    });
+    expect(access.modelsFor("editor")?.map((m) => m.id)).toEqual([
+      "a/model",
+      "b/model",
+    ]);
+    expect(access.state().models[0]?.price).toStartWith("$3 in and $15 out");
+    expect(JSON.stringify(access.state())).not.toContain("key-1");
+    // A new key applies to the next request.
+    await access.save({ address: eu.address, source: "key", key: "key-2" });
+    expect((await access.keyFor("editor")).key).toBe("key-2");
+    // It is still there after a restart, but not for another initiative.
+    const again = openAccess({ store }).access;
+    await again.open(["editor"]);
+    expect((await again.keyFor("editor")).key).toBe("key-2");
+    const other = openAccess({ store, initiativeId: "ws-2" }).access;
+    await other.open(["editor"]);
+    expect(other.problem("editor")).toContain("no key");
+    expect([...saved.keys()]).toEqual(["ws-1"]);
+
+    const elsewhere = startService([]);
+    await access.save({ address: elsewhere.address, source: "key" });
+    expect(elsewhere.asked).toEqual([]);
+    expect(access.problem("editor")).toContain("no key");
+  });
+
+  test("an agent with its own access does not depend on the shared key", async () => {
+    const shared = startService(["shared"]);
+    const own = startService(["own"]);
+    own.offer(["c/model"]);
+    const { saved, store } = memoryStore();
+    const { access } = openAccess({ store });
+    await access.open([]);
+    await access.save({
+      address: shared.address,
+      source: "key",
+      key: "shared",
+    });
+    await access.save({
+      agentId: "architect",
+      address: own.address,
+      source: "key",
+      key: "own",
+    });
+    expect(await access.reject("editor", "shared")).toBe(false);
+    expect(access.problem("editor")).toContain("rejected");
+    expect(access.problem("architect")).toBeUndefined();
+    expect(await access.keyFor("architect")).toEqual({
+      address: own.address,
+      key: "own",
+    });
+    expect(access.modelsFor("architect")?.map((m) => m.id)).toEqual([
+      "c/model",
+    ]);
+    await access.dropOwn("architect");
+    expect(access.problem("architect")).toContain("rejected");
+    expect([...saved.keys()]).toEqual(["ws-1"]);
+  });
+
+  test("a wrong key, a used-up budget, and a refused model are different", async () => {
+    const service = startService([]);
+    const { access, log } = openAccess();
+    await access.open([]);
+    await access.save({ address: service.address, source: "key", key: "sk-x" });
+    expect(access.state().sharedAccess.status).toBe("rejected");
+    expect(JSON.stringify([access.state(), log])).not.toContain("sk-x");
+    // The key does not follow a redirect.
+    await access.save({
+      address: `${service.address}/moved`,
+      source: "key",
+      key: "sk-x",
+    });
+    expect(access.state().sharedAccess.status).not.toBe("works");
+
+    expect(modelErrorKind(401, "User not found")).toBe("key");
+    expect(modelErrorKind(402, "Insufficient credits")).toBe("budget");
+    expect(modelErrorKind(403, '{"limit_source":"openrouter_key_limit"}')).toBe(
+      "budget",
+    );
+    expect(modelErrorKind(404, "No allowed providers are available")).toBe(
+      "model",
+    );
+    expect(modelErrorKind(400, "x/y is not a valid model ID")).toBe("model");
+    expect(modelErrorKind(502, "Bad gateway")).toBe("other");
+  });
+
+  test("without a password store, the key comes from one variable", async () => {
+    const service = startService(["env-key"]);
+    const broken: SecretStore = {
+      get: async () => {
+        throw new Error("No password store");
+      },
+      set: async () => {
+        throw new Error("No password store");
+      },
+      delete: async () => {},
+    };
+    const { access, log } = openAccess({
+      store: broken,
+      env: {
+        [KEY_VARIABLE]: `${service.address} env-key`,
+        OPENROUTER_API_KEY: "from-the-terminal",
+      },
+    });
+    await access.open([]);
+    expect((await access.keyFor("editor")).key).toBe("env-key");
+    expect(log.join()).not.toContain("env-key");
+    const without = openAccess({
+      store: broken,
+      env: { OPENROUTER_API_KEY: "from-the-terminal" },
+    });
+    await without.access.open([]);
+    expect(without.access.problem("editor")).toContain("no key");
+    expect(without.log.join()).toContain(KEY_VARIABLE);
+  });
+
+  test("an extension supplies keys only while you allow its code", async () => {
+    const service = startService(["ext-1", "ext-2"]);
+    const dir = await mkdtemp(join(tmpdir(), "atelier-key-ext-"));
+    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+    await mkdir(join(dir, "company"));
+    const module = join(dir, "company", "server.ts");
+    const trace = join(dir, "trace.txt");
+    const write = (extra = "") =>
+      Bun.write(
+        module,
+        `import { appendFileSync } from "node:fs";
+appendFileSync(${JSON.stringify(trace)}, "loaded\\n");
+let n = 0;
+export const modelKeys = {
+  getKey: async ({ agentId, rejected }) => {
+    appendFileSync(${JSON.stringify(trace)}, \`\${agentId || "check"} \${rejected}\\n\`);
+    n++;
+    if (n > 3) throw new Error("login secret-login failed");
+    return { key: \`ext-\${n > 2 ? 2 : 1}\`, expiresAt: new Date(Date.now() + 3_600_000).toISOString() };
+  },
+};
+${extra}`,
+      );
+    await write();
+    const suppliers = createKeySuppliers("ws-1", () => [
+      { name: "company", module },
+    ]);
+    const { store } = memoryStore();
+    const { access, log } = openAccess({ store, suppliers });
+    await access.open([]);
+    expect(await Bun.file(trace).exists()).toBe(false);
+    await access.save({ address: service.address, source: "company" });
+    expect(access.state().sharedAccess.status).toBe("works");
+    expect((await access.keyFor("editor")).key).toBe("ext-1");
+    // The same key is used again until the service rejects it.
+    expect((await access.keyFor("editor")).key).toBe("ext-1");
+    expect(await access.reject("editor", "ext-1")).toBe(true);
+    expect((await access.keyFor("editor")).key).toBe("ext-2");
+    expect(await Bun.file(trace).text()).toBe(
+      "loaded\ncheck false\neditor false\neditor true\n",
+    );
+
+    expect(await access.reject("editor", "ext-2")).toBe(false);
+    expect(access.problem("editor")).toContain("could not supply a key");
+    expect(JSON.stringify([access.state(), log])).not.toContain("secret-login");
+
+    await write("// changed");
+    await Bun.write(trace, "");
+    const later = openAccess({ store, suppliers }).access;
+    await later.open([]);
+    expect(later.problem("editor")).toContain("Allow it again");
+    expect(await Bun.file(trace).text()).toBe("");
+    await later.save({ address: service.address, source: "company" });
+    expect(later.problem("editor")).toBeUndefined();
+  });
+
+  test("tasks wait for access, and continue with a new key", async () => {
+    const service = startService(["good", "better"]);
+    const { connect, comment, taskOf, watch } = await setUpAgents();
+    const tab = await watch();
+    const seen: string[] = [];
+    const sent = await comment("Shorten the goals");
+    const { instance, instances } = connect({}, (setup, onChange) =>
+      createModelAccesses({
+        initiativeId: setup.initiativeId,
+        store: memoryStore().store,
+        suppliers: noSuppliers,
+        onChange,
+        log: (text) => seen.push(text),
+      }),
+    );
+    await until("says why", () =>
+      tab.state().groups[0]?.reason?.includes("no key"),
+    );
+    expect((await taskOf(sent))?.status).toBe("ready");
+    const save = (key: string) =>
+      tab.act({
+        type: "save-model-access",
+        address: service.address,
+        source: "key",
+        key,
+      });
+    save("good");
+    const editor = await instance();
+    await until("task", () => editor.taskIds().length === 1);
+    expect(await editor.call("key", null)).toMatchObject({ key: "good" });
+
+    editor.events.hear("settled", {
+      aborted: false,
+      text: "",
+      error: "401",
+      rejectedKey: "good",
+    });
+    await until("waits", () =>
+      tab.state().instances.some((i) => i.status === "waiting"),
+    );
+    expect((await taskOf(sent))?.status).toBe("running");
+    await expect(editor.call("key", null)).rejects.toThrow("rejected");
+    save("better");
+    await until("continues", () => editor.has("resume"));
+    expect(await editor.call("key", null)).toMatchObject({ key: "better" });
+    expect(instances).toHaveLength(1);
+    const everything = JSON.stringify([tab.state(), seen]);
+    expect(everything).not.toContain("good");
+    expect(everything).not.toContain("better");
+  });
+
+  test("a task waits for a model that the access offers", async () => {
+    const service = startService(["k"]);
+    service.offer(["other/model"]);
+    const { user, connect, comment, watch } = await setUpAgents();
+    const tab = await watch();
+    await comment("Shorten the goals");
+    const { instance } = connect({}, (setup, onChange) => {
+      const access = createModelAccesses({
+        initiativeId: setup.initiativeId,
+        store: memoryStore().store,
+        suppliers: noSuppliers,
+        onChange,
+        log: () => {},
+      });
+      return {
+        ...access,
+        open: async (ids) => {
+          await access.open(ids);
+          await access.save({
+            address: service.address,
+            source: "key",
+            key: "k",
+          });
+        },
+      };
+    });
+    await until("says why", () =>
+      tab.state().groups[0]?.reason?.includes("does not offer"),
+    );
+    // Your own agent does not get it meanwhile.
+    expect(await user.claimNextPendingSignal()).toBeNull();
+    await user.savePersonalSettings("editor", { model: "other/model" });
+    const editor = await instance();
+    expect(editor.setup.settings.model).toBe("other/model");
+  });
+});

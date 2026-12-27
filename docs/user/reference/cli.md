@@ -136,6 +136,14 @@ If a name matches nothing, the command changes nothing and fails. A server witho
 
 The settings of each agent are saved in `initiatives/<id>/agents/<agent>.json` in the workspace, which you can share through Git. Your own model and thinking level stay on your machine, in `.local/agents/personal.json`, and take priority.
 
+### Access to models
+
+Enter the key and its address in the browser, under **Agents > Connections**. The controller keeps them in the password store of your system, separately for each initiative, and for each agent that has its own key. A key is only sent to the address that you entered it for, so you have to enter it again if you change the address.
+
+On a machine without a password store, set `ATELIER_MODEL_KEY` before you start the controller. It contains the key, or an address and a key with a space between them. It applies to the initiative that you start the controller for. What you enter in the browser is then forgotten when the controller stops.
+
+Atelier does not use other keys that are set in your terminal, such as `OPENROUTER_API_KEY`, or logins from Pi. An extension can [supply the key](../how-to/extend-atelier.md#keys-for-models-serverts) instead.
+
 ## Archive, impact, alignment, and search commands
 
 | Command              | Purpose                                                                                                                                                                                                         |

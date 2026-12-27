@@ -731,8 +731,10 @@ function watchWorkspace(
   const watcher = watch(workspaceDir, { recursive: true }, (_event, file) => {
     // Skip the write lock and the temporary halves of atomic saves.
     if (file && /(\.tmp|write\.lock(-\w+)?)$/.test(String(file))) return;
-    const [top, second] = String(file ?? "").split(/[\\/]/);
-    if (top === ".local" && (second === "client-cache" || second === "agents"))
+    const [top, second, third] = String(file ?? "").split(/[\\/]/);
+    if (top === ".local" && second === "client-cache") return;
+    // The web app writes the other files there itself, and often.
+    if (top === ".local" && second === "agents" && third !== "personal.json")
       return;
     if (file && top === "extensions") {
       if (!/[\\/]node_modules([\\/]|$)/.test(file)) onExtensionChange(file);
@@ -779,7 +781,7 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     extensions,
     clientAssets: client.assets,
   });
-  const agents = createAgentHub(options);
+  const agents = createAgentHub({ ...options, extensions });
   // Only the agents code gets the sockets that it opened itself.
   const ofAgents = (ws: ServerWebSocket<SocketData>) =>
     ws as ServerWebSocket<AgentsSocketData>;

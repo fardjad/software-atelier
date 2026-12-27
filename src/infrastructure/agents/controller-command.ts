@@ -1,6 +1,10 @@
 /** `atelier controller`: runs the agents of one initiative in this terminal. */
 import { linkToApp } from "./app-link.ts";
 import { createController } from "./controller.ts";
+import { createKeySuppliers, type KeyExtension } from "./key-suppliers.ts";
+import { createModelAccesses } from "./model-access.ts";
+import type { ControllerSetup } from "./protocol.ts";
+import { systemSecretStore } from "./secret-store.ts";
 
 const say = (text: string) => console.log(`[atelier] ${text}`);
 
@@ -10,6 +14,8 @@ export async function runController(options: {
   readonly url: string;
 }): Promise<void> {
   const { initiativeId, url } = options;
+  const store = systemSecretStore();
+  let extensions: readonly KeyExtension[] = [];
   let refused: string | undefined;
   let finish = () => {};
   const finished = new Promise<void>((resolve) => {
@@ -24,7 +30,11 @@ export async function runController(options: {
     url,
     initiativeId,
     controllerId: crypto.randomUUID(),
-    hear: (name, data) => controller.hear(name, data),
+    hear: (name, data) => {
+      if (name === "setup")
+        extensions = (data as ControllerSetup).keyExtensions;
+      controller.hear(name, data);
+    },
     onConnection: (connected) => {
       clearTimeout(waitingNote);
       say(
@@ -39,7 +49,20 @@ export async function runController(options: {
       finish();
     },
   });
-  const controller = createController({ app, startInstance: null, log: say });
+  const controller = createController({
+    app,
+    startInstance: null,
+    log: say,
+    access: () =>
+      createModelAccesses({
+        initiativeId,
+        store,
+        suppliers: createKeySuppliers(initiativeId, () => extensions),
+        env: process.env,
+        onChange: () => controller.hear("access", null),
+        log: say,
+      }),
+  });
 
   let asked = false;
   const onSignal = () => {

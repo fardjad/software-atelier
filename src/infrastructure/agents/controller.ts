@@ -20,6 +20,7 @@ import {
   type GroupTask,
   type TaskGroup,
 } from "./model.ts";
+import type { ModelAccesses } from "./model-access.ts";
 import { DisconnectedError } from "./peer.ts";
 import type {
   ControllerSetup,
@@ -107,6 +108,8 @@ type Instance = Mutable<AgentInstance> & {
   /** Called when it has stopped what it was doing. */
   onSettled?: () => void;
   gone?: boolean;
+  /** Its key was rejected in the middle of a task, which continues with a new one. */
+  waitsForAccess?: true;
 };
 
 export interface Controller {
@@ -121,6 +124,7 @@ export function createController(options: {
   readonly app: AppLink;
   /** Null as long as nothing can run an agent. All tasks then stay with your own agent. */
   readonly startInstance: StartInstance | null;
+  readonly access: (setup: ControllerSetup) => ModelAccesses;
   readonly times?: Partial<ControllerTimes>;
   readonly log?: (text: string) => void;
 }): Controller {
@@ -128,6 +132,7 @@ export function createController(options: {
   const log = options.log ?? (() => {});
   const times = { ...CONTROLLER_TIMES, ...options.times };
   let setup: ControllerSetup | undefined;
+  let access: ModelAccesses | undefined;
   let stopped = false;
   const instances = new Map<string, Instance>();
   const failedStarts = new Map<string, number>();
@@ -142,7 +147,8 @@ export function createController(options: {
       const settings = setup?.settings[agent.id];
       if (!settings?.settings.active) continue;
       const problem =
-        settingsProblem(agent, settings, null) ??
+        access?.problem(agent.id) ??
+        settingsProblem(agent, settings, offeredModels(agent.id)) ??
         ((failedStarts.get(agent.id) ?? 0) >= MAX_FAILED_STARTS
           ? `The ${agent.name.toLowerCase()} could not start. The terminal of the controller shows why`
           : undefined);
@@ -151,8 +157,12 @@ export function createController(options: {
     return found;
   };
 
+  const offeredModels = (agentId: string) =>
+    access?.modelsFor(agentId)?.map((m) => m.id) ?? null;
+
   const state = (): ControllerState => ({
     ...EMPTY_CONTROLLER_STATE,
+    ...access?.state(),
     problems: problems(),
     instances: [...instances.values()].map(
       ({
@@ -160,6 +170,7 @@ export function createController(options: {
         work: _work,
         onSettled: _onSettled,
         gone: _gone,
+        waitsForAccess: _waitsForAccess,
         ...seen
       }) => seen,
     ),
@@ -261,6 +272,10 @@ export function createController(options: {
       if (!work) throw new Error("There is no task to finish.");
       return finish(work, input as FinishCall, instance);
     }
+    if (name === "key") {
+      if (!access) throw new Error("There is no key for the models.");
+      return access.keyFor(instance.agentId);
+    }
     if (name === "operation") return app.call(name, input);
     throw new Error(`The controller does not know "${name}".`);
   };
@@ -334,10 +349,23 @@ export function createController(options: {
 
   const onSettled = async (
     instance: Instance,
-    { aborted, text, error }: FromInstance["settled"],
+    { aborted, text, error, rejectedKey }: FromInstance["settled"],
   ) => {
     const { work } = instance;
     if (!work) return;
+    if (rejectedKey !== undefined && !work.stopping && !aborted) {
+      const replaced = await access?.reject(instance.agentId, rejectedKey);
+      if (instance.work !== work || instance.gone) return;
+      if (replaced) {
+        instance.process.tell("resume", null);
+        return;
+      }
+      instance.waitsForAccess = true;
+      instance.status = "waiting";
+      instance.action = "Waits for access to the models";
+      publish();
+      return;
+    }
     const open = openTasks(work);
     if (!work.stopping && open.length > 0) {
       if (aborted) {
@@ -387,7 +415,8 @@ export function createController(options: {
     delete instance.work;
     delete instance.groupId;
     delete instance.action;
-    delete instance.paused;
+    setPaused(instance, false);
+    delete instance.waitsForAccess;
     instance.status = "idle";
     publishGroup(work);
     publish();
@@ -415,7 +444,7 @@ export function createController(options: {
   const remove = async (instance: Instance) => {
     if (instance.gone) return;
     instance.gone = true;
-    if (instance.paused) instance.process.freeze(false);
+    setPaused(instance, false);
     await instance.process.quit();
     if (instance.work) {
       instance.work.stopping ??= { reason: STOPPED_BY_USER, result: "skipped" };
@@ -497,7 +526,10 @@ export function createController(options: {
     for (const instance of instances.values()) {
       const { work } = instance;
       if (!work) continue;
-      if (now > work.claimUntil - times.marginMs) setPaused(instance, true);
+      // One that stops has to run until it has stopped.
+      if (!work.stopping && now > work.claimUntil - times.marginMs) {
+        setPaused(instance, true);
+      }
       if (app.connected() && now - work.renewedAt > times.renewMs) {
         // Do not ask again before this one is answered.
         work.renewedAt = now;
@@ -603,6 +635,19 @@ export function createController(options: {
       });
   };
 
+  /** The settings, a key, or the offered models changed. */
+  const onAccessChange = () => {
+    publish();
+    for (const instance of instances.values()) {
+      if (instance.waitsForAccess && !problems()[instance.agentId]) {
+        delete instance.waitsForAccess;
+        instance.status = "working";
+        instance.process.tell("resume", null);
+      }
+    }
+    schedule();
+  };
+
   // --- What the web app and the user want ---
 
   const act = async (action: AgentAction) => {
@@ -623,6 +668,23 @@ export function createController(options: {
         if (instance) await remove(instance);
         return;
       }
+      case "save-model-access": {
+        const { agentId, address, source, key } = action;
+        if (agentId && !setup?.agents.some((a) => a.id === agentId)) return;
+        await access?.save({
+          address,
+          source,
+          ...(agentId ? { agentId } : {}),
+          ...(key ? { key } : {}),
+        });
+        return;
+      }
+      case "check-model-access":
+        await access?.check(action.agentId);
+        return;
+      case "use-shared-access":
+        await access?.dropOwn(action.agentId);
+        return;
       default:
         log(`"${action.type}" is not possible yet.`);
     }
@@ -634,8 +696,14 @@ export function createController(options: {
       switch (name) {
         case "setup":
           setup = data as ControllerSetup;
-          publish();
-          schedule();
+          if (!access) {
+            access = options.access(setup);
+            access.open(setup.agents.map((a) => a.id)).catch(report);
+          }
+          onAccessChange();
+          return;
+        case "access":
+          onAccessChange();
           return;
         case "changed":
           for (const instance of instances.values()) {
@@ -670,7 +738,7 @@ export function createController(options: {
       await Promise.all(
         [...instances.values()].map(async (instance) => {
           instance.gone = true;
-          if (instance.paused) instance.process.freeze(false);
+          setPaused(instance, false);
           await instance.process.quit();
           const { work } = instance;
           if (!work || !app.connected()) return;

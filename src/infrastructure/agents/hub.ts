@@ -8,6 +8,7 @@ import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
+import type { LoadedWorkspaceExtension } from "../extensions/workspace-extensions.ts";
 import { getErrorMessage } from "./errors.ts";
 import { REFUSED } from "./hub-codes.ts";
 import {
@@ -100,9 +101,13 @@ export function createAgentHub(options: {
   readonly workspaceDir: string;
   readonly service: AtelierService;
   readonly events: EventBus;
+  readonly extensions: readonly LoadedWorkspaceExtension[];
 }): AgentHub {
   const { service, events } = options;
   const cwd = dirname(options.workspaceDir);
+  const keyExtensions = options.extensions.flatMap((x) =>
+    x.path && x.module.modelKeys ? [{ name: x.namespace, module: x.path }] : [],
+  );
   const rooms = new Map<string, Room>();
   const last = new WeakMap<Socket, string>();
   let closing = false;
@@ -187,6 +192,7 @@ export function createAgentHub(options: {
         agents: catalog.agents,
         capabilities: catalog.capabilities,
         settings,
+        keyExtensions,
       };
       room.skills = known.skills;
       room.waiting = waiting.map((task) => ({

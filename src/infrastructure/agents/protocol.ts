@@ -4,6 +4,7 @@ import type {
   Capability,
   EffectiveSettings,
 } from "../../model/index.ts";
+import type { KeyExtension } from "./key-suppliers.ts";
 import type { Entry } from "./model.ts";
 
 /** What a controller needs to know about its initiative. It gets it again after each change. */
@@ -14,6 +15,8 @@ export interface ControllerSetup {
   readonly agents: readonly AgentDefinition[];
   readonly capabilities: readonly Capability[];
   readonly settings: Readonly<Record<string, EffectiveSettings>>;
+  /** Extensions of the workspace that can supply keys. */
+  readonly keyExtensions: readonly KeyExtension[];
 }
 
 /** What the process of an instance gets when it starts. */
@@ -36,6 +39,8 @@ export interface ToInstance {
   /** A message for the current tasks. */
   readonly remind: { readonly text: string };
   readonly interrupt: null;
+  /** Continues what stopped because the key was rejected. */
+  readonly resume: null;
   /** Until when it may act. After that, somebody else could have its tasks. */
   readonly claim: { readonly until: number };
   readonly console:
@@ -61,5 +66,7 @@ export interface FromInstance {
     /** The last thing that it wrote. */
     readonly text: string;
     readonly error?: string;
+    /** The key that the service rejected, if that is why it stopped. */
+    readonly rejectedKey?: string;
   };
 }

@@ -4,7 +4,11 @@ import { pathToFileURL } from "node:url";
 import { Hono } from "hono";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
-import type { Operation, PlaybookBundle } from "../../model/index.ts";
+import type {
+  ModelKeySupplier,
+  Operation,
+  PlaybookBundle,
+} from "../../model/index.ts";
 
 const VALID_NAMESPACE_RE = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -28,6 +32,8 @@ export interface WorkspaceServerExtension {
   readonly playbookBundle?: PlaybookBundle;
   /** Operations that work with every Playbook. Others belong in the PlaybookBundle. */
   readonly operations?: readonly Operation[];
+  /** Supplies the key with which the built-in agents reach the models. */
+  readonly modelKeys?: ModelKeySupplier;
   registerRoutes?(ctx: PlaybookServerContext): void | Promise<void>;
 }
 
@@ -140,6 +146,8 @@ export function discoverWorkspaceExtensions(
 
 export interface LoadedWorkspaceExtension {
   readonly namespace: string;
+  /** The path of its server module. Missing if it was not loaded from a file. */
+  readonly path?: string;
   readonly module: Partial<WorkspaceServerExtension>;
 }
 
@@ -161,6 +169,7 @@ export async function loadWorkspaceExtensions(
       };
       loaded.push({
         namespace: ext.namespace,
+        path: ext.serverModule,
         module: { ...mod.default, ...mod },
       });
     } catch (err) {
