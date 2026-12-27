@@ -38,6 +38,8 @@ export interface InstanceSetup {
   /** Whether it may load the skills and MCP servers of the project. */
   readonly trusted: boolean;
   readonly tools: readonly ToolInfo[];
+  /** The agents that it can send with a question. */
+  readonly helpers: readonly AgentDefinition[];
   /** Null if the service could not be asked. */
   readonly models: readonly OfferedModel[] | null;
 }
@@ -62,6 +64,12 @@ export interface InstanceMessage {
   readonly text: string;
   /** Set if the instance believes that it has nothing to do. */
   readonly idle?: true;
+}
+
+/** A question for another agent, such as the scout. */
+export interface SendCall {
+  readonly agentId: string;
+  readonly question: string;
 }
 
 /** What the agent asks, or the id of a question that somebody asked already. */

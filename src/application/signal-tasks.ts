@@ -1200,8 +1200,11 @@ export class SignalTasks {
     const task = signals
       .flatMap((s) => s.tasks ?? [])
       .find((t) => t.claimId === claimId);
+    if (!task) {
+      throw new Error("You have no task, so you can read but not change this.");
+    }
     throw new Error(
-      `You no longer have this task${task?.status === "closed" && task.summary ? `. ${task.summary}` : "."} Nothing was saved. Stop here.`,
+      `You no longer have this task${task.status === "closed" && task.summary ? `. ${task.summary}` : "."} Nothing was saved. Stop here.`,
     );
   }
 

@@ -8,13 +8,21 @@ import type { ControllerSetup } from "../infrastructure/agents/protocol.ts";
 
 /** An access with one key for a simulated service, which the test can replace. */
 export const accessTo =
-  (address: string, key = "sk-test") =>
+  (address: string, key = "sk-test", ownKeys: Record<string, string> = {}) =>
   (setup: ControllerSetup, onChange: () => void): ModelAccesses => {
-    const saved = JSON.stringify({ address, source: "key", key });
+    const save = (key: string) =>
+      JSON.stringify({ address, source: "key", key });
+    const saved = new Map([
+      [setup.initiativeId, save(key)],
+      ...Object.entries(ownKeys).map(
+        ([agent, own]) =>
+          [`${setup.initiativeId}/${agent}`, save(own)] as const,
+      ),
+    ]);
     return createModelAccesses({
       initiativeId: setup.initiativeId,
       store: {
-        get: async (name) => (name === setup.initiativeId ? saved : null),
+        get: async (name) => saved.get(name) ?? null,
         set: async () => {},
         delete: async () => {},
       },

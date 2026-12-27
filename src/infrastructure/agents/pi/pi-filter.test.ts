@@ -57,6 +57,7 @@ class Console {
         settings: this.settings,
         trusted: true,
         models: null,
+        helpers: [],
         tools: [
           {
             name: "atelier_run",

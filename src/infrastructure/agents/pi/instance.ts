@@ -48,10 +48,9 @@ import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
 import { protectSecrets } from "./secrets.ts";
 import {
-  ASK_TOOL,
   addAtelierTools,
   describeInput,
-  FINISH_TOOL,
+  isRecordedElsewhere,
 } from "./tools.ts";
 
 const RESUME = "Continue with your tasks.";
@@ -428,7 +427,7 @@ function reporting(pi: ExtensionAPI): void {
     const input = inputs.get(toolCallId);
     inputs.delete(toolCallId);
     // The controller records results itself, also those that no agent sent.
-    if (toolName === FINISH_TOOL || toolName === ASK_TOOL) return;
+    if (isRecordedElsewhere(toolName)) return;
     const label = tools.find((t) => t.name === toolName)?.label;
     record({
       kind: "tool",
@@ -542,12 +541,18 @@ const offer = (models: InstanceStart["models"]) =>
   offerModels(modelRuntime, models, settings.model, getKey);
 offer(models);
 
+/** One that is sent by others must never wait for the project files that they have. */
+const mayEdit = !agent.answersAgents;
+const excluded = [
+  // Scripts of codemode could call them although the model does not see them.
+  ...(settings.shell ? [] : ["bash", "powershell"]),
+  ...(mayEdit ? [] : ["edit", "write"]),
+];
 const settingsManager = SettingsManager.inMemory({
   quietStartup: true,
   defaultTools: [
     "read",
-    "edit",
-    "write",
+    ...(mayEdit ? ["edit", "write"] : []),
     ...(settings.shell ? ["bash"] : ["grep", "find", "ls"]),
   ],
   doubleEscapeAction: "none",
@@ -603,6 +608,7 @@ const runtime = await createAgentSessionRuntime(
               addAtelierTools(
                 pi,
                 tools,
+                setup.helpers,
                 (name, input) => controller.call(name, input),
                 ask,
               );
@@ -633,8 +639,7 @@ const runtime = await createAgentSessionRuntime(
       ...(sessionStartEvent ? { sessionStartEvent } : {}),
       ...(model ? { model } : {}),
       thinkingLevel: settings.thinking,
-      // Scripts of codemode could call it although the model does not see it.
-      ...(settings.shell ? {} : { excludeTools: ["bash", "powershell"] }),
+      ...(excluded.length > 0 ? { excludeTools: excluded } : {}),
     });
     return { ...created, services, diagnostics: services.diagnostics };
   },

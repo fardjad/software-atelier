@@ -155,6 +155,8 @@ A Self-Dev comment goes to the implementer, which changes the source of Atelier 
 
 Each agent has a minimum and a maximum number of instances in its settings. When a task arrives and all instances are in use, another one starts, up to the maximum. Further tasks wait in line, and the Agents screen says why. An instance above the minimum stops when it was idle for the time in the settings. You can also start one or shut one down. An instance that waits for your answer counts toward the maximum.
 
+Agents can send the scout with a question, for example which tests fail. The scout runs the commands in its own context with its own model, so only a short answer reaches the agent that asked. Its cost counts toward the task of that agent. A sent scout starts even if the maximum is reached. If it cannot work, the agent learns why and goes on without it. When you stop the agent, its scout stops as well.
+
 If two requests are about the same page or record, the second one waits until the first is finished, and then starts with what the first one changed and why. Agents always send the revision that they read, so an outdated change is rejected and nobody's work is overwritten. If your requests contradict each other, agents are told to ask you which one counts.
 
 If a decision changes while an agent applies it, Atelier refuses the next save of that agent, closes the task, and sends a new one for the new version. The new task also names the pages that were already changed.

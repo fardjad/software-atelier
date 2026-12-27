@@ -3,6 +3,7 @@
  * instances, keeps the claims, and saves the results. It knows neither the workspace nor the SDK
  * that runs an agent.
  */
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
 import { describeTask } from "../../application/signal-tasks.ts";
@@ -37,6 +38,7 @@ import type {
   InstanceSetup,
   MayAsk,
   RequestUsage,
+  SendCall,
   ToInstance,
 } from "./protocol.ts";
 import type { UsageEntry } from "./usage-log.ts";
@@ -122,17 +124,25 @@ interface Work {
   claimUntil: number;
   renewedAt: number;
   reminded: boolean;
+  /** Set if another instance sent this one with a question. There is no claim then. */
+  readonly sentBy?: {
+    readonly parent: Work;
+    readonly answer: (text: string) => void;
+    readonly fail: (reason: string) => void;
+  };
   /** Set while it looks whether there is an answer. */
   checking?: true;
   /** Set while the instance has to stop. The result for tasks without one. */
   stopping?: { readonly reason: string; readonly result: "skipped" | "failed" };
+  /** Set while its end is being saved. */
+  ending?: true;
+  /** Done when the instance has nothing to do with it any more. */
+  readonly over: PromiseWithResolvers<void>;
 }
 
 type Instance = Mutable<AgentInstance> & {
   readonly process: InstanceProcess;
   work?: Work;
-  /** Called when it has stopped what it was doing. */
-  onSettled?: () => void;
   gone?: boolean;
   /** Since when it has nothing to do. */
   idleSince: number;
@@ -212,7 +222,6 @@ export function createController(options: {
       ({
         process: _process,
         work: _work,
-        onSettled: _onSettled,
         gone: _gone,
         idleSince: _idleSince,
         waitsForAccess: _waitsForAccess,
@@ -280,6 +289,9 @@ export function createController(options: {
           settings,
           trusted: isTrusted(),
           tools: setup.tools,
+          helpers: agent.answersAgents
+            ? []
+            : setup.agents.filter((a) => a.answersAgents),
           models: access?.modelsFor(agent.id) ?? null,
         },
         {
@@ -356,6 +368,7 @@ export function createController(options: {
       return raise(instance, (input as { readonly limit: number }).limit);
     }
     if (name === "ask") return ask(instance, input as AskCall);
+    if (name === "send") return send(instance, input as SendCall);
     // The person chose or typed this in the console.
     if (name === "answer") return app.call("answer", input);
     if (name === "place") {
@@ -366,7 +379,7 @@ export function createController(options: {
       return app.call(name, {
         ...(input as object),
         messages: work?.messages ?? [],
-        ...(work ? { claimId: work.claimId } : {}),
+        ...(work && !work.sentBy ? { claimId: work.claimId } : {}),
       });
     }
     throw new Error(`The controller does not know "${name}".`);
@@ -387,6 +400,7 @@ export function createController(options: {
     if (!work) return;
     const { tokens, cost } = work.group;
     work.spent += entry.cost ?? 0;
+    if (work.sentBy) work.sentBy.parent.spent += entry.cost ?? 0;
     work.group.cost =
       cost === null || entry.cost === null ? null : cost + entry.cost;
     work.group.tokens = {
@@ -407,6 +421,12 @@ export function createController(options: {
     const { work } = instance;
     const limit = limitOf(instance);
     if (!work || limit === null || work.spent < limit) return {};
+    if (work.sentBy) {
+      // The agent that sent it can go on without it, so nobody has to be asked.
+      const reason = `It reached its limit of $${limit.toFixed(2)}.`;
+      stopWork(instance, { reason, result: "failed" }).catch(report);
+      return { over: { limit, spent: work.spent } };
+    }
     if (instance.atLimit === undefined) {
       record(work.group.id, {
         kind: "note",
@@ -531,6 +551,11 @@ export function createController(options: {
   const ask = async (instance: Instance, call: AskCall): Promise<Asked> => {
     const { work } = instance;
     if (!work) throw new Error("There is no task to ask for.");
+    if (work.sentBy) {
+      throw new Error(
+        "You were sent by another agent, so say in your answer what is missing.",
+      );
+    }
     const open = openTasks(work);
     const others = open.filter((id) => !call.taskIds.includes(id));
     if (others.length > 0) {
@@ -626,6 +651,26 @@ export function createController(options: {
     const { aborted, text, error, rejectedKey, noAccess } = settled;
     const { work } = instance;
     if (!work) return;
+    if (work.sentBy && !work.stopping) {
+      const replaced =
+        rejectedKey && (await access?.reject(instance.agentId, rejectedKey));
+      if (instance.work !== work || instance.gone) return;
+      if (replaced) {
+        instance.process.tell("resume", null);
+        return;
+      }
+      const reason = aborted
+        ? "The user stopped it."
+        : (rejectedKey ?? noAccess)
+          ? "It has no access to its model."
+          : (error ?? (text.trim() ? undefined : "It did not answer."));
+      if (reason === undefined) {
+        for (const task of work.group.tasks) task.status = "done";
+        work.sentBy.answer(text.trim());
+      } else {
+        work.stopping = { reason, result: aborted ? "skipped" : "failed" };
+      }
+    }
     if ((rejectedKey ?? noAccess) && !work.stopping && !aborted) {
       const replaced =
         rejectedKey && (await access?.reject(instance.agentId, rejectedKey));
@@ -667,13 +712,15 @@ export function createController(options: {
       work.stopping ??= { reason: STOPPED_BY_USER, result: "skipped" };
     }
     await endWork(instance, work);
-    instance.onSettled?.();
   };
 
   /** Saves a result for what is still open, and makes the instance free. */
   const endWork = async (instance: Instance, work: Work) => {
-    if (instance.work !== work) return;
+    if (work.ending || instance.work !== work) return work.over.promise;
+    work.ending = true;
     const { stopping } = work;
+    if (stopping) work.sentBy?.fail(stopping.reason);
+    await stopHelpers(work).catch(report);
     const open = [
       ...openTasks(work),
       // If the instance only disappeared, the task goes on with the answer somewhere else.
@@ -697,6 +744,12 @@ export function createController(options: {
       work.group.reason =
         "The instance is gone. Another one continues once you answer.";
     }
+    if (work.sentBy && stopping) {
+      work.group.reason = stopping.reason;
+      for (const task of tasks) {
+        task.status = stopping.result === "failed" ? "failed" : "closed";
+      }
+    }
     work.group.status = tasks.some((t) => t.status === "failed")
       ? "failed"
       : tasks.some((t) => t.status !== "done")
@@ -712,6 +765,7 @@ export function createController(options: {
     instance.status = "idle";
     instance.idleSince = Date.now();
     if (instance.next === "reload") reload(instance);
+    work.over.resolve();
     publishGroup(work);
     publish();
     schedule();
@@ -725,13 +779,11 @@ export function createController(options: {
     const { work } = instance;
     if (!work) return;
     work.stopping ??= stopping;
-    const settled = new Promise<true>((resolve) => {
-      instance.onSettled = () => resolve(true);
-    });
     if (instance.paused) setPaused(instance, false);
     instance.process.tell("interrupt", null);
-    if (await Promise.race([settled, Bun.sleep(times.interruptMs)])) return;
-    await remove(instance);
+    void stopHelpers(work).catch(report);
+    await Promise.race([work.over.promise, Bun.sleep(times.interruptMs)]);
+    if (instance.work === work) await remove(instance);
   };
 
   /** Ends the process of an instance, and then what it was working on. */
@@ -739,6 +791,7 @@ export function createController(options: {
     if (instance.gone) return;
     instance.gone = true;
     setPaused(instance, false);
+    if (instance.work) void stopHelpers(instance.work).catch(report);
     await instance.process.quit();
     if (instance.work) {
       instance.work.stopping ??= { reason: STOPPED_BY_USER, result: "skipped" };
@@ -764,6 +817,90 @@ export function createController(options: {
     remove(instance).catch(report);
   };
 
+  // --- Agents that others send with a question ---
+
+  const helpersOf = (work: Work | undefined): Instance[] =>
+    work
+      ? [...instances.values()].filter((i) => i.work?.sentBy?.parent === work)
+      : [];
+
+  const stopHelpers = async (work: Work) => {
+    await Promise.all(
+      helpersOf(work).map((helper) =>
+        stopWork(helper, {
+          reason: "The agent that sent it stopped.",
+          result: "skipped",
+        }),
+      ),
+    );
+  };
+
+  /** Runs even if the maximum is reached, so that the agent never waits for a free one. */
+  const send = async (
+    { agentId, work: parent }: Instance,
+    { agentId: helperId, question }: SendCall,
+  ): Promise<string> => {
+    const find = (id: string) => setup?.agents.find((a) => a.id === id);
+    const agent = find(helperId);
+    if (!agent?.answersAgents || find(agentId)?.answersAgents) {
+      throw new Error("You cannot send this agent.");
+    }
+    if (!parent || parent.stopping) throw new Error("There is no task for it.");
+    const name = agent.name.toLowerCase();
+    const without = (reason: string) =>
+      new Error(
+        `The ${name} did not answer. ${reason.replace(/\.?$/, ".")} Go on without it, and keep outputs short, for example by searching in them.`,
+      );
+    const problem = setup?.settings[helperId]?.settings.active
+      ? agentProblems()[helperId]
+      : `The ${name} is turned off`;
+    if (problem) throw without(problem);
+    const free = instancesOf(helperId).find(
+      (i) => i.status === "idle" && isFree(i) && i.id !== reserved,
+    );
+    const instance = free ?? start(agent, newId(helperId));
+    if (!instance) throw without("It could not start");
+
+    let settle: Pick<NonNullable<Work["sentBy"]>, "answer" | "fail"> = {
+      answer: () => {},
+      fail: () => {},
+    };
+    const answered = new Promise<string>((answer, reject) => {
+      settle = { answer, fail: (reason) => reject(without(reason)) };
+    });
+    const title = question.trim().split("\n")[0]?.slice(0, 100) ?? "";
+    const source = `Sent by the ${find(agentId)?.name.toLowerCase()}`;
+    const { group } = beginWork(instance, {
+      claimId: "",
+      signalIds: [],
+      items: [],
+      claimUntil: Number.MAX_SAFE_INTEGER,
+      sentBy: { parent, ...settle },
+      group: { title, source, parentId: parent.group.id },
+      tasks: [{ label: title, status: "open" }],
+    });
+    record(group.id, { kind: "task", title, source, text: question });
+    instance.process.tell("task", {
+      prompt: sentPrompt(question),
+      fresh: true,
+    });
+    const remember = (answer: string) =>
+      record(parent.group.id, {
+        kind: "scout",
+        question,
+        groupId: group.id,
+        answer,
+      });
+    try {
+      const answer = await answered;
+      remember(answer);
+      return answer;
+    } catch (error) {
+      remember(getErrorMessage(error));
+      throw error;
+    }
+  };
+
   // --- Claims ---
 
   const sendClaim = (instance: Instance) => {
@@ -779,6 +916,7 @@ export function createController(options: {
     if (paused) instance.paused = true;
     else delete instance.paused;
     instance.process.freeze(paused);
+    for (const helper of helpersOf(instance.work)) setPaused(helper, paused);
     publish();
   };
 
@@ -887,28 +1025,52 @@ export function createController(options: {
     const works = [claimed, ...claimed.together];
     const items = works.flatMap((w) => w.items);
     const titles = items.map(describeTask);
-    const now = Date.now();
-    const work: Work = {
+    return beginWork(instance, {
       claimId: claimed.claimId,
       signalIds: works.map((w) => w.signal.id),
       items,
-      messages: [],
-      spent: 0,
       claimUntil: claimEnd(claimed),
-      renewedAt: now,
-      reminded: false,
       group: {
-        id: `run-${crypto.randomUUID().slice(0, 8)}`,
-        agentId: instance.agentId,
         title: titles[0]?.title ?? "",
         source: titles[0]?.source ?? "",
+      },
+      tasks: items.map((item, i) => ({
+        id: item.taskId,
+        label: titles[i]?.title ?? "",
+        status: "open",
+      })),
+    });
+  };
+
+  const beginWork = (
+    instance: Instance,
+    {
+      group,
+      tasks,
+      ...own
+    }: Pick<
+      Work,
+      "claimId" | "signalIds" | "items" | "claimUntil" | "sentBy"
+    > & {
+      readonly group: Pick<TaskGroup, "title" | "source" | "parentId">;
+      readonly tasks: Mutable<GroupTask>[];
+    },
+  ): Work => {
+    const now = Date.now();
+    const work: Work = {
+      ...own,
+      messages: [],
+      spent: 0,
+      renewedAt: now,
+      reminded: false,
+      over: Promise.withResolvers(),
+      group: {
+        ...group,
+        id: `run-${crypto.randomUUID().slice(0, 8)}`,
+        agentId: instance.agentId,
         status: "running",
         instanceId: instance.id,
-        tasks: items.map((item, i) => ({
-          id: item.taskId,
-          label: titles[i]?.title ?? "",
-          status: "open",
-        })),
+        tasks,
         startedAt: now,
         tokens: { input: 0, cached: 0, output: 0 },
         cost: 0,
@@ -973,7 +1135,7 @@ export function createController(options: {
       });
     };
     const { work } = instance;
-    if (work && (work.stopping || openTasks(work).length > 0)) {
+    if (work && (work.stopping || work.sentBy || openTasks(work).length > 0)) {
       remember(work);
       return;
     }
@@ -1291,7 +1453,7 @@ export function createController(options: {
           setPaused(instance, false);
           await instance.process.quit();
           const { work } = instance;
-          if (!work || !app.connected()) return;
+          if (!work || work.sentBy || !app.connected()) return;
           await app.call("release", {
             claimId: work.claimId,
             signalIds: work.signalIds,
@@ -1307,6 +1469,13 @@ export function createController(options: {
     },
   };
 }
+
+const sentPrompt = (question: string) =>
+  `Another agent asks you this while it works on a task:
+
+${question.trim()}
+
+Your last message is the answer, and nothing else that you write reaches the agent. Keep it short, quote the exact words that matter, and say where the full text is, with the path of the file. If only a command printed it, save its output in a file in ${tmpdir()} first. Say so if you did not find something.`;
 
 /** The whole answer to a message is in the record. */
 const MAX_ANSWER = 2_000;

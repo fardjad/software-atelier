@@ -31,6 +31,11 @@ export interface AgentDefinition {
   readonly work: string;
   readonly capabilities: readonly string[];
   readonly systemInstructions: string;
+  /**
+   * When other agents should send this one a question. It then works for them in its own context
+   * and has no tools that edit project files. It cannot send another agent itself.
+   */
+  readonly answersAgents?: string;
   readonly defaults?: Partial<AgentDefaults>;
 }
 

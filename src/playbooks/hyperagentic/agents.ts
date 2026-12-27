@@ -1,7 +1,7 @@
 import type { AgentContribution } from "../../model/index.ts";
 
 const ASK_SCOUT =
-  "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the scout before you run it. Do short commands yourself.";
+  "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the scout before you run it. If a large output comes unexpectedly, let the scout read the file that it was saved in. Do short commands yourself, and check what the scout quotes before you rely on it for a decision.";
 
 export const HYPERAGENTIC_AGENTS: AgentContribution = {
   capabilities: [
@@ -52,6 +52,8 @@ export const HYPERAGENTIC_AGENTS: AgentContribution = {
       capabilities: ["research"],
       systemInstructions:
         "Answer the question you were sent with. Be short, quote exactly, and say where the full text is. Do not edit files, do not decide, and say so if sources contradict each other.",
+      answersAgents:
+        "Use it before a large output arrives, such as a full test run, a long log, a search across many files, or a long document. Say exactly what you want to know. Do not use it for short commands, or for a file that you have to read or edit yourself anyway.",
       defaults: { max: 2, costLimit: 0.25 },
     },
     {

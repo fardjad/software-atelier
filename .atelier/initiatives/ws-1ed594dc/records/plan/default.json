@@ -571,7 +571,32 @@
         "id": "step-scout-calls",
         "title": "Let agents send the scout",
         "description": "Give every agent except the scout a tool that asks the scout a question, for example which tests fail and why. The scout runs commands and reads in its own context with its own model. It returns a short answer with exact quotes and the location of the full output. The instructions of each agent say when to use it before a large output arrives, and when not to. If a large output comes unexpectedly, the agent lets the scout read the file that Pi saved. The scout cannot call another agent, and a scout that was sent starts even if the maximum is reached. Stopping the agent also stops its scout. The cost counts toward the task that asked. It has no tools that edit files, so it never waits for the agent that sent it. A scout that was sent never waits for a model or for access. If it cannot start or loses its access, the agent learns why right away and continues without it. Tests: `src/agent-scout.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:59:06.521Z",
+        "note": "Every agent except the scout can send the scout with a question and gets only its short answer. A sent scout starts even at the maximum, never waits for a model or access, and stops with the agent that sent it. Its cost counts toward the task that asked. Tested with real Pi instances and a simulated model. I also fixed the list of changed files, which could miss an edit made in the first second of a task.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/agent-scout.test.ts",
+              "src/application/signal-tasks.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/pi/pi-filter.test.ts",
+              "src/infrastructure/agents/pi/tools.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/changes/git-change-tracker.ts",
+              "src/model/agents.ts",
+              "src/plan-overview.test.ts",
+              "src/playbooks/hyperagentic/agents.ts",
+              "src/testing/agent-setup.ts"
+            ],
+            "fileCount": 13,
+            "artifacts": [],
+            "size": 37469
+          },
+          "taskId": "sig-29dac0a2.18"
+        }
       },
       {
         "id": "step-session-grouping",
@@ -925,7 +950,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:54:43.135Z"
+    "updatedAt": "2026-12-27T03:59:06.521Z"
   },
-  "updatedAt": "2026-12-27T03:54:43.196Z"
+  "updatedAt": "2026-12-27T03:59:06.590Z"
 }
