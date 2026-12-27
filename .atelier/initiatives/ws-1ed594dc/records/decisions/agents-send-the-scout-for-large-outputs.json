@@ -7,7 +7,7 @@
     "verdict": "Every agent except the scout can ask the scout to run commands or read something, and gets a short answer with exact quotes and the location of the full output. Instructions tell agents to do this before a large output arrives. The scout does not edit or decide, and cannot call another agent.",
     "rationale": "Large outputs then stay out of the context of expensive agents. The scout can miss something, so the full output stays available. The saving has not been measured.",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "dependsOn": [
       "there-are-six-agents",
       "pi-handles-large-outputs"
@@ -15,13 +15,26 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T21:49:17.149Z",
+    "updatedAt": "2026-12-27T22:55:06.922Z",
     "approval": {
       "confirmedAt": "2026-12-27T18:19:13.038Z",
       "kind": "quote",
       "quote": "can we give the expensive agents a routine worker and instruct them to use it when they think there's going to be too much output proactively? [...] yes",
       "at": "2026-12-26T21:49:17.149Z"
+    },
+    "replacement": {
+      "by": [
+        "agents-send-the-researcher-for-large-outputs"
+      ],
+      "reason": "The scout is called researcher as a role.",
+      "approval": {
+        "kind": "question",
+        "id": "q-role-names",
+        "quote": "Role, with names for who does it",
+        "at": "2026-12-27T22:41:04.055Z",
+        "answeredIn": "browser"
+      }
     }
   },
-  "updatedAt": "2026-12-27T18:19:13.038Z"
+  "updatedAt": "2026-12-27T22:55:06.922Z"
 }

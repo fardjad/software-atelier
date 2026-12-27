@@ -1,0 +1,27 @@
+{
+  "id": "agents-send-the-researcher-for-large-outputs",
+  "collection": "decisions",
+  "data": {
+    "id": "agents-send-the-researcher-for-large-outputs",
+    "title": "Agents send the researcher for large outputs",
+    "verdict": "Every role except the researcher can ask the researcher to run commands or read something, and gets a short answer with exact quotes and the location of the full output. Instructions tell agents to do this before a large output arrives. The researcher does not edit or decide, and cannot send another one.",
+    "rationale": "Large outputs then stay out of the context of expensive models. The researcher can miss something, so the full output stays available. The saving has not been measured. The researcher was called scout before.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "roles-replace-built-in-agents"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T22:55:06.129Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-role-names",
+      "quote": "Role, with names for who does it",
+      "at": "2026-12-27T22:41:04.055Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T22:55:06.129Z"
+}

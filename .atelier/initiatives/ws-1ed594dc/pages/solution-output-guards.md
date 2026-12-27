@@ -5,19 +5,19 @@ phase: discuss
 order: 10
 dependsOn:
   - pi-handles-large-outputs
-  - agents-send-the-scout-for-large-outputs
+  - agents-send-the-researcher-for-large-outputs
   - open-problems
 title: Large output handling
 summary: "An idea: store oversized tool results and give the agent a short
   extract with a link to the full text."
-updatedAt: 2026-12-27T16:56:11.316Z
+updatedAt: 2026-12-27T22:56:26.745Z
 ---
 
 Addresses large outputs that fill the context, from the list of [what is left](page:open-problems). It only applies to the [built-in agents](/archive/iter-2dbfc48b/pages/solution-agent-workers).
 
 ## What is decided
 
-Atelier uses what Pi does and does not shorten outputs itself for now. When an agent expects a lot of output, it sends the [scout](/archive/iter-2dbfc48b/pages/solution-agent-workers) and gets a short answer.
+Atelier uses what Pi does and does not shorten outputs itself for now. When an agent expects a lot of output, it sends the [researcher](/archive/iter-2dbfc48b/pages/solution-agent-workers) and gets a short answer.
 
 ## What Pi already does
 

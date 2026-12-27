@@ -4,7 +4,7 @@
   "data": {
     "id": "an-initiative-can-have-a-daily-cost-limit",
     "title": "An initiative can have a daily cost limit",
-    "verdict": "Besides the limit of each agent, an initiative can have a limit for each day. When it is reached, no new task starts until you allow more or the next day begins. Running tasks finish. It is off until you enter an amount.",
+    "verdict": "Besides the limit of each role, an initiative can have a limit for each day. When it is reached, no new task starts until you allow more or the next day begins. Running tasks finish. It is off until you enter an amount.",
     "rationale": "A limit for each task group does not stop many small tasks from becoming expensive while you are away.",
     "reversalCost": "cheap",
     "status": "accepted",
@@ -15,14 +15,14 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-27T02:15:23.930Z",
+    "updatedAt": "2026-12-27T22:57:04.860Z",
     "approval": {
       "kind": "question",
-      "id": "q-agents-20-total-limit",
-      "quote": "Yes, also a total for each day (recommended)",
-      "at": "2026-12-27T02:15:08.574Z",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T02:15:23.930Z"
+  "updatedAt": "2026-12-27T22:57:04.860Z"
 }

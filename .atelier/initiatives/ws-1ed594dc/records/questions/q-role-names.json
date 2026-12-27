@@ -1,0 +1,43 @@
+{
+  "id": "q-role-names",
+  "collection": "questions",
+  "data": {
+    "id": "q-role-names",
+    "phase": "discuss",
+    "title": "Is it called role, and what are the roles called?",
+    "prompt": "You decided that a capability is the whole setup for one kind of work, with its own instructions, model, and tools. You then suggested to call it a role. That fits: a role is something that somebody takes on, and an agent can have several.\n\nThe word is used in commands, plans, settings, and the interface for Playbooks, so it is best to choose before this is built. The names can change with it.\n\n**Example:** A plan step says today that it needs the capability `review`. Claude Code says that it can do this with `atelier listen --agent claude-code --can review`.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "persons",
+        "label": "Role, with names for who does it",
+        "description": "The roles are `assistant`, `architect`, `engineer` (hard code steps), `implementer` (clear code steps), `editor`, `researcher`, and `reviewer`. A step needs the role `reviewer`, an instance is called `reviewer-1`, and the command is `atelier listen --agent claude-code --role reviewer`. The names that you know come back. Only the scout becomes the researcher, and the engineer is new.",
+        "recommended": true
+      },
+      {
+        "id": "work",
+        "label": "Role, with names for the work",
+        "description": "The names stay `general`, `reason`, `implement-hard`, `implement`, `author`, `research`, and `review`. Plans and settings keep their values, and only the word changes. But the role `reason` or `implement` sounds odd."
+      },
+      {
+        "id": "capability",
+        "label": "Capability, as today",
+        "description": "No word changes. But a capability with a model and a cost limit is harder to understand, because it sounds like something that somebody can do, and not like a setup."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "persons"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T22:41:04.055Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T22:39:30.822Z",
+    "updatedAt": "2026-12-27T22:41:04.055Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T22:41:04.253Z"
+}

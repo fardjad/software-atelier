@@ -4,25 +4,26 @@
   "data": {
     "id": "built-in-agents-share-a-plan",
     "title": "Built-in agents share a plan",
-    "verdict": "Built-in agents execute plans in the first version. Each plan step has one capability and goes to an agent with that capability. All agents can see the plan, who is working on what, and what was done in the other steps. They see this in a token-efficient way, never as the whole context or all turns of another agent, and each agent decides how much it needs to look at.",
-    "rationale": "The main benefit of several agents is that each step runs with the agent and model that suit it. An agent that continues the work of another has to know what was done, and what others are changing at that moment. Repeating the full context would cost more than sharing the work saves. The first part was approved in the answer to question q-agents-4-plans.",
+    "verdict": "Built-in agents execute plans in the first version. Each plan step names one role and goes to an agent with that role. All agents can see the plan, who is working on what, and what was done in the other steps. They see this in a token-efficient way, never as the whole context or all turns of another agent, and each agent decides how much it needs to look at.",
+    "rationale": "The main benefit of several agents is that each step runs with the role and model that suit it. An agent that continues the work of another has to know what was done, and what others are changing at that moment. Repeating the full context would cost more than sharing the work saves. The first part was approved in the answer to question q-agents-4-plans.",
     "reversalCost": "hard",
     "status": "accepted",
     "dependsOn": [
-      "each-plan-step-has-one-capability",
+      "each-plan-step-names-one-role",
       "built-in-agents-go-first",
       "one-external-agent-handles-a-whole-plan"
     ],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T21:30:45.923Z",
+    "updatedAt": "2026-12-27T22:56:17.781Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:18:08.156Z",
-      "kind": "quote",
-      "quote": "seeing each other's work of course means seeing it in a token efficient way, it doesn't make sense to repeat the whole context/turns. The agent needs to be able to make smart decisions about seeing other's work",
-      "at": "2026-12-26T21:30:45.925Z"
+      "kind": "question",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T18:31:34.010Z"
+  "updatedAt": "2026-12-27T22:56:17.781Z"
 }

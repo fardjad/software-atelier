@@ -1,0 +1,27 @@
+{
+  "id": "you-can-change-a-connected-agent",
+  "collection": "decisions",
+  "data": {
+    "id": "you-can-change-a-connected-agent",
+    "title": "You can change a connected agent",
+    "verdict": "Under Agents, you can change the name of an external agent and its roles. This applies at once, also while it works or is not there. Its id stays, so its threads and the tasks that wait for it still belong to it. The next `listen` command that Atelier prints contains the change, and an agent that repeats its old command does not undo it.",
+    "rationale": "A signal that asks the agent to connect again would also work, but only when the agent has time for it, and it costs tokens. Atelier decides who gets a task, so the agent does not have to know. If you connect the agent again with another name or other roles than before, the new command counts.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "an-external-agent-works-for-one-initiative"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T22:55:08.255Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T22:55:08.255Z"
+}

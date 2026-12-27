@@ -4,26 +4,26 @@
   "data": {
     "id": "the-agent-of-a-step-runs-its-checks",
     "title": "The agent of a step runs its checks",
-    "verdict": "The agent that does a plan step runs the checks of that step, fixes what fails, and reports the results. An agent without a shell asks the scout, or reports that the checks did not run.",
+    "verdict": "The agent that does a plan step runs the checks of that step, fixes what fails, and reports the results. An agent without a shell asks the researcher, or reports that the checks did not run.",
     "rationale": "Checks are still commands, and no separate agent exists for them. An agent could report a wrong result, but the checks run again for the build report.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
-      "there-are-six-agents",
-      "each-plan-step-has-one-capability",
-      "agents-send-the-scout-for-large-outputs"
+      "roles-replace-built-in-agents",
+      "each-plan-step-names-one-role",
+      "agents-send-the-researcher-for-large-outputs"
     ],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-27T02:14:56.803Z",
+    "updatedAt": "2026-12-27T22:56:18.137Z",
     "approval": {
       "kind": "question",
-      "id": "q-agents-19-checks",
-      "quote": "The agent that did the step (recommended)",
-      "at": "2026-12-27T02:14:40.765Z",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T02:14:56.803Z"
+  "updatedAt": "2026-12-27T22:56:18.137Z"
 }

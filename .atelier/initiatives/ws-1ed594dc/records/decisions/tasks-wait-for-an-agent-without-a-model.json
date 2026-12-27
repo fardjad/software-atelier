@@ -4,8 +4,8 @@
   "data": {
     "id": "tasks-wait-for-an-agent-without-a-model",
     "title": "Tasks wait for an agent without a model",
-    "verdict": "If an active agent has no model yet, its tasks wait until you choose one. They do not go to the agent that you run yourself.",
-    "rationale": "There is one simple rule: an active agent keeps its tasks. The browser shows what is missing. If you turn an agent off, an external agent can get its tasks, except those that you chose this agent for.",
+    "verdict": "If an active role has no model yet, its tasks wait until you choose one. They do not go to the agent that you run yourself.",
+    "rationale": "There is one simple rule: an active role keeps its tasks. The browser shows what is missing. If you turn a role off, an external agent can get its tasks, except those that you chose this role for.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -15,14 +15,14 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-27T01:57:11.675Z",
+    "updatedAt": "2026-12-27T22:55:09.147Z",
     "approval": {
       "kind": "question",
-      "id": "q-agents-17-no-model",
-      "quote": "The task waits until you choose a model",
-      "at": "2026-12-27T01:56:57.256Z",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T21:53:58.851Z"
+  "updatedAt": "2026-12-27T22:55:09.147Z"
 }

@@ -1,0 +1,38 @@
+{
+  "id": "q-models-when",
+  "collection": "questions",
+  "data": {
+    "id": "q-models-when",
+    "phase": "discuss",
+    "title": "When do we build this?",
+    "prompt": "The plan for one language changes names in the whole project, also in the settings of agents and in the interface for Playbooks. This proposal changes the same places.\n\n**Example:** The plan renames parts of the interface with which an extension defines an agent. Without agents, these parts disappear shortly after.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "after",
+        "label": "After the plan for one language",
+        "description": "The plan does not have to change or be checked again. The gate for upgrades exists by then, so moving your settings is one more instruction for the agent. The price: some names are changed first and removed later, and authors of extensions change their code twice if a version is published in between.",
+        "recommended": true
+      },
+      {
+        "id": "before",
+        "label": "Before it",
+        "description": "Nothing is renamed that disappears later, and authors of extensions change their code once. But the plan has to wait, needs corrections in several steps, and has to be checked again. Your settings also need a conversion of their own, because there is no gate yet."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "before"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T22:38:30.795Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T22:37:17.504Z",
+    "updatedAt": "2026-12-27T22:38:30.795Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T22:38:30.942Z"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "roles-replace-built-in-agents",
+  "collection": "decisions",
+  "data": {
+    "id": "roles-replace-built-in-agents",
+    "title": "Roles replace built-in agents and capabilities",
+    "verdict": "A role, such as `reviewer`, is the whole setup for one kind of work: its instructions, model, thinking level, tools, skills, cost limit, and numbers of instances. An instance runs one role. There is no separate setup called agent, and no capability. The roles are `assistant`, `architect`, `engineer` (hard code steps), `implementer` (clear code steps), `editor`, `researcher`, and `reviewer`. Core defines the assistant, and Playbooks define the others. Your own agents, such as Claude Code, stay agents, and can have one or more roles.",
+    "rationale": "Almost every built-in agent had exactly one capability, so the two lists repeated each other. The architect was the exception, and it did hard code steps mainly because it had the strong model. The word role fits a setup with instructions and a model better than capability. Two setups for the same kind of work need two roles. Checks such as tests run as commands, without a role of their own.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T22:55:05.760Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-role-names",
+      "quote": "Role, with names for who does it",
+      "at": "2026-12-27T22:41:04.055Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T22:55:05.760Z"
+}

@@ -4,7 +4,7 @@
   "data": {
     "id": "agent-instructions-come-from-three-places",
     "title": "Agent instructions come from three places",
-    "verdict": "The Playbook defines its agents, including the system instructions of each one. You can optionally add instructions for each agent in an initiative, and they are stored with that initiative. Project files such as `AGENTS.md` are picked up the way a harness normally does it.",
+    "verdict": "The Playbook defines its roles, including the system instructions of each one. You can optionally add instructions for each role in an initiative, and they are stored with that initiative. Project files such as `AGENTS.md` are picked up the way a harness normally does it.",
     "rationale": "Each kind of rule has one place: what an agent is for, what is special about this initiative, and what applies to the whole project. The general assistant is part of Core, so Core defines its system instructions.",
     "reversalCost": "cheap",
     "status": "accepted",
@@ -17,13 +17,14 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T21:17:50.992Z",
+    "updatedAt": "2026-12-27T22:57:03.585Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:17:10.964Z",
-      "kind": "quote",
-      "quote": "what gets set from the template is the system instructions, then we have additional instructions that can optionally be set for the initiative and stored, and then we should do what a harness normally does with AGENTS.md and such in project. [...] Where the playbook defines agents, it also defines their system instructions. [...] separate per agent",
-      "at": "2026-12-26T21:17:50.994Z"
+      "kind": "question",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T18:17:10.964Z"
+  "updatedAt": "2026-12-27T22:57:03.585Z"
 }

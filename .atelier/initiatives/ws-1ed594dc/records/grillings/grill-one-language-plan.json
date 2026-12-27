@@ -14,70 +14,76 @@
     "reason": "limit",
     "repeat": true,
     "maxRounds": 5,
-    "note": "The plan was clear before. Since then, external agents say who they are and can be chosen for any task (page choose-the-agent). Check above all that the plan covers these new parts and that nothing in it became wrong.",
+    "note": "The last grilling stopped at its limit, right after six corrections that nobody has checked. Check above all these: data of an initiative that is missing on a branch, the listener in a workspace without an initiative, old commands in pages from 0.2.0, signals and Atelier Impact for each initiative, the new id in all signals, and the condition about old words.",
     "agent": "claude-code",
     "freshAgent": "claude-code",
-    "startedAt": "2026-12-27T22:04:45.236Z",
-    "finishedAt": "2026-12-27T22:22:11.399Z",
+    "startedAt": "2026-12-27T22:26:02.600Z",
+    "finishedAt": "2026-12-27T22:57:26.244Z",
     "rounds": [
       {
         "by": "interview",
-        "summary": "Compared the plan with the choice of external agents. The parts that it affects were corrected right before this round: the options of the listener, the route for external agents, the list of external agents in a workspace without data, and tasks that wait for a chosen agent. Nothing else was found.",
+        "summary": "Compared the six corrections of the last grilling with the code, with the data in `.atelier/.local/`, and with the templates of 0.2.0. They hold, and nothing else was found.",
         "found": [],
         "questions": [],
-        "at": "2026-12-27T22:05:05.157Z"
+        "at": "2026-12-27T22:26:32.996Z"
       },
       {
         "by": "fresh",
-        "summary": "An agent without earlier context compared the plan with the code and the decisions. It found one gap.",
+        "summary": "An agent without earlier context compared the plan with the code and the decisions. Nothing makes the execution fail in this repository. It found four gaps with branches and with an initiative that is replaced while programs run, and three details.",
         "found": [
-          "The trial with a real agent uses a copy of the workspace. The copy also has the open signal of this plan, and nobody renews its claim there. After at most 30 minutes, a built-in agent in the copy could start to execute the plan itself, which costs money."
+          "The local data of an initiative can lose its connection if its branch is upgraded later, because the agent does not know which new id to use.",
+          "A web app or a listener that already runs does not notice a switch to a branch that is not upgraded, and could write new data into it.",
+          "If two branches each have an initiative with the same id, switching between them deletes the local data of the first.",
+          "Programs that already run keep the costs and keys of a deleted initiative in memory, and use them for a new one with the same id.",
+          "The condition about old words has no exception for words that have a written reason, such as fresh.",
+          "Old commands in records and in the instructions of agents are not covered for other workspaces.",
+          "A listener that waits in an empty workspace could wait forever if you create a different initiative."
         ],
         "questions": [],
-        "at": "2026-12-27T22:08:26.856Z"
+        "at": "2026-12-27T22:32:34.268Z"
       },
       {
         "by": "interview",
-        "summary": "Corrected what the fresh agent found, and changed the plan for two comments of the user: external agents and the inbox now belong to one initiative.",
+        "summary": "Checked and corrected the seven points of the fresh agent, and compared the corrections with the decisions about keys and local data.",
         "found": [
-          "Before a trial on a copy, all open signals in the copy are now finished or cancelled, also the one of this plan.",
-          "The item of a signal and its task both have a field called agent, with different meanings. The step that merges them now says that they need two names.",
-          "The routes for the inbox and for external agents said that both cover all initiatives. They now name the initiative.",
-          "The step that gives this initiative a readable id left out the inbox and the list of external agents. The listener also needs the new id from then on.",
-          "The plan said that a listener waits in a workspace without an initiative. It now fails with a message, because it names its initiative, and waits only if the initiative disappears while it runs."
+          "Local data of an initiative that is missing on this branch now waits and is upgraded together with its branch. An agent reuses the id that the same initiative has already.",
+          "Programs that already run now compare the versions again, and stop with the prompt after a switch to a branch that is not upgraded.",
+          "If two branches have different initiatives with the same id, the local data is now set aside instead of deleted. Keys have to be entered again after such a switch.",
+          "When an initiative is deleted or replaced, the web app now forgets its costs, and its controller stops.",
+          "The condition about old words now accepts words that have a written reason.",
+          "The instructions for upgrading now also cover old commands in records and in the instructions for agents.",
+          "A listener that waits in an empty workspace now stops if you create a different initiative."
         ],
         "questions": [],
-        "at": "2026-12-27T22:16:54.357Z"
+        "at": "2026-12-27T22:33:18.605Z"
       },
       {
         "by": "fresh",
-        "summary": "Another agent without earlier context compared the plan with the code and the decisions. The order of the steps holds. It found six points.",
+        "summary": "Another agent without earlier context found that the rules for branches and for ids that are used again contradict each other, and suggested a simpler one. The other steps are fine.",
         "found": [
-          "Messages in the inbox and external agents of an initiative that is only missing on this branch are lost, and no condition would notice it.",
-          "A listener fails in a workspace without an initiative, but an accepted decision says that it waits.",
-          "Plan pages in workspaces from 0.2.0 contain an old command, and the instructions for upgrading do not cover it.",
-          "The snapshot and Atelier Impact count the signals of all initiatives, and no step separates them.",
-          "The new id of the initiative is only mentioned for open signals, but finished ones are used too.",
-          "No result can be free of old words if it contains the text of a page, so this condition cannot be met. The plan page also does not depend on the decisions about external agents and the inbox."
+          "The step for the gate promises to keep the open tasks of an initiative on another branch, but the code that closes them only changes two steps later.",
+          "One sentence lets Atelier close the tasks of an initiative that another one with the same id replaced, and another one says that they stay.",
+          "If a branch is upgraded on another machine, your local data keeps the old id, and nothing tells you.",
+          "The controller should stop whenever its initiative is not there, because a deletion through Git and a missing branch look the same.",
+          "Unsent text in the browser is stored under the id too, and is no longer shown after the id changes.",
+          "The plan page does not depend on the decision that you can change a connected agent. The new file with the version must not have a field called id, because 0.2.0 would otherwise open the workspace."
         ],
-        "questions": [],
-        "at": "2026-12-27T22:21:17.922Z"
+        "questions": [
+          "q-plan-local-key"
+        ],
+        "at": "2026-12-27T22:38:32.253Z"
       },
       {
         "by": "interview",
-        "summary": "Checked and corrected the six points of the fresh agent. None of them needs a decision of the user.",
+        "summary": "I replaced the rules for branches with your rule for local names, corrected everything from the last round, added the roles, and compared the new parts with the code.",
         "found": [
-          "The inbox and external agents of an initiative that is missing on this branch now stay. The code is fixed already, and the plan has a test with two initiatives.",
-          "A listener now waits in a workspace without an initiative, as the decision says. It only fails if there are others but not its own.",
-          "The instructions for upgrading now also replace old commands in current pages and in messages of open tasks. This is part of the step for the browser, which converts links in pages anyway.",
-          "The step for signals now separates the snapshot and Atelier Impact by initiative.",
-          "The new id of the initiative now goes into all signals and into the file that remembers the open initiative.",
-          "The condition about old words now covers names of fields and values that Atelier writes, and not the text of pages. The plan page depends on the decisions about external agents and the inbox."
+          "The index of changed files also has the id of the initiative in its name, and was missing in the list of local data.",
+          "The proposal still had one command for agents and capabilities. Roles and your own agents now have one each."
         ],
         "questions": [],
-        "at": "2026-12-27T22:22:11.399Z"
+        "at": "2026-12-27T22:57:26.244Z"
       }
     ]
   },
-  "updatedAt": "2026-12-27T22:22:11.468Z"
+  "updatedAt": "2026-12-27T22:57:26.314Z"
 }

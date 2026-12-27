@@ -1,0 +1,19 @@
+{
+  "id": "term-agents-role",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-role",
+    "area": "Agents",
+    "term": "Role",
+    "definition": "The setup for one kind of work, such as the editor. It has system instructions, a model, tools, a cost limit, and a minimum and maximum number of instances. A plan step names one role. The Playbook defines most roles, and Core defines the assistant.",
+    "aliases": [],
+    "invariants": [
+      "A role does not run. Its instances do.",
+      "An external agent can take one or more roles, but it brings its own model and tools.",
+      "A role gives no rights. Its instructions say what it should do.",
+      "It is not a skill. A skill is a set of instructions that an agent can load."
+    ],
+    "updatedAt": "2026-12-27T22:55:10.114Z"
+  },
+  "updatedAt": "2026-12-27T22:55:10.114Z"
+}

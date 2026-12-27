@@ -1,0 +1,28 @@
+{
+  "id": "local-data-has-the-id-and-the-creation-time",
+  "collection": "decisions",
+  "data": {
+    "id": "local-data-has-the-id-and-the-creation-time",
+    "title": "Local data is named after the id and the creation time of an initiative",
+    "verdict": "Files in `.atelier/.local/` and saved keys that belong to one initiative have its readable id and the time when it was created in their name, such as `api-20261219T185606388Z`. Only the time decides which initiative it is. The id in front is there so that you recognize it.",
+    "rationale": "A readable id can occur twice, for example on two branches, or after you delete an initiative and create a new one. The creation time is saved in each initiative and never changes, so each one keeps its own costs, conversations, open tasks, and keys, also when you switch the branch.\n\nIf an initiative gets another id, for example because it was upgraded on another machine, Atelier finds the data by the time and changes the name. A copy with the same creation time as an existing initiative is refused.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "an-initiative-has-a-readable-id",
+      "saved-keys-belong-to-a-project-folder"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T22:47:31.078Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-plan-local-key",
+      "quote": "Name them after the time when the initiative was created. Could this not be prefixed with the name of the initiative too? (e.g. <name>-<timestamp>) then it becomes clear when the user look at the folder",
+      "at": "2026-12-27T22:47:30.000Z",
+      "answeredIn": "cli"
+    }
+  },
+  "updatedAt": "2026-12-27T22:47:31.078Z"
+}

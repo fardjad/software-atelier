@@ -4,8 +4,8 @@
   "data": {
     "id": "agents-run-as-instances",
     "title": "Agents run as instances",
-    "verdict": "Each agent has a minimum and a maximum number of instances. More instances start when tasks are waiting, and idle ones above the minimum stop. A task goes to an instance when one is free and the other rules allow it. You select an instance to see its console and type in it, as if it ran in your terminal.",
-    "rationale": "The comparison is Kubernetes: an agent is like a deployment, an instance is like a pod, and a task is like a request. It is only a comparison. A task can also wait for a plan step or for another change to the code, and an instance clears its context between unrelated tasks. There is no separate way to start a chat, because you write to an instance.",
+    "verdict": "Each role has a minimum and a maximum number of instances. More instances start when tasks are waiting, and idle ones above the minimum stop. A task goes to an instance when one is free and the other rules allow it. You select an instance to see its console and type in it, as if it ran in your terminal.",
+    "rationale": "The comparison is Kubernetes: a role is like a deployment, an instance is like a pod, and a task is like a request. It is only a comparison. A task can also wait for a plan step or for another change to the code, and an instance clears its context between unrelated tasks. There is no separate way to start a chat, because you write to an instance.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -15,13 +15,14 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T22:18:15.246Z",
+    "updatedAt": "2026-12-27T22:55:08.545Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:17:36.724Z",
-      "kind": "quote",
-      "quote": "agent instanace = pod, capability = deployment -> min, max [...] yeah but we cannot stretch this analogy too much, task is like a request that gets routed to a pod when it's available and when other rules allow",
-      "at": "2026-12-26T22:18:15.246Z"
+      "kind": "question",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T18:17:36.724Z"
+  "updatedAt": "2026-12-27T22:55:08.545Z"
 }

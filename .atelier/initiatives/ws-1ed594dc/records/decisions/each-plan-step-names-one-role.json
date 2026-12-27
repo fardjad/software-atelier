@@ -1,0 +1,27 @@
+{
+  "id": "each-plan-step-names-one-role",
+  "collection": "decisions",
+  "data": {
+    "id": "each-plan-step-names-one-role",
+    "title": "Each plan step names one role",
+    "verdict": "Each plan step names one role, its dependencies, and acceptance checks. Plans contain no model or provider, and no agent such as Claude Code.",
+    "rationale": "Whoever has the role can take the step, and the models can change without changing the plan. A step that does not say its role only goes to your own agents.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "roles-replace-built-in-agents"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T22:55:05.943Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-role-names",
+      "quote": "Role, with names for who does it",
+      "at": "2026-12-27T22:41:04.055Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T22:55:05.943Z"
+}

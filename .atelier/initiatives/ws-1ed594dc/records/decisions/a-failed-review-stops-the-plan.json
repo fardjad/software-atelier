@@ -10,12 +10,12 @@
     "status": "accepted",
     "dependsOn": [
       "built-in-agents-share-a-plan",
-      "there-are-six-agents"
+      "roles-replace-built-in-agents"
     ],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-27T01:56:54.998Z",
+    "updatedAt": "2026-12-27T22:56:17.614Z",
     "approval": {
       "kind": "question",
       "id": "q-agents-16-review",
@@ -24,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T01:56:54.998Z"
+  "updatedAt": "2026-12-27T22:56:17.614Z"
 }

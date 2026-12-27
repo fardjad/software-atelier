@@ -1,0 +1,43 @@
+{
+  "id": "q-model-place",
+  "collection": "questions",
+  "data": {
+    "id": "q-model-place",
+    "phase": "discuss",
+    "title": "Do we still need agents between capabilities and instances?",
+    "prompt": "A built-in agent, such as the editor, is a setup that groups capabilities, instructions, a model, and tools. Today almost every agent has exactly one capability. Only the architect has two: `reason` and `implement-hard`.\n\n**Example:** A plan step needs `implement`. Atelier looks for an agent with this capability, finds the implementer, and starts the instance `implementer-1`. Without the layer, it starts `implement-1` directly.\n\nThe page [Capabilities, agents, and models](page:models-for-capabilities) compares the choices, and says what we would lose.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "merge",
+        "label": "No, only capabilities and instances",
+        "description": "A capability has its own instructions, model, tools, cost limit, and numbers of instances. There is one list instead of two. The names Architect and Editor disappear, and you choose Reason or Author. Your own agents stay agents, with one or more capabilities. This is the biggest change of the three.",
+        "recommended": true
+      },
+      {
+        "id": "capability",
+        "label": "Yes, but the model belongs to the capability",
+        "description": "Agents keep their instructions, tools, and numbers of instances. The model, the thinking level, and the cost limit move to the capability. This is smaller, but leaves two lists that are nearly the same."
+      },
+      {
+        "id": "agent",
+        "label": "Yes, as today",
+        "description": "Nothing changes. For hard steps with another model than for grillings, you would need one more agent."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "merge"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T22:38:29.187Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T22:37:17.116Z",
+    "updatedAt": "2026-12-27T22:38:29.187Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T22:38:29.334Z"
+}

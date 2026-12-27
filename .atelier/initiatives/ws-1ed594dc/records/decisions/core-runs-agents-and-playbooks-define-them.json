@@ -4,7 +4,7 @@
   "data": {
     "id": "core-runs-agents-and-playbooks-define-them",
     "title": "Core runs agents and Playbooks define them",
-    "verdict": "Core owns a minimal set of types, the running of agents, and the contract for their capabilities. Playbooks define their own agents through the public contract.",
+    "verdict": "Core owns a minimal set of types, the running of agents, and the contract for roles. Playbooks define their own roles through the public contract.",
     "rationale": "Core has to stay minimal and free of methodology. Requested by the user in chat on 2026-12-26. See [Agent controller](page:solution-agent-controller).",
     "reversalCost": "hard",
     "status": "accepted",
@@ -15,13 +15,14 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T22:18:48.207Z",
+    "updatedAt": "2026-12-27T22:55:07.485Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:18:23.746Z",
-      "kind": "quote",
-      "quote": "so now we using terms like task and work and job etc. we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
-      "at": "2026-12-26T22:18:48.207Z"
+      "kind": "question",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T18:18:23.746Z"
+  "updatedAt": "2026-12-27T22:55:07.485Z"
 }

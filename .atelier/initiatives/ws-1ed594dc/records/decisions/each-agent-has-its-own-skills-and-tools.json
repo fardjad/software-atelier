@@ -4,7 +4,7 @@
   "data": {
     "id": "each-agent-has-its-own-skills-and-tools",
     "title": "Each agent has its own skills and tools",
-    "verdict": "For each agent, you can turn skills, MCP servers, and single tools on or off. An MCP server without any tool that is on counts as off. These settings are shared with the initiative.",
+    "verdict": "For each role, you can turn skills, MCP servers, and single tools on or off. An MCP server without any tool that is on counts as off. These settings are shared with the initiative.",
     "rationale": "An agent with fewer tools is easier to keep on its work and reads shorter instructions. See [Model access and connections](page:solution-agent-access).",
     "reversalCost": "cheap",
     "status": "accepted",
@@ -14,13 +14,14 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T23:29:22.722Z",
+    "updatedAt": "2026-12-27T22:57:03.843Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:19:36.676Z",
-      "kind": "quote",
-      "quote": "I think we should also allow managing (overriding) MCP settings per capability, including enable/disable status and enabled tools (disabling all tools = disable MCP). those settings should be shared. [...] we should also allow enabling and disabling skills per agent",
-      "at": "2026-12-26T23:29:22.722Z"
+      "kind": "question",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T18:19:36.676Z"
+  "updatedAt": "2026-12-27T22:57:03.843Z"
 }

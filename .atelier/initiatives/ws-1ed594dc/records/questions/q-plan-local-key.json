@@ -1,0 +1,43 @@
+{
+  "id": "q-plan-local-key",
+  "collection": "questions",
+  "data": {
+    "id": "q-plan-local-key",
+    "phase": "discuss",
+    "title": "Two initiatives can have the same id. How does Atelier keep their local data apart?",
+    "prompt": "Some data of an initiative is not in Git. Its costs, the conversations with agents, open tasks, and the inbox stay on your machine in `.atelier/.local/`. The files are named after the id of the initiative.\n\nToday this id is random, such as `ws-1ed594dc`, so it never occurs twice. With the plan, you choose a readable id, such as `api`. That one can occur twice.\n\n**What goes wrong without a rule:**\n\n1. On the branch `feature-a` you create the initiative `api`. Its agents cost $4, which is saved in `usage/api.jsonl`.\n2. On the branch `feature-b` you create a different initiative, and also call it `api`.\n3. Atelier looks for its costs in `usage/api.jsonl` too. So the new initiative shows $4 that it never spent, and gets the open tasks of the other one.\n\nThe same happens if you delete `api` and create a new `api`.\n\n**What you decide:** only how the local files and the saved keys are named. In the interface, in commands, and in addresses, you see `api` in any case.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "created",
+        "label": "Name them after the time when the initiative was created",
+        "description": "The file is called `usage/20261219T185606388Z.jsonl`. This time is already saved in each initiative and never changes, and two initiatives practically never have the same one.\n\n- **In the example:** each `api` has its own costs, tasks, and keys. When you switch back to `feature-a`, its $4 are there again.\n- **Disadvantage:** if you look into `.atelier/.local/` yourself, the file name does not tell you which initiative it is.",
+        "recommended": true
+      },
+      {
+        "id": "id-simple",
+        "label": "Name them after the id, and start empty if it is a different initiative",
+        "description": "The file is called `usage/api.jsonl`.\n\n- **In the example:** on `feature-b`, Atelier notices that this is a different `api`. It moves the old data to a backup folder, starts empty, and asks for your key again. When you switch back to `feature-a`, it starts empty again. To get the $4 back, you copy them from the backup yourself.\n- **Advantage:** the file names are easy to read, and the code stays simple."
+      },
+      {
+        "id": "id-full",
+        "label": "Name them after the id, and swap the data when you switch",
+        "description": "The file is called `usage/api.jsonl`.\n\n- **In the example:** the same result as with the first option, because Atelier moves the data away and brings it back each time that you switch the branch.\n- **Disadvantage:** this needs the most code, with a rule for each case. It is how the plan is now, and the last check found that these rules contradict each other."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "created"
+      ],
+      "freeText": "Could this not be prefixed with the name of the initiative too? (e.g. <name>-<timestamp>) then it becomes clear when the user look at the folder",
+      "answeredAt": "2026-12-27T22:47:30.000Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-27T22:47:30.905Z",
+    "updatedAt": "2026-12-27T22:47:30.903Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T22:47:30.903Z"
+}

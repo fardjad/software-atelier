@@ -28,7 +28,7 @@ dependsOn:
 title: One language everywhere
 summary: How the code, all interfaces, and the documentation get the same words
   as the glossary.
-updatedAt: 2026-12-27T19:02:36.700Z
+updatedAt: 2026-12-27T22:57:26.041Z
 ---
 
 The glossary has one word for each thing, but the code and the interfaces still use older ones. This proposal brings everything in line: code, stored files, CLI, HTTP interface, extension interface, browser, agent instructions, and documentation.
@@ -104,7 +104,7 @@ A Playbook is a command and a route of its own. Everything that it registers is 
 | Records | `atelier record get --collection decisions <id>` | `atelier hyperagentic record get decisions <id>` |
 | Page templates | `atelier list-templates` | `atelier hyperagentic template list` |
 | Phases | `atelier outline` | `atelier hyperagentic phase list`. The outline still shows the phases |
-| Agents and capabilities | `atelier agents list` | `atelier agent list` shows all agents in groups, one for Core and one for each Playbook, because Core runs all of them |
+| Roles | `atelier agents list` | `atelier role list` shows all roles in groups, one for Core and one for each Playbook, because Core runs all of them. `atelier agent list` shows your own agents |
 | Routes for records | `/api/records/decisions` | `/api/initiatives/<initiative>/playbooks/hyperagentic/records/decisions` |
 | Routes of its own | `/api/ext/hyperagentic-software/…` | `/api/initiatives/<initiative>/playbooks/hyperagentic/…` |
 | Tools of built-in agents | `atelier_incorporate_decision` | `hyperagentic_incorporate_decision` |

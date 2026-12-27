@@ -1,0 +1,34 @@
+{
+  "id": "cmt-644c94df",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my6fng16",
+    "label": "\"How does Atelier find the local data of an initi…\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "How does Atelier find the local data of an initiative?",
+      "suffix": "Cheap",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "Please make it clear for me. I cannot understand this",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/questions",
+    "targetExcerpt": "How does Atelier find the local data of an initiative?",
+    "viewport": {
+      "width": 3056,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T22:41:34.736Z",
+  "signalId": "sig-7ebab61f",
+  "resolutionNote": "I rewrote the question with one example that shows what goes wrong, and what each option does in that example. Questions now also show Markdown, with larger text.",
+  "resolvedAt": "2026-12-27T22:43:41.879Z",
+  "handledBy": "claude-code"
+}

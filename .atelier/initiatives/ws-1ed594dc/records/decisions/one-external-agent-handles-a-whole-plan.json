@@ -9,12 +9,12 @@
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
-      "each-plan-step-has-one-capability"
+      "each-plan-step-names-one-role"
     ],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T20:12:12.427Z",
+    "updatedAt": "2026-12-27T22:56:17.954Z",
     "approval": {
       "confirmedAt": "2026-12-27T22:24:35.599Z",
       "kind": "quote",
@@ -22,5 +22,5 @@
       "at": "2026-12-27T21:52:52.443Z"
     }
   },
-  "updatedAt": "2026-12-27T22:24:35.599Z"
+  "updatedAt": "2026-12-27T22:56:17.954Z"
 }

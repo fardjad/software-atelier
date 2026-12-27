@@ -4,8 +4,8 @@
   "data": {
     "id": "you-can-choose-the-agent-for-a-task",
     "title": "You can choose the agent for a task",
-    "verdict": "Wherever you send work, you can select the agent that handles it: a built-in agent, or an external one such as Claude Code. The default is Auto, which uses fixed rules from the Playbook. Comments and accepted decisions go to the editor, and so do answers that only select an option. Answers in your own words and grilling go to the architect, sources to the scout, Self-Dev comments to the implementer, plan steps to the agent with the capability, and everything else to the assistant.",
-    "rationale": "Fixed rules are cheap and predictable, because no model has to read a signal to decide who gets it. You can still choose a stronger or cheaper agent when you know better. A reply is an exception: it goes to the agent of its thread. Simple answers first went to the architect too, which was expensive.",
+    "verdict": "Wherever you send work, you can select who handles it: a role, or an external agent such as Claude Code. The default is Auto, which uses fixed rules from the Playbook. Comments and accepted decisions go to the editor, and so do answers that only select an option. Answers in your own words and grilling go to the architect, sources to the researcher, Self-Dev comments to the implementer, plan steps to the role that they name, and everything else to the assistant.",
+    "rationale": "Fixed rules are cheap and predictable, because no model has to read a signal to decide who gets it. You can still choose a stronger or cheaper one when you know better. A reply is an exception: it goes to the role or agent of its thread. Simple answers first went to the architect too, which was expensive.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -15,13 +15,14 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T22:18:48.207Z",
+    "updatedAt": "2026-12-27T22:55:09.682Z",
     "approval": {
-      "confirmedAt": "2026-12-27T22:24:50.450Z",
-      "kind": "quote",
-      "quote": "the intention is to let the user recognize and choose the external agents as handler of tasks or things agents do. So for example we should be able to do these: 1. choose the external agent to handle a comment 2. choose the external agent to do a step of the task 3. choose the external agent to do the grilling",
-      "at": "2026-12-27T21:52:52.179Z"
+      "kind": "question",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:24:50.449Z"
+  "updatedAt": "2026-12-27T22:55:09.682Z"
 }

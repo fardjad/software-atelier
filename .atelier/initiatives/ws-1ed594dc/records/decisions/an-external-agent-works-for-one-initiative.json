@@ -4,8 +4,8 @@
   "data": {
     "id": "an-external-agent-works-for-one-initiative",
     "title": "An external agent works for one initiative",
-    "verdict": "A listener names its initiative: `atelier listen --agent claude-code --initiative <id>`. It only gets work of this one, and only the menus of this one offer it. The page Agents of each initiative has a prompt to copy, which connects an agent to it. You choose the kind of agent, such as Claude Code or Codex, and what it does.",
-    "rationale": "Built-in agents already belong to one initiative through their controller. An agent for all of them could get work of an initiative that you did not mean. An agent that works for two initiatives needs two listeners.",
+    "verdict": "A listener names its initiative: `atelier listen --agent <name> --initiative <id>`. It only gets work of this one, and only the menus of this one offer it. The page Agents of each initiative has a prompt to copy, which connects an agent to it. You choose the name of the agent and its roles. Atelier has no list of known agents.",
+    "rationale": "Built-in agents already belong to one initiative through their controller. An agent for all of them could get work of an initiative that you did not mean. An agent that works for two initiatives needs two listeners. The prompt is the same for every agent, so a new one needs no change in Atelier.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -14,13 +14,14 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-27T22:15:53.283Z",
+    "updatedAt": "2026-12-27T22:57:04.618Z",
     "approval": {
-      "kind": "comment",
-      "id": "cmt-2481c2fa",
-      "quote": "Wait, so external agent should not be listening for all. Each initiative in the agents tab in the UI should give the right prompt (easy to copy) to give to the agent to connect it to the web application and the right initiative. We should even have prompts for different types of agents",
-      "at": "2026-12-27T22:15:53.284Z"
+      "kind": "question",
+      "id": "q-model-place",
+      "quote": "No, only capabilities and instances",
+      "at": "2026-12-27T22:38:29.187Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:15:53.283Z"
+  "updatedAt": "2026-12-27T22:57:04.618Z"
 }

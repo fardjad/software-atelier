@@ -5,6 +5,10 @@ phase: plan
 order: 10
 dependsOn:
   - one-language
+  - you-can-change-a-connected-agent
+  - roles-replace-built-in-agents
+  - each-plan-step-names-one-role
+  - local-data-has-the-id-and-the-creation-time
   - an-external-agent-works-for-one-initiative
   - every-listener-names-its-agent
   - each-initiative-has-its-own-inbox
@@ -38,7 +42,7 @@ dependsOn:
 title: "One language everywhere: plan"
 summary: Fourteen steps that bring the code, all interfaces, and the
   documentation in line with the glossary.
-updatedAt: 2026-12-27T22:21:48.475Z
+updatedAt: 2026-12-27T22:57:25.750Z
 ---
 
 This plan carries out the proposal [One language everywhere](page:one-language). It changes names in the whole project. On the way, it simplifies signals and initiatives, and replaces migrations with a gate.
@@ -88,6 +92,8 @@ The prompt has the complete instructions of Core and of each Playbook, in the ri
 | Only the data on this machine is older, for example after you upgraded on another one | Atelier stops and shows a short prompt for this data |
 | The workspace is newer than Atelier | Atelier stops and says that you have to update it |
 
+Files on your machine that belong to one initiative have its id and the time when it was created in their name, such as `api-20261219T185606388Z`. **Example:** Two branches each have an initiative called `api`. Each one keeps its own costs and open tasks when you switch.
+
 A version only changes when existing data has to change, so most releases need no upgrade. Authors of Playbooks write instructions instead of migration code, and the `migrate` command disappears.
 
 This workspace changes together with each step. The last step tries the whole upgrade once more on a copy from before the plan.
@@ -109,7 +115,8 @@ This workspace changes together with each step. The last step tries the whole up
 | `record list`, `record get`, `record upsert`, `record delete`, each with `--collection <name>` | `hyperagentic record list <name>`, and the same for the others |
 | `operation run incorporate-decision` | `hyperagentic incorporate-decision` |
 | `operation describe incorporate-decision` | `hyperagentic incorporate-decision --help` |
-| `agents list`, `agents tools`, `agents set-tools` | `agent list`, `agent tools`, `agent set-tools` |
+| `agents list` | `role list` for the roles, and `agent list` for your own agents |
+| `agents tools`, `agents set-tools` | `role tools`, `role set-tools` |
 | `renew`, `release` | `signal renew`, `signal release` |
 | `ack` | `signal finish` |
 | `impact-report`, `save-impact-report` | `impact get`, `impact save` |
@@ -118,7 +125,7 @@ This workspace changes together with each step. The last step tries the whole up
 | `--lease <minutes>` | `--claim-for <minutes>` |
 | `--type <docType>` | `--type <page type>` |
 
-These stay: `serve`, `init`, `listen`, `finish`, `controller`, `outline`, `search`, `validate`, `drift`, `reconcile`, and `operation` for the operations of Core. The listener keeps its options `--agent`, `--initiative`, `--name`, `--can`, and `--target`.
+These stay: `serve`, `init`, `listen`, `finish`, `controller`, `outline`, `search`, `validate`, `drift`, `reconcile`, and `operation` for the operations of Core. The listener keeps its options `--agent`, `--initiative`, `--name`, `--role`, and `--target`.
 
 ## HTTP routes
 
@@ -130,7 +137,7 @@ Every route for the content of an initiative starts with `/api/initiatives/:id`,
 | `/api/config` | `/api/initiatives/:id` |
 | `/api/initiatives/:id/activate` | `/api/initiatives/:id/open` |
 | `/api/comments/flush` | `/api/initiatives/:id/comments/send` |
-| `/api/agent-settings/:agent` | `/api/initiatives/:id/agents/:agent/settings` |
+| `/api/role-settings/:role` | `/api/initiatives/:id/roles/:role/settings` |
 | `/api/records/decisions` | `/api/initiatives/:id/playbooks/hyperagentic/records/decisions` |
 | `/api/ext/hyperagentic-software/…` | `/api/initiatives/:id/playbooks/hyperagentic/…` |
 | `/api/migrate` | Removed |

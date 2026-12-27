@@ -5,12 +5,10 @@
     "id": "term-agents-agent",
     "area": "Agents",
     "term": "Agent",
-    "definition": "A named setup for certain kinds of work, such as the editor. It has system instructions, capabilities, a model, and a minimum and maximum number of instances. The Playbook defines most agents, and Core defines the assistant.",
+    "definition": "Who does the work: an instance of a role that Atelier runs, or an external agent that you run yourself. Instances of roles are also called built-in agents.",
     "aliases": [],
-    "invariants": [
-      "An agent does not run. Its instances do."
-    ],
-    "updatedAt": "2026-12-27T17:15:22.484Z"
+    "invariants": [],
+    "updatedAt": "2026-12-27T22:55:10.435Z"
   },
-  "updatedAt": "2026-12-27T17:15:22.484Z"
+  "updatedAt": "2026-12-27T22:55:10.435Z"
 }
