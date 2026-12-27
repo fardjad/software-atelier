@@ -581,12 +581,13 @@ describe("what agents cost", () => {
       await web.user.changeSharedSettings(["editor"], () => ({ costLimit: 1 }));
       await until("done", async () => (await web.taskOf(first))?.finishedAt);
 
+      // Not the first limit again, because the tab can still show that one.
       await web.user.changeSharedSettings(["editor"], () => ({
-        costLimit: 0.001,
+        costLimit: 0.002,
       }));
       await until("setup", async () => {
         const { settings } = web.tab.state();
-        return settings.editor?.costLimit === 0.001;
+        return settings.editor?.costLimit === 0.002;
       });
       const console = await web.openConsole("editor-1");
       await console.type("/clear");
