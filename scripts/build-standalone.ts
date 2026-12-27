@@ -174,6 +174,8 @@ await runCli(Bun.argv.slice(2), { playbooks: BUILTIN_PLAYBOOK_BUNDLES });
           "build",
           "--compile",
           "--minify",
+          "--no-compile-autoload-dotenv",
+          "--no-compile-autoload-bunfig",
           `--target=${target.bunTarget}`,
           "--outfile",
           binOut,

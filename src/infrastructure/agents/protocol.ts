@@ -21,6 +21,8 @@ export interface ControllerSetup {
   readonly settings: Readonly<Record<string, EffectiveSettings>>;
   /** Extensions of the workspace that can supply keys. */
   readonly keyExtensions: readonly KeyExtension[];
+  /** The source of Atelier, for tasks that change Atelier itself. */
+  readonly sourceDir?: string;
   /** Why no new task may start today. */
   readonly dayProblem?: string;
   /** What the web app does for agents, with one tool for each operation. */
@@ -33,6 +35,8 @@ export interface InstanceSetup {
   readonly cwd: string;
   readonly agent: AgentDefinition;
   readonly settings: EffectiveSettings["settings"];
+  /** Whether it may load the skills and MCP servers of the project. */
+  readonly trusted: boolean;
   readonly tools: readonly ToolInfo[];
   /** Null if the service could not be asked. */
   readonly models: readonly OfferedModel[] | null;
@@ -42,6 +46,8 @@ export interface InstanceSetup {
 export interface InstanceStart extends InstanceSetup {
   /** An empty folder that Pi uses for its own files. */
   readonly home: string;
+  /** The folder where the user keeps skills and MCP servers for Pi. */
+  readonly piDir: string;
   readonly retryDelayMs?: number;
 }
 
@@ -92,7 +98,7 @@ export interface ToInstance {
   readonly freeze: { readonly frozen: boolean };
   readonly models: InstanceSetup["models"];
   /** Loads skills and instructions again, and keeps the context. */
-  readonly reload: null;
+  readonly reload: Pick<InstanceSetup, "settings" | "trusted">;
   readonly console:
     | {
         readonly type: "show" | "resize";

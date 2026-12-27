@@ -10,6 +10,9 @@ import { readdir, readFile } from "node:fs/promises";
 
 export const MARK_VARIABLE = "ATELIER_INSTANCE_MARK";
 
+/** MCP servers last as long as the instance, so they have a mark of their own. */
+export const serverMark = (mark: string): string => `mcp-${mark}`;
+
 /** The process ids of everything with this mark, except the ones in `except`. */
 export async function findCommands(
   mark: string,

@@ -5,13 +5,13 @@ import type {
   ChangeTracker,
   DetectedChanges,
 } from "../../application/ports/change-tracker.ts";
+import { DOTENV_PATH } from "../dotenv.ts";
 
 /** Larger new files are left out, because each version would be stored. */
 const MAX_NEW_FILE = 5 * 1024 * 1024;
 const TIMEOUT_MS = 20_000;
 
 /** Agents read these changes, so files that may hold secrets never become part of them. */
-const DOTENV = /(^|\/)[^/]*\.env([./]|$)|(^|\/)\.env[^/]*(\/|$)/i;
 const NO_DOTENV = [".env*", "*.env", "*.env.*", ".env*/**"].map(
   (glob) => `:(exclude,glob,icase)**/${glob}`,
 );
@@ -212,7 +212,7 @@ export class GitChangeTracker implements ChangeTracker {
       const added: string[] = [];
       for (const path of listed.split("\0")) {
         // A path that ends with a slash is another repository.
-        if (!path || path.endsWith("/") || DOTENV.test(path)) continue;
+        if (!path || path.endsWith("/") || DOTENV_PATH.test(path)) continue;
         if (path.startsWith(`${own}/`)) continue;
         const info = await stat(join(root, path)).catch(() => null);
         if (info && info.size <= MAX_NEW_FILE) added.push(path);

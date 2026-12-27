@@ -15,6 +15,7 @@ import {
   operationToolName,
   runAtelierTool,
 } from "./atelier-tools.ts";
+import { codeVersion, sourceFolder } from "./code-version.ts";
 import { getErrorMessage } from "./errors.ts";
 import { REFUSED } from "./hub-codes.ts";
 import {
@@ -46,6 +47,8 @@ export type AgentsSocketData = { readonly initiativeId: string } & (
   | {
       readonly kind: "controller";
       readonly controllerId: string;
+      /** What code it runs. */
+      readonly code: string | null;
       peer?: Peer;
       /** It said goodbye, so its agents do not count as active any longer. */
       done?: boolean;
@@ -75,6 +78,7 @@ interface Room {
   /** Done when the groups from before are there. */
   readonly loaded: Promise<void>;
   skills: readonly string[];
+  outdated: boolean;
   usage: AgentsUsage;
   dayLimit: number | null;
   readonly tabs: Set<Socket>;
@@ -178,6 +182,9 @@ export function createAgentHub(options: {
 
   const history = createRunHistory(workspaceDir);
   const usageLog = createUsageLog(workspaceDir);
+  // Read once, because this process keeps the code that it started with.
+  const code = codeVersion();
+  const sourceDir = sourceFolder();
 
   /** Why no new task may start today, if that is so. */
   const dayProblem = (
@@ -226,6 +233,7 @@ export function createAgentHub(options: {
       groups,
       loaded: load(id, groups).catch(report),
       skills: [],
+      outdated: false,
       usage: NO_USAGE,
       dayLimit: null,
       tabs: new Set(),
@@ -267,6 +275,7 @@ export function createAgentHub(options: {
     return {
       ...room.state,
       connected: room.controller !== undefined,
+      outdated: room.outdated,
       agents: setup.agents,
       settings: Object.fromEntries(
         Object.entries(setup.settings).map(([id, s]) => [id, s.shared]),
@@ -311,6 +320,7 @@ export function createAgentHub(options: {
         capabilities: catalog.capabilities,
         settings,
         keyExtensions,
+        ...(sourceDir ? { sourceDir } : {}),
         ...(problem ? { dayProblem: problem } : {}),
         tools: [
           ...ATELIER_TOOLS,
@@ -578,6 +588,7 @@ export function createAgentHub(options: {
       hear: (name, value) => hear(room, ws, name, value),
     });
     room.controller = ws;
+    room.outdated = data.code !== null && data.code !== code;
     room.sentSetup = "";
     // Its tasks from before a restart of the web app arrive again.
     await refresh(initiativeId);
@@ -724,7 +735,12 @@ export function createAgentHub(options: {
                 instanceId: decodeURIComponent(id),
               }
             : section === "controller" && controllerId
-              ? { kind: "controller", initiativeId, controllerId }
+              ? {
+                  kind: "controller",
+                  initiativeId,
+                  controllerId,
+                  code: searchParams.get("code"),
+                }
               : undefined;
       if (data && server.upgrade(request, { data })) return undefined;
       return new Response("Not Found", { status: 404 });

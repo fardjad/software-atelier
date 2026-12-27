@@ -1,4 +1,5 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+// These options keep Bun from loading the .env files and the bunfig.toml of the project.
 import { runCli } from "./cli.ts";
 import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 

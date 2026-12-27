@@ -35,6 +35,50 @@ interface AgentsViewProps {
   readonly onNavigate: (view: AgentsViewTarget) => void;
 }
 
+const WARNING = {
+  backgroundColor: "var(--warn-subtle)",
+  borderColor: "var(--warn-border)",
+  color: "var(--warn-text)",
+};
+
+/** Agents work without the skills and MCP servers of the project until somebody trusts it. */
+function TrustQuestion({ asks }: { readonly asks: boolean }) {
+  const answer = (trusted: boolean) =>
+    agentsSource.act({ type: "trust-project", trusted });
+  return (
+    <div
+      role={asks ? "alert" : undefined}
+      className="at-border flex flex-wrap items-center gap-x-4 gap-y-2 border px-3 py-2 text-sm"
+      style={asks ? WARNING : undefined}
+      data-atelier-component="agents-project-trust"
+    >
+      <p className="min-w-0 flex-1 basis-72">
+        {asks
+          ? "This project brings its own skills or MCP servers, which can run programs. Agents work without them until you trust the project."
+          : "Agents work without the skills and MCP servers of this project, because you do not trust it."}
+      </p>
+      <span className="flex gap-2">
+        <button
+          type="button"
+          className="at-btn-secondary px-2.5 py-1 text-xs font-semibold"
+          onClick={() => answer(true)}
+        >
+          Trust this project
+        </button>
+        {asks && (
+          <button
+            type="button"
+            className="at-btn-secondary px-2.5 py-1 text-xs"
+            onClick={() => answer(false)}
+          >
+            Work without them
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
+
 const SECTIONS = [
   { id: "instances", label: "Instances" },
   { id: "costs", label: "Costs" },
@@ -82,11 +126,7 @@ export function AgentsView({
         <p
           role="alert"
           className="border px-3 py-2 text-sm"
-          style={{
-            backgroundColor: "var(--warn-subtle)",
-            borderColor: "var(--warn-border)",
-            color: "var(--warn-text)",
-          }}
+          style={WARNING}
           data-atelier-component="agents-day-limit-reached"
         >
           The agents used what they may cost today, so no new task starts.{" "}
@@ -124,6 +164,21 @@ export function AgentsView({
             Open Connections
           </button>
         </p>
+      )}
+      {state.outdated && (
+        <p
+          role="alert"
+          className="border px-3 py-2 text-sm"
+          style={WARNING}
+          data-atelier-component="agents-restart-needed"
+        >
+          The code of Atelier changed. The controller and its instances still
+          run the older code. Stop the controller with Ctrl+C in its terminal,
+          and start it again.
+        </p>
+      )}
+      {state.trust && state.trust !== "trusted" && (
+        <TrustQuestion asks={state.trust === "asks"} />
       )}
       {view.instanceId ? (
         <InstanceConsole

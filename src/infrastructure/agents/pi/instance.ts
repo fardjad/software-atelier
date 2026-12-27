@@ -3,12 +3,16 @@
  * works on what the controller gives it. Everything that needs the workspace or a key is asked
  * from the controller.
  */
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
   createAgentSessionFromServices,
   createAgentSessionRuntime,
   createAgentSessionServices,
+  createCodemodeExtension,
+  createMcpExtension,
+  createToolSearchExtension,
   type ExtensionAPI,
   type ExtensionContext,
   InteractiveMode,
@@ -19,7 +23,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 import type { AskedQuestion } from "../../../model/index.ts";
-import { endCommands, MARK_VARIABLE } from "../commands.ts";
+import { endCommands, MARK_VARIABLE, serverMark } from "../commands.ts";
 import { getErrorMessage } from "../errors.ts";
 import { TASK_INSTRUCTIONS } from "../instructions.ts";
 import type { Entry } from "../model.ts";
@@ -39,12 +43,13 @@ import type {
   ToInstance,
 } from "../protocol.ts";
 import { createBrowserTerminal } from "./browser-terminal.ts";
+import { allowedServers, readServers } from "./mcp.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
+import { protectSecrets } from "./secrets.ts";
 import {
   ASK_TOOL,
   addAtelierTools,
-  atelierToolNames,
   describeInput,
   FINISH_TOOL,
 } from "./tools.ts";
@@ -64,6 +69,7 @@ process.on("message", (message) => controller.receive(message));
 // The controller is gone. Pi has to end in its own way, because its commands would go on.
 process.on("disconnect", () => {
   void endCommands(mark, [process.pid]);
+  void endCommands(serverMark(mark), []);
   setTimeout(() => process.exit(1), 3_000);
   process.kill(process.pid, "SIGTERM");
 });
@@ -484,11 +490,15 @@ function explain(message: string): Partial<FromInstance["settled"]> {
   };
 }
 
+/** Done when nothing loads its skills and servers again. */
+let loading: Promise<unknown> = Promise.resolve();
+
 /** Starts a turn. The end arrives as `agent_settled`, unless it never started. */
 const run = async (start: () => Promise<void>) => {
   mode = "starting";
   interrupted = false;
   try {
+    await loading;
     await start();
   } catch (error) {
     if (isIdle()) return;
@@ -519,7 +529,8 @@ const { terminal, handle } = createBrowserTerminal((text) =>
 );
 let tui: TUI | undefined;
 let { models } = setup;
-const { settings, agent, tools } = setup;
+const { agent, tools } = setup;
+let { settings, trusted } = setup;
 const agentDir = join(setup.home, "pi");
 const modelRuntime = await ModelRuntime.create({
   authPath: join(agentDir, "auth.json"),
@@ -533,12 +544,19 @@ offer(models);
 
 const settingsManager = SettingsManager.inMemory({
   quietStartup: true,
+  defaultTools: [
+    "read",
+    "edit",
+    "write",
+    ...(settings.shell ? ["bash"] : ["grep", "find", "ls"]),
+  ],
   doubleEscapeAction: "none",
   // One line for each step of the wheel is slow, and browsers move about three.
   fullscreenWheelScrollLines: 3,
   terminal: { hyperlinks: true },
   ...(setup.retryDelayMs ? { retry: { baseDelayMs: setup.retryDelayMs } } : {}),
 });
+settingsManager.setProjectTrusted(trusted);
 const runtime = await createAgentSessionRuntime(
   async ({ cwd, sessionManager, sessionStartEvent }) => {
     const services = await createAgentSessionServices({
@@ -549,12 +567,36 @@ const runtime = await createAgentSessionRuntime(
       resourceLoaderOptions: {
         // Extensions of the project would run right away. The two below are still loaded.
         noExtensions: true,
-        appendSystemPrompt: [
-          TASK_INSTRUCTIONS,
-          agent.systemInstructions,
-          settings.additionalInstructions,
-        ].filter(Boolean),
+        additionalSkillPaths: [join(setup.piDir, "skills")].filter(existsSync),
+        skillsOverride: ({ skills, diagnostics }) => ({
+          skills: skills.filter((s) => !settings.skillsOff.includes(s.name)),
+          diagnostics,
+        }),
+        // A function, because a reload can bring new instructions.
+        appendSystemPromptOverride: () =>
+          [
+            TASK_INSTRUCTIONS,
+            agent.systemInstructions,
+            settings.additionalInstructions,
+          ].filter(Boolean),
         extensionFactories: [
+          createCodemodeExtension(),
+          createToolSearchExtension(),
+          createMcpExtension({
+            logPath: join(agentDir, "mcp.log"),
+            loadConfig: () =>
+              allowedServers(
+                readServers(setup.piDir, setup.cwd, trusted),
+                settings.mcpTools,
+                { [MARK_VARIABLE]: serverMark(mark) },
+              ),
+            // What a console changes there would only apply to this instance.
+            updateConfig: () => {
+              throw new Error("Choose the tools in the settings of the agent");
+            },
+            openUrl: () => {},
+          }),
+          protectSecrets,
           {
             name: "atelier-work",
             factory: (pi) => {
@@ -591,13 +633,8 @@ const runtime = await createAgentSessionRuntime(
       ...(sessionStartEvent ? { sessionStartEvent } : {}),
       ...(model ? { model } : {}),
       thinkingLevel: settings.thinking,
-      tools: [
-        "read",
-        "edit",
-        "write",
-        ...(settings.shell ? ["bash"] : ["grep", "find", "ls"]),
-        ...atelierToolNames(tools),
-      ],
+      // Scripts of codemode could call it although the model does not see it.
+      ...(settings.shell ? {} : { excludeTools: ["bash", "powershell"] }),
     });
     return { ...created, services, diagnostics: services.diagnostics };
   },
@@ -651,7 +688,13 @@ onTold = (name, data) => {
       if (mode === "working") void runtime.session.abort();
       return;
     case "reload":
-      if (isIdle()) void runtime.session.prompt(`/${RELOAD_COMMAND}`);
+      ({ settings, trusted } = data as ToInstance["reload"]);
+      settingsManager.setProjectTrusted(trusted);
+      loading = loading
+        .then(() => runtime.session.prompt(`/${RELOAD_COMMAND}`))
+        .catch((error) =>
+          tell("entry", { kind: "note", text: getErrorMessage(error) }),
+        );
       return;
     case "claim":
       claimUntil = (data as ToInstance["claim"]).until;

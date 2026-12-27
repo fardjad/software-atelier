@@ -157,6 +157,8 @@ export interface ControllerState {
   readonly ownAccess: Readonly<Record<string, ModelAccess>>;
   /** The names of the extensions that can supply a key. */
   readonly keyExtensions: readonly string[];
+  /** Null if the project brings no skills or MCP servers of its own. */
+  readonly trust: "asks" | "trusted" | "untrusted" | null;
   /** By agent. Why it cannot start, such as a missing model. */
   readonly problems: Readonly<Record<string, string>>;
 }
@@ -177,6 +179,7 @@ export const EMPTY_CONTROLLER_STATE: ControllerState = {
   sharedAccess: NO_ACCESS,
   ownAccess: {},
   keyExtensions: [],
+  trust: null,
   problems: {},
 };
 
@@ -222,6 +225,8 @@ export interface AgentsState extends ControllerState {
   /** What the initiative may cost each day, in dollars. */
   readonly dayLimit: number | null;
   readonly connected: boolean;
+  /** Whether the controller runs other code than the web app. */
+  readonly outdated: boolean;
   readonly agents: readonly AgentInfo[];
   readonly settings: Readonly<Record<string, AgentSettings>>;
   /** By agent. */
@@ -279,6 +284,8 @@ export const agentActionSchema = z.discriminatedUnion("type", [
     /** Missing if the saved one stays. It goes to the controller and is never sent back. */
     key: z.string().min(1).exactOptional(),
   }),
+  /** Whether agents may load the skills and MCP servers of the project. */
+  z.object({ type: z.literal("trust-project"), trusted: z.boolean() }),
   z.object({ type: z.literal("check-model-access"), ...forAgent }),
   /** Removes the access that only this agent has. */
   z.object({ type: z.literal("use-shared-access"), agentId: z.string() }),

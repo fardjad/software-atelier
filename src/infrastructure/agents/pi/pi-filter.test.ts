@@ -11,7 +11,7 @@ import {
 } from "../../../testing/model-service.ts";
 import type { InstanceProcess } from "../controller.ts";
 import { createStartInstance } from "../instance-process.ts";
-import type { FromInstance } from "../protocol.ts";
+import type { FromInstance, InstanceSetup } from "../protocol.ts";
 
 const COLS = 110;
 const ROWS = 40;
@@ -38,18 +38,24 @@ class Console {
     allowProposedApi: true,
   });
   readonly process: InstanceProcess;
+  readonly settings: InstanceSetup["settings"];
 
   constructor(cwd: string) {
     const agent = CORE_AGENTS.agents[0];
     if (!agent) throw new Error("There is no agent");
-    const { settings } = effectiveSettings(agent);
+    this.settings = {
+      ...effectiveSettings(agent).settings,
+      model: MODEL,
+      shell: false,
+    };
     const start = createStartInstance({ env: { ...process.env, HOME: cwd } });
     this.process = start(
       {
         instanceId: "assistant-1",
         cwd,
         agent,
-        settings: { ...settings, model: MODEL, shell: false },
+        settings: this.settings,
+        trusted: true,
         models: null,
         tools: [
           {
@@ -273,7 +279,10 @@ describe("Pi in a console of Atelier", () => {
     });
     // Atelier reloads an instance without a visible command, and the context stays.
     const draws = c.count("draw");
-    c.process.tell("reload", null);
+    c.process.tell("reload", {
+      settings: c.settings,
+      trusted: true,
+    });
     await c.until("reloaded", () => c.count("draw") > draws);
     await Bun.sleep(300);
     expect(c.screen()).toContain("Run one");

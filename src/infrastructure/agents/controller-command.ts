@@ -1,9 +1,13 @@
 /** `atelier controller`: runs the agents of one initiative in this terminal. */
+import { createInterface, type Interface } from "node:readline";
 import { linkToApp } from "./app-link.ts";
+import { bunOptionsProblem } from "./bun-options.ts";
+import { codeVersion } from "./code-version.ts";
 import { createController } from "./controller.ts";
 import { createStartInstance } from "./instance-process.ts";
 import { createKeySuppliers, type KeyExtension } from "./key-suppliers.ts";
 import { createModelAccesses } from "./model-access.ts";
+import { openProjectTrust } from "./project-trust.ts";
 import type { ControllerSetup } from "./protocol.ts";
 import { systemSecretStore } from "./secret-store.ts";
 
@@ -15,8 +19,11 @@ export async function runController(options: {
   readonly url: string;
 }): Promise<void> {
   const { initiativeId, url } = options;
+  const problem = await bunOptionsProblem();
+  if (problem) throw new Error(problem);
   const store = systemSecretStore();
   let extensions: readonly KeyExtension[] = [];
+  let answers: Interface | undefined;
   let refused: string | undefined;
   let finish = () => {};
   const finished = new Promise<void>((resolve) => {
@@ -31,6 +38,7 @@ export async function runController(options: {
     url,
     initiativeId,
     controllerId: crypto.randomUUID(),
+    code: codeVersion(),
     hear: (name, data) => {
       if (name === "setup")
         extensions = (data as ControllerSetup).keyExtensions;
@@ -54,6 +62,26 @@ export async function runController(options: {
     app,
     startInstance: createStartInstance(),
     log: say,
+    appUrl: url,
+    trust: ({ cwd }) => openProjectTrust(cwd),
+    askForTrust: (project) => {
+      say(
+        `${project} brings its own skills or MCP servers, which can run programs. Agents work without them until you trust the project.`,
+      );
+      if (!process.stdin.isTTY) return say("Answer in the browser.");
+      say("Do you trust it? Type yes or no here, or answer in the browser.");
+      answers = createInterface({ input: process.stdin });
+      // It would take Ctrl+C from the terminal otherwise.
+      answers.on("SIGINT", () => process.emit("SIGINT"));
+      answers.on("line", (line) => {
+        const typed = line.trim().toLowerCase();
+        if (!["y", "yes", "n", "no"].includes(typed)) return;
+        controller.hear("act", {
+          type: "trust-project",
+          trusted: typed.startsWith("y"),
+        });
+      });
+    },
     access: () =>
       createModelAccesses({
         initiativeId,
@@ -78,6 +106,7 @@ export async function runController(options: {
 
   await finished;
   clearTimeout(waitingNote);
+  answers?.close();
   await controller.stop();
   // Let the last message leave.
   await Bun.sleep(20);

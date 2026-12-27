@@ -140,6 +140,18 @@ The settings of each agent are saved in `initiatives/<id>/agents/<agent>.json` i
 
 You can type to an agent in its console in the browser. What you type while it works changes its current tasks, and with Alt+Enter it waits until they are done. If the agent has nothing to do, your message is a new task that knows what was said before, until you type `/clear` or the agent gets another task. Esc stops it. If an agent needs something from you, it asks a question. You can answer in its console or on the page with the open questions, whichever is easier, and the agent then continues. Until then, it keeps the project files and the page that it is changing, and other tasks that need them say what they wait for. Research goes on. Pages that it cannot finish yet show the question. If the instance ends in the meantime, both become free, and another instance continues once you answer. An agent can accept a decision if you tell it to, and the decision then shows your message.
 
+Agents get the instructions of the project, such as its `AGENTS.md`, and the skills and MCP servers from your setup of Pi: `~/.agents/skills/`, `~/.pi/agent/skills/`, and `~/.pi/agent/mcp.json`. A project can bring its own in `.agents/skills/`, `.pi/skills/`, and `.pi/mcp.json`. They can run programs, so the controller asks once whether you trust the project, in the browser and in its terminal. Your answer is saved in `~/.config/atelier/trusted-projects.json`, outside the project. The settings of an agent can turn off skills, servers, and single tools. Agents do not load your other settings, extensions, or logins of Pi. MCP servers from your own setup start in the folder of the project, as in Pi, so a server that runs with `bun` or `npx` reads the configuration of the project.
+
+The file tools of agents refuse to open `.env` files, except templates such as `.env.example`, and the instructions tell agents not to read them. An agent with a shell can still do it.
+
+Bun loads the `.env` files and the `bunfig.toml` of the folder where it starts, and a `bunfig.toml` can run code. The installed `atelier` program turns that off. If you start `src/bin.ts` with `bun` yourself, add the options, because the controller refuses to start without them:
+
+```sh
+bun --no-env-file --config=/dev/null src/bin.ts controller --initiative <id>
+```
+
+A Self-Dev comment goes to the implementer, which changes the source of Atelier itself. If the web app does not come back after such a change, the controller lists the changed files in its terminal, so that you can repair them. The controller and its instances keep the code that they started with, and the browser tells you when to restart them.
+
 Atelier records the tokens and the cost of every request to a model, and shows them for each agent, each task, and the initiative under Costs. These numbers stay on your machine, in `.atelier/.local/agents/usage/`. If the service does not say what a request cost, the cost comes from its price list, so it can differ from your invoice. Without a price, the cost is unknown.
 
 Each agent has a limit for what one task may cost. The agent stops there and asks you, and it continues when you allow more in its console or in the settings. You can also set a limit for each day under Costs, which is off until you enter an amount. When it is reached, running tasks finish, and no new task starts until you allow more or the next day begins on the clock of your machine. This includes messages in a console. Atelier checks limits between requests, so one large request can go over a limit, and unknown costs do not count.

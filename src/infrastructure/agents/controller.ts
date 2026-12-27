@@ -3,6 +3,7 @@
  * instances, keeps the claims, and saves the results. It knows neither the workspace nor the SDK
  * that runs an agent.
  */
+import { join } from "node:path";
 import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
 import { describeTask } from "../../application/signal-tasks.ts";
 import {
@@ -13,6 +14,7 @@ import {
   type UserMessage,
 } from "../../model/index.ts";
 import type { AppLink } from "./app-link.ts";
+import { filesChangedSince } from "./changed-files.ts";
 import { getErrorMessage } from "./errors.ts";
 import {
   type AgentAction,
@@ -25,6 +27,7 @@ import {
 } from "./model.ts";
 import type { ModelAccesses } from "./model-access.ts";
 import { DisconnectedError } from "./peer.ts";
+import type { ProjectTrust } from "./project-trust.ts";
 import type {
   AskCall,
   Asked,
@@ -88,6 +91,9 @@ export const CONTROLLER_TIMES: ControllerTimes = {
   interruptMs: 10_000,
 };
 
+/** The action of a comment that asks for a change to Atelier itself. */
+const SELF_DEV = "self-dev-edit";
+
 /** After this many failed starts in a row, an agent stops trying. */
 const MAX_FAILED_STARTS = 3;
 
@@ -142,6 +148,11 @@ export function createController(options: {
   /** Null as long as nothing can run an agent. All tasks then stay with your own agent. */
   readonly startInstance: StartInstance | null;
   readonly access: (setup: ControllerSetup) => ModelAccesses;
+  readonly trust?: (setup: ControllerSetup) => Promise<ProjectTrust>;
+  /** Asks the user in the terminal. The browser asks as well. */
+  readonly askForTrust?: (project: string) => void;
+  /** Where the web app is, for agents that change Atelier itself. */
+  readonly appUrl?: string;
   readonly times?: Partial<ControllerTimes>;
   readonly log?: (text: string) => void;
 }): Controller {
@@ -150,6 +161,7 @@ export function createController(options: {
   const times = { ...CONTROLLER_TIMES, ...options.times };
   let setup: ControllerSetup | undefined;
   let access: ModelAccesses | undefined;
+  let trust: ProjectTrust | undefined;
   let stopped = false;
   const instances = new Map<string, Instance>();
   const failedStarts = new Map<string, number>();
@@ -189,6 +201,7 @@ export function createController(options: {
   const state = (): ControllerState => ({
     ...EMPTY_CONTROLLER_STATE,
     ...access?.state(),
+    trust: trust?.state() ?? null,
     problems: problems(),
     instances: [...instances.values()].map(
       ({
@@ -258,6 +271,7 @@ export function createController(options: {
           cwd: setup.cwd,
           agent,
           settings,
+          trusted: isTrusted(),
           tools: setup.tools,
           models: access?.modelsFor(agent.id) ?? null,
         },
@@ -688,6 +702,7 @@ export function createController(options: {
     setPaused(instance, false);
     delete instance.waitsForAccess;
     instance.status = "idle";
+    if (instance.next === "reload") reload(instance);
     publishGroup(work);
     publish();
     schedule();
@@ -758,6 +773,33 @@ export function createController(options: {
     publish();
   };
 
+  /** The web app is gone for good, maybe because of what an agent changed. Somebody has to know. */
+  const nameChanges = async (instance: Instance) => {
+    const since = instance.work?.group.startedAt;
+    if (!since || !setup) return;
+    const dirs = new Set([setup.cwd]);
+    if (
+      setup.sourceDir &&
+      instance.work?.items.some((i) => i.action === SELF_DEV)
+    ) {
+      dirs.add(setup.sourceDir);
+    }
+    const files = (
+      await Promise.all(
+        [...dirs].map(async (dir) =>
+          (await filesChangedSince(dir, since)).map((f) => join(dir, f)),
+        ),
+      )
+    ).flat();
+    log(
+      `${instance.id} pauses, because the web app is away for too long. ${
+        files.length > 0
+          ? `These files changed while it worked:\n${files.map((f) => `  ${f}`).join("\n")}`
+          : "No file changed while it worked."
+      }`,
+    );
+  };
+
   /** Asks whether the tasks are still there, and extends the claim if `renew` is set. */
   const hold = async (instance: Instance, renew: boolean) => {
     const { work } = instance;
@@ -798,8 +840,12 @@ export function createController(options: {
       if (!work) continue;
       // One that stops has to run until it has stopped.
       if (!work.stopping && now > work.claimUntil - times.marginMs) {
-        if (openTasks(work).length > 0) setPaused(instance, true);
-        else if (waitingTasks(work).length > 0) continue;
+        if (openTasks(work).length > 0) {
+          if (!instance.paused && !app.connected()) {
+            nameChanges(instance).catch(report);
+          }
+          setPaused(instance, true);
+        } else if (waitingTasks(work).length > 0) continue;
         // Everything has a result, so nothing that it still does belongs to a task.
         else {
           stopWork(instance, { reason: "", result: "skipped" }).catch(report);
@@ -876,8 +922,16 @@ export function createController(options: {
         text: item.message,
       });
     }
-    instance.process.tell("task", { prompt: promptFor(items), fresh: true });
+    instance.process.tell("task", {
+      prompt: promptFor(items, aboutSelfDev()),
+      fresh: true,
+    });
   };
+
+  const aboutSelfDev = () =>
+    setup?.sourceDir
+      ? `This is about Atelier itself, and not about the project. The source of Atelier is in ${setup.sourceDir}. Change it there, and follow the instructions of that folder, such as its AGENTS.md. After each change, check that the web app still answers${options.appUrl ? ` at ${options.appUrl}` : ""}. If it does not, repair that first, because without the web app you soon have to pause and cannot save a result.`
+      : "This is about Atelier itself. It runs as a standalone program here, so its source is not on this machine. Say that in the result, and do not change the project for it.";
 
   /**
    * Something that the user typed. It belongs to the current tasks. If there are none, or all of
@@ -1007,6 +1061,32 @@ export function createController(options: {
     schedule();
   };
 
+  const isTrusted = () => trust?.state() === "trusted";
+
+  /** Loads skills, MCP servers, and instructions again. A working instance does it afterwards. */
+  const reload = (instance: Instance) => {
+    const settings = setup?.settings[instance.agentId]?.settings;
+    if (!settings) return;
+    if (instance.status !== "idle" || instance.work) {
+      instance.next = "reload";
+      return;
+    }
+    delete instance.next;
+    instance.process.tell("reload", { settings, trusted: isTrusted() });
+  };
+
+  const answerTrust = async (trusted: boolean) => {
+    if (!trust?.state()) return;
+    await trust.answer(trusted);
+    log(
+      trusted
+        ? "You trust this project. Agents get its skills and MCP servers."
+        : "Agents work without the skills and MCP servers of this project.",
+    );
+    for (const instance of instances.values()) reload(instance);
+    publish();
+  };
+
   // --- What the web app and the user want ---
 
   const act = async (action: AgentAction) => {
@@ -1043,6 +1123,9 @@ export function createController(options: {
         });
         return;
       }
+      case "trust-project":
+        await answerTrust(action.trusted);
+        return;
       case "check-model-access":
         await access?.check(action.agentId);
         return;
@@ -1063,6 +1146,17 @@ export function createController(options: {
           if (!access) {
             access = options.access(setup);
             access.open(setup.agents.map((a) => a.id)).catch(report);
+            const { cwd } = setup;
+            options
+              .trust?.(setup)
+              .then((found) => {
+                trust = found;
+                // Nothing waits for the answer, so whoever started before it reloads.
+                for (const instance of instances.values()) reload(instance);
+                publish();
+                if (found.state() === "asks") options.askForTrust?.(cwd);
+              })
+              .catch(report);
           }
           onAccessChange();
           return;
@@ -1137,7 +1231,7 @@ const reminder = (taskIds: readonly string[]) =>
   `You stopped without a result for ${taskIds.join(", ")}. Finish it with atelier_finish now. If you did not do it, say so and why. If you need something from the user, ask them.`;
 
 /** What the agent gets to read about its tasks. */
-function promptFor(items: readonly TaskDelivery[]): string {
+function promptFor(items: readonly TaskDelivery[], selfDev: string): string {
   return items
     .map((item) => {
       const { title, source } = describeTask(item);
@@ -1154,6 +1248,7 @@ function promptFor(items: readonly TaskDelivery[]): string {
         `## Task ${item.taskId}: ${title}`,
         facts.join("\n"),
         item.message,
+        ...(item.action === SELF_DEV ? [selfDev] : []),
         ...(answer
           ? [`The answer you waited for:\n${JSON.stringify(answer)}`]
           : []),

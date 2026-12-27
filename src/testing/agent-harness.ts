@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "../application/atelier-service.ts";
 import { linkToApp } from "../infrastructure/agents/app-link.ts";
+import { BUN_OPTIONS } from "../infrastructure/agents/bun-options.ts";
 import {
   type ControllerTimes,
   createController,
@@ -167,6 +168,12 @@ export async function setUpAgents(
       changed: () => void,
     ) => ModelAccesses = freeAccess,
     startReal?: StartInstance,
+    {
+      code,
+      ...more
+    }: Partial<Parameters<typeof createController>[0]> & {
+      readonly code?: string;
+    } = {},
   ) => {
     const instances: FakeInstance[] = [];
     const startInstance: StartInstance = (setup, events) => {
@@ -192,6 +199,7 @@ export async function setUpAgents(
     let refused: string | undefined;
     const app = linkToApp({
       url: url(),
+      ...(code ? { code } : {}),
       initiativeId,
       controllerId: crypto.randomUUID(),
       hear: (name, data) => controller.hear(name, data),
@@ -206,6 +214,7 @@ export async function setUpAgents(
       log: (text) => logged.push(text),
       access: (setup) => access(setup, () => controller.hear("access", null)),
       times: { ...FAST, ...times },
+      ...more,
     });
     cleanups.push(async () => {
       await controller.stop();
@@ -315,7 +324,12 @@ export function modelService(
 /** Runs the program itself, and collects what it prints. */
 export function runProgram(args: readonly string[]) {
   const child = Bun.spawn(
-    [process.execPath, join(import.meta.dir, "../bin.ts"), ...args],
+    [
+      process.execPath,
+      ...BUN_OPTIONS,
+      join(import.meta.dir, "../bin.ts"),
+      ...args,
+    ],
     { stdout: "pipe", stderr: "pipe" },
   );
   cleanups.push(async () => child.kill("SIGKILL"));

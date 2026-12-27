@@ -464,7 +464,47 @@
         "id": "step-agent-setup",
         "title": "Load instructions, skills, and MCP servers",
         "description": "An instance gets the instructions of the agent, your additional instructions, the project files such as `AGENTS.md`, your skills, and your MCP servers, but only those that the settings of the agent allow. It has shell access unless you turn it off. Atelier asks once whether you trust the project, in the browser and in the terminal of the controller. Until you answer, agents work without the skills and MCP servers of the project, and the screen says so. No instance loads the `.env` files or the `bunfig.toml` of the project. Bun loads both by default before any code of Atelier runs, and a `bunfig.toml` can run code before you trust the project. The first line of the installed `atelier` program and the options for building the standalone program turn this off, and instances start with the same options. Whoever starts the source file with `bun` directly has to add the options, which is documented and used in the scripts of the project. Without them, or with a version of Bun that does not know them, the controller refuses to start. Check this on macOS and Windows as well, or list it as not tested. The file tools refuse `.env` files, and the instructions of each agent say not to read them. For a Self-Dev comment, the implementer works in the source folder of Atelier, which can be another folder than your project. Its instructions say to check after each change that the web app still starts, because without the web app it cannot renew its claim and has to pause. If the web app stays away, the controller names the changed files in its terminal, so that you or your own agent can repair them. A controller and its instances keep the code that they started with, and the browser says when a restart is needed. Tests: `src/controller.test.ts` and `src/agent-tools.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:47:16.398Z",
+        "note": "Agents get the project instructions and your skills and MCP servers, except what is off for them. Atelier asks once whether you trust a project before it loads its skills and servers. Agents cannot open .env files with their file tools, and Bun no longer loads .env and bunfig.toml of the project. Tested on Linux only, not on macOS or Windows.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "package.json",
+              "scripts/build-standalone.ts",
+              "src/agent-setup.test.ts",
+              "src/bin.ts",
+              "src/infrastructure/agents/app-link.ts",
+              "src/infrastructure/agents/bun-options.ts",
+              "src/infrastructure/agents/changed-files.ts",
+              "src/infrastructure/agents/code-version.ts",
+              "src/infrastructure/agents/commands.ts",
+              "src/infrastructure/agents/controller-command.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instance-process.ts",
+              "src/infrastructure/agents/model.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/pi/mcp.ts",
+              "src/infrastructure/agents/pi/pi-filter.test.ts",
+              "src/infrastructure/agents/pi/secrets.ts",
+              "src/infrastructure/agents/pi/tools.ts",
+              "src/infrastructure/agents/project-trust.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/changes/git-change-tracker.ts",
+              "src/infrastructure/dotenv.ts",
+              "src/infrastructure/web/client/agents/AgentsView.tsx",
+              "src/infrastructure/web/client/agents/source.ts",
+              "src/testing/agent-harness.ts",
+              "src/testing/mcp-server.ts"
+            ],
+            "fileCount": 28,
+            "artifacts": [],
+            "size": 76056
+          },
+          "taskId": "sig-29dac0a2.15"
+        }
       },
       {
         "id": "step-agent-conflicts",
@@ -836,7 +876,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:40:45.253Z"
+    "updatedAt": "2026-12-27T03:47:16.398Z"
   },
-  "updatedAt": "2026-12-27T03:40:45.303Z"
+  "updatedAt": "2026-12-27T03:47:16.451Z"
 }

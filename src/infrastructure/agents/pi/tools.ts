@@ -120,12 +120,6 @@ export const describeInput = (input: unknown): string => {
     .slice(0, 160);
 };
 
-export const atelierToolNames = (tools: readonly ToolInfo[]): string[] => [
-  ...tools.map((t) => t.name),
-  FINISH_TOOL,
-  ASK_TOOL,
-];
-
 export function addAtelierTools(
   pi: ExtensionAPI,
   tools: readonly ToolInfo[],

@@ -18,6 +18,7 @@ export function linkToApp(options: {
   readonly url: string;
   readonly initiativeId: string;
   readonly controllerId: string;
+  readonly code?: string;
   readonly hear: (name: string, data: unknown) => void;
   readonly onConnection: (connected: boolean) => void;
   /** The web app does not want this controller, and asking again does not help. */
@@ -27,6 +28,7 @@ export function linkToApp(options: {
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   url.searchParams.set("initiative", options.initiativeId);
   url.searchParams.set("controller", options.controllerId);
+  if (options.code) url.searchParams.set("code", options.code);
   let peer: Peer | undefined;
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;

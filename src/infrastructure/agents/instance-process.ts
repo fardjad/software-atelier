@@ -1,12 +1,14 @@
 /** Starts the process of an instance. Pi itself is only loaded over there. */
 import { mkdtempSync, rmSync } from "node:fs";
-import { devNull, tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BUN_OPTIONS } from "./bun-options.ts";
 import {
   endCommands,
   findCommands,
   MARK_VARIABLE,
+  serverMark,
   signalAll,
 } from "./commands.ts";
 import type { StartInstance } from "./controller.ts";
@@ -37,14 +39,21 @@ export function createStartInstance(
       },
       answer: async (name, input) =>
         name === "setup"
-          ? { ...setup, home, ...(retryDelayMs ? { retryDelayMs } : {}) }
+          ? {
+              ...setup,
+              home,
+              piDir:
+                env.PI_CODING_AGENT_DIR ??
+                join(env.HOME ?? homedir(), ".pi", "agent"),
+              ...(retryDelayMs ? { retryDelayMs } : {}),
+            }
           : events.answer(name, input),
       hear: (name, data) =>
         events.hear(name as keyof FromInstance, data as never),
     });
     const child = Bun.spawn(
       // The project can have files that Bun would load by itself.
-      [process.execPath, "--no-env-file", `--config=${devNull}`, ENTRY],
+      [process.execPath, ...BUN_OPTIONS, ENTRY],
       {
         cwd: setup.cwd,
         env: {
@@ -84,7 +93,10 @@ export function createStartInstance(
       clearInterval(sweep);
       peer.close();
       // A command can keep these open, so end the commands first.
-      await endCommands(mark, []);
+      await Promise.all([
+        endCommands(mark, []),
+        endCommands(serverMark(mark), []),
+      ]);
       await Promise.race([Promise.all([errors, drawn]), Bun.sleep(500)]);
       rmSync(home, { recursive: true, force: true });
       events.onExit(problem.trim());
@@ -92,7 +104,12 @@ export function createStartInstance(
 
     let sweep: ReturnType<typeof setInterval> | undefined;
     const stopCommands = async (signal: "SIGSTOP" | "SIGCONT") => {
-      const pids = await findCommands(mark, [child.pid]);
+      const pids = (
+        await Promise.all([
+          findCommands(mark, [child.pid]),
+          findCommands(serverMark(mark), []),
+        ])
+      ).flat();
       // It can have changed while this was looking.
       if ((signal === "SIGSTOP") === (sweep !== undefined)) {
         signalAll(pids, signal);
