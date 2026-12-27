@@ -106,10 +106,11 @@ An operation does a complete piece of work in one call. Everything is checked be
 | `operation describe <name>` | Print the input and the result of an operation as JSON Schema (`--workspace`) |
 | `operation run <name>`      | Run an operation (`--json <path-or-json>`, `--workspace`)                     |
 
-| Operation              | Provided by           | What it does                                                                                                  |
-| ---------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `apply-change-set`     | Core                  | Edits several pages and records together                                                                      |
-| `incorporate-decision` | Hyperagentic Playbook | Applies an accepted decision to the pages you list, links them to it, and aligns them with that decision only |
+| Operation               | Provided by           | What it does                                                                                                  |
+| ----------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `apply-change-set`      | Core                  | Edits several pages and records together                                                                      |
+| `incorporate-decision`  | Hyperagentic Playbook | Applies an accepted decision to the pages you list, links them to it, and aligns them with that decision only |
+| `request-decision-task` | Hyperagentic Playbook | Sends a task to apply an accepted decision, for an agent that should leave the affected pages to another one  |
 
 If the result contains `conflicts`, nothing was saved and the command fails. Each conflict names the artifact and, if it changed, its current revision.
 
@@ -151,6 +152,10 @@ bun --no-env-file --config=/dev/null src/bin.ts controller --initiative <id>
 ```
 
 A Self-Dev comment goes to the implementer, which changes the source of Atelier itself. If the web app does not come back after such a change, the controller lists the changed files in its terminal, so that you can repair them. The controller and its instances keep the code that they started with, and the browser tells you when to restart them.
+
+If two requests are about the same page or record, the second one waits until the first is finished, and then starts with what the first one changed and why. Agents always send the revision that they read, so an outdated change is rejected and nobody's work is overwritten. If your requests contradict each other, agents are told to ask you which one counts.
+
+If a decision changes while an agent applies it, Atelier refuses the next save of that agent, closes the task, and sends a new one for the new version. The new task also names the pages that were already changed.
 
 Atelier records the tokens and the cost of every request to a model, and shows them for each agent, each task, and the initiative under Costs. These numbers stay on your machine, in `.atelier/.local/agents/usage/`. If the service does not say what a request cost, the cost comes from its price list, so it can differ from your invoice. Without a price, the cost is unknown.
 

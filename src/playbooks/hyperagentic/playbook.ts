@@ -2,6 +2,7 @@ import type { Playbook, PlaybookBundle } from "../../model/index.ts";
 import { HYPERAGENTIC_AGENTS } from "./agents.ts";
 import { checkApprovals } from "./approvals.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
+import { decisionTasks } from "./decision-tasks.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
 import { HYPERAGENTIC_MIGRATIONS } from "./migrations.ts";
 import { planStepTasks } from "./plan-step-tasks.ts";
@@ -10,6 +11,7 @@ import {
   HYPERAGENTIC_ARCHIVE_POLICY,
 } from "./policies.ts";
 import { QUESTIONS } from "./questions.ts";
+import { requestDecisionTask } from "./request-decision-task.ts";
 import { registerHyperagenticServerRoutes } from "./server.ts";
 import { DEFAULT_DOCUMENT_TEMPLATES } from "./templates.ts";
 import { HYPERAGENTIC_VALIDATORS } from "./validators.ts";
@@ -293,7 +295,7 @@ Accepting a decision: only the user can do that. They click Accept in the browse
 - \`"approval": {"kind": "quote", "quote": "<their words>"}\` for a message in the chat. Atelier cannot check a quote and shows it to the user, so copy it literally
 Changing the verdict of an accepted decision needs a new approval. Never treat silence or your own recommendation as one.
 
-After a decision is accepted or changed, run the operation \`incorporate-decision\`. \`atelier context --for record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
+After a decision is accepted or changed, run the operation \`incorporate-decision\`, or \`request-decision-task\` if another agent should edit the pages. If it changes again during an \`apply-decision\` task, that task is withdrawn and a new one is sent. A built-in agent that records a decision always requests the task. \`atelier context --for record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
 - A step can name its \`capability\`, the steps it depends on (\`dependsOn\`), and when it is done (\`acceptance\`). Start it only after the steps it depends on are done.
@@ -314,9 +316,9 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
   migrations: HYPERAGENTIC_MIGRATIONS,
   validators: HYPERAGENTIC_VALIDATORS,
-  taskSources: [planStepTasks],
+  taskSources: [planStepTasks, decisionTasks],
   checkRecordSave: checkApprovals,
-  operations: [incorporateDecision],
+  operations: [incorporateDecision, requestDecisionTask],
   agents: HYPERAGENTIC_AGENTS,
   questions: QUESTIONS,
   isRecordSettled: ({ collection, data }) => {

@@ -25,6 +25,7 @@ import {
   taskSourceOf,
   updateTasks,
 } from "../model/index.ts";
+import { earlierChanges } from "./earlier-changes.ts";
 import type { ChangeTracker, DetectedChanges } from "./ports/change-tracker.ts";
 import type { WorkspaceRepository } from "./ports/workspace-repository.ts";
 import { contextText } from "./source-overview.ts";
@@ -185,22 +186,19 @@ export class SignalTasks {
     readonly signalTarget?: SignalTarget;
     readonly items: readonly SignalItem[];
   }): Promise<Signal> {
-    const id = makeId("sig");
-    const signal = updateTasks(
-      {
-        id,
-        mode: input.mode,
-        signalTarget: input.signalTarget ?? "workspace",
-        initiativeId: await this.#repo.getActiveInitiativeId(),
-        items: input.items,
-        status: "pending",
-        createdAt: nowIso(),
-      },
-      createTasks(id, input.items),
-    );
+    const signal = newSignal(input, await this.#repo.getActiveInitiativeId());
     await this.#repo.saveSignals([...(await this.#repo.listSignals()), signal]);
     this.#host.notify("signal-emitted");
     return signal;
+  }
+
+  /** Sends one request, unless its source already has an unfinished task. */
+  async emitOnce(item: SignalItem): Promise<boolean> {
+    const input = { mode: "single", items: [item] } as const;
+    const signal = newSignal(input, await this.#repo.getActiveInitiativeId());
+    if (isRequested(await this.#repo.listSignals(), signal)) return false;
+    await this.emit(input);
+    return true;
   }
 
   /** True if a task in this initiative continues once an agent receives this record. */
@@ -1097,7 +1095,13 @@ export class SignalTasks {
       );
       const kindOf = (item: TaskDelivery) =>
         taskSourceOf(item)?.kind ?? "comment";
-      const routing = await this.#routing(await this.#repo.listSignals());
+      const signals = await this.#repo.listSignals();
+      const routing = await this.#routing(signals);
+      const earlierOf = (item: TaskDelivery) => {
+        const { tasks = [] } = work.signal;
+        const index = tasks.findIndex((t) => t.id === item.taskId);
+        return earlierChanges(signals, work.signal, index);
+      };
       const ids = work.items.map((i) => i.taskId);
       let edits = false;
       for (const [i, task] of (work.signal.tasks ?? []).entries()) {
@@ -1106,7 +1110,13 @@ export class SignalTasks {
       }
       const left = edits ? await this.#takeLeftFiles(claimed) : undefined;
       if (!edits && !work.items.some((item) => kinds.has(kindOf(item)))) {
-        return work;
+        return {
+          ...work,
+          items: work.items.map((item) => {
+            const context = earlierOf(item);
+            return context ? { ...item, context } : item;
+          }),
+        };
       }
       await this.#host.changes?.remember(
         work.claimId,
@@ -1127,6 +1137,7 @@ export class SignalTasks {
         const own = sources.find((s) => s.id === taskSourceOf(item)?.id);
         const context = [
           own && contextText(own, sources),
+          earlierOf(item),
           items.length === 0 ? left : undefined,
         ]
           .filter(Boolean)
@@ -1156,7 +1167,53 @@ export class SignalTasks {
     if (!handler || handler.wantsResult(source.id, await this.#records())) {
       return null;
     }
-    return "This is already done, on hold, or removed.";
+    return (
+      handler.withdrawnReason ?? "This is already done, on hold, or removed."
+    );
+  }
+
+  /** Remembers what an operation saved, so that the next agent there hears about it. */
+  async noteChanged(claimId: string, ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const signals = (await this.#repo.listSignals()).map((signal) =>
+      signal.tasks?.some((t) => t.claimId === claimId)
+        ? updateTasks(
+            signal,
+            signal.tasks.map((t) =>
+              t.claimId === claimId && (t.status === "running" || t.keepsPlace)
+                ? {
+                    ...t,
+                    changed: [...new Set([...(t.changed ?? []), ...ids])],
+                  }
+                : t,
+            ),
+          )
+        : signal,
+    );
+    await this.#repo.saveSignals(signals);
+  }
+
+  /** Stops an agent whose work was withdrawn, or given to another one, between two saves. */
+  async assertHeld(claimId: string): Promise<void> {
+    const signals = await this.#repo.listSignals();
+    if (signals.some((s) => this.#holds(s, claimId))) return;
+    const task = signals
+      .flatMap((s) => s.tasks ?? [])
+      .find((t) => t.claimId === claimId);
+    throw new Error(
+      `You no longer have this task${task?.status === "closed" && task.summary ? `. ${task.summary}` : "."} Nothing was saved. Stop here.`,
+    );
+  }
+
+  /** The request that takes over from work whose source has changed. */
+  async #replacement(
+    { source }: Task,
+    agent: string | undefined,
+  ): Promise<SignalItem | null> {
+    if (!source) return null;
+    const handler = await this.#handler(source);
+    const next = handler?.replacement?.(source.id, await this.#records());
+    return next ? chooseAgent(next, agent) : null;
   }
 
   async #refresh(signals: readonly Signal[]): Promise<Signal[]> {
@@ -1164,6 +1221,7 @@ export class SignalTasks {
       (await this.#repo.listInitiatives()).map((i) => i.id),
     );
     const out: Signal[] = [];
+    const replacements: Signal[] = [];
     for (const signal of signals) {
       const tasks = signal.tasks ?? [];
       if (tasks.every(isTaskFinal)) {
@@ -1176,11 +1234,20 @@ export class SignalTasks {
             if (!(await this.#host.currentPlaybook())) return tasks;
             const refreshed: Task[] = [];
             for (const [i, task] of tasks.entries()) {
-              refreshed.push(
-                isLostMessage(signal.items[i], task)
-                  ? closeTask(task, INSTANCE_GONE)
-                  : await this.#refreshTask(task),
+              const next = isLostMessage(signal.items[i], task)
+                ? closeTask(task, INSTANCE_GONE)
+                : await this.#refreshTask(task);
+              refreshed.push(next);
+              if (next === task || next.status !== "closed") continue;
+              const item = await this.#replacement(
+                task,
+                signal.items[i]?.agent,
               );
+              if (item) {
+                replacements.push(
+                  newSignal({ mode: "single", items: [item] }, initiativeId),
+                );
+              }
             }
             return refreshed;
           })
@@ -1193,6 +1260,9 @@ export class SignalTasks {
       out.push(
         changed ? updateTasks({ ...signal, initiativeId }, next) : signal,
       );
+    }
+    for (const signal of replacements) {
+      if (!isRequested(out, signal)) out.push(signal);
     }
     await this.#skipUnreachable(out);
     return out;
@@ -1598,6 +1668,44 @@ export class SignalTasks {
       upsertRecord: this.#host.upsertRecord,
     });
   }
+}
+
+function newSignal(
+  input: {
+    readonly mode: SignalMode;
+    readonly signalTarget?: SignalTarget;
+    readonly items: readonly SignalItem[];
+  },
+  initiativeId: string,
+): Signal {
+  const id = makeId("sig");
+  return updateTasks(
+    {
+      id,
+      mode: input.mode,
+      signalTarget: input.signalTarget ?? "workspace",
+      initiativeId,
+      items: input.items,
+      status: "pending",
+      createdAt: nowIso(),
+    },
+    createTasks(id, input.items),
+  );
+}
+
+/** Whether somebody already does, or is going to do, what this signal asks for. */
+function isRequested(signals: readonly Signal[], signal: Signal): boolean {
+  const source = signal.tasks?.[0]?.source;
+  return signals.some(
+    (s) =>
+      s.initiativeId === signal.initiativeId &&
+      s.tasks?.some(
+        (t) =>
+          !isTaskFinal(t) &&
+          t.source?.kind === source?.kind &&
+          t.source?.id === source?.id,
+      ),
+  );
 }
 
 function chooseAgent(item: SignalItem, agent: string | undefined): SignalItem {

@@ -301,10 +301,14 @@ describe("typing to an agent", () => {
 
   /** An agent that asks for a price, and then writes it into a page that waits for it. */
   const asking = async () => {
-    const editor = await openEditor(({ messages, last, taskIds }) => {
+    const editor = await openEditor(({ messages, last, request, taskIds }) => {
       const isNew = messages.at(-1)?.role === "user";
       if (last === "Thanks") return "You are welcome.";
-      if (isNew && last.includes("price") && !last.includes("waited for")) {
+      if (
+        isNew &&
+        request.includes("price") &&
+        !request.includes("waited for")
+      ) {
         return {
           tool: "atelier_ask",
           input: {
@@ -397,7 +401,7 @@ describe("typing to an agent", () => {
         (await signals()).some((s) => s.items[0]?.action === "answer-question"),
       ).toBe(false);
       expect(
-        service.requests.filter((r) => r.last.includes("Ten euros")),
+        service.requests.filter((r) => r.request.includes("Ten euros")),
       ).toHaveLength(1);
     },
     LIMIT,

@@ -40,7 +40,7 @@ export interface InitiativeRules {
   readonly needsOf: (source: TaskSource) => TaskNeeds | null;
 }
 
-const nameOf = (item: SignalItem | undefined): string =>
+export const nameOf = (item: SignalItem | undefined): string =>
   item?.target?.label ?? item?.message.split("\n")[0]?.slice(0, 60) ?? "a task";
 
 const SCREEN_TARGETS: ReadonlySet<string> = new Set([
@@ -52,7 +52,7 @@ const SCREEN_TARGETS: ReadonlySet<string> = new Set([
 ]);
 
 /** The page or record that a task is about, if that is known before it starts. */
-function artifactOf(item: SignalItem | undefined): string | null {
+export function artifactOf(item: SignalItem | undefined): string | null {
   const target = item?.target;
   // A Self-Dev comment is about the screen and not about the page on it.
   if (!target || item?.action === "self-dev-edit") return null;
@@ -61,6 +61,24 @@ function artifactOf(item: SignalItem | undefined): string | null {
   if (page) return `page:${page}`;
   // Other kinds that Core knows are places on the screen. A Playbook adds kinds for its records.
   return SCREEN_TARGETS.has(target.kind) ? null : `${target.kind}:${target.id}`;
+}
+
+/** Whether a task is about this page or record, or changed it along the way. */
+export function touches(
+  artifact: string,
+  item: SignalItem | undefined,
+  task: Task,
+): boolean {
+  if (artifactOf(item) === artifact) return true;
+  if (artifact.startsWith("page:")) {
+    return task.changed?.includes(artifact) ?? false;
+  }
+  // A target says `decision:<id>` where a record is saved as `record:decisions:<id>`.
+  const id = artifact.slice(artifact.indexOf(":"));
+  return (
+    task.changed?.some((c) => c.startsWith("record:") && c.endsWith(id)) ??
+    false
+  );
 }
 
 export class TaskRouting {
@@ -195,7 +213,7 @@ export class TaskRouting {
             reason: `Project files are in use by "${nameOf(item)}"${waits}`,
           };
         }
-        if (artifact && here && artifactOf(item) === artifact) {
+        if (artifact && here && touches(artifact, item, task)) {
           return {
             kind: "artifact",
             reason: `Another agent is changing the same page or record for "${nameOf(item)}"${waits}`,

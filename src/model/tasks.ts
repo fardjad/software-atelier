@@ -49,6 +49,8 @@ export interface Task {
   readonly skipped?: true;
   /** The record this task waits for, or last waited for. */
   readonly waitsFor?: RecordRef;
+  /** Pages and records that an operation saved for this task, such as `page:goals`. */
+  readonly changed?: readonly string[];
   /** Pages that are not finished until then, besides the one that the task is about. */
   readonly waitingPages?: readonly string[];
   readonly waitingSince?: string;
@@ -134,6 +136,13 @@ export interface TaskSourceHandler {
     sourceId: string,
     records: CollectionRecordsMap,
   ) => boolean;
+  /** Why an agent has to stop once the result is no longer wanted. */
+  readonly withdrawnReason?: string;
+  /** The work that takes over when the source changed and its result is no longer wanted. */
+  readonly replacement?: (
+    sourceId: string,
+    records: CollectionRecordsMap,
+  ) => SignalItem | null;
   readonly saveResult: (
     sourceId: string,
     result: TaskResult,

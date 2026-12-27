@@ -151,6 +151,12 @@ const answerSchema = z.object({
   selected: z.array(z.number().int().min(0)),
   text: z.string(),
 });
+/** Without a claim, the instance has no task, so it can read but not change anything. */
+const toolCallSchema = z.object({
+  name: z.string(),
+  input: z.unknown(),
+  claimId: z.string().default("none"),
+});
 const continueSchema = claimSchema.extend({
   taskIds: z.array(z.string()).min(1),
 });
@@ -462,20 +468,16 @@ export function createAgentHub(options: {
         };
       },
       operation: async (input) => {
-        const { name, input: own } = z
-          .object({ name: z.string(), input: z.unknown() })
-          .parse(input);
-        return service.runOperation(name, own);
+        const { name, input: own, claimId } = toolCallSchema.parse(input);
+        return service.runOperation(name, own, claimId);
       },
       tool: async (input) => {
-        const { name, input: own } = z
-          .object({ name: z.string(), input: z.unknown() })
-          .parse(input);
+        const { name, input: own, claimId } = toolCallSchema.parse(input);
         const operation = (await service.listOperations()).find(
           (o) => operationToolName(o.name) === name,
         );
         return operation
-          ? service.runOperation(operation.name, own)
+          ? service.runOperation(operation.name, own, claimId)
           : runAtelierTool(name, own, { service, workspaceDir });
       },
       active: async (input) => {

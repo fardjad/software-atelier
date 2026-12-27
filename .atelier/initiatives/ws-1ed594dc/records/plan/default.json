@@ -463,7 +463,7 @@
       {
         "id": "step-agent-setup",
         "title": "Load instructions, skills, and MCP servers",
-        "description": "An instance gets the instructions of the agent, your additional instructions, the project files such as `AGENTS.md`, your skills, and your MCP servers, but only those that the settings of the agent allow. It has shell access unless you turn it off. Atelier asks once whether you trust the project, in the browser and in the terminal of the controller. Until you answer, agents work without the skills and MCP servers of the project, and the screen says so. No instance loads the `.env` files or the `bunfig.toml` of the project. Bun loads both by default before any code of Atelier runs, and a `bunfig.toml` can run code before you trust the project. The first line of the installed `atelier` program and the options for building the standalone program turn this off, and instances start with the same options. Whoever starts the source file with `bun` directly has to add the options, which is documented and used in the scripts of the project. Without them, or with a version of Bun that does not know them, the controller refuses to start. Check this on macOS and Windows as well, or list it as not tested. The file tools refuse `.env` files, and the instructions of each agent say not to read them. For a Self-Dev comment, the implementer works in the source folder of Atelier, which can be another folder than your project. Its instructions say to check after each change that the web app still starts, because without the web app it cannot renew its claim and has to pause. If the web app stays away, the controller names the changed files in its terminal, so that you or your own agent can repair them. A controller and its instances keep the code that they started with, and the browser says when a restart is needed. Tests: `src/controller.test.ts` and `src/agent-tools.test.ts`.",
+        "description": "An instance gets the instructions of the agent, your additional instructions, the project files such as `AGENTS.md`, your skills, and your MCP servers, but only those that the settings of the agent allow. It has shell access unless you turn it off. Atelier asks once whether you trust the project, in the browser and in the terminal of the controller. Until you answer, agents work without the skills and MCP servers of the project, and the screen says so. No instance loads the `.env` files or the `bunfig.toml` of the project. Bun loads both by default before any code of Atelier runs, and a `bunfig.toml` can run code before you trust the project. The first line of the installed `atelier` program and the options for building the standalone program turn this off, and instances start with the same options. Whoever starts the source file with `bun` directly has to add the options, which is documented and used in the scripts of the project. Without them, or with a version of Bun that does not know them, the controller refuses to start. Check this on macOS and Windows as well, or list it as not tested. The file tools refuse `.env` files, and the instructions of each agent say not to read them. For a Self-Dev comment, the implementer works in the source folder of Atelier, which can be another folder than your project. Its instructions say to check after each change that the web app still starts, because without the web app it cannot renew its claim and has to pause. If the web app stays away, the controller names the changed files in its terminal, so that you or your own agent can repair them. A controller and its instances keep the code that they started with, and the browser says when a restart is needed. Tests: `src/agent-setup.test.ts`.",
         "status": "done",
         "completedAt": "2026-12-27T03:47:16.398Z",
         "note": "Agents get the project instructions and your skills and MCP servers, except what is off for them. Atelier asks once whether you trust a project before it loads its skills and servers. Agents cannot open .env files with their file tools, and Bun no longer loads .env and bunfig.toml of the project. Tested on Linux only, not on macOS or Windows.",
@@ -510,7 +510,38 @@
         "id": "step-agent-conflicts",
         "title": "Handle changes by others",
         "description": "If an edit is outdated, it is rejected, and the agent reads the page again and merges its change. A task that waited for a page starts with what was just changed there and why. If two requests contradict each other, the agent asks you. If a decision changes while an agent applies it, the agent stops between two saves. A new task applies the new version and also corrects pages that were already changed. An agent that records a decision you approved requests the task to apply it itself, and does not edit the affected pages. Tests: `src/agent-conflicts.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T03:52:26.401Z",
+        "note": "A task that waited for a page starts with what was changed there and why. If a decision changes while an agent applies it, the agent's next save is refused and a new task applies the new version, including on pages that were already changed. An agent that records a decision requests that task instead of editing the pages. Tested with simulated agents. Whether a real model asks you about contradictions is only instructed, not enforced.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/agent-chat.test.ts",
+              "src/agent-conflicts.test.ts",
+              "src/agent-instances.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/earlier-changes.ts",
+              "src/application/signal-tasks.ts",
+              "src/application/task-routing.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instructions.ts",
+              "src/model/operations.ts",
+              "src/model/tasks.ts",
+              "src/playbooks/hyperagentic/agents.ts",
+              "src/playbooks/hyperagentic/decision-tasks.ts",
+              "src/playbooks/hyperagentic/playbook.ts",
+              "src/playbooks/hyperagentic/request-decision-task.ts",
+              "src/playbooks/hyperagentic/server.ts",
+              "src/testing/model-service.ts"
+            ],
+            "fileCount": 19,
+            "artifacts": [],
+            "size": 50619
+          },
+          "taskId": "sig-29dac0a2.16"
+        }
       },
       {
         "id": "step-agent-pool",
@@ -798,7 +829,7 @@
         "id": "check-agent-tools",
         "label": "Skills and tools of each agent",
         "description": "An agent does not get a skill, server, or tool that is off for it, and other agents still do. A new tool of a server is off once you picked tools, and a new skill is on. A server that is missing on this machine stays in the settings. The CLI and the browser change the same settings, and a wrong name changes nothing.",
-        "command": "bun test src/agent-tools.test.ts",
+        "command": "bun test src/agent-tools.test.ts src/agent-setup.test.ts",
         "kind": "acceptance"
       },
       {
@@ -876,7 +907,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:47:16.398Z"
+    "updatedAt": "2026-12-27T03:52:26.401Z"
   },
-  "updatedAt": "2026-12-27T03:47:16.451Z"
+  "updatedAt": "2026-12-27T03:52:26.444Z"
 }

@@ -359,6 +359,7 @@ export function createController(options: {
       return app.call(name, {
         ...(input as object),
         messages: work?.messages ?? [],
+        ...(work ? { claimId: work.claimId } : {}),
       });
     }
     throw new Error(`The controller does not know "${name}".`);

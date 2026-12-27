@@ -474,9 +474,17 @@ export class AtelierService {
     return this.#registry.agents(playbookId);
   }
 
-  /** Runs an operation while nobody else can change the workspace. */
-  async runOperation(name: string, input: unknown): Promise<OperationResult> {
+  /**
+   * Runs an operation while nobody else can change the workspace. An agent passes its claim, and
+   * can change nothing once its work was withdrawn.
+   */
+  async runOperation(
+    name: string,
+    input: unknown,
+    claimId?: string,
+  ): Promise<OperationResult> {
     return this.#change(async () => {
+      if (claimId) await this.#tasks.assertHeld(claimId);
       const operations = await this.listOperations();
       const operation = operations.find((op) => op.name === name);
       if (!operation) {
@@ -499,8 +507,15 @@ export class AtelierService {
             iterations: snap.iterations,
           };
         },
-        applyChangeSet: (changes) =>
-          this.#applyChangeSet(parseChangeSet(changes)),
+        applyChangeSet: async (changes) => {
+          const result = await this.#applyChangeSet(parseChangeSet(changes));
+          if (claimId) {
+            const ids = result.saved.map((s) => s.id);
+            await this.#tasks.noteChanged(claimId, ids);
+          }
+          return result;
+        },
+        sendTask: (item) => this.#tasks.emitOnce(item),
         align: async (alignments) => {
           const snap = await this.getSnapshot();
           await this.#repo.saveDependencyBaseline(

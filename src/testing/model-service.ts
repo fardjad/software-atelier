@@ -26,6 +26,8 @@ export interface ModelRequest {
   }[];
   /** The last message, which is what the user said or what a tool returned. */
   readonly last: string;
+  /** The same without what others did before, which can quote other tasks. */
+  readonly request: string;
   /** The ids of the tasks in the last prompt. */
   readonly taskIds: readonly string[];
 }
@@ -36,6 +38,9 @@ const textOf = (content: unknown): string =>
     : Array.isArray(content)
       ? content.map((c: { text?: string }) => c.text ?? "").join("")
       : "";
+
+const withoutOthers = (prompt: string): string =>
+  prompt.replaceAll(/### What came before\n[\s\S]*?(?=\n#{2,3} |$)/g, "");
 
 export const idsIn = (text: string): string[] =>
   [...text.matchAll(/^## Task (\S+):/gm)].map((m) => m[1] ?? "");
@@ -91,6 +96,7 @@ export function startModelService(
         tools: (body.tools ?? []).map((t) => t.function.name),
         messages,
         last: messages.at(-1)?.text ?? "",
+        request: withoutOthers(messages.at(-1)?.text ?? ""),
         taskIds: idsIn(
           prompts.findLast((p) => idsIn(p.text).length > 0)?.text ?? "",
         ),

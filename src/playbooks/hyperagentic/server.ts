@@ -1,4 +1,5 @@
 import type { PlaybookServerContext } from "../../index.ts";
+import { decisionTask } from "./decision-tasks.ts";
 import { dependenciesOf, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import { withAnswer } from "./questions.ts";
 import type { ExecutablePlan, PlanStepStatus, Question } from "./schemas.ts";
@@ -84,20 +85,18 @@ export function registerHyperagenticServerRoutes(
         { ifRevision: revision },
       );
       if (apply) {
-        const { title = id } = decision.data as { title?: string };
-        await service.emitSignal({
-          mode: "single",
-          signalTarget: "workspace",
-          items: [
-            {
-              action: "apply-decision",
-              phase: "discuss",
-              target: { kind: "decision", id, label: title },
-              message: `The user accepted the decision "${title}". Update the pages that it affects, for example with the operation incorporate-decision. Do not change the decision.`,
-              metadata: { decisionId: id },
-            },
-          ],
-        });
+        const item = decisionTask(saved);
+        const busy = await service.listUnfinishedSources(
+          item.source?.kind ?? "",
+        );
+        // If the earlier version was being applied, saving it already sent the task again.
+        if (!busy.includes(item.source?.id ?? "")) {
+          await service.emitSignal({
+            mode: "single",
+            signalTarget: "workspace",
+            items: [item],
+          });
+        }
       }
       return c.json(saved);
     });

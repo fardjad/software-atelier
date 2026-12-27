@@ -42,7 +42,7 @@ export const HYPERAGENTIC_AGENTS: AgentContribution = {
       name: "Architect",
       work: "Decisions, grilling, design, plans, and hard code steps",
       capabilities: ["reason", "implement-hard"],
-      systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it and leave the pages to the editor. ${ASK_SCOUT}`,
+      systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it, run the operation request-decision-task, and leave the pages to the editor. ${ASK_SCOUT}`,
       defaults: { thinking: "high", costLimit: 5 },
     },
     {

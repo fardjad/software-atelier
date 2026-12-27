@@ -44,10 +44,10 @@ describe("instances", () => {
   test(
     "an editor resolves three comments, and leaves one open with a reason",
     async () => {
-      const service = modelService(({ messages, last, taskIds }) => {
+      const service = modelService(({ messages, last, request, taskIds }) => {
         const role = messages.at(-1)?.role;
         const [task = ""] = taskIds;
-        if (role === "user" && last.includes("price")) {
+        if (role === "user" && request.includes("price")) {
           return finishCall([task], "skipped", "Nobody decided on a price");
         }
         if (role === "user") {
