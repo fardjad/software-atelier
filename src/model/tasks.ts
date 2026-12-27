@@ -81,11 +81,22 @@ export interface TaskResult {
   readonly next?: string;
   /** Set if Atelier could detect what changed. */
   readonly changes?: ChangeList;
+  /** Set if the source says what has to be true. A check that nobody reported did not run. */
+  readonly checks?: readonly CheckResult[];
+  /** The finished sources that have to be done again, because of what this work found. */
+  readonly about?: readonly string[];
   /** The task that this is the result of. */
   readonly taskId?: string;
   readonly waitsFor?: RecordRef;
   readonly waitingPages?: readonly string[];
   readonly at: string;
+}
+
+/** One thing that has to be true when the work is done, and whether an agent found it to be. */
+export interface CheckResult {
+  readonly check: string;
+  readonly result: "passed" | "failed" | "not-run";
+  readonly note?: string;
 }
 
 /** What changed while an agent worked on a task. */
@@ -104,6 +115,8 @@ export interface SourceResult {
   readonly summary?: string;
   readonly next?: string;
   readonly changes?: ChangeList;
+  readonly checks?: readonly CheckResult[];
+  readonly about?: readonly string[];
   readonly taskId?: string;
 }
 
@@ -126,6 +139,8 @@ export interface TaskNeeds {
     readonly title: string;
     readonly done: boolean;
   }[];
+  /** What has to be true when the work is done. Its agent reports each result by number. */
+  readonly checks?: readonly string[];
 }
 
 /** Lets a Playbook give work from its own records to agents and save what came of it. */
@@ -166,6 +181,14 @@ export interface TaskSourceHandler {
   readonly overview?: (
     records: CollectionRecordsMap,
   ) => readonly SourceOverview[];
+  /**
+   * The last task of an execution, once none of its tasks is unfinished. No agent sees that end if
+   * several of them shared the work. Core sets the id of its source to the execution.
+   */
+  readonly afterExecution?: (
+    execution: string,
+    records: CollectionRecordsMap,
+  ) => SignalItem | null;
   /** Set to false if acknowledging the whole signal says nothing about a single source. */
   readonly ackMeansDone?: boolean;
 }
@@ -181,6 +204,8 @@ export interface TaskDelivery extends SignalItem {
   readonly context?: string;
   /** Ids of the sources that have to be done first. */
   readonly dependsOn?: readonly string[];
+  /** What has to be true when it is done. The result names each one by its number, from 1. */
+  readonly checks?: readonly string[];
 }
 
 export function isTaskFinal(task: Task): boolean {

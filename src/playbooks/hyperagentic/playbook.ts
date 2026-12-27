@@ -5,7 +5,7 @@ import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { decisionTasks } from "./decision-tasks.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
 import { HYPERAGENTIC_MIGRATIONS } from "./migrations.ts";
-import { planStepTasks } from "./plan-step-tasks.ts";
+import { planReportTasks, planStepTasks } from "./plan-step-tasks.ts";
 import {
   HYPERAGENTIC_ALIGNMENT_POLICY,
   HYPERAGENTIC_ARCHIVE_POLICY,
@@ -302,10 +302,16 @@ Executing a plan: every step in an \`execute-plan\` signal has its own task, and
 - Read the constraints, checks, and report instruction with \`atelier record get default --collection plan\` before you start.
 - A step comes with the results of the steps it depends on (\`context\`), if they have any. \`atelier overview\` shows one line for each step, and \`atelier result <step-id>\` what came of one. Add \`--changes --file <name>\` only if you need to see a change, for example because your step touches the same file.
 - When you finish a step, tell the next agent with \`--next\` what it could not see in the changes, in a few sentences. Atelier lists the changed files itself.
+- \`checks\` lists what has to be true when a step is done. Run them before you finish it, and report each with its number, such as \`--check 1=passed --check "2=not-run: needs a login"\`. A check that you do not report counts as not run, and a step with a failed check is not done.
+- If a review finds a problem that has to be fixed, finish the review as failed with its findings as the summary, and name the step they are about with \`--about <step-id>\`.
+
+Only if you got the whole plan, you also see its end:
 - If a step fails or waits, continue with the steps that do not depend on it.
 - Let a step that depends on a waiting step wait for the same question.
 - Skip a step that depends on a failed step, and say so in the reason.
-- Submit the report when all steps have a result.`,
+- Submit the report when all steps have a result. Set \`notRun\` for a check that did not run, and never report it as passed.
+
+If built-in agents did some of the steps, Atelier sends a task with the source \`plan-report\` for the report instead.`,
   source: "builtin",
 };
 
@@ -316,7 +322,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
   migrations: HYPERAGENTIC_MIGRATIONS,
   validators: HYPERAGENTIC_VALIDATORS,
-  taskSources: [planStepTasks, decisionTasks],
+  taskSources: [planStepTasks, planReportTasks, decisionTasks],
   checkRecordSave: checkApprovals,
   operations: [incorporateDecision, requestDecisionTask],
   agents: HYPERAGENTIC_AGENTS,

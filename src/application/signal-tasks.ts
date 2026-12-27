@@ -1,6 +1,7 @@
 import {
   type AgentCatalog,
   type ChangeList,
+  type CheckResult,
   type CollectionRecord,
   type CollectionRecordsMap,
   type Comment,
@@ -29,7 +30,7 @@ import { conversationText, threadFor, threadOfItem } from "./conversation.ts";
 import { earlierChanges } from "./earlier-changes.ts";
 import type { ChangeTracker, DetectedChanges } from "./ports/change-tracker.ts";
 import type { WorkspaceRepository } from "./ports/workspace-repository.ts";
-import { contextText } from "./source-overview.ts";
+import { allDependencies, contextText } from "./source-overview.ts";
 import { artifactOf, type Claimant, TaskRouting } from "./task-routing.ts";
 
 function nowIso(): string {
@@ -87,6 +88,14 @@ export interface FinishInput {
   readonly summary?: string;
   /** What the next agent should know, beyond the summary. */
   readonly next?: string;
+  /** What the agent checked, by the number that the check has in the task. */
+  readonly checks?: readonly {
+    readonly number: number;
+    readonly result: CheckResult["result"];
+    readonly note?: string;
+  }[];
+  /** For a task that failed because of earlier work: the sources that have to be done again. */
+  readonly about?: readonly string[];
   readonly waitsFor?: RecordRef;
   /** Pages that stay unfinished until the answer is there. */
   readonly waitingPages?: readonly string[];
@@ -214,6 +223,22 @@ export class SignalTasks {
             (t.status === "waiting" || t.answerPending),
         ),
     );
+  }
+
+  /** The execution that the last task of a source belongs to, if that task was not done. */
+  async openExecution({ kind, id }: TaskSource): Promise<string | undefined> {
+    const initiativeId = await this.#repo.getActiveInitiativeId();
+    for (const signal of (await this.#repo.listSignals()).toReversed()) {
+      if (signal.initiativeId !== initiativeId) continue;
+      const index = (signal.tasks ?? []).findIndex(
+        (t) => t.source?.kind === kind && t.source.id === id,
+      );
+      if (index < 0) continue;
+      return signal.tasks?.[index]?.status === "done"
+        ? undefined
+        : signal.items[index]?.execution;
+    }
+    return undefined;
   }
 
   /** Ids of the sources of this kind, in this initiative, that still have an unfinished task. */
@@ -551,7 +576,7 @@ export class SignalTasks {
         summary: CANCELLED,
         at: nowIso(),
       });
-      await this.#skipUnreachable(signals);
+      await this.#afterChanges(signals);
       await this.#repo.saveSignals(signals);
       this.#host.notify("signal-updated");
       return this.#find(signals, signalId);
@@ -604,6 +629,7 @@ export class SignalTasks {
         }
       }
 
+      const found = await this.#findings(open, input);
       const answer = input.waitsFor
         ? await this.#awaitRecord(signals, open, input.waitsFor)
         : null;
@@ -613,6 +639,7 @@ export class SignalTasks {
         at,
         ...(input.summary ? { summary: input.summary.trim() } : {}),
         ...(next ? { next } : {}),
+        ...found,
         ...(detected ? { changes: shorten(detected.changes) } : {}),
         ...(input.waitsFor ? { waitsFor: input.waitsFor } : {}),
         ...(input.waitingPages?.length
@@ -646,7 +673,7 @@ export class SignalTasks {
       );
       // The agent is still there, so it keeps the steps that depend on this one.
       this.#extend(signals, claimId, input.leaseMs ?? DEFAULT_CLAIM_LEASE_MS);
-      await this.#skipUnreachable(signals);
+      await this.#afterChanges(signals);
       await this.#repo.saveSignals(signals);
       await detected?.keep(open.map((o) => o.task.id));
       this.#host.notify("signal-acknowledged");
@@ -709,7 +736,7 @@ export class SignalTasks {
       ) {
         throw lostClaim(signal, claimId);
       }
-      await this.#skipUnreachable(signals);
+      await this.#afterChanges(signals);
       await this.#repo.saveSignals(signals);
       this.#host.notify("signal-acknowledged");
       return this.#find(signals, signalId);
@@ -988,6 +1015,77 @@ export class SignalTasks {
     return map;
   }
 
+  /** What an agent reports about the checks and about earlier work, if that makes sense. */
+  async #findings(
+    open: readonly { readonly signal: Signal; readonly task: Task }[],
+    { result, checks = [], about = [] }: FinishInput,
+  ): Promise<Pick<TaskResult, "checks" | "about">> {
+    const found: { checks?: readonly CheckResult[]; about?: string[] } = {};
+    for (const { signal, task } of open) {
+      const { source } = task;
+      await this.#in(signal, async () => {
+        const handler = await this.#handler(source);
+        const records = handler ? await this.#records() : {};
+        const wanted =
+          (source && handler?.needs?.(source.id, records).checks) || [];
+        if (wanted.length > 0 && result !== "waiting") {
+          if (open.length > 1 && checks.length > 0) {
+            throw new Error(
+              "Finish tasks with checks one by one, because the numbers of the checks belong to one task. Nothing was changed.",
+            );
+          }
+          // Nobody tried a skipped task, so nothing is known about its checks.
+          if (result !== "skipped") {
+            found.checks = wanted.map((check, i) => {
+              const own = checks.findLast((c) => c.number === i + 1);
+              return {
+                check,
+                result: own?.result ?? "not-run",
+                ...(own?.note ? { note: own.note } : {}),
+              };
+            });
+          }
+        }
+        const unknown = checks.find(
+          (c) => c.number < 1 || c.number > wanted.length,
+        );
+        if (unknown) {
+          throw new Error(
+            `The task has no check ${unknown.number}. Nothing was changed.`,
+          );
+        }
+        if (about.length === 0) return;
+        if (result !== "failed") {
+          throw new Error(
+            "Only a failed task can say what has to be done again. Nothing was changed.",
+          );
+        }
+        const sources = handler?.overview?.(records) ?? [];
+        for (const id of about) {
+          const other = sources.find((s) => s.id === id);
+          if (!other || !source || id === source.id) {
+            throw new Error(
+              `There is no other step "${id}" that this could be about. Nothing was changed.`,
+            );
+          }
+          if (allDependencies(other, sources).has(source.id)) {
+            throw new Error(
+              `"${other.title}" comes after this step, so it cannot be done again before it. Nothing was changed.`,
+            );
+          }
+        }
+        found.about = [...new Set(about)];
+      });
+    }
+    const failed = found.checks?.find((c) => c.result === "failed");
+    if (failed && result === "done") {
+      throw new Error(
+        `This check failed: ${failed.check}. So the task is not done. Fix it and check again, or finish the task as failed. Nothing was changed.`,
+      );
+    }
+    return found;
+  }
+
   /** What changed since the claim, for work that others can read about. */
   async #detect({ claimId, result, taskIds }: FinishInput) {
     if (result === "waiting") return null;
@@ -1161,9 +1259,13 @@ export class SignalTasks {
         const source = taskSourceOf(delivered);
         const needs =
           source && (await this.#handler(source))?.needs?.(source.id, records);
-        const item = needs?.dependencies.length
-          ? { ...delivered, dependsOn: needs.dependencies.map((d) => d.id) }
-          : delivered;
+        const item: TaskDelivery = {
+          ...delivered,
+          ...(needs?.dependencies.length
+            ? { dependsOn: needs.dependencies.map((d) => d.id) }
+            : {}),
+          ...(needs?.checks?.length ? { checks: needs.checks } : {}),
+        };
         const sources = kinds.has(kindOf(item))
           ? await this.overview(kindOf(item))
           : [];
@@ -1300,8 +1402,60 @@ export class SignalTasks {
     for (const signal of replacements) {
       if (!isRequested(out, signal)) out.push(signal);
     }
-    await this.#skipUnreachable(out);
+    await this.#afterChanges(out);
     return out;
+  }
+
+  /** What has to happen once tasks have ended. */
+  async #afterChanges(signals: Signal[]): Promise<void> {
+    await this.#skipUnreachable(signals);
+    await this.#endExecutions(signals);
+  }
+
+  /** Sends the last task of each execution that several agents shared and that is over now. */
+  async #endExecutions(signals: Signal[]): Promise<void> {
+    const executions = new Map<
+      string,
+      { signal: Signal; tasks: Task[]; kind: string }
+    >();
+    for (const signal of signals) {
+      for (const [i, task] of (signal.tasks ?? []).entries()) {
+        const id = signal.items[i]?.execution;
+        if (!id || !task.source) continue;
+        const known = executions.get(id);
+        executions.set(id, {
+          signal,
+          kind: task.source.kind,
+          tasks: [...(known?.tasks ?? []), task],
+        });
+      }
+    }
+    for (const [id, { signal, tasks, kind }] of executions) {
+      if (!tasks.every(isTaskFinal)) continue;
+      // An agent of the user that did all of it knows itself that this is the end.
+      if (!tasks.some((t) => t.agent)) continue;
+      const earlier = signals.filter((s) =>
+        s.tasks?.some((t) => t.source?.id === id),
+      );
+      // One that nobody started yet will see everything.
+      if (earlier.some((s) => s.tasks?.some((t) => t.status === "ready"))) {
+        continue;
+      }
+      const last = earlier.at(-1)?.createdAt ?? "";
+      if (!tasks.some((t) => t.claimId && (t.finishedAt ?? "") > last)) {
+        continue;
+      }
+      const next = await this.#in(signal, async () => {
+        const handler = await this.#handler({ kind, id });
+        return handler?.afterExecution?.(id, await this.#records());
+      }).catch(() => null); // The initiative is gone.
+      if (!next) continue;
+      const item = { ...next, source: { kind: next.source?.kind ?? kind, id } };
+      signals.push(
+        newSignal({ mode: "single", items: [item] }, signal.initiativeId ?? ""),
+      );
+      this.#host.notify("signal-emitted");
+    }
   }
 
   /** Closes tasks that wait for a source that nobody is going to do. */
@@ -1457,13 +1611,16 @@ export class SignalTasks {
    * Takes the project files at the first change, for a task that did not start with them. `wait`
    * says who has them. `note` is what the agent has to know before it changes something.
    */
-  async takeProjectFiles(
-    claimId: string,
-  ): Promise<{ readonly wait?: string; readonly note?: string }> {
+  async takeProjectFiles(claimId: string): Promise<{
+    readonly wait?: string;
+    readonly note?: string;
+    /** Set if the claim has them already. */
+    readonly had?: true;
+  }> {
     const signals = await this.#repo.listSignals();
     const signal = signals.find((s) => this.#holds(s, claimId));
     const own = signal?.tasks?.filter((t) => t.claimId === claimId) ?? [];
-    if (own.some((t) => t.editsProjectFiles)) return {};
+    if (own.some((t) => t.editsProjectFiles)) return { had: true };
     const expired = expiredEdits(signals, Date.now());
     const wait = await this.setProjectPlace(claimId, true);
     if (wait) return { wait };

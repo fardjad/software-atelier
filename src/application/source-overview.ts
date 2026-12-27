@@ -1,7 +1,17 @@
 /** Shows agents what others do, in as few words as possible. They ask if they need more. */
-import type { SourceOverview, SourceResult } from "../model/index.ts";
+import type {
+  CheckResult,
+  SourceOverview,
+  SourceResult,
+} from "../model/index.ts";
 
 const MAX_SHOWN_RESULT = 2000;
+
+const CHECK_LABELS = {
+  passed: "Passed",
+  failed: "Failed",
+  "not-run": "Not run",
+} satisfies Record<CheckResult["result"], string>;
 
 const cut = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
@@ -53,6 +63,13 @@ export function resultText(source: SourceOverview): string {
   return [
     `${source.status} ${source.id}: ${source.title}`,
     ...(result.summary ? [cut(result.summary, MAX_SHOWN_RESULT)] : []),
+    ...(result.about?.length
+      ? [`To do again: ${result.about.join(", ")}`]
+      : []),
+    ...(result.checks ?? []).map(
+      ({ check, result, note }) =>
+        `${CHECK_LABELS[result]}: ${check}${note ? ` (${note})` : ""}`,
+    ),
     ...(result.next ? [`For the next agent: ${result.next}`] : []),
     ...(changes
       ? [
@@ -65,7 +82,7 @@ export function resultText(source: SourceOverview): string {
 }
 
 /** Everything that this source needs, directly or through others. */
-function allDependencies(
+export function allDependencies(
   source: SourceOverview,
   sources: readonly SourceOverview[],
 ): ReadonlySet<string> {

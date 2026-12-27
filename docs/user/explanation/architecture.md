@@ -79,7 +79,7 @@ If the agent stops before acknowledging, its claim expires after 30 minutes and 
 
 ## Tracked tasks
 
-Every item in a signal is a task with its own status and result. An agent can finish three of four comments and report that the last one failed, and only that comment stays open. A Playbook can connect its own records to tasks. In the Embedded Playbook, each step of a plan is one.
+Every item in a signal is a task with its own status and result. An agent can finish three of four comments and report that the last one failed, and only that comment stays open. A Playbook can connect its own records to tasks. In the Embedded Playbook, each step of a plan is one. A task can also list checks. Its agent reports the result of each, and a task with a failed one cannot be done. If tasks were sent as one execution and several agents shared them, the handler can add a last task, such as one for the build report.
 
 A task can wait for a record, such as an open question. The claim is given back, and the task returns with the answer once the record is settled. Atelier then sends one signal for everything that waited for it.
 

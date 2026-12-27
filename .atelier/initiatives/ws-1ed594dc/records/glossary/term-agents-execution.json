@@ -1,0 +1,14 @@
+{
+  "id": "term-agents-execution",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-execution",
+    "area": "Agents",
+    "term": "Execution",
+    "definition": "The steps of a plan that you sent together. Trying a step again continues its execution. If built-in agents did any of the steps, one more task at the end has the checks of the plan run and submits the build report.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-27T04:23:53.220Z"
+  },
+  "updatedAt": "2026-12-27T04:23:53.220Z"
+}

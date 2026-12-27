@@ -68,6 +68,7 @@ import {
   type SignalTarget,
   type SourceOverview,
   selectRelevantCollectionRecords,
+  type TaskSource,
   threadOf,
   toArchivedIterationPage,
   type UserMessage,
@@ -1415,6 +1416,11 @@ export class AtelierService {
   /** Ids of the sources of this kind that an agent has, or can still pick up. */
   async listUnfinishedSources(kind: string): Promise<readonly string[]> {
     return this.#tasks.unfinishedSources(kind);
+  }
+
+  /** The execution that a source still belongs to, because its last task was not done. */
+  async findOpenExecution(source: TaskSource): Promise<string | undefined> {
+    return this.#tasks.openExecution(source);
   }
 
   /**

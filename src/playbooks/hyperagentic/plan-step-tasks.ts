@@ -1,7 +1,12 @@
-import type { TaskResult, TaskSourceHandler } from "../../model/index.ts";
+import type {
+  SignalItem,
+  TaskResult,
+  TaskSourceHandler,
+} from "../../model/index.ts";
 import type { ExecutablePlan, PlanStep } from "./schemas.ts";
 
 export const PLAN_STEP_SOURCE = "plan-step";
+export const PLAN_REPORT_SOURCE = "plan-report";
 
 /** Saves what came of the work on a plan step in the plan. */
 export const planStepTasks: TaskSourceHandler = {
@@ -16,6 +21,7 @@ export const planStepTasks: TaskSourceHandler = {
     return {
       ...(step?.capability ? { capability: step.capability } : {}),
       dependencies: dependenciesOf(plan, stepId),
+      ...(step?.acceptance?.length ? { checks: step.acceptance } : {}),
     };
   },
 
@@ -50,7 +56,128 @@ export const planStepTasks: TaskSourceHandler = {
       updatedAt: result.at,
     });
   },
+
+  afterExecution: (_execution, records) => {
+    const plan = planOf(records.plan);
+    return plan ? reportTask(plan) : null;
+  },
 };
+
+/** The task at the end of a plan that several agents shared. */
+export const planReportTasks: TaskSourceHandler = {
+  kind: PLAN_REPORT_SOURCE,
+  collection: "report",
+  needs: () => ({ capability: "author", dependencies: [] }),
+  wantsResult: (_execution, records) => planOf(records.plan) !== undefined,
+  // The agent saves the report itself.
+  saveResult: async () => {},
+};
+
+function reportTask(plan: ExecutablePlan): SignalItem {
+  const checks = plan.checks.map(({ id, description, label, command }) =>
+    [
+      `- ${id}`,
+      ...(description || label ? [`: ${description ?? label}`] : []),
+      ...(command ? [` (\`${command}\`)`] : []),
+    ].join(""),
+  );
+  return {
+    action: "report-plan",
+    phase: "plan",
+    target: { kind: "plan", id: "default", label: `Report: ${plan.title}` },
+    source: { kind: PLAN_REPORT_SOURCE, id: "" },
+    message: [
+      `Agents did the steps of the plan "${plan.title}", and none of them is unfinished any more. Check the whole plan and submit its build report. Do not do any step yourself.`,
+      `1. See what came of the steps with the overview and their results.
+2. ${checks.length > 0 ? "Have the checks below run, one after the other. Take the project files before, and give them back afterwards." : "The plan has no checks of its own."}
+3. Save the report as \`record:report:default\`, and replace an earlier one completely. List each check in \`checkResults\` with \`checkId\`, \`passed\`, and \`details\`. For one that did not run, set \`passed\` to false and \`notRun\` to true, and say why. List the steps that are not done in \`remainingWork\`, and what they wait for or failed with in \`blockers\`. The \`status\` is \`passed\` only if every step is done and every check passed. Otherwise, it is \`partial\`, or \`blocked\` if nothing can go on.
+4. If you have to commit, do it now. Include the report and the results of the steps in the plan.`,
+      ...(checks.length > 0
+        ? [`Checks of the plan:\n${checks.join("\n")}`]
+        : []),
+      ...(plan.reportInstruction
+        ? [
+            `The plan says this about its execution and its report. The steps are over, so only the part about the report is left for you:\n${plan.reportInstruction}`,
+          ]
+        : []),
+    ].join("\n\n"),
+  };
+}
+
+/** Steps that were left open because this one was not done, directly or through others. */
+export function leftBehind(
+  plan: ExecutablePlan,
+  id: string,
+  isBusy: (id: string) => boolean,
+): readonly string[] {
+  const found = new Set([id]);
+  for (let size = 0; size < found.size; ) {
+    size = found.size;
+    for (const s of plan.steps) {
+      if (
+        (s.status ?? "pending") === "pending" &&
+        !isBusy(s.id) &&
+        s.dependsOn?.some((dep) => found.has(dep))
+      ) {
+        found.add(s.id);
+      }
+    }
+  }
+  found.delete(id);
+  return [...found];
+}
+
+/** Forgets results of checks that no longer say anything, because they run again. */
+function withoutChecks(step: PlanStep): PlanStep {
+  if (!step.result) return step;
+  const { checks: _checks, about: _about, ...result } = step.result;
+  return { ...step, result };
+}
+
+/**
+ * Opens the steps that the findings of a step are about, so that they come before it once more.
+ * Null if the step has no findings about others.
+ */
+export function openAgain(
+  plan: ExecutablePlan,
+  id: string,
+): { readonly plan: ExecutablePlan; readonly about: readonly string[] } | null {
+  const from = plan.steps.find((s) => s.id === id);
+  const about = from?.result?.about ?? [];
+  if (from?.status !== "blocked" || about.length === 0) return null;
+  const findings = { from: id, text: from.note ?? "" };
+  const reopen = ({
+    completedAt: _completedAt,
+    note: _note,
+    waitsFor: _waitsFor,
+    ...rest
+  }: PlanStep): PlanStep => ({
+    ...withoutChecks(rest),
+    status: "pending",
+    findings,
+  });
+  const archived = plan.archivedSteps ?? [];
+  const steps = [
+    ...archived.filter((s) => about.includes(s.id)),
+    ...plan.steps,
+  ].map((s): PlanStep => {
+    if (about.includes(s.id)) return reopen(s);
+    if (s.id !== id) return s;
+    // Without this, it would start again at once if a step in between is still done.
+    const dependsOn = [...new Set([...(s.dependsOn ?? []), ...about])];
+    return { ...withoutChecks(s), dependsOn, findings };
+  });
+  const known = about.filter((step) => steps.some((s) => s.id === step));
+  if (known.length === 0) return null;
+  return {
+    about: known,
+    plan: {
+      ...plan,
+      steps,
+      archivedSteps: archived.filter((s) => !about.includes(s.id)),
+    },
+  };
+}
 
 /** The steps that come first. One that was archived is done, and one that was removed is not. */
 export function dependenciesOf(plan: ExecutablePlan | undefined, id: string) {
@@ -74,22 +201,26 @@ function planOf(
 
 function applyResult(step: PlanStep, result: TaskResult): PlanStep {
   const { waitsFor: _waitsFor, note, result: _result, ...rest } = step;
-  const { next, changes, taskId } = result;
+  const { next, changes, checks, about, taskId } = result;
   const own = {
     ...(next ? { next } : {}),
     ...(changes ? { changes } : {}),
+    ...(checks ? { checks } : {}),
+    ...(about ? { about } : {}),
     ...(taskId ? { taskId } : {}),
   };
   const reason = result.summary ? { note: result.summary } : {};
   switch (result.kind) {
-    case "done":
+    case "done": {
+      const { findings: _findings, ...finished } = rest;
       return {
-        ...rest,
+        ...finished,
         ...reason,
         result: own,
         status: "done",
         completedAt: result.at,
       };
+    }
     case "failed":
       return { ...rest, ...reason, result: own, status: "blocked" };
     case "waiting":

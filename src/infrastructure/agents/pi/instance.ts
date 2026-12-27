@@ -42,6 +42,8 @@ import type {
   InstanceStart,
   MayAsk,
   McpTokenCall,
+  PlaceAnswer,
+  PlaceCall,
   ToInstance,
 } from "../protocol.ts";
 import { createBrowserTerminal } from "./browser-terminal.ts";
@@ -142,8 +144,35 @@ const endTurn = async (result: FromInstance["settled"]) => {
   mode = "idle";
   // What runs in the background could still change files.
   await endCommands(mark, [process.pid]);
+  if (commits.size > 0) {
+    commits.clear();
+    await controller.call("commit", { take: false }).catch(() => {});
+  }
   tell("settled", result);
 };
+
+// --- Project files ---
+
+const STOPPED = { block: true, reason: "Stopped by the user" } as const;
+
+/** Waits until no other task changes project files. */
+const takeFiles = async (call: PlaceCall, signal: AbortSignal | undefined) => {
+  while (!signal?.aborted) {
+    const { wait, note } = (await controller.call(
+      "place",
+      call,
+    )) as PlaceAnswer;
+    if (!wait) return { note };
+    tell("action", { text: `Waits. ${wait}` });
+    await Bun.sleep(500);
+  }
+  return { stopped: true };
+};
+
+/** The commands that use the index of Git now. Only one instance does that at a time. */
+const commits = new Set<string>();
+const isCommit = (command: string) =>
+  /\bgit\b[^|;&\n]*\s(?:add|commit|rm|mv|stage)\b/.test(command);
 
 // --- Questions ---
 
@@ -396,27 +425,34 @@ function reporting(pi: ExtensionAPI): void {
       void runtime.session.abort();
     });
   });
-  pi.on("tool_call", async ({ toolName }, ctx) => {
+  pi.on("tool_call", async ({ toolName, toolCallId, input }, ctx) => {
     await told;
     await mayAct(ctx.signal);
+    const { command } = input as { readonly command?: unknown };
+    if (toolName === "bash" && isCommit(String(command ?? ""))) {
+      while (!(await controller.call("commit", { take: true }))) {
+        if (ctx.signal?.aborted) return STOPPED;
+        tell("action", { text: "Waits for the commit of another agent" });
+        await Bun.sleep(200);
+      }
+      commits.add(toolCallId);
+      return undefined;
+    }
     if (toolName !== "edit" && toolName !== "write") return undefined;
     // Only one task may change project files at a time.
-    while (!ctx.signal?.aborted) {
-      const { wait, note } = (await controller.call("place")) as {
-        readonly wait?: string;
-        readonly note?: string;
-      };
-      if (note) {
-        return {
+    const { note, stopped } = await takeFiles({}, ctx.signal);
+    if (stopped) return STOPPED;
+    return note
+      ? {
           block: true,
           reason: `Nothing was changed yet. ${note}\n\nThen make your change again.`,
-        };
-      }
-      if (!wait) return undefined;
-      tell("action", { text: `Waits. ${wait}` });
-      await Bun.sleep(500);
-    }
-    return { block: true, reason: "Stopped by the user" };
+        }
+      : undefined;
+  });
+  pi.on("tool_execution_end", async ({ toolCallId }) => {
+    // Several commands of one answer share the turn.
+    if (!commits.delete(toolCallId) || commits.size > 0) return;
+    await controller.call("commit", { take: false });
   });
   pi.on("tool_execution_start", ({ toolName, args }) => {
     tell("action", {
@@ -665,6 +701,11 @@ const runtime = await createAgentSessionRuntime(
                 setup.helpers,
                 (name, input) => controller.call(name, input),
                 ask,
+                async (signal) => {
+                  const files = await takeFiles({ checks: true }, signal);
+                  if (files.stopped) throw new Error(STOPPED.reason);
+                  return files.note;
+                },
               );
               reporting(pi);
             },

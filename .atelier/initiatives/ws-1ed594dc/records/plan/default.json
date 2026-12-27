@@ -715,7 +715,42 @@
         "id": "step-shared-plan",
         "title": "Finish a plan with several agents",
         "description": "No agent sees the end of a shared plan. When you executed a plan and none of its tasks is unfinished any more, Atelier therefore creates one task for the editor, which has the checks of the plan run and submits the build report. The report says which steps are left. Running a single step does not create a report. Trying steps again continues the execution they belong to, so a new report replaces the earlier one afterwards. An agent that got the whole plan does this itself, as today. The general instructions tell every agent to skip dependent steps and to submit the report, so limit them to an agent that got the whole plan. If your project or you tell agents to commit, an agent commits before it finishes its task, adds only its own files by name, and only one commit runs at a time. The commit for the report includes the last results of the plan. If a review finds a problem, the review step fails with its findings, and the steps that depend on it do not start. The findings name the step that they are about. One click opens that step again and sends it with the findings to the agent with its capability. Afterwards the review runs again, and if it passes, the skipped steps continue. The agent that does a step runs the acceptance checks of the step before it finishes, fixes what fails, and reports each result. If its shell is off, it asks the scout to run them. A check that did not run is reported as not run, and never as passed. A step with a failed check does not count as done. Checks must not run on the half-finished code of another agent. Before an agent runs checks for a step, a review, or the report, also through the scout, it takes the place for project files, unless it has it already, and gives it back afterwards. Reading and reviewing code does not need the place. Tests: `src/plan-overview.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T04:24:07.457Z",
+        "note": "A plan that built-in agents share now ends with one task for the editor, which has the checks run and submits the build report. Trying steps again leads to a new report. Each step shows its checks as passed, failed, or not run, and a step with a failed check cannot be done. If a review fails, one button sends its findings to the step and runs the review again. Agents take the project files while checks run, and only one commits at a time. All of this was tested with simulated agents, not with a real model.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/explanation/architecture.md",
+              "docs/user/reference/cli.md",
+              "src/application/atelier-service.ts",
+              "src/application/signal-tasks.ts",
+              "src/application/source-overview.ts",
+              "src/cli.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instructions.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/pi/tools.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/model/signals.ts",
+              "src/model/tasks.ts",
+              "src/plan-overview.test.ts",
+              "src/playbooks/hyperagentic/agents.ts",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/plan-step-tasks.ts",
+              "src/playbooks/hyperagentic/playbook.ts",
+              "src/playbooks/hyperagentic/schemas.ts",
+              "src/playbooks/hyperagentic/server.ts"
+            ],
+            "fileCount": 21,
+            "artifacts": [
+              "record:glossary:term-agents-execution"
+            ],
+            "size": 101354
+          },
+          "taskId": "sig-29dac0a2.22"
+        }
       },
       {
         "id": "step-agent-binary",
@@ -1045,7 +1080,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T04:14:46.079Z"
+    "updatedAt": "2026-12-27T04:24:07.457Z"
   },
-  "updatedAt": "2026-12-27T04:14:46.136Z"
+  "updatedAt": "2026-12-27T04:24:07.506Z"
 }

@@ -12,7 +12,17 @@ import { GitChangeTracker } from "./infrastructure/changes/git-change-tracker.ts
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import type { SourceOverview } from "./model/index.ts";
+import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
 import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import {
+  accessTo,
+  modelService,
+  realInstances,
+  SLOWER,
+  setUpAgents,
+  until,
+} from "./testing/agent-harness.ts";
+import { finishCall } from "./testing/model-service.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -248,3 +258,340 @@ describe("the work of others", () => {
     expect(resultText(last)).toContain("n".repeat(500));
   });
 });
+
+/** A plan that several agents share: a and b are code, r reviews them, and d comes last. */
+async function share(options: { readonly reportInstruction?: string } = {}) {
+  const web = await setUpAgents();
+  const { user, initiativeId } = web;
+  await user.changeSharedSettings(["reviewer"], () => ({
+    model: "a/model",
+    min: 0,
+    max: 1,
+  }));
+  await user.upsertRecord("plan", {
+    title: "P",
+    ...options,
+    steps: [
+      {
+        id: "a",
+        title: "First",
+        capability: "implement",
+        acceptance: ["`bun test` passes", "It is documented"],
+      },
+      { id: "b", title: "Second", capability: "implement", dependsOn: ["a"] },
+      { id: "r", title: "Review", capability: "review", dependsOn: ["b"] },
+      { id: "d", title: "Docs", capability: "author", dependsOn: ["r"] },
+    ],
+    checks: [{ id: "tests", description: "All tests", command: "bun test" }],
+  });
+  const post = async (path: string, body: object = {}) =>
+    (
+      await fetch(
+        `${web.url()}/api/ext/hyperagentic-software/${path}?initiative=${initiativeId}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      )
+    ).status;
+  const steps = async () => {
+    const plan = (await user.getRecord("plan", "default"))?.data as
+      | ExecutablePlan
+      | undefined;
+    return Object.fromEntries((plan?.steps ?? []).map((s) => [s.id, s]));
+  };
+  const reports = async () =>
+    (await user.getSnapshot()).signals.filter(
+      (s) => s.items[0]?.action === "report-plan",
+    );
+  const { instances } = web.connect();
+  /** The instance that has a task for this step now. */
+  const doing = (id: string) =>
+    until(`an agent for ${id}`, async () => {
+      const { signals } = await user.getSnapshot();
+      const task = signals
+        .flatMap((s) => s.tasks ?? [])
+        .findLast((t) => t.source?.id === id && t.status === "running");
+      return instances.find(
+        (i) => !i.stopped && task && i.taskIds().includes(task.id),
+      );
+    });
+  const end = async (
+    id: string,
+    result: "done" | "failed" = "done",
+    more: object = {},
+  ) => {
+    const agent = await doing(id);
+    await agent.call("finish", {
+      taskIds: agent.taskIds(),
+      result,
+      summary: `${id} ${result}`,
+      ...more,
+    });
+    agent.settle();
+    return agent;
+  };
+  const reporting = async () => {
+    const last = await until("a report", async () => {
+      const task = (await reports()).at(-1)?.tasks?.[0];
+      return task?.status === "running" ? task : undefined;
+    });
+    return doing(last.source?.id ?? "");
+  };
+  return { ...web, post, steps, reports, doing, end, reporting };
+}
+
+describe("a plan that several agents share", () => {
+  test("one task for the report comes after the last step, and another after trying again", async () => {
+    const plan = await share({ reportInstruction: "Say what it cost." });
+    expect(await plan.post("plan/execute")).toBe(201);
+    await plan.end("a");
+    // The steps after it are skipped, and nothing is left to do.
+    await plan.end("b", "failed");
+    const editor = await plan.reporting();
+    expect(editor.setup.agent.id).toBe("editor");
+    expect(editor.prompt()).toContain("- tests: All tests (`bun test`)");
+    expect(editor.prompt()).toContain("Say what it cost.");
+    expect((await plan.steps()).r?.status).toBe("pending");
+    await editor.finish("done", "Reported");
+    editor.settle();
+
+    // Trying again belongs to the same execution, however many steps are sent.
+    expect(await plan.post("plan/execute", { stepIds: ["b", "r", "d"] })).toBe(
+      201,
+    );
+    await plan.end("b");
+    await plan.end("r");
+    expect(await plan.reports()).toHaveLength(1);
+    await plan.end("d");
+    await plan.reporting();
+    const [first, second] = await plan.reports();
+    expect(second?.items[0]?.source).toEqual(first?.items[0]?.source);
+    expect(await plan.reports()).toHaveLength(2);
+  });
+
+  test("a single step, and a plan that your own agent does, create no report", async () => {
+    const plan = await share();
+    expect(await plan.post("plan/execute", { stepIds: ["a"] })).toBe(201);
+    await plan.end("a");
+    await until("a is done", async () => (await plan.steps()).a?.completedAt);
+    expect(await plan.reports()).toHaveLength(0);
+
+    const own = await setup();
+    await own.service.emitSignal({
+      mode: "batch",
+      items: ["a", "b"].map((id) => ({
+        action: "execute-plan",
+        source: { kind: "plan-step", id },
+        execution: "exe-1",
+        message: id,
+      })),
+    });
+    const work = await own.claim();
+    await work.finish(0, "One");
+    await work.finish(1, "Two");
+    expect((await own.service.getSnapshot()).signals).toHaveLength(1);
+  });
+
+  test("a failed check is not done, and one that did not run says so", async () => {
+    const plan = await share();
+    await plan.post("plan/execute", { stepIds: ["a"] });
+    const agent = await plan.doing("a");
+    expect(agent.prompt()).toContain(
+      "1. `bun test` passes\n2. It is documented",
+    );
+    const finish = (checks: readonly object[]) =>
+      agent.call("finish", {
+        taskIds: agent.taskIds(),
+        result: "done",
+        summary: "Did it",
+        checks,
+      });
+    await expect(finish([{ number: 1, result: "failed" }])).rejects.toThrow(
+      "This check failed: `bun test` passes.",
+    );
+    await expect(finish([{ number: 3, result: "passed" }])).rejects.toThrow(
+      "no check 3",
+    );
+    expect((await plan.steps()).a?.status).toBe("pending");
+    await finish([{ number: 1, result: "passed" }]);
+    expect((await plan.steps()).a?.result?.checks).toEqual([
+      { check: "`bun test` passes", result: "passed" },
+      { check: "It is documented", result: "not-run" },
+    ]);
+    const [source] = await plan.user.listSourceOverview();
+    expect(resultText(source as SourceOverview)).toContain(
+      "Not run: It is documented",
+    );
+  });
+
+  test("a report cannot say that a check passed which did not run", async () => {
+    const { service } = await setup();
+    const report = (check: object) =>
+      service.upsertRecord("report", {
+        summary: "Done",
+        checkResults: [{ checkId: "tests", details: "", ...check }],
+      });
+    await expect(report({ passed: true, notRun: true })).rejects.toThrow(
+      "cannot have passed",
+    );
+    await report({ passed: false, notRun: true });
+  });
+
+  test("the findings of a review go back to the step, and the plan continues", async () => {
+    const plan = await share();
+    await plan.post("plan/execute");
+    await plan.end("a");
+    await plan.end("b");
+    const reviewer = await plan.doing("r");
+    const fail = (about: string) =>
+      reviewer.call("finish", {
+        taskIds: reviewer.taskIds(),
+        result: "failed",
+        summary: "The total is wrong for 0.",
+        about: [about],
+      });
+    await expect(fail("nothing")).rejects.toThrow("no other step");
+    await expect(fail("d")).rejects.toThrow("comes after this step");
+    await fail("a");
+    reviewer.settle();
+    const first = await plan.reporting();
+    expect((await plan.steps()).d?.status).toBe("pending");
+    await first.finish("done", "Reported");
+    first.settle();
+
+    expect(await plan.post("plan/steps/b/send-back")).toBe(400);
+    expect(await plan.post("plan/steps/r/send-back")).toBe(201);
+    const again = await plan.doing("a");
+    expect(again.setup.agent.id).toBe("implementer");
+    expect(again.prompt()).toContain("The total is wrong for 0.");
+    // The step in between is still done, but the review waits for the one that is fixed.
+    const { a, b, r } = await plan.steps();
+    expect([a?.status, b?.status, r?.status]).toEqual([
+      "pending",
+      "done",
+      "pending",
+    ]);
+    expect(r?.dependsOn).toEqual(["b", "a"]);
+    await plan.end("a");
+    expect((await plan.doing("r")).prompt()).toContain(
+      "See whether they are fixed",
+    );
+    await plan.end("r");
+    await plan.end("d");
+    await plan.reporting();
+    expect(await plan.reports()).toHaveLength(2);
+    const after = await plan.steps();
+    expect(Object.values(after).map((s) => s.status)).toEqual([
+      "done",
+      "done",
+      "done",
+      "done",
+    ]);
+    expect(after.a?.findings).toBeUndefined();
+  });
+
+  test("a step from the archive comes back if a review is about it", async () => {
+    const plan = await share();
+    await plan.post("plan/execute", { stepIds: ["a", "b"] });
+    await plan.end("a");
+    await plan.end("b");
+    await until("b is done", async () => (await plan.steps()).b?.completedAt);
+    expect(await plan.post("plan/archive-done")).toBe(200);
+    await plan.post("plan/execute", { stepIds: ["r"] });
+    await plan.end("r", "failed", { about: ["a"] });
+    expect(await plan.post("plan/steps/r/send-back")).toBe(201);
+    await plan.doing("a");
+    expect(Object.keys(await plan.steps())).toEqual(["a", "r", "d"]);
+  });
+
+  test("a review runs checks only while nobody changes project files", async () => {
+    const plan = await share();
+    await plan.user.upsertRecord("plan", {
+      title: "P",
+      steps: [
+        { id: "a", title: "First", capability: "implement" },
+        { id: "b", title: "Second", capability: "implement" },
+        { id: "r", title: "Review", capability: "review" },
+      ],
+    });
+    await plan.post("plan/execute");
+    const reviewer = await plan.doing("r");
+    const implementer = await plan.doing("a");
+    const place = (call: object) => reviewer.call("place", call);
+    expect(await place({ checks: true })).toEqual({
+      wait: 'Project files are in use by "First"',
+    });
+    // The one that changes files keeps them until it is done.
+    expect(await implementer.call("place", { checks: true })).toEqual({});
+    expect(await implementer.call("place", { release: true })).toEqual({
+      kept: true,
+    });
+    // It is still busy, so the reviewer comes before the next step.
+    await implementer.finish("done", "Did it");
+    expect(await place({ checks: true })).toEqual({});
+    implementer.settle();
+    await until("the reason", async () =>
+      Object.values((await plan.user.getSnapshot()).taskHoldups ?? {}).includes(
+        'Project files are in use by "Review"',
+      ),
+    );
+    expect(await place({ release: true })).toEqual({});
+    expect(await place({ release: true })).toEqual({ kept: true });
+    await plan.end("b");
+    expect((await plan.steps()).b?.status).toBe("done");
+  });
+});
+
+test("only one agent commits at a time, and only the files of its task", async () => {
+  const commit = (file: string) => {
+    const wait = "sleep 0.4";
+    return `echo ${file} > ${file} && echo start >> log.txt && git add ${file} && ${wait} && git commit -q -m ${file} -- ${file} && echo end >> log.txt`;
+  };
+  const service = modelService(({ messages, last, taskIds }) => {
+    if (messages.at(-1)?.role !== "user") return finishCall(taskIds);
+    const file = last.includes("Do one") ? "one.md" : "two.md";
+    return { tool: "bash", input: { command: commit(file) } };
+  });
+  const web = await setUpAgents();
+  for (const args of [
+    ["init", "-q"],
+    ["config", "user.name", "T"],
+    ["config", "user.email", "t@example.com"],
+    ["commit", "-q", "--allow-empty", "-m", "Start"],
+  ]) {
+    await git(web.project, ...args);
+  }
+  await web.user.changeSharedSettings(["assistant", "editor"], () => ({
+    model: "a/model",
+    shell: true,
+  }));
+  // The user prepared this, and no agent may take it along.
+  await Bun.write(join(web.project, "mine.txt"), "mine\n");
+  await git(web.project, "add", "mine.txt");
+  web.connect(SLOWER, accessTo(service.address), await realInstances());
+  const both = [
+    await web.comment("Do one", "goals", "editor"),
+    await web.comment("Do two", "costs", "assistant"),
+  ];
+  await untilDone(web, both);
+  const log = await git(web.project, "log", "--name-only", "--format=");
+  expect(log.trim().split(/\s+/).sort()).toEqual(["one.md", "two.md"]);
+  expect(await Bun.file(join(web.project, "log.txt")).text()).toBe(
+    "start\nend\nstart\nend\n",
+  );
+}, 20_000);
+
+const untilDone = async (
+  web: Awaited<ReturnType<typeof setUpAgents>>,
+  comments: readonly Parameters<typeof web.taskOf>[0][],
+) => {
+  const end = Date.now() + 15_000;
+  for (;;) {
+    const tasks = await Promise.all(comments.map(web.taskOf));
+    if (tasks.every((t) => t?.status === "done")) return;
+    if (Date.now() > end) throw new Error(JSON.stringify(tasks));
+    await Bun.sleep(50);
+  }
+};

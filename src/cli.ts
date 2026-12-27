@@ -134,6 +134,22 @@ function isTaskResultKind(value: string | undefined): value is TaskResultKind {
   );
 }
 
+/** Reads the result of a check, such as `2=failed: the total is wrong`. */
+function parseCheck(value: string) {
+  const [, number, result, note] =
+    /^(\d+)=(passed|failed|not-run)(?::\s*(.+))?$/s.exec(value) ?? [];
+  if (!number) {
+    throw new Error(
+      `"${value}" is not the result of a check. Use for example 1=passed, or "2=failed: the total is wrong".`,
+    );
+  }
+  return {
+    number: Number(number),
+    result: result as "passed" | "failed" | "not-run",
+    ...(note ? { note } : {}),
+  };
+}
+
 function parseRecordRef(value: string | undefined): RecordRef | undefined {
   if (value === undefined) return undefined;
   const slash = value.indexOf("/");
@@ -215,8 +231,11 @@ Usage: atelier <command> [options]
 Core Commands:
   serve [--workspace <dir>] [--port <n>] [--self-dev]
   listen [--workspace <dir>] [--target workspace|self-dev] [--once] [--lease <minutes>]
-  finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>] [--workspace <dir>]
+  finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
+         [--check <number>=passed|failed|not-run[: <note>]]... [--about <step-id>]... [--workspace <dir>]
     --next: what the agent that continues should know. Atelier lists the changed files itself.
+    --check: the result of one of the \`checks\` of the task. One that you leave out counts as not run.
+    --about: with failed, an earlier step that has to be done again because of what you found.
   finish <task-id>... --claim <claim-id> --waits-for <collection>/<id> [--summary <text>] [--workspace <dir>]
   overview [<step-id>] [--format json] [--workspace <dir>]
   result <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]] [--workspace <dir>]
@@ -303,6 +322,8 @@ Options:
       as: { type: "string" },
       "waits-for": { type: "string" },
       next: { type: "string" },
+      check: { type: "string", multiple: true },
+      about: { type: "string", multiple: true },
       changes: { type: "boolean", default: false },
       file: { type: "string" },
       lease: { type: "string" },
@@ -497,7 +518,7 @@ Options:
           !isTaskResultKind(result)
         ) {
           throw new Error(
-            "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> [--next <text>] | --waits-for <collection>/<id>)",
+            "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> [--next <text>] [--check <number>=<result>]... [--about <step-id>]... | --waits-for <collection>/<id>)",
           );
         }
         const outcome = await service.finishTasks({
@@ -506,6 +527,8 @@ Options:
           result,
           ...(values.summary ? { summary: values.summary } : {}),
           ...(values.next ? { next: values.next } : {}),
+          ...(values.check ? { checks: values.check.map(parseCheck) } : {}),
+          ...(values.about ? { about: values.about } : {}),
           ...(waitsFor ? { waitsFor } : {}),
         });
         console.log(

@@ -115,6 +115,16 @@ const finishSchema = z.object({
   result: z.enum(["done", "failed", "skipped", "waiting"]),
   summary: z.string().exactOptional(),
   next: z.string().exactOptional(),
+  checks: z
+    .array(
+      z.object({
+        number: z.number().int(),
+        result: z.enum(["passed", "failed", "not-run"]),
+        note: z.string().exactOptional(),
+      }),
+    )
+    .exactOptional(),
+  about: z.array(z.string()).exactOptional(),
   waitsFor: z
     .object({ collection: z.string(), id: z.string() })
     .exactOptional(),
@@ -399,6 +409,9 @@ export function createAgentHub(options: {
 
   // --- What a controller can ask for ---
 
+  /** The instance that adds and commits files now. */
+  let committing: string | undefined;
+
   const answer = (initiativeId: string, controllerId: string) => {
     const calls: Record<string, (input: unknown) => Promise<unknown>> = {
       claim: async (input) => {
@@ -473,6 +486,16 @@ export function createAgentHub(options: {
         return take
           ? service.takeProjectFiles(claimId)
           : service.setProjectPlace(claimId, false);
+      },
+      /** Lets one instance at a time use the index of Git. Says whether it is this one. */
+      commit: async (input) => {
+        const { instance, take } = z
+          .object({ instance: z.string(), take: z.boolean() })
+          .parse(input);
+        const own = `${initiativeId}/${instance}`;
+        if (take && (committing ?? own) === own) committing = own;
+        else if (!take && committing === own) committing = undefined;
+        return committing === own;
       },
       ask: async (input) => {
         const { question, id, ...rest } = askSchema.parse(input);
@@ -653,6 +676,7 @@ export function createAgentHub(options: {
     const room = rooms.get(data.initiativeId);
     if (!room || room.controller !== ws) return;
     delete room.controller;
+    if (committing?.startsWith(`${data.initiativeId}/`)) committing = undefined;
     room.state = {
       ...room.state,
       instances: [],

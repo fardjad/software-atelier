@@ -70,9 +70,10 @@ import {
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
-import { PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
+import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import type {
   Approval,
+  BuildReport,
   Decision,
   Diagram,
   DiscoverySource,
@@ -786,6 +787,18 @@ const PLAN_STEP_BADGE: Record<
   },
 };
 
+/** Shows what is in backticks as code. */
+const withCode = (text: string) =>
+  text
+    .split(/(`[^`]+`)/)
+    .map((part) =>
+      part.startsWith("`") && part.endsWith("`") ? (
+        <code key={part}>{part.slice(1, -1)}</code>
+      ) : (
+        part
+      ),
+    );
+
 /** What kind of work a step is, what has to come first, and when it is done. */
 function StepRequirements({
   step,
@@ -822,30 +835,107 @@ function StepRequirements({
           <> · After {step.dependsOn.map(nameOf).join(", ")}</>
         )}
       </p>
-      {step.acceptance && step.acceptance.length > 0 && (
-        <ul className="list-disc space-y-0.5 pl-4">
-          {step.acceptance.map((text) => (
-            <li key={text}>
-              {text
-                .split(/(`[^`]+`)/)
-                .map((part) =>
-                  part.startsWith("`") && part.endsWith("`") ? (
-                    <code key={part}>{part.slice(1, -1)}</code>
-                  ) : (
-                    part
-                  ),
-                )}
-            </li>
-          ))}
+      {step.acceptance &&
+        step.acceptance.length > 0 &&
+        !step.result?.checks && (
+          <ul className="list-disc space-y-0.5 pl-4">
+            {step.acceptance.map((text) => (
+              <li key={text}>{withCode(text)}</li>
+            ))}
+          </ul>
+        )}
+    </div>
+  );
+}
+
+const CHECK_RESULTS = {
+  passed: { label: "Passed", color: "var(--positive-text)" },
+  failed: { label: "Failed", color: "var(--danger-text)" },
+  "not-run": { label: "Not run", color: "var(--warn-text)" },
+} as const;
+
+function CheckLabel({
+  result,
+}: {
+  readonly result: keyof typeof CHECK_RESULTS;
+}) {
+  const { label, color } = CHECK_RESULTS[result];
+  return (
+    <span className="font-semibold" style={{ color }}>
+      {label}
+    </span>
+  );
+}
+
+const REPORT_STATUS: Readonly<Record<BuildReport["status"], string>> = {
+  pending: "Not finished",
+  passed: "Passed",
+  partial: "Partly done",
+  blocked: "Blocked",
+};
+
+/** What the last execution of the plan came to. */
+function BuildReportBlock({
+  plan,
+  report,
+}: {
+  readonly plan: ExecutablePlan;
+  readonly report: BuildReport | undefined;
+}) {
+  if (!report?.summary) return null;
+  const lists = [
+    { title: "Not done yet", items: report.remainingWork ?? [] },
+    { title: "Blocked by", items: report.blockers ?? [] },
+    { title: "Different from the plan", items: report.deviations ?? [] },
+  ].filter((l) => l.items.length > 0);
+  return (
+    <div
+      id="plan-report"
+      data-atelier-component="build-report"
+      className="at-surface scroll-mt-20 border p-6 text-xs"
+    >
+      <h4 className="text-sm font-semibold">
+        Build report: {REPORT_STATUS[report.status] ?? report.status}
+      </h4>
+      <p className="at-text-muted mt-0.5 text-[11px]">
+        {new Date(report.updatedAt).toLocaleString()}
+      </p>
+      <p className="at-text-support mt-2 whitespace-pre-wrap leading-relaxed">
+        {report.summary}
+      </p>
+      {(report.checkResults ?? []).length > 0 && (
+        <ul className="mt-3 space-y-1">
+          {report.checkResults.map(({ checkId, passed, notRun, details }) => {
+            const check = plan.checks.find((c) => c.id === checkId);
+            return (
+              <li key={checkId} title={check?.description}>
+                <CheckLabel
+                  result={notRun ? "not-run" : passed ? "passed" : "failed"}
+                />{" "}
+                {check?.label ?? checkId}
+                {details && <span className="at-text-muted">: {details}</span>}
+              </li>
+            );
+          })}
         </ul>
       )}
+      {lists.map(({ title, items }) => (
+        <div key={title} className="mt-3">
+          <h5 className="font-semibold">{title}</h5>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }
 
 /** What an agent left behind for others, next to its summary. */
 function StepResult({
-  result: { next, changes },
+  result: { next, changes, checks = [] },
 }: {
   readonly result: NonNullable<PlanStep["result"]>;
 }) {
@@ -856,6 +946,16 @@ function StepResult({
       data-atelier-component="plan-step-result"
       className="at-text-muted mt-1 space-y-1 text-[11px]"
     >
+      {checks.length > 0 && (
+        <ul className="space-y-0.5">
+          {checks.map(({ check, result, note }) => (
+            <li key={check}>
+              <CheckLabel result={result} /> {withCode(check)}
+              {note && ` (${note})`}
+            </li>
+          ))}
+        </ul>
+      )}
       {next && <p>For the next agent: {next}</p>}
       {total > 0 && (
         <details>
@@ -883,6 +983,9 @@ function ExecutablePlanBlock({
 }: CustomBlockRenderProps) {
   const plan = snapshot.records.plan?.[0]?.data as unknown as
     | ExecutablePlan
+    | undefined;
+  const report = snapshot.records.report?.[0]?.data as unknown as
+    | BuildReport
     | undefined;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [launching, setLaunching] = useState(false);
@@ -918,24 +1021,6 @@ function ExecutablePlanBlock({
       .filter((t) => t.source?.kind === PLAN_STEP_SOURCE && !isTaskFinal(t))
       .map((t) => [t.source?.id, t] as const),
   );
-  /** Steps that were left open because this one was not done, directly or through others. */
-  const leftBehind = (id: string): readonly string[] => {
-    const found = new Set([id]);
-    for (let size = 0; size < found.size; ) {
-      size = found.size;
-      for (const s of plan.steps) {
-        if (
-          (s.status ?? "pending") === "pending" &&
-          !stepTasks.has(s.id) &&
-          s.dependsOn?.some((dep) => found.has(dep))
-        ) {
-          found.add(s.id);
-        }
-      }
-    }
-    found.delete(id);
-    return [...found];
-  };
   const actionableSteps = plan.steps.filter((s) => {
     const st = s.status ?? "pending";
     return (st === "pending" || st === "in-progress") && !stepTasks.has(s.id);
@@ -976,17 +1061,19 @@ function ExecutablePlanBlock({
     return patchStep(step.id, next);
   };
 
-  const runSteps = async (stepIds?: readonly string[]) => {
+  const runSteps = (stepIds?: readonly string[]) =>
+    send("plan/execute", stepIds ? { stepIds } : {});
+  const sendBack = (stepId: string) =>
+    send(`plan/steps/${encodeURIComponent(stepId)}/send-back`, {});
+
+  const send = async (path: string, body: object) => {
     setLaunching(true);
     setNotice(null);
     try {
-      const res = await fetch(extensionApiUrl(PLAYBOOK_ID, "plan/execute"), {
+      const res = await fetch(extensionApiUrl(PLAYBOOK_ID, path), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(stepIds ? { stepIds } : {}),
-          agents: stepAgents,
-        }),
+        body: JSON.stringify({ ...body, agents: stepAgents }),
       });
       const { error, missing = [] } = (await res.json()) as {
         readonly error?: string;
@@ -1171,7 +1258,19 @@ function ExecutablePlanBlock({
               const task = stepTasks.get(step.id);
               const taskStatus = task?.status;
               const after =
-                status === "blocked" && !task ? leftBehind(step.id) : [];
+                status === "blocked" && !task
+                  ? leftBehind(plan, step.id, (id) => stepTasks.has(id))
+                  : [];
+              const toFix =
+                status === "blocked" && !task
+                  ? (step.result?.about ?? []).map((id) => ({
+                      id,
+                      title:
+                        [...plan.steps, ...archivedSteps].find(
+                          (s) => s.id === id,
+                        )?.title ?? id,
+                    }))
+                  : [];
               const badge = PLAN_STEP_BADGE[status] ?? PLAN_STEP_BADGE.pending;
               return (
                 <div
@@ -1318,6 +1417,22 @@ function ExecutablePlanBlock({
                               Cancel
                             </button>
                           )}
+                          {toFix.length > 0 && (
+                            <button
+                              type="button"
+                              disabled={launching}
+                              onClick={() => void sendBack(step.id)}
+                              data-atelier-component="send-back-btn"
+                              title={`Send the findings to ${toFix.map((s) => `"${s.title}"`).join(", ")}. This step and the ones after it run again afterwards.`}
+                              className="at-btn-primary px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
+                            >
+                              Fix{" "}
+                              {toFix.length === 1
+                                ? `“${toFix[0]?.title}”`
+                                : `${toFix.length} steps`}{" "}
+                              and check again
+                            </button>
+                          )}
                           {after.length > 0 && (
                             <button
                               type="button"
@@ -1371,6 +1486,11 @@ function ExecutablePlanBlock({
                         {status === "blocked" ? "Reason" : "Note"}: {step.note}
                       </p>
                     )}
+                    {step.findings && status === "pending" && (
+                      <p className="at-text-muted mt-1 text-[11px]">
+                        To fix: {step.findings.text}
+                      </p>
+                    )}
                     {step.result && <StepResult result={step.result} />}
                     {status === "waiting" && step.waitsFor && (
                       <p className="mt-1 text-xs">
@@ -1388,6 +1508,8 @@ function ExecutablePlanBlock({
           </div>
         </div>
       )}
+
+      <BuildReportBlock plan={plan} report={report} />
 
       {/* Completed History Archive */}
       {archivedSteps.length > 0 && (

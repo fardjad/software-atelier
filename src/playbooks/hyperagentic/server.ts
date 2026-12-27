@@ -1,6 +1,12 @@
 import type { PlaybookServerContext } from "../../index.ts";
+import type { Signal, SignalItem } from "../../model/index.ts";
 import { decisionTask } from "./decision-tasks.ts";
-import { dependenciesOf, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
+import {
+  dependenciesOf,
+  leftBehind,
+  openAgain,
+  PLAN_STEP_SOURCE,
+} from "./plan-step-tasks.ts";
 import { withAnswer } from "./questions.ts";
 import type { ExecutablePlan, PlanStepStatus, Question } from "./schemas.ts";
 
@@ -212,80 +218,167 @@ export function registerHyperagenticServerRoutes(
       const rec = await service.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
-      const selected = body.stepIds ? new Set(body.stepIds) : null;
-      const busy = new Set(
-        await service.listUnfinishedSources(PLAN_STEP_SOURCE),
-      );
-      let steps = plan.steps.filter(({ id, status = "pending" }) => {
-        if (busy.has(id) || status === "done" || status === "on-hold") {
-          return false;
-        }
-        // A step that failed, or lost its task while it waited, runs only if the user asks for it.
-        return selected
-          ? selected.has(id)
-          : status === "pending" || status === "in-progress";
+      const whole = `exe-${crypto.randomUUID().slice(0, 8)}`;
+      const sent = await sendSteps(service, plan, {
+        ...(body.stepIds ? { stepIds: body.stepIds } : {}),
+        agents: body.agents ?? {},
+        // A step that is tried again still belongs to its execution. Any other is on its own.
+        executionOf: async (id) =>
+          body.stepIds
+            ? service.findOpenExecution({ kind: PLAN_STEP_SOURCE, id })
+            : whole,
       });
-      // A step whose dependency nobody is going to do could never start.
-      const missing: { stepId: string; title: string; needs: string }[] = [];
-      for (let found = true; found; ) {
-        const sent = new Set(steps.map((s) => s.id));
-        const kept = steps.filter((step) => {
-          const first = dependenciesOf(plan, step.id).find(
-            (d) => !d.done && !busy.has(d.id) && !sent.has(d.id),
-          );
-          if (first) {
-            missing.push({
-              stepId: step.id,
-              title: step.title,
-              needs: first.title,
-            });
-          }
-          return !first;
-        });
-        found = kept.length < steps.length;
-        steps = kept;
+      return "error" in sent ? c.json(sent, 400) : c.json(sent, 201);
+    });
+  });
+
+  // Open the steps that a review is about again, and send them, the review, and what comes after
+  router.post("/plan/steps/:id/send-back", async (c) => {
+    const id = c.req.param("id");
+    const body = (await c.req.json().catch(() => ({}))) as {
+      agents?: Readonly<Record<string, string>>;
+    };
+    return service.runExclusive(async () => {
+      const rec = await service.getRecord("plan", "default");
+      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      const before = rec.data as unknown as ExecutablePlan;
+      const busy = await service.listUnfinishedSources(PLAN_STEP_SOURCE);
+      if (busy.includes(id)) {
+        return c.json({ error: "An agent already has this step." }, 409);
       }
-      if (steps.length === 0) {
-        const [first] = missing;
+      const opened = openAgain(before, id);
+      if (!opened) {
         return c.json(
-          {
-            error: first
-              ? `"${first.title}" needs "${first.needs}" first, which is not done.`
-              : "No step to execute that an agent does not already have",
-            missing,
-          },
+          { error: "This step has no findings to send back." },
           400,
         );
       }
-      const ids = new Set(steps.map((s) => s.id));
-      if (steps.some((s) => s.status === "blocked" || s.status === "waiting")) {
-        await service.upsertRecord(
-          "plan",
-          {
-            ...plan,
-            steps: plan.steps.map((s) => {
-              if (!ids.has(s.id)) return s;
-              const { note: _note, waitsFor: _waitsFor, ...rest } = s;
-              return { ...rest, status: "pending" };
-            }),
-            updatedAt: new Date().toISOString(),
-          },
-          "default",
-        );
-      }
-      const signal = await service.emitSignal({
-        mode: steps.length === 1 ? "single" : "batch",
-        signalTarget: "workspace",
-        items: steps.map((s) => ({
-          action: "execute-plan",
-          phase: "plan",
-          target: { kind: "plan-step", id: s.id, label: s.title },
-          source: { kind: PLAN_STEP_SOURCE, id: s.id },
-          ...(body.agents?.[s.id] ? { agent: body.agents[s.id] } : {}),
-          message: `Execute this step of the plan "${plan.title}": ${s.title}${s.description ? `\n${s.description}` : ""}`,
-        })),
+      const { plan, about } = opened;
+      const execution = await service.findOpenExecution({
+        kind: PLAN_STEP_SOURCE,
+        id,
       });
-      return c.json({ signal, missing }, 201);
+      const isBusy = (step: string) => busy.includes(step);
+      const sent = await sendSteps(service, plan, {
+        stepIds: [...about, id, ...leftBehind(plan, id, isBusy)],
+        agents: body.agents ?? {},
+        executionOf: async () => execution,
+        changed: true,
+      });
+      return "error" in sent ? c.json(sent, 400) : c.json(sent, 201);
     });
   });
+}
+
+interface MissingStep {
+  readonly stepId: string;
+  readonly title: string;
+  readonly needs: string;
+}
+
+/** Creates a task for each of these steps, or for all that are open, unless it has one. */
+async function sendSteps(
+  service: PlaybookServerContext["service"],
+  plan: ExecutablePlan,
+  options: {
+    readonly stepIds?: readonly string[];
+    readonly agents: Readonly<Record<string, string>>;
+    readonly executionOf: (id: string) => Promise<string | undefined>;
+    /** Whether the plan was changed and has to be saved. */
+    readonly changed?: boolean;
+  },
+): Promise<
+  | { readonly error: string; readonly missing: readonly MissingStep[] }
+  | { readonly signal: Signal; readonly missing: readonly MissingStep[] }
+> {
+  const { agents } = options;
+  const selected = options.stepIds ? new Set(options.stepIds) : null;
+  const busy = new Set(await service.listUnfinishedSources(PLAN_STEP_SOURCE));
+  let steps = plan.steps.filter(({ id, status = "pending" }) => {
+    if (busy.has(id) || status === "done" || status === "on-hold") {
+      return false;
+    }
+    // A step that failed, or lost its task while it waited, runs only if the user asks for it.
+    return selected
+      ? selected.has(id)
+      : status === "pending" || status === "in-progress";
+  });
+  // A step whose dependency nobody is going to do could never start.
+  const missing: MissingStep[] = [];
+  for (let found = true; found; ) {
+    const sent = new Set(steps.map((s) => s.id));
+    const kept = steps.filter((step) => {
+      const first = dependenciesOf(plan, step.id).find(
+        (d) => !d.done && !busy.has(d.id) && !sent.has(d.id),
+      );
+      if (first) {
+        missing.push({
+          stepId: step.id,
+          title: step.title,
+          needs: first.title,
+        });
+      }
+      return !first;
+    });
+    found = kept.length < steps.length;
+    steps = kept;
+  }
+  if (steps.length === 0) {
+    const [first] = missing;
+    return {
+      error: first
+        ? `"${first.title}" needs "${first.needs}" first, which is not done.`
+        : "No step to execute that an agent does not already have",
+      missing,
+    };
+  }
+  const ids = new Set(steps.map((s) => s.id));
+  if (
+    options.changed ||
+    steps.some((s) => s.status === "blocked" || s.status === "waiting")
+  ) {
+    await service.upsertRecord(
+      "plan",
+      {
+        ...plan,
+        steps: plan.steps.map((s) => {
+          if (!ids.has(s.id)) return s;
+          const { note: _note, waitsFor: _waitsFor, ...rest } = s;
+          return { ...rest, status: "pending" };
+        }),
+        updatedAt: new Date().toISOString(),
+      },
+      "default",
+    );
+  }
+  const items: SignalItem[] = [];
+  for (const s of steps) {
+    const execution = await options.executionOf(s.id);
+    const reviewed = plan.steps.find((r) => r.id === s.findings?.from);
+    items.push({
+      action: "execute-plan",
+      phase: "plan",
+      target: { kind: "plan-step", id: s.id, label: s.title },
+      source: { kind: PLAN_STEP_SOURCE, id: s.id },
+      ...(execution ? { execution } : {}),
+      ...(agents[s.id] ? { agent: agents[s.id] as string } : {}),
+      message: [
+        `Execute this step of the plan "${plan.title}": ${s.title}`,
+        ...(s.description ? [s.description] : []),
+        ...(s.findings
+          ? [
+              s.findings.from === s.id
+                ? `You did this before, and it failed with these findings. See whether they are fixed, and check the rest again:\n${s.findings.text}`
+                : `This step was done before. "${reviewed?.title ?? s.findings.from}" found something that has to be fixed, so keep the rest and fix this:\n${s.findings.text}`,
+            ]
+          : []),
+      ].join("\n"),
+    });
+  }
+  const signal = await service.emitSignal({
+    mode: steps.length === 1 ? "single" : "batch",
+    signalTarget: "workspace",
+    items,
+  });
+  return { signal, missing };
 }

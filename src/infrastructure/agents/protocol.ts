@@ -72,6 +72,19 @@ export interface SendCall {
   readonly question: string;
 }
 
+/** Asks for the project files, or gives them back. `checks` is set to only run checks on them. */
+export interface PlaceCall {
+  readonly release?: true;
+  readonly checks?: true;
+}
+
+/** `wait` says who has the project files. `note` is what to know before changing something. */
+export interface PlaceAnswer {
+  readonly wait?: string;
+  readonly note?: string;
+  readonly kept?: true;
+}
+
 /** Asks for the token of an MCP server. `refused` is one that the server did not take. */
 export interface McpTokenCall {
   readonly name: string;

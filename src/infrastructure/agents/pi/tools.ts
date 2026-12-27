@@ -6,7 +6,7 @@ import type {
 import { Text } from "@earendil-works/pi-tui";
 import type { AgentDefinition } from "../../../model/index.ts";
 import type { ToolInfo } from "../atelier-tools.ts";
-import type { AskCall, SendCall } from "../protocol.ts";
+import type { AskCall, PlaceAnswer, SendCall } from "../protocol.ts";
 
 const FOLDED_LINES = 8;
 const MAX_CHARACTERS = 60_000;
@@ -39,6 +39,27 @@ const FINISH: ToolInfo = {
         type: "string",
         description:
           "What the agent of a later step has to know and cannot see in the changes",
+      },
+      checks: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            number: { type: "integer", minimum: 1 },
+            result: { type: "string", enum: ["passed", "failed", "not-run"] },
+            note: { type: "string", description: "Why it did not pass or run" },
+          },
+          required: ["number", "result"],
+          additionalProperties: false,
+        },
+        description:
+          "What came of each check that the task lists. One that you leave out counts as not run. A task with a failed check is not `done`",
+      },
+      about: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Only with `failed`, if you found a problem in earlier steps of a plan: the ids of the steps that have to be done again",
       },
     },
     required: ["taskIds", "result", "summary"],
@@ -100,6 +121,24 @@ const ASK: ToolInfo = {
       },
     },
     required: ["taskIds"],
+    additionalProperties: false,
+  },
+};
+
+const PROJECT_FILES: ToolInfo = {
+  name: "atelier_project_files",
+  label: "Project files",
+  description:
+    "Takes the project files for you, so that nobody changes them while checks run, and waits until they are free. Use it before you run tests or other checks for a task, also if the scout runs them, and give them back as soon as you know the results. You do not need it to read files, and you get the files on your own when you change one.",
+  input: {
+    type: "object",
+    properties: {
+      take: {
+        type: "boolean",
+        description: "True to take them, and false to give them back",
+      },
+    },
+    required: ["take"],
     additionalProperties: false,
   },
 };
@@ -171,6 +210,8 @@ export function addAtelierTools(
     ctx: ExtensionContext,
     signal: AbortSignal | undefined,
   ) => Promise<string>,
+  /** Waits for the project files, and says what to know about them. */
+  takeFiles: (signal: AbortSignal | undefined) => Promise<string | undefined>,
 ): void {
   const add = (
     { name, label, description, input }: ToolInfo,
@@ -243,6 +284,18 @@ export function addAtelierTools(
       return { text: String(await unlessStopped(sent, signal)) };
     });
   }
+  add(PROJECT_FILES, async (input, _ctx, signal) => {
+    if ((input as { readonly take: boolean }).take) {
+      const note = await takeFiles(signal);
+      return { text: note ?? "Nobody else changes project files now." };
+    }
+    const { kept } = (await call("place", { release: true })) as PlaceAnswer;
+    return {
+      text: kept
+        ? "You keep them until your task is done, because the task changes project files."
+        : "Others can change project files again.",
+    };
+  });
   add(
     ASK,
     async (input, ctx, signal) => ({

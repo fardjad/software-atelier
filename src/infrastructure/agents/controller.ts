@@ -42,6 +42,8 @@ import type {
   InstanceSetup,
   MayAsk,
   McpTokenCall,
+  PlaceAnswer,
+  PlaceCall,
   RequestUsage,
   SendCall,
   ToInstance,
@@ -126,6 +128,8 @@ interface Work {
   spent: number;
   /** A higher limit that the user allowed for these tasks. */
   raised?: number;
+  /** Why it took the project files, if its tasks did not start with them. */
+  place?: "checks" | "changes";
   claimUntil: number;
   renewedAt: number;
   reminded: boolean;
@@ -387,6 +391,28 @@ export function createController(options: {
     publish();
   };
 
+  const place = async (
+    work: Work,
+    { release, checks }: PlaceCall,
+  ): Promise<PlaceAnswer> => {
+    const { claimId } = work;
+    if (release) {
+      if (work.place !== "checks") return { kept: true };
+      delete work.place;
+      await app.call("place", { claimId, take: false });
+      return {};
+    }
+    const { had, ...answer } = (await app.call("place", {
+      claimId,
+      take: true,
+    })) as PlaceAnswer & { readonly had?: true };
+    if (answer.wait) return answer;
+    // It keeps them to the end if it changes something, or if it had them from the start.
+    if (!checks) work.place = "changes";
+    else if (!had) work.place = "checks";
+    return answer;
+  };
+
   const answer = async (
     instance: Instance,
     name: string,
@@ -415,7 +441,11 @@ export function createController(options: {
     if (name === "answer") return app.call("answer", input);
     if (name === "place") {
       if (!work) throw new Error("There is no task to change files for.");
-      return app.call("place", { claimId: work.claimId, take: true });
+      return place(work, (input ?? {}) as PlaceCall);
+    }
+    if (name === "commit") {
+      const { take } = input as { readonly take: boolean };
+      return app.call("commit", { instance: instance.id, take });
     }
     if (name === "operation" || name === "tool") {
       const result = await app.call(name, {
@@ -518,6 +548,12 @@ export function createController(options: {
     readonly result: "done" | "failed" | "skipped" | "waiting";
     readonly summary?: string;
     readonly next?: string;
+    readonly checks?: readonly {
+      readonly number: number;
+      readonly result: "passed" | "failed" | "not-run";
+      readonly note?: string;
+    }[];
+    readonly about?: readonly string[];
     readonly waitsFor?: { readonly collection: string; readonly id: string };
   }
 
@@ -838,6 +874,8 @@ export function createController(options: {
     setPaused(instance, false);
     if (instance.work) void stopHelpers(instance.work).catch(report);
     await instance.process.quit();
+    // It can have ended in the middle of a commit.
+    app.call("commit", { instance: instance.id, take: false }).catch(() => {});
     if (instance.work) {
       instance.work.stopping ??= { reason: STOPPED_BY_USER, result: "skipped" };
       await endWork(instance, instance.work);
@@ -1793,6 +1831,7 @@ function promptFor(
       const { title, source } = describeTask(item);
       const { target, answer, dependsOn, context, conversation, metadata } =
         item;
+      const checks = item.checks?.map((check, i) => `${i + 1}. ${check}`);
       const selected = target?.textSelection?.quote;
       const facts = [
         `From: ${source}`,
@@ -1806,6 +1845,11 @@ function promptFor(
         facts.join("\n"),
         item.message,
         ...(item.action === SELF_DEV ? [selfDev] : []),
+        ...(checks
+          ? [
+              `### Checks\n\nThis has to be true when the task is done. Check each one before you finish, fix what fails, and report each result with its number.\n${checks.join("\n")}`,
+            ]
+          : []),
         ...(answer
           ? [`The answer you waited for:\n${JSON.stringify(answer)}`]
           : []),

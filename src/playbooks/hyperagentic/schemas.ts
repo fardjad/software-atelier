@@ -278,6 +278,8 @@ export interface PlanStep {
   readonly acceptance?: readonly string[];
   /** What the last agent left for others. Its summary is the note. */
   readonly result?: Omit<SourceResult, "summary">;
+  /** Set while the step is open again because of what a later step, such as a review, found. */
+  readonly findings?: { readonly from: string; readonly text: string };
 }
 
 export interface PlanCheck {
@@ -354,8 +356,21 @@ export const planSchema = z.looseObject({
                 size: z.number(),
               })
               .optional(),
+            checks: z
+              .array(
+                z.looseObject({
+                  check: z.string(),
+                  result: z.enum(["passed", "failed", "not-run"]),
+                  note: z.string().optional(),
+                }),
+              )
+              .optional(),
+            about: z.array(z.string()).optional(),
             taskId: z.string().optional(),
           })
+          .optional(),
+        findings: z
+          .looseObject({ from: z.string(), text: z.string() })
           .optional(),
       }),
     )
@@ -397,6 +412,8 @@ export interface BuildReport {
   readonly checkResults: readonly {
     readonly checkId: string;
     readonly passed: boolean;
+    /** Set if nobody ran it. It did not pass then. */
+    readonly notRun?: boolean;
     readonly details: string;
   }[];
   readonly blockers: readonly string[];
@@ -414,11 +431,16 @@ export const reportSchema = z.object({
   builtItems: z.array(z.string()).default([]),
   checkResults: z
     .array(
-      z.object({
-        checkId: z.string(),
-        passed: z.boolean(),
-        details: z.string().default(""),
-      }),
+      z
+        .object({
+          checkId: z.string(),
+          passed: z.boolean(),
+          notRun: z.boolean().optional(),
+          details: z.string().default(""),
+        })
+        .refine((c) => !(c.passed && c.notRun), {
+          message: "A check that did not run cannot have passed",
+        }),
     )
     .default([]),
   blockers: z.array(z.string()).default([]),

@@ -33,6 +33,8 @@ export interface SignalItem {
   readonly source?: TaskSource;
   /** Set for a reply: the first comment, and the built-in agent that handled the thread last. */
   readonly thread?: { readonly id: string; readonly agent?: string };
+  /** Tasks with the same value were sent to get one thing done, such as a whole plan. */
+  readonly execution?: string;
   /** The settled record this item reports, so a task that waits for it does not get it twice. */
   readonly announces?: RecordRef;
 }
