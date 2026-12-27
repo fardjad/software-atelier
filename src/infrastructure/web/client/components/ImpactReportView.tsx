@@ -577,7 +577,7 @@ export function ImpactReportView({
       detail:
         report.telemetry.driftStale === 0
           ? "Zero drift"
-          : `${report.telemetry.driftStale} need sync`,
+          : `${report.telemetry.driftStale} drifted`,
     },
   ];
 

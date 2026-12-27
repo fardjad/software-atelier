@@ -1,0 +1,16 @@
+{
+  "id": "term-reconcile",
+  "collection": "glossary",
+  "data": {
+    "id": "term-reconcile",
+    "area": "Workspace",
+    "term": "Reconcile",
+    "definition": "To confirm that a drifted page or record was checked against everything it depends on, and fits. In the browser, you can ask an agent to update it first and then reconcile it.",
+    "aliases": [],
+    "invariants": [
+      "Only reconcile what you checked."
+    ],
+    "updatedAt": "2026-12-27T17:22:24.112Z"
+  },
+  "updatedAt": "2026-12-27T17:22:24.112Z"
+}

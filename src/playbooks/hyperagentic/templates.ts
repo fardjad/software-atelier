@@ -127,13 +127,13 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     id: "decision-log",
     label: "Decision Log",
     description:
-      "Triage one-way doors vs. cheap defaults with dependency staleness.",
+      "Triage one-way doors and cheap defaults, and see which ones are drifted.",
     defaultPhase: "discuss",
     defaultSlug: "03-decisions-and-tradeoffs",
     defaultOrder: 30,
     defaultTitle: "Tradeoffs & Living Verdicts",
     defaultSummary:
-      "One-way vs. cheap-to-reverse choices, edited in place with dependency staleness.",
+      "One-way and cheap-to-reverse choices, edited in place. Shows which ones are drifted.",
     guidance:
       "Triage by reversal cost (hyperagentic): move fast on cheap-to-reverse choices; surface hard-to-reverse one-way doors (schemas, external contracts, auth, core invariants) for deliberate human verdict. Use comparison tables for multi-option tradeoffs and ```mermaid``` dependency graphs for coupled decisions.",
     initialBody: `## Problems Addressed
@@ -177,10 +177,10 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
       },
       {
         id: "reconcile-stale",
-        label: "Reconcile Stale Decisions",
+        label: "Reconcile Drifted Decisions",
         signalAction: "update-downstream",
         prompt:
-          "Review any stale decisions whose upstream dependencies changed and propose updated verdicts.",
+          "Review any drifted decisions whose upstream dependencies changed and propose updated verdicts.",
       },
     ],
     capabilities: {
@@ -646,7 +646,7 @@ Link each ADR child page (\`[ADR-001: Title](page:05d-adr-001)\`) below with sta
         label: "Challenge ADRs",
         signalAction: "grill",
         prompt:
-          "Review architectural decisions and flag missing ADRs for hard-to-reverse boundaries or stale downstream consequences.",
+          "Review architectural decisions and flag missing ADRs for hard-to-reverse boundaries or drifted downstream consequences.",
       },
     ],
     capabilities: {

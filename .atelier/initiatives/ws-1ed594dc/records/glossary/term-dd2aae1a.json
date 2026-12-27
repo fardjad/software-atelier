@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-dd2aae1a",
-    "area": "Planning Domain",
+    "area": "Workspace",
     "term": "Page",
-    "definition": "A Core Markdown document (slug, phase, docType, order, parentSlug, dependsOn, title, summary, body) instantiated from a Playbook template. Supports section/text-selection commenting, inline embeds, and drift tracking.",
+    "definition": "A Markdown document in a phase. It can have a parent page, and it can depend on other pages and records.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-25T23:41:21.870Z"
+    "updatedAt": "2026-12-27T17:15:21.184Z"
   },
-  "updatedAt": "2026-12-25T23:41:21.870Z"
+  "updatedAt": "2026-12-27T17:15:21.184Z"
 }

@@ -9,9 +9,10 @@
     "aliases": [],
     "invariants": [
       "The number of instances stays between the minimum and maximum of the agent, except for a scout that another agent sent, and until running tasks end after you lower the maximum.",
-      "An instance without a task costs nothing."
+      "An instance without a task costs nothing.",
+      "The browser shows waiting as Needs you."
     ],
-    "updatedAt": "2026-12-26T22:54:24.439Z"
+    "updatedAt": "2026-12-27T17:15:23.473Z"
   },
-  "updatedAt": "2026-12-27T01:01:19.859Z"
+  "updatedAt": "2026-12-27T17:15:23.473Z"
 }

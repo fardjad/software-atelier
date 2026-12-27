@@ -5,10 +5,10 @@
     "id": "term-agents-auto",
     "area": "Agents",
     "term": "Auto",
-    "definition": "The default choice of an agent. It uses fixed rules from the Playbook, for example that comments go to the editor.",
+    "definition": "The default choice of an agent. It uses fixed rules, for example that comments go to the editor. The Playbook defines the rules.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-26T22:18:15.246Z"
+    "updatedAt": "2026-12-27T17:15:22.632Z"
   },
-  "updatedAt": "2026-12-26T22:18:15.246Z"
+  "updatedAt": "2026-12-27T17:15:22.632Z"
 }

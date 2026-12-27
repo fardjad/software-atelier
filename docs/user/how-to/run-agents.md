@@ -2,29 +2,29 @@
 
 Atelier has agents of its own that work on your comments, decisions, and plans. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service. If you turn off shell commands for an agent, it needs [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd) on your computer to search files.
 
-You can still use your own coding agent with `atelier listen`. It gets the requests that no built-in agent handles.
+You can still use your own coding agent with `atelier listen`. It gets the tasks that no built-in agent handles.
 
 ## Start the agents
 
 1. Start the web app in your project with `atelier serve`.
 2. Open **Agents** in the sidebar. It shows the command that starts the controller for the open initiative, such as `atelier controller --initiative ws-1a2b3c4d`. Run it in a second terminal and leave it running.
 3. Open **Agents > Connections** and enter your key. OpenRouter has a separate address for the EU. Atelier keeps the key in the password store of your system.
-4. Open **Agents > Settings** and choose a model for each agent that you want to use. The list shows the price for a million tokens of input and output, and the score for intelligence. Below your choice, you also see the price for large requests, and whether the service keeps prompts. An agent without a model does nothing, and its requests wait. **Agents > Instances** says so too.
+4. Open **Agents > Settings** and choose a model for each agent that you want to use. The list shows the price for a million tokens of input and output, and the score for intelligence. Below your choice, you also see the price for large requests, and whether the service keeps prompts. An agent without a model does nothing, and its tasks wait. **Agents > Instances** says so too.
 
-Then write a comment on a page and send it. Under **Agents**, you see who works on it, and the result appears at your comment. If you press Ctrl+C in the terminal of the controller, unfinished requests are available again.
+Then write a comment on a page and send it. Under **Agents**, you see who works on it, and the result appears at your comment. If you press Ctrl+C in the terminal of the controller, unfinished tasks are available again.
 
 ## Choose an agent
 
 | Agent       | Work                                                          |
 | ----------- | ------------------------------------------------------------- |
-| Assistant   | Chat, questions about the project, and small mixed requests   |
+| Assistant   | Chat, questions about the project, and small mixed tasks      |
 | Architect   | Decisions, grilling, design, plans, and hard code steps       |
 | Scout       | Finds things out in sources, logs, and code, and reports back |
 | Editor      | Simple comments, applying decisions, and documentation        |
 | Implementer | Code steps with a known approach                              |
 | Reviewer    | Plans, risky code, and contradictions between pages           |
 
-With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent when you send something. If the agent does not run, your own coding agent gets the request. If your own agent asked a question, your answer goes back to it, also while built-in agents run. For questions of built-in agents, the editor records an answer that only selects an option. The architect gets answers in your own words.
+With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent when you send something. If the agent does not run, your own coding agent gets the task. If your own agent asked a question, your answer goes back to it, also while built-in agents run. For questions of built-in agents, the editor records an answer that only selects an option. The architect gets answers in your own words.
 
 The reviewer only works on plan steps with the capability `review`, or if you choose it. Agents add such a step after risky or larger code changes. If a plan changes code without one, its page says so, and you can still execute it.
 

@@ -1,0 +1,16 @@
+{
+  "id": "term-artifact",
+  "collection": "glossary",
+  "data": {
+    "id": "term-artifact",
+    "area": "Workspace",
+    "term": "Artifact",
+    "definition": "A page or a record. Commands and extensions use this word for things that work the same for both, such as reconcile.",
+    "aliases": [],
+    "invariants": [
+      "The browser says page or record instead."
+    ],
+    "updatedAt": "2026-12-27T17:21:56.707Z"
+  },
+  "updatedAt": "2026-12-27T17:21:56.707Z"
+}

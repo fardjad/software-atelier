@@ -1,0 +1,52 @@
+{
+  "id": "q-glossary-5-missing",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-5-missing",
+    "phase": "discuss",
+    "title": "Which missing terms do we add?",
+    "prompt": "Each option is a group of terms with the area they go to. I recommend a term if it means something special in Atelier, or if people could understand it differently. The reasons for each term are on the page Glossary review, under Recommendation. You can also name single terms to add or leave out.",
+    "kind": "multi-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "hyperagentic",
+        "label": "Hyperagentic: 10 terms",
+        "description": "Decision, one-way door, approval, question, plan, plan step, check, measure, build report, source",
+        "recommended": true
+      },
+      {
+        "id": "workspace",
+        "label": "Workspace: 7 terms",
+        "description": "Workspace, iteration, page state (open, aligned, or settled), reconcile, operation, change set, revision",
+        "recommended": true
+      },
+      {
+        "id": "signals",
+        "label": "Signals: 5 terms",
+        "description": "Comment, inbox, queue, claim, listener",
+        "recommended": true
+      },
+      {
+        "id": "ordinary",
+        "label": "Ordinary words: 8 terms",
+        "description": "Diagram, reply, phase cover, scout request, skill, MCP server, model, cost limit. I would leave these out."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "hyperagentic",
+        "signals",
+        "workspace"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:08:31.103Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T16:59:05.531Z",
+    "updatedAt": "2026-12-27T17:08:31.103Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:08:31.207Z"
+}

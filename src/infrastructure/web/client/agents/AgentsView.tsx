@@ -297,7 +297,7 @@ function Header({
           <p className="at-text-support mt-1 text-sm">
             Agents work while a controller runs. Start it in a terminal, and
             press Ctrl+C there to stop it. Until then, an agent that you run
-            yourself gets all requests.
+            yourself gets all signals.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <code className="at-subtle min-w-0 border px-2 py-1.5 font-mono text-xs break-all">

@@ -84,7 +84,7 @@ export interface OperationConflict {
   /** What the conflict is about, such as `page:roles`. */
   readonly on: string;
   readonly reason: string;
-  /** The stored revision, if the caller used an outdated one. */
+  /** The stored revision, if the caller used an older one. */
   readonly currentRevision?: string;
 }
 

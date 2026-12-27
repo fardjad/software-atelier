@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-f9887f54",
-    "area": "Planning Domain",
-    "term": "Document Template",
-    "definition": "Declarative Playbook specification keyed by open frontmatter type defining a page's guidance banner, starter Markdown, archivePolicy (archive-on-close vs. keep-living), Core and Playbook-registered interactive blocks, quick signal actions, and capabilities.",
+    "area": "Extending Atelier",
+    "term": "Page template",
+    "definition": "The starting point for a type of page. It has the first text, guidance for the author, and buttons for common signals.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-26T00:12:10.897Z"
+    "updatedAt": "2026-12-27T17:22:09.224Z"
   },
-  "updatedAt": "2026-12-26T00:12:10.897Z"
+  "updatedAt": "2026-12-27T17:22:09.224Z"
 }

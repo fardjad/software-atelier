@@ -1,0 +1,21 @@
+{
+  "id": "term-page-state",
+  "collection": "glossary",
+  "data": {
+    "id": "term-page-state",
+    "area": "Workspace",
+    "term": "Page state",
+    "definition": "How far the content of a page is carried out. An open page still needs work, for example because it is drifted or there is no plan yet. An aligned page matches the plan, and the plan is not finished. A settled page is carried out and ready for the archive.",
+    "aliases": [
+      "open",
+      "aligned",
+      "settled"
+    ],
+    "invariants": [
+      "A page is open, aligned, or settled.",
+      "Atelier works out the state. Nobody sets it. The Playbook has the rules."
+    ],
+    "updatedAt": "2026-12-27T17:15:21.270Z"
+  },
+  "updatedAt": "2026-12-27T17:15:21.270Z"
+}

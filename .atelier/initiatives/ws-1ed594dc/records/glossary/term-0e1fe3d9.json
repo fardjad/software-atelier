@@ -3,12 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-0e1fe3d9",
-    "area": "Architecture & Boundaries",
+    "area": "Extending Atelier",
     "term": "Extension",
-    "definition": "Any project-local or packaged customization applied on top of Core through the public Playbook/Extension contract, including new playbooks, phases, templates, Record Collections, UI blocks and top-level views, inline Markdown embeds, backend API routes, validators, alignment rules, archive hooks, and migrations. Uses the uniform Core CLI (atelier record) with no per-playbook CLI subcommands.",
+    "definition": "A package or a folder in a project that adds something to Atelier, such as a Playbook, a view, an operation, an agent, or a source for keys.",
     "aliases": [],
-    "invariants": [],
-    "updatedAt": "2026-12-26T00:12:10.603Z"
+    "invariants": [
+      "An extension uses only the public interface of Atelier."
+    ],
+    "updatedAt": "2026-12-27T17:15:25.014Z"
   },
-  "updatedAt": "2026-12-26T00:12:10.603Z"
+  "updatedAt": "2026-12-27T17:15:25.014Z"
 }

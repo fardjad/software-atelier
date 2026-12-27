@@ -1,0 +1,17 @@
+{
+  "id": "term-decision",
+  "collection": "glossary",
+  "data": {
+    "id": "term-decision",
+    "area": "Hyperagentic",
+    "term": "Decision",
+    "definition": "A choice that the work builds on, with a verdict and the reasons for it. It is proposed until you accept it.",
+    "aliases": [],
+    "invariants": [
+      "Only you accept a decision.",
+      "A changed verdict of an accepted decision needs a new approval."
+    ],
+    "updatedAt": "2026-12-27T17:15:23.906Z"
+  },
+  "updatedAt": "2026-12-27T17:15:23.906Z"
+}

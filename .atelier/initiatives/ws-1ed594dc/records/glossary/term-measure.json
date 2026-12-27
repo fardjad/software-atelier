@@ -1,0 +1,16 @@
+{
+  "id": "term-measure",
+  "collection": "glossary",
+  "data": {
+    "id": "term-measure",
+    "area": "Hyperagentic",
+    "term": "Measure",
+    "definition": "A number that shows whether a plan achieved what you wanted, with a target and a time. Atelier Impact shows the results.",
+    "aliases": [],
+    "invariants": [
+      "It is not a check. A check shows whether the work is right."
+    ],
+    "updatedAt": "2026-12-27T17:15:24.754Z"
+  },
+  "updatedAt": "2026-12-27T17:15:24.754Z"
+}

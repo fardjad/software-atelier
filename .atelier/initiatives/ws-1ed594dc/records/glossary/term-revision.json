@@ -1,0 +1,16 @@
+{
+  "id": "term-revision",
+  "collection": "glossary",
+  "data": {
+    "id": "term-revision",
+    "area": "Workspace",
+    "term": "Revision",
+    "definition": "The version of a page or record that somebody read. An agent sends it when it saves, so that Atelier notices if somebody else changed the same page in between.",
+    "aliases": [],
+    "invariants": [
+      "If somebody saves with an older revision, Atelier changes nothing."
+    ],
+    "updatedAt": "2026-12-27T17:15:21.677Z"
+  },
+  "updatedAt": "2026-12-27T17:15:21.677Z"
+}

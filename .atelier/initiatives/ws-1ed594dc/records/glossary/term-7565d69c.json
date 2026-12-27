@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-7565d69c",
-    "area": "Architecture & Boundaries",
-    "term": "Archive Policy",
-    "definition": "Template and Playbook rules plugging into Core's Iteration History lifecycle: per-template archivePolicy (archive-on-close vs. keep-living), stage connector labels, collection auto-snapshot specs, optional onCloseIteration cleanup hooks, and custom archive stage renderers.",
+    "area": "Extending Atelier",
+    "term": "Archive policy",
+    "definition": "The rules of a Playbook for closing an iteration, such as which pages and records the archive keeps.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-26T00:09:58.868Z"
+    "updatedAt": "2026-12-27T17:15:25.689Z"
   },
-  "updatedAt": "2026-12-26T00:09:58.868Z"
+  "updatedAt": "2026-12-27T17:15:25.689Z"
 }

@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-5ed6df92",
-    "area": "Architecture & Boundaries",
-    "term": "Migration Policy",
-    "definition": "Versioned Playbook upgrade steps triggered automatically by Core when a workspace's recorded playbookVersion lags the installed Playbook version. Deterministic transforms run immediately on open; semantic upgrades emit a migrate signal to the listening agent.",
+    "area": "Extending Atelier",
+    "term": "Migration policy",
+    "definition": "The steps of a Playbook that upgrade an initiative from an older version. Atelier does the simple ones itself and sends a signal for those that need judgment.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-26T00:09:58.944Z"
+    "updatedAt": "2026-12-27T17:15:25.513Z"
   },
-  "updatedAt": "2026-12-26T00:09:58.944Z"
+  "updatedAt": "2026-12-27T17:15:25.513Z"
 }

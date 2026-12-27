@@ -1,0 +1,43 @@
+{
+  "id": "q-glossary-1-outdated",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-1-outdated",
+    "phase": "discuss",
+    "title": "What do we call a page whose sources changed?",
+    "prompt": "If something changes that a page depends on, Atelier marks the page. The browser says \"Unaligned\", the glossary says \"Artifact Drift\", and the documentation says \"outdated\".",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "outdated",
+        "label": "Outdated",
+        "description": "An ordinary word that needs no explanation. The command `atelier drift` keeps its name for now.",
+        "recommended": true
+      },
+      {
+        "id": "unaligned",
+        "label": "Unaligned",
+        "description": "Fits the page states Open, Aligned, and Settled, and is in the browser already. It is less clear about what happened."
+      },
+      {
+        "id": "drifted",
+        "label": "Drifted",
+        "description": "Fits the command and the code. New users have to learn it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "drifted"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:00:40.587Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T16:59:04.917Z",
+    "updatedAt": "2026-12-27T17:00:40.587Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:00:40.697Z"
+}

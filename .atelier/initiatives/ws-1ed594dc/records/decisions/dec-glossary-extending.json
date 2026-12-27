@@ -1,0 +1,25 @@
+{
+  "id": "dec-glossary-extending",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-glossary-extending",
+    "title": "Terms for extension authors get their own area",
+    "verdict": "Terms that only matter to people who write a Playbook or an extension move to the glossary area Extending Atelier. They get short definitions in plain words.",
+    "rationale": "Agents still find them in the glossary, and everyone else can skip them.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:01:34.266Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-3-technical",
+      "quote": "Keep them in their own area",
+      "at": "2026-12-27T17:01:20.095Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:01:34.266Z"
+}

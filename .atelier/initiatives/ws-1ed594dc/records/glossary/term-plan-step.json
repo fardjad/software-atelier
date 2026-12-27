@@ -1,0 +1,16 @@
+{
+  "id": "term-plan-step",
+  "collection": "glossary",
+  "data": {
+    "id": "term-plan-step",
+    "area": "Hyperagentic",
+    "term": "Plan step",
+    "definition": "One part of a plan that can be checked on its own. It has one capability and lists the steps that have to be done first.",
+    "aliases": [],
+    "invariants": [
+      "A step on hold is skipped."
+    ],
+    "updatedAt": "2026-12-27T17:15:24.320Z"
+  },
+  "updatedAt": "2026-12-27T17:15:24.320Z"
+}

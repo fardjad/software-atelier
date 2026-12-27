@@ -1,0 +1,17 @@
+{
+  "id": "term-plan",
+  "collection": "glossary",
+  "data": {
+    "id": "term-plan",
+    "area": "Hyperagentic",
+    "term": "Plan",
+    "definition": "The steps, constraints, checks, and measures for building something. Agents only start with it when you execute it.",
+    "aliases": [],
+    "invariants": [
+      "An initiative has at most one plan at a time.",
+      "A plan names no models or agents."
+    ],
+    "updatedAt": "2026-12-27T17:15:24.239Z"
+  },
+  "updatedAt": "2026-12-27T17:15:24.239Z"
+}

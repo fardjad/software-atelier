@@ -1,0 +1,38 @@
+{
+  "id": "q-glossary-3-technical",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-3-technical",
+    "phase": "discuss",
+    "title": "What happens to terms that only extension authors need?",
+    "prompt": "Alignment Policy, Archive Policy, Migration Policy, Record Collection, and Document Template matter to people who write a Playbook or an extension. Everyone else never sees them.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "own-area",
+        "label": "Keep them in their own area",
+        "description": "They move to an area called Extending Atelier, and get short definitions in plain words.",
+        "recommended": true
+      },
+      {
+        "id": "docs",
+        "label": "Move them to the documentation",
+        "description": "The guide for extensions explains them, and the glossary gets shorter. Agents then no longer find them in the glossary."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "own-area"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:01:20.095Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T16:59:05.234Z",
+    "updatedAt": "2026-12-27T17:01:20.095Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:01:20.185Z"
+}

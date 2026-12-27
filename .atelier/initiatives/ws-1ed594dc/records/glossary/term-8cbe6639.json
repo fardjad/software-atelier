@@ -3,12 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-8cbe6639",
-    "area": "Planning Domain",
+    "area": "Workspace",
     "term": "Phase",
-    "definition": "An ordered stage declared by a Playbook (id, label, cover page, completion measures, and templates). Core knows only that a Playbook is an ordered collection of Phases with Playbook-defined alignment rules.",
+    "definition": "A stage of an initiative, such as Discover or Plan. The Playbook defines the phases and their order.",
     "aliases": [],
-    "invariants": [],
-    "updatedAt": "2026-12-25T23:41:21.799Z"
+    "invariants": [
+      "Every page belongs to one phase."
+    ],
+    "updatedAt": "2026-12-27T17:15:21.014Z"
   },
-  "updatedAt": "2026-12-25T23:41:21.799Z"
+  "updatedAt": "2026-12-27T17:15:21.014Z"
 }

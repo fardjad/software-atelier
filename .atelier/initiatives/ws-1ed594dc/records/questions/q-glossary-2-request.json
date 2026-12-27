@@ -1,0 +1,38 @@
+{
+  "id": "q-glossary-2-request",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-2-request",
+    "phase": "discuss",
+    "title": "Do we say request or signal?",
+    "prompt": "You ask for something in the browser, and Atelier delivers it to an agent as a signal with tasks. Our texts use both words for the same thing.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "both",
+        "label": "Request for people, signal for agents",
+        "description": "A request is what you ask for. A signal is how an agent receives it through the CLI. The glossary defines both, and the browser only says request.",
+        "recommended": true
+      },
+      {
+        "id": "signal",
+        "label": "Signal everywhere",
+        "description": "One word for everything, which matches the CLI and the code. You would send a signal."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "signal"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:00:55.997Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T16:59:05.070Z",
+    "updatedAt": "2026-12-27T17:00:55.997Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:00:56.101Z"
+}

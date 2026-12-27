@@ -1,0 +1,16 @@
+{
+  "id": "term-listener",
+  "collection": "glossary",
+  "data": {
+    "id": "term-listener",
+    "area": "Signals",
+    "term": "Listener",
+    "definition": "The command that waits for signals for an external agent. It claims the next one and gives it to the agent.",
+    "aliases": [],
+    "invariants": [
+      "While a controller runs, the listener only gets the tasks that no built-in agent handles."
+    ],
+    "updatedAt": "2026-12-27T17:15:22.697Z"
+  },
+  "updatedAt": "2026-12-27T17:15:22.697Z"
+}

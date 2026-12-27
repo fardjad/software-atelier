@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-8cb27d40",
-    "area": "Planning Domain",
-    "term": "Phase Completion Criterion",
-    "definition": "A deterministic rule defined on a Playbook Phase (declarative or Playbook-evaluated over pages and Record Collections) displayed live on the Playbook's Phase Cover.",
+    "area": "Extending Atelier",
+    "term": "Completion criterion",
+    "definition": "A rule that shows whether a phase is complete, such as that every question is answered. The cover of the phase shows it.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-26T00:12:10.972Z"
+    "updatedAt": "2026-12-27T17:15:25.283Z"
   },
-  "updatedAt": "2026-12-26T00:12:10.972Z"
+  "updatedAt": "2026-12-27T17:15:25.283Z"
 }

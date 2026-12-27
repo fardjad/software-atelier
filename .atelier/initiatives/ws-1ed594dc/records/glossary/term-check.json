@@ -1,0 +1,16 @@
+{
+  "id": "term-check",
+  "collection": "glossary",
+  "data": {
+    "id": "term-check",
+    "area": "Hyperagentic",
+    "term": "Check",
+    "definition": "Something that shows whether the work of a plan is right, such as a test. It passes or fails right after the work.",
+    "aliases": [],
+    "invariants": [
+      "It is not a measure. A measure shows whether the work helped."
+    ],
+    "updatedAt": "2026-12-27T17:15:24.671Z"
+  },
+  "updatedAt": "2026-12-27T17:15:24.671Z"
+}

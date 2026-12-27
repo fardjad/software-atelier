@@ -75,7 +75,7 @@ sequenceDiagram
   Agent->>Store: Re-arm atelier listen --once
 ```
 
-If the agent stops before acknowledging, its claim expires after 30 minutes and the next listener receives the signal. You can also choose **Send again** in the browser. **Cancel** withdraws a request that no agent has claimed yet. Its comments stay open, and you can send them again later.
+If the agent stops before acknowledging, its claim expires after 30 minutes and the next listener receives the signal. You can also choose **Send again** in the browser. **Cancel** withdraws a signal that no agent has claimed yet. Its comments stay open, and you can send them again later.
 
 ## Tracked tasks
 
@@ -89,11 +89,11 @@ An operation is a complete piece of work that an agent runs with one command. Co
 
 An operation receives the current state and three abilities: read again, apply a change set, and align artifacts with chosen upstreams. It never receives file paths. The whole run holds the write lock, and a change set is checked completely before its first file is written. A crash in the middle of writing can still leave a part of it saved, because the files are replaced one by one.
 
-Saving a page or record never clears its outdated mark. `incorporate-decision` clears it only for the decision it applied, so a page stays outdated if something else changed as well.
+Saving a page or record never clears its drifted mark. `incorporate-decision` clears it only for the decision it applied, so a page stays drifted if something else changed as well.
 
 ## Built-in agents
 
-The controller is a process of its own that runs the agents of one initiative. It connects to the web app and asks it for tasks, so only the web app and the CLI open the workspace. Each instance of an agent is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/agents/pi/` knows Pi. The rest of Core knows agents, tasks, and results, and the Playbook defines most of the agents and which requests they get.
+The controller is a process of its own that runs the agents of one initiative. It connects to the web app and asks it for tasks, so only the web app and the CLI open the workspace. Each instance of an agent is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/agents/pi/` knows Pi. The rest of Core knows agents, tasks, and results, and the Playbook defines most of the agents and which tasks they get.
 
 A claim protects against work that is done twice. The controller renews the claims of its instances. If it cannot reach the web app, it pauses them before a claim ends, so nobody else works on the same task at that moment.
 

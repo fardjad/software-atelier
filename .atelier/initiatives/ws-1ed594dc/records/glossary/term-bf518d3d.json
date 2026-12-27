@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-bf518d3d",
-    "area": "Report & Telemetry",
+    "area": "Workspace",
     "term": "Atelier Impact",
-    "definition": "Split across Core and Playbook: Core persists raw workflow telemetry (signal/comment/drift events) and generic recorded measures, while each Playbook supplies its own Impact View UI and domain scorecards (e.g., Hyperagentic one-way doors settled and plan measure verification).",
+    "definition": "An overview of how the work in an initiative goes. It shows how fast agents pick up signals, how much is drifted, and whether plans reached their measures.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-26T00:12:10.824Z"
+    "updatedAt": "2026-12-27T17:15:21.818Z"
   },
-  "updatedAt": "2026-12-26T00:12:10.824Z"
+  "updatedAt": "2026-12-27T17:15:21.818Z"
 }

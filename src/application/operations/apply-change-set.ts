@@ -73,9 +73,7 @@ const savedArtifactsSchema = z
 
 const outputSchema = z.object({
   saved: savedArtifactsSchema,
-  outdated: z
-    .array(z.string())
-    .describe("Saved artifacts that still have to be aligned"),
+  drifted: z.array(z.string()).describe("Saved artifacts that are drifted"),
   newIssues: z
     .array(z.string())
     .describe("Validation issues that were not there before"),
@@ -104,7 +102,7 @@ function newIssues(
 export const applyChangeSet: Operation = {
   name: "apply-change-set",
   description:
-    "Edits several pages and records together. If one revision is outdated or one edit is not possible, nothing is saved.",
+    "Edits several pages and records together. If one revision is no longer current or one edit is not possible, nothing is saved.",
   input: z.toJSONSchema(changeSetSchema, { io: "input" }) as JsonSchema,
   output: z.toJSONSchema(outputSchema) as JsonSchema,
   run: async (input, ctx) => {
@@ -123,7 +121,7 @@ export const applyChangeSet: Operation = {
       conflicts,
       data: {
         saved,
-        outdated: after.drift.nodes
+        drifted: after.drift.nodes
           .filter((n) => n.drifted && ids.has(n.id))
           .map((n) => n.id),
         newIssues: newIssues(before.validation.issues, after.validation.issues),

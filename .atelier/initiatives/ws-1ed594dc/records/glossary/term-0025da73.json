@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-0025da73",
-    "area": "Signaling & Runtime",
-    "term": "Self-Dev Mode",
-    "definition": "Mode enabled via `--self-dev` that adds live DOM element inspection, UI state freeze (`⌘⇧F`), isolated `self-dev` comment queue, and automatic client/server hot reload.",
+    "area": "Signals",
+    "term": "Self-Dev mode",
+    "definition": "A mode for working on Atelier itself. You comment on parts of the screen instead of on pages, and an agent changes the code of Atelier.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-19T18:56:07.772Z"
+    "updatedAt": "2026-12-27T17:15:22.555Z"
   },
-  "updatedAt": "2026-12-19T18:56:07.772Z"
+  "updatedAt": "2026-12-27T17:15:22.555Z"
 }

@@ -1,0 +1,16 @@
+{
+  "id": "term-build-report",
+  "collection": "glossary",
+  "data": {
+    "id": "term-build-report",
+    "area": "Hyperagentic",
+    "term": "Build report",
+    "definition": "What came of a plan: what was built, which checks passed, what differs from the plan, and what is left.",
+    "aliases": [],
+    "invariants": [
+      "A new report replaces the one before it."
+    ],
+    "updatedAt": "2026-12-27T17:15:25.137Z"
+  },
+  "updatedAt": "2026-12-27T17:15:25.137Z"
+}

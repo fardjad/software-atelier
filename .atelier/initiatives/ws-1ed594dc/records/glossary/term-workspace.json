@@ -1,0 +1,16 @@
+{
+  "id": "term-workspace",
+  "collection": "glossary",
+  "data": {
+    "id": "term-workspace",
+    "area": "Workspace",
+    "term": "Workspace",
+    "definition": "The `.atelier` folder of a project, with everything that Atelier saves for it. It contains one or more initiatives, and data that stays on your machine.",
+    "aliases": [],
+    "invariants": [
+      "The project around the folder, with its code and documentation, is not part of the workspace."
+    ],
+    "updatedAt": "2026-12-27T17:15:21.756Z"
+  },
+  "updatedAt": "2026-12-27T17:15:21.756Z"
+}

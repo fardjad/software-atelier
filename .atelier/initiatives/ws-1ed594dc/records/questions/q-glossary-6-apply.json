@@ -1,0 +1,43 @@
+{
+  "id": "q-glossary-6-apply",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-6-apply",
+    "phase": "discuss",
+    "title": "Shall I apply this glossary proposal?",
+    "prompt": "The page Glossary proposal has every term as it would read, and every text that changes. To change single terms first, comment on them, or write it in the text field.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "all",
+        "label": "Yes, everything",
+        "description": "The glossary, the browser, the documentation, the agent instructions, and the two field names change together.",
+        "recommended": true
+      },
+      {
+        "id": "no-fields",
+        "label": "Everything except the two field names",
+        "description": "Scripts that read the results of operations keep working, but agents still see the word outdated there."
+      },
+      {
+        "id": "glossary",
+        "label": "Only the glossary",
+        "description": "The texts in Atelier stay as they are, so they do not match the glossary."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:14:53.133Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:10:13.897Z",
+    "updatedAt": "2026-12-27T17:14:53.133Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:14:53.216Z"
+}

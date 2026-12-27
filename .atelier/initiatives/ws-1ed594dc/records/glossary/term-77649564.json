@@ -3,12 +3,16 @@
   "collection": "glossary",
   "data": {
     "id": "term-77649564",
-    "area": "Architecture & Boundaries",
+    "area": "Hyperagentic",
     "term": "Embedded Playbook",
-    "definition": "The default Hyperagentic Playbook Bundle shipped out of the box with software-atelier. Registers its 4 phases, Phase Covers, Initiative Home, Impact UI, 16 templates, 7 Record Collections (decisions, questions, glossary, diagrams, sources, plan, report), 12 UI blocks, [[diagram:...]] inline embed, Alignment/Archive/Migration policies, and backend routes strictly through the public Extension contract with zero privileged Core APIs.",
-    "aliases": [],
-    "invariants": [],
-    "updatedAt": "2026-12-26T00:12:10.676Z"
+    "definition": "The Playbook that comes with Atelier, called Hyperagentic Software. It defines the phases Discover, Discuss, Model, and Plan, most of the agents, and all terms in this area.",
+    "aliases": [
+      "Hyperagentic Software Playbook"
+    ],
+    "invariants": [
+      "It uses the same public interface as every other Playbook."
+    ],
+    "updatedAt": "2026-12-27T17:15:25.353Z"
   },
-  "updatedAt": "2026-12-26T00:12:10.676Z"
+  "updatedAt": "2026-12-27T17:15:25.353Z"
 }

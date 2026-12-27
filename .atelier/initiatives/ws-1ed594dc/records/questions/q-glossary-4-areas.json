@@ -1,0 +1,38 @@
+{
+  "id": "q-glossary-4-areas",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-4-areas",
+    "phase": "discuss",
+    "title": "Which areas should the glossary have?",
+    "prompt": "Today there are seven: Agents, Architecture & Boundaries, Core Containers, Planning Domain, Dependencies & Drift, Report & Telemetry, and Signaling & Runtime. Two of them have only one term.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "five",
+        "label": "Five areas by what you do",
+        "description": "Workspace, Decisions and plans, Requests, Agents, and Extending Atelier.",
+        "recommended": true
+      },
+      {
+        "id": "keep",
+        "label": "Keep the areas of today",
+        "description": "Only the terms change."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "five"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:01:39.474Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T16:59:05.388Z",
+    "updatedAt": "2026-12-27T17:01:39.474Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:01:39.537Z"
+}

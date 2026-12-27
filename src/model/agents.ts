@@ -126,7 +126,7 @@ export const CORE_AGENTS: AgentCatalog = {
   capabilities: [
     {
       id: "general",
-      description: "Chat, questions, and small mixed requests",
+      description: "Chat, questions, and small mixed tasks",
       editsProjectFiles: false,
     },
   ],
@@ -134,10 +134,10 @@ export const CORE_AGENTS: AgentCatalog = {
     {
       id: ASSISTANT_ID,
       name: "Assistant",
-      work: "Chat, questions about the project, and small mixed requests",
+      work: "Chat, questions about the project, and small mixed tasks",
       capabilities: ["general"],
       systemInstructions:
-        "You help with whatever the user asks. Answer from the workspace and the project, and say where you found it. If a request needs a decision, ask the user instead of deciding.",
+        "You help with whatever the user asks. Answer from the workspace and the project, and say where you found it. If a task needs a decision, ask the user instead of deciding.",
       defaults: { min: 1, max: 3 },
     },
   ],

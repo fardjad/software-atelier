@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-4761ae64",
-    "area": "Core Containers",
-    "term": "Record Collection",
-    "definition": "A Playbook-declared typed collection managed through Core's storage-agnostic WorkspaceRepository port. Core handles schema validation, persistence (files, SQLite, Postgres, etc., invisible to the Playbook), search indexing, drift graph participation, outline counts, and uniform CLI access (atelier record upsert|get|list|delete --collection <name>).",
+    "area": "Extending Atelier",
+    "term": "Record collection",
+    "definition": "A list of structured records that a Playbook defines, such as decisions. Core saves, checks, and searches the records.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-26T00:20:57.211Z"
+    "updatedAt": "2026-12-27T17:15:25.437Z"
   },
-  "updatedAt": "2026-12-26T00:20:57.211Z"
+  "updatedAt": "2026-12-27T17:15:25.437Z"
 }

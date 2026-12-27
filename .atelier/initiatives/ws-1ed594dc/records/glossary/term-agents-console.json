@@ -8,7 +8,7 @@
     "definition": "The interface of an instance in the browser. It is the terminal interface of Pi, so you can type messages and commands in it.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-26T22:54:24.439Z"
+    "updatedAt": "2026-12-27T17:15:23.009Z"
   },
-  "updatedAt": "2026-12-26T22:54:24.439Z"
+  "updatedAt": "2026-12-27T17:15:23.009Z"
 }

@@ -1,0 +1,16 @@
+{
+  "id": "term-approval",
+  "collection": "glossary",
+  "data": {
+    "id": "term-approval",
+    "area": "Hyperagentic",
+    "term": "Approval",
+    "definition": "The link from an accepted decision to what you did or said to accept it, such as a click, a comment, or an answer.",
+    "aliases": [],
+    "invariants": [
+      "An agent cannot accept a decision without one."
+    ],
+    "updatedAt": "2026-12-27T17:15:23.993Z"
+  },
+  "updatedAt": "2026-12-27T17:15:23.993Z"
+}

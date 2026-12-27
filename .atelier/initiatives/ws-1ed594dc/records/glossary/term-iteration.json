@@ -1,0 +1,17 @@
+{
+  "id": "term-iteration",
+  "collection": "glossary",
+  "data": {
+    "id": "term-iteration",
+    "area": "Workspace",
+    "term": "Iteration",
+    "definition": "A finished round of work in the archive of an initiative. Closing an iteration moves all settled pages into it.",
+    "aliases": [],
+    "invariants": [
+      "Pages that are open or aligned stay where they are.",
+      "Records, such as decisions, stay in the initiative."
+    ],
+    "updatedAt": "2026-12-27T17:15:21.537Z"
+  },
+  "updatedAt": "2026-12-27T17:15:21.537Z"
+}

@@ -1070,7 +1070,7 @@ export function App() {
                     driftedPages: drifted,
                   });
                 }}
-                title={`${snapshot.drift.driftedCount} downstream artifact(s) unaligned`}
+                title={`${snapshot.drift.driftedCount} page(s) or record(s) drifted`}
                 className="inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-semibold transition hover:opacity-90"
                 style={{
                   backgroundColor: "var(--warn-subtle)",
@@ -1079,7 +1079,7 @@ export function App() {
                 }}
               >
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                <span>{snapshot.drift.driftedCount} Unaligned · Align</span>
+                <span>{snapshot.drift.driftedCount} Drifted · Align</span>
               </button>
             )}
 

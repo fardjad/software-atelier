@@ -344,7 +344,7 @@ export function HyperagenticGrillingTreeBlock({
       onReload();
     } catch (err) {
       if (!(err instanceof RevisionConflict)) throw err;
-      // The tree on screen is outdated. Show the current one so the change can be made again.
+      // The tree on screen is no longer current. Show the current one so the change can be made again.
       onReload();
     } finally {
       setBusy(false);

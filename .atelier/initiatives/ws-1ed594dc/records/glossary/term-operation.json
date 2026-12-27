@@ -1,0 +1,16 @@
+{
+  "id": "term-operation",
+  "collection": "glossary",
+  "data": {
+    "id": "term-operation",
+    "area": "Workspace",
+    "term": "Operation",
+    "definition": "A complete piece of work that an agent can do with one call, such as applying a decision to several pages. It checks everything before it saves. Core, the Playbook, and extensions define operations.",
+    "aliases": [],
+    "invariants": [
+      "If one check fails, an operation saves nothing."
+    ],
+    "updatedAt": "2026-12-27T17:15:21.616Z"
+  },
+  "updatedAt": "2026-12-27T17:15:21.616Z"
+}

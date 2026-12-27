@@ -34,7 +34,7 @@ When a signal arrives:
 2. Perform the requested work (codebase inspection, grilling, domain modeling, diagram or plan updates).
 3. Read context with token-efficient CLI commands. Prefer `atelier outline` (<3 KB map), `atelier get-page <slug> --no-guidance`, `atelier list-pages`, `atelier record list --collection <name>`, and `atelier context --for <artifact>` over monolithic `atelier snapshot`.
 4. Write updates via Core CLI primitives. Prefer `atelier patch-page <slug>` (`--find`/`--replace`, `--section`, or atomic `--json` multi-hunk) for targeted edits, alongside `upsert-page`, `record upsert --collection <name>`, `save-impact-report`, and `archive close`. All write commands return compact JSON acks by default (`--verbose` for full objects).
-5. Check cross-phase dependency drift via `atelier drift` (compact drifted-only output by default, `--all` for full graph). Saving a page or record never clears its outdated mark. After you updated one and checked it against everything it depends on, align it with `atelier reconcile --id <artifact>`. Align only artifacts you checked.
+5. Check cross-phase dependency drift via `atelier drift` (compact drifted-only output by default, `--all` for full graph). Saving a page or record never clears its drifted mark. After you updated one and checked it against everything it depends on, align it with `atelier reconcile --id <artifact>`. Align only artifacts you checked.
 6. Finish the tasks as described below, then re-arm the background listener:
 
 ```bash
@@ -79,7 +79,7 @@ atelier operation run apply-change-set --json edits.json
 
 ## Built-in agents
 
-Atelier has agents of its own, which run while the user has a controller open. They get the requests that they can handle, and your listener gets the rest. If a signal contains only some steps of a plan, the others are with these agents.
+Atelier has agents of its own, which run while the user has a controller open. They get the tasks that they can handle, and your listener gets the rest. If a signal contains only some steps of a plan, the others are with these agents.
 
 The user can ask you to change which skills, MCP servers, and tools they may use:
 

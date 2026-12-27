@@ -6,13 +6,11 @@
     "area": "Agents",
     "term": "Context",
     "definition": "Everything that an instance knows at the moment. It is cleared before an unrelated task group, when you ask for it, and when the idle time is over.",
-    "aliases": [
-      "session"
-    ],
+    "aliases": [],
     "invariants": [
       "The context of one instance is never passed to another one."
     ],
-    "updatedAt": "2026-12-26T22:21:19.587Z"
+    "updatedAt": "2026-12-27T17:15:23.558Z"
   },
-  "updatedAt": "2026-12-26T22:21:19.587Z"
+  "updatedAt": "2026-12-27T17:15:23.558Z"
 }

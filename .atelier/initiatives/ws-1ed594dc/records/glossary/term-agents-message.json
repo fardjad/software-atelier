@@ -6,11 +6,9 @@
     "area": "Agents",
     "term": "Message",
     "definition": "Text that you type in a console. It redirects a working instance, waits until its tasks are done, or answers its question. To an idle instance, it is a new task.",
-    "aliases": [
-      "chat"
-    ],
+    "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-26T22:21:19.587Z"
+    "updatedAt": "2026-12-27T17:15:22.851Z"
   },
-  "updatedAt": "2026-12-26T22:21:19.587Z"
+  "updatedAt": "2026-12-27T17:15:22.851Z"
 }

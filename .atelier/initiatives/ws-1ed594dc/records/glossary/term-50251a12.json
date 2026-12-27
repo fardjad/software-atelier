@@ -3,12 +3,15 @@
   "collection": "glossary",
   "data": {
     "id": "term-50251a12",
-    "area": "Signaling & Runtime",
+    "area": "Signals",
     "term": "Signal",
-    "definition": "What the browser sends when you ask for something, with one or more tasks. It goes to the `workspace` or the `self-dev` queue. An agent claims its tasks and finishes each one with `atelier finish`.",
+    "definition": "What you send when you want something from an agent, such as comments, an answer, or a plan to execute. Agents and Atelier itself can send one too. It contains one or more tasks.",
     "aliases": [],
-    "invariants": [],
-    "updatedAt": "2026-12-26T22:18:15.246Z"
+    "invariants": [
+      "A signal is for the workspace or for Self-Dev.",
+      "Each task in a signal gets its own result."
+    ],
+    "updatedAt": "2026-12-27T17:15:21.887Z"
   },
-  "updatedAt": "2026-12-26T22:18:15.246Z"
+  "updatedAt": "2026-12-27T17:15:21.887Z"
 }

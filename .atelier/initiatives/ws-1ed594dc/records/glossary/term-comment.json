@@ -1,0 +1,16 @@
+{
+  "id": "term-comment",
+  "collection": "glossary",
+  "data": {
+    "id": "term-comment",
+    "area": "Signals",
+    "term": "Comment",
+    "definition": "Feedback, a question, or an instruction about a page, a part of it, a record, or a place on the screen. An agent gets it once you send it.",
+    "aliases": [],
+    "invariants": [
+      "A comment is active until its task is done or you resolve it."
+    ],
+    "updatedAt": "2026-12-27T17:15:22.233Z"
+  },
+  "updatedAt": "2026-12-27T17:15:22.233Z"
+}

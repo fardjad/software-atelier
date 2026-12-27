@@ -1090,7 +1090,7 @@ export class AtelierService {
     };
   }
 
-  /** Saves all of these edits, or none of them if one is outdated or not possible. */
+  /** Saves all of these edits, or none of them if one is not possible or uses an older revision. */
   async #applyChangeSet(changes: ChangeSet): Promise<ChangeSetResult> {
     const snap = await this.getSnapshot();
     const conflicts: OperationConflict[] = [];

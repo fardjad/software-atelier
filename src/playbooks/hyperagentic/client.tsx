@@ -2001,7 +2001,7 @@ function LivingDecisionsView({
   onReload,
 }: SidebarViewRenderProps) {
   const [filter, setFilter] = useState<
-    "all" | "proposed" | "hard" | "cheap" | "unaligned"
+    "all" | "proposed" | "hard" | "cheap" | "drifted"
   >("all");
   const readOnly = isStaticReadOnlyMode();
   const revisions = new Map(records.map((r) => [r.id, r.revision]));
@@ -2028,7 +2028,7 @@ function LivingDecisionsView({
     if (filter === "proposed" && dec.status !== "proposed") return false;
     if (filter === "hard" && dec.reversalCost !== "hard") return false;
     if (filter === "cheap" && dec.reversalCost !== "cheap") return false;
-    if (filter === "unaligned" && !isDrifted(dec.id)) return false;
+    if (filter === "drifted" && !isDrifted(dec.id)) return false;
     if (q) {
       const hay =
         `${dec.id} ${dec.title} ${dec.verdict} ${dec.rationale ?? ""}`.toLowerCase();
@@ -2044,7 +2044,7 @@ function LivingDecisionsView({
           Living Decisions ({filtered.length}/{all.length})
         </h2>
         <div className="flex items-center gap-1">
-          {(["all", "proposed", "hard", "cheap", "unaligned"] as const).map(
+          {(["all", "proposed", "hard", "cheap", "drifted"] as const).map(
             (f) => (
               <button
                 key={f}
@@ -2113,7 +2113,7 @@ function LivingDecisionsView({
                       }}
                     >
                       <AlertTriangle className="h-3 w-3" />
-                      Unaligned
+                      Drifted
                     </span>
                   )}
                   <span
@@ -3163,7 +3163,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
             label: "One-Way Doors",
             value: `${hardAccepted}/${hardTotal}`,
             detail:
-              hardOpen === 0 ? "All settled" : `${hardOpen} open or unaligned`,
+              hardOpen === 0 ? "All settled" : `${hardOpen} open or drifted`,
           },
         ]}
         measureHints={measureHints}

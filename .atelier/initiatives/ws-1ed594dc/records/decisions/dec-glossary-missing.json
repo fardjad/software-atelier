@@ -1,0 +1,25 @@
+{
+  "id": "dec-glossary-missing",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-glossary-missing",
+    "title": "The glossary gets 22 more terms",
+    "verdict": "Add the recommended terms for Hyperagentic, Workspace, and Signals. Leave out ordinary words and words that another term already explains.",
+    "rationale": "A term belongs in the glossary if it means something special in Atelier, or if people could understand it differently.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:10:13.553Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-5-missing",
+      "quote": "Hyperagentic: 10 terms. Signals: 5 terms. Workspace: 7 terms",
+      "at": "2026-12-27T17:08:31.103Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:10:13.553Z"
+}

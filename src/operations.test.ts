@@ -67,8 +67,8 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
     await savePage(slug, dependsOn);
   }
   await service.markArtifactsReconciled();
-  /** What each of these pages is outdated for. */
-  const outdated = async (...slugs: readonly string[]) => {
+  /** What each of these pages is drifted for. */
+  const drifted = async (...slugs: readonly string[]) => {
     const { drift } = await service.getSnapshot();
     return Object.fromEntries(
       (slugs.length > 0 ? slugs : Object.keys(pages)).map((slug) => [
@@ -80,7 +80,7 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
       ]),
     );
   };
-  return { dir, service, decide, savePage, outdated };
+  return { dir, service, decide, savePage, drifted };
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
@@ -196,41 +196,41 @@ test("a Playbook offers its operations only to initiatives that use it", () => {
   expect(names("copy").filter((name) => name === "op-one")).toHaveLength(1);
 });
 
-test("saving a page keeps its outdated mark, and aligning clears it", async () => {
-  const { service, decide, savePage, outdated } = await open({
+test("saving a page keeps it drifted, and aligning clears it", async () => {
+  const { service, decide, savePage, drifted } = await open({
     roles: ["dec-a"],
   });
   const stale = { roles: ["record:decisions:dec-a"] };
-  expect(await outdated()).toEqual({ roles: [] });
+  expect(await drifted()).toEqual({ roles: [] });
   await decide("dec-a", { verdict: "Expires after 10 minutes." });
-  expect(await outdated()).toEqual(stale);
+  expect(await drifted()).toEqual(stale);
 
   await service.patchPage("roles", [{ find: "15", replace: "10" }]);
   await savePage("roles", ["dec-a"], "Only a typo was fixed");
   // Adding another link does not accept the change either.
   await savePage("roles", ["dec-a", "dec-b"]);
-  expect(await outdated()).toEqual(stale);
+  expect(await drifted()).toEqual(stale);
 
   await service.markArtifactsReconciled(["page:roles"]);
-  expect(await outdated()).toEqual({ roles: [] });
+  expect(await drifted()).toEqual({ roles: [] });
 });
 
-test("a page that a new decision affects stays outdated after an edit", async () => {
-  const { decide, savePage, outdated } = await open({ roles: ["dec-a"] });
+test("a page that a new decision affects stays drifted after an edit", async () => {
+  const { decide, savePage, drifted } = await open({ roles: ["dec-a"] });
   await decide("dec-new");
   await decide("dec-a", { dependsOn: ["dec-new"] });
   const stale = ["record:decisions:dec-a", "record:decisions:dec-new"];
-  expect(await outdated()).toEqual({ roles: stale });
+  expect(await drifted()).toEqual({ roles: stale });
   await savePage("roles", ["dec-a"], "Edited");
-  expect(await outdated()).toEqual({ roles: stale });
+  expect(await drifted()).toEqual({ roles: stale });
 });
 
-test("a new page, or a link that an edit adds, does not start as outdated", async () => {
-  const { decide, savePage, outdated } = await open({ roles: [] });
+test("a new page, or a link that an edit adds, does not start as drifted", async () => {
+  const { decide, savePage, drifted } = await open({ roles: [] });
   await decide("dec-a", { verdict: "Changed before anything linked to it." });
   await savePage("roles", ["dec-a"]);
   await savePage("added", ["dec-a", "dec-b"]);
-  expect(await outdated("roles", "added")).toEqual({ roles: [], added: [] });
+  expect(await drifted("roles", "added")).toEqual({ roles: [], added: [] });
 });
 
 /** Reads the revisions, so that a test can pass them on like an agent would. */
@@ -249,8 +249,8 @@ async function revisions(service: AtelierService) {
   };
 }
 
-test("a change set saves everything, and keeps outdated marks", async () => {
-  const { service, decide, outdated } = await open({
+test("a change set saves everything, and keeps pages drifted", async () => {
+  const { service, decide, drifted } = await open({
     roles: ["dec-a"],
     login: [],
   });
@@ -265,7 +265,7 @@ test("a change set saves everything, and keeps outdated marks", async () => {
     records: [{ ...decision("dec-b"), set: { title: "Renamed" } }],
   });
   expect(conflicts).toEqual([]);
-  expect(data).toMatchObject({ outdated: ["page:roles"], newIssues: [] });
+  expect(data).toMatchObject({ drifted: ["page:roles"], newIssues: [] });
 
   const after = await revisions(service);
   expect(data?.saved).toEqual([
@@ -283,7 +283,7 @@ test("a change set saves everything, and keeps outdated marks", async () => {
     title: "Renamed",
     verdict: DECISION.verdict,
   });
-  expect(await outdated("login", "added")).toEqual({ login: [], added: [] });
+  expect(await drifted("login", "added")).toEqual({ login: [], added: [] });
 });
 
 test("one bad edit in a change set changes nothing, and every problem is reported", async () => {
@@ -343,7 +343,7 @@ const TEN = { verdict: "Expires after 10 minutes." };
 const USE_TEN = { patches: [{ find: "15", replace: "10" }] };
 
 test("incorporate-decision applies a decision to pages that depend on each other", async () => {
-  const { service, decide, outdated } = await open({
+  const { service, decide, drifted } = await open({
     roles: ["dec-a"],
     login: ["roles"],
     invites: ["login", "dec-a"],
@@ -361,11 +361,11 @@ test("incorporate-decision applies a decision to pages that depend on each other
   });
   expect(conflicts).toEqual([]);
   expect(data).toMatchObject({
-    stillOutdated: [],
+    stillDrifted: [],
     notListed: ["other"],
     newIssues: [],
   });
-  expect(await outdated()).toEqual({
+  expect(await drifted()).toEqual({
     roles: [],
     login: [],
     invites: [],
@@ -379,8 +379,8 @@ test("incorporate-decision applies a decision to pages that depend on each other
   expect((await service.getPage("other"))?.body).toBe("15");
 });
 
-test("incorporate-decision leaves a page outdated for another decision", async () => {
-  const { service, decide, outdated } = await open({
+test("incorporate-decision leaves a page drifted for another decision", async () => {
+  const { service, decide, drifted } = await open({
     roles: ["dec-a", "dec-b"],
     login: ["roles", "dec-b"],
   });
@@ -392,15 +392,15 @@ test("incorporate-decision leaves a page outdated for another decision", async (
     unchanged: ["login"],
   });
   const because = ["record:decisions:dec-b"];
-  expect(data?.stillOutdated).toEqual([
+  expect(data?.stillDrifted).toEqual([
     { page: "roles", because },
     { page: "login", because },
   ]);
-  expect(await outdated()).toEqual({ roles: because, login: because });
+  expect(await drifted()).toEqual({ roles: because, login: because });
 });
 
 test("incorporate-decision covers what a page depends on only through the decision", async () => {
-  const { service, decide, outdated } = await open({ roles: ["dec-a"] });
+  const { service, decide, drifted } = await open({ roles: ["dec-a"] });
   await decide("dec-new");
   await decide("dec-a", { ...TEN, dependsOn: ["dec-new", "dec-b"] });
   await service.upsertPage({
@@ -411,7 +411,7 @@ test("incorporate-decision covers what a page depends on only through the decisi
     body: "",
   });
   await incorporate(service, "dec-a", { unchanged: ["roles", "unlinked"] });
-  expect(await outdated("roles", "unlinked")).toEqual({
+  expect(await drifted("roles", "unlinked")).toEqual({
     roles: [],
     unlinked: [],
   });

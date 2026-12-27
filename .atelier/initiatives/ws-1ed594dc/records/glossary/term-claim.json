@@ -1,0 +1,17 @@
+{
+  "id": "term-claim",
+  "collection": "glossary",
+  "data": {
+    "id": "term-claim",
+    "area": "Signals",
+    "term": "Claim",
+    "definition": "The right of one agent to work on a task for a limited time. The agent renews it while it works. If it runs out, another agent can take the task.",
+    "aliases": [],
+    "invariants": [
+      "Only one agent has the claim on a task.",
+      "An agent whose claim ran out cannot save a result for the task."
+    ],
+    "updatedAt": "2026-12-27T17:15:22.324Z"
+  },
+  "updatedAt": "2026-12-27T17:15:22.324Z"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "term-queue",
+  "collection": "glossary",
+  "data": {
+    "id": "term-queue",
+    "area": "Signals",
+    "term": "Queue",
+    "definition": "The comments that you collected and have not sent yet. You send them together as one signal.",
+    "aliases": [],
+    "invariants": [
+      "Comments for the workspace and for Self-Dev have separate queues."
+    ],
+    "updatedAt": "2026-12-27T17:15:22.152Z"
+  },
+  "updatedAt": "2026-12-27T17:15:22.152Z"
+}

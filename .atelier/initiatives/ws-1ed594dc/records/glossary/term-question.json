@@ -1,0 +1,16 @@
+{
+  "id": "term-question",
+  "collection": "glossary",
+  "data": {
+    "id": "term-question",
+    "area": "Hyperagentic",
+    "term": "Question",
+    "definition": "Something that only you can answer, saved as a record with options and usually a recommendation. Your answer goes back to whoever asked.",
+    "aliases": [],
+    "invariants": [
+      "A question is open or answered."
+    ],
+    "updatedAt": "2026-12-27T17:15:24.153Z"
+  },
+  "updatedAt": "2026-12-27T17:15:24.153Z"
+}

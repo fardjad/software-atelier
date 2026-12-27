@@ -33,7 +33,7 @@ const outputSchema = z.object({
   saved: z
     .array(z.object({ id: z.string(), revision: z.string() }))
     .describe("The saved pages, with their new revisions"),
-  stillOutdated: z
+  stillDrifted: z
     .array(z.object({ page: z.string(), because: z.array(z.string()) }))
     .describe("Listed pages that something else had changed before"),
   notListed: z
@@ -158,7 +158,7 @@ export const incorporateDecision: Operation = {
     }
 
     // Accept the decision, what a page depends on only since it does so through the decision, and
-    // what this operation changed. Anything else that was outdated before stays outdated.
+    // what this operation changed. Anything else that was drifted before stays drifted.
     const edited = await ctx.read();
     const throughDecision = upstreamsOf(edited, decisionId);
     const alignments: Record<ArtifactId, readonly ArtifactId[]> = {};
@@ -186,7 +186,7 @@ export const incorporateDecision: Operation = {
       conflicts,
       data: {
         saved: result.saved,
-        stillOutdated: slugs.flatMap((slug) => {
+        stillDrifted: slugs.flatMap((slug) => {
           const reasons = [...reasonsOf(after, pageArtifactId(slug)).keys()];
           return reasons.length > 0 ? [{ page: slug, because: reasons }] : [];
         }),

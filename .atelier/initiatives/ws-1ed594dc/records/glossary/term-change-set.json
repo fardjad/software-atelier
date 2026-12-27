@@ -1,0 +1,16 @@
+{
+  "id": "term-change-set",
+  "collection": "glossary",
+  "data": {
+    "id": "term-change-set",
+    "area": "Workspace",
+    "term": "Change set",
+    "definition": "Edits to several pages and records that belong together and are saved together.",
+    "aliases": [],
+    "invariants": [
+      "If one edit is not possible, none is saved."
+    ],
+    "updatedAt": "2026-12-27T17:15:22.080Z"
+  },
+  "updatedAt": "2026-12-27T17:15:22.080Z"
+}

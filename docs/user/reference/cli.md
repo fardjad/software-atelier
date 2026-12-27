@@ -171,7 +171,7 @@ An agent checks the acceptance criteria of a step before it finishes the step, a
 
 Agents commit only if the project or you tell them to. They are told to add only the files of their task, by name, and only one agent commits at a time. A `git add` or `git commit` that you run yourself is not coordinated with them.
 
-If two requests are about the same page or record, the second one waits until the first is finished, and then starts with what the first one changed and why. Agents always send the revision that they read, so an outdated change is rejected and nobody's work is overwritten. If your requests contradict each other, agents are told to ask you which one counts.
+If two tasks are about the same page or record, the second one waits until the first is finished, and then starts with what the first one changed and why. Agents always send the revision that they read, so a change to an older revision is rejected and nobody's work is overwritten. If your tasks contradict each other, agents are told to ask you which one counts.
 
 If a decision changes while an agent applies it, Atelier refuses the next save of that agent, closes the task, and sends a new one for the new version. The new task also names the pages that were already changed.
 
@@ -197,7 +197,7 @@ Atelier does not use other keys that are set in your terminal, such as `OPENROUT
 | `list-iterations`    | List archived iterations (`--workspace`)                                                                                                                                                                        |
 | `impact-report`      | Print the evaluated impact report (`--workspace`)                                                                                                                                                               |
 | `save-impact-report` | Save recorded impact measures (`--json <path-or-json>`, `--verbose`, `--workspace`)                                                                                                                             |
-| `drift`              | Inspect cross-phase dependency staleness (`--all` for full graph, `--workspace`)                                                                                                                                |
+| `drift`              | List drifted pages and records (`--all` for full graph, `--workspace`)                                                                                                                                          |
 | `reconcile`          | Mark verified artifacts as reconciled (`--id id1,id2`, `--verbose`, `--workspace`)                                                                                                                              |
 | `validate`           | Validate links, embeds, cycles, Mermaid syntax, and Playbook validators (`--strict`, `--format json`, `--workspace`)                                                                                            |
 | `migrate`            | Inspect or apply Playbook logical migrations (`--apply`, `--emit-signal`, `--format json`, `--workspace`)                                                                                                       |
@@ -205,7 +205,7 @@ Atelier does not use other keys that are set in your terminal, such as `OPENROUT
 | `snapshot`           | Print the full workspace snapshot as JSON (`--workspace`)                                                                                                                                                       |
 | `export-static`      | Build a read-only static HTML bundle (`--out <dir>`, `--workspace`)                                                                                                                                             |
 
-Saving a page or record does not clear its outdated mark. Run `reconcile` after you checked it, or use an operation that does this.
+Saving a page or record does not clear its drifted mark. Run `reconcile` after you checked it, or use an operation that does this.
 
 `validate` warns about an accepted decision that no page links to, so a workspace that passed `validate --strict` before can fail after an update. Link the decision with `incorporate-decision`, or save it with `"affectsNoPage": true` and give the reason in its rationale. A decision that only belongs to a closed iteration causes no warning.
 

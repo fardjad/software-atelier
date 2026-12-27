@@ -3,12 +3,17 @@
   "collection": "glossary",
   "data": {
     "id": "term-3368a8c5",
-    "area": "Dependencies & Drift",
-    "term": "Artifact Drift",
-    "definition": "A deterministic state detected by Core's drift engine comparing an artifact's reconciled upstream content hashes against current live hashes across explicit links and Playbook Alignment Policy edges. Surfaces drifted badges and targeted agent reconciliation.",
-    "aliases": [],
-    "invariants": [],
-    "updatedAt": "2026-12-26T00:12:10.751Z"
+    "area": "Workspace",
+    "term": "Drifted",
+    "definition": "Something changed that this page or record depends on, and nobody has checked yet whether it still fits. It stays drifted until somebody reconciles it.",
+    "aliases": [
+      "drift"
+    ],
+    "invariants": [
+      "Saving a drifted page does not clear the mark.",
+      "A drifted page is open."
+    ],
+    "updatedAt": "2026-12-27T17:15:21.354Z"
   },
-  "updatedAt": "2026-12-26T00:12:10.751Z"
+  "updatedAt": "2026-12-27T17:15:21.354Z"
 }

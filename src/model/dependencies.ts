@@ -644,7 +644,7 @@ export function alignArtifactsWith(
 }
 
 /**
- * Records that artifacts were saved. An artifact that was outdated stays outdated, because an
+ * Records that artifacts were saved. An artifact that was drifted stays drifted, because an
  * edit does not say that it takes the change into account. Only what the artifact depends on
  * since this save counts as known, and a new artifact starts out aligned.
  */
