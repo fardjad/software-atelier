@@ -34,7 +34,8 @@ export function AgentsNav({
   const rootActive =
     activeView.kind === "agents" &&
     !activeView.instanceId &&
-    !activeView.taskId;
+    !activeView.taskId &&
+    (!activeView.agentId || activeView.section === "settings");
   return (
     <div data-atelier-component="agents-nav">
       <div
@@ -118,7 +119,13 @@ function AgentNavGroup({
     activeView.kind === "agents"
       ? instances.find((i) => i.id === activeView.instanceId)
       : undefined;
-  const active = !open && selected !== undefined;
+  const active =
+    (activeView.kind === "agents" &&
+      activeView.agentId === agent.id &&
+      !activeView.section &&
+      !activeView.instanceId &&
+      !activeView.taskId) ||
+    (!open && selected !== undefined);
   return (
     <div data-atelier-component="agents-nav-group">
       <div
@@ -136,7 +143,7 @@ function AgentNavGroup({
         />
         <button
           type="button"
-          onClick={() => onSelect({ kind: "agents" })}
+          onClick={() => onSelect({ kind: "agents", agentId: agent.id })}
           className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 py-1 pr-2 text-left"
         >
           <span className="truncate">{agent.name}</span>

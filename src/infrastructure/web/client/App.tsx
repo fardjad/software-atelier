@@ -1480,7 +1480,9 @@ export function App() {
                 <span className="font-semibold">Atelier Impact</span>
               )}
               {nav.view.kind === "agents" &&
-                (nav.view.instanceId || nav.view.taskId ? (
+                (nav.view.instanceId ||
+                nav.view.taskId ||
+                (nav.view.agentId && !nav.view.section) ? (
                   <>
                     <button
                       type="button"
@@ -1491,7 +1493,8 @@ export function App() {
                     </button>
                     <ChevronRight className="at-text-muted h-3 w-3 shrink-0" />
                     <span className="font-semibold">
-                      {nav.view.instanceId ?? "Task"}
+                      {nav.view.instanceId ??
+                        (nav.view.taskId ? "Task" : nav.view.agentId)}
                     </span>
                   </>
                 ) : (

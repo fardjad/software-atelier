@@ -195,6 +195,16 @@ export function AgentsView({
           taskId={view.taskId}
           onOpenTask={openTask}
         />
+      ) : view.agentId && !view.section ? (
+        <AgentCover
+          state={state}
+          agentId={view.agentId}
+          onOpenSettings={(agentId) =>
+            onNavigate({ kind: "agents", section: "settings", agentId })
+          }
+          onOpenInstance={openInstance}
+          onOpenTask={openTask}
+        />
       ) : (
         <>
           <Header state={state} initiativeId={initiativeId} />
@@ -382,15 +392,87 @@ function Instances({
   );
 }
 
+function AgentCover({
+  state,
+  agentId,
+  onOpenSettings,
+  onOpenInstance,
+  onOpenTask,
+}: {
+  readonly state: AgentsState;
+  readonly agentId: string;
+  readonly onOpenSettings: (agentId: string) => void;
+  readonly onOpenInstance: (id: string) => void;
+  readonly onOpenTask: (id: string) => void;
+}) {
+  const agent = state.agents.find((a) => a.id === agentId);
+  if (!agent) return <p role="status">Agent not found.</p>;
+  const finished = state.groups
+    .filter((group) => group.agentId === agentId && isOver(group))
+    .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+  return (
+    <div className="space-y-4" data-atelier-component="agent-cover">
+      <header>
+        <h2 className="text-xl font-bold tracking-tight">{agent.name}</h2>
+        <p className="at-text-support mt-1 text-sm">{agent.work}</p>
+        <button
+          type="button"
+          onClick={() => onOpenSettings(agentId)}
+          className="mt-2 text-sm font-semibold underline"
+        >
+          Open settings
+        </button>
+      </header>
+      <div className="at-surface border">
+        <AgentGroup
+          state={state}
+          agent={agent}
+          onCover
+          onOpenSettings={() => onOpenSettings(agentId)}
+          onOpenInstance={onOpenInstance}
+        />
+      </div>
+      {finished.length > 0 && (
+        <section>
+          <h3 className="mb-1.5 text-sm font-semibold">Finished tasks</h3>
+          <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
+            {finished.map((task) => (
+              <li key={task.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenTask(task.id)}
+                  className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--bg-subtle)]"
+                >
+                  <StatusIcon status={task.status} />
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {task.title}
+                  </span>
+                  <StatusLabel status={task.status} />
+                  <span className="at-text-muted text-xs">
+                    {formatCost(task.cost)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
 /** One agent, with its instances and the tasks that wait for one. */
 function AgentGroup({
   state,
   agent,
+  onCover = false,
   onOpenSettings,
   onOpenInstance,
 }: {
   readonly state: AgentsState;
   readonly agent: AgentInfo;
+  /** The cover of an agent already shows its name and its work. */
+  readonly onCover?: boolean;
   readonly onOpenSettings: () => void;
   readonly onOpenInstance: (id: string) => void;
 }) {
@@ -406,8 +488,12 @@ function AgentGroup({
     <section data-atelier-component="agent-group">
       <header className="flex flex-wrap items-center gap-3 bg-[var(--bg-subtle)] px-3 py-2">
         <div className="min-w-0 flex-1 basis-48">
-          <h3 className="text-sm font-semibold">{agent.name}</h3>
-          <p className="at-text-support truncate text-xs">{agent.work}</p>
+          <h3 className="text-sm font-semibold">
+            {onCover ? "Instances" : agent.name}
+          </h3>
+          {!onCover && (
+            <p className="at-text-support truncate text-xs">{agent.work}</p>
+          )}
           {settings.active && problem && (
             <p
               className="text-xs"

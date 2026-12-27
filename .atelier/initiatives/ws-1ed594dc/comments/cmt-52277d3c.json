@@ -1,0 +1,29 @@
+{
+  "id": "cmt-52277d3c",
+  "phase": "discover",
+  "target": {
+    "kind": "ui-element",
+    "id": "[data-atelier-component=\"agents-nav\"]",
+    "label": "agents-nav",
+    "selector": "[data-atelier-component=\"agents-nav\"]"
+  },
+  "author": "human",
+  "body": "They should have cover pages too",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": true,
+    "uiFrozen": false,
+    "urlPath": "/agents",
+    "targetExcerpt": "Agents1Assistant1/3Architect0/1Scout0/2Editor0/2Implementer0/1Reviewer0/1",
+    "viewport": {
+      "width": 1302,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T16:39:24.769Z",
+  "signalId": "sig-d41a9260",
+  "resolutionNote": "Added individual agent cover pages with instances, queued and finished tasks, and a settings link. Agent URLs survive refresh; typecheck, navigation test, and Biome passed, and the web app answers on port 4173. The UI was not manually tested in a browser. Modern Web Guidance informed the navigation and accessibility approach.",
+  "resolvedAt": "2026-12-27T16:41:33.785Z",
+  "handledBy": "implementer"
+}
