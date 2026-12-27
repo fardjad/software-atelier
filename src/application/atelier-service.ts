@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
+  type AgentCatalog,
   type ArchivedIteration,
   type ArchivedIterationPage,
   type ArchivedPhaseSnapshot,
@@ -340,6 +341,13 @@ export class AtelierService {
     await this.ensureInitialized();
     const { playbookId } = await this.#repo.getConfig();
     return this.#registry.operations(playbookId);
+  }
+
+  /** The built-in agents of the open or named initiative. */
+  async listAgents(): Promise<AgentCatalog> {
+    await this.ensureInitialized();
+    const { playbookId } = await this.#repo.getConfig();
+    return this.#registry.agents(playbookId);
   }
 
   /** Runs an operation while nobody else can change the workspace. */

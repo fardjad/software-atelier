@@ -1,3 +1,4 @@
+import type { AgentContribution } from "./agents.ts";
 import type {
   CollectionRecord,
   CollectionRecordsMap,
@@ -288,6 +289,8 @@ export interface PlaybookBundle {
   readonly validators?: readonly PlaybookValidator[];
   /** What agents can do in one call in an initiative that uses this Playbook. */
   readonly operations?: readonly Operation[];
+  /** The agents that Atelier can run in an initiative that uses this Playbook. */
+  readonly agents?: AgentContribution;
   /**
    * Tells Core that a record a task waits for is settled, such as an answered question.
    */

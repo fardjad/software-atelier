@@ -42,7 +42,9 @@
         "id": "step-agent-contract",
         "title": "Define agents in Core and the Playbook",
         "description": "Extend the Playbook contract with agents: a name, system instructions, capabilities, and default limits. Core defines the assistant. The Playbook defines the architect, scout, editor, implementer, and reviewer, and the fixed rules for Auto. A command lists the agents of an initiative. An extension can add its own agent. Each capability says whether its work edits project files. Tests: `src/agents.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T02:25:22.751Z",
+        "note": "Core defines the assistant, and the Playbook the other five agents, seven capabilities in total, and the rules for Auto. An extension can add its own. The command atelier agents list shows them."
       },
       {
         "id": "step-plan-capability",
@@ -492,7 +494,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T02:23:04.620Z"
+    "updatedAt": "2026-12-27T02:25:22.751Z"
   },
-  "updatedAt": "2026-12-27T02:23:04.673Z"
+  "updatedAt": "2026-12-27T02:25:22.793Z"
 }

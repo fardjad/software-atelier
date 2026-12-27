@@ -2,7 +2,8 @@
 import { changeTools, listTools } from "./agent-tools.ts";
 import { readSettings, settingsPath, writeSettings } from "./settings-file.ts";
 
-export const AGENTS_USAGE = `Usage: atelier agents tools [<agent>,...|all] [--format json]
+export const AGENTS_USAGE = `Usage: atelier agents list [--format json]
+       atelier agents tools [<agent>,...|all] [--format json]
        atelier agents set-tools <agent>,...|all [--disable <name>,...] [--enable <name>,...] [--format json]
 Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.`;
 

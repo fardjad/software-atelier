@@ -1,0 +1,91 @@
+import type { AgentContribution } from "../../model/index.ts";
+
+const ASK_SCOUT =
+  "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the scout before you run it. Do short commands yourself.";
+
+export const HYPERAGENTIC_AGENTS: AgentContribution = {
+  capabilities: [
+    {
+      id: "research",
+      description: "Find facts and quote them with their source",
+      editsProjectFiles: false,
+    },
+    {
+      id: "reason",
+      description: "Weigh options, design, and plan",
+      editsProjectFiles: false,
+    },
+    {
+      id: "author",
+      description: "Write and update pages and documentation",
+      editsProjectFiles: false,
+    },
+    {
+      id: "implement",
+      description: "Change code with a known approach",
+      editsProjectFiles: true,
+    },
+    {
+      id: "implement-hard",
+      description: "Change code that needs design along the way",
+      editsProjectFiles: true,
+    },
+    {
+      id: "review",
+      description: "Find what others missed",
+      editsProjectFiles: false,
+    },
+  ],
+  agents: [
+    {
+      id: "architect",
+      name: "Architect",
+      work: "Decisions, grilling, design, plans, and hard code steps",
+      capabilities: ["reason", "implement-hard"],
+      systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it and leave the pages to the editor. ${ASK_SCOUT}`,
+      defaults: { thinking: "high", costLimit: 5 },
+    },
+    {
+      id: "scout",
+      name: "Scout",
+      work: "Finds things out in sources, logs, and code, and reports back",
+      capabilities: ["research"],
+      systemInstructions:
+        "Answer the question you were sent with. Be short, quote exactly, and say where the full text is. Do not edit files, do not decide, and say so if sources contradict each other.",
+      defaults: { max: 2, costLimit: 0.25 },
+    },
+    {
+      id: "editor",
+      name: "Editor",
+      work: "Simple comments, applying decisions, and documentation",
+      capabilities: ["author"],
+      systemInstructions: `You change pages and documentation as asked. Do not accept decisions, delete pages, or change the steps of a plan. If something needs a decision or is too much for you, finish the rest and say what you left open. ${ASK_SCOUT}`,
+      defaults: { max: 2, costLimit: 0.25 },
+    },
+    {
+      id: "implementer",
+      name: "Implementer",
+      work: "Code steps with a known approach",
+      capabilities: ["implement"],
+      systemInstructions: `You implement what you are given and run its checks. Stay within the task. If it turns out to be harder than planned, stop and say why. ${ASK_SCOUT}`,
+      defaults: { thinking: "low", costLimit: 2 },
+    },
+    {
+      id: "reviewer",
+      name: "Reviewer",
+      work: "Plans, risky code, and contradictions between pages",
+      capabilities: ["review"],
+      systemInstructions: `You look for what others missed. Report each problem with its place, an example, and the plan step it belongs to. Report only what you checked. Do not fix anything yourself. ${ASK_SCOUT}`,
+      defaults: { thinking: "medium", costLimit: 2 },
+    },
+  ],
+  auto: {
+    comment: "editor",
+    "batch-comments": "editor",
+    "update-downstream": "editor",
+    "self-dev-edit": "implementer",
+    grill: "architect",
+    "answer-question": "architect",
+    "fetch-source": "scout",
+  },
+};

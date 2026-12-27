@@ -1,4 +1,5 @@
 import type { Playbook, PlaybookBundle } from "../../model/index.ts";
+import { HYPERAGENTIC_AGENTS } from "./agents.ts";
 import { checkApprovals } from "./approvals.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
@@ -311,6 +312,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   taskSources: [planStepTasks],
   checkRecordSave: checkApprovals,
   operations: [incorporateDecision],
+  agents: HYPERAGENTIC_AGENTS,
   isRecordSettled: ({ collection, data }) => {
     if (collection === "questions") return data.status === "answered";
     if (collection === "decisions") return data.status !== "proposed";

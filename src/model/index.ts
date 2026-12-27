@@ -1,3 +1,4 @@
+export * from "./agents.ts";
 export * from "./collections.ts";
 export * from "./dependencies.ts";
 export * from "./docs.ts";
