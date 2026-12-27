@@ -5,8 +5,10 @@
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { threadOfItem } from "../../application/conversation.ts";
 import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
 import { describeTask } from "../../application/signal-tasks.ts";
+import type { Claimant } from "../../application/task-routing.ts";
 import {
   type AgentDefinition,
   MESSAGE_ACTION,
@@ -144,6 +146,16 @@ type Instance = Mutable<AgentInstance> & {
   readonly process: InstanceProcess;
   work?: Work;
   gone?: boolean;
+  /** What it still has in its context, for replies. */
+  context?: {
+    readonly threads: Set<string>;
+    /** The model and the instructions that it was made with. */
+    readonly key: string;
+    /** What it read, with the revisions. */
+    readonly seen: Map<string, string>;
+  };
+  /** The settings that it works with, as far as a reload can change them. */
+  loaded: string;
   /** Since when it has nothing to do. */
   idleSince: number;
   /** Its key was rejected in the middle of a task, which continues with a new one. */
@@ -224,6 +236,8 @@ export function createController(options: {
         work: _work,
         gone: _gone,
         idleSince: _idleSince,
+        loaded: _loaded,
+        context: _context,
         waitsForAccess: _waitsForAccess,
         ...seen
       }) => seen,
@@ -281,6 +295,7 @@ export function createController(options: {
       status: "starting",
       contextTokens: 0,
       idleSince: Date.now(),
+      loaded: loadedSettings(agent.id),
       process: startInstance(
         {
           instanceId: id,
@@ -319,6 +334,7 @@ export function createController(options: {
         failedStarts.delete(instance.agentId);
         if (instance.status === "starting") {
           instance.status = instance.work ? "working" : "idle";
+          if (instance.next === "reload") reload(instance);
         }
         break;
       case "draw":
@@ -336,6 +352,11 @@ export function createController(options: {
       case "entry":
         if (instance.work) record(instance.work.group.id, data as Entry);
         return;
+      case "context":
+        instance.contextTokens = (data as FromInstance["context"]).tokens;
+        // Only the person does this while there is no task.
+        if (!instance.contextTokens && !instance.work) delete instance.context;
+        break;
       case "shutDown":
         remove(instance).catch(report);
         return;
@@ -376,11 +397,13 @@ export function createController(options: {
       return app.call("place", { claimId: work.claimId, take: true });
     }
     if (name === "operation" || name === "tool") {
-      return app.call(name, {
+      const result = await app.call(name, {
         ...(input as object),
         messages: work?.messages ?? [],
         ...(work && !work.sentBy ? { claimId: work.claimId } : {}),
       });
+      if (instance.context) noteRevisions(result, instance.context.seen);
+      return result;
     }
     throw new Error(`The controller does not know "${name}".`);
   };
@@ -879,6 +902,7 @@ export function createController(options: {
       group: { title, source, parentId: parent.group.id },
       tasks: [{ label: title, status: "open" }],
     });
+    delete instance.context;
     record(group.id, { kind: "task", title, source, text: question });
     instance.process.tell("task", {
       prompt: sentPrompt(question),
@@ -1085,8 +1109,24 @@ export function createController(options: {
     return work;
   };
 
-  const assign = (instance: Instance, claimed: Claimed) => {
-    const { items, group } = newWork(instance, claimed);
+  /** Continues the thread that the instance knows, or starts with an empty context. */
+  const assign = async (instance: Instance, claimed: Claimed) => {
+    const { context } = instance;
+    const threads = [claimed, ...claimed.together]
+      .flatMap((w) => w.items)
+      .flatMap((i) => threadOfItem(i) ?? []);
+    const known =
+      hasContext(instance) && threads.some((t) => context?.threads.has(t))
+        ? context
+        : undefined;
+    const work = newWork(instance, claimed);
+    const { items, group } = work;
+    instance.context = known ?? {
+      threads: new Set(),
+      key: contextKey(instance.agentId),
+      seen: new Map(),
+    };
+    for (const thread of threads) instance.context.threads.add(thread);
     for (const item of items) {
       record(group.id, {
         kind: "task",
@@ -1094,10 +1134,45 @@ export function createController(options: {
         text: item.message,
       });
     }
+    let before = "";
+    if (known) {
+      record(group.id, { kind: "note", text: "Continues the conversation" });
+      const changed = (await callUntilAnswered(
+        "changed",
+        Object.fromEntries(known.seen),
+      )
+        .then((r) => r.answer)
+        .catch(() => [...known.seen.keys()])) as readonly string[];
+      before = `${changedSince(changed)}\n\n`;
+      for (const id of changed) known.seen.delete(id);
+      // The user can have stopped it meanwhile.
+      if (instance.work !== work || work.stopping) return;
+    }
     instance.process.tell("task", {
-      prompt: promptFor(items, aboutSelfDev()),
-      fresh: true,
+      prompt: before + promptFor(items, aboutSelfDev(), known !== undefined),
+      fresh: !known,
     });
+  };
+
+  /** What a context depends on. With another model or other instructions, it is of no use. */
+  const contextKey = (agentId: string) => {
+    const agent = setup?.agents.find((a) => a.id === agentId);
+    const settings = setup?.settings[agentId]?.settings;
+    return JSON.stringify([
+      agent?.systemInstructions,
+      settings?.additionalInstructions,
+      settings?.model,
+    ]);
+  };
+
+  /** Whether an instance can continue with what it knows. */
+  const hasContext = (i: Instance, now = Date.now()) => {
+    const minutes = setup?.settings[i.agentId]?.settings.idleMinutes ?? 0;
+    return (
+      i.context !== undefined &&
+      i.context.key === contextKey(i.agentId) &&
+      now - i.idleSince < minutes * times.minuteMs
+    );
   };
 
   const aboutSelfDev = () =>
@@ -1153,6 +1228,11 @@ export function createController(options: {
       throw error;
     }
     if (!work) {
+      instance.context ??= {
+        threads: new Set(),
+        key: contextKey(instance.agentId),
+        seen: new Map(),
+      };
       remember(newWork(instance, claimed));
       return;
     }
@@ -1198,8 +1278,12 @@ export function createController(options: {
     const free = own.filter(isFree);
     if (own.length - free.length >= max) return undefined;
     // One that is ready answers sooner, and the first one is used most, so the others can stop.
-    const next = free.find((i) => i.status === "idle") ?? free[0];
-    return next?.id ?? newId(agent.id);
+    const empty = free.filter((i) => !hasContext(i));
+    const next = empty.find((i) => i.status === "idle") ?? empty[0];
+    if (next) return next.id;
+    if (own.length < max) return newId(agent.id);
+    // A reply could still come for each of the others, so take the one that waits longest.
+    return free.sort((a, b) => a.idleSince - b.idleSince)[0]?.id;
   };
 
   /** Starts what is missing for the minimum, and stops what is idle for too long. */
@@ -1212,6 +1296,14 @@ export function createController(options: {
       const { active, idleMinutes } = settings;
       const min = active ? settings.min : 0;
       const max = active ? settings.max : 0;
+      for (const instance of instancesOf(agent.id)) {
+        if (!instance.context || !isFree(instance)) continue;
+        if (hasContext(instance, now) || instance.id === reserved) continue;
+        // Sending it again would only cost something.
+        delete instance.context;
+        instance.contextTokens = 0;
+        instance.process.tell("clear", null);
+      }
       let count = instancesOf(agent.id).length;
       // The last one that started stops first. A running task always goes on.
       for (const instance of instancesOf(agent.id).reverse()) {
@@ -1254,20 +1346,10 @@ export function createController(options: {
         for (const agent of activeAgents()) {
           if (found[agent.id]) continue;
           // Each agent gets one task in a round, so that none waits for all tasks of another.
-          const id = nextInstance(agent);
-          if (!id) continue;
-          reserved = id;
-          const claimed = (await app.call("claim", {
-            agent: agent.id,
-            instance: id,
-            leaseMs: times.leaseMs,
-          })) as Claimed | null;
-          if (!claimed) continue;
-          again = true;
-          const instance = instances.get(id) ?? start(agent, id);
-          if (instance && isFree(instance)) assign(instance, claimed);
-          else await giveBack(claimed);
-          await sayActive();
+          if ((await claimReply(agent)) || (await claimNext(agent))) {
+            again = true;
+            await sayActive();
+          }
         }
       }
     })()
@@ -1276,6 +1358,48 @@ export function createController(options: {
         scheduling = false;
         reserved = undefined;
       });
+  };
+
+  const claimFor = async (
+    agent: AgentDefinition,
+    id: string,
+    threads: Pick<Claimant, "threads" | "notThreads">,
+  ): Promise<boolean> => {
+    reserved = id;
+    const claimed = (await app.call("claim", {
+      agent: agent.id,
+      instance: id,
+      leaseMs: times.leaseMs,
+      ...threads,
+    })) as Claimed | null;
+    if (!claimed) return false;
+    const instance = instances.get(id) ?? start(agent, id);
+    if (instance && isFree(instance)) await assign(instance, claimed);
+    else await giveBack(claimed);
+    return true;
+  };
+
+  /** The threads that an instance can continue. */
+  const threadsOf = (instance: Instance) =>
+    hasContext(instance) ? [...(instance.context?.threads ?? [])] : [];
+
+  /** A reply goes to the instance that still knows the thread. */
+  const claimReply = async (agent: AgentDefinition): Promise<boolean> => {
+    for (const instance of instancesOf(agent.id)) {
+      const threads = threadsOf(instance);
+      if (!isFree(instance) || threads.length === 0) continue;
+      if (await claimFor(agent, instance.id, { threads })) return true;
+    }
+    return false;
+  };
+
+  const claimNext = async (agent: AgentDefinition): Promise<boolean> => {
+    const id = nextInstance(agent);
+    if (!id) return false;
+    const others = instancesOf(agent.id).filter(
+      (i) => i.id !== id && !i.gone && !i.work,
+    );
+    return claimFor(agent, id, { notThreads: others.flatMap(threadsOf) });
   };
 
   /** The instance was shut down, or the user typed something in it, during the claim. */
@@ -1305,6 +1429,17 @@ export function createController(options: {
     schedule();
   };
 
+  const loadedSettings = (agentId: string) => {
+    const s = setup?.settings[agentId]?.settings;
+    return JSON.stringify([
+      s?.model,
+      s?.thinking,
+      s?.additionalInstructions,
+      s?.skillsOff,
+      s?.mcpTools,
+    ]);
+  };
+
   const isTrusted = () => trust?.state() === "trusted";
 
   /** Loads skills, MCP servers, and instructions again. A working instance does it afterwards. */
@@ -1316,6 +1451,7 @@ export function createController(options: {
       return;
     }
     delete instance.next;
+    instance.loaded = loadedSettings(instance.agentId);
     instance.process.tell("reload", { settings, trusted: isTrusted() });
   };
 
@@ -1405,6 +1541,11 @@ export function createController(options: {
               })
               .catch(report);
           }
+          for (const instance of instances.values()) {
+            if (instance.loaded !== loadedSettings(instance.agentId)) {
+              reload(instance);
+            }
+          }
           onAccessChange();
           return;
         case "access":
@@ -1470,6 +1611,21 @@ export function createController(options: {
   };
 }
 
+const changedSince = (ids: readonly string[]) =>
+  ids.length === 0
+    ? "The user replies. Nothing that you read in Atelier has changed since then. Project files may have."
+    : `The user replies. Since then, somebody changed ${ids.join(", ")}. Read them again before you rely on them. Project files may have changed as well.`;
+
+/** Remembers the revision of everything that a tool returned. */
+function noteRevisions(result: unknown, seen: Map<string, string>): void {
+  if (typeof result !== "object" || result === null) return;
+  const { id, revision } = result as { id?: unknown; revision?: unknown };
+  if (typeof id === "string" && typeof revision === "string") {
+    seen.set(id, revision);
+  }
+  for (const value of Object.values(result)) noteRevisions(value, seen);
+}
+
 const sentPrompt = (question: string) =>
   `Another agent asks you this while it works on a task:
 
@@ -1486,11 +1642,17 @@ const reminder = (taskIds: readonly string[]) =>
   `You stopped without a result for ${taskIds.join(", ")}. Finish it with atelier_finish now. If you did not do it, say so and why. If you need something from the user, ask them.`;
 
 /** What the agent gets to read about its tasks. */
-function promptFor(items: readonly TaskDelivery[], selfDev: string): string {
+function promptFor(
+  items: readonly TaskDelivery[],
+  selfDev: string,
+  /** Whether the agent still knows the thread. */
+  knowsThread = false,
+): string {
   return items
     .map((item) => {
       const { title, source } = describeTask(item);
-      const { target, answer, dependsOn, context, metadata } = item;
+      const { target, answer, dependsOn, context, conversation, metadata } =
+        item;
       const selected = target?.textSelection?.quote;
       const facts = [
         `From: ${source}`,
@@ -1506,6 +1668,9 @@ function promptFor(items: readonly TaskDelivery[], selfDev: string): string {
         ...(item.action === SELF_DEV ? [selfDev] : []),
         ...(answer
           ? [`The answer you waited for:\n${JSON.stringify(answer)}`]
+          : []),
+        ...(conversation && !knowsThread
+          ? [`### What came before\n\n${conversation}`]
           : []),
         ...(context ? [`### What came before\n\n${context}`] : []),
       ].join("\n\n");

@@ -602,7 +602,45 @@
         "id": "step-session-grouping",
         "title": "Reply to comments and reuse the context",
         "description": "Add replies to comments, because comments have no threads today. A reply is a new task, and its agent also gets the earlier comments and results of the thread. Your own agent gets them too. Tasks for the same agent that you send together about the same page form a task group for one instance, and each task still gets its own result. A follow-up in the same thread goes to the instance that still has the context. An idle instance keeps it for 30 minutes. You can set the time for each agent. Before it continues, the agent learns which pages changed since then. If the model or the instructions changed, or the instance is gone, the task starts with an empty context. Fixed rules decide this, not a model. If one task of a group needs your answer, the agent first finishes the others and everything that does not depend on the answer. With Auto, a reply goes to the agent that handled the thread last, also when its context is gone. If that agent is turned off, or it was your own agent, the usual rules for Auto apply. You can always choose another agent. Tests: `src/agent-sessions.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T04:05:23.755Z",
+        "note": "You can reply to a comment. The reply continues in the instance that still knows the conversation, which learns which pages changed since then. After the idle time, or with a new model or new instructions, it starts empty and gets the earlier comments. Comments sent together go to one instance per page. Tested with simulated agents and real Pi, and tried in a browser.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/agent-routing.test.ts",
+              "src/agent-sessions.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/conversation.ts",
+              "src/application/earlier-changes.ts",
+              "src/application/signal-tasks.ts",
+              "src/application/task-routing.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/api.ts",
+              "src/infrastructure/web/client/components/AgentChoice.tsx",
+              "src/infrastructure/web/client/components/CommentItem.tsx",
+              "src/infrastructure/web/client/components/CommentThread.tsx",
+              "src/infrastructure/web/client/components/SelfDevInspector.tsx",
+              "src/infrastructure/web/server.ts",
+              "src/model/index.ts",
+              "src/model/signals.ts",
+              "src/model/tasks.ts",
+              "src/model/threads.ts",
+              "src/model/workspace.ts"
+            ],
+            "fileCount": 24,
+            "artifacts": [
+              "record:glossary:term-agents-thread"
+            ],
+            "size": 68923
+          },
+          "taskId": "sig-29dac0a2.19"
+        }
       },
       {
         "id": "step-manage-agents",
@@ -950,7 +988,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T03:59:06.521Z"
+    "updatedAt": "2026-12-27T04:05:23.755Z"
   },
-  "updatedAt": "2026-12-27T03:59:06.590Z"
+  "updatedAt": "2026-12-27T04:05:23.807Z"
 }

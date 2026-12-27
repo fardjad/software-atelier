@@ -143,6 +143,10 @@ export interface Comment {
   readonly status: "draft" | "queued" | "sent" | "resolved";
   /** The agent that the user chose. Without it, fixed rules decide. */
   readonly agent?: string;
+  /** The first comment of the thread that this one belongs to. */
+  readonly replyTo?: string;
+  /** The built-in agent that worked on this last. Empty if it was an agent of the user. */
+  readonly handledBy?: string;
   readonly context?: CommentContext;
   readonly signalId?: string;
   readonly resolutionNote?: string;

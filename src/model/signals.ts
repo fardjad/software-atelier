@@ -31,6 +31,8 @@ export interface SignalItem {
   readonly agent?: string;
   /** What the work is for, if it is something other than a comment. */
   readonly source?: TaskSource;
+  /** Set for a reply: the first comment, and the built-in agent that handled the thread last. */
+  readonly thread?: { readonly id: string; readonly agent?: string };
   /** The settled record this item reports, so a task that waits for it does not get it twice. */
   readonly announces?: RecordRef;
 }

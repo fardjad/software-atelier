@@ -1,5 +1,6 @@
 /** Tells an agent what happened to its page or record since the user asked for the change. */
 import { isTaskFinal, type Signal, type Task } from "../model/index.ts";
+import { threadOfItem } from "./conversation.ts";
 import { artifactOf, nameOf, touches } from "./task-routing.ts";
 
 const MAX_LISTED = 5;
@@ -29,6 +30,10 @@ export function earlierChanges(
       if (task.id === own.id || !item || !isTaskFinal(task)) continue;
       // Nobody started it, so nothing happened.
       if (!task.claimId) continue;
+      // The agent gets its own thread as a whole.
+      if (threadOfItem(item) === threadOfItem(signal.items[index])) {
+        if (threadOfItem(item)) continue;
+      }
       if (touches(artifact, item, task)) {
         found.push({ task, name: nameOf(item), text: item.message });
       }

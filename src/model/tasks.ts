@@ -175,6 +175,8 @@ export interface TaskDelivery extends SignalItem {
   readonly taskId: string;
   /** The settled record this task waited for. */
   readonly answer?: CollectionRecord;
+  /** The earlier comments of the thread, with their results. */
+  readonly conversation?: string;
   /** The results this work builds on, and one line for each other related source. */
   readonly context?: string;
   /** Ids of the sources that have to be done first. */

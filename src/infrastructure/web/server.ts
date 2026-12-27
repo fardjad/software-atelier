@@ -127,6 +127,11 @@ const commentCreateSchema = z.object({
     .optional(),
 });
 
+const commentReplySchema = z.object({
+  body: z.string().min(1),
+  agent: z.string().min(1).optional(),
+});
+
 const commentPatchSchema = z.object({
   body: z.string().min(1).optional(),
   status: z.enum(["draft", "queued", "sent", "resolved"]).optional(),
@@ -523,6 +528,15 @@ export function createAtelierApp(options: ServerOptions): Hono {
             },
           }
         : {}),
+    });
+    return c.json(comment, 201);
+  });
+
+  app.post("/api/comments/:id/reply", async (c) => {
+    const { agent, body } = commentReplySchema.parse(await c.req.json());
+    const comment = await service.replyToComment(c.req.param("id"), {
+      body,
+      ...(agent ? { agent } : {}),
     });
     return c.json(comment, 201);
   });

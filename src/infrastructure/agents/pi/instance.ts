@@ -331,7 +331,8 @@ const record = (entry: Entry) => {
 };
 
 function reporting(pi: ExtensionAPI): void {
-  pi.on("session_start", (_event, ctx) => {
+  pi.on("session_start", ({ reason }, ctx) => {
+    if (reason === "new" && isIdle()) tell("context", { tokens: 0 });
     // An animation would make a screen reader repeat it all the time.
     if (ctx.mode === "tui") ctx.ui.setWorkingIndicator({ frames: ["●"] });
   });
@@ -457,6 +458,8 @@ function reporting(pi: ExtensionAPI): void {
   });
   pi.on("agent_settled", async ({ aborted }) => {
     if (mode !== "working") return;
+    const { tokens } = runtime.session.getContextUsage() ?? {};
+    if (tokens) tell("context", { tokens });
     const last = runtime.session.messages.findLast(
       (m) => m.role === "assistant",
     );
@@ -672,6 +675,11 @@ onTold = (name, data) => {
       });
       return;
     }
+    case "clear":
+      loading = loading.then(async () => {
+        if (isIdle()) await runtime.session.prompt("/clear");
+      });
+      return;
     case "remind":
       void run(() => prompt((data as ToInstance["remind"]).text));
       return;
@@ -695,7 +703,13 @@ onTold = (name, data) => {
     case "reload":
       ({ settings, trusted } = data as ToInstance["reload"]);
       settingsManager.setProjectTrusted(trusted);
+      offer(models);
       loading = loading
+        .then(async () => {
+          const model = modelRuntime.getModel(PROVIDER, settings.model);
+          if (model) await runtime.session.setModel(model);
+          runtime.session.setThinkingLevel(settings.thinking);
+        })
         .then(() => runtime.session.prompt(`/${RELOAD_COMMAND}`))
         .catch((error) =>
           tell("entry", { kind: "note", text: getErrorMessage(error) }),

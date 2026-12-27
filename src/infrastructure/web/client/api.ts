@@ -364,6 +364,24 @@ export async function postComment(input: {
   return saved;
 }
 
+/** Sends a comment to the thread of another one. An empty `agent` means Auto. */
+export async function replyToComment(
+  id: string,
+  body: string,
+  agent: string,
+): Promise<void> {
+  const response = await requestJson(
+    `/api/comments/${encodeURIComponent(id)}/reply`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body, ...(agent ? { agent } : {}) }),
+    },
+  );
+  const reply = (await response.json()) as Comment;
+  await flushComments(reply.context?.selfDev ? "self-dev" : "workspace");
+}
+
 /** Withdraws work that no agent has started. */
 export async function cancelSignal(id: string, taskId?: string): Promise<void> {
   await requestJson(`/api/signals/${encodeURIComponent(id)}/cancel`, {

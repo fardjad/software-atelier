@@ -11,6 +11,7 @@ import type { Comment, PhaseId } from "../../../../model/index.ts";
 import { type ClientSnapshot, flushComments, postComment } from "../api.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { CommentItem } from "./CommentItem.tsx";
+import { CommentThread, threadsOf } from "./CommentThread.tsx";
 
 interface SelfDevInspectorProps {
   readonly active: boolean;
@@ -611,13 +612,21 @@ export function SelfDevInspector({
                 )}
               </div>
               <ul className="max-h-44 space-y-1.5 overflow-auto">
-                {selfDevComments.map((c) => (
-                  <CommentItem
-                    key={c.id}
-                    comment={c}
-                    showPhase={false}
+                {threadsOf(selfDevComments, selfDevComments).map((thread) => (
+                  <CommentThread
+                    key={thread[0]?.id}
+                    comments={thread}
                     snapshot={snapshot}
-                  />
+                  >
+                    {(c) => (
+                      <CommentItem
+                        key={c.id}
+                        comment={c}
+                        showPhase={false}
+                        snapshot={snapshot}
+                      />
+                    )}
+                  </CommentThread>
                 ))}
               </ul>
             </div>

@@ -94,6 +94,8 @@ export interface ToInstance {
   /** A message for the current tasks. */
   readonly remind: { readonly text: string };
   readonly interrupt: null;
+  /** Empties the context, because nothing continues with it any more. */
+  readonly clear: null;
   /** The question that it waits for has an answer, given here or somewhere else. */
   readonly answered: { readonly text: string };
   /** Its tasks may cost more now. */
@@ -134,6 +136,8 @@ export interface FromInstance {
   /** The person asked to end this instance. */
   readonly shutDown: null;
   readonly draw: { readonly text: string };
+  /** The size of its context. It is 0 after the person emptied it. */
+  readonly context: { readonly tokens: number };
   readonly entry: Entry;
   /** What a request to a model used. */
   readonly usage: RequestUsage;

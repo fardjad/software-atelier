@@ -67,6 +67,7 @@ import {
   resolveTargetElement,
 } from "./components/CommentHighlightsLayer.tsx";
 import { CommentItem } from "./components/CommentItem.tsx";
+import { CommentThread, threadsOf } from "./components/CommentThread.tsx";
 import { ConfirmDialog } from "./components/ConfirmDialog.tsx";
 import { DocsView } from "./components/DocsView.tsx";
 import { DocumentCard } from "./components/DocumentCard.tsx";
@@ -2087,17 +2088,29 @@ export function App() {
                         </p>
                       ) : (
                         <ul className="space-y-2">
-                          {visibleWorkspaceComments.map((c) => (
-                            <CommentItem
-                              key={c.id}
-                              comment={c}
-                              active={activeCommentId === c.id}
-                              onHover={setHoveredCommentId}
-                              onLocate={locateCommentOnPage}
-                              readOnly={readOnly}
+                          {threadsOf(
+                            visibleWorkspaceComments,
+                            workspaceComments,
+                          ).map((thread) => (
+                            <CommentThread
+                              key={thread[0]?.id}
+                              comments={thread}
                               snapshot={snapshot}
-                              onOpenView={openView}
-                            />
+                              readOnly={readOnly}
+                            >
+                              {(c) => (
+                                <CommentItem
+                                  key={c.id}
+                                  comment={c}
+                                  active={activeCommentId === c.id}
+                                  onHover={setHoveredCommentId}
+                                  onLocate={locateCommentOnPage}
+                                  readOnly={readOnly}
+                                  snapshot={snapshot}
+                                  onOpenView={openView}
+                                />
+                              )}
+                            </CommentThread>
                           ))}
                         </ul>
                       )}
@@ -2224,7 +2237,8 @@ export function App() {
 
       {/* Core Overlays */}
       <CommentHighlightsLayer
-        comments={snapshot.comments}
+        // A reply is about the same place as the first comment.
+        comments={snapshot.comments.filter((c) => !c.replyTo)}
         activeCommentId={activeCommentId}
         hoveredCommentId={hoveredCommentId}
         selectedTarget={commentTarget}

@@ -1,4 +1,5 @@
 /** Decides which agent gets a task, and why a task still has to wait. Changes nothing. */
+
 import {
   type ActiveAgents,
   type AgentCatalog,
@@ -12,12 +13,17 @@ import {
   type TaskSource,
   taskSourceOf,
 } from "../model/index.ts";
+import { threadOfItem } from "./conversation.ts";
 
 /** Who asks for work. Without an agent, it is a listener that the user runs. */
 export interface Claimant {
   readonly agent: string;
   readonly instance: string;
   readonly initiativeId: string;
+  /** Only replies in these threads, because the instance still has their context. */
+  readonly threads?: readonly string[];
+  /** Another instance still has the context of these threads. */
+  readonly notThreads?: readonly string[];
 }
 
 export interface Assignment {
@@ -31,7 +37,12 @@ export interface Assignment {
 }
 
 export interface Holdup {
-  readonly kind: "model" | "dependency" | "project-files" | "artifact";
+  readonly kind:
+    | "model"
+    | "dependency"
+    | "thread"
+    | "project-files"
+    | "artifact";
   readonly reason: string;
 }
 
@@ -131,7 +142,8 @@ export class TaskRouting {
       item.agent ??
       (needs
         ? (able.find((a) => running.has(a.id)) ?? able[0])?.id
-        : autoAgentFor(catalog, item.action));
+        : (this.#threadAgent(signal, item, running) ??
+          autoAgentFor(catalog, item.action)));
     const definition = catalog.agents.find((a) => a.id === agent);
     if (!definition) return { ...none, needs };
 
@@ -148,6 +160,31 @@ export class TaskRouting {
       editsProjectFiles: work.every(edits),
       needs,
     };
+  }
+
+  /** The agent that handled the thread last. It knows it best, even if its context is gone. */
+  #threadAgent(
+    signal: Signal,
+    item: SignalItem,
+    running: ReadonlySet<string>,
+  ): string | undefined {
+    if (!item.thread) return undefined;
+    let last: { readonly agent?: string | undefined } = item.thread;
+    for (const { item: other, task } of this.#tasksIn(signal, item.thread.id)) {
+      if (other !== item && task.claimId) last = { agent: task.agent };
+    }
+    return last.agent && running.has(last.agent) ? last.agent : undefined;
+  }
+
+  /** The tasks of a thread, in the order in which they were sent. */
+  *#tasksIn({ initiativeId }: Signal, thread: string) {
+    for (const signal of this.#signals) {
+      if (signal.initiativeId !== initiativeId) continue;
+      for (const [i, task] of (signal.tasks ?? []).entries()) {
+        const item = signal.items[i];
+        if (threadOfItem(item) === thread) yield { signal, item, task };
+      }
+    }
   }
 
   /** Whether this claimant gets the task now. */
@@ -196,7 +233,23 @@ export class TaskRouting {
       entry && assignment.needs?.dependencies.find((d) => !d.done)?.title;
     if (first) return { kind: "dependency", reason: `After "${first}"` };
 
-    const artifact = artifactOf(signal.items[index]);
+    const item = signal.items[index];
+    if (entry && item?.thread) {
+      for (const other of this.#tasksIn(signal, item.thread.id)) {
+        // Comments that were sent together go to one instance, in their order.
+        if (other.signal.id === signal.id) break;
+        if (isTaskFinal(other.task)) continue;
+        if (instance && other.task.instance === instance) continue;
+        const waits =
+          other.task.status === "waiting"
+            ? ", which waits for your answer"
+            : "";
+        const reason = `After your earlier comment in this thread${waits}`;
+        return { kind: "thread", reason };
+      }
+    }
+
+    const artifact = artifactOf(item);
     const editsFiles = !assignment.active || assignment.editsProjectFiles;
     for (const other of this.#signals) {
       for (const [i, task] of (other.tasks ?? []).entries()) {

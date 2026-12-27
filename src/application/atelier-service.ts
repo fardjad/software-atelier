@@ -68,6 +68,7 @@ import {
   type SignalTarget,
   type SourceOverview,
   selectRelevantCollectionRecords,
+  threadOf,
   toArchivedIterationPage,
   type UserMessage,
   type WorkspaceConfig,
@@ -78,6 +79,7 @@ import {
   personalSettingsSchema,
 } from "./agent-settings.ts";
 import type { KnownTools } from "./agent-tools.ts";
+import { threadFor } from "./conversation.ts";
 import { parseChangeSet } from "./operations/apply-change-set.ts";
 import { PlaybookRegistry } from "./playbook-registry.ts";
 import type { ChangeTracker } from "./ports/change-tracker.ts";
@@ -1229,6 +1231,7 @@ export class AtelierService {
     readonly status?: Comment["status"];
     readonly context?: CommentContext;
     readonly agent?: string;
+    readonly replyTo?: string;
   }): Promise<Comment> {
     return this.#change(async () => {
       await this.ensureInitialized();
@@ -1241,11 +1244,56 @@ export class AtelierService {
         status: input.status ?? "queued",
         ...(input.context ? { context: input.context } : {}),
         ...(input.agent ? { agent: input.agent } : {}),
+        ...(input.replyTo ? { replyTo: input.replyTo } : {}),
         createdAt: nowIso(),
       };
       await this.#repo.saveComment(comment);
       this.#notify("comment-added");
       return comment;
+    });
+  }
+
+  /** The ids of the artifacts that do not have the given revision any more. */
+  async findChanged(
+    revisions: Readonly<Record<ArtifactId, string>>,
+  ): Promise<readonly ArtifactId[]> {
+    const { pages, records } = await this.getSnapshot();
+    const current = new Map<ArtifactId, string>([
+      ...pages.map(
+        (p) => [pageArtifactId(p.slug), computePageRevision(p)] as const,
+      ),
+      ...Object.entries(records).flatMap(([collection, list]) =>
+        list.map(
+          (r) =>
+            [
+              recordArtifactId(collection, r.id),
+              computeRecordRevision(r),
+            ] as const,
+        ),
+      ),
+    ]);
+    return Object.keys(revisions).filter(
+      (id) => current.get(id) !== revisions[id],
+    );
+  }
+
+  /** Adds a comment to the thread of another one. It is about the same thing. */
+  async replyToComment(
+    id: string,
+    input: { readonly body: string; readonly agent?: string },
+  ): Promise<Comment> {
+    return this.#change(async () => {
+      const comments = await this.#repo.listComments();
+      const comment = comments.find((c) => c.id === id);
+      if (!comment) throw new Error(`Comment "${id}" not found`);
+      const { phase, target, context } = comment;
+      return this.addComment({
+        ...input,
+        phase,
+        target,
+        ...(context ? { context } : {}),
+        replyTo: threadOf(comment),
+      });
     });
   }
 
@@ -1315,6 +1363,7 @@ export class AtelierService {
           target: c.target,
           message: c.body,
           ...(c.agent ? { agent: c.agent } : {}),
+          ...threadFor(comments, c),
           metadata: {
             commentId: c.id,
             commentStatus: "sent",

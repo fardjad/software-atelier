@@ -12,9 +12,12 @@ export function AgentChoice({
   readonly snapshot: ClientSnapshot;
   readonly value: string;
   readonly onChange: (agentId: string) => void;
-  /** What Auto goes by. Leave it out if that is not known here. */
+  /**
+   * What Auto goes by. `last` is the agent that had the thread before. Leave it out if that is not
+   * known here.
+   */
   readonly auto?:
-    | { readonly action: string }
+    | { readonly action: string; readonly last?: string }
     | { readonly capability: string | undefined };
   readonly compact?: boolean;
 }) {
@@ -31,7 +34,9 @@ export function AgentChoice({
   const auto =
     rule &&
     ("action" in rule
-      ? autoAgentFor(catalog, rule.action)
+      ? rule.last && running.includes(rule.last)
+        ? rule.last
+        : autoAgentFor(catalog, rule.action)
       : agentFor(rule.capability));
   const nameOf = (id: string | undefined) =>
     catalog.agents.find((a) => a.id === id)?.name ?? "your own agent";

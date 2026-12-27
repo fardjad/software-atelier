@@ -1,0 +1,14 @@
+{
+  "id": "term-agents-thread",
+  "collection": "glossary",
+  "data": {
+    "id": "term-agents-thread",
+    "area": "Agents",
+    "term": "Thread",
+    "definition": "A comment with its replies. Each reply is a task of its own. An instance that still has the thread in its context continues it.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-27T04:04:54.411Z"
+  },
+  "updatedAt": "2026-12-27T04:04:54.411Z"
+}

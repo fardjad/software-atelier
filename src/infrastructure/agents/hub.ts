@@ -91,6 +91,11 @@ const claimSchema = z.object({
   instance: z.string(),
   leaseMs: z.number().int().positive(),
 });
+const threadsSchema = z.object({
+  /** Only replies in these threads. */
+  threads: z.array(z.string()).exactOptional(),
+  notThreads: z.array(z.string()).exactOptional(),
+});
 const holdSchema = z.object({
   signalIds: z.array(z.string()),
   claimId: z.string(),
@@ -384,8 +389,12 @@ export function createAgentHub(options: {
           agent,
           instance,
           initiativeId,
+          ...threadsSchema.parse(input),
         });
       },
+      /** Which of these pages and records are not what an instance has read any more. */
+      changed: async (input) =>
+        service.findChanged(z.record(z.string(), z.string()).parse(input)),
       hold: async (input) => {
         const { claimId, signalIds, taskIds, leaseMs } =
           holdSchema.parse(input);

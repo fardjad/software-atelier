@@ -132,13 +132,13 @@ export function CommentItem({
           }
         >
           <div className="at-text-muted flex flex-wrap items-center gap-1.5 text-[10px]">
-            {showPhase && (
+            {showPhase && !comment.replyTo && (
               <span className="at-surface border px-1 py-0.2 font-semibold uppercase">
                 {comment.phase}
               </span>
             )}
             <span className="at-surface border px-1 py-0.2 font-mono">
-              {comment.target.kind}
+              {comment.replyTo ? "reply" : comment.target.kind}
             </span>
             <span
               className="border px-1 py-0.2 font-semibold uppercase"
@@ -169,9 +169,11 @@ export function CommentItem({
               <span className="font-mono text-[10px]">{comment.signalId}</span>
             )}
           </div>
-          <div className="at-text-support mt-1 truncate font-mono text-[10px] hover:underline">
-            {targetSummary}
-          </div>
+          {!comment.replyTo && (
+            <div className="at-text-support mt-1 truncate font-mono text-[10px] hover:underline">
+              {targetSummary}
+            </div>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
@@ -236,7 +238,7 @@ export function CommentItem({
         </div>
       </div>
 
-      {excerpt && (
+      {excerpt && !comment.replyTo && (
         // biome-ignore lint/a11y/useKeyWithClickEvents: excerpt click is a mouse shortcut to locate comment
         <p
           onClick={() => onLocate?.(comment)}

@@ -25,11 +25,12 @@ import {
   taskSourceOf,
   updateTasks,
 } from "../model/index.ts";
+import { conversationText, threadFor, threadOfItem } from "./conversation.ts";
 import { earlierChanges } from "./earlier-changes.ts";
 import type { ChangeTracker, DetectedChanges } from "./ports/change-tracker.ts";
 import type { WorkspaceRepository } from "./ports/workspace-repository.ts";
 import { contextText } from "./source-overview.ts";
-import { type Claimant, TaskRouting } from "./task-routing.ts";
+import { artifactOf, type Claimant, TaskRouting } from "./task-routing.ts";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -306,24 +307,42 @@ export class SignalTasks {
       /** The tasks of a signal that this agent gets now. */
       const choose = async (
         signal: Signal,
-        wanted: (task: Task) => boolean = () => true,
+        waitsForAnswer?: (task: Task) => boolean,
       ): Promise<ReadonlySet<number>> => {
         const chosen: number[] = [];
         for (const [i, task] of (signal.tasks ?? []).entries()) {
           if (only && !only.includes(task.id)) continue;
-          if (!wanted(task) || !(await routing.mayTake(signal, i, by)))
-            continue;
+          if (waitsForAnswer && !waitsForAnswer(task)) continue;
+          if (!(await routing.mayTake(signal, i, by))) continue;
           chosen.push(i);
         }
         if (!by) return new Set(chosen);
-        // A plan step is a task of its own. Comments that were sent together stay together.
-        const isStep = await Promise.all(
-          chosen.map(async (i) => (await routing.assign(signal, i)).needs),
+        // A plan step is a task of its own. Comments that were sent together about one page, or
+        // in one thread, stay together.
+        const steps = new Set<number>();
+        for (const i of chosen) {
+          if ((await routing.assign(signal, i)).needs) steps.add(i);
+        }
+        const threadAt = (i: number) => threadOfItem(signal.items[i]) ?? "";
+        const allowed = chosen.filter(
+          (i) => !by.notThreads?.includes(threadAt(i)),
         );
+        const first = allowed.find(
+          (i) => !by.threads || by.threads.includes(threadAt(i)),
+        );
+        if (first === undefined) return new Set();
+        if (steps.has(first)) return new Set([first]);
+        const comments = allowed.filter((i) => !steps.has(i));
+        // These wait for the same answer, so they continue together wherever they belong.
+        if (only || waitsForAnswer) return new Set(comments);
+        const artifact = artifactOf(signal.items[first]);
         return new Set(
-          isStep[0]
-            ? chosen.slice(0, 1)
-            : chosen.filter((_, position) => !isStep[position]),
+          comments.filter(
+            (i) =>
+              i === first ||
+              (artifact !== null && artifactOf(signal.items[i]) === artifact) ||
+              (threadAt(i) !== "" && threadAt(i) === threadAt(first)),
+          ),
         );
       };
 
@@ -820,6 +839,7 @@ export class SignalTasks {
               target: comment.target,
               message: comment.body,
               ...(comment.agent ? { agent: comment.agent } : {}),
+              ...threadFor(await this.#repo.listComments(), comment),
               metadata: { commentId, commentStatus: "sent" },
             },
             agent,
@@ -1102,6 +1122,19 @@ export class SignalTasks {
         const index = tasks.findIndex((t) => t.id === item.taskId);
         return earlierChanges(signals, work.signal, index);
       };
+      const comments = work.items.some((i) => i.thread)
+        ? await this.#repo.listComments()
+        : [];
+      const sent = work.items.map((i) => String(i.metadata?.commentId));
+      const withConversation = (item: TaskDelivery): TaskDelivery => {
+        const { thread } = item;
+        // Replies that were sent together share what came before.
+        const isFirst =
+          work.items.find((i) => i.thread?.id === thread?.id) === item;
+        const conversation =
+          thread && isFirst && conversationText(comments, thread.id, sent);
+        return conversation ? { ...item, conversation } : item;
+      };
       const ids = work.items.map((i) => i.taskId);
       let edits = false;
       for (const [i, task] of (work.signal.tasks ?? []).entries()) {
@@ -1114,7 +1147,7 @@ export class SignalTasks {
           ...work,
           items: work.items.map((item) => {
             const context = earlierOf(item);
-            return context ? { ...item, context } : item;
+            return withConversation(context ? { ...item, context } : item);
           }),
         };
       }
@@ -1124,7 +1157,7 @@ export class SignalTasks {
       );
       const records = await this.#records();
       const items: TaskDelivery[] = [];
-      for (const delivered of work.items) {
+      for (const delivered of work.items.map(withConversation)) {
         const source = taskSourceOf(delivered);
         const needs =
           source && (await this.#handler(source))?.needs?.(source.id, records);
@@ -1612,7 +1645,7 @@ export class SignalTasks {
               : {}),
           };
           results.set(task.id, own);
-          await this.#saveToSource(task.source, own);
+          await this.#saveToSource(task.source, own, task.agent ?? "");
         }
       });
       const tasks = (signal.tasks ?? []).map((task) => {
@@ -1657,12 +1690,18 @@ export class SignalTasks {
   async #saveToSource(
     source: TaskSource | undefined,
     result: TaskResult,
+    /** Who worked on it, if this is their result. */
+    handledBy?: string,
   ): Promise<void> {
     if (!source) return;
     if (source.kind === "comment") {
       const comment = await this.#repo.getComment(source.id);
-      if (comment)
-        await this.#repo.saveComment(applyToComment(comment, result));
+      if (comment) {
+        await this.#repo.saveComment({
+          ...applyToComment(comment, result),
+          ...(handledBy === undefined ? {} : { handledBy }),
+        });
+      }
       return;
     }
     const handler = await this.#handler(source);

@@ -12,5 +12,6 @@ export * from "./search.ts";
 export * from "./signals.ts";
 export * from "./tasks.ts";
 export * from "./templates.ts";
+export * from "./threads.ts";
 export * from "./validation.ts";
 export * from "./workspace.ts";

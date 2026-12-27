@@ -190,10 +190,11 @@ describe("which agent gets a task", () => {
   test("two agents share a signal, and each gets its own tasks", async () => {
     const { activate, claim, send, service } = await setup();
     await activate();
+    const target = { kind: "page", id: "goals" };
     await send(
-      { message: "one" },
+      { message: "one", target },
       { message: "two", action: "grill" },
-      { message: "three" },
+      { message: "three", target },
     );
     const editor = await claim("editor");
     const architect = await claim("architect");
