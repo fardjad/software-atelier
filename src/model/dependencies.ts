@@ -123,11 +123,6 @@ function collectArtifacts(
       label: p.title || p.slug,
       contentHash: fingerprintText(
         JSON.stringify({
-          slug: p.slug,
-          phase: p.phase,
-          docType: p.docType,
-          parentSlug: p.parentSlug ?? null,
-          dependsOn: p.dependsOn ?? [],
           title: p.title,
           summary: p.summary,
           body: p.body,
@@ -148,15 +143,16 @@ function collectArtifacts(
       const label = summary?.title
         ? `${rec.id}: ${summary.title}`
         : `${colId}:${rec.id}`;
+      // When a record was saved says nothing about its content.
+      const { updatedAt: _, ...content } =
+        spec?.contentOf?.(rec.data) ?? rec.data;
       nodes.push({
         id: recordArtifactId(colId, rec.id),
         kind: "record",
         collection: colId,
         phase,
         label,
-        contentHash: fingerprintText(
-          JSON.stringify(spec?.contentOf?.(rec.data) ?? rec.data),
-        ),
+        contentHash: fingerprintText(JSON.stringify(content)),
       });
     }
   }
@@ -452,28 +448,6 @@ export function isRecordedLink(edge: Pick<ArtifactEdge, "kind">): boolean {
   return edge.kind !== "phase-flow";
 }
 
-function collectTransitiveUpstreams(
-  startId: ArtifactId,
-  incomingByNode: ReadonlyMap<ArtifactId, readonly ArtifactEdge[]>,
-): readonly { readonly id: ArtifactId; readonly edge: ArtifactEdge }[] {
-  const result: { id: ArtifactId; edge: ArtifactEdge }[] = [];
-  const visited = new Set<ArtifactId>([startId]);
-  const queue: ArtifactId[] = [startId];
-
-  while (queue.length > 0) {
-    const cur = queue.shift();
-    if (!cur) continue;
-    const incoming = incomingByNode.get(cur) ?? [];
-    for (const edge of incoming) {
-      if (visited.has(edge.from)) continue;
-      visited.add(edge.from);
-      result.push({ id: edge.from, edge });
-      queue.push(edge.from);
-    }
-  }
-  return result;
-}
-
 export function evaluateDependencyDrift(
   input: DependencyEvaluationInput,
   baseline: DependencyBaseline,
@@ -505,8 +479,10 @@ export function evaluateDependencyDrift(
     const staleReasons: StaleReason[] = [];
 
     if (baseEntry) {
-      const upstreams = collectTransitiveUpstreams(raw.id, incomingByNode);
-      for (const { id: upId, edge } of upstreams) {
+      // Only direct links count. If a change matters further on, the artifact in between changes
+      // as well, and that marks the next ones.
+      for (const edge of directIn) {
+        const upId = edge.from;
         const upNode = nodeById.get(upId);
         if (!upNode) continue;
         const recordedHash = baseEntry.reconciledInputs[upId];
@@ -561,7 +537,7 @@ export function evaluateDependencyDrift(
   };
 }
 
-/** The current content of every artifact, and of everything each one depends on. */
+/** The current content of every artifact, and of what each one directly depends on. */
 function readUpstreams(input: DependencyEvaluationInput) {
   const { rawNodes, edges } = buildArtifactDependencyGraph(input);
   const hashes = new Map(rawNodes.map((n) => [n.id, n.contentHash]));
@@ -575,10 +551,7 @@ function readUpstreams(input: DependencyEvaluationInput) {
     hashes,
     upstreamsOf: (id: ArtifactId): Record<ArtifactId, string> => {
       const map: Record<ArtifactId, string> = {};
-      for (const { id: upId } of collectTransitiveUpstreams(
-        id,
-        incomingByNode,
-      )) {
+      for (const { from: upId } of incomingByNode.get(id) ?? []) {
         const hash = hashes.get(upId);
         if (hash) map[upId] = hash;
       }

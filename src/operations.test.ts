@@ -215,14 +215,18 @@ test("saving a page keeps it drifted, and aligning clears it", async () => {
   expect(await drifted()).toEqual({ roles: [] });
 });
 
-test("a page that a new decision affects stays drifted after an edit", async () => {
+test("only a changed text marks what directly depends on it, until someone checks it", async () => {
   const { decide, savePage, drifted } = await open({ roles: ["dec-a"] });
   await decide("dec-new");
-  await decide("dec-a", { dependsOn: ["dec-new"] });
-  const stale = ["record:decisions:dec-a", "record:decisions:dec-new"];
-  expect(await drifted()).toEqual({ roles: stale });
+  await decide("dec-a", { dependsOn: ["dec-new"], reversalCost: "hard" });
+  await decide("dec-new", { verdict: "Changed further away." });
+  expect(await drifted()).toEqual({ roles: [] });
+
+  await decide("dec-a", { verdict: "Expires after 10 minutes." });
+  const reasons = { roles: ["record:decisions:dec-a"] };
+  expect(await drifted()).toEqual(reasons);
   await savePage("roles", ["dec-a"], "Edited");
-  expect(await drifted()).toEqual({ roles: stale });
+  expect(await drifted()).toEqual(reasons);
 });
 
 test("a new page, or a link that an edit adds, does not start as drifted", async () => {

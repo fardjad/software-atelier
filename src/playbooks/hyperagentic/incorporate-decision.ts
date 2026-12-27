@@ -54,20 +54,6 @@ function reasonsOf(state: OperationState, id: ArtifactId) {
   );
 }
 
-/** Everything this artifact depends on, directly or not. */
-function upstreamsOf(state: OperationState, id: ArtifactId): Set<ArtifactId> {
-  const found = new Set<ArtifactId>();
-  const queue = [id];
-  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-    for (const edge of state.drift.edges) {
-      if (edge.to !== next || found.has(edge.from)) continue;
-      found.add(edge.from);
-      queue.push(edge.from);
-    }
-  }
-  return found;
-}
-
 export const incorporateDecision: Operation = {
   name: "incorporate-decision",
   description:
@@ -156,10 +142,9 @@ export const incorporateDecision: Operation = {
       return { checked, conflicts: result.conflicts };
     }
 
-    // Accept the decision, what a page depends on only since it does so through the decision, and
-    // what this operation changed. Anything else that was drifted before stays drifted.
+    // Accept the decision, and what this operation changed. Anything else that was drifted before
+    // stays drifted.
     const edited = await ctx.read();
-    const throughDecision = upstreamsOf(edited, decisionId);
     const alignments: Record<ArtifactId, readonly ArtifactId[]> = {};
     for (const slug of slugs) {
       const id = pageArtifactId(slug);
@@ -167,12 +152,8 @@ export const incorporateDecision: Operation = {
       alignments[id] = [
         decisionId,
         ...[...reasonsOf(edited, id).values()]
-          .filter(
-            ({ upstreamId }) =>
-              !old.has(upstreamId) ||
-              (old.get(upstreamId)?.isNew && throughDecision.has(upstreamId)),
-          )
-          .map((r) => r.upstreamId),
+          .map((r) => r.upstreamId)
+          .filter((upstreamId) => !old.has(upstreamId)),
       ];
     }
     await ctx.align(alignments);

@@ -31,30 +31,14 @@ export function checkNeededFor({
 }
 
 /**
- * The part of a decision that other artifacts build on. Confirming an old approval does not
- * change the decision, so nothing that depends on it drifts.
+ * The part of a decision that other artifacts build on. Accepting, confirming, or linking it does
+ * not change what it says, so nothing that depends on it drifts.
  */
 export function decisionContent(
   data: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> {
-  const { approval, replacement, ...rest } = data as Readonly<
-    Record<string, unknown>
-  > &
-    Partial<Pick<Decision, "approval" | "replacement">>;
-  if (replacement?.approval.confirmedAt) {
-    const { confirmedAt: _, ...original } = replacement.approval;
-    return decisionContent({
-      ...data,
-      replacement: { ...replacement, approval: original },
-    });
-  }
-  if (!approval?.confirmedAt) return data;
-  // The button is the whole approval if there was none before.
-  if (approval.kind === "button") {
-    return { ...rest, ...(replacement ? { replacement } : {}) };
-  }
-  const { confirmedAt: _, ...original } = approval;
-  return { ...data, approval: original };
+  const { title, verdict, rationale } = data;
+  return { title, verdict, rationale };
 }
 
 /** Why a decision cannot be applied, for operations that need an accepted one. */

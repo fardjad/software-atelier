@@ -89,6 +89,8 @@ An operation is a complete piece of work that an agent runs with one command. Co
 
 An operation receives the current state and three abilities: read again, apply a change set, and align artifacts with chosen upstreams. It never receives file paths. The whole run holds the write lock, and a change set is checked completely before its first file is written. A crash in the middle of writing can still leave a part of it saved, because the files are replaced one by one.
 
+A page or record drifts when the text of something that it directly depends on changes. Something further away does not mark it. If a change matters there too, the page or record in between changes as well, and that marks the next ones. Accepting or confirming a decision does not change its text, so nothing drifts.
+
 Saving a page or record never clears its drifted mark. `incorporate-decision` clears it only for the decision it applied, so a page stays drifted if something else changed as well.
 
 ## Built-in agents
