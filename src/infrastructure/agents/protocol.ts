@@ -146,7 +146,11 @@ export interface FromInstance {
   readonly shutDown: null;
   readonly draw: { readonly text: string };
   /** The names of all skills that it found, also of those that are off for it. */
-  readonly skills: readonly string[];
+  readonly skills: {
+    readonly names: readonly string[];
+    /** Why some could not be read. */
+    readonly problems: readonly string[];
+  };
   /** The size of its context. It is 0 after the person emptied it. */
   readonly context: { readonly tokens: number };
   readonly entry: Entry;

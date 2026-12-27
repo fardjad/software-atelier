@@ -619,10 +619,12 @@ const runtime = await createAgentSessionRuntime(
         noExtensions: true,
         additionalSkillPaths: [join(setup.piDir, "skills")].filter(existsSync),
         skillsOverride: ({ skills, diagnostics }) => {
-          tell(
-            "skills",
-            skills.map((s) => s.name),
-          );
+          tell("skills", {
+            names: skills.map((s) => s.name),
+            problems: diagnostics.map(({ message, path }) =>
+              path ? `${path}: ${message}` : message,
+            ),
+          });
           return {
             skills: skills.filter((s) => !settings.skillsOff.includes(s.name)),
             diagnostics,

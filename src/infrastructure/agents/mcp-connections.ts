@@ -5,6 +5,8 @@ export interface McpConnections {
   /** Reads the configuration again, and checks all servers. */
   readonly open: (trusted: boolean) => Promise<void>;
   readonly state: () => readonly McpServer[];
+  /** What is wrong in the configuration. */
+  readonly problems: () => readonly string[];
   readonly signIn: (name: string) => Promise<void>;
   readonly signOut: (name: string) => Promise<void>;
   readonly check: (name: string) => Promise<void>;

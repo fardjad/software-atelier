@@ -199,6 +199,8 @@ export function createController(options: {
   let access: ModelAccesses | undefined;
   let trust: ProjectTrust | undefined;
   let servers: McpConnections | undefined;
+  /** What the last instance that looked for skills could not read. */
+  let skillProblems: readonly string[] = [];
   let stopped = false;
   const instances = new Map<string, Instance>();
   const failedStarts = new Map<string, number>();
@@ -238,6 +240,7 @@ export function createController(options: {
   const state = (): ControllerState => ({
     ...EMPTY_CONTROLLER_STATE,
     mcpServers: servers?.state() ?? [],
+    loadProblems: [...(servers?.problems() ?? []), ...skillProblems],
     ...access?.state(),
     trust: trust?.state() ?? null,
     problems: problems(),
@@ -366,8 +369,9 @@ export function createController(options: {
         if (instance.work) record(instance.work.group.id, data as Entry);
         return;
       case "skills":
-        saveFound({ skills: data as FromInstance["skills"] });
-        return;
+        skillProblems = (data as FromInstance["skills"]).problems;
+        saveFound({ skills: (data as FromInstance["skills"]).names });
+        break;
       case "context":
         instance.contextTokens = (data as FromInstance["context"]).tokens;
         // Only the person does this while there is no task.

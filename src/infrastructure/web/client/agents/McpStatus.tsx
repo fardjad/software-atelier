@@ -7,6 +7,7 @@ const MCP_STATUS: Record<
   connected: { label: "Connected", color: "var(--positive-text)" },
   connecting: { label: "Connecting…", color: "var(--text-muted)" },
   "signed-out": { label: "Signed out", color: "var(--warn-text)" },
+  unknown: { label: "Not checked", color: "var(--text-muted)" },
   failed: { label: "Failed", color: "var(--danger-text)" },
 };
 

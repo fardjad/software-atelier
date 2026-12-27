@@ -113,7 +113,13 @@ export const isGroupOver = (group: Pick<TaskGroup, "status">): boolean =>
 export interface McpServer {
   readonly name: string;
   readonly address: string;
-  readonly status: "connected" | "connecting" | "signed-out" | "failed";
+  /** "unknown" without a controller, because only that checks them. */
+  readonly status:
+    | "connected"
+    | "connecting"
+    | "signed-out"
+    | "failed"
+    | "unknown";
   /** Whether you sign in to it in the browser. */
   readonly login: boolean;
   /** The names of its tools. Empty until it was connected once. */
@@ -154,6 +160,8 @@ export interface ControllerState {
   readonly instances: readonly AgentInstance[];
   readonly models: readonly { readonly id: string; readonly price: string }[];
   readonly mcpServers: readonly McpServer[];
+  /** Skills and MCP servers that could not be read, and why. */
+  readonly loadProblems: readonly string[];
   readonly sharedAccess: ModelAccess;
   /** By agent. A key can have its own limits and allowed models. */
   readonly ownAccess: Readonly<Record<string, ModelAccess>>;
@@ -178,6 +186,7 @@ export const EMPTY_CONTROLLER_STATE: ControllerState = {
   instances: [],
   models: [],
   mcpServers: [],
+  loadProblems: [],
   sharedAccess: NO_ACCESS,
   ownAccess: {},
   keyExtensions: [],

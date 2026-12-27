@@ -682,7 +682,34 @@
         "id": "step-settings-screen",
         "title": "Complete the settings screen",
         "description": "Choose active agents, additional instructions, models, thinking levels, shell access, minimum and maximum instances, idle time, and cost limits in the browser. It shows the models, skills, and MCP servers that Pi found, what failed to load, and which values are shared or yours. Changes apply from the next task on. Turn skills, MCP servers, and single tools on or off for each agent. Lists of skills and tools have buttons for all, none, and invert. A change from the CLI shows up in an open browser.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T04:14:46.079Z",
+        "note": "The settings screen has everything from the plan. It now also shows what could not be read, why an agent cannot start, and a chosen model that is not offered. Without a controller, it lists what was found before. Tested with real Pi and tried in a browser with and without a controller.",
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/cli.md",
+              "src/agent-manage.test.ts",
+              "src/application/atelier-service.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/mcp-connections.ts",
+              "src/infrastructure/agents/model.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/pi/mcp-connections.ts",
+              "src/infrastructure/agents/protocol.ts",
+              "src/infrastructure/web/client/agents/AgentConnections.tsx",
+              "src/infrastructure/web/client/agents/AgentSettingsView.tsx",
+              "src/infrastructure/web/client/agents/LoadProblems.tsx",
+              "src/infrastructure/web/client/agents/McpStatus.tsx",
+              "src/tasks.test.ts"
+            ],
+            "fileCount": 15,
+            "artifacts": [],
+            "size": 21164
+          },
+          "taskId": "sig-29dac0a2.21"
+        }
       },
       {
         "id": "step-shared-plan",
@@ -1018,7 +1045,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T04:12:24.174Z"
+    "updatedAt": "2026-12-27T04:14:46.079Z"
   },
-  "updatedAt": "2026-12-27T04:12:24.249Z"
+  "updatedAt": "2026-12-27T04:14:46.136Z"
 }

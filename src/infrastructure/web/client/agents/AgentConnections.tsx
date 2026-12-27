@@ -3,6 +3,7 @@ import type {
   AgentsState,
   McpServer,
 } from "../../../agents/model.ts";
+import { LoadProblems } from "./LoadProblems.tsx";
 import { McpStatus } from "./McpStatus.tsx";
 import { ModelAccessSection } from "./ModelAccess.tsx";
 import { agentsSource } from "./source.ts";
@@ -30,7 +31,7 @@ export function AgentConnections({ state }: { readonly state: AgentsState }) {
           agent.
         </p>
         {state.mcpServers.length === 0 && (
-          <p className="at-text-muted text-xs">None are connected yet.</p>
+          <p className="at-text-muted text-xs">None were found.</p>
         )}
         <ul
           hidden={state.mcpServers.length === 0}
@@ -41,6 +42,7 @@ export function AgentConnections({ state }: { readonly state: AgentsState }) {
           ))}
         </ul>
       </section>
+      <LoadProblems state={state} />
       <section>
         <h3 className="text-sm font-semibold">Skills</h3>
         <p className="at-text-support text-xs">
@@ -68,7 +70,7 @@ function McpRow({
     (a) => state.settings[a.id]?.mcpTools[name]?.length !== 0,
   );
   const actions: readonly (readonly [McpAction, string])[] =
-    status === "connecting" || !state.connected
+    status === "connecting" || status === "unknown"
       ? []
       : status === "signed-out"
         ? [["sign-in", server.signInPage ? "Start again" : "Sign in"]]

@@ -104,6 +104,7 @@ export function createMcpConnections(
   const servers = new Map<string, Server>();
   /** They outlive the list of servers, because that is read again on each reload. */
   const logins = new Map<string, Login>();
+  let problems: readonly string[] = [];
   let hasStore = true;
   let stopped = false;
 
@@ -377,7 +378,7 @@ export function createMcpConnections(
   return {
     open: async (trusted) => {
       const { servers: found, errors } = readServers(piDir, cwd, trusted);
-      for (const error of errors) log(error);
+      problems = errors;
       const before = new Map(servers);
       servers.clear();
       for (const entry of found) {
@@ -409,6 +410,7 @@ export function createMcpConnections(
       onChange();
       await Promise.all([...servers.values()].map(check));
     },
+    problems: () => problems,
     state: () => [...servers.values()].map(({ seen }) => ({ ...seen })),
     signIn: (name) => signIn(find(name)),
     signOut: async (name) => {

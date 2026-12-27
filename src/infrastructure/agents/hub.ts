@@ -301,11 +301,19 @@ export function createAgentHub(options: {
         Object.entries(setup.settings).map(([id, s]) => [id, s.personal]),
       ),
       skills: room.known.skills,
-      mcpServers: room.state.mcpServers.map((s) =>
-        s.tools.length > 0
-          ? s
-          : { ...s, tools: room.known.mcpTools[s.name] ?? [] },
-      ),
+      mcpServers: room.controller
+        ? room.state.mcpServers.map((s) =>
+            s.tools.length > 0
+              ? s
+              : { ...s, tools: room.known.mcpTools[s.name] ?? [] },
+          )
+        : Object.entries(room.known.mcpTools).map(([name, tools]) => ({
+            name,
+            tools,
+            address: "",
+            status: "unknown" as const,
+            login: false,
+          })),
       usage: room.usage,
       dayLimit: room.dayLimit,
       groups: [

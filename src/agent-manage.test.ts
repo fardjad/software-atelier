@@ -314,6 +314,41 @@ describe("MCP servers", () => {
   });
 });
 
+test("the settings show what was found before and what could not be read", async () => {
+  const user = await machine();
+  await user.addSkill("fine");
+  await Bun.write(join(user.home, ".agents/skills/bad/SKILL.md"), "No header");
+  await user.setServers({ wiki: testServer, empty: {} });
+  const service = modelService(() => "Hello");
+  const web = await setUpAgents();
+  await web.user.saveKnownTools({ skills: ["old"], mcpTools: { old: ["x"] } });
+  await web.user.changeSharedSettings(["editor"], () => ({ min: 1 }));
+  const tab = await web.watch();
+  await until("state", () => tab.state().skills.includes("old"));
+  expect(tab.state().mcpServers).toMatchObject([
+    { name: "old", tools: ["x"], status: "unknown" },
+  ]);
+  web.connect(
+    SLOWER,
+    accessTo(service.address),
+    await realInstances({
+      HOME: user.home,
+      PI_CODING_AGENT_DIR: undefined as never,
+    }),
+    { servers: ({ cwd }, events) => user.connections(events, cwd) },
+  );
+  await until("the server", () =>
+    tab.state().mcpServers.some((s) => s.name === "wiki" && s.tools.length > 0),
+  );
+  await until("the skill", () => tab.state().skills.includes("fine"));
+  expect(tab.state().skills).not.toContain("old");
+  const problems = await until("problems", () =>
+    tab.state().loadProblems.length > 1 ? tab.state().loadProblems : undefined,
+  );
+  expect(problems.join("\n")).toContain('"empty" needs a command');
+  expect(problems.join("\n")).toContain("bad/SKILL.md");
+}, 15_000);
+
 test(
   "a reload keeps the context and finds a new skill and server, and a login reaches a working instance",
   async () => {

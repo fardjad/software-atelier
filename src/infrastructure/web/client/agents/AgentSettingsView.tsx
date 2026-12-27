@@ -9,6 +9,7 @@ import {
 import { saveAgentSettings } from "../api.ts";
 import { useDraft } from "../drafts.ts";
 import { BulkButtons } from "./BulkButtons.tsx";
+import { LoadProblems } from "./LoadProblems.tsx";
 import { McpToolsSetting } from "./McpToolsSetting.tsx";
 import { AccessSummary } from "./ModelAccess.tsx";
 
@@ -191,6 +192,21 @@ const ModelOptions = ({ state }: { readonly state: AgentsState }) =>
     </option>
   ));
 
+/** A chosen model has to show up even if the access does not offer it, or not yet. */
+const SavedModelOption = ({
+  state,
+  model,
+}: {
+  readonly state: AgentsState;
+  readonly model: string | undefined;
+}) =>
+  model && !state.models.some((m) => m.id === model) ? (
+    <option value={model}>
+      {model}
+      {state.models.length > 0 ? " (not offered)" : ""}
+    </option>
+  ) : null;
+
 const CONTROL = "at-input h-9 w-full px-2 text-sm";
 const CHECKBOX = "h-4 w-4 sm:justify-self-end";
 
@@ -262,6 +278,18 @@ function AgentForm({
           Capabilities: {agent.capabilities.join(", ")}
         </p>
       </div>
+      {!state.connected && (
+        <p className="at-text-support text-xs">
+          Start the controller to see the models that you can choose, and new
+          skills and MCP servers.
+        </p>
+      )}
+      {state.problems[agent.id] && !changed && (
+        <p className="text-xs" style={{ color: "var(--danger-text)" }}>
+          {state.problems[agent.id]}.
+        </p>
+      )}
+      <LoadProblems state={state} />
       <Group title="Only for you" help="Saved on this machine.">
         <div className="flex flex-wrap items-center gap-3 py-3">
           <span className="mr-auto">
@@ -286,7 +314,9 @@ function AgentForm({
               ? "The agent cannot start without a model, so its tasks wait"
               : price
                 ? `Price: ${price}`
-                : "Its price is unknown"
+                : state.models.length > 0
+                  ? "Its price is unknown"
+                  : "The controller finds its price"
           }
         >
           <select
@@ -295,6 +325,7 @@ function AgentForm({
             onChange={(e) => changeOwn({ model: e.target.value || undefined })}
           >
             <option value="">Shared: {form.model || "no model yet"}</option>
+            <SavedModelOption state={state} model={own.model} />
             <ModelOptions state={state} />
           </select>
         </Row>
@@ -333,9 +364,7 @@ function AgentForm({
             onChange={(e) => change({ model: e.target.value })}
           >
             <option value="">No model yet</option>
-            {form.model && !state.models.some((m) => m.id === form.model) && (
-              <option value={form.model}>{form.model} (not offered)</option>
-            )}
+            <SavedModelOption state={state} model={form.model} />
             <ModelOptions state={state} />
           </select>
         </Row>
@@ -406,7 +435,7 @@ function AgentForm({
         <Row
           label="Cost limit for each task, in dollars"
           help={
-            model && !price
+            model && !price && state.models.length > 0
               ? "This limit cannot work, because the price of the model is unknown."
               : "The agent stops there and asks you. Leave it empty for no limit."
           }
