@@ -123,8 +123,9 @@ describe("signal claims", () => {
 
   test("listeners in separate processes never claim the same signal", async () => {
     const { dir, service } = await makeWorkspace();
+    const { id } = await service.getConfig();
     const listeners = Array.from({ length: 4 }, () =>
-      cli(dir, "listen", "--once"),
+      cli(dir, "listen", "--agent", "tester", "--initiative", id, "--once"),
     );
     const emitted = await Promise.all(
       Array.from({ length: 4 }, () => service.emitSignal(signalInput)),

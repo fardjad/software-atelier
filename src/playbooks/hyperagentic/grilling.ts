@@ -54,8 +54,9 @@ function roundTask(
   grilling: Grilling,
   records: CollectionRecordsMap,
 ): SignalItem {
-  const { page, title, phase, note, rounds, agent } = grilling;
+  const { page, title, phase, note, rounds } = grilling;
   const role = nextRole(grilling);
+  const agent = role === "fresh" ? grilling.freshAgent : grilling.agent;
   const last = rounds.at(-1);
   const answers = (last?.questions ?? []).flatMap((id) => {
     const data = records.questions?.find((r) => r.id === id)?.data;
@@ -67,7 +68,7 @@ function roundTask(
   const parts =
     role === "fresh"
       ? [
-          `Check the page "${title}" (${page}) with fresh eyes. Other agents think that everything about it is clear. Do not assume that they are right. If you know this page from earlier work, give the check to an agent without that context.`,
+          `Check the page "${title}" (${page}) with fresh eyes. Other agents think that everything about it is clear. Do not assume that they are right. If you know this page from earlier work, give the check to a subagent without that context, and report what it found.`,
           "Find contradictions, gaps, wrong assumptions, and cases that nobody thought of. Compare what the page says with the code and with the decisions that it links to. Check each suspicion before you report it, and leave out matters of style. Do not change anything. The task is done when you have reported, also if you found problems.",
         ]
       : [
@@ -103,7 +104,7 @@ function roundTask(
       kind: GRILLING_SOURCE,
       id: sourceIdOf(grilling, rounds.length + 1),
     },
-    ...(role === "interview" && agent ? { agent } : {}),
+    ...(agent ? { agent } : {}),
     metadata: { scope: "page", pageSlug: page, round: rounds.length + 1 },
   };
 }
@@ -223,10 +224,14 @@ export const startGrilling = define(
     repeat: z.boolean().default(true).describe("False for a single round"),
     maxRounds: z.number().int().min(1).max(20).default(DEFAULT_ROUNDS),
     note: z.string().optional().describe("What to look at"),
-    agent: z.string().optional().describe("The agent for the interview"),
+    agent: z.string().optional().describe("The agent that asks and corrects"),
+    freshAgent: z
+      .string()
+      .optional()
+      .describe("The agent that checks the page with fresh eyes"),
   }),
   sentOutput,
-  async ({ page: slug, repeat, maxRounds, note, agent }, ctx) => {
+  async ({ page: slug, repeat, maxRounds, note, agent, freshAgent }, ctx) => {
     const { pages, records } = await ctx.read();
     const page = pages.find((p) => p.slug === slug);
     if (!page) return conflict(slug, "This page does not exist.");
@@ -244,6 +249,7 @@ export const startGrilling = define(
       maxRounds,
       ...(note?.trim() ? { note: note.trim() } : {}),
       ...(agent ? { agent } : {}),
+      ...(freshAgent ? { freshAgent } : {}),
       startedAt: new Date().toISOString(),
       rounds: [],
     };

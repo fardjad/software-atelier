@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { threadOfItem } from "../../application/conversation.ts";
 import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
 import { describeTask } from "../../application/signal-tasks.ts";
-import type { Claimant } from "../../application/task-routing.ts";
+import type { InstanceClaimant } from "../../application/task-routing.ts";
 import {
   type AgentDefinition,
   MESSAGE_ACTION,
@@ -1461,7 +1461,7 @@ export function createController(options: {
   const claimFor = async (
     agent: AgentDefinition,
     id: string,
-    threads: Pick<Claimant, "threads" | "notThreads">,
+    threads: Pick<InstanceClaimant, "threads" | "notThreads">,
   ): Promise<boolean> => {
     reserved = id;
     const claimed = (await app.call("claim", {

@@ -21,7 +21,10 @@ const decisionOf = (
 };
 
 /** The request to apply an accepted decision to the pages that it affects. */
-export function decisionTask({ id, data }: CollectionRecord): SignalItem {
+export function decisionTask(
+  { id, data }: CollectionRecord,
+  agent?: string,
+): SignalItem {
   const { title = id } = data as Partial<Decision>;
   return {
     action: "apply-decision",
@@ -29,6 +32,7 @@ export function decisionTask({ id, data }: CollectionRecord): SignalItem {
     target: { kind: "decision", id, label: title },
     message: `The user accepted the decision "${title}". Update the pages that it affects, for example with the operation incorporate-decision. Do not change the decision.`,
     source: { kind: DECISION_SOURCE, id: sourceIdOf(id, data) },
+    ...(agent ? { agent } : {}),
     metadata: { decisionId: id },
   };
 }

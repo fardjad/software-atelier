@@ -101,6 +101,14 @@ test("a result reaches the initiative the work came from", async () => {
     "resolved",
   );
   expect(inA.inbox[0]).toMatchObject({ summary: "Done", initiativeId: a });
+  // Each initiative has its own inbox, so B neither shows this nor clears it.
+  expect((await service.getSnapshot()).inbox).toEqual([]);
+  await service.clearInbox();
+  const inbox = async () =>
+    (await service.inInitiative(a, () => service.getSnapshot())).inbox;
+  expect(await inbox()).toHaveLength(1);
+  await service.inInitiative(a, () => service.clearInbox());
+  expect(await inbox()).toEqual([]);
 
   // Nothing is held any more, so commands use the open initiative as before.
   await service.patchPage("spec", [{ find: "15", replace: "20" }]);

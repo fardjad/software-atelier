@@ -58,11 +58,14 @@ export interface Task {
   /** The current claim, or the last one if the task is no longer running. */
   readonly claimId?: string;
   readonly claimExpiresAt?: string;
-  /** The built-in agent that has or had this task. An agent of the user leaves it out. */
+  /** The agent that has or had this task. */
   readonly agent?: string;
+  /** Which instance of a built-in agent. External agents have none. */
   readonly instance?: string;
   /** Set while the task has the project files for itself. */
   readonly editsProjectFiles?: true;
+  /** Set if an external agent only reads the files of the project, so others can change them. */
+  readonly leavesProjectFiles?: true;
   /**
    * Set on a task that no longer runs, while its agent still has the project files or the page:
    * because it waits for an answer, or because it has not stopped yet.

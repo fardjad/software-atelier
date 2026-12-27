@@ -509,6 +509,8 @@ export interface Grilling {
   readonly note?: string;
   /** The agent that the user chose for the interview. */
   readonly agent?: string;
+  /** The agent that the user chose for the checks with fresh eyes. */
+  readonly freshAgent?: string;
   readonly startedAt: string;
   readonly finishedAt?: string;
   readonly rounds: readonly GrillingRound[];
@@ -526,6 +528,7 @@ export const grillingSchema = z.object({
   maxRounds: z.number().int().min(1).max(20),
   note: z.string().optional(),
   agent: z.string().optional(),
+  freshAgent: z.string().optional(),
   startedAt: z.string(),
   finishedAt: z.string().optional(),
   rounds: z

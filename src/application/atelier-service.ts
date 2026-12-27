@@ -30,8 +30,11 @@ import {
   type DocumentTemplate,
   type DocumentType,
   type EffectiveSettings,
+  type ExternalAgent,
+  type ExternalAgentState,
   effectiveSettings,
   evaluateWorkspaceValidation,
+  externalAgentStatus,
   extractMermaidBlocks,
   extractPageHeadings,
   type ImpactReportDocument,
@@ -99,7 +102,7 @@ import {
   SignalTasks,
   type WaitingTask,
 } from "./signal-tasks.ts";
-import type { Claimant } from "./task-routing.ts";
+import type { Claimant, InstanceClaimant } from "./task-routing.ts";
 
 function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -208,6 +211,9 @@ function preparePage(
 
 /** Long enough for a short restart of the web app. */
 const ACTIVE_AGENTS_TTL_MS = 60_000;
+/** A listener that says nothing for this long is gone. */
+export const LISTENING_TTL_MS = 30_000;
+const AGENT_ID = /^[a-z0-9][a-z0-9.-]*$/;
 
 /** Now, or right after the last comment, because the time decides their order. */
 const timeAfter = (comments: readonly Comment[]): string => {
@@ -640,10 +646,11 @@ export class AtelierService {
 
   async getSnapshot(): Promise<WorkspaceSnapshot> {
     await this.ensureInitialized();
-    const [snapshot, taskHoldups, active] = await Promise.all([
+    const [snapshot, taskHoldups, active, external] = await Promise.all([
       this.#repo.getSnapshot(),
       this.#tasks.holdups(),
       this.#repo.getActiveAgents(),
+      this.listExternalAgents(),
     ]);
     const entry = active[snapshot.activeInitiativeId];
     return {
@@ -654,6 +661,9 @@ export class AtelierService {
           entry && Date.parse(entry.expiresAt) > Date.now()
             ? entry.agents.map((a) => a.id)
             : [],
+        external: external.filter(
+          (a) => a.initiativeId === snapshot.activeInitiativeId,
+        ),
       },
       ...(Object.keys(taskHoldups).length > 0 ? { taskHoldups } : {}),
     };
@@ -1432,7 +1442,7 @@ export class AtelierService {
     target?: SignalTarget,
     leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
     onSkipped?: (initiativeId: string) => void,
-    /** Set for a built-in agent, which gets only its own tasks. */
+    /** Who asks. Without it, it is an agent that can do everything and has no name. */
     by?: Claimant,
     /** Only these tasks, for an instance that waits for an answer. */
     only?: readonly string[],
@@ -1552,7 +1562,7 @@ export class AtelierService {
   async startMessage(
     message: string,
     leaseMs: number,
-    by: Pick<Claimant, "agent" | "instance">,
+    by: Pick<InstanceClaimant, "agent" | "instance">,
   ): Promise<ClaimedWork> {
     await this.#assertWritable();
     return this.#tasks.startMessage(message, leaseMs, by);
@@ -1571,6 +1581,108 @@ export class AtelierService {
   /** Tasks of this initiative that wait for a built-in agent. */
   listWaitingForAgents(): Promise<readonly WaitingTask[]> {
     return this.#tasks.waitingForAgents();
+  }
+
+  /** The agents that the user runs in any initiative, with those that are not there now. */
+  async listExternalAgents(): Promise<readonly ExternalAgentState[]> {
+    const agents = await this.#repo.getExternalAgents();
+    if (agents.length === 0) return [];
+    const signals = await this.#repo.listSignals();
+    return agents.map((agent) => {
+      const { listeningUntil: _until, ...rest } = agent;
+      return { ...rest, status: externalAgentStatus(agent, signals) };
+    });
+  }
+
+  /** A listener says who it is. It repeats this before `ttlMs` is over. */
+  async announceExternalAgent(
+    agent: Omit<ExternalAgent, "listeningUntil">,
+    ttlMs: number = LISTENING_TTL_MS,
+  ): Promise<void> {
+    const { id, initiativeId, capabilities } = agent;
+    if (!AGENT_ID.test(id)) {
+      throw new Error(
+        `Invalid agent "${id}": use lowercase letters, digits, dots, and dashes, such as claude-code.`,
+      );
+    }
+    const catalogs = this.#registry
+      .list()
+      .map((b) => this.#registry.agents(b.manifest.id));
+    if (catalogs.some((c) => c.agents.some((a) => a.id === id))) {
+      throw new Error(
+        `"${id}" is a built-in agent. Use another name for your own agent.`,
+      );
+    }
+    const known = new Set(
+      catalogs.flatMap((c) => c.capabilities.map((k) => k.id)),
+    );
+    const unknown = capabilities?.find((c) => !known.has(c));
+    if (unknown) {
+      throw new Error(
+        `Unknown capability "${unknown}". Known: ${[...known].sort().join(", ")}.`,
+      );
+    }
+    await this.runExclusive(async () => {
+      const initiatives = await this.#repo.listInitiatives();
+      if (!initiatives.some((i) => i.id === initiativeId)) {
+        throw new Error(`Initiative "${initiativeId}" not found`);
+      }
+      const agents = await this.#repo.getExternalAgents();
+      const isSame = (a: ExternalAgent) =>
+        a.id === id && a.initiativeId === initiativeId;
+      const listeningUntil = new Date(Date.now() + ttlMs).toISOString();
+      const next = { ...agent, listeningUntil };
+      await this.#repo.saveExternalAgents(
+        agents.some(isSame)
+          ? agents.map((a) => (isSame(a) ? next : a))
+          : [...agents, next],
+      );
+    });
+  }
+
+  /** Takes an agent that is not there from the list. It comes back when it listens again. */
+  async forgetExternalAgent(id: string): Promise<void> {
+    await this.runExclusive(async () => {
+      const initiativeId = await this.#repo.getActiveInitiativeId();
+      const isSame = (a: Pick<ExternalAgent, "id" | "initiativeId">) =>
+        a.id === id && a.initiativeId === initiativeId;
+      const agent = (await this.listExternalAgents()).find(isSame);
+      if (!agent) throw new Error(`There is no external agent "${id}".`);
+      if (agent.status !== "away") {
+        throw new Error(
+          `${agent.name} is still there. Stop its listener first.`,
+        );
+      }
+      const agents = await this.#repo.getExternalAgents();
+      await this.#repo.saveExternalAgents(agents.filter((a) => !isSame(a)));
+      this.#notify("signal-updated");
+    });
+  }
+
+  /**
+   * Says that the external agent of a claim is still there, so that it can finish its work and
+   * listen again without looking gone in between.
+   */
+  async stayForNext(claimId: string): Promise<ExternalAgent | undefined> {
+    const signals = await this.#repo.listSignals();
+    const agents = await this.#repo.getExternalAgents();
+    const agent = agents.find((a) =>
+      signals.some(
+        (s) =>
+          s.initiativeId === a.initiativeId &&
+          s.tasks?.some(
+            (t) => t.claimId === claimId && !t.instance && t.agent === a.id,
+          ),
+      ),
+    );
+    if (!agent) return undefined;
+    const { listeningUntil: _until, ...rest } = agent;
+    const initiatives = await this.#repo.listInitiatives();
+    // The work can still be finished if its initiative is gone.
+    if (initiatives.some((i) => i.id === agent.initiativeId)) {
+      await this.announceExternalAgent(rest);
+    }
+    return agent;
   }
 
   getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
@@ -1738,6 +1850,15 @@ export class AtelierService {
     agent?: string,
   ): Promise<Signal> {
     return this.#tasks.sendAgain(signalId, taskIds, agent);
+  }
+
+  /** Gives a task that nobody started yet to another agent. An empty `agent` means Auto. */
+  async chooseTaskAgent(
+    signalId: string,
+    taskId: string,
+    agent: string,
+  ): Promise<Signal> {
+    return this.#tasks.chooseTaskAgent(signalId, taskId, agent);
   }
 
   async sendCommentAgain(commentId: string, agent?: string): Promise<Signal> {

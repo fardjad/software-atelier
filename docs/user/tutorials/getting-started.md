@@ -32,13 +32,13 @@ Open `http://localhost:4173`. Atelier initializes `.atelier/` automatically on f
 
 ## 3. Connect an agent listener
 
-In a second terminal (or from your coding agent), start a one-shot signal listener:
+Open **Agents** in the browser, and copy the prompt under **Connect an agent**. Give it to your coding agent in the folder of the repository. It then starts a listener like this one, with the id of your initiative:
 
 ```bash
-atelier listen --workspace .atelier --once
+atelier listen --agent claude-code --initiative <id> --workspace .atelier --once
 ```
 
-The command blocks until a signal arrives from the browser.
+`--agent` is the name of your agent, which you can choose in the browser. The command blocks until a signal arrives from there.
 
 ## 4. Send a signal from the browser
 
@@ -52,7 +52,7 @@ Agents update workspace state through CLI subcommands rather than editing `.atel
 
 ```bash
 atelier finish <task-id> --claim <claim-id> --as done --summary "Updated the problem brief" --workspace .atelier
-atelier listen --workspace .atelier --once &
+atelier listen --agent claude-code --initiative <id> --workspace .atelier --once
 ```
 
 The browser updates over Server-Sent Events (SSE) without a manual refresh.

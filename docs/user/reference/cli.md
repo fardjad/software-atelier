@@ -45,7 +45,7 @@ The program contains everything that built-in agents need, and starts a copy of 
 | Command                | Purpose                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `serve`                | Start the local HTTP server (`--workspace`, `--port`, `--self-dev`)                                                                                                                                                                                                                                                                                                                   |
-| `listen`               | Wait for human signals and print JSON (`--workspace`, `--target workspace\|self-dev`, `--once`, `--lease <minutes>`)                                                                                                                                                                                                                                                                  |
+| `listen`               | Wait for human signals and print JSON (`--agent <id>` and `--initiative <id>` are required, `--name`, `--can <capability>`, `--workspace`, `--target workspace\|self-dev`, `--once`, `--lease <minutes>`)                                                                                                                                                                             |
 | `finish <task-id>...`  | Save the result of one or more tasks (`--claim`, `--as done\|failed\|skipped` with `--summary` and optionally `--next` for the agent that continues, `--check <number>=passed\|failed\|not-run` for each check of the task, and `--about <step-id>` for a step that has to be done again, or `--waits-for questions/<id>`, which you can repeat for several questions, `--workspace`) |
 | `overview [<step-id>]` | Print one line for each plan step, or only for related and running ones (`--format json`, `--workspace`)                                                                                                                                                                                                                                                                              |
 | `result <step-id>`     | Print what came of a plan step, or what changed (`--changes`, `--file <name>`, `--workspace`)                                                                                                                                                                                                                                                                                         |
@@ -67,7 +67,11 @@ All write commands return compact JSON acknowledgements by default. Pass `--verb
 
 Pages and records have a `revision`, returned by reads and write acknowledgments. Pass it back with `--if-revision` to reject the write if the content changed since you read it.
 
-A signal claim lasts 30 minutes unless `listen --lease` sets another duration. An expired claim is offered to the next listener.
+A signal claim lasts 30 minutes unless `listen --lease` sets another duration. An expired claim is offered again.
+
+`listen --initiative` sets the initiative whose work the agent gets. `list-initiatives` shows the ids.
+
+`listen --agent` says who listens, for example `claude-code`. The id has lowercase letters, digits, dots, and dashes, and it cannot be that of a built-in agent. `--name` is what the browser shows. Repeat `--can` for each capability, such as `review`. Without it, the agent can do everything. `atelier agents list` shows the capabilities and the agents that listened before.
 
 | Command                       | Purpose                                                                                                                                                                                     |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,7 +129,7 @@ Atelier has built-in agents, which the Playbook defines. These commands run them
 | Command                             | Purpose                                                                                              |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `controller`                        | Run the agents of one initiative until you press Ctrl+C (`--initiative <id>`, `--port`)              |
-| `agents list`                       | List the agents and their capabilities (`--format json`, `--workspace`)                              |
+| `agents list`                       | List the built-in and your own agents with their capabilities (`--format json`, `--workspace`)       |
 | `agents tools [<agent>,...\|all]`   | List the skills, MCP servers, and tools of agents, and which are on (`--format json`, `--workspace`) |
 | `agents set-tools <agent>,...\|all` | Turn them on or off (`--disable <name>,...`, `--enable <name>,...`, `--format json`, `--workspace`)  |
 

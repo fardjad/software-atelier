@@ -34,6 +34,7 @@ import {
 } from "../api.ts";
 import { resolvePlaybookViews } from "../block-registry.ts";
 import { useDraft } from "../drafts.ts";
+import { AgentChoice, WithAgentChoice } from "./AgentChoice.tsx";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { HoverTip, ITERATION_STATE_HELP } from "./HoverTip.tsx";
@@ -349,6 +350,7 @@ export function DocumentCard({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [conflictRevision, setConflictRevision] = useState<string | null>(null);
   const [runningActionId, setRunningActionId] = useState<string | null>(null);
+  const [actionAgent, setActionAgent] = useState("");
 
   const pageOpenComments = comments.filter(
     (c) =>
@@ -410,6 +412,7 @@ export function DocumentCard({
         items: [
           {
             action: action.signalAction,
+            ...(actionAgent ? { agent: actionAgent } : {}),
             phase: page.phase,
             target: { kind: "page", id: page.slug, label: page.title },
             message: action.prompt,
@@ -521,6 +524,15 @@ export function DocumentCard({
                   </button>
                 );
               })}
+              {snapshot && template.actions[0] && (
+                <AgentChoice
+                  compact
+                  snapshot={snapshot}
+                  value={actionAgent}
+                  onChange={setActionAgent}
+                  auto={{ action: template.actions[0].signalAction }}
+                />
+              )}
               {template.capabilities.editableMarkdown && !editing && (
                 <button
                   type="button"
@@ -639,30 +651,38 @@ export function DocumentCard({
                       this page
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void emitSignal({
-                        mode: "single",
-                        items: [
-                          {
-                            action: "comment",
-                            phase: page.phase,
-                            target: {
-                              kind: "page",
-                              id: page.slug,
-                              label: page.title,
-                            },
-                            message: `Fix ${validationIssues.length} validation issue(s) on page "${page.slug}" and run atelier validate --strict.`,
-                          },
-                        ],
-                      })
-                    }
-                    className="at-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
+                  <WithAgentChoice
+                    snapshot={snapshot}
+                    auto={{ action: "comment" }}
                   >
-                    <Sparkles className="h-3 w-3" />
-                    Fix with Agent
-                  </button>
+                    {(choice) => (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void emitSignal({
+                            mode: "single",
+                            items: [
+                              {
+                                action: "comment",
+                                ...choice,
+                                phase: page.phase,
+                                target: {
+                                  kind: "page",
+                                  id: page.slug,
+                                  label: page.title,
+                                },
+                                message: `Fix ${validationIssues.length} validation issue(s) on page "${page.slug}" and run atelier validate --strict.`,
+                              },
+                            ],
+                          })
+                        }
+                        className="at-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Fix with Agent
+                      </button>
+                    )}
+                  </WithAgentChoice>
                 </div>
                 <ul className="mt-2 space-y-1">
                   {validationIssues.map((issue) => (
@@ -698,30 +718,38 @@ export function DocumentCard({
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    void emitSignal({
-                      mode: "single",
-                      items: [
-                        {
-                          action: "update-downstream",
-                          phase: page.phase,
-                          target: {
-                            kind: "page",
-                            id: page.slug,
-                            label: page.title,
-                          },
-                          message: `Reconcile drifted page "${page.slug}" with upstream changes and mark it reconciled via atelier reconcile --id ${driftNode.id}.`,
-                        },
-                      ],
-                    })
-                  }
-                  className="at-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
+                <WithAgentChoice
+                  snapshot={snapshot}
+                  auto={{ action: "update-downstream" }}
                 >
-                  <RefreshCw className="h-3 w-3" />
-                  Reconcile with Agent
-                </button>
+                  {(choice) => (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void emitSignal({
+                          mode: "single",
+                          items: [
+                            {
+                              action: "update-downstream",
+                              ...choice,
+                              phase: page.phase,
+                              target: {
+                                kind: "page",
+                                id: page.slug,
+                                label: page.title,
+                              },
+                              message: `Reconcile drifted page "${page.slug}" with upstream changes and mark it reconciled via atelier reconcile --id ${driftNode.id}.`,
+                            },
+                          ],
+                        })
+                      }
+                      className="at-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Reconcile with Agent
+                    </button>
+                  )}
+                </WithAgentChoice>
                 <button
                   type="button"
                   onClick={() => void reconcileArtifacts([driftNode.id])}

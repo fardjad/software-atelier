@@ -239,13 +239,13 @@ export async function setUpAgents(
     };
   };
 
-  const comment = async (body: string, page = "goals", agent = "editor") => {
+  const comment = async (body: string, page = "goals", agent?: string) => {
     const { id } = await user.addComment({
       phase: "discover",
       target: { kind: "page", id: page },
       body,
       author: "human",
-      agent,
+      ...(agent ? { agent } : {}),
     });
     const signal = await user.flushQueuedComments();
     if (!signal) throw new Error("Nothing was sent");

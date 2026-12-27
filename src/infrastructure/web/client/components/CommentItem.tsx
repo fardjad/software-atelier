@@ -20,7 +20,12 @@ import {
   updateComment,
 } from "../api.ts";
 import { useDraft } from "../drafts.ts";
-import { AgentChoice, agentNameOf, handledBy } from "./AgentChoice.tsx";
+import {
+  AgentChoice,
+  agentNameOf,
+  handledBy,
+  TaskAgentChoice,
+} from "./AgentChoice.tsx";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { SendAgainButton } from "./SendAgainButton.tsx";
@@ -88,16 +93,16 @@ export function CommentItem({
   const by =
     handledBy(snapshot, "comment", comment.id) ??
     (comment.agent && agentNameOf(snapshot, comment.agent));
-  const hasTask = Boolean(
-    snapshot?.signals.some((s) =>
-      s.tasks?.some(
-        (t) =>
-          t.source?.kind === "comment" &&
-          t.source.id === comment.id &&
-          !isTaskFinal(t),
-      ),
-    ),
-  );
+  const task = snapshot?.signals
+    .flatMap((s) => s.tasks ?? [])
+    .find(
+      (t) =>
+        t.source?.kind === "comment" &&
+        t.source.id === comment.id &&
+        !isTaskFinal(t),
+    );
+  const hasTask = task !== undefined;
+  const holdup = task && snapshot?.taskHoldups?.[task.id];
 
   const targetSummary =
     comment.target.kind === "text-selection"
@@ -286,6 +291,16 @@ export function CommentItem({
         </div>
       ) : (
         <p className="mt-1.5 break-words whitespace-pre-wrap">{comment.body}</p>
+      )}
+
+      {snapshot && task && holdup && (
+        <div
+          data-atelier-component="comment-waits"
+          className="at-text-support mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]"
+        >
+          <span>{holdup}</span>
+          {!readOnly && <TaskAgentChoice snapshot={snapshot} task={task} />}
+        </div>
       )}
 
       {unfinished && (

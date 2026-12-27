@@ -7,10 +7,12 @@ import type {
   TaskGroup,
 } from "../../../agents/model.ts";
 import { accessOf, isOverDay } from "../../../agents/model.ts";
+import type { ClientSnapshot } from "../api.ts";
 import type { PhaseViewTarget } from "../navigation.ts";
 import { AgentConnections } from "./AgentConnections.tsx";
 import { AgentCosts } from "./AgentCosts.tsx";
 import { AgentSettingsView } from "./AgentSettingsView.tsx";
+import { ExternalAgents } from "./ExternalAgents.tsx";
 import { InstanceConsole, TaskRecord } from "./InstanceConsole.tsx";
 import { ManageButtons } from "./ManageButtons.tsx";
 import {
@@ -31,7 +33,7 @@ export type AgentsViewTarget = Extract<
 
 interface AgentsViewProps {
   readonly view: AgentsViewTarget;
-  readonly initiativeId: string;
+  readonly snapshot: ClientSnapshot;
   readonly onNavigate: (view: AgentsViewTarget) => void;
 }
 
@@ -86,11 +88,7 @@ const SECTIONS = [
   { id: "settings", label: "Settings" },
 ] as const;
 
-export function AgentsView({
-  view,
-  initiativeId,
-  onNavigate,
-}: AgentsViewProps) {
+export function AgentsView({ view, snapshot, onNavigate }: AgentsViewProps) {
   const state = useAgents();
   const section = view.section ?? "instances";
   if (state.agents.length === 0) {
@@ -207,7 +205,7 @@ export function AgentsView({
         />
       ) : (
         <>
-          <Header state={state} initiativeId={initiativeId} />
+          <Header state={state} initiativeId={snapshot.activeInitiativeId} />
           <nav
             aria-label="Agents"
             className="at-border flex gap-5 border-b"
@@ -236,6 +234,7 @@ export function AgentsView({
           </nav>
           {section === "instances" && (
             <Instances
+              snapshot={snapshot}
               state={state}
               onOpenSettings={(agentId) =>
                 onNavigate({ kind: "agents", section: "settings", agentId })
@@ -296,8 +295,8 @@ function Header({
           <p className="text-sm font-semibold">No controller is running</p>
           <p className="at-text-support mt-1 text-sm">
             Agents work while a controller runs. Start it in a terminal, and
-            press Ctrl+C there to stop it. Until then, an agent that you run
-            yourself gets all signals.
+            press Ctrl+C there to stop it. Until then, your own agents get the
+            tasks.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <code className="at-subtle min-w-0 border px-2 py-1.5 font-mono text-xs break-all">
@@ -327,10 +326,12 @@ const isOver = (g: TaskGroup) => g.endedAt !== undefined;
 
 function Instances({
   state,
+  snapshot,
   onOpenSettings,
   onOpenInstance,
   onOpenTask,
 }: {
+  readonly snapshot: ClientSnapshot;
   readonly state: AgentsState;
   readonly onOpenSettings: (agentId: string) => void;
   readonly onOpenInstance: (id: string) => void;
@@ -355,6 +356,7 @@ function Instances({
           />
         ))}
       </div>
+      <ExternalAgents snapshot={snapshot} />
       {finished.length > 0 && (
         <section data-atelier-component="agents-finished">
           <h3 className="mb-1.5 text-sm font-semibold">

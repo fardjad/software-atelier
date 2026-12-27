@@ -68,7 +68,7 @@ import {
   resolveSidebarView,
 } from "./block-registry.ts";
 import { AgentActivityBar } from "./components/AgentActivityBar.tsx";
-import { AgentChoice } from "./components/AgentChoice.tsx";
+import { AgentChoice, WithAgentChoice } from "./components/AgentChoice.tsx";
 import {
   CommentHighlightsLayer,
   resolveTargetElement,
@@ -321,10 +321,13 @@ export function App() {
     readonly title: string;
     readonly description: string;
     readonly primaryLabel?: string;
-    readonly onPrimary?: () => Promise<void> | void;
+    readonly onPrimary?: (agent: string) => Promise<void> | void;
+    /** Set if the primary action sends work to an agent. */
+    readonly choosesAgent?: boolean;
     readonly confirmLabel: string;
     readonly onConfirm: () => Promise<void> | void;
   } | null>(null);
+  const [confirmAgent, setConfirmAgent] = useState("");
 
   // New Initiative & New Page modals
   const [newInitOpen, setNewInitOpen] = useState(false);
@@ -1188,7 +1191,7 @@ export function App() {
       <AgentActivityBar
         activeSignals={activeSignals}
         latestCompleted={latestCompletedSignal}
-        holdups={snapshot.taskHoldups}
+        snapshot={snapshot}
         {...(playbookViews?.formatSignalLabel
           ? { formatSignalLabel: playbookViews.formatSignalLabel }
           : {})}
@@ -1296,13 +1299,15 @@ export function App() {
                 title: `Merge ${pages.length} pages?`,
                 description: `The agent will synthesize and deduplicate the ${pages.length} selected pages into "${first?.title ?? pages[0]}", repoint incoming page links, delete the merged-away pages, and run atelier validate.`,
                 primaryLabel: `Merge ${pages.length} Pages`,
-                onPrimary: async () => {
+                choosesAgent: true,
+                onPrimary: async (agent) => {
                   await emitSignal({
                     mode: "single",
                     signalTarget: "workspace",
                     items: [
                       {
                         action: "update-downstream",
+                        ...(agent ? { agent } : {}),
                         phase: first?.phase ?? activePhase,
                         target: {
                           kind: "page",
@@ -1720,6 +1725,7 @@ export function App() {
                   initiativeTitle={snapshot.config.title}
                   report={snapshot.impactReport}
                   playbook={snapshot.playbook}
+                  snapshot={snapshot}
                   onSaved={() => void load()}
                 />
               );
@@ -1728,7 +1734,7 @@ export function App() {
           {nav.view.kind === "agents" && !readOnly && (
             <AgentsView
               view={nav.view}
-              initiativeId={snapshot.activeInitiativeId}
+              snapshot={snapshot}
               onNavigate={(view) => navigate(view)}
             />
           )}
@@ -2008,16 +2014,14 @@ export function App() {
                         placeholder="Write feedback, question, or instruction… (or highlight any text / press ⌘⇧A)"
                         className="at-input mt-2 w-full p-2 text-sm"
                       />
-                      {snapshot.selfDev && (
-                        <div className="mt-2">
-                          <AgentChoice
-                            snapshot={snapshot}
-                            value={commentAgent}
-                            onChange={setCommentAgent}
-                            auto={{ action: "comment" }}
-                          />
-                        </div>
-                      )}
+                      <div className="mt-2">
+                        <AgentChoice
+                          snapshot={snapshot}
+                          value={commentAgent}
+                          onChange={setCommentAgent}
+                          auto={{ action: "comment" }}
+                        />
+                      </div>
                       <div className="mt-2 flex items-center justify-end gap-2">
                         <button
                           type="button"
@@ -2270,7 +2274,7 @@ export function App() {
           Boolean(pendingConfirm)
         }
         activePhase={activePhase}
-        selfDev={snapshot.selfDev}
+        snapshot={snapshot}
         onSubmitted={(targetMode) => {
           openRightTab(targetMode === "self-dev" ? "self-dev" : "comments");
           void load();
@@ -2301,10 +2305,11 @@ export function App() {
 
       <DriftPreviewModal
         open={Boolean(alignPreview)}
+        snapshot={snapshot}
         targetLabel={alignPreview?.targetLabel ?? ""}
         driftedPages={alignPreview?.driftedPages ?? []}
         onCancel={() => setAlignPreview(null)}
-        onConfirm={({ selectedIds, focusNote }) => {
+        onConfirm={({ selectedIds, focusNote, agent }) => {
           if (!alignPreview) return;
           const scopeText =
             selectedIds.length > 0
@@ -2317,6 +2322,7 @@ export function App() {
             items: [
               {
                 action: "update-downstream",
+                ...(agent ? { agent } : {}),
                 phase: alignPreview.phase,
                 target: {
                   kind: "page",
@@ -2343,18 +2349,31 @@ export function App() {
               onPrimary: () => {
                 const action = pendingConfirm?.onPrimary;
                 setPendingConfirm(null);
-                if (action) void action();
+                setConfirmAgent("");
+                if (action) void action(confirmAgent);
               },
             }
           : {})}
         confirmLabel={pendingConfirm?.confirmLabel ?? "Delete"}
-        onCancel={() => setPendingConfirm(null)}
+        onCancel={() => {
+          setPendingConfirm(null);
+          setConfirmAgent("");
+        }}
         onConfirm={() => {
           const action = pendingConfirm?.onConfirm;
           setPendingConfirm(null);
           if (action) void action();
         }}
-      />
+      >
+        {pendingConfirm?.choosesAgent && (
+          <AgentChoice
+            snapshot={snapshot}
+            value={confirmAgent}
+            onChange={setConfirmAgent}
+            auto={{ action: "update-downstream" }}
+          />
+        )}
+      </ConfirmDialog>
 
       {/* Validation Integrity Modal */}
       {validationOpen && (
@@ -2386,32 +2405,40 @@ export function App() {
                   Re-validate
                 </button>
                 {!readOnly && activeValidation.issues.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void emitSignal({
-                        mode: "single",
-                        signalTarget: "workspace",
-                        items: [
-                          {
-                            action: "update-downstream",
-                            phase: activePhase,
-                            target: {
-                              kind: "page",
-                              id: "workspace-validation",
-                              label: "Workspace Integrity",
-                            },
-                            message: `Fix ${activeValidation.issues.length} validation issue(s) and verify \`atelier validate --strict\` passes cleanly.`,
-                          },
-                        ],
-                      }).then(() => load());
-                      setValidationOpen(false);
-                    }}
-                    className="at-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold"
+                  <WithAgentChoice
+                    snapshot={snapshot}
+                    auto={{ action: "update-downstream" }}
                   >
-                    <Sparkles className="h-3 w-3" />
-                    Fix with Agent
-                  </button>
+                    {(choice) => (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void emitSignal({
+                            mode: "single",
+                            signalTarget: "workspace",
+                            items: [
+                              {
+                                action: "update-downstream",
+                                ...choice,
+                                phase: activePhase,
+                                target: {
+                                  kind: "page",
+                                  id: "workspace-validation",
+                                  label: "Workspace Integrity",
+                                },
+                                message: `Fix ${activeValidation.issues.length} validation issue(s) and verify \`atelier validate --strict\` passes cleanly.`,
+                              },
+                            ],
+                          }).then(() => load());
+                          setValidationOpen(false);
+                        }}
+                        className="at-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Fix with Agent
+                      </button>
+                    )}
+                  </WithAgentChoice>
                 )}
                 <button
                   type="button"

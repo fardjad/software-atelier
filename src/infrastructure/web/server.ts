@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { watch } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
@@ -313,7 +313,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({
       ...snap,
       selfDev,
-      workspaceDirName: workspaceDir.split("/").pop() ?? ".atelier",
+      workspaceDir: resolve(workspaceDir),
     });
   });
 
@@ -594,6 +594,20 @@ export function createAtelierApp(options: ServerOptions): Hono {
     );
   });
 
+  app.post("/api/signals/:id/agent", async (c) => {
+    const { taskId, agent } = z
+      .object({ taskId: z.string(), agent: z.string() })
+      .parse(await c.req.json());
+    return c.json(
+      await service.chooseTaskAgent(c.req.param("id"), taskId, agent),
+    );
+  });
+
+  app.delete("/api/external-agents/:id", async (c) => {
+    await service.forgetExternalAgent(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
   app.post("/api/comments/:id/send-again", async (c) => {
     const { agent } = z
       .object({ agent: z.string().optional() })
@@ -776,6 +790,43 @@ function watchWorkspace(
   };
 }
 
+const EXTERNAL_AGENTS_INTERVAL_MS = 3000;
+
+/**
+ * Publishes a change when an external agent comes or goes. A listener says often that it is still
+ * there, and one that is gone says nothing, so watching its file is not enough.
+ */
+function watchExternalAgents(
+  service: AtelierService,
+  events: EventBus,
+): () => void {
+  let before: string | undefined;
+  let busy = false;
+  const check = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const now = JSON.stringify(await service.listExternalAgents());
+      if (before !== undefined && now !== before) {
+        events.publish({
+          type: "workspace-updated",
+          at: new Date().toISOString(),
+          reason: "external-agents",
+        });
+      }
+      before = now;
+    } catch {
+      // The workspace is being changed. The next turn reads it again.
+    } finally {
+      busy = false;
+    }
+  };
+  void check();
+  const timer = setInterval(check, EXTERNAL_AGENTS_INTERVAL_MS);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
 type SocketData = AgentsSocketData | EventsSocketData;
 
 const isEvents = (
@@ -842,12 +893,14 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     options.events,
     client.rebuild,
   );
+  const stopAgentWatch = watchExternalAgents(options.service, options.events);
   return {
     app,
     server,
     loadedExtensions,
     close: async () => {
       stopWatching();
+      stopAgentWatch();
       client.close();
       agents.close();
       await server.stop(true);

@@ -20,7 +20,7 @@ If the task has the source `grilling`, Atelier keeps track of the rounds. Its me
 
 When a round finds nothing, Atelier asks for a check with fresh eyes. It goes to an agent that has not seen the page. If you know the page already, give the check to a subagent without your context. That check only reports what it finds and changes nothing. If it finds nothing either, the page is clear.
 
-To start this for the user, run `start-grilling` with the page. `maxRounds` and `note` are optional. Run `stop-grilling` to end it.
+To start this for the user, run `start-grilling` with the page. `maxRounds`, `note`, `agent` for the rounds, and `freshAgent` for the check with fresh eyes are optional. Run `stop-grilling` to end it.
 
 A `grill` task without this source, such as one for a phase or from a button of a page template, is a single round. Follow the steps below yourself.
 

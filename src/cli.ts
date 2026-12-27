@@ -3,7 +3,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { runAgentsCommand } from "./application/agents-command.ts";
-import { AtelierService } from "./application/atelier-service.ts";
+import {
+  AtelierService,
+  LISTENING_TTL_MS,
+} from "./application/atelier-service.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import {
   findSource,
@@ -30,6 +33,7 @@ import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-dia
 import { startAtelierServer } from "./infrastructure/web/server.ts";
 import {
   type DocumentType,
+  type ExternalAgent,
   type MarkdownPatchHunk,
   type Operation,
   type PhaseId,
@@ -41,6 +45,7 @@ import {
   type TaskResultKind,
   waitingFor,
 } from "./model/index.ts";
+import { shellQuote } from "./model/shell-quote.ts";
 
 function resolveWorkspaceDir(flag?: string): string {
   return resolve(flag ?? process.env.ATELIER_WORKSPACE ?? ".atelier");
@@ -120,10 +125,22 @@ async function printVersion(): Promise<void> {
 function buildRearmListenerCommand(
   workspaceFlag: string | undefined,
   target?: SignalTarget,
+  agent?: Omit<ExternalAgent, "listeningUntil">,
+  initiativeId: string | undefined = agent?.initiativeId,
 ): string {
   const wsArg = workspaceFlag ?? process.env.ATELIER_WORKSPACE ?? ".atelier";
-  const targetPart = target ? ` --target ${target}` : "";
-  return `atelier listen --workspace ${wsArg}${targetPart} --once &`;
+  const only = target ?? agent?.target;
+  const targetPart = only ? ` --target ${only}` : "";
+  const agentPart = agent
+    ? [
+        ` --agent ${agent.id}`,
+        ...(agent.name === agent.id
+          ? []
+          : [` --name ${shellQuote(agent.name)}`]),
+        ...(agent.capabilities ?? []).map((c) => ` --can ${c}`),
+      ].join("")
+    : " --agent <your-name>";
+  return `atelier listen${agentPart} --initiative ${initiativeId ?? "<id>"} --workspace ${shellQuote(wsArg)}${targetPart} --once`;
 }
 
 function isTaskResultKind(value: string | undefined): value is TaskResultKind {
@@ -188,7 +205,6 @@ const DEFAULT_PORT = 4173;
 const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
   "serve",
   "init",
-  "listen",
   "finish",
   "renew",
   "release",
@@ -230,7 +246,12 @@ Usage: atelier <command> [options]
 
 Core Commands:
   serve [--workspace <dir>] [--port <n>] [--self-dev]
-  listen [--workspace <dir>] [--target workspace|self-dev] [--once] [--lease <minutes>]
+  listen --agent <id> --initiative <id> [--name <text>] [--can <capability>]... [--target workspace|self-dev] [--once]
+         [--lease <minutes>] [--workspace <dir>]
+    --agent: who listens, such as claude-code. The user can choose this agent for a task.
+    --initiative: the agent only gets work of this one.
+    --name: what the user sees. Without it, that is the id.
+    --can: what the agent can do, such as review. Without it, the agent can do everything.
   finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
          [--check <number>=passed|failed|not-run[: <note>]]... [--about <step-id>]... [--workspace <dir>]
     --next: what the agent that continues should know. Atelier lists the changed files itself.
@@ -324,6 +345,9 @@ Options:
       next: { type: "string" },
       check: { type: "string", multiple: true },
       about: { type: "string", multiple: true },
+      agent: { type: "string" },
+      name: { type: "string" },
+      can: { type: "string", multiple: true },
       changes: { type: "boolean", default: false },
       file: { type: "string" },
       lease: { type: "string" },
@@ -421,6 +445,27 @@ Options:
         const target = values.target as SignalTarget | undefined;
         const once = Boolean(values.once);
         const leaseMs = parseLeaseMs(values.lease);
+        if (!values.agent) {
+          throw new Error(
+            "Say which agent listens, so that the user can choose it: atelier listen --agent claude-code --initiative <id> --once. Add --can <capability> if it cannot do everything.",
+          );
+        }
+        if (!values.initiative) {
+          const known = (await service.listInitiatives()).map(
+            (i) => `${i.id} (${i.title})`,
+          );
+          throw new Error(
+            `Say with --initiative for which initiative the agent works: ${known.join(", ")}.`,
+          );
+        }
+        const agent = {
+          id: values.agent,
+          initiativeId: values.initiative,
+          name: values.name?.trim() || values.agent,
+          ...(values.can ? { capabilities: values.can } : {}),
+          ...(target ? { target } : {}),
+        };
+        let announcedAt = 0;
         const warned = new Set<string>();
         const loadedVersion = extensionFilesVersion(workspaceDir);
         let heldBack = false;
@@ -435,6 +480,10 @@ Options:
             await restartProcess();
           }
           heldBack = false;
+          if (Date.now() - announcedAt > LISTENING_TTL_MS / 3) {
+            await service.announceExternalAgent(agent);
+            announcedAt = Date.now();
+          }
           const claimed = await service.claimNextPendingSignal(
             target,
             leaseMs,
@@ -445,6 +494,12 @@ Options:
               console.error(
                 `[atelier] Work from initiative "${initiativeId}" is held back because its Playbook is not loaded. It continues when the extension that provides it is fixed.`,
               );
+            },
+            {
+              external: true,
+              initiativeId: agent.initiativeId,
+              agent: agent.id,
+              ...(values.can ? { capabilities: values.can } : {}),
             },
           );
           if (claimed) {
@@ -470,7 +525,11 @@ Options:
                 waitForUser: `atelier finish <taskId>... --claim ${claimed.claimId} --waits-for questions/<id> (repeat it for several questions)`,
                 ack: `atelier ack ${claimed.signal.id} --claim ${claimed.claimId} --summary "..."`,
                 renew: `atelier renew ${claimed.signal.id} --claim ${claimed.claimId}`,
-                rearm: buildRearmListenerCommand(values.workspace, target),
+                rearm: buildRearmListenerCommand(
+                  values.workspace,
+                  target,
+                  agent,
+                ),
               },
             };
             console.log(JSON.stringify(payload));
@@ -485,12 +544,18 @@ Options:
         if (!id || !values.summary) {
           throw new Error("Usage: atelier ack <signal-id> --summary <text>");
         }
+        const agent = values.claim && (await service.stayForNext(values.claim));
         const completed = await service.acknowledgeSignal(
           id,
           values.summary,
           values.claim,
         );
-        const rearm = buildRearmListenerCommand(values.workspace);
+        const rearm = buildRearmListenerCommand(
+          values.workspace,
+          undefined,
+          agent || undefined,
+          completed.initiativeId,
+        );
         if (verbose) {
           console.log(
             JSON.stringify({ ...completed, nextStep: { rearm } }, null, 2),
@@ -521,6 +586,7 @@ Options:
             "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> [--next <text>] [--check <number>=<result>]... [--about <step-id>]... | --waits-for <collection>/<id>...)",
           );
         }
+        const agent = await service.stayForNext(values.claim);
         const outcome = await service.finishTasks({
           taskIds: positionals,
           claimId: values.claim,
@@ -541,7 +607,13 @@ Options:
                 }
               : {}),
             ...(outcome.remaining.length === 0
-              ? { rearm: buildRearmListenerCommand(values.workspace) }
+              ? {
+                  rearm: buildRearmListenerCommand(
+                    values.workspace,
+                    undefined,
+                    agent,
+                  ),
+                }
               : {}),
           }),
         );

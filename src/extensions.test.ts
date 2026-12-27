@@ -173,7 +173,18 @@ test("a running listener continues once a broken extension is fixed", async () =
 
   await Bun.write(helper, "export const playbookBundle = ;");
   const listener = Bun.spawn(
-    [process.execPath, "src/bin.ts", "listen", "--once", "--workspace", dir],
+    [
+      process.execPath,
+      "src/bin.ts",
+      "listen",
+      "--agent",
+      "tester",
+      "--initiative",
+      (await service.getConfig()).id,
+      "--once",
+      "--workspace",
+      dir,
+    ],
     { stdout: "pipe", stderr: "pipe" },
   );
   cleanups.push(async () => {
@@ -215,7 +226,18 @@ test("stopping a listener that restarted itself also stops its new process", asy
   await Bun.write(file, "export const a = ;");
   for (const how of ["SIGTERM", "SIGKILL"] as const) {
     const listener = Bun.spawn(
-      [process.execPath, "src/bin.ts", "listen", "--once", "--workspace", dir],
+      [
+        process.execPath,
+        "src/bin.ts",
+        "listen",
+        "--agent",
+        "tester",
+        "--initiative",
+        (await service.getConfig()).id,
+        "--once",
+        "--workspace",
+        dir,
+      ],
       { stdout: "pipe", stderr: "pipe" },
     );
     const output = new Response(listener.stdout).text();

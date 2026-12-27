@@ -28,11 +28,6 @@ export function InboxItem({
   readonly onRemove: () => void;
   readonly onChanged: () => void;
 }) {
-  const here =
-    !item.initiativeId || item.initiativeId === snapshot.activeInitiativeId;
-  const initiative = snapshot.initiatives.find(
-    (i) => i.id === item.initiativeId,
-  );
   const signal = snapshot.signals.find((s) => s.id === item.signalId);
   const tasks = (signal?.tasks ?? []).filter((t) =>
     item.taskIds?.includes(t.id),
@@ -73,11 +68,6 @@ export function InboxItem({
       }
     >
       <div className="min-w-0 flex-1 space-y-1 break-words">
-        {!here && (
-          <span className="at-text-muted block text-[10px]">
-            {initiative?.title ?? "Deleted initiative"}
-          </span>
-        )}
         {labels.length + agents.length > 0 && (
           <span className="at-text-muted block text-[10px]">
             {[...agents, [...new Set(labels)].join(", ")]
@@ -100,8 +90,7 @@ export function InboxItem({
           )}
           {item.summary}
         </p>
-        {here &&
-          waiting &&
+        {waiting &&
           awaitedRecords(waiting).map((ref) => (
             <p key={ref.id}>
               <AwaitedRecordLink
@@ -122,17 +111,15 @@ export function InboxItem({
               onChanged();
             }}
           >
-            {here && (
-              <AgentChoice
-                compact
-                snapshot={snapshot}
-                value={agent ?? sentItem?.agent ?? ""}
-                onChange={setAgent}
-                {...(sentItem && !sentItem.source
-                  ? { auto: { action: sentItem.action } }
-                  : {})}
-              />
-            )}
+            <AgentChoice
+              compact
+              snapshot={snapshot}
+              value={agent ?? sentItem?.agent ?? ""}
+              onChange={setAgent}
+              {...(sentItem && !sentItem.source
+                ? { auto: { action: sentItem.action } }
+                : {})}
+            />
           </SendAgainButton>
         )}
       </div>

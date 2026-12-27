@@ -328,6 +328,327 @@ describe("which agent gets a task", () => {
   });
 });
 
+describe("agents that the user runs", () => {
+  /** An agent with a listener that says who it is. */
+  const setupOwn = async () => {
+    const all = await setup();
+    const { service, home } = all;
+    const listen = (
+      id: string,
+      can?: readonly string[],
+      ttl?: number,
+      target?: "workspace" | "self-dev",
+      initiativeId = home,
+    ) =>
+      service.announceExternalAgent(
+        {
+          id,
+          initiativeId,
+          name: id.toUpperCase(),
+          ...(can ? { capabilities: can } : {}),
+          ...(target ? { target } : {}),
+        },
+        ttl,
+      );
+    const claimAs = async (
+      id: string,
+      can?: readonly string[],
+      leaseMs?: number,
+      initiativeId = home,
+    ) => {
+      const work = await service.claimNextPendingSignal(
+        undefined,
+        leaseMs,
+        undefined,
+        {
+          external: true,
+          initiativeId,
+          agent: id,
+          ...(can ? { capabilities: can } : {}),
+        },
+      );
+      if (!work) return null;
+      return {
+        ids: work.items.map((i) => i.source?.id ?? i.message),
+        finish: (options: { waitsFor?: string } = {}) =>
+          service.finishTasks({
+            taskIds: work.items.map((i) => i.taskId),
+            claimId: work.claimId,
+            result: options.waitsFor ? "waiting" : "done",
+            summary: "Because",
+            ...(options.waitsFor
+              ? { waitsFor: { collection: "questions", id: options.waitsFor } }
+              : {}),
+          }),
+      };
+    };
+    const statusOf = async (id: string) =>
+      (await service.listExternalAgents()).find((a) => a.id === id)?.status;
+    return { ...all, listen, claimAs, statusOf };
+  };
+
+  test("only the one that you chose gets a task, also while built-in agents run", async () => {
+    const { activate, claim, claimAs, listen, send, holdups } =
+      await setupOwn();
+    await activate();
+    await listen("claude");
+    await listen("other");
+    await send({ message: "for claude", agent: "claude" });
+    expect(await claim("editor")).toBeNull();
+    expect(await claimAs("other")).toBeNull();
+    expect(await holdups()).toEqual([]);
+    await (await claimAs("claude"))?.finish();
+    await send({ message: "auto" });
+    expect(await claimAs("claude")).toBeNull();
+    expect((await claim("editor"))?.ids).toEqual(["auto"]);
+  });
+
+  test("a task waits for an agent that is not there, until you choose another", async () => {
+    const { activate, claimAs, listen, send, service, holdups } =
+      await setupOwn();
+    await listen("claude", undefined, -1);
+    await listen("other");
+    const signal = await send({ agent: "claude" });
+    const waits = ["Waits for CLAUDE, which is not listening"];
+    expect(await holdups()).toEqual(waits);
+    await activate();
+    expect(await holdups()).toEqual(waits);
+    expect(await claimAs("other")).toBeNull();
+
+    const task = signal.tasks?.[0]?.id ?? "";
+    await service.chooseTaskAgent(signal.id, task, "other");
+    expect(await holdups()).toEqual([]);
+    expect(await claimAs("other")).not.toBeNull();
+    await expect(service.chooseTaskAgent(signal.id, task, "")).rejects.toThrow(
+      "already started",
+    );
+  });
+
+  test("a task also waits for a built-in agent that you chose and that does not run", async () => {
+    const { activate, claim, claimAs, listen, send, holdups } =
+      await setupOwn();
+    await listen("claude");
+    await send({ agent: "architect" });
+    expect(await claimAs("claude")).toBeNull();
+    expect(await holdups()).toEqual([
+      "Waits for the Architect, which does not run",
+    ]);
+    await activate();
+    expect(await claim("architect")).not.toBeNull();
+  });
+
+  test("Auto gives an agent only what it can do", async () => {
+    const { claimAs, listen, savePlan, execute, send, holdups } =
+      await setupOwn();
+    await savePlan([
+      { id: "a", capability: "implement" },
+      { id: "b", capability: "review" },
+    ]);
+    await execute();
+    await listen("critic", ["review"]);
+    expect(await holdups()).toEqual([
+      "No agent that is there can do this. It needs the capability implement",
+    ]);
+    const work = await claimAs("critic", ["review"]);
+    expect(work?.ids).toEqual(["b"]);
+    await work?.finish();
+    await send({ message: "a comment" });
+    expect(await claimAs("critic", ["review"])).toBeNull();
+    // It chose itself what it lists, so your choice counts more.
+    await send({ message: "chosen", agent: "critic" });
+    expect((await claimAs("critic", ["review"]))?.ids).toEqual(["chosen"]);
+  });
+
+  test("agents share a plan, and a step waits for the one before it", async () => {
+    const { claimAs, listen, savePlan, plan, holdups } = await setupOwn();
+    await savePlan(chain);
+    await listen("claude");
+    await listen("other");
+    await plan("POST", "plan/execute", { agents: { b: "other" } });
+    const first = await claimAs("claude");
+    expect(first?.ids).toEqual(["a"]);
+    expect(await claimAs("other")).toBeNull();
+    expect(await holdups()).toEqual(['After "Step a"', 'After "Step b"']);
+    await first?.finish();
+    const second = await claimAs("other");
+    expect(second?.ids).toEqual(["b", "c"]);
+  });
+
+  test("one agent gets a whole plan if it can do all of it", async () => {
+    const { claimAs, listen, savePlan, execute } = await setupOwn();
+    await savePlan(chain);
+    await listen("claude");
+    await execute();
+    expect((await claimAs("claude"))?.ids).toEqual(["a", "b", "c"]);
+  });
+
+  test("two agents do not change the project at the same time", async () => {
+    const { claimAs, listen, send, statusOf, holdups } = await setupOwn();
+    await listen("claude");
+    await listen("other");
+    await listen("critic", ["review"]);
+    await send({ message: "one", agent: "claude" });
+    const one = await claimAs("claude");
+    expect(await statusOf("claude")).toBe("working");
+    await send({ message: "two", agent: "other" });
+    expect(await claimAs("other")).toBeNull();
+    expect(await holdups()).toEqual(['Project files are in use by "one"']);
+    // A reviewer changes no files, so it does not have to wait.
+    await send({ message: "three", agent: "critic" });
+    expect((await claimAs("critic", ["review"]))?.ids).toEqual(["three"]);
+    await one?.finish();
+    expect((await claimAs("other"))?.ids).toEqual(["two"]);
+  });
+
+  test("a reply and an answer go back to the agent that had them", async () => {
+    const { activate, claim, claimAs, listen, service, plan } =
+      await setupOwn();
+    await activate();
+    await listen("claude");
+    const { id } = await service.addComment({
+      phase: "plan",
+      target: { kind: "page", id: "goals" },
+      body: "First",
+      author: "human",
+      agent: "claude",
+    });
+    await service.flushQueuedComments();
+    await service.upsertRecord("questions", { title: "Which?" }, "which");
+    await (await claimAs("claude"))?.finish({ waitsFor: "which" });
+    await plan("POST", "questions/which/answer", { freeText: "This" });
+    expect(await claim("editor")).toBeNull();
+    await (await claimAs("claude"))?.finish();
+
+    await service.replyToComment(id, { body: "Second" });
+    await service.flushQueuedComments();
+    expect(await claim("editor")).toBeNull();
+    expect(await claimAs("claude")).not.toBeNull();
+  });
+
+  test("the instance that asked gets the answer, also if another agent had the thread", async () => {
+    const { activate, claim, claimAs, listen, service, plan } =
+      await setupOwn();
+    await activate();
+    await listen("claude");
+    const { id } = await service.addComment({
+      phase: "plan",
+      target: { kind: "page", id: "goals" },
+      body: "First",
+      author: "human",
+      agent: "claude",
+    });
+    await service.flushQueuedComments();
+    await (await claimAs("claude"))?.finish();
+    await listen("claude", undefined, -1);
+    await service.replyToComment(id, { body: "Second" });
+    await service.flushQueuedComments();
+    await service.upsertRecord("questions", { title: "Which?" }, "which");
+    await (await claim("editor"))?.finish("waiting", undefined, "which");
+    await listen("claude");
+    await plan("POST", "questions/which/answer", { freeText: "This" });
+
+    const signal = (await service.getSnapshot()).signals.at(-1);
+    await expect(
+      service.chooseTaskAgent(
+        signal?.id ?? "",
+        signal?.tasks?.[0]?.id ?? "",
+        "claude",
+      ),
+    ).rejects.toThrow("The agent that asked");
+    expect(await claimAs("claude")).toBeNull();
+    expect(await claim("editor")).not.toBeNull();
+  });
+
+  test("you can choose another agent if the one you chose dies", async () => {
+    const { claimAs, listen, send, service, holdups } = await setupOwn();
+    const signal = await send({ agent: "claude" });
+    expect(await claimAs("claude", undefined, -1)).not.toBeNull();
+    await listen("other");
+    expect(await holdups()).toEqual([
+      "Waits for claude, which is not listening",
+    ]);
+    const task = signal.tasks?.[0]?.id ?? "";
+    await service.chooseTaskAgent(signal.id, task, "other");
+    expect(await claimAs("other")).not.toBeNull();
+  });
+
+  test("a listener for Self-Dev does not count for other signals", async () => {
+    const { listen, send, holdups } = await setupOwn();
+    await listen("claude", undefined, undefined, "self-dev");
+    await send({ agent: "claude" });
+    expect(await holdups()).toEqual([
+      "Waits for CLAUDE, which is not listening for this kind of signal",
+    ]);
+  });
+
+  test("it only works for the initiative that it listens for", async () => {
+    const { claimAs, home, listen, send, service, holdups } = await setupOwn();
+    const other = await service.createInitiative({ title: "B" });
+    await service.switchInitiative(home);
+    await listen("claude", undefined, undefined, undefined, other.id);
+    await send({ agent: "claude" });
+    expect(await holdups()).toEqual([
+      "Waits for claude, which is not listening",
+    ]);
+    expect(await claimAs("claude", undefined, undefined, other.id)).toBeNull();
+    expect((await service.getSnapshot()).agents?.external).toEqual([]);
+    await listen("claude");
+    expect(await claimAs("claude")).not.toBeNull();
+    const states = await service.listExternalAgents();
+    expect(states.map((a) => [a.initiativeId, a.status])).toEqual([
+      [other.id, "listening"],
+      [home, "working"],
+    ]);
+    await expect(
+      listen("claude", undefined, undefined, undefined, "nowhere"),
+    ).rejects.toThrow("not found");
+
+    // An agent can finish its work if the initiative is deleted in the meantime.
+    const claimId = (await service.getSnapshot()).signals[0]?.tasks?.[0]
+      ?.claimId;
+    await service.deleteInitiative(home);
+    await service.stayForNext(claimId ?? "");
+    expect(
+      (await service.listExternalAgents()).map((a) => a.initiativeId),
+    ).toEqual([other.id]);
+  });
+
+  test("acknowledging a signal leaves the work of others alone", async () => {
+    const { claimAs, listen, send, service } = await setupOwn();
+    await listen("claude");
+    await listen("other", ["review"]);
+    const signal = await send(
+      { message: "one", agent: "claude" },
+      { message: "two", agent: "other" },
+    );
+    await claimAs("claude");
+    await service.acknowledgeSignal(signal.id, "Done");
+    const statuses = async () =>
+      (await service.getSnapshot()).signals[0]?.tasks?.map((t) => t.status);
+    expect(await statuses()).toEqual(["done", "ready"]);
+    expect((await claimAs("other", ["review"]))?.ids).toEqual(["two"]);
+  });
+
+  test("says who it is, and can be removed when it is gone", async () => {
+    const { listen, service, statusOf, api } = await setupOwn();
+    await expect(listen("Claude Code")).rejects.toThrow("Invalid agent");
+    await expect(listen("editor")).rejects.toThrow("built-in agent");
+    await expect(listen("claude", ["dance"])).rejects.toThrow(
+      /Unknown capability "dance". Known: .*review/,
+    );
+    await listen("claude");
+    expect(await statusOf("claude")).toBe("listening");
+    await expect(service.forgetExternalAgent("claude")).rejects.toThrow(
+      "still there",
+    );
+    await listen("claude", undefined, -1);
+    expect(await statusOf("claude")).toBe("away");
+    const res = await api("DELETE", "/api/external-agents/claude");
+    expect(res.status).toBe(200);
+    expect(await service.listExternalAgents()).toEqual([]);
+  });
+});
+
 describe("the order of steps", () => {
   test("a step starts when the ones before it are done", async () => {
     const { activate, claim, savePlan, execute, holdups } = await setup();

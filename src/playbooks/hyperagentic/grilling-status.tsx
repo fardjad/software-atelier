@@ -5,11 +5,16 @@ import {
   AgentChoice,
   AwaitedRecordLink,
   type ClientSnapshot,
+  emitSignal,
   extensionApiUrl,
   isStaticReadOnlyMode,
   type PlaybookPageStatusProps,
 } from "../../client.ts";
-import { type PageDocument, recordArtifactId } from "../../model/index.ts";
+import {
+  type PageDocument,
+  type PhaseId,
+  recordArtifactId,
+} from "../../model/index.ts";
 import {
   DEFAULT_ROUNDS,
   grillingIdOf,
@@ -61,6 +66,16 @@ export function planGrillingNotice(
   return why && `${why} You can still execute it.`;
 }
 
+function useCloseOnEscape(onClose: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+}
+
 export function GrillDialog({
   page,
   snapshot,
@@ -76,16 +91,11 @@ export function GrillDialog({
   const [maxRounds, setMaxRounds] = useState(DEFAULT_ROUNDS);
   const [note, setNote] = useState("");
   const [agent, setAgent] = useState("");
+  const [freshAgent, setFreshAgent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useCloseOnEscape(onClose);
 
   const start = async (e: FormEvent) => {
     e.preventDefault();
@@ -96,6 +106,7 @@ export function GrillDialog({
       maxRounds,
       note,
       ...(agent ? { agent } : {}),
+      ...(repeat && freshAgent ? { freshAgent } : {}),
     });
     setBusy(false);
     setError(failed);
@@ -164,11 +175,21 @@ export function GrillDialog({
           />
         </label>
         <AgentChoice
+          label="Asks and corrects"
           snapshot={snapshot}
           value={agent}
           onChange={setAgent}
           auto={{ capability: "reason" }}
         />
+        {repeat && (
+          <AgentChoice
+            label="Checks with fresh eyes"
+            snapshot={snapshot}
+            value={freshAgent}
+            onChange={setFreshAgent}
+            auto={{ capability: "review" }}
+          />
+        )}
         {error && (
           <p role="alert" style={{ color: "var(--danger-text)" }}>
             {error}
@@ -185,6 +206,96 @@ export function GrillDialog({
           <button
             type="submit"
             disabled={busy}
+            className="at-btn-primary px-3 py-1.5 font-semibold"
+          >
+            Grill
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** Asks who grills a phase. This is a single task, without rounds. */
+export function GrillPhaseDialog({
+  phase,
+  label,
+  snapshot,
+  onClose,
+  onStarted,
+}: {
+  readonly phase: PhaseId;
+  readonly label: string;
+  readonly snapshot: ClientSnapshot;
+  readonly onClose: () => void;
+  readonly onStarted: () => void;
+}) {
+  const [agent, setAgent] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useCloseOnEscape(onClose);
+  const start = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await emitSignal({
+        mode: "single",
+        signalTarget: "workspace",
+        items: [
+          {
+            action: "grill",
+            phase,
+            target: { kind: "page", id: phase, label },
+            message: `Grill the "${label}" phase to surface hidden assumptions, contradictions, gaps, and edge cases.`,
+            ...(agent ? { agent } : {}),
+            metadata: { scope: "phase", phase },
+          },
+        ],
+      });
+    } catch (err) {
+      return setError(err instanceof Error ? err.message : String(err));
+    }
+    onStarted();
+    onClose();
+  };
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Grill "${label}"`}
+      data-atelier-component="grill-phase-dialog"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+    >
+      <form
+        onSubmit={(e) => void start(e)}
+        className="at-surface w-full max-w-md space-y-4 border p-5 text-xs"
+      >
+        <div>
+          <h3 className="text-sm font-bold">Grill "{label}"</h3>
+          <p className="at-text-support mt-1.5 leading-relaxed">
+            An agent looks through all pages of this phase once, and asks you
+            about what is open.
+          </p>
+        </div>
+        <AgentChoice
+          snapshot={snapshot}
+          value={agent}
+          onChange={setAgent}
+          auto={{ action: "grill" }}
+        />
+        {error && (
+          <p role="alert" style={{ color: "var(--danger-text)" }}>
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="at-btn-secondary px-3 py-1.5 font-semibold"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
             className="at-btn-primary px-3 py-1.5 font-semibold"
           >
             Grill

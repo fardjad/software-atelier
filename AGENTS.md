@@ -16,16 +16,17 @@ If `HERDR_ENV` is `1`, look for a tab named "Software Atelier Processes" in your
 
 Each process has its own pane with this label:
 
-| Pane         | Command                                                               |
-| ------------ | --------------------------------------------------------------------- |
-| `web app`    | `bun run dev:self`                                                    |
-| `controller` | `bun run atelier controller --initiative <id>`                        |
-| `listener`   | `bun run src/bin.ts listen --workspace .atelier --once \| tee <file>` |
+| Pane         | Command                                                                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `web app`    | `bun run dev:self`                                                                                                               |
+| `controller` | `bun run atelier controller --initiative <id>`                                                                                   |
+| `listener`   | `bun run src/bin.ts listen --agent claude-code --name "Claude Code" --initiative <id> --workspace .atelier --once \| tee <file>` |
 
 - Find the panes by tab name and label, because their IDs change. Create the ones that are missing.
 - Start the web app first. It restarts by itself when the code changes, but the controller and the listener do not. Restart those when code that they use has changed.
 - Check that no agent is working before you stop the controller.
-- Start the listener without `--target`, so that it gets both workspace and Self-Dev signals. While the controller runs, the built-in agents take the ones that they can handle, and the listener gets the rest.
+- Give the listener your own name with `--agent`, such as `claude-code` for Claude Code.
+- Start the listener without `--target`, so that it gets both workspace and Self-Dev signals. While the controller runs, the built-in agents take the ones that they can handle, and the listener gets the rest and what the user chose it for.
 - Keep one listener running. It ends after each signal, so watch its file in the background, start it again, and then handle the signal.
 - Keep the output of each process visible in its pane, so that the user can follow the logs. If you also need it in a file, use `tee` instead of redirecting it.
 - Only manage this tab. Leave other tabs and panes alone.

@@ -5,13 +5,14 @@ import type {
   PhaseId,
   TextSelectionMetadata,
 } from "../../../../model/index.ts";
-import { postComment } from "../api.ts";
+import { type ClientSnapshot, postComment } from "../api.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
+import { AgentChoice } from "./AgentChoice.tsx";
 
 interface TextSelectionCommenterProps {
   readonly disabled: boolean;
   readonly activePhase: PhaseId;
-  readonly selfDev: boolean;
+  readonly snapshot: ClientSnapshot;
   readonly onSubmitted?: (targetMode: "workspace" | "self-dev") => void;
 }
 
@@ -136,7 +137,7 @@ function extractSelectionMetadata(
 export function TextSelectionCommenter({
   disabled,
   activePhase,
-  selfDev,
+  snapshot,
   onSubmitted,
 }: TextSelectionCommenterProps) {
   const [captured, setCaptured] = useState<CapturedSelection | null>(null);
@@ -146,6 +147,7 @@ export function TextSelectionCommenter({
   const [targetMode, setTargetMode] = useState<"workspace" | "self-dev">(
     "workspace",
   );
+  const [agent, setAgent] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -163,6 +165,7 @@ export function TextSelectionCommenter({
     setComposerOpen(false);
     setCaptured(null);
     setBody("");
+    setAgent("");
     setError(null);
   };
 
@@ -310,6 +313,7 @@ export function TextSelectionCommenter({
         body: body.trim(),
         immediate,
         signalTarget: targetMode,
+        ...(agent ? { agent } : {}),
         context: {
           phase: activePhase,
           selfDev: targetMode === "self-dev",
@@ -398,7 +402,7 @@ export function TextSelectionCommenter({
     Math.max(12, captured.anchorX - 180),
   );
   const popoverTop = Math.min(
-    window.innerHeight - 290,
+    window.innerHeight - 330,
     Math.max(56, captured.anchorY + 10),
   );
 
@@ -450,7 +454,7 @@ export function TextSelectionCommenter({
           “{captured.quote}”
         </blockquote>
 
-        {selfDev && (
+        {snapshot.selfDev && (
           <div className="mb-2 flex gap-1">
             <button
               type="button"
@@ -490,6 +494,16 @@ export function TextSelectionCommenter({
           placeholder="Write feedback for this excerpt… (⌘↵ to add to queue)"
           className="at-input w-full p-2 text-xs"
         />
+        <div className="mt-2">
+          <AgentChoice
+            snapshot={snapshot}
+            value={agent}
+            onChange={setAgent}
+            auto={{
+              action: targetMode === "self-dev" ? "self-dev-edit" : "comment",
+            }}
+          />
+        </div>
 
         {error && (
           <p

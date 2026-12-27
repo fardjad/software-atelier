@@ -2,7 +2,7 @@
 
 Atelier has agents of its own that work on your comments, decisions, and plans. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service. If you turn off shell commands for an agent, it needs [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd) on your computer to search files.
 
-You can still use your own coding agent with `atelier listen`. It gets the tasks that no built-in agent handles.
+You can still use your own coding agent, also together with the built-in ones. See [Use your own agents](#use-your-own-agents).
 
 ## Start the agents
 
@@ -24,13 +24,35 @@ Then write a comment on a page and send it. Under **Agents**, you see who works 
 | Implementer | Code steps with a known approach                              |
 | Reviewer    | Plans, risky code, and contradictions between pages           |
 
-With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent when you send something. If the agent does not run, your own coding agent gets the task. If your own agent asked a question, your answer goes back to it, also while built-in agents run. For questions of built-in agents, the editor records an answer that only selects an option. The architect gets answers in your own words.
+With **Auto**, comments go to the editor, comments about Atelier itself to the implementer, and each step of a plan to the agent with its capability. You can choose another agent wherever you send something: for a comment, a plan step or a whole plan, a grilling, an answer, and next to the buttons that send work. If you chose an agent that is not there, the task waits for it, and you can give it to another one while it waits. If one of your own agents asked a question, your answer goes to your own agents, also while built-in agents run. If you have several, choose one next to the answer. For questions of built-in agents, the editor records an answer that only selects an option. The architect gets answers in your own words.
 
 The reviewer works on plan steps with the capability `review`, checks a page at the end of a grilling, and does what you send to it yourself. Agents add such a step after risky or larger code changes. If a plan changes code without one, its page says so, and you can still execute it.
 
 A strong model helps the architect most. The scout reads a lot and answers briefly, so a cheap model saves the most there.
 
 Every request sends everything that the instance remembers. Above 400,000 tokens, or earlier if the model holds less, the older part is therefore replaced by a summary. The agent may then read some files again.
+
+## Use your own agents
+
+An agent that you run yourself, such as Claude Code, works for one initiative. Open **Agents** in this initiative, choose the agent and what it does under **Connect an agent**, copy the prompt, and give it to the agent in the folder of your project.
+
+The prompt tells it to read the instructions of Atelier and to start a listener:
+
+```bash
+atelier listen --agent claude-code --name "Claude Code" --initiative <id> --once
+```
+
+It then appears in every menu of this initiative that chooses an agent, and under **Agents**. For another initiative, connect it again with the prompt from there. There you also see whether it is listening, working, or not there. Give each session its own name if you run several of the same agent at once, such as `claude-1` and `claude-2`. Sessions with one name count as one agent, so they do not wait for each other and can change the same files.
+
+Agents that are not there can be removed from the list, and they come back when they listen again.
+
+Such an agent can do everything, unless its listener says what it can do. This one only gets reviews and research with **Auto**:
+
+```bash
+atelier listen --agent critic --can review --can research --initiative <id> --once
+```
+
+With **Auto**, a built-in agent that runs comes first, and your own agents get the rest. To give your own agent more, choose it when you send something. Atelier does not know the model or the cost of your own agents.
 
 ## Work with an agent
 
@@ -57,10 +79,10 @@ If a project brings its own, the controller asks once whether you trust it. Afte
 Grilling finds out what is unclear or wrong in a page before anyone builds it. It works for every page, and it is most useful for a plan.
 
 1. Click **Grill** at the top of a page, or in its menu in the sidebar.
-2. Choose how many rounds there can be. You can also say what to look at.
+2. Choose how many rounds there can be, which agent asks and corrects, and which one checks with fresh eyes. You can also say what to look at.
 3. Answer the questions of the round. The top of the page links to them. The next round starts when all of them have an answer.
 
-In each round, the architect corrects what is clearly wrong and asks you about real choices. When it finds nothing more, the reviewer reads the page without knowing the earlier rounds. If it finds something, there is another round. If not, the page is clear.
+With **Auto**, the architect does the rounds. It corrects what is clearly wrong and asks you about real choices. When it finds nothing more, the reviewer reads the page without knowing the earlier rounds. If it finds something, there is another round. If not, the page is clear. If you choose the same agent of your own for both, it gives the last check to a subagent that has not seen the page.
 
 The page shows the state and what each round found, and it says if the text changed afterwards. A plan also says if it was never grilled. You can still execute it.
 

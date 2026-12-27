@@ -39,6 +39,7 @@ import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import {
   AgentChoice,
   AwaitedRecordLink,
+  type ClientSnapshot,
   type CustomBlockRenderProps,
   cancelSignal,
   deleteRecord,
@@ -55,9 +56,11 @@ import {
   recordAnchor,
   type SidebarViewRenderProps,
   type SidebarViewSpec,
+  TaskAgentChoice,
   upsertRecord,
   useDraft,
   useWarnBeforeLeaving,
+  WithAgentChoice,
   type WorkspaceClientExtension,
 } from "../../client.ts";
 import {
@@ -79,6 +82,7 @@ import {
 import {
   GrillDialog,
   GrillingStatus,
+  GrillPhaseDialog,
   planGrillingNotice,
 } from "./grilling-status.tsx";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
@@ -92,6 +96,7 @@ import type {
   DiscoverySource,
   ExecutablePlan,
   GlossaryTerm,
+  Grilling,
   PlanStep,
   PlanStepStatus,
   Question,
@@ -586,16 +591,23 @@ function HyperagenticDiagramView({
 
 function QuestionCardList({
   questions,
+  snapshot,
   onReload,
 }: {
   readonly questions: readonly Question[];
+  readonly snapshot: ClientSnapshot;
   readonly onReload: () => void;
 }) {
   if (questions.length === 0) return null;
   return (
     <div className="space-y-3">
       {questions.map((q) => (
-        <QuestionCard key={q.id} question={q} onReload={onReload} />
+        <QuestionCard
+          key={q.id}
+          question={q}
+          snapshot={snapshot}
+          onReload={onReload}
+        />
       ))}
     </div>
   );
@@ -606,14 +618,32 @@ const NO_ANSWER: { readonly picks: readonly string[]; readonly note: string } =
 
 function QuestionCard({
   question: q,
+  snapshot,
   onReload,
 }: {
   readonly question: Question;
+  readonly snapshot: ClientSnapshot;
   readonly onReload: () => void;
 }) {
   const [answer, setAnswer] = useDraft(`answer:${q.id}`, NO_ANSWER);
   const { picks: chosen, note } = answer;
   const isMulti = q.kind === "multi-choice";
+  const [agent, setAgent] = useState("");
+  // Work that waits for this answer goes on with the agent that asked.
+  const isAwaited =
+    snapshot.signals.some((s) =>
+      s.tasks?.some(
+        (t) =>
+          t.status === "waiting" &&
+          awaitedRecords(t).some(
+            (r) => r.collection === "questions" && r.id === q.id,
+          ),
+      ),
+    ) ||
+    (snapshot.records.grillings ?? []).some((r) => {
+      const { status, rounds } = r.data as unknown as Grilling;
+      return status === "running" && rounds.at(-1)?.questions.includes(q.id);
+    });
 
   const submitAnswer = async () => {
     const res = await fetch(
@@ -625,6 +655,7 @@ function QuestionCard({
           selectedOptionIds: chosen,
           freeText: note,
           emitSignal: true,
+          ...(agent && !isAwaited ? { agent } : {}),
         }),
       },
     );
@@ -706,6 +737,24 @@ function QuestionCard({
           placeholder="Optional note or custom answer…"
           className="at-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
         />
+        {!isAwaited && (
+          <AgentChoice
+            compact
+            snapshot={snapshot}
+            value={agent}
+            onChange={setAgent}
+            auto={
+              q.askedIn === "cli"
+                ? { external: true }
+                : {
+                    action:
+                      chosen.length > 0 && !note.trim()
+                        ? "record-choice"
+                        : "answer-question",
+                  }
+            }
+          />
+        )}
         <button
           type="button"
           onClick={() => void submitAnswer()}
@@ -733,7 +782,11 @@ function PhaseQuestionsBlock({
       <h3 className="at-text-muted font-mono text-xs font-bold tracking-wider uppercase">
         Open Questions ({openQs.length})
       </h3>
-      <QuestionCardList questions={openQs} onReload={onReload} />
+      <QuestionCardList
+        questions={openQs}
+        snapshot={snapshot}
+        onReload={onReload}
+      />
     </div>
   );
 }
@@ -745,7 +798,11 @@ function GrillingTreeBlock(props: CustomBlockRenderProps) {
     <HyperagenticGrillingTreeBlock
       {...props}
       renderQuestions={(qs) => (
-        <QuestionCardList questions={qs} onReload={props.onReload} />
+        <QuestionCardList
+          questions={qs}
+          snapshot={props.snapshot}
+          onReload={props.onReload}
+        />
       )}
     />
   );
@@ -1006,6 +1063,7 @@ function ExecutablePlanBlock({
   const [archiving, setArchiving] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [planAgent, setPlanAgent] = useState("");
   const [stepAgents, setStepAgents] = useState<Record<string, string>>({});
   const readOnly = isStaticReadOnlyMode();
 
@@ -1089,7 +1147,12 @@ function ExecutablePlanBlock({
       const res = await fetch(extensionApiUrl(PLAYBOOK_ID, path), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, agents: stepAgents }),
+        body: JSON.stringify({
+          ...body,
+          agents: Object.fromEntries(
+            plan.steps.map((s) => [s.id, stepAgents[s.id] ?? planAgent]),
+          ),
+        }),
       });
       const { error, missing = [] } = (await res.json()) as {
         readonly error?: string;
@@ -1171,6 +1234,17 @@ function ExecutablePlanBlock({
                 <Archive className="h-3.5 w-3.5" />
                 {archiving ? "Archiving…" : `Archive Done (${doneSteps})`}
               </button>
+            )}
+            {!readOnly && actionableSteps.length > 0 && (
+              <AgentChoice
+                label="All steps"
+                snapshot={snapshot}
+                value={planAgent}
+                onChange={(agent) => {
+                  setPlanAgent(agent);
+                  setStepAgents({});
+                }}
+              />
             )}
             {actionableSteps.length > 0 ? (
               <button
@@ -1415,6 +1489,9 @@ function ExecutablePlanBlock({
                             {snapshot.taskHoldups[task.id]}
                           </span>
                         )}
+                        {task && !readOnly && (
+                          <TaskAgentChoice snapshot={snapshot} task={task} />
+                        )}
                       </div>
 
                       {!readOnly && !isDone && (
@@ -1491,7 +1568,7 @@ function ExecutablePlanBlock({
                             <AgentChoice
                               compact
                               snapshot={snapshot}
-                              value={stepAgents[step.id] ?? ""}
+                              value={stepAgents[step.id] ?? planAgent}
                               onChange={(agent) =>
                                 setStepAgents((all) => ({
                                   ...all,
@@ -1757,7 +1834,7 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
       }).length;
       return count > 0 ? count : null;
     },
-    render: ({ records, onReload }) => {
+    render: ({ records, snapshot, onReload }) => {
       const all = records.map((r) => r.data as unknown as Question);
       const open = all.filter((q) => q.status === "open");
       const answered = all.filter((q) => q.status !== "open");
@@ -1766,7 +1843,11 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
           <h2 className="text-base font-bold">
             Open Questions ({open.length})
           </h2>
-          <QuestionCardList questions={open} onReload={onReload} />
+          <QuestionCardList
+            questions={open}
+            snapshot={snapshot}
+            onReload={onReload}
+          />
           {answered.length > 0 && (
             <h3 className="pt-4 text-sm font-bold">
               Answered ({answered.length})
@@ -1974,14 +2055,16 @@ function DecisionPages({
 function AcceptDecisionButton({
   id,
   revision,
+  snapshot,
   onAccepted,
 }: {
+  readonly snapshot: ClientSnapshot;
   readonly id: string;
   readonly revision: string | undefined;
   readonly onAccepted: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const accept = async (apply: boolean) => {
+  const accept = async (apply: boolean, agent?: string) => {
     const res = await fetch(
       extensionApiUrl(
         PLAYBOOK_ID,
@@ -1990,7 +2073,7 @@ function AcceptDecisionButton({
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision, apply }),
+        body: JSON.stringify({ revision, apply, agent }),
       },
     );
     if (res.ok) {
@@ -2011,15 +2094,24 @@ function AcceptDecisionButton({
       >
         Accept
       </button>
-      <button
-        type="button"
-        onClick={() => void accept(true)}
-        data-atelier-component="accept-and-apply-btn"
-        title="Also ask an agent to update the pages that this decision affects"
-        className="at-btn-secondary ml-2 px-3 py-1.5 text-xs font-semibold"
-      >
-        Accept and apply
-      </button>
+      <span className="ml-2">
+        <WithAgentChoice
+          snapshot={snapshot}
+          auto={{ action: "apply-decision" }}
+        >
+          {({ agent }) => (
+            <button
+              type="button"
+              onClick={() => void accept(true, agent)}
+              data-atelier-component="accept-and-apply-btn"
+              title="Also ask an agent to update the pages that this decision affects"
+              className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
+            >
+              Accept and apply
+            </button>
+          )}
+        </WithAgentChoice>
+      </span>
       {error && (
         <p className="mt-1 text-xs" style={{ color: "var(--danger-text)" }}>
           {error}
@@ -2435,6 +2527,7 @@ function LivingDecisionsView({
                 <AcceptDecisionButton
                   id={dec.id}
                   revision={revisions.get(dec.id)}
+                  snapshot={snapshot}
                   onAccepted={onReload}
                 />
               )}
@@ -3423,6 +3516,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
         initiativeTitle={snapshot.config.title}
         report={report}
         playbook={snapshot.playbook}
+        snapshot={snapshot}
         extraTelemetryTiles={[
           {
             label: "One-Way Doors",
@@ -3601,26 +3695,16 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
           id: "grill-phase",
           label: `Grill "${scope.label}"`,
           icon: <Flame className="h-3.5 w-3.5 shrink-0 text-orange-500" />,
-          onSelect: async () => {
-            await emitSignal({
-              mode: "single",
-              signalTarget: "workspace",
-              items: [
-                {
-                  action: "grill",
-                  phase: scope.phase,
-                  target: {
-                    kind: "page",
-                    id: scope.phase,
-                    label: phaseLabel,
-                  },
-                  message: `Grill the "${phaseLabel}" phase to surface hidden assumptions, contradictions, gaps, and edge cases.`,
-                  metadata: { scope: "phase", phase: scope.phase },
-                },
-              ],
-            });
-            onReload();
-          },
+          onSelect: () =>
+            openDialog((close) => (
+              <GrillPhaseDialog
+                phase={scope.phase}
+                label={phaseLabel}
+                snapshot={snapshot}
+                onClose={close}
+                onStarted={onReload}
+              />
+            )),
         },
       ];
     }

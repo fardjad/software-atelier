@@ -117,7 +117,16 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
   await service.flushQueuedComments();
 
   const agent = new Agent(workspace);
-  const signal = JSON.parse(await agent.run("listen", "--once")) as {
+  const signal = JSON.parse(
+    await agent.run(
+      "listen",
+      "--agent",
+      "tester",
+      "--initiative",
+      (await service.getConfig()).id,
+      "--once",
+    ),
+  ) as {
     readonly id: string;
     readonly claimId: string;
     readonly items: readonly {

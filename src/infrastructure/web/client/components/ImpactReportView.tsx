@@ -20,9 +20,10 @@ import type {
   Playbook,
   RecordedImpactMeasure,
 } from "../../../../model/index.ts";
-import { emitSignal, saveImpactReport } from "../api.ts";
+import { type ClientSnapshot, emitSignal, saveImpactReport } from "../api.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { usePersistedState } from "../ui-storage.ts";
+import { WithAgentChoice } from "./AgentChoice.tsx";
 
 export interface ImpactTelemetryTile {
   readonly label: string;
@@ -39,6 +40,8 @@ export interface ImpactReportViewProps {
   readonly initiativeTitle: string;
   readonly report: EvaluatedImpactReport;
   readonly playbook: Playbook;
+  /** Needed to choose the agent that verifies the measures. */
+  readonly snapshot?: ClientSnapshot;
   readonly extraTelemetryTiles?: readonly ImpactTelemetryTile[];
   readonly measureHints?: ReadonlyMap<string, ImpactMeasureHint>;
   readonly onSaved: () => void;
@@ -425,6 +428,7 @@ export function ImpactReportView({
   initiativeTitle,
   report,
   playbook,
+  snapshot,
   extraTelemetryTiles = [],
   measureHints,
   onSaved,
@@ -620,31 +624,39 @@ export function ImpactReportView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                void emitSignal({
-                  mode: "single",
-                  signalTarget: "workspace",
-                  items: [
-                    {
-                      action: "update-downstream",
-                      target: {
-                        kind: "page",
-                        id: "impact-report",
-                        label: "Atelier Impact",
-                      },
-                      message:
-                        "For every initiative measure, verify observed outcomes and persist them via `atelier save-impact-report`.",
-                    },
-                  ],
-                })
-              }
-              className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
+            <WithAgentChoice
+              snapshot={snapshot}
+              auto={{ action: "update-downstream" }}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              Verify Measures with Agent
-            </button>
+              {(choice) => (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void emitSignal({
+                      mode: "single",
+                      signalTarget: "workspace",
+                      items: [
+                        {
+                          action: "update-downstream",
+                          ...choice,
+                          target: {
+                            kind: "page",
+                            id: "impact-report",
+                            label: "Atelier Impact",
+                          },
+                          message:
+                            "For every initiative measure, verify observed outcomes and persist them via `atelier save-impact-report`.",
+                        },
+                      ],
+                    })
+                  }
+                  className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Verify Measures with Agent
+                </button>
+              )}
+            </WithAgentChoice>
             {!editing && (
               <button
                 type="button"

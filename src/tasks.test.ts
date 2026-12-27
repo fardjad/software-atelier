@@ -462,7 +462,17 @@ async function answerInBrowser(service: Service) {
 test("an agent finishes tasks one by one through the CLI", async () => {
   const { dir, service } = await setup();
   await sendComments(service, "a", "b", "c");
-  const { json: signal } = await cli(dir, "listen", "--once");
+  expect((await cli(dir, "listen", "--once")).stderr).toContain(
+    "Say which agent listens",
+  );
+  expect(
+    (await cli(dir, "listen", "--agent", "tester", "--once")).stderr,
+  ).toContain(`Say with --initiative for which initiative`);
+  const { id } = await service.getConfig();
+  const listen = () =>
+    cli(dir, "listen", "--agent", "tester", "--initiative", id, "--once");
+  const { json: signal } = await listen();
+  expect(signal.nextStep.rearm).toContain(`--agent tester --initiative ${id}`);
   expect(signal.tasks).toBeUndefined();
   const [a, b, c] = signal.items.map((i: { taskId: string }) => i.taskId);
   const finish = (...args: readonly string[]) =>
@@ -476,7 +486,7 @@ test("an agent finishes tasks one by one through the CLI", async () => {
   await askQuestion(service);
   await finish(c, "--waits-for", "questions/q1");
   await answerInBrowser(service);
-  const { json: next } = await cli(dir, "listen", "--once");
+  const { json: next } = await listen();
   expect(next.items).toMatchObject([{ taskId: c, answer: { id: "q1" } }]);
   // The answer came with the task, so no separate request was sent.
   expect(await service.claimNextPendingSignal()).toBeNull();

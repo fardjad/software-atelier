@@ -46,7 +46,10 @@ export {
 } from "./infrastructure/web/client/block-registry.ts";
 export {
   AgentChoice,
+  type AutoRule,
   handledBy,
+  TaskAgentChoice,
+  WithAgentChoice,
 } from "./infrastructure/web/client/components/AgentChoice.tsx";
 export {
   AwaitedRecordLink,

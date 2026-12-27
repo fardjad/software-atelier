@@ -64,7 +64,7 @@ sequenceDiagram
   participant Store as Core WorkspaceRepository
   participant Agent as Coding Agent (CLI)
 
-  Agent->>Store: atelier listen --once (blocks)
+  Agent->>Store: atelier listen --agent <name> --initiative <id> --once (blocks)
   Human->>Server: Comment, answer question, or trigger action
   Server->>Store: Write signal to .local/signals.json
   Store-->>Agent: Emit warm signal JSON and claim signal
@@ -72,10 +72,10 @@ sequenceDiagram
   Store-->>Server: File watch triggers SSE workspace-updated
   Server-->>Human: Live UI refresh
   Agent->>Store: atelier finish <task-id> --claim <claim-id> --as done --summary "..."
-  Agent->>Store: Re-arm atelier listen --once
+  Agent->>Store: Re-arm atelier listen --agent <name> --initiative <id> --once
 ```
 
-If the agent stops before acknowledging, its claim expires after 30 minutes and the next listener receives the signal. You can also choose **Send again** in the browser. **Cancel** withdraws a signal that no agent has claimed yet. Its comments stay open, and you can send them again later.
+If the agent stops before acknowledging, its claim expires after 30 minutes and the signal is offered again. You can also choose **Send again** in the browser. **Cancel** withdraws a signal that no agent has claimed yet. Its comments stay open, and you can send them again later.
 
 ## Tracked tasks
 
@@ -100,6 +100,14 @@ The controller is a process of its own that runs the agents of one initiative. I
 A claim protects against work that is done twice. The controller renews the claims of its instances. If it cannot reach the web app, it pauses them before a claim ends, so nobody else works on the same task at that moment.
 
 Two things can only be used by one task at a time: the project files, and each page or record. A task that needs one of them waits until it is free, and starts with what changed in the meantime.
+
+## External agents
+
+An external agent is one that you run yourself, such as Claude Code. Its listener writes its name, its capabilities, and the time until which it counts as listening to `.local/agents/external.json`. The listener renews this about every 10 seconds, and the entry is valid for 30 seconds. While the agent works, its claim says that it is there, because `listen --once` ends with each signal.
+
+A task that you gave to an agent waits for that agent. For all others, a running built-in agent comes first. If there is none, an external agent gets the task if it has the capability of the plan step, or one of the capabilities of the built-in agent that would do this work. Several listeners with the same name are one agent, so Atelier does not keep them from changing the same files.
+
+Two external agents follow the same rules about project files, pages, and records as built-in ones. An agent that listed only capabilities that do not edit project files does not have to wait for them.
 
 ## Approvals
 

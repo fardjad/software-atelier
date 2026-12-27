@@ -1,5 +1,5 @@
 import { AlertTriangle } from "lucide-react";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 
 export interface ConfirmDialogProps {
   readonly open: boolean;
@@ -11,6 +11,8 @@ export interface ConfirmDialogProps {
   readonly confirmLabel?: string;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  /** Something to choose before the primary action. */
+  readonly children?: ReactNode;
 }
 
 export function ConfirmDialog({
@@ -22,6 +24,7 @@ export function ConfirmDialog({
   confirmLabel = "Delete",
   onConfirm,
   onCancel,
+  children,
 }: ConfirmDialogProps) {
   useEffect(() => {
     if (!open) return;
@@ -62,6 +65,7 @@ export function ConfirmDialog({
             </p>
           </div>
         </div>
+        {children && <div className="mt-4">{children}</div>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button
             type="button"

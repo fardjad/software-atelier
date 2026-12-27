@@ -5,15 +5,15 @@ import {
   isTaskFinal,
   type Signal,
 } from "../../../../model/index.ts";
-import { cancelSignal, releaseSignal } from "../api.ts";
+import { type ClientSnapshot, cancelSignal, releaseSignal } from "../api.ts";
+import { TaskAgentChoice } from "./AgentChoice.tsx";
 
 interface AgentActivityBarProps {
   readonly activeSignals: readonly Signal[];
   readonly latestCompleted: Signal | null;
   readonly formatSignalLabel?: (signal: Signal) => string | null;
   readonly onCancelled?: () => void;
-  /** Why tasks for built-in agents wait, by task. Empty if no built-in agents run. */
-  readonly holdups?: Readonly<Record<string, string>> | undefined;
+  readonly snapshot: ClientSnapshot;
 }
 
 function formatSignalSummary(
@@ -63,7 +63,7 @@ export function AgentActivityBar({
   latestCompleted,
   formatSignalLabel,
   onCancelled,
-  holdups,
+  snapshot,
 }: AgentActivityBarProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
@@ -116,15 +116,14 @@ export function AgentActivityBar({
     const isClaimed = primary.status === "acknowledged";
     const isExpired = isSignalClaimExpired(primary, Date.now());
     const isWorking = isClaimed && !isExpired;
-    const holdup = primary.tasks
-      ?.map((t) => (t.status === "ready" ? holdups?.[t.id] : undefined))
-      .find(Boolean);
+    const held = primary.tasks?.find((t) => snapshot.taskHoldups?.[t.id]);
+    const holdup = held && snapshot.taskHoldups?.[held.id];
     const statusText = isWorking
       ? "Agent working"
-      : isExpired
-        ? "Agent stopped responding, waiting for a listener"
-        : holdup
-          ? `In line. ${holdup}`
+      : holdup
+        ? `In line. ${holdup}`
+        : isExpired
+          ? "Agent stopped responding, waiting for a listener"
           : "Waiting for agent listener";
 
     return (
@@ -163,6 +162,9 @@ export function AgentActivityBar({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
+          {!isWorking && held && (
+            <TaskAgentChoice key={held.id} snapshot={snapshot} task={held} />
+          )}
           {error?.id === primary.id && <span role="alert">{error.text}</span>}
           <span className="font-mono text-[11px] opacity-80">
             {primary.id} · {elapsedSec}s

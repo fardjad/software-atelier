@@ -25,6 +25,7 @@ import {
   type DocumentTemplate,
   type DocumentType,
   deriveIterationStates,
+  type ExternalAgent,
   emptyDependencyBaseline,
   evaluateDependencyDrift,
   evaluateImpactReport,
@@ -734,6 +735,17 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   async deleteInitiative(id: string): Promise<void> {
     await rm(this.#initiativeDir(id), { recursive: true, force: true });
     await rm(this.#localInitiativeDir(id), { recursive: true, force: true });
+    const inbox = await this.#allInboxes();
+    await this.#writeJson(
+      join(this.#localDir(), "inbox.json"),
+      inbox.filter((e) => e.initiativeId !== id),
+    );
+    const agents = await this.getExternalAgents();
+    if (agents.some((a) => a.initiativeId === id)) {
+      await this.saveExternalAgents(
+        agents.filter((a) => a.initiativeId !== id),
+      );
+    }
     const remaining = await this.listInitiatives();
     if (remaining.length > 0) {
       const current = await this.getOpenInitiativeId();
@@ -1060,17 +1072,32 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     ).catch(() => {});
   }
 
+  /** The inbox of this initiative. All of them are in one file. */
   async listInbox(): Promise<readonly InboxEntry[]> {
+    const here = await this.getActiveInitiativeId();
+    return (await this.#allInboxes()).filter(
+      (e) => (e.initiativeId ?? here) === here,
+    );
+  }
+
+  /** Replaces the inbox of this initiative, and leaves those of others as they are. */
+  async saveInbox(entries: readonly InboxEntry[]): Promise<void> {
+    const here = await this.getActiveInitiativeId();
+    const others = (await this.#allInboxes()).filter(
+      (e) => (e.initiativeId ?? here) !== here,
+    );
+    await this.#writeJson(join(this.#localDir(), "inbox.json"), [
+      ...entries,
+      ...others,
+    ]);
+  }
+
+  async #allInboxes(): Promise<readonly InboxEntry[]> {
     await this.#ensureLocalGitignore();
     return this.#readJson<InboxEntry[]>(
       join(this.#localDir(), "inbox.json"),
       [],
     );
-  }
-
-  async saveInbox(entries: readonly InboxEntry[]): Promise<void> {
-    await this.#ensureLocalGitignore();
-    await this.#writeJson(join(this.#localDir(), "inbox.json"), entries);
   }
 
   async listSignals(): Promise<readonly Signal[]> {
@@ -1095,6 +1122,14 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     active: Readonly<Record<string, ActiveAgents>>,
   ): Promise<void> {
     await this.#writeJson(this.#agentsPath("active.json"), active);
+  }
+
+  async getExternalAgents(): Promise<readonly ExternalAgent[]> {
+    return this.#readJson(this.#agentsPath("external.json"), []);
+  }
+
+  async saveExternalAgents(agents: readonly ExternalAgent[]): Promise<void> {
+    await this.#writeJson(this.#agentsPath("external.json"), agents);
   }
 
   /** Each agent has its own file, so changes to two agents do not conflict in Git. */

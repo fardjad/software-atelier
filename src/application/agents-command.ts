@@ -24,11 +24,21 @@ export async function runAgentsCommand(options: {
   const [action, who, ...extra] = options.args;
   if (action === "list" && options.args.length === 1) {
     const catalog = await service.listAgents();
+    const { id: here } = await service.getConfig();
+    const external = (await service.listExternalAgents()).filter(
+      (a) => a.initiativeId === here,
+    );
     return options.json
-      ? JSON.stringify(catalog, null, 2)
-      : catalog.agents
-          .map((a) => `${a.id} (${a.capabilities.join(", ")}): ${a.work}`)
-          .join("\n");
+      ? JSON.stringify({ ...catalog, external }, null, 2)
+      : [
+          ...catalog.agents.map(
+            (a) => `${a.id} (${a.capabilities.join(", ")}): ${a.work}`,
+          ),
+          ...external.map(
+            (a) =>
+              `${a.id} (${a.capabilities?.join(", ") ?? "everything"}): your own agent, ${a.status}`,
+          ),
+        ].join("\n");
   }
   const enable = split(options.enable);
   const disable = split(options.disable);

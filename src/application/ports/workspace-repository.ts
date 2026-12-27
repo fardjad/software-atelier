@@ -10,6 +10,8 @@ import type {
   DependencyBaseline,
   DocumentTemplate,
   EvaluatedImpactReport,
+  ExternalAgent,
+  ExternalAgentState,
   ImpactReportDocument,
   InboxEntry,
   InitiativeDriftReport,
@@ -57,8 +59,10 @@ export interface WorkspaceSnapshot {
   readonly agents?: {
     readonly catalog: AgentCatalog;
     readonly running: readonly string[];
+    /** The agents that the user runs. */
+    readonly external: readonly ExternalAgentState[];
   };
-  /** Why tasks cannot start yet, by task id. Only while built-in agents run. */
+  /** Why tasks cannot start yet, by task id. */
   readonly taskHoldups?: Readonly<Record<string, string>>;
 }
 
@@ -125,6 +129,9 @@ export interface WorkspaceRepository {
   saveSignals(signals: readonly Signal[]): Promise<void>;
   /** The built-in agents that run, by initiative. An entry can be expired. */
   getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>>;
+  /** The agents that the user runs, for all initiatives. */
+  getExternalAgents(): Promise<readonly ExternalAgent[]>;
+  saveExternalAgents(agents: readonly ExternalAgent[]): Promise<void>;
   /** What the current initiative saved for each agent, without values that are not set. */
   getSharedAgentSettings(): Promise<
     Readonly<Record<string, Partial<AgentSettings>>>

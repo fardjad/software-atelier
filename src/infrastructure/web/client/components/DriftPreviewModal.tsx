@@ -1,21 +1,27 @@
 import { RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ArtifactDriftNode } from "../../../../model/index.ts";
+import type { ClientSnapshot } from "../api.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
+import { AgentChoice } from "./AgentChoice.tsx";
 
 export interface DriftPreviewModalProps {
   readonly open: boolean;
+  readonly snapshot: ClientSnapshot;
   readonly targetLabel: string;
   readonly driftedPages: readonly ArtifactDriftNode[];
   readonly onCancel: () => void;
   readonly onConfirm: (input: {
     readonly selectedIds: readonly string[];
     readonly focusNote: string;
+    /** Empty for Auto. */
+    readonly agent: string;
   }) => void;
 }
 
 export function DriftPreviewModal({
   open,
+  snapshot,
   targetLabel,
   driftedPages,
   onCancel,
@@ -23,6 +29,7 @@ export function DriftPreviewModal({
 }: DriftPreviewModalProps) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [focusNote, setFocusNote] = useState("");
+  const [agent, setAgent] = useState("");
   useWarnBeforeLeaving(Boolean(focusNote.trim()));
 
   useEffect(() => {
@@ -148,6 +155,13 @@ export function DriftPreviewModal({
           />
         </label>
 
+        <AgentChoice
+          snapshot={snapshot}
+          value={agent}
+          onChange={setAgent}
+          auto={{ action: "update-downstream" }}
+        />
+
         <div className="flex items-center justify-end gap-2">
           <button
             type="button"
@@ -163,6 +177,7 @@ export function DriftPreviewModal({
               onConfirm({
                 selectedIds: Array.from(selected),
                 focusNote: focusNote.trim(),
+                agent,
               })
             }
             className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"

@@ -25,7 +25,8 @@ import { getShownInitiative, setShownInitiative } from "./shown-initiative.ts";
 
 export interface ClientSnapshot extends WorkspaceSnapshot {
   readonly selfDev: boolean;
-  readonly workspaceDirName?: string;
+  /** The folder of the workspace on this machine. */
+  readonly workspaceDir?: string;
 }
 
 interface StaticAtelierPayload {
@@ -408,6 +409,25 @@ export async function sendTasksAgain(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ taskIds, agent }),
+  });
+}
+
+/** Gives a task that nobody started yet to another agent. An empty `agent` means Auto. */
+export async function chooseTaskAgent(
+  signalId: string,
+  taskId: string,
+  agent: string,
+): Promise<void> {
+  await requestJson(`/api/signals/${encodeURIComponent(signalId)}/agent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ taskId, agent }),
+  });
+}
+
+export async function forgetExternalAgent(id: string): Promise<void> {
+  await requestJson(`/api/external-agents/${encodeURIComponent(id)}`, {
+    method: "DELETE",
   });
 }
 

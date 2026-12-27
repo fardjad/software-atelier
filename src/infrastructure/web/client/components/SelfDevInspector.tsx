@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Comment, PhaseId } from "../../../../model/index.ts";
 import { type ClientSnapshot, flushComments, postComment } from "../api.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
+import { AgentChoice } from "./AgentChoice.tsx";
 import { CommentItem } from "./CommentItem.tsx";
 import { CommentThread, threadsOf } from "./CommentThread.tsx";
 
@@ -209,6 +210,7 @@ export function SelfDevInspector({
   const [selectedBox, setSelectedBox] = useState<HighlightBox | null>(null);
   const [expanded, setExpanded] = useState<Set<HTMLElement>>(() => new Set());
   const [instruction, setInstruction] = useState("");
+  const [agent, setAgent] = useState("");
   useWarnBeforeLeaving(Boolean(instruction.trim()));
   const [sending, setSending] = useState(false);
 
@@ -405,6 +407,7 @@ export function SelfDevInspector({
         body: instruction.trim(),
         immediate,
         signalTarget: "self-dev",
+        ...(agent ? { agent } : {}),
         context: {
           phase: activePhase,
           selfDev: true,
@@ -415,6 +418,7 @@ export function SelfDevInspector({
         },
       });
       setInstruction("");
+      setAgent("");
     } finally {
       setSending(false);
     }
@@ -570,6 +574,12 @@ export function SelfDevInspector({
             onChange={(e) => setInstruction(e.target.value)}
             placeholder="Describe the UI or behavior change for the agent…"
             className="at-input w-full p-2 text-sm"
+          />
+          <AgentChoice
+            snapshot={snapshot}
+            value={agent}
+            onChange={setAgent}
+            auto={{ action: "self-dev-edit" }}
           />
           <div className="flex items-center justify-end gap-2">
             <button

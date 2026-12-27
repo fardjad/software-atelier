@@ -155,6 +155,23 @@ test("a grilling stops at its limit, after one round, or when the user says so",
   expect(await state()).toMatchObject({ status: "stopped", reason: "agent" });
 });
 
+test("you choose an agent for the rounds and one for the check", async () => {
+  const { service, post, round } = await setup();
+  await post("grillings", { page: "login", agent: "a", freshAgent: "b" });
+  const chosen = async () =>
+    (await service.getSnapshot()).signals.at(-1)?.items[0]?.agent;
+  expect(await chosen()).toBe("a");
+  expect(await round()).toBeNull();
+  for (const id of ["a", "b"]) {
+    const { signals } = await service.getSnapshot();
+    const signal = signals.at(-1);
+    const task = signal?.tasks?.[0]?.id ?? "";
+    expect(await chosen()).toBe(id);
+    await service.chooseTaskAgent(signal?.id ?? "", task, "");
+    await round();
+  }
+});
+
 test("a grilled plan only counts as changed if its text changes", async () => {
   const { service, post, round, isDrifted } = await setup("executable-plan");
   const plan = (step: object) =>

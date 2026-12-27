@@ -468,7 +468,19 @@ describe("instances", () => {
       expect(pids.every(alive)).toBe(true);
       controller.kill("SIGKILL");
       await until("gone", () => !pids.some(alive));
-      const mine = await until("the task", () => user.claimNextPendingSignal());
+      // You chose the implementer, so only a new instance of it gets the task.
+      const next = "implementer-9";
+      await user.setActiveAgents(initiativeId, {
+        agents: [{ id: "implementer" }],
+        instances: [next],
+      });
+      const mine = await until("the task", () =>
+        user.claimNextPendingSignal(undefined, undefined, undefined, {
+          agent: "implementer",
+          instance: next,
+          initiativeId,
+        }),
+      );
       expect(mine.items[0]?.taskId).toBe((await taskOf(sent))?.id);
       expect(mine.items[0]?.context).toContain("- half.txt");
     },

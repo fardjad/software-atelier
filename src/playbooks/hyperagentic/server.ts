@@ -41,6 +41,7 @@ export function registerHyperagenticServerRoutes(
         selectedOptionIds?: readonly string[];
         freeText?: string;
         emitSignal?: boolean;
+        agent?: string;
       };
       const existing = await service.getRecord("questions", id);
       if (!existing)
@@ -83,6 +84,7 @@ export function registerHyperagenticServerRoutes(
               announces: { collection: "questions", id },
               // An agent that the user runs knows why it asked. A built-in one would start over.
               ...(q.askedIn === "cli" ? { forExternalAgent: true } : {}),
+              ...(body.agent ? { agent: body.agent } : {}),
               // Only recording a choice is simple. Own words can need more thought.
               ...(body.selectedOptionIds?.length && !body.freeText?.trim()
                 ? { autoRule: "record-choice" }
@@ -130,9 +132,10 @@ export function registerHyperagenticServerRoutes(
   // Accept a decision with the button in the browser
   router.post("/decisions/:id/accept", async (c) => {
     const id = c.req.param("id");
-    const { revision, apply } = (await c.req.json()) as {
+    const { revision, apply, agent } = (await c.req.json()) as {
       revision?: string;
       apply?: boolean;
+      agent?: string;
     };
     if (!revision) {
       return c.json({ error: "Say which revision you accept" }, 400);
@@ -147,7 +150,7 @@ export function registerHyperagenticServerRoutes(
         { ifRevision: revision },
       );
       if (apply) {
-        const item = decisionTask(saved);
+        const item = decisionTask(saved, agent);
         const busy = await service.listUnfinishedSources(
           item.source?.kind ?? "",
         );

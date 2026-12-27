@@ -9,6 +9,10 @@ import { decisionTask } from "./decision-tasks.ts";
 
 const inputSchema = z.strictObject({
   decision: z.string().min(1).describe("The id of an accepted decision"),
+  agent: z
+    .string()
+    .optional()
+    .describe("The agent for the task. Leave it out for Auto"),
 });
 
 export const requestDecisionTask: Operation = {
@@ -25,7 +29,7 @@ export const requestDecisionTask: Operation = {
   ) as JsonSchema,
 
   run: async (raw, ctx) => {
-    const { decision } = inputSchema.parse(raw);
+    const { decision, agent } = inputSchema.parse(raw);
     const on = recordArtifactId("decisions", decision);
     const { records } = await ctx.read();
     const record = records.decisions?.find((r) => r.id === decision);
@@ -33,7 +37,7 @@ export const requestDecisionTask: Operation = {
     if (!record || reason) {
       return { checked: [], conflicts: [{ on, reason: reason ?? "" }] };
     }
-    const sent = await ctx.sendTask(decisionTask(record));
+    const sent = await ctx.sendTask(decisionTask(record, agent));
     return { checked: [`${on} is accepted`], conflicts: [], data: { sent } };
   },
 };
