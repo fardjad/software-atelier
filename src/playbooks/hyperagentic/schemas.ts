@@ -1,5 +1,10 @@
 import { z } from "zod";
-import type { ChangeOrigin, PhaseId, RecordRef } from "../../model/index.ts";
+import type {
+  ChangeOrigin,
+  PhaseId,
+  RecordRef,
+  SourceResult,
+} from "../../model/index.ts";
 
 // --- Decisions ---
 export type ReversalCost = "cheap" | "hard";
@@ -271,6 +276,8 @@ export interface PlanStep {
   readonly dependsOn?: readonly string[];
   /** What has to be true when the step is done. Commands are in backticks. */
   readonly acceptance?: readonly string[];
+  /** What the last agent left for others. Its summary is the note. */
+  readonly result?: Omit<SourceResult, "summary">;
 }
 
 export interface PlanCheck {
@@ -336,6 +343,20 @@ export const planSchema = z.looseObject({
         capability: z.string().min(1).optional(),
         dependsOn: z.array(z.string().min(1)).optional(),
         acceptance: z.array(z.string().min(1)).optional(),
+        result: z
+          .looseObject({
+            next: z.string().optional(),
+            changes: z
+              .looseObject({
+                files: z.array(z.string()),
+                fileCount: z.number(),
+                artifacts: z.array(z.string()),
+                size: z.number(),
+              })
+              .optional(),
+            taskId: z.string().optional(),
+          })
+          .optional(),
       }),
     )
     .default([]),

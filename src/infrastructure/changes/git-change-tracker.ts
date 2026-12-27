@@ -1,0 +1,383 @@
+import { existsSync } from "node:fs";
+import { copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
+import type {
+  ChangeTracker,
+  DetectedChanges,
+} from "../../application/ports/change-tracker.ts";
+
+/** Larger new files are left out, because each version would be stored. */
+const MAX_NEW_FILE = 5 * 1024 * 1024;
+const TIMEOUT_MS = 20_000;
+
+/** Agents read these changes, so files that may hold secrets never become part of them. */
+const DOTENV = /(^|\/)[^/]*\.env([./]|$)|(^|\/)\.env[^/]*(\/|$)/i;
+const NO_DOTENV = [".env*", "*.env", "*.env.*", ".env*/**"].map(
+  (glob) => `:(exclude,glob,icase)**/${glob}`,
+);
+
+interface Moment {
+  /** Null if the project is not in a Git repository. */
+  readonly project: string | null;
+  readonly workspace: string;
+}
+
+interface TaskChanges {
+  readonly before: Moment;
+  readonly after: Moment;
+  readonly initiativeId: string;
+  readonly collection?: string;
+}
+
+interface Changed {
+  readonly tree: "project" | "workspace";
+  readonly path: string;
+  /** How agents call it: a path, `page:<slug>`, or `record:<collection>:<id>`. */
+  readonly name: string;
+}
+
+/**
+ * Uses Git to compare the files of the project and of an initiative. Everything it stores is in a
+ * repository of its own in the workspace, so the repository of the project stays as it is.
+ */
+export class GitChangeTracker implements ChangeTracker {
+  readonly #workspaceDir: string;
+  readonly #dir: string;
+  #project:
+    | Promise<{ root: string; objects: string; index: string } | null>
+    | undefined;
+
+  constructor(workspaceDir: string) {
+    this.#workspaceDir = workspaceDir;
+    this.#dir = join(workspaceDir, ".local", "agents", "changes");
+  }
+
+  async remember(claimId: string, initiativeId: string): Promise<void> {
+    try {
+      const moment = await this.#capture(initiativeId);
+      await this.#write("claims", claimId, moment);
+    } catch {
+      // Without Git, the agent says itself what it changed.
+    }
+  }
+
+  async detect(claimId: string, initiativeId: string, collection?: string) {
+    try {
+      const before = await this.#read<Moment>("claims", claimId);
+      if (!before) {
+        // Claimed before Atelier kept track, so start with the next result.
+        await this.remember(claimId, initiativeId);
+        return null;
+      }
+      const after = await this.#capture(initiativeId);
+      const task: TaskChanges = {
+        before,
+        after,
+        initiativeId,
+        ...(collection ? { collection } : {}),
+      };
+      const changed = await this.#changed(task);
+      const changes: DetectedChanges = {
+        files: changed.filter((c) => c.tree === "project").map((c) => c.name),
+        artifacts: changed
+          .filter((c) => c.tree === "workspace")
+          .map((c) => c.name),
+        size: (await this.#patch(task, changed)).length,
+      };
+      return {
+        changes,
+        keep: async (taskIds: readonly string[]) => {
+          for (const id of taskIds) await this.#write("tasks", id, task);
+          await this.#write("claims", claimId, after);
+        },
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async read(taskId: string, only?: string): Promise<string | null> {
+    try {
+      const task = await this.#read<TaskChanges>("tasks", taskId);
+      if (!task) return null;
+      const changed = await this.#changed(task);
+      return await this.#patch(
+        task,
+        only ? changed.filter((c) => c.name === only) : changed,
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  async #changed(task: TaskChanges): Promise<readonly Changed[]> {
+    const names = async (tree: Changed["tree"]) => {
+      const [from, to] = [task.before[tree], task.after[tree]];
+      if (!from || !to || from === to) return [];
+      const out = await this.#git([
+        "diff-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        "--no-renames",
+        from,
+        to,
+      ]);
+      return out.split("\0").filter(Boolean);
+    };
+    const [project, workspace] = await Promise.all([
+      names("project"),
+      names("workspace"),
+    ]);
+    return [
+      ...project.map((path) => ({
+        tree: "project" as const,
+        path,
+        name: path,
+      })),
+      ...workspace.flatMap((path): Changed[] => {
+        const own = path.slice(`initiatives/${task.initiativeId}/`.length);
+        const page = /^pages\/(.+)\.md$/.exec(own);
+        const record = /^records\/([^/]+)\/(.+)\.json$/.exec(own);
+        if (page) return [{ tree: "workspace", path, name: `page:${page[1]}` }];
+        if (!record || record[1] === task.collection) return [];
+        const name = `record:${record[1]}:${record[2]}`;
+        return [{ tree: "workspace", path, name }];
+      }),
+    ];
+  }
+
+  async #patch(
+    task: TaskChanges,
+    changed: readonly Changed[],
+  ): Promise<string> {
+    const parts = await Promise.all(
+      (["project", "workspace"] as const).map(async (tree) => {
+        const paths = changed.filter((c) => c.tree === tree).map((c) => c.path);
+        const [from, to] = [task.before[tree], task.after[tree]];
+        if (paths.length === 0 || !from || !to) return "";
+        return this.#git([
+          "--literal-pathspecs",
+          "diff-tree",
+          "-r",
+          "-p",
+          "--no-renames",
+          "--no-ext-diff",
+          "--no-textconv",
+          "--no-color",
+          from,
+          to,
+          "--",
+          ...paths,
+        ]);
+      }),
+    );
+    return parts.join("");
+  }
+
+  async #capture(initiativeId: string): Promise<Moment> {
+    await this.#ensureRepository();
+    const [project, workspace] = await Promise.all([
+      this.#captureProject(),
+      this.#captureInitiative(initiativeId),
+    ]);
+    return { project, workspace };
+  }
+
+  async #captureProject(): Promise<string | null> {
+    const project = await this.#findProject();
+    if (!project) return null;
+    const { root, index } = project;
+    const own = relative(root, this.#workspaceDir);
+    return this.#withIndex("project", index, async (env) => {
+      const git = (args: readonly string[], input?: string) =>
+        this.#git([`--work-tree=${root}`, ...args], { cwd: root, env, input });
+      await git([
+        "add",
+        "-u",
+        "--",
+        ".",
+        `:(exclude,literal)${own}`,
+        ...NO_DOTENV,
+      ]);
+      const listed = await git([
+        "ls-files",
+        "-z",
+        "--others",
+        "--exclude-standard",
+      ]);
+      const added: string[] = [];
+      for (const path of listed.split("\0")) {
+        // A path that ends with a slash is another repository.
+        if (!path || path.endsWith("/") || DOTENV.test(path)) continue;
+        if (path.startsWith(`${own}/`)) continue;
+        const info = await stat(join(root, path)).catch(() => null);
+        if (info && info.size <= MAX_NEW_FILE) added.push(path);
+      }
+      if (added.length > 0) {
+        await git(
+          [
+            "--literal-pathspecs",
+            "add",
+            "--pathspec-from-file=-",
+            "--pathspec-file-nul",
+          ],
+          added.join("\0"),
+        );
+      }
+      return (await git(["write-tree"])).trim();
+    });
+  }
+
+  async #captureInitiative(initiativeId: string): Promise<string> {
+    const paths = ["pages", "records"]
+      .map((name) => join("initiatives", initiativeId, name))
+      .filter((path) => existsSync(join(this.#workspaceDir, path)));
+    return this.#withIndex(`initiative-${initiativeId}`, null, async (env) => {
+      const git = (args: readonly string[]) =>
+        this.#git([`--work-tree=${this.#workspaceDir}`, ...args], {
+          cwd: this.#workspaceDir,
+          env,
+        });
+      if (paths.length > 0) await git(["add", "-A", "-f", "--", ...paths]);
+      return (await git(["write-tree"])).trim();
+    });
+  }
+
+  /**
+   * Works on a copy of the last index, because several agents can do this at once. The index
+   * remembers which files are unchanged, so only changed ones are read again.
+   */
+  async #withIndex<T>(
+    name: string,
+    seed: string | null,
+    fn: (env: Record<string, string>) => Promise<T>,
+  ): Promise<T> {
+    const last = join(this.#dir, `${name}.index`);
+    const own = `${last}.${crypto.randomUUID().slice(0, 8)}.tmp`;
+    try {
+      const from = existsSync(last) ? last : seed;
+      if (from && existsSync(from)) await copyFile(from, own);
+      const result = await fn({ GIT_INDEX_FILE: own });
+      await rename(own, last);
+      return result;
+    } finally {
+      await rm(own, { force: true });
+      await rm(`${own}.lock`, { force: true });
+    }
+  }
+
+  async #ensureRepository(): Promise<void> {
+    const repository = join(this.#dir, "git");
+    const project = await this.#findProject();
+    if (!existsSync(join(repository, "HEAD"))) {
+      await mkdir(this.#dir, { recursive: true });
+      const format = project
+        ? (
+            await run(["rev-parse", "--show-object-format"], {
+              cwd: project.root,
+            })
+          ).trim()
+        : "sha1";
+      await run(
+        ["init", "--quiet", "--bare", `--object-format=${format}`, repository],
+        { cwd: this.#dir },
+      );
+    }
+    if (project) {
+      // Files that are already in the repository of the project are not stored again.
+      await Bun.write(
+        join(repository, "objects", "info", "alternates"),
+        `${project.objects}\n`,
+      );
+      const exclude = join(dirname(project.objects), "info", "exclude");
+      if (existsSync(exclude)) {
+        await copyFile(exclude, join(repository, "info", "exclude"));
+      }
+    }
+  }
+
+  #findProject() {
+    this.#project ??= (async () => {
+      const cwd = dirname(this.#workspaceDir);
+      const paths = await run(
+        [
+          "rev-parse",
+          "--path-format=absolute",
+          "--show-toplevel",
+          "--git-path",
+          "objects",
+          "--git-path",
+          "index",
+        ],
+        { cwd },
+      ).catch(() => null);
+      const [root, objects, index] = paths?.split("\n") ?? [];
+      return root && objects && index ? { root, objects, index } : null;
+    })();
+    return this.#project;
+  }
+
+  #git(args: readonly string[], options: RunOptions = {}): Promise<string> {
+    return run([`--git-dir=${join(this.#dir, "git")}`, ...args], {
+      cwd: this.#dir,
+      ...options,
+    });
+  }
+
+  async #read<T>(kind: "claims" | "tasks", id: string): Promise<T | null> {
+    const file = Bun.file(this.#file(kind, id));
+    return (await file.exists()) ? ((await file.json()) as T) : null;
+  }
+
+  async #write(kind: "claims" | "tasks", id: string, data: object) {
+    await Bun.write(this.#file(kind, id), JSON.stringify(data));
+  }
+
+  #file(kind: "claims" | "tasks", id: string): string {
+    if (!/^[\w.-]+$/.test(id)) throw new Error(`Invalid id "${id}"`);
+    return join(this.#dir, kind, `${id}.json`);
+  }
+}
+
+interface RunOptions {
+  readonly cwd?: string;
+  readonly env?: Record<string, string>;
+  readonly input?: string | undefined;
+}
+
+async function run(
+  args: readonly string[],
+  { cwd, env, input }: RunOptions,
+): Promise<string> {
+  // A Git hook that started this process sets variables that point to the project.
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+  );
+  const git = Bun.spawn(
+    [
+      "git",
+      "-c",
+      "core.hooksPath=/dev/null",
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "core.quotePath=false",
+      ...args,
+    ],
+    {
+      ...(cwd ? { cwd } : {}),
+      env: { ...inherited, ...env, GIT_OPTIONAL_LOCKS: "0" },
+      stdin: input === undefined ? "ignore" : new Blob([input]),
+      stdout: "pipe",
+      stderr: "ignore",
+      timeout: TIMEOUT_MS,
+    },
+  );
+  const [out, code] = await Promise.all([
+    new Response(git.stdout).text(),
+    git.exited,
+  ]);
+  if (code !== 0) throw new Error(`git ${args[0]} failed`);
+  return out;
+}

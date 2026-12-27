@@ -840,6 +840,39 @@ function StepRequirements({
   );
 }
 
+/** What an agent left behind for others, next to its summary. */
+function StepResult({
+  result: { next, changes },
+}: {
+  readonly result: NonNullable<PlanStep["result"]>;
+}) {
+  const names = [...(changes?.files ?? []), ...(changes?.artifacts ?? [])];
+  const total = changes ? changes.fileCount + changes.artifacts.length : 0;
+  return (
+    <div
+      data-atelier-component="plan-step-result"
+      className="at-text-muted mt-1 space-y-1 text-[11px]"
+    >
+      {next && <p>For the next agent: {next}</p>}
+      {total > 0 && (
+        <details>
+          <summary className="cursor-pointer">
+            {total === 1 ? "1 change" : `${total} changes`} while it ran
+          </summary>
+          <ul className="mt-1 space-y-0.5 pl-4 font-mono text-[10px]">
+            {names.map((name) => (
+              <li key={name} className="break-all">
+                {name}
+              </li>
+            ))}
+            {total > names.length && <li>and {total - names.length} more</li>}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 function ExecutablePlanBlock({
   snapshot,
   onReload,
@@ -1225,6 +1258,7 @@ function ExecutablePlanBlock({
                         {status === "blocked" ? "Reason" : "Note"}: {step.note}
                       </p>
                     )}
+                    {step.result && <StepResult result={step.result} />}
                     {status === "waiting" && step.waitsFor && (
                       <p className="mt-1 text-xs">
                         <AwaitedRecordLink

@@ -1,4 +1,5 @@
 import {
+  type ChangeList,
   type CollectionRecord,
   type CollectionRecordsMap,
   type Comment,
@@ -13,14 +14,18 @@ import {
   type SignalItem,
   type SignalMode,
   type SignalTarget,
+  type SourceOverview,
   type Task,
   type TaskDelivery,
   type TaskResult,
   type TaskResultKind,
   type TaskSource,
+  taskSourceOf,
   updateTasks,
 } from "../model/index.ts";
+import type { ChangeTracker, DetectedChanges } from "./ports/change-tracker.ts";
 import type { WorkspaceRepository } from "./ports/workspace-repository.ts";
+import { contextText } from "./source-overview.ts";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -39,6 +44,7 @@ function sameRecord(a: RecordRef | undefined, b: RecordRef): boolean {
 /** What tasks need from the service that owns the workspace. */
 export interface TaskHost {
   readonly repo: WorkspaceRepository;
+  readonly changes?: ChangeTracker | undefined;
   readonly notify: (reason: string) => void;
   readonly inInitiative: <T>(id: string, fn: () => Promise<T>) => Promise<T>;
   /** What the Playbook of the current initiative adds to tasks, or null if it is not loaded. */
@@ -66,8 +72,14 @@ export interface FinishInput {
   readonly claimId: string;
   readonly result: TaskResultKind;
   readonly summary?: string;
+  /** What the next agent should know, beyond the summary. */
+  readonly next?: string;
   readonly waitsFor?: RecordRef;
 }
+
+/** The next agent gets this without asking, so it has to stay short. */
+const MAX_NEXT = 1000;
+const MAX_LISTED = 30;
 
 export interface FinishOutcome {
   readonly finished: readonly string[];
@@ -311,6 +323,13 @@ export class SignalTasks {
           : `Say why the work was ${result} with --summary.`,
       );
     }
+    const next = input.next?.trim();
+    if (next && next.length > MAX_NEXT) {
+      throw new Error(
+        `Tell the next agent at most ${MAX_NEXT} characters (this has ${next.length}). It can open the changes itself.`,
+      );
+    }
+    const detected = await this.#detect(input);
     return this.#repo.runExclusive(async () => {
       const signals = await this.#refresh(await this.#load());
       const withdrawn: { taskId: string; reason: string }[] = [];
@@ -345,6 +364,8 @@ export class SignalTasks {
         kind: result,
         at,
         ...(input.summary ? { summary: input.summary.trim() } : {}),
+        ...(next ? { next } : {}),
+        ...(detected ? { changes: shorten(detected.changes) } : {}),
         ...(input.waitsFor ? { waitsFor: input.waitsFor } : {}),
       };
       if (result === "waiting" && !input.waitsFor) {
@@ -363,6 +384,7 @@ export class SignalTasks {
       }
       this.#extend(signals, claimId, DEFAULT_CLAIM_LEASE_MS);
       await this.#repo.saveSignals(signals);
+      await detected?.keep(open.map((o) => o.task.id));
       this.#host.notify("signal-acknowledged");
       return {
         finished: answer ? [] : open.map((o) => o.task.id),
@@ -656,6 +678,72 @@ export class SignalTasks {
     return map;
   }
 
+  /** What changed since the claim, for work that others can read about. */
+  async #detect({ claimId, result, taskIds }: FinishInput) {
+    if (result !== "done" && result !== "failed") return null;
+    const { changes } = this.#host;
+    const signal = (await this.#repo.listSignals()).find((s) =>
+      s.tasks?.some((t) => t.id === taskIds[0] && t.claimId === claimId),
+    );
+    const source = signal?.tasks?.find((t) => t.id === taskIds[0])?.source;
+    if (!changes || !signal) return null;
+    return this.#in(signal, async () => {
+      const handler = await this.#handler(source);
+      if (!handler?.overview) return null;
+      const id = await this.#repo.getActiveInitiativeId();
+      return changes.detect(claimId, id, handler.collection);
+    });
+  }
+
+  /** The sources of a kind that agents can read about, or of all kinds, in this initiative. */
+  async overview(kind?: string): Promise<readonly SourceOverview[]> {
+    const initiativeId = await this.#repo.getActiveInitiativeId();
+    const running = new Set(
+      (await this.#repo.listSignals())
+        .filter((s) => s.initiativeId === initiativeId)
+        .flatMap((s) => s.tasks ?? [])
+        .filter((t) => t.status === "running" && t.source)
+        .map((t) => `${t.source?.kind} ${t.source?.id}`),
+    );
+    const playbook = await this.#host.currentPlaybook();
+    const records = await this.#records();
+    return (playbook?.taskSources ?? [])
+      .filter((h) => !kind || h.kind === kind)
+      .flatMap((h) =>
+        (h.overview?.(records) ?? []).map((s) =>
+          running.has(`${h.kind} ${s.id}`) ? { ...s, status: "running" } : s,
+        ),
+      );
+  }
+
+  /** Remembers where claimed work starts, and adds what the agent has to know about others. */
+  async prepare(work: ClaimedWork): Promise<ClaimedWork> {
+    return this.#in(work.signal, async () => {
+      const playbook = await this.#host.currentPlaybook();
+      const kinds = new Set(
+        playbook?.taskSources?.flatMap((h) => (h.overview ? [h.kind] : [])),
+      );
+      const kindOf = (item: TaskDelivery) =>
+        taskSourceOf(item)?.kind ?? "comment";
+      if (!work.items.some((item) => kinds.has(kindOf(item)))) return work;
+      await this.#host.changes?.remember(
+        work.signal.tasks?.find((t) => t.id === work.items[0]?.taskId)
+          ?.claimId ?? "",
+        await this.#repo.getActiveInitiativeId(),
+      );
+      const items: TaskDelivery[] = [];
+      for (const item of work.items) {
+        const sources = kinds.has(kindOf(item))
+          ? await this.overview(kindOf(item))
+          : [];
+        const own = sources.find((s) => s.id === taskSourceOf(item)?.id);
+        const context = own && contextText(own, sources);
+        items.push(context ? { ...item, context } : item);
+      }
+      return { ...work, items };
+    });
+  }
+
   async #handler(source: TaskSource | undefined) {
     const playbook = await this.#host.currentPlaybook();
     return playbook?.taskSources?.find((h) => h.kind === source?.kind);
@@ -792,10 +880,13 @@ export class SignalTasks {
         for (const task of finished) {
           const handler = await this.#handler(task.source);
           // An acknowledgment covers the whole signal, which says nothing about one plan step.
-          const own: TaskResult =
-            wholeSignal && handler?.ackMeansDone === false
-              ? { ...result, kind: "closed" }
-              : result;
+          const own: TaskResult = {
+            ...result,
+            taskId: task.id,
+            ...(wholeSignal && handler?.ackMeansDone === false
+              ? { kind: "closed" }
+              : {}),
+          };
           results.set(task.id, own);
           await this.#saveToSource(task.source, own);
         }
@@ -857,6 +948,13 @@ export class SignalTasks {
     });
   }
 }
+
+const shorten = (changes: DetectedChanges): ChangeList => ({
+  files: changes.files.slice(0, MAX_LISTED),
+  fileCount: changes.files.length,
+  artifacts: changes.artifacts.slice(0, MAX_LISTED),
+  size: changes.size,
+});
 
 function lostClaim(signal: Signal, claimId: string): Error {
   return new Error(

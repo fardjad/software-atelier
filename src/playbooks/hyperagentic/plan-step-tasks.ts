@@ -8,6 +8,22 @@ export const planStepTasks: TaskSourceHandler = {
   kind: PLAN_STEP_SOURCE,
   // Acknowledging a whole request does not say that each of its steps is done.
   ackMeansDone: false,
+  collection: "plan",
+
+  overview: (records) => {
+    const plan = planOf(records.plan);
+    return [...(plan?.archivedSteps ?? []), ...(plan?.steps ?? [])].map(
+      ({ id, title, status = "pending", dependsOn = [], note, result }) => ({
+        id,
+        title,
+        status: status === "pending" ? "todo" : status,
+        dependsOn,
+        ...(result || status === "done"
+          ? { result: { ...(note ? { summary: note } : {}), ...result } }
+          : {}),
+      }),
+    );
+  },
 
   wantsResult: (stepId, records) => {
     const step = planOf(records.plan)?.steps.find((s) => s.id === stepId);
@@ -34,13 +50,25 @@ function planOf(
 }
 
 function applyResult(step: PlanStep, result: TaskResult): PlanStep {
-  const { waitsFor: _waitsFor, note, ...rest } = step;
+  const { waitsFor: _waitsFor, note, result: _result, ...rest } = step;
+  const { next, changes, taskId } = result;
+  const own = {
+    ...(next ? { next } : {}),
+    ...(changes ? { changes } : {}),
+    ...(taskId ? { taskId } : {}),
+  };
   const reason = result.summary ? { note: result.summary } : {};
   switch (result.kind) {
     case "done":
-      return { ...rest, ...reason, status: "done", completedAt: result.at };
+      return {
+        ...rest,
+        ...reason,
+        result: own,
+        status: "done",
+        completedAt: result.at,
+      };
     case "failed":
-      return { ...rest, ...reason, status: "blocked" };
+      return { ...rest, ...reason, result: own, status: "blocked" };
     case "waiting":
       return {
         ...rest,

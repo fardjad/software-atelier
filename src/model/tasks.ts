@@ -59,8 +59,43 @@ export interface TaskResult {
    */
   readonly kind: TaskResultKind | "closed" | "ready";
   readonly summary?: string;
+  /** What the next agent should know, beyond the summary. */
+  readonly next?: string;
+  /** Set if Atelier could detect what changed. */
+  readonly changes?: ChangeList;
+  /** The task that this is the result of. */
+  readonly taskId?: string;
   readonly waitsFor?: RecordRef;
   readonly at: string;
+}
+
+/** What changed while an agent worked on a task. */
+export interface ChangeList {
+  /** Project files. A long list is cut, and `fileCount` is the full number. */
+  readonly files: readonly string[];
+  readonly fileCount: number;
+  /** Pages and records, such as `page:goals`. */
+  readonly artifacts: readonly string[];
+  /** The length of the changes themselves, in characters. */
+  readonly size: number;
+}
+
+/** What other agents can read about finished work. */
+export interface SourceResult {
+  readonly summary?: string;
+  readonly next?: string;
+  readonly changes?: ChangeList;
+  readonly taskId?: string;
+}
+
+/** One line of the overview that agents get about the work of others. */
+export interface SourceOverview {
+  readonly id: string;
+  readonly title: string;
+  readonly status: string;
+  /** Ids of the sources that come first. */
+  readonly dependsOn: readonly string[];
+  readonly result?: SourceResult;
 }
 
 /** Lets a Playbook give work from its own records to agents and save what came of it. */
@@ -83,6 +118,12 @@ export interface TaskSourceHandler {
       ) => Promise<void>;
     },
   ) => Promise<void>;
+  /** The collection that the sources are in. Saving a result changes it. */
+  readonly collection?: string;
+  /** Lets agents see each other's work: each source, with its result. */
+  readonly overview?: (
+    records: CollectionRecordsMap,
+  ) => readonly SourceOverview[];
   /** Set to false if acknowledging the whole signal says nothing about a single source. */
   readonly ackMeansDone?: boolean;
 }
@@ -92,6 +133,8 @@ export interface TaskDelivery extends SignalItem {
   readonly taskId: string;
   /** The settled record this task waited for. */
   readonly answer?: CollectionRecord;
+  /** The results this work builds on, and one line for each other related source. */
+  readonly context?: string;
 }
 
 export function isTaskFinal(task: Task): boolean {

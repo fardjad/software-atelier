@@ -59,6 +59,7 @@ import {
   type SignalItem,
   type SignalMode,
   type SignalTarget,
+  type SourceOverview,
   selectRelevantCollectionRecords,
   toArchivedIterationPage,
   type WorkspaceConfig,
@@ -66,6 +67,7 @@ import {
 } from "../model/index.ts";
 import { parseChangeSet } from "./operations/apply-change-set.ts";
 import { PlaybookRegistry } from "./playbook-registry.ts";
+import type { ChangeTracker } from "./ports/change-tracker.ts";
 import type { DiagramSyntaxValidator } from "./ports/diagram-validator.ts";
 import type { EventBus } from "./ports/event-bus.ts";
 import type {
@@ -192,6 +194,7 @@ export class AtelierService {
   readonly #autoMigratedInitiatives = new Set<string>();
   readonly #origin: ChangeOrigin;
   readonly #tasks: SignalTasks;
+  readonly #changes: ChangeTracker | undefined;
   readonly #initiativeNamed = new AsyncLocalStorage<boolean>();
 
   constructor(
@@ -205,6 +208,8 @@ export class AtelierService {
           readonly registry?: PlaybookRegistry;
           /** Where the changes made through this service come from. */
           readonly origin?: ChangeOrigin;
+          /** Finds out what agents changed. Without it, only they say so. */
+          readonly changes?: ChangeTracker;
         },
   ) {
     this.#repo = repo;
@@ -224,15 +229,18 @@ export class AtelierService {
             readonly playbooks?: readonly PlaybookBundle[];
             readonly registry?: PlaybookRegistry;
             readonly origin?: ChangeOrigin;
+            readonly changes?: ChangeTracker;
           }
         | undefined;
       this.#origin = opts?.origin ?? "cli";
       this.#diagramValidator = opts?.diagramValidator;
       this.#registry =
         opts?.registry ?? new PlaybookRegistry(opts?.playbooks ?? []);
+      this.#changes = opts?.changes;
     }
     this.#tasks = new SignalTasks({
       repo,
+      changes: this.#changes,
       notify: (reason) => this.#notify(reason),
       inInitiative: (id, fn) => this.inInitiative(id, fn),
       assertWritable: () => this.#assertWritable(),
@@ -1203,7 +1211,8 @@ export class AtelierService {
     await this.ensureInitialized();
     const claimed = await this.#tasks.claimNext(target, leaseMs, onSkipped);
     if (!claimed) return null;
-    const { work, together } = claimed;
+    const work = await this.#tasks.prepare(claimed.work);
+    const { together } = claimed;
     const contextBundle = await this.inInitiative(
       work.signal.initiativeId ?? "",
       () => this.#buildWarmSignalContext(work.items[0]),
@@ -1256,6 +1265,21 @@ export class AtelierService {
   /** Finishes one or more claimed tasks with the same result. */
   async finishTasks(input: FinishInput): Promise<FinishOutcome> {
     return this.#tasks.finish(input);
+  }
+
+  /** What others did or do, for the sources that agents can read about. */
+  async listSourceOverview(): Promise<readonly SourceOverview[]> {
+    await this.ensureInitialized();
+    return this.#tasks.overview();
+  }
+
+  /** The changes of a source, or of one file, page, or record. Null if they are not here. */
+  async readSourceChanges(
+    source: SourceOverview,
+    only?: string,
+  ): Promise<string | null> {
+    const taskId = source.result?.taskId;
+    return (taskId && (await this.#changes?.read(taskId, only))) ?? null;
   }
 
   /** Finishes all remaining work of a signal. Omitting `claimId` skips the ownership check. */

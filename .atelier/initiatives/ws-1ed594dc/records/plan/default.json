@@ -58,7 +58,12 @@
         "id": "step-step-results",
         "title": "Let agents see each other's work",
         "description": "Finishing a step can include what changed and what the next agent should know. One command shows the plan as one line for each related or running step, with the size of what can be opened. Further commands open one result, or the changes of one step or file. Atelier lists changed pages and files itself where it can detect them. It works for agents that you run yourself as well. Tests: `src/plan-overview.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T02:33:44.596Z",
+        "note": "Finishing a step saves what the next agent should know and what changed. atelier overview prints one line for each step, and atelier result opens a result or its changes. A step arrives with the results it depends on. Dotenv files are never listed or shown.",
+        "result": {
+          "taskId": "sig-29dac0a2.4"
+        }
       },
       {
         "id": "step-routing",
@@ -496,7 +501,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T02:29:01.562Z"
+    "updatedAt": "2026-12-27T02:33:44.596Z"
   },
-  "updatedAt": "2026-12-27T02:29:01.624Z"
+  "updatedAt": "2026-12-27T02:33:44.672Z"
 }

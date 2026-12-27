@@ -28,6 +28,16 @@ Every step in an `execute-plan` signal has its own task. Finishing the task with
 | `--as skipped`               | `pending`, with the reason                                                                 |
 | `--waits-for questions/<id>` | `waiting`, with a link to the question. It becomes `pending` once the question is answered |
 
+Add `--next "..."` to a result to tell the next agent what it could not see in the changes, in at most 1000 characters. Atelier compares the project and the initiative with the moment you claimed the work, or with your last result, and lists what changed. It leaves out dotenv files. If others changed something in the same time, it is in the list as well. Without Git, there is no list.
+
+These commands show the work of others without their whole history:
+
+- `atelier overview` prints one line for each step, with its status, the files it touched, and the size of what you can open. `atelier overview <step-id>` prints only related and running steps
+- `atelier result <step-id>` prints what was done and what changed
+- `atelier result <step-id> --changes [--file <name>]` prints the changes themselves, or those of one file, page, or record. They stay on the machine where the work was done
+
+A step that depends on finished steps already comes with their results, in `context`.
+
 If a step fails or waits, continue with the steps that do not depend on it. Let a step that depends on a waiting step wait for the same question. Skip a step that depends on a failed step, and say so in the reason. `atelier ack` closes the remaining tasks but does not mark their steps as done.
 
 ## Build report (`atelier record upsert --collection report --id default`)

@@ -40,22 +40,24 @@ Every GitHub Release publishes precompiled archives and `checksums.txt` for:
 
 ## Core workspace commands
 
-| Command               | Purpose                                                                                                                                           |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `serve`               | Start the local HTTP server (`--workspace`, `--port`, `--self-dev`)                                                                               |
-| `listen`              | Wait for human signals and print JSON (`--workspace`, `--target workspace\|self-dev`, `--once`, `--lease <minutes>`)                              |
-| `finish <task-id>...` | Save the result of one or more tasks (`--claim`, `--as done\|failed\|skipped` with `--summary`, or `--waits-for questions/<id>`, `--workspace`)   |
-| `ack <signal-id>`     | Finish everything that is left in a signal as done. Rejected if `--claim` is no longer valid (`--summary`, `--claim`, `--verbose`, `--workspace`) |
-| `renew <signal-id>`   | Extend a claim (`--claim`, `--lease <minutes>`, `--workspace`)                                                                                    |
-| `release <signal-id>` | Return a claimed signal to the queue (`--claim`, `--workspace`)                                                                                   |
-| `init`                | Initialize a workspace (`--title`, `--goal`, `--playbook`, `--workspace`)                                                                         |
-| `update-config`       | Update initiative metadata or enabled phases (`--title`, `--goal`, `--phases p1,p2`, `--workspace`)                                               |
-| `list-playbooks`      | List registered Playbooks (`--workspace`)                                                                                                         |
-| `list-templates`      | List templates for the active Playbook (`--workspace`)                                                                                            |
-| `list-initiatives`    | List all initiatives in the workspace (`--workspace`)                                                                                             |
-| `new-initiative`      | Create an initiative (`--title`, `--goal`, `--playbook`, `--workspace`)                                                                           |
-| `use-initiative`      | Switch the active initiative (`--id`, `--workspace`)                                                                                              |
-| `scaffold-docs`       | Create seed pages from Playbook templates (`--phase`, `--workspace`)                                                                              |
+| Command                | Purpose                                                                                                                                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `serve`                | Start the local HTTP server (`--workspace`, `--port`, `--self-dev`)                                                                                                                                  |
+| `listen`               | Wait for human signals and print JSON (`--workspace`, `--target workspace\|self-dev`, `--once`, `--lease <minutes>`)                                                                                 |
+| `finish <task-id>...`  | Save the result of one or more tasks (`--claim`, `--as done\|failed\|skipped` with `--summary` and optionally `--next` for the agent that continues, or `--waits-for questions/<id>`, `--workspace`) |
+| `overview [<step-id>]` | Print one line for each plan step, or only for related and running ones (`--format json`, `--workspace`)                                                                                             |
+| `result <step-id>`     | Print what came of a plan step, or what changed (`--changes`, `--file <name>`, `--workspace`)                                                                                                        |
+| `ack <signal-id>`      | Finish everything that is left in a signal as done. Rejected if `--claim` is no longer valid (`--summary`, `--claim`, `--verbose`, `--workspace`)                                                    |
+| `renew <signal-id>`    | Extend a claim (`--claim`, `--lease <minutes>`, `--workspace`)                                                                                                                                       |
+| `release <signal-id>`  | Return a claimed signal to the queue (`--claim`, `--workspace`)                                                                                                                                      |
+| `init`                 | Initialize a workspace (`--title`, `--goal`, `--playbook`, `--workspace`)                                                                                                                            |
+| `update-config`        | Update initiative metadata or enabled phases (`--title`, `--goal`, `--phases p1,p2`, `--workspace`)                                                                                                  |
+| `list-playbooks`       | List registered Playbooks (`--workspace`)                                                                                                                                                            |
+| `list-templates`       | List templates for the active Playbook (`--workspace`)                                                                                                                                               |
+| `list-initiatives`     | List all initiatives in the workspace (`--workspace`)                                                                                                                                                |
+| `new-initiative`       | Create an initiative (`--title`, `--goal`, `--playbook`, `--workspace`)                                                                                                                              |
+| `use-initiative`       | Switch the active initiative (`--id`, `--workspace`)                                                                                                                                                 |
+| `scaffold-docs`        | Create seed pages from Playbook templates (`--phase`, `--workspace`)                                                                                                                                 |
 
 ## Page commands
 

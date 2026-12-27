@@ -296,6 +296,8 @@ After a decision is accepted or changed, run the operation \`incorporate-decisio
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
 - A step can name its \`capability\`, the steps it depends on (\`dependsOn\`), and when it is done (\`acceptance\`). Start it only after the steps it depends on are done.
 - Read the constraints, checks, and report instruction with \`atelier record get default --collection plan\` before you start.
+- A step comes with the results of the steps it depends on (\`context\`), if they have any. \`atelier overview\` shows one line for each step, and \`atelier result <step-id>\` what came of one. Add \`--changes --file <name>\` only if you need to see a change, for example because your step touches the same file.
+- When you finish a step, tell the next agent with \`--next\` what it could not see in the changes, in a few sentences. Atelier lists the changed files itself.
 - If a step fails or waits, continue with the steps that do not depend on it.
 - Let a step that depends on a waiting step wait for the same question.
 - Skip a step that depends on a failed step, and say so in the reason.

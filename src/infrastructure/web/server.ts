@@ -707,7 +707,8 @@ function watchWorkspace(
     // Skip the write lock and the temporary halves of atomic saves.
     if (file && /(\.tmp|write\.lock(-\w+)?)$/.test(String(file))) return;
     const [top, second] = String(file ?? "").split(/[\\/]/);
-    if (top === ".local" && second === "client-cache") return;
+    if (top === ".local" && (second === "client-cache" || second === "agents"))
+      return;
     if (file && top === "extensions") {
       if (!/[\\/]node_modules([\\/]|$)/.test(file)) onExtensionChange(file);
       return;

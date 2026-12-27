@@ -4,7 +4,13 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { AtelierService } from "./application/atelier-service.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
+import {
+  overviewText,
+  relatedSources,
+  resultText,
+} from "./application/source-overview.ts";
 import { getEmbeddedAssets } from "./embedded-assets.ts";
+import { GitChangeTracker } from "./infrastructure/changes/git-change-tracker.ts";
 import { scanDocsExplorer } from "./infrastructure/docs/filesystem-docs-scanner.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import {
@@ -30,6 +36,7 @@ import type {
   SearchRecordKind,
   SearchScopeFilter,
   SignalTarget,
+  SourceOverview,
   TaskResultKind,
 } from "./model/index.ts";
 
@@ -205,8 +212,11 @@ Usage: atelier <command> [options]
 Core Commands:
   serve [--workspace <dir>] [--port <n>] [--self-dev]
   listen [--workspace <dir>] [--target workspace|self-dev] [--once] [--lease <minutes>]
-  finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--workspace <dir>]
+  finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>] [--workspace <dir>]
+    --next: what the agent that continues should know. Atelier lists the changed files itself.
   finish <task-id>... --claim <claim-id> --waits-for <collection>/<id> [--summary <text>] [--workspace <dir>]
+  overview [<step-id>] [--format json] [--workspace <dir>]
+  result <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]] [--workspace <dir>]
   ack <signal-id> --summary <text> [--claim <claim-id>] [--verbose] [--workspace <dir>]
   renew <signal-id> --claim <claim-id> [--lease <minutes>] [--workspace <dir>]
   release <signal-id> [--claim <claim-id>] [--workspace <dir>]
@@ -287,6 +297,9 @@ Options:
       claim: { type: "string" },
       as: { type: "string" },
       "waits-for": { type: "string" },
+      next: { type: "string" },
+      changes: { type: "boolean", default: false },
+      file: { type: "string" },
       lease: { type: "string" },
       "if-revision": { type: "string" },
       summary: { type: "string" },
@@ -330,6 +343,7 @@ Options:
     diagramValidator: new MermaidDiagramValidator(),
     playbooks,
     origin: command === "serve" ? "browser" : "cli",
+    changes: new GitChangeTracker(workspaceDir),
   });
   const extensions = await loadWorkspaceExtensions(workspaceDir);
   registerExtensionPlaybooks(service, extensions);
@@ -460,7 +474,7 @@ Options:
           !isTaskResultKind(result)
         ) {
           throw new Error(
-            "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> | --waits-for <collection>/<id>)",
+            "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> [--next <text>] | --waits-for <collection>/<id>)",
           );
         }
         const outcome = await service.finishTasks({
@@ -468,6 +482,7 @@ Options:
           claimId: values.claim,
           result,
           ...(values.summary ? { summary: values.summary } : {}),
+          ...(values.next ? { next: values.next } : {}),
           ...(waitsFor ? { waitsFor } : {}),
         });
         console.log(
@@ -484,6 +499,43 @@ Options:
               : {}),
           }),
         );
+        break;
+      }
+
+      case "overview": {
+        const sources = await service.listSourceOverview();
+        const id = positionals[0];
+        const shown = id
+          ? relatedSources(findSource(sources, id), sources)
+          : sources;
+        console.log(
+          values.format === "json"
+            ? JSON.stringify(shown, null, 2)
+            : overviewText(shown) ||
+                (id ? `Nothing is related to "${id}".` : "There are no steps."),
+        );
+        break;
+      }
+
+      case "result": {
+        const id = positionals[0];
+        if (!id || (values.file && !values.changes)) {
+          throw new Error(
+            "Usage: atelier result <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]",
+          );
+        }
+        const source = findSource(await service.listSourceOverview(), id);
+        if (!values.changes) {
+          console.log(resultText(source));
+          break;
+        }
+        const changes = await service.readSourceChanges(source, values.file);
+        if (changes === null) {
+          throw new Error(
+            `The changes of "${id}" are not on this machine. Use Git, or read the files.`,
+          );
+        }
+        console.log(changes || "Nothing changed there.");
         break;
       }
 
@@ -1193,3 +1245,12 @@ Options:
 }
 
 // Standalone CLI executable entrypoint lives in src/bin.ts so src/cli.ts stays 100% Core-pure.
+
+function findSource(
+  sources: readonly SourceOverview[],
+  id: string,
+): SourceOverview {
+  const found = sources.find((s) => s.id === id);
+  if (found) return found;
+  throw new Error(`There is no step "${id}". List them with: atelier overview`);
+}
