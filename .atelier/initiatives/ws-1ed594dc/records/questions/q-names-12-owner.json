@@ -1,0 +1,43 @@
+{
+  "id": "q-names-12-owner",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-12-owner",
+    "phase": "discuss",
+    "title": "How do we show that something comes from a Playbook?",
+    "prompt": "The page One language everywhere lists what a Playbook can register, with examples, under What comes from a Playbook.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "full-name",
+        "label": "The Playbook is part of the name",
+        "description": "For example `hyperagentic/decisions` and `hyperagentic/incorporate-decision`, in commands, routes, results, code, and what agents read. Things of Core have no prefix, such as `apply-change-set` and `assistant`. The browser shows normal labels (Decisions) and says which Playbook they come from. Two extensions can then use the same name. Commands get longer.",
+        "recommended": true
+      },
+      {
+        "id": "actions",
+        "label": "Only operations get the name, the rest gets a field",
+        "description": "Commands stay short, such as `atelier record get --collection decisions` and `atelier incorporate-decision`. Lists and results gain a field that says where something comes from, for example `{\"id\": \"dec-glossary-apply\", \"collection\": \"hyperagentic/decisions\", \"from\": \"hyperagentic\"}`. In a single command, you do not see it: the command says `incorporate-decision`, and only the result names the Playbook."
+      },
+      {
+        "id": "group",
+        "label": "The Playbook is a command and a route of its own",
+        "description": "For example `atelier hyperagentic record get decisions` and `atelier hyperagentic incorporate-decision`, or `POST /api/playbooks/hyperagentic/decisions`. Core keeps the short form `atelier record get decisions`. Everything from the Playbook is in one place, but reading a page and reading a decision then work differently."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "group"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:41:53.802Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:31:46.554Z",
+    "updatedAt": "2026-12-27T17:41:53.802Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:41:53.935Z"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "q-names-3-page",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-3-page",
+    "phase": "discuss",
+    "title": "Do we say page everywhere, also for templates?",
+    "prompt": "The glossary has Page, and also Document template, which you approved. A template is the starting point for a page, so the two words do not fit together.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "page",
+        "label": "Yes, page template and page type",
+        "description": "Document then only means a file in the documentation of the project.",
+        "recommended": true
+      },
+      {
+        "id": "document",
+        "label": "Keep document template",
+        "description": "Page and document stay two words for the same thing."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "page"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:21:55.012Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:20:51.712Z",
+    "updatedAt": "2026-12-27T17:21:55.012Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:21:55.100Z"
+}

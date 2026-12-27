@@ -1,0 +1,27 @@
+{
+  "id": "dec-names-cli",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-names-cli",
+    "title": "Commands start with the thing",
+    "verdict": "Commands have the form thing and action, such as page get, initiative list, iteration close, and signal release. Short commands without a thing stay, such as listen, finish, search, and validate.",
+    "rationale": "One form is easier to guess and to remember, for you and for agents.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-names-old"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:22:37.890Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-5-cli",
+      "quote": "Always the thing first",
+      "at": "2026-12-27T17:22:20.807Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:22:37.890Z"
+}

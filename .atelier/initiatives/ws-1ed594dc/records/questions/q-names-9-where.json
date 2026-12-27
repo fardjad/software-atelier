@@ -1,0 +1,30 @@
+{
+  "id": "q-names-9-where",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-9-where",
+    "phase": "discuss",
+    "title": "Where are the instructions for the upgrade?",
+    "prompt": "The prompt has to tell your coding agent what to change. The instructions can be long.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "file",
+        "label": "In a local file that the prompt names",
+        "description": "The prompt is one line that is easy to copy. Atelier writes the file next to its other local data, and it is not in Git.",
+        "recommended": true
+      },
+      {
+        "id": "prompt",
+        "label": "Completely in the prompt",
+        "description": "Atelier writes no file, but you copy a long text from the terminal."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-27T17:28:32.497Z",
+    "updatedAt": "2026-12-27T17:28:32.495Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:28:32.495Z"
+}

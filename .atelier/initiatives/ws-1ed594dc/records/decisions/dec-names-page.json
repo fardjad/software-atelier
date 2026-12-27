@@ -1,0 +1,25 @@
+{
+  "id": "dec-names-page",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-names-page",
+    "title": "We say page everywhere",
+    "verdict": "A page has a page type and starts from a page template. Document only means a file in the documentation of the project.",
+    "rationale": "Page and document were two words for the same thing.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:22:09.379Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-3-page",
+      "quote": "Yes, page template and page type",
+      "at": "2026-12-27T17:21:55.012Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:22:09.379Z"
+}

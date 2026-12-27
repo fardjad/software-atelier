@@ -1,0 +1,43 @@
+{
+  "id": "q-names-4-align",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-4-align",
+    "phase": "discuss",
+    "title": "What is the button called that is Align today?",
+    "prompt": "It asks an agent to update drifted pages and to confirm that they fit. The same word is also a page state, aligned, which means that a page matches the plan. So a page is not always aligned after you choose Align.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "reconcile",
+        "label": "Reconcile",
+        "description": "The same word as the command and the glossary. Aligned is then only a page state.",
+        "recommended": true
+      },
+      {
+        "id": "update",
+        "label": "Update",
+        "description": "A more common word, but it does not say that somebody checks the page."
+      },
+      {
+        "id": "align",
+        "label": "Keep Align",
+        "description": "Nothing changes for you, and the word keeps two meanings."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "reconcile"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:22:11.403Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:20:51.870Z",
+    "updatedAt": "2026-12-27T17:22:11.403Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:22:11.430Z"
+}

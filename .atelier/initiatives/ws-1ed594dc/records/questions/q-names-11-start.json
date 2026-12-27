@@ -1,0 +1,43 @@
+{
+  "id": "q-names-11-start",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-11-start",
+    "phase": "discuss",
+    "title": "How do we prepare the start?",
+    "prompt": "The refactor touches most files, so finished work should be committed first. There would be four commits on the main branch: the cleanup of the workspace with this plan, the glossary with its texts, the new rule in AGENTS.md, and the cover pages for agents that the implementer built. The controller has to stop, because the built-in agents would run on the code that is changing. Nothing is pushed.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "all",
+        "label": "Make all four commits and stop the controller",
+        "description": "I review the cover pages before I commit them. If I find a problem, I fix it first and tell you.",
+        "recommended": true
+      },
+      {
+        "id": "three",
+        "label": "Make the first three commits and stop the controller",
+        "description": "The cover pages stay uncommitted, and the refactor changes the same files."
+      },
+      {
+        "id": "self",
+        "label": "I do it myself",
+        "description": "Nothing is committed or stopped until you do it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:40:33.968Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:28:32.763Z",
+    "updatedAt": "2026-12-27T17:40:33.968Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:40:34.093Z"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "dec-names-commands",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-names-commands",
+    "title": "The new command names",
+    "verdict": "The commands and routes get the names in the tables of the plan. Among them are result list for overview, artifact get for context, and signal finish for ack.",
+    "rationale": "They follow the rule that the thing comes first, and they use words from the glossary.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-names-cli"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:40:47.637Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-10-commands",
+      "quote": "Yes, use all of them",
+      "at": "2026-12-27T17:40:30.298Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:40:47.637Z"
+}

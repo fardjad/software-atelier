@@ -2,1134 +2,293 @@
   "id": "default",
   "collection": "plan",
   "data": {
-    "title": "First built-in agents",
-    "intent": "Atelier runs six agents, each with its own instructions and model. They handle your comments, answers, and sources, and execute plans together. You choose models, watch, chat, and stop agents in the browser.",
+    "title": "One language everywhere",
+    "intent": "The code, the stored files, every interface, the agent instructions, and the documentation use the words of the glossary. Whoever knows a word from the browser finds the same thing under the same name everywhere else.",
     "constraints": [
-      "Instructions set the scope of an agent. Atelier does not enforce it in this version.",
-      "Nobody has to use Pi. The CLI, the web app, and the static export work without a controller, and only one folder imports the Pi SDK.",
-      "Core contains the agent contract, the general assistant, routing, instances, and cost. The other five agents and the Auto rules come from the Playbook through the public contract.",
-      "Plans never contain model or provider names. The settings of an agent hold its shared model, your own choice stays on your machine, and credentials never reach the browser, the workspace, or a log.",
-      "A task starts with an empty context, except in a task group, for recent replies in the same thread, and for messages that you type in a console. Fixed rules decide this, not a model.",
-      "Tests use a simulated model and cost nothing. Before the first run with a real model, the agent asks you which model to use and how much it may cost.",
-      "Not included: enforced limits, shortening large outputs beyond what Pi does, running code steps in parallel, separate copies of the project, a controller on another machine, authentication, and other ways of reusing a context.",
-      "Build in the current folder, where your Atelier runs from the same files. Try new code on temporary workspaces first, and keep signals and plans readable by the current version.",
-      "Code, screens, and documentation use the words from the glossary, area Agents. A new term is added there first.",
-      "Each step adds the tests for what it builds. A part of a check that needs a later step is added by that step."
+      "This plan changes names and the two models that the proposal describes, and replaces migrations with the upgrade gate. It does not add other features.",
+      "Ids of pages, records, and initiatives, and the text of archived pages stay the same, except for complete addresses.",
+      "The code knows no old names and never converts old data. It only compares versions and shows a prompt. Agents do the rest.",
+      "Stop the controller while the steps run, because the built-in agents would run on the code that they change.",
+      "Commit each step separately. Do not push, and do not publish a version."
     ],
     "invariants": [
-      "Without a running controller, listen, finish, and ack work exactly as they do today.",
-      "A task is handled by one agent at a time. While a controller is connected, at most one task that edits project files runs, across all initiatives. An agent with a shell could get around this, and its instructions say not to.",
-      "Atelier starts a step only when all steps it depends on are done. If your own agent works without a controller, it gets the whole plan and follows the order itself, as it does today.",
-      "A step without a capability is shown as such. Atelier never guesses one, and no built-in agent takes it.",
-      "An agent never receives the turns of another agent. It gets the overview and asks for more.",
-      "Additional instructions add to the system instructions of an agent and never replace them.",
-      "If a controller stops or crashes, its instances and their commands end, its unfinished tasks become available again, and finished results stay.",
-      "Stopping an agent or a controller never marks its task as done.",
-      "Project skills and MCP servers that can run programs load only after you trust the project.",
-      "Unknown cost is shown as unknown, never as zero.",
-      "A decision that an agent accepts still needs a link to something you said, and an agent never counts as you in the browser."
+      "Every step ends with all tests passing and a workspace that opens.",
+      "No content is lost. Before an agent converts a workspace, its state is in Git or in a copy, and the numbers of pages, records, comments, and iterations are compared afterwards.",
+      "Core contains nothing that belongs to one Playbook.",
+      "The glossary decides. If a better word turns up, ask the user and change the glossary first."
     ],
     "steps": [
       {
-        "id": "step-agents-ui-design",
-        "title": "Design the screens with simulated agents",
-        "description": "Build the agent screens in Atelier with simulated agents, so that you can try them and comment before anything is built behind them: the instances of each agent, their consoles, costs, settings, and the choice of an agent for a comment. They are only visible in Self-Dev mode. The step is done when you agree with the design. The consoles already show the real interface of Pi, with a simulated model and simulated tools.",
-        "status": "done",
-        "completedAt": "2026-12-27T02:23:04.620Z",
-        "note": "You approved the design by executing the plan. The agent screens run with simulated agents in Self-Dev mode."
+        "id": "names-check",
+        "title": "Add a check for old names",
+        "description": "Add a test with a list of old words, the word that replaces each one, and the places that may keep it, such as code that talks to a web server or to Pi. It looks at names in the code, labels in the browser, help texts, instructions, and documentation. Places that are still wrong are counted for each area, and the count may only go down. Tests: `src/names.test.ts`.",
+        "status": "pending",
+        "capability": "implement",
+        "dependsOn": [],
+        "acceptance": [
+          "A new use of an old word makes `bun test src/names.test.ts` fail, and the message names the right word",
+          "The list covers every row of the table on the page One language everywhere",
+          "The words of the glossary and the list do not contradict each other"
+        ]
       },
       {
-        "id": "step-agent-contract",
-        "title": "Define agents in Core and the Playbook",
-        "description": "Extend the Playbook contract with agents: a name, system instructions, capabilities, and default limits. Core defines the assistant. The Playbook defines the architect, scout, editor, implementer, and reviewer, and the fixed rules for Auto. A command lists the agents of an initiative. An extension can add its own agent. Each capability says whether its work edits project files. Tests: `src/agents.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T02:25:22.751Z",
-        "note": "Core defines the assistant, and the Playbook the other five agents, seven capabilities in total, and the rules for Auto. An extension can add its own. The command atelier agents list shows them."
+        "id": "names-gate",
+        "title": "Replace migrations with an upgrade gate",
+        "description": "Core and every Playbook have a version for their stored data, which only changes when existing data has to change. The workspace stores the version of Core, and each initiative the version of its Playbook. Everything that opens a workspace compares them first. If one is older, Atelier stops, writes the instructions of Core and of the Playbooks to a file in the part of the workspace that stays on the machine, and prints a short prompt for a coding agent that names this file. Nothing else changes. If the workspace is newer, the message says to update Atelier instead. A workspace without a version counts as the oldest. Remove the command and the route for migrations, the signal for it, the migration steps of Playbooks, and all code that converts old layouts and old data. Start the instructions of Core for workspaces from version 0.2.0. Replace Migration policy in the glossary with a term for this. Tests: `src/upgrade-gate.test.ts`.",
+        "status": "pending",
+        "capability": "implement-hard",
+        "dependsOn": [
+          "names-check"
+        ],
+        "acceptance": [
+          "`bun test` and `bun run typecheck` pass",
+          "An older workspace stops the web app, the listener, and the other commands that open it, with the same prompt",
+          "One prompt covers Core and all initiatives, also with different Playbooks, and with a Playbook from an extension",
+          "Apart from the file with the instructions, a refused workspace is unchanged",
+          "After an agent converted the data and set the versions, Atelier starts",
+          "A newer workspace is refused without a prompt",
+          "No code converts data from an older version"
+        ]
       },
       {
-        "id": "step-plan-capability",
-        "title": "Give plan steps a capability, dependencies, and acceptance checks",
-        "description": "First let the plan and the requests from the browser keep fields that they do not know, and commit that separately. Today an older process that saves the plan would delete the new fields without a warning. Add the three fields to the plan, the browser, and the static export. Existing steps show that they have no capability. Validation reports unknown capabilities, missing steps, and circular dependencies. It warns about a capability that no agent has, but not about an existing step without one. A dependency on an archived step still counts, and it is dropped when it is done and the archive is cleared. Tests: `src/agents.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T02:29:01.562Z",
-        "note": "Plan steps have a capability, dependencies, and acceptance criteria, in the plan, the browser, and the static export. Validation reports unknown capabilities, missing steps, and circular dependencies. The plan and the requests from the browser keep fields that they do not know, in a separate commit."
+        "id": "names-model",
+        "title": "Rename pages, page states, drift, and measures",
+        "description": "Rename the types, functions, fields, and files of the model and the application layer: page and page type, page template, page state, drifted and up to date, thread, queue, claim, iteration, measure, Atelier Impact with its outcome, completion criterion, one-way door, and embedded Playbook. Use the rename of the TypeScript compiler and not text replacement. If a stored field changes, convert this workspace in the same step, also archived iterations, and add the change to the instructions for upgrading.",
+        "status": "pending",
+        "capability": "implement-hard",
+        "dependsOn": [
+          "names-gate"
+        ],
+        "acceptance": [
+          "`bun test` and `bun run typecheck` pass",
+          "This workspace has only new fields, and as many pages, records, comments, and iterations as before",
+          "The count for the model and the application layer in `src/names.test.ts` is zero for these words"
+        ]
       },
       {
-        "id": "step-step-results",
-        "title": "Let agents see each other's work",
-        "description": "Finishing a step can include what changed and what the next agent should know. One command shows the plan as one line for each related or running step, with the size of what can be opened. Further commands open one result, or the changes of one step or file. Atelier lists changed pages and files itself where it can detect them. It works for agents that you run yourself as well. Tests: `src/plan-overview.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T02:33:44.596Z",
-        "note": "Finishing a step saves what the next agent should know and what changed. atelier overview prints one line for each step, and atelier result opens a result or its changes. A step arrives with the results it depends on. Dotenv files are never listed or shown.",
-        "result": {
-          "taskId": "sig-29dac0a2.4"
-        }
+        "id": "names-initiative",
+        "title": "Separate the initiative from the workspace",
+        "description": "The settings and the content of one initiative get types of their own. The workspace only knows its folder, its initiatives, and which one is open. The file `workspace.json` of an initiative becomes `initiative.json`. Convert this workspace, and add the change to the instructions for upgrading. The gate also has to recognize a workspace that still has the old file.",
+        "status": "pending",
+        "capability": "implement-hard",
+        "dependsOn": [
+          "names-model"
+        ],
+        "acceptance": [
+          "`bun test` and `bun run typecheck` pass",
+          "No type or function with workspace in its name holds the data of a single initiative",
+          "A workspace with two initiatives keeps separate settings for both",
+          "A workspace from version 0.2.0 reaches the gate, and does not look empty"
+        ]
       },
       {
-        "id": "step-routing",
-        "title": "Route each task to the right agent",
-        "description": "Every task has an agent: your choice, or the one that Auto finds. An agent claims only its own tasks, also if they belong to one signal. Steps wait for the steps they depend on. A step that no agent holds at the moment, also because a claim expired, closes as skipped, with the reason, when a step it depends on is not done and has no unfinished task. This also covers longer chains and steps that you put on hold or remove. The skipped step goes back to Todo. If a step waits, the ones after it keep waiting. Execute Actionable and Run Step do not send a step whose dependency is not done, has no unfinished task, and is not sent with it. They say which one is missing. When you try a step again, you can send the steps that were skipped because of it as well. Capability and dependencies are read when a task starts. Only one claim at a time can edit project files, such as code or `docs/`, also across initiatives, because they share one folder. Several such tasks in one claim are fine, because one agent does them in order. A task whose capability edits project files takes this place when it starts, and any other task when it first edits such a file. A step without a capability and the work of your own agent count as editing them. A task also waits to start while another instance changes the same page or record, if the page is known. A running task never waits for a page, so two tasks cannot wait for each other. The list shows the reason. The web app saves which built-in agents are active, with a short expiry that it renews, because your own listener does not talk to the web app. While the entry is valid, your listener gets only tasks that no active built-in agent handles. A short restart of the web app does not change that. The entry is in a folder that live updates ignore, because each renewal would otherwise reload all tabs. The histories and usage of later steps go there too. Without a controller, your listener gets everything as it does today, including a whole plan at once with its dependencies listed. An `ack` or `release` without a claim leaves tasks alone that a built-in agent holds. You can cancel one waiting task while others of the same signal run. An active agent without a model still counts as active, so its tasks wait for it and do not go to your own listener. The browser says that the model is missing and links to the settings. If you turn the agent off there, your own listener gets the tasks. Auto sends Self-Dev comments to the implementer, because they ask for changes to the code of Atelier. Tests: `src/agent-routing.test.ts`, with a saved entry instead of a controller.",
-        "status": "done",
-        "completedAt": "2026-12-27T02:39:46.421Z",
-        "note": "Tasks go to the agent that you chose or that Auto and the capability give. Steps wait for the ones before them and are skipped if those are not going to be done. Only one claim at a time changes project files, and two agents do not change the same page. Without a controller, listeners work as before.",
-        "result": {
-          "changes": {
-            "files": [
-              "references/plan-report-contract.md",
-              "src/agent-routing.test.ts",
-              "src/application/atelier-service.ts",
-              "src/application/ports/workspace-repository.ts",
-              "src/application/signal-tasks.ts",
-              "src/application/task-routing.ts",
-              "src/cli.ts",
-              "src/client.ts",
-              "src/infrastructure/persistence/filesystem-workspace-repository.ts",
-              "src/infrastructure/web/client/api.ts",
-              "src/infrastructure/web/server.ts",
-              "src/model/agents.ts",
-              "src/model/signals.ts",
-              "src/model/tasks.ts",
-              "src/playbooks/hyperagentic/client.tsx",
-              "src/playbooks/hyperagentic/plan-step-tasks.ts",
-              "src/playbooks/hyperagentic/server.ts"
-            ],
-            "fileCount": 17,
-            "artifacts": [],
-            "size": 74719
-          },
-          "taskId": "sig-29dac0a2.5"
-        }
+        "id": "names-signal",
+        "title": "Give signals only tasks",
+        "description": "Merge the items of a signal into its tasks. A task contains what was asked for, its source, its status, and its result. The status of a signal follows from its tasks: ready, claimed, waiting, or done. Remove acknowledging a signal, and let an agent finish everything that is left in it instead. Finish or cancel all open signals first. Then nothing has to be converted, because signals stay on the machine and are not in Git.",
+        "status": "pending",
+        "capability": "implement-hard",
+        "dependsOn": [
+          "names-model"
+        ],
+        "acceptance": [
+          "`bun test` and `bun run typecheck` pass",
+          "There is one list in a stored signal, and the status is not stored next to it",
+          "The tests for two agents at once and for lost claims still pass: `bun test src/concurrency.test.ts src/agent-routing.test.ts`"
+        ]
       },
       {
-        "id": "step-agent-choice",
-        "title": "Choose an agent when you send something",
-        "description": "Add the choice to comments, batches, grilling, sources, and plan steps, with Auto as the default. Show which agent Auto would use, and which agent handled a finished task. A task that was left open can be sent again to another agent. Connect the choice that the design already shows. The choice is saved with the task and not in the plan. A decision gets a second button, Accept and apply. It saves the decision and sends a task to update the affected pages, which Auto gives to the editor. Accept only saves, as today. Tests: `src/agent-routing.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T02:43:22.585Z",
-        "note": "Comments, sources, grilling, and plan steps have a choice of the agent, with Auto as the default. Work that was left open can be sent to another agent. Accept and apply saves a decision and asks the editor to update the affected pages.",
-        "result": {
-          "changes": {
-            "files": [
-              "src/agent-routing.test.ts",
-              "src/application/atelier-service.ts",
-              "src/application/ports/workspace-repository.ts",
-              "src/application/signal-tasks.ts",
-              "src/client.ts",
-              "src/infrastructure/agents/model.ts",
-              "src/infrastructure/web/client/App.tsx",
-              "src/infrastructure/web/client/agents/AgentsNav.tsx",
-              "src/infrastructure/web/client/api.ts",
-              "src/infrastructure/web/client/components/AgentChoice.tsx",
-              "src/infrastructure/web/client/components/CommentItem.tsx",
-              "src/infrastructure/web/client/components/InboxItem.tsx",
-              "src/infrastructure/web/client/components/SendAgainButton.tsx",
-              "src/infrastructure/web/server.ts",
-              "src/model/workspace.ts",
-              "src/playbooks/hyperagentic/agents.ts",
-              "src/playbooks/hyperagentic/client.tsx",
-              "src/playbooks/hyperagentic/grilling-tree.tsx",
-              "src/playbooks/hyperagentic/server.ts"
-            ],
-            "fileCount": 19,
-            "artifacts": [],
-            "size": 41751
-          },
-          "taskId": "sig-29dac0a2.6"
-        }
+        "id": "names-cli",
+        "title": "Change the commands and the HTTP routes",
+        "description": "Give the commands, options, routes, and fields in results the names in the two tables on the plan page. Old ones do not exist any more. Routes name the initiative, and the hidden header disappears. Playbooks and extensions get the initiative in their routes as well. Update the scripts in this repository, the workflows, and `AGENTS.md`.",
+        "status": "pending",
+        "capability": "implement",
+        "dependsOn": [
+          "names-initiative",
+          "names-signal"
+        ],
+        "acceptance": [
+          "Every new command and route in the tables works",
+          "A request without an initiative cannot reach data of one",
+          "No result of a command or a route contains a word from the list of old words",
+          "The help text shows only new names: `bun test src/names.test.ts`",
+          "`bun run export:pages` works"
+        ]
       },
       {
-        "id": "step-agent-settings",
-        "title": "Save the settings of agents",
-        "description": "Save the settings of each agent with the initiative, including its model and thinking level. Save your own model or thinking level on your machine, where it takes priority. Atelier can tell for each value where it comes from. An agent without a model, or with one that its access does not offer, does not start and says what is missing. Save the skills, MCP servers, and tools of each agent with the initiative, by name. Keep names that are missing on this machine. The CLI lists and changes the skills, MCP servers, and tools of one or more agents by name, with patterns, and saves nothing if a name matches nothing. The settings screen reads and saves these settings from this step on, so the browser and the CLI never disagree. Tests: `src/agents.test.ts` and `src/agent-tools.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T02:49:20.883Z",
-        "note": "The settings of each agent are saved with the initiative, and your own model and thinking level on your machine. The browser and the CLI use the same files. Atelier can say where each value comes from and why an agent cannot start. The list of skills and MCP servers still comes from the simulation until the agents run on Pi.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/agent-tools.test.ts",
-              "src/agents.test.ts",
-              "src/application/agent-settings.ts",
-              "src/application/agent-tools.ts",
-              "src/application/agents-command.ts",
-              "src/application/atelier-service.ts",
-              "src/application/ports/workspace-repository.ts",
-              "src/cli.ts",
-              "src/infrastructure/agents/agent-tools.ts",
-              "src/infrastructure/agents/agents-cli.test.ts",
-              "src/infrastructure/agents/agents-cli.ts",
-              "src/infrastructure/agents/agents-server.ts",
-              "src/infrastructure/agents/model.ts",
-              "src/infrastructure/agents/settings-file.ts",
-              "src/infrastructure/agents/simulation.test.ts",
-              "src/infrastructure/agents/simulation.ts",
-              "src/infrastructure/persistence/filesystem-workspace-repository.ts",
-              "src/infrastructure/web/client/agents/AgentSettingsView.tsx",
-              "src/infrastructure/web/client/agents/AgentsNav.tsx",
-              "src/infrastructure/web/client/agents/source.ts",
-              "src/infrastructure/web/client/api.ts",
-              "src/infrastructure/web/client/shown-initiative.ts",
-              "src/infrastructure/web/server.ts",
-              "src/model/agents.ts"
-            ],
-            "fileCount": 25,
-            "artifacts": [],
-            "size": 82697
-          },
-          "taskId": "sig-29dac0a2.7"
-        }
+        "id": "names-agents",
+        "title": "Change what agents read",
+        "description": "Update the tools of the built-in agents, their system instructions, the instructions that the Playbook adds, the names of signal actions, and `SKILL.md`. Try it with a real agent on a copy of the workspace.",
+        "status": "pending",
+        "capability": "implement",
+        "dependsOn": [
+          "names-cli"
+        ],
+        "acceptance": [
+          "Every command in `SKILL.md` and in the instructions exists. A test checks this",
+          "A built-in agent handles a comment, a decision, and a plan step without calling an old command"
+        ]
       },
       {
-        "id": "step-controller",
-        "title": "Start and stop a controller",
-        "description": "Add `atelier controller --initiative <id>`. It connects to the web app, and a second one for the same initiative is refused. It reconnects after the web app restarts. Over this connection it claims, renews, and finishes tasks, and runs operations. The web app has no such interface today. Every call names its initiative. Changes by an agent are recorded as made by an agent. Today everything that arrives through the web app counts as made by you in the browser, so an agent could accept its own decision or answer your question. Claims of a controller last a few minutes and are renewed, so work is available again soon after a crash. Finishing one task keeps the duration of the claim. If a claim cannot be renewed, for example while the web app is down or the laptop sleeps, the instance pauses before the claim ends. It renews the claim before it continues, and ends the task if another agent has it. An instance ends when it loses its controller. The browser shows whether the controller is connected, or the command to start it. Ctrl+C stops the instances and gives their tasks back. From this step on, the screens show the state of the controller. Remove the simulated state, its file, and the actions that only the simulation needs. A part that is not built yet says so. Tests: `src/controller.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T02:57:34.954Z",
-        "note": "atelier controller connects to the web app, claims tasks for its instances, keeps the claims, and gives the tasks back when it stops. A second one is refused. An agent cannot approve or answer for you. The screens show the real state and say that agents cannot work yet.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/application/atelier-service.ts",
-              "src/application/signal-tasks.ts",
-              "src/cli.ts",
-              "src/controller.test.ts",
-              "src/infrastructure/agents/agents-server.ts",
-              "src/infrastructure/agents/app-link.ts",
-              "src/infrastructure/agents/controller-command.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/errors.ts",
-              "src/infrastructure/agents/hub-codes.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/instance-process.ts",
-              "src/infrastructure/agents/instance-protocol.ts",
-              "src/infrastructure/agents/model.ts",
-              "src/infrastructure/agents/peer.ts",
-              "src/infrastructure/agents/pi-filter.test.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/agents/simulated-instance.ts",
-              "src/infrastructure/agents/simulated-instance/instance.ts",
-              "src/infrastructure/agents/simulated-instance/process.ts",
-              "src/infrastructure/agents/simulated-instance/protocol.ts",
-              "src/infrastructure/agents/simulated-tasks.ts",
-              "src/infrastructure/agents/simulation.test.ts",
-              "src/infrastructure/agents/simulation.ts",
-              "src/infrastructure/web/client/agents/AgentsView.tsx",
-              "src/infrastructure/web/client/agents/InstanceConsole.tsx",
-              "src/infrastructure/web/client/agents/ModelAccess.tsx",
-              "src/infrastructure/web/client/agents/shared.tsx",
-              "src/infrastructure/web/client/agents/source.ts"
-            ],
-            "fileCount": 35,
-            "artifacts": [],
-            "size": 214831
-          },
-          "taskId": "sig-29dac0a2.8"
-        }
+        "id": "names-extension",
+        "title": "Change the extension interface",
+        "description": "Give everything that the package exports the new names, in the main entry, the client, the model, and the Playbooks. Move the embedded Playbook to it.",
+        "status": "pending",
+        "capability": "implement",
+        "dependsOn": [
+          "names-initiative",
+          "names-signal"
+        ],
+        "acceptance": [
+          "The embedded Playbook uses only the public interface",
+          "An extension from the tests, with a Playbook, a view, an operation, an agent, and a source for keys, works with the new names",
+          "The instructions for upgrading list every name that an extension has to change"
+        ]
       },
       {
-        "id": "step-model-access",
-        "title": "Manage the access to models",
-        "description": "The controller holds the access to models. All agents of an initiative share one access, and an agent can have its own instead. Support OpenRouter with a key and an address that you choose, such as the one for the EU. Keep a key and its address in the password store of the system, separately for each initiative and for each agent with its own key. No other initiative uses it. A new initiative has no key, and the browser asks for one. An extension can supply the key instead, once you allowed it on your machine. It learns which agent needs the key, and is asked for a new one when it expires or is rejected. Instances ask the controller before each request, so a new key applies right away. Where there is no password store, the controller reads the key from one documented environment variable, which applies to the initiative that you start it for. Do not use logins from Pi, or model keys that are set in your terminal, which Pi would use by itself. Instances start without these variables, and `/model` offers only what is set up in Atelier. The key never appears in logs, the browser, a plan, or the environment of an instance. The tasks of an agent wait while it has no access, and the browser says why. Connect the screen from the design, where you enter keys and see whether they work. If the service refuses a model or the budget of a key is used up, the task stops and says which of the two it was. The controller checks that Bun is new enough for the password store. Everything else keeps the current minimum version. Until instances exist, the tests ask for the key over the same connection that an instance will use. Tests: `src/agent-access.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:06:18.671Z",
-        "note": "Agents get access to models through the controller. Keys and addresses are kept in the password store per initiative and per agent, or supplied by an extension that the user allowed. Tested with a simulated service; no real key was used.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/cli.md",
-              "package.json",
-              "src/agent-access.test.ts",
-              "src/controller.test.ts",
-              "src/infrastructure/agents/controller-command.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/key-suppliers.ts",
-              "src/infrastructure/agents/model-access.ts",
-              "src/infrastructure/agents/model-errors.ts",
-              "src/infrastructure/agents/model.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/agents/secret-store.ts",
-              "src/infrastructure/extensions/workspace-extensions.ts",
-              "src/infrastructure/web/client/agents/AgentConnections.tsx",
-              "src/infrastructure/web/client/agents/AgentsView.tsx",
-              "src/infrastructure/web/client/agents/ModelAccess.tsx",
-              "src/infrastructure/web/server.ts",
-              "src/model/agents.ts",
-              "src/testing/agent-harness.ts"
-            ],
-            "fileCount": 21,
-            "artifacts": [],
-            "size": 84550
-          },
-          "taskId": "sig-29dac0a2.9"
-        }
+        "id": "names-browser",
+        "title": "Change the browser",
+        "description": "Change labels, tips, messages, empty screens, and dialogs, and the names of components and files. Use Reconcile instead of Align, Queue instead of batch, Iterations, Decisions, Sources, and Glossary. Say page or record instead of artifact. Put the initiative into every address that belongs to one, also in the static export, and remove the memory of the shown initiative that this replaces. Read every screen, because a list of words does not find a sentence that is only odd.",
+        "status": "pending",
+        "capability": "implement",
+        "dependsOn": [
+          "names-cli",
+          "names-extension"
+        ],
+        "acceptance": [
+          "Every screen was opened and read, in light and dark, and there are screenshots",
+          "Links between pages work, also in archived pages and old comments",
+          "An address opens the same initiative in every tab, also while another initiative is open",
+          "The count for the browser in `src/names.test.ts` is zero"
+        ]
       },
       {
-        "id": "step-pi-agents",
-        "title": "Run one task with Pi",
-        "description": "Each instance is a process that runs Pi through its SDK. It claims a task, works, and finishes it with its own result. Claims are renewed while it works. You can stop its task. It then closes as skipped with the reason that you stopped it, so you can send it again, also to another agent. The same happens when you shut the instance down or restart it at once. If a running task is withdrawn, for example because you put its step on hold or delete its comment, the instance stops working on it. In all these cases, the place for project files and the page become free only after the instance and its commands have stopped. A task never counts as done without a result from the agent. If an agent ends its turn without one, Atelier reminds it once to finish the task or to ask you. Without a result after that, the task fails, with its last message as the reason. A message that you type in a console is different: the end of the turn finishes it, and the answer is its result. Any task fails if the model provider still does not answer after the retries of Pi, or if the process ends unexpectedly. If the controller disappears, the instance shuts Pi down in the normal way, because commands that it started would otherwise keep running and change files. Until several instances are possible, each agent starts one when a task arrives. Agents get tools for the outline, pages, records, search, the plan overview, results, comments, and finishing a task, next to the operations that exist. Two operations exist today, and the rest is only in the CLI. Tools that change something always need the revision that the agent read. If a task that edits project files ends early, its result lists the files that changed since it started. The next task that edits files gets this list, and so does a second attempt. Atelier does not revert anything. Everything that imports Pi is in one folder, which the web app and the CLI do not load. Pi becomes a normal dependency, and its licenses are listed. Tests: `src/controller.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:17:09.710Z",
-        "note": "Built-in agents work on tasks. Each instance runs Pi in its own process, with tools for the workspace. Its commands end with the task, and the next agent learns which files a stopped task left changed. Tested with a simulated model only; there is no console and no cost limit yet.",
-        "result": {
-          "changes": {
-            "files": [
-              "THIRD_PARTY_LICENSES.md",
-              "bun.lock",
-              "docs/user/reference/cli.md",
-              "package.json",
-              "src/agent-instances.test.ts",
-              "src/application/signal-tasks.ts",
-              "src/application/source-overview.ts",
-              "src/atelier.test.ts",
-              "src/cli.ts",
-              "src/infrastructure/agents/atelier-tools.ts",
-              "src/infrastructure/agents/commands.ts",
-              "src/infrastructure/agents/controller-command.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/instance-process.ts",
-              "src/infrastructure/agents/instructions.ts",
-              "src/infrastructure/agents/model-variables.ts",
-              "src/infrastructure/agents/pi-filter.test.ts",
-              "src/infrastructure/agents/pi-filter.ts",
-              "src/infrastructure/agents/pi/browser-terminal.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/pi/models.ts",
-              "src/infrastructure/agents/pi/pi-filter.test.ts",
-              "src/infrastructure/agents/pi/pi-filter.ts",
-              "src/infrastructure/agents/pi/tools.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/agents/simulated-instance/instance.ts",
-              "src/infrastructure/agents/simulated-instance/process.ts",
-              "src/infrastructure/agents/simulated-instance/protocol.ts",
-              "src/infrastructure/changes/git-change-tracker.ts"
-            ],
-            "fileCount": 36,
-            "artifacts": [],
-            "size": 157531
-          },
-          "taskId": "sig-29dac0a2.10"
-        }
+        "id": "names-review-code",
+        "title": "Review the code and the interfaces",
+        "description": "Look for what the tests do not find: a new name that means something else, two names for one thing, comments in the code that describe the old model, stored data that no upgrade covers, and behavior that changed by accident. Compare with the glossary, term by term.",
+        "status": "pending",
+        "capability": "review",
+        "dependsOn": [
+          "names-agents",
+          "names-browser"
+        ],
+        "acceptance": [
+          "Every finding is fixed, or is on the page What is left with a reason"
+        ]
       },
       {
-        "id": "step-live-view",
-        "title": "Show the consoles",
-        "description": "Show the interface of Pi in the browser as the console of each instance. The filter for commands that do not fit is part of this. The console of a finished task can still be read. The history stays on your machine and survives a reload and a restart. Replace the simulated consoles with those of real instances. A console can fill the whole window, and you can switch to another instance there. You can scroll through everything with the wheel and the keyboard, and select text with the mouse to copy it. A link opens in your browser, and not on the machine of the controller.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:20:21.660Z",
-        "note": "The console of each instance shows the real interface of Pi. The record of a finished task can be read later, also after a restart, and stays on this machine for the last 200 tasks. Tried in the browser with a simulated model.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/agent-instances.test.ts",
-              "src/cli.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/run-history.ts",
-              "src/infrastructure/web/client/App.tsx",
-              "src/infrastructure/web/client/agents/AgentsView.tsx",
-              "src/infrastructure/web/client/agents/InstanceConsole.tsx",
-              "src/infrastructure/web/client/agents/addresses.test.ts",
-              "src/infrastructure/web/client/agents/addresses.ts",
-              "src/infrastructure/web/client/api.ts",
-              "src/infrastructure/web/client/components/AgentActivityBar.tsx",
-              "src/testing/agent-harness.ts"
-            ],
-            "fileCount": 15,
-            "artifacts": [],
-            "size": 31648
-          },
-          "taskId": "sig-29dac0a2.11"
-        }
+        "id": "names-docs",
+        "title": "Rewrite the documentation",
+        "description": "Read and rewrite the README, everything in `docs`, `SKILL.md`, the references, and `SECURITY.md`. Describe Atelier as it is now, with the words of the glossary, and fix what is stale or missing on the way. Add a glossary page for readers who do not have this workspace, and explain what happens when Atelier asks for an upgrade, for users and for authors of Playbooks. Check that the instructions for upgrading from 0.2.0 are complete, because an agent has to follow them without this workspace. Update the user guide for extensions with working examples.",
+        "status": "pending",
+        "capability": "author",
+        "dependsOn": [
+          "names-review-code"
+        ],
+        "acceptance": [
+          "Every page was read in full",
+          "Every command and example in the documentation was run",
+          "The glossary page matches the glossary of this initiative. A test compares them",
+          "`bun run check` and `bun test src/names.test.ts` pass"
+        ]
       },
       {
-        "id": "step-chat",
-        "title": "Write to an instance",
-        "description": "Type in the console of any instance. A message redirects a working instance, or waits until its tasks are done. To an idle instance, it is a new task that continues its context, until you use `/clear`, the idle time is over, or an unrelated task needs the instance. `/clear` empties the context, and Esc stops the task. Skills, prompt templates, and the allowed commands of Pi work. A message can approve a decision, and the decision links to it. Unsent text survives a reload. Tests: `src/agent-chat.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:25:46.411Z",
-        "note": "You can type to an agent in its console. While it works, a message changes its tasks or waits until they are done. Otherwise it is a new task whose answer is its result. A decision can link to the message that approved it.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/explanation/architecture.md",
-              "docs/user/reference/cli.md",
-              "src/agent-chat.test.ts",
-              "src/application/atelier-service.ts",
-              "src/application/signal-tasks.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/instructions.ts",
-              "src/infrastructure/agents/model.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/web/client/agents/AgentsView.tsx",
-              "src/model/playbook.ts",
-              "src/model/signals.ts",
-              "src/playbooks/hyperagentic/approvals.ts",
-              "src/playbooks/hyperagentic/client.tsx",
-              "src/playbooks/hyperagentic/playbook.ts",
-              "src/playbooks/hyperagentic/schemas.ts"
-            ],
-            "fileCount": 18,
-            "artifacts": [],
-            "size": 49767
-          },
-          "taskId": "sig-29dac0a2.12"
-        }
+        "id": "names-convert",
+        "title": "Upgrade the other project through the gate",
+        "description": "Ask the user where the project is. Commit its state or keep a copy. Start the new Atelier there, and give the prompt that it prints to a coding agent, first on a copy and then in the project itself. The agent also reads the pages, records, and extensions there, and changes old words where they mean something in Atelier. If the instructions are unclear, fix the instructions.",
+        "status": "pending",
+        "capability": "author",
+        "dependsOn": [
+          "names-docs"
+        ],
+        "acceptance": [
+          "Atelier starts there, the workspace is valid, and it has as many pages, records, comments, and iterations as before",
+          "The agent needed nothing that is not in the prompt and its file"
+        ]
       },
       {
-        "id": "step-agent-questions",
-        "title": "Let agents ask you",
-        "description": "When an agent needs your answer, it saves a question. You can answer it in the console or on its page. Both show the same question, and an answer in one closes it in the other. The task shows that it waits, and stays with its instance, so an answer does not create a second task. If the instance is gone, the task keeps waiting for your answer, and then becomes available with it. What you type or choose in a console is recorded as yours. It is sent separately from the tools of the agent, so an agent cannot answer for you. Pages that depend on an open question are marked as waiting. While it waits, the instance keeps its place for project files and the page that it is changing. Tasks that wait for either show a link to the question. If the instance is gone, both become free, and the next task that edits files learns which ones were changed. Tests: `src/agent-chat.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:34:02.228Z",
-        "note": "An agent can ask you something and wait. You answer in its console or on the page, and it continues in the same instance. Pages that depend on the answer show the question. Without the instance, another one continues once you answer.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/agent-chat.test.ts",
-              "src/agent-routing.test.ts",
-              "src/application/atelier-service.ts",
-              "src/application/signal-tasks.ts",
-              "src/application/task-routing.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/instructions.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/pi/tools.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/web/client/agents/AgentsView.tsx",
-              "src/infrastructure/web/client/components/DocumentCard.tsx",
-              "src/model/playbook.ts",
-              "src/model/tasks.ts",
-              "src/playbooks/hyperagentic/approvals.ts",
-              "src/playbooks/hyperagentic/playbook.ts",
-              "src/playbooks/hyperagentic/questions.ts",
-              "src/playbooks/hyperagentic/server.ts"
-            ],
-            "fileCount": 20,
-            "artifacts": [],
-            "size": 60387
-          },
-          "taskId": "sig-29dac0a2.13"
-        }
-      },
-      {
-        "id": "step-cost",
-        "title": "Track cost and use the cache",
-        "description": "Record tokens, cache use, and cost for every model request, including failed ones. Show them for each agent, task, and the initiative. An agent stops and asks you when its task group, including the scouts it sent, reaches the limit you set. You can let it continue with a higher limit, which applies right away. A price of zero that Pi only assumes counts as unknown, and the settings say that a limit cannot work without a price. Keep the start of each request identical for all instances of an agent, so providers can reuse it. The initiative can have a limit for each day, which is off until you enter an amount. When it is reached, no new task starts, also not from a message in a console, until you allow more for today or the next day begins on your clock. Running tasks finish, including their scouts. The browser shows why tasks wait. Tests: `src/agent-chat.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:40:45.253Z",
-        "note": "Atelier records tokens, cache use, and cost for every request, and shows them for each agent, task, and initiative. An agent stops at its limit and asks you. You can set a limit for each day under Costs. Without a price, the cost is unknown and the settings say that the limit cannot work.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/agent-chat.test.ts",
-              "src/application/atelier-service.ts",
-              "src/controller.test.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/model.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/agents/usage-log.ts",
-              "src/infrastructure/web/client/agents/AgentCosts.tsx",
-              "src/infrastructure/web/client/agents/AgentSettingsView.tsx",
-              "src/infrastructure/web/client/agents/AgentsView.tsx",
-              "src/infrastructure/web/client/agents/InstanceConsole.tsx",
-              "src/infrastructure/web/client/agents/source.ts",
-              "src/infrastructure/web/client/api.ts",
-              "src/infrastructure/web/server.ts",
-              "src/model/workspace.ts",
-              "src/testing/model-service.ts",
-              "src/usage-log.test.ts"
-            ],
-            "fileCount": 20,
-            "artifacts": [],
-            "size": 61788
-          },
-          "taskId": "sig-29dac0a2.14"
-        }
-      },
-      {
-        "id": "step-agent-setup",
-        "title": "Load instructions, skills, and MCP servers",
-        "description": "An instance gets the instructions of the agent, your additional instructions, the project files such as `AGENTS.md`, your skills, and your MCP servers, but only those that the settings of the agent allow. It has shell access unless you turn it off. Atelier asks once whether you trust the project, in the browser and in the terminal of the controller. Until you answer, agents work without the skills and MCP servers of the project, and the screen says so. No instance loads the `.env` files or the `bunfig.toml` of the project. Bun loads both by default before any code of Atelier runs, and a `bunfig.toml` can run code before you trust the project. The first line of the installed `atelier` program and the options for building the standalone program turn this off, and instances start with the same options. Whoever starts the source file with `bun` directly has to add the options, which is documented and used in the scripts of the project. Without them, or with a version of Bun that does not know them, the controller refuses to start. Check this on macOS and Windows as well, or list it as not tested. The file tools refuse `.env` files, and the instructions of each agent say not to read them. For a Self-Dev comment, the implementer works in the source folder of Atelier, which can be another folder than your project. Its instructions say to check after each change that the web app still starts, because without the web app it cannot renew its claim and has to pause. If the web app stays away, the controller names the changed files in its terminal, so that you or your own agent can repair them. A controller and its instances keep the code that they started with, and the browser says when a restart is needed. Tests: `src/agent-setup.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:47:16.398Z",
-        "note": "Agents get the project instructions and your skills and MCP servers, except what is off for them. Atelier asks once whether you trust a project before it loads its skills and servers. Agents cannot open .env files with their file tools, and Bun no longer loads .env and bunfig.toml of the project. Tested on Linux only, not on macOS or Windows.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "package.json",
-              "scripts/build-standalone.ts",
-              "src/agent-setup.test.ts",
-              "src/bin.ts",
-              "src/infrastructure/agents/app-link.ts",
-              "src/infrastructure/agents/bun-options.ts",
-              "src/infrastructure/agents/changed-files.ts",
-              "src/infrastructure/agents/code-version.ts",
-              "src/infrastructure/agents/commands.ts",
-              "src/infrastructure/agents/controller-command.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/instance-process.ts",
-              "src/infrastructure/agents/model.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/pi/mcp.ts",
-              "src/infrastructure/agents/pi/pi-filter.test.ts",
-              "src/infrastructure/agents/pi/secrets.ts",
-              "src/infrastructure/agents/pi/tools.ts",
-              "src/infrastructure/agents/project-trust.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/changes/git-change-tracker.ts",
-              "src/infrastructure/dotenv.ts",
-              "src/infrastructure/web/client/agents/AgentsView.tsx",
-              "src/infrastructure/web/client/agents/source.ts",
-              "src/testing/agent-harness.ts",
-              "src/testing/mcp-server.ts"
-            ],
-            "fileCount": 28,
-            "artifacts": [],
-            "size": 76056
-          },
-          "taskId": "sig-29dac0a2.15"
-        }
-      },
-      {
-        "id": "step-agent-conflicts",
-        "title": "Handle changes by others",
-        "description": "If an edit is outdated, it is rejected, and the agent reads the page again and merges its change. A task that waited for a page starts with what was just changed there and why. If two requests contradict each other, the agent asks you. If a decision changes while an agent applies it, the agent stops between two saves. A new task applies the new version and also corrects pages that were already changed. An agent that records a decision you approved requests the task to apply it itself, and does not edit the affected pages. Tests: `src/agent-conflicts.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:52:26.401Z",
-        "note": "A task that waited for a page starts with what was changed there and why. If a decision changes while an agent applies it, the agent's next save is refused and a new task applies the new version, including on pages that were already changed. An agent that records a decision requests that task instead of editing the pages. Tested with simulated agents. Whether a real model asks you about contradictions is only instructed, not enforced.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/agent-chat.test.ts",
-              "src/agent-conflicts.test.ts",
-              "src/agent-instances.test.ts",
-              "src/application/atelier-service.ts",
-              "src/application/earlier-changes.ts",
-              "src/application/signal-tasks.ts",
-              "src/application/task-routing.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/instructions.ts",
-              "src/model/operations.ts",
-              "src/model/tasks.ts",
-              "src/playbooks/hyperagentic/agents.ts",
-              "src/playbooks/hyperagentic/decision-tasks.ts",
-              "src/playbooks/hyperagentic/playbook.ts",
-              "src/playbooks/hyperagentic/request-decision-task.ts",
-              "src/playbooks/hyperagentic/server.ts",
-              "src/testing/model-service.ts"
-            ],
-            "fileCount": 19,
-            "artifacts": [],
-            "size": 50619
-          },
-          "taskId": "sig-29dac0a2.16"
-        }
-      },
-      {
-        "id": "step-agent-pool",
-        "title": "Run several instances of an agent",
-        "description": "Each agent has a minimum and a maximum number of instances. When a task arrives and none is free, a new instance starts, up to the maximum. An idle instance above the minimum stops after its idle time, and you can start one or shut one down. Further tasks wait in line, and the browser shows why. An instance that waits for your answer keeps its place. It counts toward the maximum. Tests: `src/agent-pool.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:54:43.135Z",
-        "note": "Each agent runs between its minimum and maximum number of instances, and idle ones above the minimum stop. You can start and shut down instances. In the test with five comments and two editors, two ran, three waited, and all five finished.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/agent-chat.test.ts",
-              "src/agent-pool.test.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/web/client/agents/AgentsView.tsx",
-              "src/testing/agent-harness.ts"
-            ],
-            "fileCount": 6,
-            "artifacts": [],
-            "size": 18675
-          },
-          "taskId": "sig-29dac0a2.17"
-        }
-      },
-      {
-        "id": "step-scout-calls",
-        "title": "Let agents send the scout",
-        "description": "Give every agent except the scout a tool that asks the scout a question, for example which tests fail and why. The scout runs commands and reads in its own context with its own model. It returns a short answer with exact quotes and the location of the full output. The instructions of each agent say when to use it before a large output arrives, and when not to. If a large output comes unexpectedly, the agent lets the scout read the file that Pi saved. The scout cannot call another agent, and a scout that was sent starts even if the maximum is reached. Stopping the agent also stops its scout. The cost counts toward the task that asked. It has no tools that edit files, so it never waits for the agent that sent it. A scout that was sent never waits for a model or for access. If it cannot start or loses its access, the agent learns why right away and continues without it. Tests: `src/agent-scout.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T03:59:06.521Z",
-        "note": "Every agent except the scout can send the scout with a question and gets only its short answer. A sent scout starts even at the maximum, never waits for a model or access, and stops with the agent that sent it. Its cost counts toward the task that asked. Tested with real Pi instances and a simulated model. I also fixed the list of changed files, which could miss an edit made in the first second of a task.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/agent-scout.test.ts",
-              "src/application/signal-tasks.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/pi/pi-filter.test.ts",
-              "src/infrastructure/agents/pi/tools.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/changes/git-change-tracker.ts",
-              "src/model/agents.ts",
-              "src/plan-overview.test.ts",
-              "src/playbooks/hyperagentic/agents.ts",
-              "src/testing/agent-setup.ts"
-            ],
-            "fileCount": 13,
-            "artifacts": [],
-            "size": 37469
-          },
-          "taskId": "sig-29dac0a2.18"
-        }
-      },
-      {
-        "id": "step-session-grouping",
-        "title": "Reply to comments and reuse the context",
-        "description": "Add replies to comments, because comments have no threads today. A reply is a new task, and its agent also gets the earlier comments and results of the thread. Your own agent gets them too. Tasks for the same agent that you send together about the same page form a task group for one instance, and each task still gets its own result. A follow-up in the same thread goes to the instance that still has the context. An idle instance keeps it for 30 minutes. You can set the time for each agent. Before it continues, the agent learns which pages changed since then. If the model or the instructions changed, or the instance is gone, the task starts with an empty context. Fixed rules decide this, not a model. If one task of a group needs your answer, the agent first finishes the others and everything that does not depend on the answer. With Auto, a reply goes to the agent that handled the thread last, also when its context is gone. If that agent is turned off, or it was your own agent, the usual rules for Auto apply. You can always choose another agent. Tests: `src/agent-sessions.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T04:05:23.755Z",
-        "note": "You can reply to a comment. The reply continues in the instance that still knows the conversation, which learns which pages changed since then. After the idle time, or with a new model or new instructions, it starts empty and gets the earlier comments. Comments sent together go to one instance per page. Tested with simulated agents and real Pi, and tried in a browser.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/agent-routing.test.ts",
-              "src/agent-sessions.test.ts",
-              "src/application/atelier-service.ts",
-              "src/application/conversation.ts",
-              "src/application/earlier-changes.ts",
-              "src/application/signal-tasks.ts",
-              "src/application/task-routing.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/web/client/App.tsx",
-              "src/infrastructure/web/client/api.ts",
-              "src/infrastructure/web/client/components/AgentChoice.tsx",
-              "src/infrastructure/web/client/components/CommentItem.tsx",
-              "src/infrastructure/web/client/components/CommentThread.tsx",
-              "src/infrastructure/web/client/components/SelfDevInspector.tsx",
-              "src/infrastructure/web/server.ts",
-              "src/model/index.ts",
-              "src/model/signals.ts",
-              "src/model/tasks.ts",
-              "src/model/threads.ts",
-              "src/model/workspace.ts"
-            ],
-            "fileCount": 24,
-            "artifacts": [
-              "record:glossary:term-agents-thread"
-            ],
-            "size": 68923
-          },
-          "taskId": "sig-29dac0a2.19"
-        }
-      },
-      {
-        "id": "step-manage-agents",
-        "title": "Reload, restart, and MCP servers",
-        "description": "Reload or restart one instance, the instances of an agent, or all of them. A working instance does this after its task, and a restart can also happen right away. List all MCP servers in one place with their state, and let you sign in, sign out, and reconnect there, once for all agents. Changed skills or tools of an agent reload only its instances. Tests: `src/agent-manage.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T04:12:24.174Z",
-        "note": "You can reload or restart one instance, an agent, or all of them. A working instance waits for its task unless you restart it now. MCP servers are listed under Agents, Connections, with their state, and you sign in there once for all agents. Tested with simulated agents, real Pi, and a simulated login service, and tried in a browser. A real MCP login has not been tested.",
-        "result": {
-          "changes": {
-            "files": [
-              "bun.lock",
-              "docs/user/reference/cli.md",
-              "package.json",
-              "src/agent-manage.test.ts",
-              "src/atelier.test.ts",
-              "src/infrastructure/agents/controller-command.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/instance-process.ts",
-              "src/infrastructure/agents/mcp-connections.ts",
-              "src/infrastructure/agents/model.ts",
-              "src/infrastructure/agents/pi/config-value.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/pi/mcp-connections.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/web/client/agents/AgentConnections.tsx",
-              "src/infrastructure/web/client/agents/ManageButtons.tsx",
-              "src/testing/mcp-login-server.ts"
-            ],
-            "fileCount": 18,
-            "artifacts": [],
-            "size": 69422
-          },
-          "taskId": "sig-29dac0a2.20"
-        }
-      },
-      {
-        "id": "step-settings-screen",
-        "title": "Complete the settings screen",
-        "description": "Choose active agents, additional instructions, models, thinking levels, shell access, minimum and maximum instances, idle time, and cost limits in the browser. It shows the models, skills, and MCP servers that Pi found, what failed to load, and which values are shared or yours. Changes apply from the next task on. Turn skills, MCP servers, and single tools on or off for each agent. Lists of skills and tools have buttons for all, none, and invert. A change from the CLI shows up in an open browser.",
-        "status": "done",
-        "completedAt": "2026-12-27T04:14:46.079Z",
-        "note": "The settings screen has everything from the plan. It now also shows what could not be read, why an agent cannot start, and a chosen model that is not offered. Without a controller, it lists what was found before. Tested with real Pi and tried in a browser with and without a controller.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/cli.md",
-              "src/agent-manage.test.ts",
-              "src/application/atelier-service.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/mcp-connections.ts",
-              "src/infrastructure/agents/model.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/pi/mcp-connections.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/infrastructure/web/client/agents/AgentConnections.tsx",
-              "src/infrastructure/web/client/agents/AgentSettingsView.tsx",
-              "src/infrastructure/web/client/agents/LoadProblems.tsx",
-              "src/infrastructure/web/client/agents/McpStatus.tsx",
-              "src/tasks.test.ts"
-            ],
-            "fileCount": 15,
-            "artifacts": [],
-            "size": 21164
-          },
-          "taskId": "sig-29dac0a2.21"
-        }
-      },
-      {
-        "id": "step-shared-plan",
-        "title": "Finish a plan with several agents",
-        "description": "No agent sees the end of a shared plan. When you executed a plan and none of its tasks is unfinished any more, Atelier therefore creates one task for the editor, which has the checks of the plan run and submits the build report. The report says which steps are left. Running a single step does not create a report. Trying steps again continues the execution they belong to, so a new report replaces the earlier one afterwards. An agent that got the whole plan does this itself, as today. The general instructions tell every agent to skip dependent steps and to submit the report, so limit them to an agent that got the whole plan. If your project or you tell agents to commit, an agent commits before it finishes its task, adds only its own files by name, and only one commit runs at a time. The commit for the report includes the last results of the plan. If a review finds a problem, the review step fails with its findings, and the steps that depend on it do not start. The findings name the step that they are about. One click opens that step again and sends it with the findings to the agent with its capability. Afterwards the review runs again, and if it passes, the skipped steps continue. The agent that does a step runs the acceptance checks of the step before it finishes, fixes what fails, and reports each result. If its shell is off, it asks the scout to run them. A check that did not run is reported as not run, and never as passed. A step with a failed check does not count as done. Checks must not run on the half-finished code of another agent. Before an agent runs checks for a step, a review, or the report, also through the scout, it takes the place for project files, unless it has it already, and gives it back afterwards. Reading and reviewing code does not need the place. Tests: `src/plan-overview.test.ts`.",
-        "status": "done",
-        "completedAt": "2026-12-27T04:24:07.457Z",
-        "note": "A plan that built-in agents share now ends with one task for the editor, which has the checks run and submits the build report. Trying steps again leads to a new report. Each step shows its checks as passed, failed, or not run, and a step with a failed check cannot be done. If a review fails, one button sends its findings to the step and runs the review again. Agents take the project files while checks run, and only one commits at a time. All of this was tested with simulated agents, not with a real model.",
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/explanation/architecture.md",
-              "docs/user/reference/cli.md",
-              "src/application/atelier-service.ts",
-              "src/application/signal-tasks.ts",
-              "src/application/source-overview.ts",
-              "src/cli.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/instructions.ts",
-              "src/infrastructure/agents/pi/instance.ts",
-              "src/infrastructure/agents/pi/tools.ts",
-              "src/infrastructure/agents/protocol.ts",
-              "src/model/signals.ts",
-              "src/model/tasks.ts",
-              "src/plan-overview.test.ts",
-              "src/playbooks/hyperagentic/agents.ts",
-              "src/playbooks/hyperagentic/client.tsx",
-              "src/playbooks/hyperagentic/plan-step-tasks.ts",
-              "src/playbooks/hyperagentic/playbook.ts",
-              "src/playbooks/hyperagentic/schemas.ts",
-              "src/playbooks/hyperagentic/server.ts"
-            ],
-            "fileCount": 21,
-            "artifacts": [
-              "record:glossary:term-agents-execution"
-            ],
-            "size": 101354
-          },
-          "taskId": "sig-29dac0a2.22"
-        }
-      },
-      {
-        "id": "step-agent-binary",
-        "title": "Run agents in the standalone program",
-        "description": "The standalone program starts copies of itself and brings the files that Pi reads, including those for MCP servers, `/export`, and images. The way Pi uses MCP servers by default fails in it today. It ignores the `.env` and `bunfig.toml` files of the project. A script builds it for the current system, runs a controller with a simulated model, and calls a tool of an MCP server.",
-        "status": "done",
-        "completedAt": "2026-12-27T04:31:19.898Z",
-        "note": "The standalone program runs agents. It starts copies of itself and brings the files that Pi reads. On Linux x64, a check builds it and runs a controller with a simulated model. The agent calls a tool of an MCP server with the default settings, reads a large image, and exports its session, and the .env and bunfig.toml of the project are ignored. The program grows from 204.6 to 220.4 MB. macOS and Windows were not tested.",
-        "result": {
-          "changes": {
-            "files": [
-              ".github/workflows/ci.yml",
-              "THIRD_PARTY_LICENSES.md",
-              "docs/user/reference/cli.md",
-              "package.json",
-              "scripts/build-standalone.ts",
-              "scripts/check-agents-binary.ts",
-              "scripts/standalone-entries.ts",
-              "src/embedded-assets.ts",
-              "src/infrastructure/agents/instance-process.ts",
-              "src/infrastructure/agents/pi/serve-file.ts"
-            ],
-            "fileCount": 10,
-            "artifacts": [],
-            "size": 24559
-          },
-          "taskId": "sig-29dac0a2.23"
-        }
-      },
-      {
-        "id": "step-agents-docs",
-        "title": "Open the agents to everyone and document them",
-        "description": "Show the agents outside Self-Dev mode too, and remove what is left of the simulation. The simulated model stays for tests. Document agents, the controller, settings, and what instructions cannot prevent, including that a shell gets around the rule for project files. The instructions for agents explain the commands that list and change skills and tools. Explain how to write an extension that supplies a key.",
-        "status": "done",
-        "completedAt": "2026-12-27T04:34:11.964Z",
-        "note": "The Agents screen and the choice of an agent are visible without Self-Dev mode, except in a static export. A guide explains how to run agents, and the security policy says what their instructions cannot prevent, such as a shell that gets around the rule for project files. In a browser, with a simulated model: chose a model, sent a comment, watched it, reloaded, redirected it, stopped a second one, and saw the costs.",
-        "result": {
-          "changes": {
-            "files": [
-              "README.md",
-              "SECURITY.md",
-              "SKILL.md",
-              "docs/README.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/run-agents.md",
-              "docs/user/tutorials/getting-started.md",
-              "src/infrastructure/web/client/App.tsx",
-              "src/infrastructure/web/client/components/AgentChoice.tsx",
-              "src/infrastructure/web/client/components/PhaseOutline.tsx"
-            ],
-            "fileCount": 10,
-            "artifacts": [],
-            "size": 17469
-          },
-          "taskId": "sig-29dac0a2.24"
-        }
-      },
-      {
-        "id": "step-agent-comparison",
-        "title": "Compare one model with a model for each agent",
-        "description": "Handle the same comments, one decision, and a small plan twice, with one strong model for everything and with a model for each agent. Compare cost, time, and corrections. This run uses real models, so the agent asks you first. Everything else is finished without it.",
-        "status": "done",
-        "completedAt": "2026-12-27T07:52:45.913Z",
-        "note": "Compared Claude Sonnet 5.6 for everything with a model for each agent, once, with real models. One model cost $0.29 and took 73 seconds. A model for each agent cost $0.46 and took 194 seconds, because Gemini 4 Neon needed $0.38 for the hard code step and Sonnet $0.06. The other agents cost 62% less. All results were right on both sides. One task stayed open, because the editor tried to commit without being asked.",
-        "result": {
-          "taskId": "sig-29dac0a2.25"
-        }
-      }
-    ],
-    "archivedSteps": [
-      {
-        "id": "step-core-contracts-and-open-types",
-        "title": "Define minimal Core domain types and public PlaybookBundle contract",
-        "description": "Make PhaseId an open string, strip BuiltinDocumentType literals (keep only \"note\" + open string), widen TemplateBlockKind to guidance-banner | markdown-sections | open string, widen CommentTarget.kind and SignalAction, generalize ArchivedIteration to pagesByPhase/phaseSnapshots/collections/artifacts, and define CollectionSpec, AlignmentPolicy, ArchivePolicy, PlaybookMigrationStep, and PlaybookBundle in src/model/.",
-        "status": "done",
-        "completedAt": "2026-12-26T00:50:24Z"
-      },
-      {
-        "id": "step-core-persistence-and-migrations",
-        "title": "Shrink WorkspaceRepository to generic collections and add automatic version-skew migration",
-        "description": "Replace 7 entity-specific repository CRUD groups with generic records(collection) methods on WorkspaceRepository; implement storage-private v1->v2 physical layout upgrade in FilesystemWorkspaceRepository (legacy entity dirs -> records/<collection>/, legacy playbooks/ & templates/ -> extensions/); implement Core's automatic migration dispatcher invoking Playbook logical migrations via storage-agnostic MigrationContext and emitting migrate signals for LLM-assisted steps.",
-        "status": "done",
-        "completedAt": "2026-12-26T00:50:24Z"
-      },
-      {
-        "id": "step-core-engines-and-uniform-cli",
-        "title": "Generalize Core engines (drift, search, validation, archive, impact) and uniform atelier record CLI",
-        "description": "Remove all hardcoded docTypes and 4-phase assumptions from dependencies.ts, playbook.ts, search.ts, validation.ts, impact-report.ts, and AtelierService; delegate alignment, archive, and domain validation to PlaybookBundle policies; replace legacy Absorb & Remove with the Core Archive contract; implement uniform atelier record upsert|get|list|delete --collection <name> and remove bespoke per-entity CLI subcommands while keeping <3 KB outline, context --for, patch-page, compact acks, and warm listen.",
-        "status": "done",
-        "completedAt": "2026-12-26T00:50:24Z"
-      },
-      {
-        "id": "step-server-namespaced-routes-and-client-registries",
-        "title": "Enforce namespaced /api/ext/<namespace>/ sub-routers and minimal Core client shell registries",
-        "description": "Mount every Playbook and Extension server module on an isolated Hono sub-router at /api/ext/<namespace>/ with slug validation, duplicate-namespace rejection, and storage-agnostic PlaybookServerContext (no workspaceDir); expose registerBlocks, registerInlineEmbed, registerSidebarViews, registerPlaybookViews, and extensionApiUrl in software-atelier/client; trim App.tsx, DocumentCard.tsx, and MarkdownViewer.tsx to 2 Core blocks plus open registries compatible with standalone binary builds.",
-        "status": "done",
-        "completedAt": "2026-12-26T00:50:24Z"
-      },
-      {
-        "id": "step-embedded-hyperagentic-bundle",
-        "title": "Migrate Embedded Hyperagentic Playbook onto the public PlaybookBundle contract",
-        "description": "Move Question, Diagram (including [[diagram:...]] embed & SVG validator), CodebaseExplorer, Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, BuildReport, grilling-tree, 4 collection link-strip blocks, PhaseFrontPage, ImpactReportView, InitiativeFrontPage, 16 templates with archivePolicy, AlignmentPolicy, ArchivePolicy, logical v1->v2 MigrationPolicy, scoped /api/ext/hyperagentic-software/* routes, and skill-fragment.md into src/playbooks/hyperagentic/ using strictly public Core APIs.",
-        "status": "done",
-        "completedAt": "2026-12-26T00:50:24Z"
-      },
-      {
-        "id": "step-fitness-tests-and-docs-sync",
-        "title": "Add architectural fitness functions, custom Playbook E2E proof, v1 auto-migration fixture test, and sync docs",
-        "description": "Add automated tests in src/atelier.test.ts covering m-core-zero-hyperagentic-refs, m-second-playbook-proof (2-phase RFC Playbook with custom collection, block, scoped /api/ext/rfc/* route, alignment & archive hooks), m-uniform-record-cli-parity, and m-seamless-auto-migration (copied v1 .atelier/ fixture); update SKILL.md and docs/ (cli.md, architecture.md, extend-atelier.md) to match the uniform CLI and unified .atelier/extensions/<name>/ layout.",
-        "status": "done",
-        "completedAt": "2026-12-26T00:50:24Z"
-      },
-      {
-        "id": "step-baseline",
-        "title": "Record how the current workflow performs",
-        "description": "Write a repeatable script for two scenarios: a batch of four comments in which one cannot be done, and one approved decision that affects three pages. Record the number of CLI calls, the size of their output, and whether the final status is correct. This gives the later steps something to compare with. The baseline follows the current instructions in SKILL.md, including reading, checking, and aligning the pages, and does not add unnecessary calls. The list of calls is saved with the result, so you can check that the comparison is fair.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:00:25Z"
-      },
-      {
-        "id": "step-contract",
-        "title": "Load extensions in the CLI and extend the Playbook contract",
-        "description": "Today only the web server loads extensions, so the CLI ignores their operations and checks. Load the Playbook part of extensions before a workspace is opened, in both the CLI and the web server, without starting web routes in the CLI. If the Playbook of the initiative itself fails to load, the initiative can be read but not migrated or changed. This fixes an existing bug: the CLI currently uses the default Playbook instead and overwrites the version and phases of the initiative, even when it only reads. Another extension that fails to load causes a warning. Add three optional functions to the public Playbook contract. The first tells Core whether a record that a task waits for is settled, such as an answered question. The second tells Core whether the source of a task, such as a plan step, still wants a result, and saves that result. The third checks a record before it is saved. It can see the previous version, other records, comments, and whether the change comes from the browser or the CLI.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:02:43Z"
-      },
-      {
-        "id": "step-name-initiative",
-        "title": "Let commands name the initiative they work on",
-        "description": "Today every read and save uses the initiative that is open. Add an --initiative option to all commands that read or change an initiative. listen tells the agent which initiative the work belongs to and includes the option in the commands it suggests. Naming an initiative does not open it in the browser. Without the option, commands use the open initiative as they do today. There is one exception: if an agent holds work from another initiative, a command that changes something without the option is rejected and asks for it, so a forgotten option cannot change the wrong page. The browser names the initiative too. A tab keeps showing its own initiative until you switch it in that tab. If another one is opened elsewhere, the tab tells you and offers to switch. So an unsaved edit, comment, or answer stays on the screen and is saved where you started it. Today the tab switches by itself, and such a draft can disappear or be saved to the wrong initiative. Inbox entries say which initiative they belong to.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:05:57Z"
-      },
-      {
-        "id": "step-task-model",
-        "title": "Add tasks to Core",
-        "description": "Each comment, plan step, or other item in a signal gets a task when the signal is sent, with a link to its source and its initiative. A task is ready, running, waiting, done, failed, or closed without a result, and has its own summary, reason, and claim. A ready task becomes running when an agent claims it, and ready again when the claim expires or is released. A waiting task becomes ready when its question is settled or deleted. Withdrawing work closes a ready, running, or waiting task. Done, failed, and closed are final. Sending failed work again creates a new task. The status of a signal is derived from its tasks. Signals that already exist get their tasks when they are read, and find their initiative through their comment. Time spent waiting for you does not count as agent time in the impact report. This also fixes two existing bugs: a result is lost if you switch initiatives while an agent works, and deleted or resolved comments are still delivered.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:12:33Z"
-      },
-      {
-        "id": "step-task-cli",
-        "title": "Let agents finish tasks one by one",
-        "description": "listen claims all ready tasks of a signal together and returns them. A new command finishes one or more tasks as done, failed with a reason, skipped with a reason, or waiting for a question that exists. Skipped means that nobody tried: the task closes, and a comment stays open or a plan step goes back to Todo with the reason. Finishing a task also renews the claim on the others. Related tasks can be finished together with one summary. ack finishes the remaining ready and running tasks. Atelier checks the question when a task starts waiting and on every listen, so an answer that came early, through the CLI, or through Git also counts. If a task waits for a question, its answer is delivered with the task. The separate request that an answer sends today is skipped, or withdrawn if no agent has received it yet. Tasks that wait for the same question are delivered together. listen skips work of an initiative whose Playbook cannot be loaded, prints a warning, and still delivers work from other initiatives. The skipped work is delivered once the Playbook loads.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:13:56Z"
-      },
-      {
-        "id": "step-plan-step-tasks",
-        "title": "Give each plan step its own task",
-        "description": "Execute Actionable sends one item for each step instead of one item for all steps. Steps that already have an unfinished task are not sent again. Finishing a task saves the result in its step. A step that is done shows as Done, a step that failed shows as Blocked with its reason and a button to try again, and a step that waits for you shows as Waiting with a link to its question. If a step fails or waits, the agent continues with steps it considers independent. A step that depends on a waiting step waits for the same question. A step that depends on a failed step is skipped and goes back to Todo with the reason. If the plan is replaced and a step no longer exists, its task closes without a result.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:16:15Z"
-      },
-      {
-        "id": "step-task-ui",
-        "title": "Show the result of each comment and plan step",
-        "description": "The activity bar shows progress, such as 3 of 4. A failed comment stays open with its reason and a button to send it again. A waiting comment links to its question. The inbox lists the results separately instead of one summary for the whole batch. A plan step shows whether an agent is working on it, and links to the question it waits for. Every failed or skipped result in the inbox has a button to send it again, because requests such as a migration have no comment or step to send again from.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:18:06Z"
-      },
-      {
-        "id": "step-operation-contract",
-        "title": "Add the operation contract",
-        "description": "An operation has a name, a description, an input format, a result format, and the code that runs it. Every result lists what the operation checked and any conflict it found. Core, Playbooks, and extensions register operations in the same way, and two operations with the same name are an error. Add atelier operation list, describe, and run. The agent instructions list the operations from the same definitions, and include those of extensions when a workspace is given. An operation runs in the initiative that the command names.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:20:05Z"
-      },
-      {
-        "id": "step-keep-outdated",
-        "title": "Keep the outdated mark until a page is aligned",
-        "description": "Today, saving a page or record accepts all changes it depends on. After this step, saving only registers links that this save itself adds. Everything that was outdated stays outdated until it is aligned, including a page that is outdated because a new decision affects it. Core can also align a page with one change instead of all changes, which incorporate-decision needs. The instructions for agents and the browser say that a page has to be aligned after it is updated.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:21:02Z"
-      },
-      {
-        "id": "step-change-set",
-        "title": "Build apply-change-set",
-        "description": "Edits several pages and records in one call. It checks every revision and prepares every edit before it saves anything, then returns the new revisions. Pages that were outdated stay marked as outdated. If the process is killed while saving, some files may already be changed. The result of validation then shows what is inconsistent.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:22:38Z"
-      },
-      {
-        "id": "step-approval-link",
-        "title": "Require your approval for accepted decisions",
-        "description": "A new decision starts as proposed. To accept one, an agent links to your comment, an answered question, or a quote of your message. Atelier checks that the comment is yours or that the question is answered, and shows whether the answer was given in the browser or through the CLI. It cannot check a quote or an answer given through the CLI, so it shows them for you to judge. You can also accept a decision with a button in the browser. The approval keeps a copy of your words, so it stays readable if the comment is deleted. Changing the verdict of an accepted decision needs a new approval. Decisions that are already accepted stay accepted, also when they are saved again without a status.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:24:40Z"
-      },
-      {
-        "id": "step-incorporate-decision",
-        "title": "Build incorporate-decision",
-        "description": "Takes an accepted decision, the revision the agent read, and the edits. The agent can also list pages that depend on the decision but need no change. The operation applies the edits as a change set, records a link to the decision in every listed page, and validates the workspace. It marks those pages as aligned with this decision, with anything they newly depend on through it, and with each other as far as the changes come from this operation. If something else they depended on before has changed, they stay marked as outdated for that. The result contains the changed pages, their revisions, and other pages with a link to the decision that were not listed. It rejects decisions that are not accepted.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:25:52Z"
-      },
-      {
-        "id": "step-decision-links",
-        "title": "Make missing decision links visible",
-        "description": "Validation warns about an accepted decision that no page links to. A decision can state that it affects no page. Decisions that only belong to closed iterations do not cause a warning, so validation has to receive the closed iterations. The page of a decision and the page itself show the links in both directions. Eight accepted decisions in this workspace have no page today: link each one, or record that it affects no page, and list the choices in the build report. Other workspaces that use validate --strict can get new warnings, so the documentation mentions it.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:27:51Z"
-      },
-      {
-        "id": "step-docs-compare",
-        "title": "Update the documentation and compare",
-        "description": "Update SKILL.md, the CLI reference, the architecture page, and the guide for extensions, including an example operation in an extension. Run the script from the first step again and record the difference.",
-        "status": "done",
-        "completedAt": "2026-12-26T19:28:59Z"
+        "id": "names-review-final",
+        "title": "Review everything together",
+        "description": "Start with an empty folder and follow the tutorial. Then use the browser, the CLI, a built-in agent, and an extension. Read the documentation next to them. Remove the counts from the check for names, so that it allows nothing that is not on the list of exceptions.",
+        "status": "pending",
+        "capability": "review",
+        "dependsOn": [
+          "names-convert"
+        ],
+        "acceptance": [
+          "All checks of this plan pass",
+          "No old word is left without a written reason"
+        ]
       }
     ],
     "checks": [
       {
-        "id": "check-agent-definitions",
-        "label": "Agents, capabilities, and settings",
-        "description": "An extension adds an agent and a capability. The six agents are listed with their instructions. Additional instructions are added for one agent in one initiative and do not appear in another. A personal model choice never appears in a shared file. An old plan opens, and its steps show that they have no capability. A plan that an older process would shorten keeps its new fields.",
-        "command": "bun test src/agents.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-routing",
-        "label": "Which agent gets which task",
-        "description": "Each kind of request goes to the agent in the Auto table, and a choice by the user wins. A Self-Dev comment goes to the implementer. Accept and apply creates one task for the editor, and Accept creates none. Two agents never get the same task. Of two tasks that edit project files, one waits while a research step runs. A step waits for its dependencies, also if they are archived. If the first of three steps fails, the other two close as skipped, and executing the plan again does not leave any step waiting forever. A step can be sent while the one it depends on already runs. Your own agent that holds a whole plan can still finish each step. If it disappears, no step is stuck. Two initiatives share the place for project files. Your own listener gets only what is left while a controller is connected, and everything after it stops. A short restart of the web app gives it nothing extra. Its `ack` without a claim leaves the tasks of built-in agents alone. A step without a capability goes to your own listener. A task for an agent without a model waits and says so, and it starts when you choose a model.",
-        "command": "bun test src/agent-routing.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-overlap",
-        "label": "Conflicts and changed decisions",
-        "description": "Two comments on one page are sent separately. The second one waits, shows why, and then learns what the first one changed. If it asks for the opposite, the agent asks you. If two instances still save the same page at once, one is rejected, reads the page again, and both changes are in the result. A tool that changes something without a revision is refused. You change a decision after one of three pages was edited, and all three end up correct.",
-        "command": "bun test src/agent-conflicts.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-shared-work",
-        "label": "Seeing each other's work",
-        "description": "The second agent receives the result of the step it depends on and one line for each other related step. It can open the result of any step. The turns of another agent appear nowhere. After the last step, one task runs the checks and submits the report, also if a step failed. After the failed step is tried again and passes, a new report replaces it. A step whose check fails does not count as done, and a check that did not run is shown as not run. A review that finds a problem stops the steps after it. One click sends the findings to the reviewed step, the review runs again, and the plan continues. A review runs its tests only while no other task is changing project files. A commit contains only the files of one task. For a plan with twenty finished steps, the overview stays under 4 KB.",
-        "command": "bun test src/plan-overview.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-controller",
-        "label": "Controller and instances",
-        "description": "With a simulated model, an editor resolves three comments and leaves one open with a reason. The web app restarts while an agent works, and the work continues. If it stays away longer than a claim lasts, no task is worked on twice. If a Self-Dev change stops the web app from starting, the implementer can repair it while its claim lasts, and after that the controller names the changed files. The controller is killed, its instances and their running commands end, and another agent gets only the unfinished tasks within a few minutes, with the list of files that were changed. An agent cannot accept its own decision or answer your question. A second controller is refused. Stopping a task closes it, no other instance picks it up, and you can send it to another agent. If you put a step on hold while an agent works on it, the next task that edits files starts only after that agent has stopped. An agent that ends its turn without a result is reminded once, and then its task fails. So does a task whose provider stays unavailable. Untrusted project skills do not load. A value in a `.env` file does not reach an instance, its file tools refuse to read it, and the `bunfig.toml` of the project does not run. No credential appears in the workspace, a response, or a log.",
-        "command": "bun test src/controller.test.ts src/agent-instances.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-pool",
-        "label": "Several instances at once",
-        "description": "With five comments and a maximum of two editors, two run and three wait, and all five finish. Afterwards, the editors stop when their idle time is over, and one assistant keeps running. A lower maximum never ends a running task.",
-        "command": "bun test src/agent-pool.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-scout",
-        "label": "Sending the scout",
-        "description": "An agent asks which tests fail. The scout reads a long log, and only its short answer reaches the agent, with the location of the full log. This works while the maximum of scouts is reached. The scout has no tool to call another agent. If the scout fails, has no model, or has a rejected key of its own, the agent learns why and can continue. Stopping the agent stops the scout. The cost appears under the task that asked.",
-        "command": "bun test src/agent-scout.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-grouping",
-        "label": "Reused context",
-        "description": "Three comments sent together about one page run in one instance, and each gets its own result, also when one of them fails. If the second one needs your answer, the third is finished before you answer. A comment on another page starts with an empty context. A reply after ten minutes goes to the same instance, which learns that the page changed. A reply on the next day goes to the agent that handled the thread last. A reply after the time limit, or after the model changed, starts with an empty context, and so does an unrelated comment on the same page.",
-        "command": "bun test src/agent-sessions.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-chat-cost",
-        "label": "Messages, questions, and cost",
-        "description": "A question can be answered in the console or on its page, and the task continues once. While an agent waits for you, no other task edits project files, and each task in line shows the question. Research goes on. If the instance is gone, the place is free, and nobody asks you the same question again. Pages that depend on the question are marked as waiting. A second message in a console still knows the first one, and a plain answer finishes it without a reminder. A message redirects a working instance, and one for afterwards waits. A decision links to the message that approved it. The totals for agents, tasks, and the initiative agree, and a failed request is counted. An agent stops at its limit and continues when you raise it. When the limit for the day is reached, the running task finishes and the next one waits until you allow more or the next day begins. A model without a price shows an unknown cost, and the settings say that limits do not count it.",
-        "command": "bun test src/agent-chat.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-console-commands",
-        "label": "Commands in a console",
-        "description": "Every built-in command of Pi that does not fit is refused, also during a task and after the context was emptied. None of them is in the menu. No key ends the process. A new version of Pi has to pass this first. A long output can be scrolled, also in a browser that connects later.",
-        "command": "bun test src/infrastructure/agents/pi/pi-filter.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-model-access",
-        "label": "Access to models",
-        "description": "With a simulated OpenRouter, every request goes to the chosen address. A new key applies during a task. After a rejected key, an extension supplies a new one and the task continues. The key is not in logs, in what the browser receives, or in the environment of an instance. A model key from the terminal does not reach an instance, and its models are not offered. A second initiative does not get the key of the first one and asks for its own. An agent with its own access uses its own key and address, and keeps working when the shared key is rejected. A changed extension gets no login until you allow it again. A refused model and a used-up budget are reported as such, and not as a wrong key.",
-        "command": "bun test src/agent-access.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-manage-agents",
-        "label": "Reload and restart",
-        "description": "A reload keeps the context and finds a new skill and MCP server. A restart uses the current settings. Both wait for the task unless you choose now. Signing in to an MCP server reaches every instance.",
-        "command": "bun test src/agent-manage.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-agent-tools",
-        "label": "Skills and tools of each agent",
-        "description": "An agent does not get a skill, server, or tool that is off for it, and other agents still do. A new tool of a server is off once you picked tools, and a new skill is on. A server that is missing on this machine stays in the settings. The CLI and the browser change the same settings, and a wrong name changes nothing.",
-        "command": "bun test src/agent-tools.test.ts src/agent-setup.test.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-agents-browser",
-        "label": "In a real browser",
-        "description": "Choose a model, comment, watch the agent work, redirect it, stop it, and see its cost. Reload in the middle, and nothing is lost.",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-binary",
-        "label": "Standalone program",
-        "description": "The standalone program for the current system runs a controller with a simulated model and calls a tool of an MCP server. Report how much larger it becomes.",
-        "command": "bun run scripts/check-agents-binary.ts",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-boundaries",
-        "label": "Core and Playbook boundaries",
-        "description": "Core does not refer to the Playbook, and only one folder imports the Pi SDK. The web app and the CLI do not load it.",
-        "command": "bun test src/atelier.test.ts",
+        "id": "check-names",
+        "label": "No old names",
+        "description": "The check for names finds no old word in code, labels, help texts, instructions, and documentation, except where a reason is written down.",
+        "command": "bun test src/names.test.ts",
         "kind": "fitness-function"
       },
       {
-        "id": "check-all-tests",
-        "label": "All tests",
-        "command": "bun test",
+        "id": "check-gate",
+        "label": "Upgrade gate",
+        "description": "A workspace with an older version of Core or of a Playbook is refused with a prompt, and is not changed. A current one opens.",
+        "command": "bun test src/upgrade-gate.test.ts",
         "kind": "invariant"
+      },
+      {
+        "id": "check-tests",
+        "label": "All tests",
+        "description": "Everything that worked before still works.",
+        "command": "bun test",
+        "kind": "acceptance"
       },
       {
         "id": "check-types",
         "label": "Types",
+        "description": "The code compiles, including the embedded Playbook and the extension from the tests.",
         "command": "bun run typecheck",
         "kind": "invariant"
       },
       {
         "id": "check-format",
-        "label": "Code and documentation format",
+        "label": "Format and lint",
+        "description": "Code and documentation follow the rules of the project.",
         "command": "bun run check",
-        "kind": "invariant"
-      },
-      {
-        "id": "check-client",
-        "label": "Client build",
-        "command": "bun run build:client:prod",
-        "kind": "invariant"
+        "kind": "acceptance"
       },
       {
         "id": "check-workspace",
-        "label": "Workspace",
+        "label": "This workspace",
+        "description": "The upgraded workspace is valid, without errors and warnings.",
         "command": "bun run src/bin.ts validate --strict --workspace .atelier",
-        "kind": "invariant"
+        "kind": "acceptance"
+      },
+      {
+        "id": "check-binary",
+        "label": "Linux program",
+        "description": "The program for one file still builds and runs agents.",
+        "command": "bun run check:binary",
+        "kind": "acceptance"
       }
     ],
     "measures": [
       {
-        "id": "m-agent-cost",
-        "metric": "Cost of the same work with a model for each agent, compared with one strong model for everything",
-        "target": "At least 40% lower",
+        "id": "m-names-left",
+        "metric": "Old words in code, interfaces, and documentation without a written reason",
+        "target": "0",
         "timeframe": "At the end of this plan",
-        "dataSource": "The comparison in step-agent-comparison"
+        "dataSource": "src/names.test.ts"
       },
       {
-        "id": "m-agent-corrections",
-        "metric": "Results that you or a reviewer had to correct",
-        "target": "Not more than with one strong model",
-        "timeframe": "At the end of this plan",
-        "dataSource": "The comparison in step-agent-comparison"
-      },
-      {
-        "id": "m-agent-overview",
-        "metric": "Size of what an agent reads about the other steps before it starts",
-        "target": "Under 4 KB for a plan with twenty steps",
-        "timeframe": "At the end of this plan",
-        "dataSource": "check-shared-work"
+        "id": "m-names-corrections",
+        "metric": "Comments from you about a confusing or wrong word",
+        "target": "At most 2",
+        "timeframe": "In the two weeks after this plan",
+        "dataSource": "Comments in this workspace"
       }
     ],
-    "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T07:52:45.913Z"
+    "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
+    "updatedAt": "2026-12-27T17:36:32.771Z"
   },
-  "updatedAt": "2026-12-27T07:52:45.982Z"
+  "updatedAt": "2026-12-27T17:36:32.771Z"
 }

@@ -2,18 +2,18 @@
 slug: problem-no-permissions
 type: note
 phase: discover
-order: 15
-parentSlug: agentic-problems
+order: 11
+parentSlug: open-problems
 dependsOn:
   - dec-agentic-approval-source
   - dec-agentic-capabilities
 title: Every agent can do everything
 summary: Atelier does not know which agent is calling, so it cannot limit what
   that agent changes.
-updatedAt: 2026-12-26T20:17:38.202Z
+updatedAt: 2026-12-27T16:56:11.164Z
 ---
 
-You accepted this for now. [Instructions](page:solution-capabilities) tell each agent the scope of its work, and enforced limits come later.
+You accepted this for now. [Instructions](/archive/iter-2dbfc48b/pages/solution-capabilities) tell each agent the scope of its work. Real limits need agents that run without a shell, together with checks in Atelier. That work comes later and gets its own decision.
 
 ## The problem
 

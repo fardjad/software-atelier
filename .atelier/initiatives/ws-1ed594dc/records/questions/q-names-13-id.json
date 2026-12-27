@@ -1,0 +1,38 @@
+{
+  "id": "q-names-13-id",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-13-id",
+    "phase": "discuss",
+    "title": "Does the embedded Playbook get a shorter id?",
+    "prompt": "Its id is hyperagentic-software today. If the Playbook is part of names, you and agents see and type it often.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "short",
+        "label": "Yes, hyperagentic",
+        "description": "It is the same word as the area in the glossary. The upgrade changes the id in both workspaces.",
+        "recommended": true
+      },
+      {
+        "id": "long",
+        "label": "No, keep hyperagentic-software",
+        "description": "Nothing to convert, but names get longer."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "short"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:42:03.583Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:31:46.714Z",
+    "updatedAt": "2026-12-27T17:42:03.583Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:42:03.708Z"
+}

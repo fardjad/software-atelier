@@ -2,24 +2,22 @@
 slug: solution-output-guards
 type: note
 phase: discuss
-order: 28
-parentSlug: agentic-solutions
+order: 10
 dependsOn:
   - dec-agentic-output-guards
-  - problem-expensive-context
-  - solution-agent-workers
   - dec-agentic-scout-calls
+  - open-problems
 title: Large output handling
-summary: Store oversized tool results and give the agent a short extract with a
-  link to the full text.
-updatedAt: 2026-12-26T22:18:48.207Z
+summary: "An idea: store oversized tool results and give the agent a short
+  extract with a link to the full text."
+updatedAt: 2026-12-27T16:56:11.316Z
 ---
 
-Addresses [One session pays for everything](page:problem-expensive-context). It only applies to agents that Atelier runs, so it needs [Built-in agents](page:solution-agent-workers).
+Addresses large outputs that fill the context, from the list of [what is left](page:open-problems). It only applies to the [built-in agents](/archive/iter-2dbfc48b/pages/solution-agent-workers).
 
 ## What is decided
 
-Atelier uses what Pi does and does not shorten outputs itself for now. When an agent expects a lot of output, it sends the [scout](page:solution-agent-workers) and gets a short answer.
+Atelier uses what Pi does and does not shorten outputs itself for now. When an agent expects a lot of output, it sends the [scout](/archive/iter-2dbfc48b/pages/solution-agent-workers) and gets a short answer.
 
 ## What Pi already does
 

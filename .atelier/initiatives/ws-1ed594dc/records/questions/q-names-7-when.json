@@ -1,0 +1,30 @@
+{
+  "id": "q-names-7-when",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-7-when",
+    "phase": "discuss",
+    "title": "When does Atelier ask for an upgrade?",
+    "prompt": "The gate compares versions when Atelier starts. This decides which version it looks at.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "data",
+        "label": "Only when existing data has to change",
+        "description": "Core and each Playbook have a separate version for their data. Most releases do not change it, so you can update without an upgrade.",
+        "recommended": true
+      },
+      {
+        "id": "release",
+        "label": "With every new version",
+        "description": "The gate compares the version of the release. You run the prompt after every update, also if there is nothing to convert."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-27T17:28:32.222Z",
+    "updatedAt": "2026-12-27T17:28:32.220Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:28:32.220Z"
+}

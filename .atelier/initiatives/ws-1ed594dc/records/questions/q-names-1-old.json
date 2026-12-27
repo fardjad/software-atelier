@@ -1,0 +1,43 @@
+{
+  "id": "q-names-1-old",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-1-old",
+    "phase": "discuss",
+    "title": "What happens to the old names?",
+    "prompt": "Version 0.2.0 is published, so scripts and extensions of others can use the old names. Your workspace is upgraded in every case.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "remove",
+        "label": "Remove them at once",
+        "description": "Version 0.3.0 only knows the new names. An old command fails and names the new one. Extensions need changes. This is the least code.",
+        "recommended": true
+      },
+      {
+        "id": "one-release",
+        "label": "Keep them for one release",
+        "description": "Old commands and routes work in 0.3.0 with a warning, and disappear in 0.4.0. Old and new names exist side by side until then."
+      },
+      {
+        "id": "cli-only",
+        "label": "Keep only the old commands for one release",
+        "description": "Scripts keep working. Extensions and HTTP routes change at once."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "remove"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:21:27.128Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:20:51.418Z",
+    "updatedAt": "2026-12-27T17:21:27.128Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:21:27.241Z"
+}

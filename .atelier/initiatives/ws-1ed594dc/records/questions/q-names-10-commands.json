@@ -1,0 +1,43 @@
+{
+  "id": "q-names-10-commands",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-10-commands",
+    "phase": "discuss",
+    "title": "Are the new command names right?",
+    "prompt": "The plan page has the full tables with commands and HTTP routes. Most names follow from your decision that the thing comes first. These three are my own choice: overview becomes result list, context becomes artifact get, and ack becomes signal finish.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "yes",
+        "label": "Yes, use all of them",
+        "description": "The tables on the plan page apply as they are.",
+        "recommended": true
+      },
+      {
+        "id": "keep-three",
+        "label": "Yes, but keep overview and context",
+        "description": "These two stay short commands without a thing, like search. The command ack still becomes signal finish."
+      },
+      {
+        "id": "change",
+        "label": "Change some",
+        "description": "Write the names that you want in the text field."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "yes"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:40:30.298Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:28:32.627Z",
+    "updatedAt": "2026-12-27T17:40:30.298Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:40:30.412Z"
+}

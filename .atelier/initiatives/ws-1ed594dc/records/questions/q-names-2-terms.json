@@ -1,0 +1,47 @@
+{
+  "id": "q-names-2-terms",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-2-terms",
+    "phase": "discuss",
+    "title": "Which terms does the glossary still need?",
+    "prompt": "The interfaces need a word for these things, and the glossary has none. I recommend all three.",
+    "kind": "multi-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "artifact",
+        "label": "Artifact",
+        "description": "A page or a record. Commands such as reconcile take both, and need one word for them. The browser says page or record instead.",
+        "recommended": true
+      },
+      {
+        "id": "record",
+        "label": "Record",
+        "description": "One structured entry, such as a decision or a question. Many definitions use this word, but none explains it.",
+        "recommended": true
+      },
+      {
+        "id": "grilling",
+        "label": "Grilling",
+        "description": "An agent questions you about a topic until everything is decided. The browser and the agents use this word a lot.",
+        "recommended": true
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "artifact",
+        "record",
+        "grilling"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:21:39.522Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:20:51.561Z",
+    "updatedAt": "2026-12-27T17:21:39.522Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:21:39.617Z"
+}

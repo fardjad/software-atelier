@@ -1,0 +1,30 @@
+{
+  "id": "q-names-14-address",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-14-address",
+    "phase": "discuss",
+    "title": "How is the initiative written in an address?",
+    "prompt": "Addresses get the form /initiatives/<initiative>/pages/one-language. An initiative has an id, such as ws-1ed594dc, and a title that you can change.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "id",
+        "label": "With its id",
+        "description": "For example /initiatives/ws-1ed594dc/pages/one-language. A link still works after you change the title, and commands use the same id.",
+        "recommended": true
+      },
+      {
+        "id": "name",
+        "label": "With a readable name",
+        "description": "For example /initiatives/software-atelier/pages/one-language. You see at once which initiative it is. Atelier has to store one more name for each initiative and keep it unique."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-27T17:36:32.441Z",
+    "updatedAt": "2026-12-27T17:36:32.439Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:36:32.439Z"
+}

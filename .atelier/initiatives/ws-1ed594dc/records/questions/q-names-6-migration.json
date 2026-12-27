@@ -1,0 +1,41 @@
+{
+  "id": "q-names-6-migration",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-6-migration",
+    "phase": "discuss",
+    "title": "What happens to the migration feature?",
+    "prompt": "Atelier has a general feature for upgrades. A Playbook lists steps from one version to the next. Atelier runs the simple ones itself and sends a signal to an agent for the others. Without the old migrations of the embedded Playbook, nothing uses it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "agent-only",
+        "label": "Keep only the part with an agent",
+        "description": "A Playbook has written instructions for a new version, and Atelier sends them to an agent as a signal. There is no migration code in Playbooks any more, and still one place for upgrades.",
+        "recommended": true
+      },
+      {
+        "id": "remove",
+        "label": "Remove all of it",
+        "description": "The least code. You ask an agent yourself when something has to be converted, and the glossary loses Migration policy."
+      },
+      {
+        "id": "keep",
+        "label": "Keep it as it is",
+        "description": "Playbooks can still bring their own migration code, although none does."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "I think it should have a migration feature but it should use an LLM to do the work when it finds a different version to keep things as simple as possible. So when starting Atelier it should check concerns about core and the playbooks (versions) and if there's a mismatch, then it should say, run this prompt in your coding agent to upgrade. So it's not a command anymore, it's more of a gate",
+      "answeredAt": "2026-12-27T17:27:57Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-27T17:25:13.053Z",
+    "updatedAt": "2026-12-27T17:27:57.743Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:27:57.743Z"
+}

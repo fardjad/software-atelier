@@ -1,0 +1,25 @@
+{
+  "id": "dec-names-reconcile",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-names-reconcile",
+    "title": "The Align button is called Reconcile",
+    "verdict": "The browser says Reconcile for asking an agent to update drifted pages and confirm that they fit. Aligned is only a page state.",
+    "rationale": "It is the same word as the command and the glossary term.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:22:24.309Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-4-align",
+      "quote": "Reconcile",
+      "at": "2026-12-27T17:22:11.403Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:22:24.309Z"
+}

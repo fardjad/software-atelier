@@ -1,0 +1,38 @@
+{
+  "id": "q-names-5-cli",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-5-cli",
+    "phase": "discuss",
+    "title": "How are commands built?",
+    "prompt": "Today there are two forms: get-page and list-initiatives, but record get and operation run.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "noun-first",
+        "label": "Always the thing first",
+        "description": "For example page get, initiative list, iteration close, and signal release. Short ones without a thing stay, such as listen, finish, search, and validate.",
+        "recommended": true
+      },
+      {
+        "id": "words-only",
+        "label": "Keep both forms",
+        "description": "Only commands with a wrong word change, such as archive close and update-config."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "noun-first"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:22:20.807Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:20:52.051Z",
+    "updatedAt": "2026-12-27T17:22:20.807Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:22:20.917Z"
+}
