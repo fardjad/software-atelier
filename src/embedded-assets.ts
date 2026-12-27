@@ -8,7 +8,12 @@ export interface EmbeddedAssets {
   readonly stylesCss: string;
   readonly tailwindThemeCss: string;
   readonly tailwindUtilitiesCss: string;
+  /** The files that Pi reads, by their place in its package, and where they are embedded. */
+  readonly piFiles: Readonly<Record<string, string>>;
 }
+
+/** Makes the standalone program an instance of an agent. */
+export const INSTANCE_ARGUMENT = "--atelier-instance";
 
 let embeddedAssets: EmbeddedAssets | null = null;
 

@@ -22,4 +22,5 @@ jobs:
       - run: bun run check
       - run: bun run typecheck
       - run: bun test
+      - run: bun run check:binary
       - run: bun run export:pages

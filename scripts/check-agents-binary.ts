@@ -1,0 +1,282 @@
+/**
+ * Builds the standalone program for this system and runs an agent with it. The model is simulated.
+ * The agent calls a tool of an MCP server, reads a large image, and exports its session, which
+ * need files that Pi brings. On Linux, the program cannot see the folder that it was built in.
+ */
+import { mkdir, mkdtemp, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { crc32, deflateSync } from "node:zlib";
+import {
+  type Answer,
+  finishCall,
+  type ModelRequest,
+  startModelService,
+} from "../src/testing/model-service.ts";
+
+interface Snapshot {
+  readonly activeInitiativeId: string;
+  readonly signals: readonly {
+    readonly tasks?: readonly {
+      readonly status: string;
+      readonly summary?: string;
+    }[];
+  }[];
+}
+
+const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const system = process.platform === "win32" ? "windows" : process.platform;
+const LIMIT_MS = 30_000;
+
+async function until<T>(
+  what: string,
+  find: () => T | undefined | false | Promise<T | undefined | false>,
+): Promise<T> {
+  for (const end = Date.now() + LIMIT_MS; Date.now() < end; ) {
+    const found = await find();
+    if (found) return found;
+    await Bun.sleep(50);
+  }
+  throw new Error(`Never happened: ${what}`);
+}
+
+/** A plain image that is too large to be sent as it is. */
+function largeImage(width = 3000, height = 2400): Uint8Array {
+  const uint32 = (value: number) => {
+    const bytes = Buffer.alloc(4);
+    bytes.writeUInt32BE(value);
+    return bytes;
+  };
+  const chunk = (type: string, data: Uint8Array) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    return Buffer.concat([uint32(data.length), body, uint32(crc32(body))]);
+  };
+  const header = [uint32(width), uint32(height), Buffer.from([8, 2, 0, 0, 0])];
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", Buffer.concat(header)),
+    chunk("IDAT", deflateSync(Buffer.alloc((width * 3 + 1) * height))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/** Starts a program that cannot see the repository, so that it does not find files there. */
+async function hiding(): Promise<readonly string[]> {
+  if (process.platform !== "linux") return [];
+  const wrapper = [
+    "unshare",
+    "--user",
+    "--mount",
+    "--map-root-user",
+    "sh",
+    "-c",
+    'mount -t tmpfs none "$0" && exec "$@"',
+    repoRoot,
+  ];
+  const probe = Bun.spawn([...wrapper, "ls", repoRoot], {
+    stdout: "pipe",
+    stderr: "ignore",
+  });
+  const shown = await new Response(probe.stdout).text();
+  return (await probe.exited) === 0 && shown === "" ? wrapper : [];
+}
+
+/** What the agent does, one after the other. */
+const steps: readonly Answer[] = [
+  {
+    tool: "codemode",
+    input: { code: "text(await tools.mcp__files__search({}))" },
+  },
+  { tool: "read", input: { path: "large.png" } },
+  {
+    tool: "bash",
+    input: { command: 'echo "probe:$DOTENV_PROBE:$BUNFIG_PROBE:"' },
+  },
+];
+
+const answer = ({ messages }: ModelRequest): Answer => {
+  const step = steps[messages.filter((m) => m.role === "tool").length];
+  if (step) return step;
+  if (messages.some((m) => m.text.startsWith("Saved."))) return "Done.";
+  const prompt = messages.find((m) => m.text.includes("## Task "))?.text ?? "";
+  const ids = [...prompt.matchAll(/^## Task (\S+):/gm)];
+  return finishCall(ids.map((m) => m[1] ?? ""));
+};
+
+// The next run replaces the program. Each run gets a small project of its own.
+const programDir = join(tmpdir(), "atelier-check-program");
+const work = await mkdtemp(join(tmpdir(), "atelier-check-project-"));
+const running: Bun.Subprocess[] = [];
+const service = startModelService(answer);
+
+try {
+  const project = join(work, "project");
+  const pi = join(work, "pi");
+  const server = join(work, "server.js");
+  await Promise.all([mkdir(project), mkdir(pi)]);
+  const build = Bun.spawn(
+    [
+      process.execPath,
+      join(repoRoot, "scripts/build-standalone.ts"),
+      "--target",
+      `${system}-${process.arch}`,
+      "--no-archive",
+      "--out",
+      programDir,
+    ],
+    { cwd: repoRoot, stdout: "ignore", stderr: "inherit" },
+  );
+  const bundled = await Bun.build({
+    entrypoints: [join(repoRoot, "src/testing/mcp-server.ts")],
+    target: "bun",
+  });
+  await Promise.all([
+    Bun.write(server, (await bundled.outputs[0]?.text()) ?? ""),
+    Bun.write(join(project, "large.png"), largeImage()),
+    Bun.write(join(project, ".env"), "DOTENV_PROBE=loaded\n"),
+    Bun.write(join(project, "bunfig.toml"), 'preload = ["./preload.ts"]\n'),
+    Bun.write(
+      join(project, "preload.ts"),
+      'process.env.BUNFIG_PROBE = "loaded";\n',
+    ),
+    Bun.write(
+      join(pi, "mcp.json"),
+      JSON.stringify({
+        mcpServers: { files: { command: process.execPath, args: [server] } },
+      }),
+    ),
+  ]);
+  if ((await build.exited) !== 0) {
+    throw new Error("The program could not be built.");
+  }
+
+  const binary = join(
+    programDir,
+    `atelier-${system}-${process.arch}${system === "windows" ? ".exe" : ""}`,
+  );
+  const wrapper = await hiding();
+  const start = (...args: readonly string[]) => {
+    const child = Bun.spawn([...wrapper, binary, ...args], {
+      cwd: project,
+      env: {
+        ...process.env,
+        HOME: work,
+        XDG_CONFIG_HOME: join(work, "config"),
+        PI_CODING_AGENT_DIR: pi,
+        // Without a password store, the key only stays in the memory of the controller.
+        DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent",
+        ATELIER_MODEL_KEY: `${service.address} sk-test`,
+      },
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "inherit",
+    });
+    running.push(child);
+    return child;
+  };
+  if ((await start("init", "--title", "Check").exited) !== 0) {
+    throw new Error("The workspace could not be created.");
+  }
+
+  const free = Bun.serve({ port: 0, fetch: () => new Response() });
+  const port = String(free.port);
+  await free.stop(true);
+  const url = `http://localhost:${port}`;
+  start("serve", "--port", port);
+  const snapshot = async () => {
+    const res = await fetch(`${url}/api/snapshot`).catch(() => null);
+    return res?.ok ? ((await res.json()) as Snapshot) : undefined;
+  };
+  const { activeInitiativeId: id } = await until("the web app", snapshot);
+  const api = async (method: string, path: string, body: object) => {
+    const res = await fetch(`${url}/api/${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Atelier-Initiative": id,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`${path}: ${await res.text()}`);
+  };
+  await api("PUT", "agent-settings/editor", {
+    shared: {
+      active: true,
+      additionalInstructions: "",
+      model: "a/model",
+      thinking: "off",
+      shell: true,
+      min: 0,
+      max: 1,
+      idleMinutes: 30,
+      costLimit: 5,
+      mcpTools: {},
+      skillsOff: [],
+    },
+    personal: {},
+  });
+  const controller = start("controller", "--initiative", id, "--port", port);
+  await api("POST", "comments", {
+    phase: "discover",
+    target: { kind: "page", id: "goals" },
+    body: "Look at the files",
+    agent: "editor",
+    author: "human",
+  });
+  await api("POST", "comments/flush", {});
+  await until("a finished task", async () => {
+    const task = (await snapshot())?.signals.flatMap((s) => s.tasks ?? [])[0];
+    if (task?.status === "failed") throw new Error(task.summary);
+    return task?.status === "done";
+  });
+
+  const said = service.requests.at(-1)?.messages.map((m) => m.text) ?? [];
+  const check = (what: string, passed: boolean) => {
+    if (!passed) throw new Error(`Failed: ${what}\n${said.join("\n---\n")}`);
+    console.log(`Passed: ${what}`);
+  };
+  check(
+    "A script called a tool of an MCP server",
+    said.some((s) => s.includes("search answered from process")),
+  );
+  check(
+    "A large image was made smaller",
+    said.some((s) => s.includes("original 3000x2400, displayed at")),
+  );
+  check(
+    "The .env file and the bunfig.toml of the project were not loaded",
+    said.some((s) => s.includes("probe:::")),
+  );
+
+  const console_ = new WebSocket(
+    `ws://localhost:${port}/api/agents/console/editor-1?initiative=${id}`,
+  );
+  await new Promise((resolve) => {
+    console_.onopen = resolve;
+  });
+  const type = (data: string) =>
+    console_.send(JSON.stringify({ type: "input", data }));
+  console_.send(JSON.stringify({ type: "size", cols: 100, rows: 30 }));
+  await Bun.sleep(1000);
+  type("/export session.html");
+  await Bun.sleep(200);
+  type("\r");
+  const exported = Bun.file(join(project, "session.html"));
+  await until("an exported session", () => exported.exists());
+  check("/export wrote the session", (await exported.text()).length > 100_000);
+  console_.close();
+
+  controller.kill("SIGINT");
+  await controller.exited;
+  const { size } = await stat(binary);
+  console.log(`The program has ${(size / 1e6).toFixed(0)} MB: ${binary}`);
+  if (wrapper.length === 0) {
+    console.log("It could see the folder of the repository, unlike for users.");
+  }
+} finally {
+  for (const child of running) child.kill();
+  await Promise.all(running.map((c) => c.exited));
+  service.stop();
+  console.log(`The files of this run are in ${work}`);
+}

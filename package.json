@@ -69,7 +69,8 @@
     "check": "biome check . && dprint check",
     "fix": "biome check --write . && dprint fmt",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:binary": "bun scripts/check-agents-binary.ts"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.12.0",

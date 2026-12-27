@@ -52,3 +52,6 @@ Standalone executables distributed via GitHub Releases are compiled with [Bun](h
 
 - **Pi** (`@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `@earendil-works/pi-tui`, and the other `@earendil-works/pi-*` packages): MIT License, Mario Zechner and Earendil Works
 - **Packages that Pi needs** (such as the SDKs of Anthropic, AWS, Google, and OpenAI): MIT / Apache-2.0 / BSD-3-Clause / ISC / BlueOak-1.0.0 / 0BSD
+- **Photon** (`@silvia-odwyer/photon-node`): Apache-2.0 License
+- **QuickJS** (`quickjs-wasi`): MIT License
+- **marked and highlight.js**, in sessions that `/export` writes: MIT License, MarkedJS and Christopher Jeffrey; BSD-3-Clause License, Ivan Sagalaev

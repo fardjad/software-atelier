@@ -1,8 +1,15 @@
 /** Starts the process of an instance. Pi itself is only loaded over there. */
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getEmbeddedAssets, INSTANCE_ARGUMENT } from "../../embedded-assets.ts";
 import { BUN_OPTIONS } from "./bun-options.ts";
 import {
   endCommands,
@@ -17,6 +24,25 @@ import { createPeer } from "./peer.ts";
 import type { FromInstance } from "./protocol.ts";
 
 const ENTRY = fileURLToPath(new URL("pi/instance.ts", import.meta.url));
+/** The standalone program starts itself. Otherwise the project could have files that Bun loads. */
+const command = (): readonly string[] =>
+  getEmbeddedAssets()
+    ? [process.execPath, INSTANCE_ARGUMENT]
+    : [process.execPath, ...BUN_OPTIONS, ENTRY];
+
+/** Writes the files that Pi reads into a folder, if they are part of the program. */
+function unpackPi(home: string): Readonly<Record<string, string>> {
+  const files = getEmbeddedAssets()?.piFiles;
+  if (!files) return {};
+  const dir = join(home, "pi-package");
+  for (const [name, from] of Object.entries(files)) {
+    const to = join(dir, name);
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(to, readFileSync(from));
+  }
+  return { PI_PACKAGE_DIR: dir };
+}
+
 const KEPT_ERRORS = 2_000;
 const SWEEP_MS = 250;
 
@@ -55,28 +81,25 @@ export function createStartInstance(
       hear: (name, data) =>
         events.hear(name as keyof FromInstance, data as never),
     });
-    const child = Bun.spawn(
-      // The project can have files that Bun would load by itself.
-      [process.execPath, ...BUN_OPTIONS, ENTRY],
-      {
-        cwd: setup.cwd,
-        env: {
-          ...withoutModelVariables(env),
-          [MARK_VARIABLE]: mark,
-          // Settings and logins that the user has for Pi are not for this process.
-          PI_CODING_AGENT_DIR: join(home, "pi"),
-          PI_OFFLINE: "1",
-          PI_CLIPBOARD_OSC52: "1",
-          TERM: "xterm-256color",
-          COLORTERM: "truecolor",
-        },
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-        serialization: "json",
-        ipc: (message) => peer.receive(message),
+    const child = Bun.spawn([...command()], {
+      cwd: setup.cwd,
+      env: {
+        ...withoutModelVariables(env),
+        [MARK_VARIABLE]: mark,
+        // Settings and logins that the user has for Pi are not for this process.
+        PI_CODING_AGENT_DIR: join(home, "pi"),
+        ...unpackPi(home),
+        PI_OFFLINE: "1",
+        PI_CLIPBOARD_OSC52: "1",
+        TERM: "xterm-256color",
+        COLORTERM: "truecolor",
       },
-    );
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      serialization: "json",
+      ipc: (message) => peer.receive(message),
+    });
     let problem = "";
     const errors = (async () => {
       const decoder = new TextDecoder();

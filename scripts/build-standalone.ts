@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildClient } from "./build-client.ts";
+import { writeStandaloneEntries } from "./standalone-entries.ts";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -128,38 +129,7 @@ async function main(): Promise<void> {
   const clientDir = join(repoRoot, "dist/client");
   await buildClient({ outDir: clientDir, production: true });
 
-  const entryDir = join(repoRoot, ".tmp");
-  await mkdir(entryDir, { recursive: true });
-  const entryPath = join(entryDir, "standalone-entry.ts");
-  await Bun.write(
-    entryPath,
-    `import clientJs from "../dist/client/client.js" with { type: "text" };
-import clientSourceMap from "../dist/client/client.js.map" with { type: "text" };
-import stylesCss from "../dist/client/styles.css" with { type: "text" };
-import tailwindThemeCss from "../node_modules/tailwindcss/theme.css" with { type: "text" };
-import tailwindUtilitiesCss from "../node_modules/tailwindcss/utilities.css" with { type: "text" };
-import pkg from "../package.json" with { type: "json" };
-import skillMd from "../SKILL.md" with { type: "text" };
-import thirdPartyLicensesMd from "../THIRD_PARTY_LICENSES.md" with { type: "text" };
-import { runCli } from "../src/cli.ts";
-import { setEmbeddedAssets } from "../src/embedded-assets.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
-
-setEmbeddedAssets({
-  name: pkg.name ?? "software-atelier",
-  version: pkg.version ?? "0.0.0",
-  skillMd,
-  thirdPartyLicensesMd,
-  clientJs,
-  clientSourceMap,
-  stylesCss,
-  tailwindThemeCss,
-  tailwindUtilitiesCss,
-});
-
-await runCli(Bun.argv.slice(2), { playbooks: BUILTIN_PLAYBOOK_BUNDLES });
-`,
-  );
+  const { root, entries } = await writeStandaloneEntries(repoRoot);
 
   const checksumLines: string[] = [];
 
@@ -179,7 +149,9 @@ await runCli(Bun.argv.slice(2), { playbooks: BUILTIN_PLAYBOOK_BUNDLES });
           `--target=${target.bunTarget}`,
           "--outfile",
           binOut,
-          entryPath,
+          "--root",
+          root,
+          ...entries,
         ],
         repoRoot,
       );

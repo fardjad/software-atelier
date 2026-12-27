@@ -24,6 +24,8 @@ Every GitHub Release publishes precompiled archives and `checksums.txt` for:
 - `windows-arm64`, `.zip`
 - `windows-x64`, `.zip`
 
+The program contains everything that built-in agents need, and starts a copy of itself for each instance. It ignores the `.env` files and the `bunfig.toml` of your project.
+
 ## Environment variables
 
 | Variable            | Default    | Description                                     |
