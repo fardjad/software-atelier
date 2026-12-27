@@ -104,7 +104,38 @@
         "id": "step-agent-choice",
         "title": "Choose an agent when you send something",
         "description": "Add the choice to comments, batches, grilling, sources, and plan steps, with Auto as the default. Show which agent Auto would use, and which agent handled a finished task. A task that was left open can be sent again to another agent. Connect the choice that the design already shows. The choice is saved with the task and not in the plan. A decision gets a second button, Accept and apply. It saves the decision and sends a task to update the affected pages, which Auto gives to the editor. Accept only saves, as today. Tests: `src/agent-routing.test.ts`.",
-        "status": "pending"
+        "status": "done",
+        "completedAt": "2026-12-27T02:43:22.585Z",
+        "note": "Comments, sources, grilling, and plan steps have a choice of the agent, with Auto as the default. Work that was left open can be sent to another agent. Accept and apply saves a decision and asks the editor to update the affected pages.",
+        "result": {
+          "changes": {
+            "files": [
+              "src/agent-routing.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/ports/workspace-repository.ts",
+              "src/application/signal-tasks.ts",
+              "src/client.ts",
+              "src/infrastructure/agents/model.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/agents/AgentsNav.tsx",
+              "src/infrastructure/web/client/api.ts",
+              "src/infrastructure/web/client/components/AgentChoice.tsx",
+              "src/infrastructure/web/client/components/CommentItem.tsx",
+              "src/infrastructure/web/client/components/InboxItem.tsx",
+              "src/infrastructure/web/client/components/SendAgainButton.tsx",
+              "src/infrastructure/web/server.ts",
+              "src/model/workspace.ts",
+              "src/playbooks/hyperagentic/agents.ts",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/grilling-tree.tsx",
+              "src/playbooks/hyperagentic/server.ts"
+            ],
+            "fileCount": 19,
+            "artifacts": [],
+            "size": 41751
+          },
+          "taskId": "sig-29dac0a2.6"
+        }
       },
       {
         "id": "step-agent-settings",
@@ -530,7 +561,7 @@
       }
     ],
     "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
-    "updatedAt": "2026-12-27T02:39:46.421Z"
+    "updatedAt": "2026-12-27T02:43:22.585Z"
   },
-  "updatedAt": "2026-12-27T02:39:46.500Z"
+  "updatedAt": "2026-12-27T02:43:22.644Z"
 }

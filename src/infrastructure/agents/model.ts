@@ -276,6 +276,3 @@ export const consoleMessageSchema = z.discriminatedUnion("type", [
   }),
 ]);
 export type ConsoleMessage = z.infer<typeof consoleMessageSchema>;
-
-/** The agent that Auto would pick for a comment. */
-export const AUTO_AGENT_FOR_COMMENTS = "editor";

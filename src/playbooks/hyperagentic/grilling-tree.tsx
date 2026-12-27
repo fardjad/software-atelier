@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import {
+  AgentChoice,
   type CustomBlockRenderProps,
   emitSignal,
   HoverTip,
@@ -293,6 +294,7 @@ export function HyperagenticGrillingTreeBlock({
   const [statusMenuNodeId, setStatusMenuNodeId] = useState<string | null>(null);
   const [direction, setDirection] = useDraft(`grill:${page.slug}`, "");
   const [busy, setBusy] = useState(false);
+  const [agent, setAgent] = useState("");
 
   const selectedNode = useMemo(
     () => allFlat.find((n) => n.id === selectedNodeId) ?? allFlat[0] ?? null,
@@ -372,6 +374,7 @@ export function HyperagenticGrillingTreeBlock({
               label: `${page.title} -> ${input.node.label}`,
             },
             message: msg,
+            ...(agent ? { agent } : {}),
             metadata: {
               pageSlug: page.slug,
               branchPath: input.node.path,
@@ -695,6 +698,13 @@ export function HyperagenticGrillingTreeBlock({
                 onChange={(e) => setDirection(e.target.value)}
                 placeholder={`Steer "${selectedNode.label}" in a specific direction (e.g. "compare CLI vs MCP" or "focus on token budget")…`}
                 className="at-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
+              />
+              <AgentChoice
+                compact
+                snapshot={snapshot}
+                value={agent}
+                onChange={setAgent}
+                auto={{ action: "grill" }}
               />
               <button
                 type="submit"

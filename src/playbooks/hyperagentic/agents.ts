@@ -83,6 +83,7 @@ export const HYPERAGENTIC_AGENTS: AgentContribution = {
     comment: "editor",
     "batch-comments": "editor",
     "update-downstream": "editor",
+    "apply-decision": "editor",
     "self-dev-edit": "implementer",
     grill: "architect",
     "answer-question": "architect",

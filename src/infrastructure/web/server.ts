@@ -111,6 +111,7 @@ const commentCreateSchema = z.object({
   target: commentTargetSchema,
   body: z.string().min(1),
   author: z.enum(["human", "agent"]).optional(),
+  agent: z.string().min(1).optional(),
   status: z.enum(["draft", "queued", "sent", "resolved"]).optional(),
   context: z
     .object({
@@ -495,6 +496,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
       target: parsed.target as CommentTarget,
       body: parsed.body,
       ...(parsed.author ? { author: parsed.author } : {}),
+      ...(parsed.agent ? { agent: parsed.agent } : {}),
       ...(parsed.status ? { status: parsed.status } : {}),
       ...(parsed.context
         ? {
@@ -561,17 +563,26 @@ export function createAtelierApp(options: ServerOptions): Hono {
   });
 
   app.post("/api/signals/:id/send-again", async (c) => {
-    const { taskIds } = z
-      .object({ taskIds: z.array(z.string()).optional() })
+    const { taskIds, agent } = z
+      .object({
+        taskIds: z.array(z.string()).optional(),
+        agent: z.string().optional(),
+      })
       .parse(await c.req.json().catch(() => ({})));
     return c.json(
-      await service.sendTasksAgain(c.req.param("id"), taskIds),
+      await service.sendTasksAgain(c.req.param("id"), taskIds, agent),
       201,
     );
   });
 
   app.post("/api/comments/:id/send-again", async (c) => {
-    return c.json(await service.sendCommentAgain(c.req.param("id")), 201);
+    const { agent } = z
+      .object({ agent: z.string().optional() })
+      .parse(await c.req.json().catch(() => ({})));
+    return c.json(
+      await service.sendCommentAgain(c.req.param("id"), agent),
+      201,
+    );
   });
 
   app.post("/api/signals/:id/release", async (c) => {

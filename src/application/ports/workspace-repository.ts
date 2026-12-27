@@ -1,5 +1,6 @@
 import type {
   ActiveAgents,
+  AgentCatalog,
   ArchivedIteration,
   CollectionRecord,
   CollectionRecordsMap,
@@ -49,6 +50,11 @@ export interface WorkspaceSnapshot {
   readonly iterations: readonly ArchivedIteration[];
   readonly impactReport: EvaluatedImpactReport;
   readonly validation: WorkspaceValidationReport;
+  /** The built-in agents of this initiative, and which of them run now. */
+  readonly agents?: {
+    readonly catalog: AgentCatalog;
+    readonly running: readonly string[];
+  };
   /** Why tasks cannot start yet, by task id. Only while built-in agents run. */
   readonly taskHoldups?: Readonly<Record<string, string>>;
 }

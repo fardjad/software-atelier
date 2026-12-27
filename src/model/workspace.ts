@@ -139,6 +139,8 @@ export interface Comment {
   readonly author: "human" | "agent";
   readonly body: string;
   readonly status: "draft" | "queued" | "sent" | "resolved";
+  /** The agent that the user chose. Without it, fixed rules decide. */
+  readonly agent?: string;
   readonly context?: CommentContext;
   readonly signalId?: string;
   readonly resolutionNote?: string;

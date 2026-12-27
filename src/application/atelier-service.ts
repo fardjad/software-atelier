@@ -498,13 +498,23 @@ export class AtelierService {
 
   async getSnapshot(): Promise<WorkspaceSnapshot> {
     await this.ensureInitialized();
-    const [snapshot, taskHoldups] = await Promise.all([
+    const [snapshot, taskHoldups, active] = await Promise.all([
       this.#repo.getSnapshot(),
       this.#tasks.holdups(),
+      this.#repo.getActiveAgents(),
     ]);
-    return Object.keys(taskHoldups).length > 0
-      ? { ...snapshot, taskHoldups }
-      : snapshot;
+    const entry = active[snapshot.activeInitiativeId];
+    return {
+      ...snapshot,
+      agents: {
+        catalog: this.#registry.agents(snapshot.playbook.id),
+        running:
+          entry && Date.parse(entry.expiresAt) > Date.now()
+            ? entry.agents.map((a) => a.id)
+            : [],
+      },
+      ...(Object.keys(taskHoldups).length > 0 ? { taskHoldups } : {}),
+    };
   }
 
   async getOutline(): Promise<CompactOutline> {
@@ -1080,6 +1090,7 @@ export class AtelierService {
     readonly author?: "human" | "agent";
     readonly status?: Comment["status"];
     readonly context?: CommentContext;
+    readonly agent?: string;
   }): Promise<Comment> {
     return this.#change(async () => {
       await this.ensureInitialized();
@@ -1091,6 +1102,7 @@ export class AtelierService {
         body: input.body,
         status: input.status ?? "queued",
         ...(input.context ? { context: input.context } : {}),
+        ...(input.agent ? { agent: input.agent } : {}),
         createdAt: nowIso(),
       };
       await this.#repo.saveComment(comment);
@@ -1164,6 +1176,7 @@ export class AtelierService {
           phase: c.phase,
           target: c.target,
           message: c.body,
+          ...(c.agent ? { agent: c.agent } : {}),
           metadata: {
             commentId: c.id,
             commentStatus: "sent",
@@ -1351,12 +1364,13 @@ export class AtelierService {
   async sendTasksAgain(
     signalId: string,
     taskIds?: readonly string[],
+    agent?: string,
   ): Promise<Signal> {
-    return this.#tasks.sendAgain(signalId, taskIds);
+    return this.#tasks.sendAgain(signalId, taskIds, agent);
   }
 
-  async sendCommentAgain(commentId: string): Promise<Signal> {
-    return this.#change(() => this.#tasks.sendCommentAgain(commentId));
+  async sendCommentAgain(commentId: string, agent?: string): Promise<Signal> {
+    return this.#change(() => this.#tasks.sendCommentAgain(commentId, agent));
   }
 
   async markInboxRead(id?: string): Promise<void> {

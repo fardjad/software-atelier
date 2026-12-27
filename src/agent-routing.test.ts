@@ -496,3 +496,89 @@ test("ack and release without a claim leave built-in agents alone", async () => 
   expect(tasks?.map((t) => t.status)).toEqual(["running", "done"]);
   await editor?.finish();
 });
+
+describe("choosing an agent", () => {
+  test("a comment keeps the choice until it is sent, and again after", async () => {
+    const { activate, claim, api } = await setup();
+    await activate();
+    const target = { kind: "page", id: "goals" };
+    const comment = async (body: string, agent?: string) =>
+      (await (
+        await api("POST", "/api/comments", {
+          phase: "discover",
+          target,
+          body,
+          status: "queued",
+          agent,
+        })
+      ).json()) as { id: string };
+    const first = await comment("one", "architect");
+    await comment("two");
+    await api("POST", "/api/comments/flush");
+    const editor = await claim("editor");
+    expect(editor?.ids).toEqual(["two"]);
+    // The page is in use, so the architect waits for the editor.
+    expect(await claim("architect")).toBeNull();
+    await editor?.finish();
+    const architect = await claim("architect");
+    expect(architect?.ids).toEqual(["one"]);
+    await architect?.finish("failed");
+
+    // What was left open can go to another agent, or to Auto with an empty choice.
+    await api("POST", `/api/comments/${first.id}/send-again`, {
+      agent: "assistant",
+    });
+    await (await claim("assistant"))?.finish("skipped");
+    await api("POST", `/api/comments/${first.id}/send-again`, { agent: "" });
+    expect((await claim("editor"))?.ids).toEqual(["one"]);
+  });
+
+  test("a step goes to the chosen agent, and the plan does not say so", async () => {
+    const { activate, claim, savePlan, plan, service } = await setup();
+    await activate();
+    await savePlan([{ id: "a", capability: "implement" }]);
+    await plan("POST", "plan/execute", { agents: { a: "architect" } });
+    expect(await claim("implementer")).toBeNull();
+    const work = await claim("architect");
+    expect(work?.ids).toEqual(["a"]);
+    await work?.finish();
+    const saved = JSON.stringify(await service.getRecord("plan", "default"));
+    expect(saved).not.toContain("architect");
+    const task = (await service.getSnapshot()).signals[0]?.tasks?.[0];
+    expect(task).toMatchObject({ agent: "architect", status: "done" });
+  });
+
+  test("Accept only saves, and Accept and apply asks the editor", async () => {
+    const { activate, claim, plan, service } = await setup();
+    await activate();
+    const propose = async (id: string) =>
+      (
+        await service.upsertRecord(
+          "decisions",
+          { title: `Use ${id}`, verdict: "Yes", rationale: "", kind: "cheap" },
+          id,
+        )
+      ).revision;
+    await plan("POST", "decisions/d1/accept", {
+      revision: await propose("d1"),
+    });
+    expect((await service.getSnapshot()).signals).toEqual([]);
+    const res = await plan("POST", "decisions/d2/accept", {
+      revision: await propose("d2"),
+      apply: true,
+    });
+    expect(res.status).toBe(200);
+    expect((await service.getSnapshot()).signals).toHaveLength(1);
+    const work = await claim("editor");
+    expect(work?.items[0]?.target).toMatchObject({
+      kind: "decision",
+      id: "d2",
+    });
+    expect((await service.getRecord("decisions", "d2"))?.data.status).toBe(
+      "accepted",
+    );
+    // An outdated decision is not accepted, so nothing is sent either.
+    await plan("POST", "decisions/d2/accept", { revision: "old", apply: true });
+    expect((await service.getSnapshot()).signals).toHaveLength(1);
+  });
+});

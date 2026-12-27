@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
+import { useState } from "react";
 import type { InboxEntry } from "../../../../model/index.ts";
 import { type ClientSnapshot, sendTasksAgain } from "../api.ts";
+import { AgentChoice, agentNameOf } from "./AgentChoice.tsx";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { SendAgainButton } from "./SendAgainButton.tsx";
 
@@ -44,6 +46,13 @@ export function InboxItem({
     (t) => (t.status === "failed" || t.skipped) && !t.sentAgainAs,
   );
   const waiting = tasks.find((t) => t.status === "waiting");
+  const agents = [
+    ...new Set(tasks.flatMap((t) => agentNameOf(snapshot, t.agent) ?? [])),
+  ];
+  const sentItem = signal?.items.find(
+    (_, i) => signal.tasks?.[i]?.id === again[0]?.id,
+  );
+  const [agent, setAgent] = useState<string | null>(null);
 
   return (
     <li
@@ -69,9 +78,11 @@ export function InboxItem({
             {initiative?.title ?? "Deleted initiative"}
           </span>
         )}
-        {labels.length > 0 && (
+        {labels.length + agents.length > 0 && (
           <span className="at-text-muted block text-[10px]">
-            {[...new Set(labels)].join(", ")}
+            {[...agents, [...new Set(labels)].join(", ")]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         )}
         <p>
@@ -102,10 +113,23 @@ export function InboxItem({
               await sendTasksAgain(
                 item.signalId ?? "",
                 again.map((t) => t.id),
+                agent ?? undefined,
               );
               onChanged();
             }}
-          />
+          >
+            {here && (
+              <AgentChoice
+                compact
+                snapshot={snapshot}
+                value={agent ?? sentItem?.agent ?? ""}
+                onChange={setAgent}
+                {...(sentItem && !sentItem.source
+                  ? { auto: { action: sentItem.action } }
+                  : {})}
+              />
+            )}
+          </SendAgainButton>
         )}
       </div>
       {!readOnly && (

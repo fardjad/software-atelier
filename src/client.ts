@@ -44,6 +44,10 @@ export {
   type WorkspaceClientExtension,
 } from "./infrastructure/web/client/block-registry.ts";
 export {
+  AgentChoice,
+  handledBy,
+} from "./infrastructure/web/client/components/AgentChoice.tsx";
+export {
   AwaitedRecordLink,
   recordAnchor,
 } from "./infrastructure/web/client/components/AwaitedRecordLink.tsx";

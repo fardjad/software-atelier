@@ -76,19 +76,40 @@ export function registerHyperagenticServerRoutes(
   // Accept a decision with the button in the browser
   router.post("/decisions/:id/accept", async (c) => {
     const id = c.req.param("id");
-    const { revision } = (await c.req.json()) as { revision?: string };
+    const { revision, apply } = (await c.req.json()) as {
+      revision?: string;
+      apply?: boolean;
+    };
     if (!revision) {
       return c.json({ error: "Say which revision you accept" }, 400);
     }
     const decision = await service.getRecord("decisions", id);
     if (!decision) return c.json({ error: `Decision "${id}" not found` }, 404);
-    const saved = await service.upsertRecord(
-      "decisions",
-      { ...decision.data, status: "accepted", approval: { kind: "button" } },
-      id,
-      { ifRevision: revision },
-    );
-    return c.json(saved);
+    return service.runExclusive(async () => {
+      const saved = await service.upsertRecord(
+        "decisions",
+        { ...decision.data, status: "accepted", approval: { kind: "button" } },
+        id,
+        { ifRevision: revision },
+      );
+      if (apply) {
+        const { title = id } = decision.data as { title?: string };
+        await service.emitSignal({
+          mode: "single",
+          signalTarget: "workspace",
+          items: [
+            {
+              action: "apply-decision",
+              phase: "discuss",
+              target: { kind: "decision", id, label: title },
+              message: `The user accepted the decision "${title}". Update the pages that it affects, for example with the operation incorporate-decision. Do not change the decision.`,
+              metadata: { decisionId: id },
+            },
+          ],
+        });
+      }
+      return c.json(saved);
+    });
   });
 
   // Update a single Executable Plan step status
@@ -194,6 +215,8 @@ export function registerHyperagenticServerRoutes(
   router.post("/plan/execute", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as {
       stepIds?: readonly string[];
+      /** The agents that the user chose, by step. The plan does not keep them. */
+      agents?: Readonly<Record<string, string>>;
     };
     return service.runExclusive(async () => {
       const rec = await service.getRecord("plan", "default");
@@ -268,6 +291,7 @@ export function registerHyperagenticServerRoutes(
           phase: "plan",
           target: { kind: "plan-step", id: s.id, label: s.title },
           source: { kind: PLAN_STEP_SOURCE, id: s.id },
+          ...(body.agents?.[s.id] ? { agent: body.agents[s.id] } : {}),
           message: `Execute this step of the plan "${plan.title}": ${s.title}${s.description ? `\n${s.description}` : ""}`,
         })),
       });

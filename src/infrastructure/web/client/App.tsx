@@ -32,8 +32,6 @@ import {
   type TemplateBlockKind,
   type WorkspaceValidationReport,
 } from "../../../model/index.ts";
-import { AUTO_AGENT_FOR_COMMENTS } from "../../agents/model.ts";
-import { AgentChoice } from "./agents/AgentsNav.tsx";
 import { AgentsView } from "./agents/AgentsView.tsx";
 import {
   activateInitiative,
@@ -63,6 +61,7 @@ import {
   resolveSidebarView,
 } from "./block-registry.ts";
 import { AgentActivityBar } from "./components/AgentActivityBar.tsx";
+import { AgentChoice } from "./components/AgentChoice.tsx";
 import {
   CommentHighlightsLayer,
   resolveTargetElement,
@@ -208,7 +207,7 @@ function phaseLabelOf(snapshot: ClientSnapshot, phaseId: PhaseId): string {
 
 export function App() {
   const [snapshot, setSnapshot] = useState<ClientSnapshot | null>(null);
-  const [commentAgent, setCommentAgent] = useState("auto");
+  const [commentAgent, setCommentAgent] = useState("");
   const [docsReport, setDocsReport] = useState<DocsExplorerReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nav, setNav] = useState<NavigationState>(() => ({
@@ -720,6 +719,7 @@ export function App() {
       body: commentBody.trim(),
       immediate,
       signalTarget: "workspace",
+      ...(commentAgent ? { agent: commentAgent } : {}),
       context: {
         phase: activePhase,
         selfDev: false,
@@ -731,6 +731,7 @@ export function App() {
       },
     });
     setCommentBody("");
+    setCommentAgent("");
     if (commentTarget?.kind === "screen-region") {
       setCommentTarget(null);
     }
@@ -1994,9 +1995,10 @@ export function App() {
                       {snapshot.selfDev && (
                         <div className="mt-2">
                           <AgentChoice
+                            snapshot={snapshot}
                             value={commentAgent}
                             onChange={setCommentAgent}
-                            auto={AUTO_AGENT_FOR_COMMENTS}
+                            auto={{ action: "comment" }}
                           />
                         </div>
                       )}

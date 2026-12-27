@@ -37,12 +37,14 @@ import {
 } from "lucide-react";
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import {
+  AgentChoice,
   AwaitedRecordLink,
   type CustomBlockRenderProps,
   cancelSignal,
   deleteRecord,
   emitSignal,
   extensionApiUrl,
+  handledBy,
   type ImpactMeasureHint,
   ImpactReportView,
   type InlineEmbedRenderProps,
@@ -887,6 +889,7 @@ function ExecutablePlanBlock({
   const [archiving, setArchiving] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [stepAgents, setStepAgents] = useState<Record<string, string>>({});
   const readOnly = isStaticReadOnlyMode();
 
   if (!plan) {
@@ -980,7 +983,10 @@ function ExecutablePlanBlock({
       const res = await fetch(extensionApiUrl(PLAYBOOK_ID, "plan/execute"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(stepIds ? { stepIds } : {}),
+        body: JSON.stringify({
+          ...(stepIds ? { stepIds } : {}),
+          agents: stepAgents,
+        }),
       });
       const { error, missing = [] } = (await res.json()) as {
         readonly error?: string;
@@ -1252,6 +1258,16 @@ function ExecutablePlanBlock({
                               : "Waiting for an agent"}
                           </span>
                         )}
+                        {!task &&
+                          (isDone || status === "blocked") &&
+                          handledBy(snapshot, PLAN_STEP_SOURCE, step.id) && (
+                            <span
+                              data-atelier-component="plan-step-agent"
+                              className="at-text-muted text-[11px]"
+                            >
+                              {handledBy(snapshot, PLAN_STEP_SOURCE, step.id)}
+                            </span>
+                          )}
                         {task && snapshot.taskHoldups?.[task.id] && (
                           <span className="at-text-muted text-[11px]">
                             {snapshot.taskHoldups[task.id]}
@@ -1312,6 +1328,20 @@ function ExecutablePlanBlock({
                             >
                               Try again with {after.length} more
                             </button>
+                          )}
+                          {status !== "on-hold" && !task && (
+                            <AgentChoice
+                              compact
+                              snapshot={snapshot}
+                              value={stepAgents[step.id] ?? ""}
+                              onChange={(agent) =>
+                                setStepAgents((all) => ({
+                                  ...all,
+                                  [step.id]: agent,
+                                }))
+                              }
+                              auto={{ capability: step.capability }}
+                            />
                           )}
                           {status !== "on-hold" && !taskStatus && (
                             <button
@@ -1770,7 +1800,7 @@ function AcceptDecisionButton({
   readonly onAccepted: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const accept = async () => {
+  const accept = async (apply: boolean) => {
     const res = await fetch(
       extensionApiUrl(
         PLAYBOOK_ID,
@@ -1779,7 +1809,7 @@ function AcceptDecisionButton({
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision }),
+        body: JSON.stringify({ revision, apply }),
       },
     );
     if (res.ok) {
@@ -1794,11 +1824,20 @@ function AcceptDecisionButton({
     <div className="mt-2">
       <button
         type="button"
-        onClick={() => void accept()}
+        onClick={() => void accept(false)}
         data-atelier-component="accept-decision-btn"
         className="at-btn-primary px-3 py-1.5 text-xs font-semibold"
       >
         Accept
+      </button>
+      <button
+        type="button"
+        onClick={() => void accept(true)}
+        data-atelier-component="accept-and-apply-btn"
+        title="Also ask an agent to update the pages that this decision affects"
+        className="at-btn-secondary ml-2 px-3 py-1.5 text-xs font-semibold"
+      >
+        Accept and apply
       </button>
       {error && (
         <p className="mt-1 text-xs" style={{ color: "var(--danger-text)" }}>
@@ -2111,6 +2150,7 @@ function LivingGlossaryView({
 
 function DiscoverySourcesView({
   records,
+  snapshot,
   onNavigatePage,
   onReload,
 }: SidebarViewRenderProps) {
@@ -2120,6 +2160,7 @@ function DiscoverySourcesView({
   useWarnBeforeLeaving(attachments.length > 0);
   const [isDragging, setIsDragging] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [agent, setAgent] = useState("");
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState("all");
@@ -2213,6 +2254,7 @@ function DiscoverySourcesView({
             action: "fetch-source",
             phase: "discover",
             target: { kind: "source", id, label: derivedTitle },
+            ...(agent ? { agent } : {}),
             message:
               raw ||
               `Process discovery source "${derivedTitle}" (${attachments.length} file(s))`,
@@ -2402,15 +2444,24 @@ function DiscoverySourcesView({
               </span>
             </div>
 
-            <button
-              type="button"
-              disabled={busy || (!content.trim() && attachments.length === 0)}
-              onClick={() => void handleSend()}
-              className="at-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40"
-            >
-              <Send className="h-3.5 w-3.5" />
-              Send to Agent
-            </button>
+            <div className="flex items-center gap-2">
+              <AgentChoice
+                compact
+                snapshot={snapshot}
+                value={agent}
+                onChange={setAgent}
+                auto={{ action: "fetch-source" }}
+              />
+              <button
+                type="button"
+                disabled={busy || (!content.trim() && attachments.length === 0)}
+                onClick={() => void handleSend()}
+                className="at-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Send to Agent
+              </button>
+            </div>
           </div>
         </section>
       )}

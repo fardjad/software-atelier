@@ -213,37 +213,3 @@ function Toggle({
     </button>
   );
 }
-
-/** Which agent gets a comment. Simulated, so the choice has no effect yet. */
-export function AgentChoice({
-  value,
-  onChange,
-  auto,
-}: {
-  readonly value: string;
-  readonly onChange: (agentId: string) => void;
-  readonly auto: string;
-}) {
-  const state = useAgents();
-  return (
-    <label
-      className="flex min-w-0 items-center gap-1.5 text-xs"
-      title="Simulated: the choice has no effect yet"
-      data-atelier-component="agent-choice"
-    >
-      <span className="at-text-support">Agent</span>
-      <select
-        className="at-input min-w-0 px-1.5 py-1 text-xs"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        <option value="auto">Auto ({agentName(state, auto)})</option>
-        {state.agents.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}

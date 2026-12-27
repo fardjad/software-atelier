@@ -516,10 +516,14 @@ export class SignalTasks {
     });
   }
 
-  /** Offers failed or skipped work to an agent again. The old result stays in the history. */
+  /**
+   * Offers failed or skipped work to an agent again. The old result stays in the history. An empty
+   * `agent` means Auto, and without one the earlier choice stays.
+   */
   async sendAgain(
     signalId: string,
     taskIds?: readonly string[],
+    agent?: string,
   ): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
@@ -559,7 +563,7 @@ export class SignalTasks {
               continue;
             }
           }
-          items.push(item);
+          items.push(chooseAgent(item, agent));
           sent.push(task);
         }
         if (items.length === 0) {
@@ -605,7 +609,7 @@ export class SignalTasks {
   }
 
   /** Sends one comment again, also if its earlier task is only known on another computer. */
-  async sendCommentAgain(commentId: string): Promise<Signal> {
+  async sendCommentAgain(commentId: string, agent?: string): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
       const comment = await this.#repo.getComment(commentId);
       if (!comment) throw new Error(`Comment "${commentId}" not found`);
@@ -621,20 +625,24 @@ export class SignalTasks {
             (t.status === "failed" || t.skipped) &&
             !t.sentAgainAs,
         );
-        if (task) return this.sendAgain(signal.id, [task.id]);
+        if (task) return this.sendAgain(signal.id, [task.id], agent);
       }
       const { unfinished: _unfinished, ...open } = comment;
       const signal = await this.emit({
         mode: "single",
         signalTarget: comment.context?.selfDev ? "self-dev" : "workspace",
         items: [
-          {
-            action: "comment",
-            phase: comment.phase,
-            target: comment.target,
-            message: comment.body,
-            metadata: { commentId, commentStatus: "sent" },
-          },
+          chooseAgent(
+            {
+              action: "comment",
+              phase: comment.phase,
+              target: comment.target,
+              message: comment.body,
+              ...(comment.agent ? { agent: comment.agent } : {}),
+              metadata: { commentId, commentStatus: "sent" },
+            },
+            agent,
+          ),
         ],
       });
       await this.#repo.saveComment({
@@ -1197,6 +1205,12 @@ export class SignalTasks {
       upsertRecord: this.#host.upsertRecord,
     });
   }
+}
+
+function chooseAgent(item: SignalItem, agent: string | undefined): SignalItem {
+  if (agent === undefined) return item;
+  const { agent: _before, ...rest } = item;
+  return agent ? { ...rest, agent } : rest;
 }
 
 const shorten = (changes: DetectedChanges): ChangeList => ({

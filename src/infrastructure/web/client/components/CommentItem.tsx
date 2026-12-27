@@ -16,6 +16,7 @@ import {
   updateComment,
 } from "../api.ts";
 import { useDraft } from "../drafts.ts";
+import { AgentChoice, agentNameOf, handledBy } from "./AgentChoice.tsx";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { SendAgainButton } from "./SendAgainButton.tsx";
@@ -79,6 +80,10 @@ export function CommentItem({
   };
 
   const { unfinished } = comment;
+  const [agent, setAgent] = useState<string | null>(null);
+  const by =
+    handledBy(snapshot, "comment", comment.id) ??
+    (comment.agent && agentNameOf(snapshot, comment.agent));
   const hasTask = Boolean(
     snapshot?.signals.some((s) =>
       s.tasks?.some(
@@ -156,6 +161,7 @@ export function CommentItem({
             >
               {comment.status}
             </span>
+            {by && <span data-atelier-component="comment-agent">{by}</span>}
             {comment.context?.uiFrozen && (
               <span className="font-mono text-[10px]">[frozen]</span>
             )}
@@ -312,7 +318,19 @@ export function CommentItem({
             />
           )}
           {!readOnly && !hasTask && (
-            <SendAgainButton onSend={() => sendCommentAgain(comment.id)} />
+            <SendAgainButton
+              onSend={() => sendCommentAgain(comment.id, agent ?? undefined)}
+            >
+              {snapshot && (
+                <AgentChoice
+                  compact
+                  snapshot={snapshot}
+                  value={agent ?? comment.agent ?? ""}
+                  onChange={setAgent}
+                  auto={{ action: "comment" }}
+                />
+              )}
+            </SendAgainButton>
           )}
         </div>
       )}

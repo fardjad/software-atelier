@@ -296,6 +296,7 @@ export async function addComment(input: {
   readonly body: string;
   readonly status?: Comment["status"];
   readonly context?: CommentContext;
+  readonly agent?: string;
 }): Promise<Comment> {
   const res = await requestJson("/api/comments", {
     method: "POST",
@@ -313,6 +314,7 @@ export async function postComment(input: {
   readonly immediate?: boolean;
   readonly signalTarget?: "workspace" | "self-dev";
   readonly context?: CommentContext;
+  readonly agent?: string;
 }): Promise<Comment> {
   const saved = await addComment({
     phase: input.phase,
@@ -320,6 +322,7 @@ export async function postComment(input: {
     body: input.body,
     status: "queued",
     ...(input.context ? { context: input.context } : {}),
+    ...(input.agent ? { agent: input.agent } : {}),
   });
   if (input.mode === "send-now" || input.immediate) {
     await flushComments(
@@ -349,17 +352,23 @@ export async function releaseSignal(id: string): Promise<void> {
 export async function sendTasksAgain(
   signalId: string,
   taskIds: readonly string[],
+  agent?: string,
 ): Promise<void> {
   await requestJson(`/api/signals/${encodeURIComponent(signalId)}/send-again`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ taskIds }),
+    body: JSON.stringify({ taskIds, agent }),
   });
 }
 
-export async function sendCommentAgain(id: string): Promise<void> {
+export async function sendCommentAgain(
+  id: string,
+  agent?: string,
+): Promise<void> {
   await requestJson(`/api/comments/${encodeURIComponent(id)}/send-again`, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ agent }),
   });
 }
 
@@ -403,6 +412,8 @@ export async function emitSignal(input: {
     readonly phase?: PhaseId;
     readonly target?: CommentTarget;
     readonly message: string;
+    /** The agent that the user chose. Leave it out for Auto. */
+    readonly agent?: string;
     readonly metadata?: Readonly<Record<string, unknown>>;
   }[];
 }): Promise<void> {
