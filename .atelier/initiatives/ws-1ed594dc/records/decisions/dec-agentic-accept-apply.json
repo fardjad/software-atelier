@@ -1,0 +1,28 @@
+{
+  "id": "dec-agentic-accept-apply",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-accept-apply",
+    "title": "Apply a decision with a second button",
+    "verdict": "Accept only saves a decision. Accept and apply also sends a task to the editor, which updates the affected pages. An agent that records a decision you approved requests this task itself.",
+    "rationale": "You can accept several related decisions before any work starts, and today's workflow does not change.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-routing",
+      "dec-agentic-approval-source"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T01:54:28.081Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-14-accept",
+      "quote": "With a second button, Accept and apply (recommended)",
+      "at": "2026-12-27T01:54:08.759Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T01:54:28.081Z"
+}

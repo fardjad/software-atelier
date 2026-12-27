@@ -6,27 +6,28 @@
     "intent": "Atelier runs six agents, each with its own instructions and model. They handle your comments, answers, and sources, and execute plans together. You choose models, watch, chat, and stop agents in the browser.",
     "constraints": [
       "Instructions set the scope of an agent. Atelier does not enforce it in this version.",
-      "Pi stays optional. The CLI, the web app, and the static export work without a controller, and only one module imports the Pi SDK.",
+      "Nobody has to use Pi. The CLI, the web app, and the static export work without a controller, and only one folder imports the Pi SDK.",
       "Core contains the agent contract, the general assistant, routing, instances, and cost. The other five agents and the Auto rules come from the Playbook through the public contract.",
       "Plans never contain model or provider names. The settings of an agent hold its shared model, your own choice stays on your machine, and credentials never reach the browser, the workspace, or a log.",
-      "A task starts with an empty context, except in a task group and for recent follow-ups in the same thread. Fixed rules decide this, not a model.",
+      "A task starts with an empty context, except in a task group, for recent replies in the same thread, and for messages that you type in a console. Fixed rules decide this, not a model.",
       "Tests use a simulated model and cost nothing. Before the first run with a real model, the agent asks you which model to use and how much it may cost.",
       "Not included: enforced limits, shortening large outputs beyond what Pi does, running code steps in parallel, separate copies of the project, a controller on another machine, authentication, and other ways of reusing a context.",
       "Build in the current folder, where your Atelier runs from the same files. Try new code on temporary workspaces first, and keep signals and plans readable by the current version.",
-      "Code, screens, and documentation use the words from the glossary, area Agents. A new term is added there first."
+      "Code, screens, and documentation use the words from the glossary, area Agents. A new term is added there first.",
+      "Each step adds the tests for what it builds. A part of a check that needs a later step is added by that step."
     ],
     "invariants": [
       "Without a running controller, listen, finish, and ack work exactly as they do today.",
-      "A task is handled by one agent at a time, and at most one step that changes code runs at any moment. This includes steps that your own agent takes.",
-      "A step starts only when all steps it depends on are done.",
+      "A task is handled by one agent at a time. While a controller is connected, at most one task that edits project files runs, across all initiatives. An agent with a shell could get around this, and its instructions say not to.",
+      "Atelier starts a step only when all steps it depends on are done. If your own agent works without a controller, it gets the whole plan and follows the order itself, as it does today.",
       "A step without a capability is shown as such. Atelier never guesses one, and no built-in agent takes it.",
       "An agent never receives the turns of another agent. It gets the overview and asks for more.",
       "Additional instructions add to the system instructions of an agent and never replace them.",
-      "If a controller stops or crashes, its unfinished tasks become available again, and finished results stay.",
+      "If a controller stops or crashes, its instances and their commands end, its unfinished tasks become available again, and finished results stay.",
       "Stopping an agent or a controller never marks its task as done.",
       "Project skills and MCP servers that can run programs load only after you trust the project.",
       "Unknown cost is shown as unknown, never as zero.",
-      "A decision that an agent accepts still needs a link to something you said."
+      "A decision that an agent accepts still needs a link to something you said, and an agent never counts as you in the browser."
     ],
     "steps": [
       {
@@ -39,109 +40,145 @@
       {
         "id": "step-agent-contract",
         "title": "Define agents in Core and the Playbook",
-        "description": "Extend the Playbook contract with agents: a name, system instructions, capabilities, and default limits. Core defines the assistant. The Playbook defines the architect, scout, editor, implementer, and reviewer, and the fixed rules for Auto. A command lists the agents of an initiative. An extension can add its own agent.",
+        "description": "Extend the Playbook contract with agents: a name, system instructions, capabilities, and default limits. Core defines the assistant. The Playbook defines the architect, scout, editor, implementer, and reviewer, and the fixed rules for Auto. A command lists the agents of an initiative. An extension can add its own agent. Each capability says whether its work edits project files. Tests: `src/agents.test.ts`.",
         "status": "pending"
       },
       {
         "id": "step-plan-capability",
         "title": "Give plan steps a capability, dependencies, and acceptance checks",
-        "description": "Add the three fields to the plan, the browser, and the static export. Existing steps show that they have no capability. Validation reports unknown capabilities, missing steps, and circular dependencies. It warns about a capability that no agent has.",
+        "description": "First let the plan and the requests from the browser keep fields that they do not know, and commit that separately. Today an older process that saves the plan would delete the new fields without a warning. Add the three fields to the plan, the browser, and the static export. Existing steps show that they have no capability. Validation reports unknown capabilities, missing steps, and circular dependencies. It warns about a capability that no agent has, but not about an existing step without one. A dependency on an archived step still counts, and it is dropped when it is done and the archive is cleared. Tests: `src/agents.test.ts`.",
         "status": "pending"
       },
       {
         "id": "step-step-results",
         "title": "Let agents see each other's work",
-        "description": "Finishing a step can include what changed and what the next agent should know. One command shows the plan as one line for each related or running step, with the size of what can be opened. Further commands open one result, or the changes of one step or file. Atelier lists changed pages and files itself where it can detect them. It works for agents that you run yourself as well.",
+        "description": "Finishing a step can include what changed and what the next agent should know. One command shows the plan as one line for each related or running step, with the size of what can be opened. Further commands open one result, or the changes of one step or file. Atelier lists changed pages and files itself where it can detect them. It works for agents that you run yourself as well. Tests: `src/plan-overview.test.ts`.",
         "status": "pending"
       },
       {
         "id": "step-routing",
         "title": "Route each task to the right agent",
-        "description": "Every task has an agent: your choice, or the one that Auto finds. An agent claims only its own tasks. Steps wait for the steps they depend on, and only one task that edits project files, such as code or `docs/`, runs at a time. A task also waits while another instance changes the same page or record, and the list shows the reason. While a controller is connected, your own listener gets only tasks that no active built-in agent handles. Without one, it gets everything.",
+        "description": "Every task has an agent: your choice, or the one that Auto finds. An agent claims only its own tasks, also if they belong to one signal. Steps wait for the steps they depend on. A step that no agent holds at the moment, also because a claim expired, closes as skipped, with the reason, when a step it depends on is not done and has no unfinished task. This also covers longer chains and steps that you put on hold or remove. The skipped step goes back to Todo. If a step waits, the ones after it keep waiting. Execute Actionable and Run Step do not send a step whose dependency is not done, has no unfinished task, and is not sent with it. They say which one is missing. When you try a step again, you can send the steps that were skipped because of it as well. Capability and dependencies are read when a task starts. Only one claim at a time can edit project files, such as code or `docs/`, also across initiatives, because they share one folder. Several such tasks in one claim are fine, because one agent does them in order. A task whose capability edits project files takes this place when it starts, and any other task when it first edits such a file. A step without a capability and the work of your own agent count as editing them. A task also waits to start while another instance changes the same page or record, if the page is known. A running task never waits for a page, so two tasks cannot wait for each other. The list shows the reason. The web app saves which built-in agents are active, with a short expiry that it renews, because your own listener does not talk to the web app. While the entry is valid, your listener gets only tasks that no active built-in agent handles. A short restart of the web app does not change that. The entry is in a folder that live updates ignore, because each renewal would otherwise reload all tabs. The histories and usage of later steps go there too. Without a controller, your listener gets everything as it does today, including a whole plan at once with its dependencies listed. An `ack` or `release` without a claim leaves tasks alone that a built-in agent holds. You can cancel one waiting task while others of the same signal run. An active agent without a model still counts as active, so its tasks wait for it and do not go to your own listener. The browser says that the model is missing and links to the settings. If you turn the agent off there, your own listener gets the tasks. Auto sends Self-Dev comments to the implementer, because they ask for changes to the code of Atelier. Tests: `src/agent-routing.test.ts`, with a saved entry instead of a controller.",
         "status": "pending"
       },
       {
         "id": "step-agent-choice",
         "title": "Choose an agent when you send something",
-        "description": "Add the choice to comments, batches, grilling, sources, and plan steps, with Auto as the default. Show which agent Auto would use, and which agent handled a finished task. A task that was left open can be sent again to another agent. Connect the choice that the design already shows.",
+        "description": "Add the choice to comments, batches, grilling, sources, and plan steps, with Auto as the default. Show which agent Auto would use, and which agent handled a finished task. A task that was left open can be sent again to another agent. Connect the choice that the design already shows. The choice is saved with the task and not in the plan. A decision gets a second button, Accept and apply. It saves the decision and sends a task to update the affected pages, which Auto gives to the editor. Accept only saves, as today. Tests: `src/agent-routing.test.ts`.",
         "status": "pending"
       },
       {
         "id": "step-agent-settings",
         "title": "Save the settings of agents",
-        "description": "Save the settings of each agent with the initiative, including its model and thinking level. Save your own model or thinking level on your machine, where it takes priority. Atelier can tell for each value where it comes from. An agent without a model, or with one that its access does not offer, does not start and says what is missing. Save the skills, MCP servers, and tools of each agent with the initiative, by name. Keep names that are missing on this machine. The CLI lists and changes the skills, MCP servers, and tools of one or more agents by name, with patterns, and saves nothing if a name matches nothing.",
+        "description": "Save the settings of each agent with the initiative, including its model and thinking level. Save your own model or thinking level on your machine, where it takes priority. Atelier can tell for each value where it comes from. An agent without a model, or with one that its access does not offer, does not start and says what is missing. Save the skills, MCP servers, and tools of each agent with the initiative, by name. Keep names that are missing on this machine. The CLI lists and changes the skills, MCP servers, and tools of one or more agents by name, with patterns, and saves nothing if a name matches nothing. The settings screen reads and saves these settings from this step on, so the browser and the CLI never disagree. Tests: `src/agents.test.ts` and `src/agent-tools.test.ts`.",
         "status": "pending"
       },
       {
         "id": "step-controller",
         "title": "Start and stop a controller",
-        "description": "Add `atelier controller --initiative <id>`. It connects to the web app, and a second one for the same initiative is refused. It reconnects after the web app restarts. The browser shows whether it is connected, or the command to start it. Ctrl+C stops the instances and gives their tasks back.",
+        "description": "Add `atelier controller --initiative <id>`. It connects to the web app, and a second one for the same initiative is refused. It reconnects after the web app restarts. Over this connection it claims, renews, and finishes tasks, and runs operations. The web app has no such interface today. Every call names its initiative. Changes by an agent are recorded as made by an agent. Today everything that arrives through the web app counts as made by you in the browser, so an agent could accept its own decision or answer your question. Claims of a controller last a few minutes and are renewed, so work is available again soon after a crash. Finishing one task keeps the duration of the claim. If a claim cannot be renewed, for example while the web app is down or the laptop sleeps, the instance pauses before the claim ends. It renews the claim before it continues, and ends the task if another agent has it. An instance ends when it loses its controller. The browser shows whether the controller is connected, or the command to start it. Ctrl+C stops the instances and gives their tasks back. From this step on, the screens show the state of the controller. Remove the simulated state, its file, and the actions that only the simulation needs. A part that is not built yet says so. Tests: `src/controller.test.ts`.",
         "status": "pending"
       },
       {
         "id": "step-model-access",
         "title": "Manage the access to models",
-        "description": "The controller holds the access to models. All agents share one access, and an agent can have its own instead. Support OpenRouter with a key and an address that you choose, such as the one for the EU. Keep a key in the password store of the system. An extension can supply the key instead, once you allowed it on your machine. It learns which agent needs the key, and is asked for a new one when it expires or is rejected. Instances ask the controller before each request, so a new key applies right away. Do not use logins from Pi. The key never appears in logs, the browser, a plan, or the environment of an instance. The tasks of an agent wait while it has no access, and the browser says why. Connect the screen from the design, where you enter keys and see whether they work. If the service refuses a model or the budget of a key is used up, the task stops and says which of the two it was.",
+        "description": "The controller holds the access to models. All agents share one access, and an agent can have its own instead. Support OpenRouter with a key and an address that you choose, such as the one for the EU. Keep a key in the password store of the system. An extension can supply the key instead, once you allowed it on your machine. It learns which agent needs the key, and is asked for a new one when it expires or is rejected. Instances ask the controller before each request, so a new key applies right away. Where there is no password store, the controller reads the key from one documented environment variable. Do not use logins from Pi, or model keys that are set in your terminal, which Pi would use by itself. Instances start without these variables, and `/model` offers only what is set up in Atelier. The key never appears in logs, the browser, a plan, or the environment of an instance. The tasks of an agent wait while it has no access, and the browser says why. Connect the screen from the design, where you enter keys and see whether they work. If the service refuses a model or the budget of a key is used up, the task stops and says which of the two it was. The controller checks that Bun is new enough for the password store. Everything else keeps the current minimum version. Until instances exist, the tests ask for the key over the same connection that an instance will use. Tests: `src/agent-access.test.ts`.",
         "status": "pending"
       },
       {
         "id": "step-pi-agents",
-        "title": "Run agents with Pi",
-        "description": "Each instance is a process that runs Pi through its SDK, also in a compiled binary, which starts copies of itself and brings the files that Pi reads. The binary does not load the `.env` files of the project. If it ends unexpectedly, its task fails with a reason. It gets the instructions of the agent, your additional instructions, the project files such as `AGENTS.md`, your skills, and your MCP servers. Agents use the operations of Atelier as tools. They have shell access unless you turn it off for an agent. Atelier asks once whether you trust the project. Claims are renewed while an agent works. If a decision changes while the editor applies it, the editor stops at the next safe point and a new task applies the new version. The operations for agents always need the revision that the agent read, so an outdated edit is rejected and nothing is overwritten. The agent then reads the page again and merges its change. A task that waited for a page starts with what was just changed there and why. If two requests contradict each other, the agent asks you. Load only the skills, MCP servers, and tools that the settings of the agent allow.",
-        "status": "pending"
-      },
-      {
-        "id": "step-agent-pool",
-        "title": "Run several instances of an agent",
-        "description": "Each agent has a minimum and a maximum number of instances. When a task arrives and none is free, a new instance starts, up to the maximum. An idle instance above the minimum stops after its idle time, and you can start one or shut one down. Further tasks wait in line, and the browser shows why. An instance that waits for your answer keeps its place. It counts toward the maximum.",
-        "status": "pending"
-      },
-      {
-        "id": "step-scout-calls",
-        "title": "Let agents send the scout",
-        "description": "Give every agent except the scout a tool that asks the scout a question, for example which tests fail and why. The scout runs commands and reads in its own context with its own model. It returns a short answer with exact quotes and the location of the full output. The instructions of each agent say when to use it before a large output arrives, and when not to. If a large output comes unexpectedly, the agent lets the scout read the file that Pi saved. The scout cannot call another agent, and a scout that was sent starts even if the maximum is reached. Stopping the agent also stops its scout. The cost counts toward the task that asked.",
-        "status": "pending"
-      },
-      {
-        "id": "step-session-grouping",
-        "title": "Reuse the context for related tasks",
-        "description": "Tasks for the same agent that you send together about the same page form a task group for one instance, and each task still gets its own result. A follow-up in the same thread goes to the instance that still has the context. An idle instance keeps it for 30 minutes. You can set the time for each agent. Before it continues, the agent learns which pages changed since then. If the model or the instructions changed, or the instance is gone, the task starts with an empty context. Fixed rules decide this, not a model.",
+        "title": "Run one task with Pi",
+        "description": "Each instance is a process that runs Pi through its SDK. It claims a task, works, and finishes it with its own result. Claims are renewed while it works. You can stop its task. It then closes as skipped with the reason that you stopped it, so you can send it again, also to another agent. The same happens when you shut the instance down or restart it at once. If a running task is withdrawn, for example because you put its step on hold or delete its comment, the instance stops working on it. In all these cases, the place for project files and the page become free only after the instance and its commands have stopped. A task never counts as done without a result from the agent. If an agent ends its turn without one, Atelier reminds it once to finish the task or to ask you. Without a result after that, the task fails, with its last message as the reason. A message that you type in a console is different: the end of the turn finishes it, and the answer is its result. Any task fails if the model provider still does not answer after the retries of Pi, or if the process ends unexpectedly. If the controller disappears, the instance shuts Pi down in the normal way, because commands that it started would otherwise keep running and change files. Until several instances are possible, each agent starts one when a task arrives. Agents get tools for the outline, pages, records, search, the plan overview, results, comments, and finishing a task, next to the operations that exist. Two operations exist today, and the rest is only in the CLI. Tools that change something always need the revision that the agent read. If a task that edits project files ends early, its result lists the files that changed since it started. The next task that edits files gets this list, and so does a second attempt. Atelier does not revert anything. Everything that imports Pi is in one folder, which the web app and the CLI do not load. Pi becomes a normal dependency, and its licenses are listed. Tests: `src/controller.test.ts`.",
         "status": "pending"
       },
       {
         "id": "step-live-view",
         "title": "Show the consoles",
-        "description": "Show the interface of Pi in the browser as the console of each instance. The filter for commands that do not fit is part of this. You can stop its task, which is then closed and shows that you stopped it. The console of a finished task can still be read. The history stays on your machine and survives a reload and a restart. Replace the simulation with the controller. A console can fill the whole window, and you can switch to another instance there. You can scroll through everything with the wheel and the keyboard, and select text with the mouse to copy it. A link opens in your browser, and not on the machine of the controller.",
+        "description": "Show the interface of Pi in the browser as the console of each instance. The filter for commands that do not fit is part of this. The console of a finished task can still be read. The history stays on your machine and survives a reload and a restart. Replace the simulated consoles with those of real instances. A console can fill the whole window, and you can switch to another instance there. You can scroll through everything with the wheel and the keyboard, and select text with the mouse to copy it. A link opens in your browser, and not on the machine of the controller.",
         "status": "pending"
       },
       {
         "id": "step-chat",
         "title": "Write to an instance",
-        "description": "Type in the console of any instance. A message redirects a working instance, waits until its tasks are done, or answers its question. To an idle instance, it is a new task. `/clear` empties the context, and Esc stops the task. Skills, prompt templates, and the allowed commands of Pi work. A message can approve a decision, and the decision links to it. Unsent text survives a reload.",
+        "description": "Type in the console of any instance. A message redirects a working instance, or waits until its tasks are done. To an idle instance, it is a new task that continues its context, until you use `/clear`, the idle time is over, or an unrelated task needs the instance. `/clear` empties the context, and Esc stops the task. Skills, prompt templates, and the allowed commands of Pi work. A message can approve a decision, and the decision links to it. Unsent text survives a reload. Tests: `src/agent-chat.test.ts`.",
         "status": "pending"
       },
       {
-        "id": "step-manage-agents",
-        "title": "Reload, restart, and MCP servers",
-        "description": "Reload or restart one instance, the instances of an agent, or all of them. A working instance does this after its task, and a restart can also happen right away. List all MCP servers in one place with their state, and let you sign in, sign out, and reconnect there, once for all agents. Changed skills or tools of an agent reload only its instances.",
-        "status": "pending"
-      },
-      {
-        "id": "step-settings-screen",
-        "title": "Add the settings screen",
-        "description": "Choose active agents, additional instructions, models, thinking levels, shell access, minimum and maximum instances, idle time, and cost limits in the browser. It shows the models, skills, and MCP servers that Pi found, what failed to load, and which values are shared or yours. Changes apply from the next task on. Connect the screen from the design to the saved settings. Turn skills, MCP servers, and single tools on or off for each agent. Lists of skills and tools have buttons for all, none, and invert. A change from the CLI shows up in an open browser.",
+        "id": "step-agent-questions",
+        "title": "Let agents ask you",
+        "description": "When an agent needs your answer, it saves a question. You can answer it in the console or on its page. Both show the same question, and an answer in one closes it in the other. The task shows that it waits, and stays with its instance, so an answer does not create a second task. If the instance is gone, the task keeps waiting for your answer, and then becomes available with it. What you type or choose in a console is recorded as yours. It is sent separately from the tools of the agent, so an agent cannot answer for you. Pages that depend on an open question are marked as waiting. While it waits, the instance keeps its place for project files and the page that it is changing. Tasks that wait for either show a link to the question. If the instance is gone, both become free, and the next task that edits files learns which ones were changed. Tests: `src/agent-chat.test.ts`.",
         "status": "pending"
       },
       {
         "id": "step-cost",
         "title": "Track cost and use the cache",
-        "description": "Record tokens, cache use, and cost for every model request, including failed ones. Show them for each agent, task, and the initiative. An agent stops and asks you when it reaches a limit you set. Keep the start of each request identical for all instances of an agent, so providers can reuse it.",
+        "description": "Record tokens, cache use, and cost for every model request, including failed ones. Show them for each agent, task, and the initiative. An agent stops and asks you when its task group, including the scouts it sent, reaches the limit you set. You can let it continue with a higher limit, which applies right away. A price of zero that Pi only assumes counts as unknown, and the settings say that a limit cannot work without a price. Keep the start of each request identical for all instances of an agent, so providers can reuse it. The initiative can have a limit for each day, which is off until you enter an amount. When it is reached, no new task starts, also not from a message in a console, until you allow more for today or the next day begins on your clock. Running tasks finish, including their scouts. The browser shows why tasks wait. Tests: `src/agent-chat.test.ts`.",
+        "status": "pending"
+      },
+      {
+        "id": "step-agent-setup",
+        "title": "Load instructions, skills, and MCP servers",
+        "description": "An instance gets the instructions of the agent, your additional instructions, the project files such as `AGENTS.md`, your skills, and your MCP servers, but only those that the settings of the agent allow. It has shell access unless you turn it off. Atelier asks once whether you trust the project, in the browser and in the terminal of the controller. Until you answer, agents work without the skills and MCP servers of the project, and the screen says so. No instance loads the `.env` files or the `bunfig.toml` of the project. Bun loads both by default before any code of Atelier runs, and a `bunfig.toml` can run code before you trust the project. The first line of the installed `atelier` program and the options for building the standalone program turn this off, and instances start with the same options. Whoever starts the source file with `bun` directly has to add the options, which is documented and used in the scripts of the project. Without them, or with a version of Bun that does not know them, the controller refuses to start. Check this on macOS and Windows as well, or list it as not tested. The file tools refuse `.env` files, and the instructions of each agent say not to read them. For a Self-Dev comment, the implementer works in the source folder of Atelier, which can be another folder than your project. Its instructions say to check after each change that the web app still starts, because without the web app it cannot renew its claim and has to pause. If the web app stays away, the controller names the changed files in its terminal, so that you or your own agent can repair them. A controller and its instances keep the code that they started with, and the browser says when a restart is needed. Tests: `src/controller.test.ts` and `src/agent-tools.test.ts`.",
+        "status": "pending"
+      },
+      {
+        "id": "step-agent-conflicts",
+        "title": "Handle changes by others",
+        "description": "If an edit is outdated, it is rejected, and the agent reads the page again and merges its change. A task that waited for a page starts with what was just changed there and why. If two requests contradict each other, the agent asks you. If a decision changes while an agent applies it, the agent stops between two saves. A new task applies the new version and also corrects pages that were already changed. An agent that records a decision you approved requests the task to apply it itself, and does not edit the affected pages. Tests: `src/agent-conflicts.test.ts`.",
+        "status": "pending"
+      },
+      {
+        "id": "step-agent-pool",
+        "title": "Run several instances of an agent",
+        "description": "Each agent has a minimum and a maximum number of instances. When a task arrives and none is free, a new instance starts, up to the maximum. An idle instance above the minimum stops after its idle time, and you can start one or shut one down. Further tasks wait in line, and the browser shows why. An instance that waits for your answer keeps its place. It counts toward the maximum. Tests: `src/agent-pool.test.ts`.",
+        "status": "pending"
+      },
+      {
+        "id": "step-scout-calls",
+        "title": "Let agents send the scout",
+        "description": "Give every agent except the scout a tool that asks the scout a question, for example which tests fail and why. The scout runs commands and reads in its own context with its own model. It returns a short answer with exact quotes and the location of the full output. The instructions of each agent say when to use it before a large output arrives, and when not to. If a large output comes unexpectedly, the agent lets the scout read the file that Pi saved. The scout cannot call another agent, and a scout that was sent starts even if the maximum is reached. Stopping the agent also stops its scout. The cost counts toward the task that asked. It has no tools that edit files, so it never waits for the agent that sent it. A scout that was sent never waits for a model or for access. If it cannot start or loses its access, the agent learns why right away and continues without it. Tests: `src/agent-scout.test.ts`.",
+        "status": "pending"
+      },
+      {
+        "id": "step-session-grouping",
+        "title": "Reply to comments and reuse the context",
+        "description": "Add replies to comments, because comments have no threads today. A reply is a new task, and its agent also gets the earlier comments and results of the thread. Your own agent gets them too. Tasks for the same agent that you send together about the same page form a task group for one instance, and each task still gets its own result. A follow-up in the same thread goes to the instance that still has the context. An idle instance keeps it for 30 minutes. You can set the time for each agent. Before it continues, the agent learns which pages changed since then. If the model or the instructions changed, or the instance is gone, the task starts with an empty context. Fixed rules decide this, not a model. If one task of a group needs your answer, the agent first finishes the others and everything that does not depend on the answer. With Auto, a reply goes to the agent that handled the thread last, also when its context is gone. If that agent is turned off, or it was your own agent, the usual rules for Auto apply. You can always choose another agent. Tests: `src/agent-sessions.test.ts`.",
+        "status": "pending"
+      },
+      {
+        "id": "step-manage-agents",
+        "title": "Reload, restart, and MCP servers",
+        "description": "Reload or restart one instance, the instances of an agent, or all of them. A working instance does this after its task, and a restart can also happen right away. List all MCP servers in one place with their state, and let you sign in, sign out, and reconnect there, once for all agents. Changed skills or tools of an agent reload only its instances. Tests: `src/agent-manage.test.ts`.",
+        "status": "pending"
+      },
+      {
+        "id": "step-settings-screen",
+        "title": "Complete the settings screen",
+        "description": "Choose active agents, additional instructions, models, thinking levels, shell access, minimum and maximum instances, idle time, and cost limits in the browser. It shows the models, skills, and MCP servers that Pi found, what failed to load, and which values are shared or yours. Changes apply from the next task on. Turn skills, MCP servers, and single tools on or off for each agent. Lists of skills and tools have buttons for all, none, and invert. A change from the CLI shows up in an open browser.",
+        "status": "pending"
+      },
+      {
+        "id": "step-shared-plan",
+        "title": "Finish a plan with several agents",
+        "description": "No agent sees the end of a shared plan. When you executed a plan and none of its tasks is unfinished any more, Atelier therefore creates one task for the editor, which has the checks of the plan run and submits the build report. The report says which steps are left. Running a single step does not create a report. Trying steps again continues the execution they belong to, so a new report replaces the earlier one afterwards. An agent that got the whole plan does this itself, as today. The general instructions tell every agent to skip dependent steps and to submit the report, so limit them to an agent that got the whole plan. If your project or you tell agents to commit, an agent commits before it finishes its task, adds only its own files by name, and only one commit runs at a time. The commit for the report includes the last results of the plan. If a review finds a problem, the review step fails with its findings, and the steps that depend on it do not start. The findings name the step that they are about. One click opens that step again and sends it with the findings to the agent with its capability. Afterwards the review runs again, and if it passes, the skipped steps continue. The agent that does a step runs the acceptance checks of the step before it finishes, fixes what fails, and reports each result. If its shell is off, it asks the scout to run them. A check that did not run is reported as not run, and never as passed. A step with a failed check does not count as done. Checks must not run on the half-finished code of another agent. Before an agent runs checks for a step, a review, or the report, also through the scout, it takes the place for project files, unless it has it already, and gives it back afterwards. Reading and reviewing code does not need the place. Tests: `src/plan-overview.test.ts`.",
+        "status": "pending"
+      },
+      {
+        "id": "step-agent-binary",
+        "title": "Run agents in the standalone program",
+        "description": "The standalone program starts copies of itself and brings the files that Pi reads, including those for MCP servers, `/export`, and images. The way Pi uses MCP servers by default fails in it today. It ignores the `.env` and `bunfig.toml` files of the project. A script builds it for the current system, runs a controller with a simulated model, and calls a tool of an MCP server.",
         "status": "pending"
       },
       {
         "id": "step-agents-docs",
-        "title": "Update the documentation and compare",
-        "description": "Document agents, the controller, settings, and what instructions cannot prevent. Then handle the same comments, one decision, and a small plan twice, with one strong model for everything and with a model for each agent. Compare cost, time, and corrections. This run uses real models, so the agent asks you first. The instructions for agents explain the commands that list and change skills and tools. Explain how to write an extension that supplies a key.",
+        "title": "Open the agents to everyone and document them",
+        "description": "Show the agents outside Self-Dev mode too, and remove what is left of the simulation. The simulated model stays for tests. Document agents, the controller, settings, and what instructions cannot prevent, including that a shell gets around the rule for project files. The instructions for agents explain the commands that list and change skills and tools. Explain how to write an extension that supplies a key.",
+        "status": "pending"
+      },
+      {
+        "id": "step-agent-comparison",
+        "title": "Compare one model with a model for each agent",
+        "description": "Handle the same comments, one decision, and a small plan twice, with one strong model for everything and with a model for each agent. Compare cost, time, and corrections. This run uses real models, so the agent asks you first. Everything else is finished without it.",
         "status": "pending"
       }
     ],
@@ -291,34 +328,35 @@
       {
         "id": "check-agent-definitions",
         "label": "Agents, capabilities, and settings",
-        "description": "An extension adds an agent and a capability. The six agents are listed with their instructions. Additional instructions are added for one agent in one initiative and do not appear in another. A personal model choice never appears in a shared file. An old plan opens, and its steps show that they have no capability.",
+        "description": "An extension adds an agent and a capability. The six agents are listed with their instructions. Additional instructions are added for one agent in one initiative and do not appear in another. A personal model choice never appears in a shared file. An old plan opens, and its steps show that they have no capability. A plan that an older process would shorten keeps its new fields.",
         "command": "bun test src/agents.test.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-routing",
         "label": "Which agent gets which task",
-        "description": "Each kind of request goes to the agent in the Auto table, and a choice by the user wins. Two agents never get the same task. Of two tasks that edit project files, one waits while a research step runs. A step waits for its dependencies. Your own listener gets only what is left while a controller is connected, and everything after it stops. A step without a capability goes to your own listener.",
+        "description": "Each kind of request goes to the agent in the Auto table, and a choice by the user wins. A Self-Dev comment goes to the implementer. Accept and apply creates one task for the editor, and Accept creates none. Two agents never get the same task. Of two tasks that edit project files, one waits while a research step runs. A step waits for its dependencies, also if they are archived. If the first of three steps fails, the other two close as skipped, and executing the plan again does not leave any step waiting forever. A step can be sent while the one it depends on already runs. Your own agent that holds a whole plan can still finish each step. If it disappears, no step is stuck. Two initiatives share the place for project files. Your own listener gets only what is left while a controller is connected, and everything after it stops. A short restart of the web app gives it nothing extra. Its `ack` without a claim leaves the tasks of built-in agents alone. A step without a capability goes to your own listener. A task for an agent without a model waits and says so, and it starts when you choose a model.",
         "command": "bun test src/agent-routing.test.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-overlap",
-        "label": "Two instances and one page",
-        "description": "Two comments on one page are sent separately. The second one waits, shows why, and then learns what the first one changed. If it asks for the opposite, the agent asks you. If two instances still save the same page at once, one is rejected, reads the page again, and both changes are in the result. An operation for agents without a revision is refused.",
+        "label": "Conflicts and changed decisions",
+        "description": "Two comments on one page are sent separately. The second one waits, shows why, and then learns what the first one changed. If it asks for the opposite, the agent asks you. If two instances still save the same page at once, one is rejected, reads the page again, and both changes are in the result. A tool that changes something without a revision is refused. You change a decision after one of three pages was edited, and all three end up correct.",
+        "command": "bun test src/agent-conflicts.test.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-shared-work",
         "label": "Seeing each other's work",
-        "description": "The second agent receives the result of the step it depends on and one line for each other related step. It can open the result of any step. The turns of another agent appear nowhere. For a plan with twenty finished steps, the overview stays under 4 KB.",
+        "description": "The second agent receives the result of the step it depends on and one line for each other related step. It can open the result of any step. The turns of another agent appear nowhere. After the last step, one task runs the checks and submits the report, also if a step failed. After the failed step is tried again and passes, a new report replaces it. A step whose check fails does not count as done, and a check that did not run is shown as not run. A review that finds a problem stops the steps after it. One click sends the findings to the reviewed step, the review runs again, and the plan continues. A review runs its tests only while no other task is changing project files. A commit contains only the files of one task. For a plan with twenty finished steps, the overview stays under 4 KB.",
         "command": "bun test src/plan-overview.test.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-controller",
         "label": "Controller and instances",
-        "description": "With a simulated model, an editor resolves three comments and leaves one open with a reason. The web app restarts while an agent works, and the work continues. The controller is killed, and another agent gets only the unfinished tasks. A second controller is refused. Stopping a task closes it, and no other instance picks it up. Untrusted project skills do not load. No credential appears in the workspace, a response, or a log.",
+        "description": "With a simulated model, an editor resolves three comments and leaves one open with a reason. The web app restarts while an agent works, and the work continues. If it stays away longer than a claim lasts, no task is worked on twice. If a Self-Dev change stops the web app from starting, the implementer can repair it while its claim lasts, and after that the controller names the changed files. The controller is killed, its instances and their running commands end, and another agent gets only the unfinished tasks within a few minutes, with the list of files that were changed. An agent cannot accept its own decision or answer your question. A second controller is refused. Stopping a task closes it, no other instance picks it up, and you can send it to another agent. If you put a step on hold while an agent works on it, the next task that edits files starts only after that agent has stopped. An agent that ends its turn without a result is reminded once, and then its task fails. So does a task whose provider stays unavailable. Untrusted project skills do not load. A value in a `.env` file does not reach an instance, its file tools refuse to read it, and the `bunfig.toml` of the project does not run. No credential appears in the workspace, a response, or a log.",
         "command": "bun test src/controller.test.ts",
         "kind": "acceptance"
       },
@@ -332,21 +370,21 @@
       {
         "id": "check-scout",
         "label": "Sending the scout",
-        "description": "An agent asks which tests fail. The scout reads a long log, and only its short answer reaches the agent, with the location of the full log. This works while the maximum of scouts is reached. The scout has no tool to call another agent. If the scout fails, the agent learns why and can continue. Stopping the agent stops the scout. The cost appears under the task that asked.",
+        "description": "An agent asks which tests fail. The scout reads a long log, and only its short answer reaches the agent, with the location of the full log. This works while the maximum of scouts is reached. The scout has no tool to call another agent. If the scout fails, has no model, or has a rejected key of its own, the agent learns why and can continue. Stopping the agent stops the scout. The cost appears under the task that asked.",
         "command": "bun test src/agent-scout.test.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-grouping",
         "label": "Reused context",
-        "description": "Three comments sent together about one page run in one instance, and each gets its own result, also when one of them fails. A comment on another page starts with an empty context. A follow-up after ten minutes goes to the same instance, which learns that the page changed. A follow-up after the time limit, or after the model changed, starts with an empty context, and so does an unrelated comment on the same page.",
+        "description": "Three comments sent together about one page run in one instance, and each gets its own result, also when one of them fails. If the second one needs your answer, the third is finished before you answer. A comment on another page starts with an empty context. A reply after ten minutes goes to the same instance, which learns that the page changed. A reply on the next day goes to the agent that handled the thread last. A reply after the time limit, or after the model changed, starts with an empty context, and so does an unrelated comment on the same page.",
         "command": "bun test src/agent-sessions.test.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-chat-cost",
-        "label": "Messages and cost",
-        "description": "A message redirects a working instance, and one for afterwards waits. A decision links to the message that approved it. The totals for agents, tasks, and the initiative agree, and a failed request is counted. An agent stops at its limit. A model without a price shows an unknown cost.",
+        "label": "Messages, questions, and cost",
+        "description": "A question can be answered in the console or on its page, and the task continues once. While an agent waits for you, no other task edits project files, and each task in line shows the question. Research goes on. If the instance is gone, the place is free, and nobody asks you the same question again. Pages that depend on the question are marked as waiting. A second message in a console still knows the first one, and a plain answer finishes it without a reminder. A message redirects a working instance, and one for afterwards waits. A decision links to the message that approved it. The totals for agents, tasks, and the initiative agree, and a failed request is counted. An agent stops at its limit and continues when you raise it. When the limit for the day is reached, the running task finishes and the next one waits until you allow more or the next day begins. A model without a price shows an unknown cost, and the settings say that limits do not count it.",
         "command": "bun test src/agent-chat.test.ts",
         "kind": "acceptance"
       },
@@ -360,7 +398,7 @@
       {
         "id": "check-model-access",
         "label": "Access to models",
-        "description": "With a simulated OpenRouter, every request goes to the chosen address. A new key applies during a task. After a rejected key, an extension supplies a new one and the task continues. The key is not in logs, in what the browser receives, or in the environment of an instance. An agent with its own access uses its own key and address, and keeps working when the shared key is rejected. A changed extension gets no login until you allow it again. A refused model and a used-up budget are reported as such, and not as a wrong key.",
+        "description": "With a simulated OpenRouter, every request goes to the chosen address. A new key applies during a task. After a rejected key, an extension supplies a new one and the task continues. The key is not in logs, in what the browser receives, or in the environment of an instance. A model key from the terminal does not reach an instance, and its models are not offered. An agent with its own access uses its own key and address, and keeps working when the shared key is rejected. A changed extension gets no login until you allow it again. A refused model and a used-up budget are reported as such, and not as a wrong key.",
         "command": "bun test src/agent-access.test.ts",
         "kind": "acceptance"
       },
@@ -387,14 +425,14 @@
       {
         "id": "check-binary",
         "label": "Standalone program",
-        "description": "The standalone program runs a controller with a simulated model. Report how much larger it becomes.",
-        "command": "bun run build:binaries",
+        "description": "The standalone program for the current system runs a controller with a simulated model and calls a tool of an MCP server. Report how much larger it becomes.",
+        "command": "bun run scripts/check-agents-binary.ts",
         "kind": "acceptance"
       },
       {
         "id": "check-boundaries",
         "label": "Core and Playbook boundaries",
-        "description": "Core does not refer to the Playbook, and only one module imports the Pi SDK.",
+        "description": "Core does not refer to the Playbook, and only one folder imports the Pi SDK. The web app and the CLI do not load it.",
         "command": "bun test src/atelier.test.ts",
         "kind": "fitness-function"
       },
@@ -435,14 +473,14 @@
         "metric": "Cost of the same work with a model for each agent, compared with one strong model for everything",
         "target": "At least 40% lower",
         "timeframe": "At the end of this plan",
-        "dataSource": "The comparison in step-agents-docs"
+        "dataSource": "The comparison in step-agent-comparison"
       },
       {
         "id": "m-agent-corrections",
         "metric": "Results that you or a reviewer had to correct",
         "target": "Not more than with one strong model",
         "timeframe": "At the end of this plan",
-        "dataSource": "The comparison in step-agents-docs"
+        "dataSource": "The comparison in step-agent-comparison"
       },
       {
         "id": "m-agent-overview",
@@ -452,8 +490,8 @@
         "dataSource": "check-shared-work"
       }
     ],
-    "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when its checks pass. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
+    "reportInstruction": "Work through the pending steps in order and skip steps that are on hold. Mark each step as done when all tests that exist so far pass, including the ones it adds. Update the affected documentation, run every check, and submit a build report with the measured results. Commit each step separately after its checks pass, including its Atelier changes. Do not push.",
     "updatedAt": "2026-12-26T23:48:26.252Z"
   },
-  "updatedAt": "2026-12-26T23:48:26.252Z"
+  "updatedAt": "2026-12-27T02:17:14.326Z"
 }

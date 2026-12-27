@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-14-accept",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-14-accept",
+    "phase": "discuss",
+    "title": "When does work on an accepted decision start?",
+    "prompt": "You decided that accepted decisions go to the editor, which updates the affected pages. Today, accepting a decision only saves it, and nobody gets a task. For example, you accept \"The limit is 10 minutes\", and three pages still say 15.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "button",
+        "label": "With a second button, Accept and apply (recommended)",
+        "description": "Accept only saves, as today. Accept and apply also sends a task to the editor. If an agent records a decision that you approved, it requests this task itself."
+      },
+      {
+        "id": "always",
+        "label": "Every time a decision is accepted",
+        "description": "No extra click. If you accept five related decisions in a row, the editor may start on the first one before you accept the last."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "button"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T01:54:08.759Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T00:58:07.889Z",
+    "updatedAt": "2026-12-27T01:54:08.759Z"
+  },
+  "updatedAt": "2026-12-27T01:54:08.797Z"
+}

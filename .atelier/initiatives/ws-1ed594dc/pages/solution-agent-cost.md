@@ -8,10 +8,11 @@ dependsOn:
   - dec-agentic-cost
   - problem-expensive-context
   - solution-agent-controller
+  - dec-agentic-daily-limit
 title: Agent cost and caching
 summary: Track what each agent costs, set limits, and keep requests cheap by
   using provider caches well.
-updatedAt: 2026-12-26T22:18:48.207Z
+updatedAt: 2026-12-27T02:15:23.931Z
 ---
 
 Addresses [One session pays for everything](page:problem-expensive-context). It covers the cost of agents that run in the [Agent controller](page:solution-agent-controller).
@@ -43,7 +44,9 @@ Usage stays on your machine with the other local data. Prices can be missing, fo
 
 External agents do not report usage to Atelier. Their tasks are shown as not measured, never as free.
 
-You can set a limit for each agent and for the initiative. At the limit, the agent finishes its current request, stops, and asks you.
+You can set a limit for each agent. It applies to one task group, including the scouts it sent. At the limit, the agent finishes its current request, stops, and asks you. You can let it continue with a higher limit. The initiative can also have a limit for each day. When it is reached, running tasks finish, and no new one starts until you allow more or the next day begins.
+
+A limit cannot work for a model without a known price, and the settings say so.
 
 ## Using the cache
 

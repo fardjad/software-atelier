@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-15-waiting-files",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-15-waiting-files",
+    "phase": "discuss",
+    "title": "What does a waiting agent keep?",
+    "prompt": "The implementer changed three of six files and asks you something. You are away for an hour. Only one task may edit project files at a time.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "keep",
+        "label": "It keeps its place, so other tasks that edit files wait (recommended)",
+        "description": "Nobody builds on half-finished code. Other work, such as research and page edits, continues. The waiting tasks show which question they wait for. The same applies to a page that it is changing. If you shut the agent down or stop the controller, the place becomes free, and the next task learns which files were changed."
+      },
+      {
+        "id": "release",
+        "label": "It gives up its place",
+        "description": "Other code tasks continue. They may start on code that does not work, and the implementer has to check everything again after your answer."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "keep"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T01:56:26.333Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T00:58:07.889Z",
+    "updatedAt": "2026-12-27T01:56:26.333Z"
+  },
+  "updatedAt": "2026-12-27T01:56:26.364Z"
+}

@@ -5,7 +5,7 @@
     "id": "term-agents-capability",
     "area": "Agents",
     "term": "Capability",
-    "definition": "The name of a kind of work, such as author or implement. An agent has one or more, and a plan step needs exactly one.",
+    "definition": "The name of a kind of work, such as author or implement. An agent has one or more, and a plan step needs exactly one. It also says whether the work edits project files.",
     "aliases": [],
     "invariants": [
       "A capability is a label and gives no rights.",
@@ -13,5 +13,5 @@
     ],
     "updatedAt": "2026-12-26T22:21:19.587Z"
   },
-  "updatedAt": "2026-12-26T22:21:19.587Z"
+  "updatedAt": "2026-12-27T00:58:07.890Z"
 }

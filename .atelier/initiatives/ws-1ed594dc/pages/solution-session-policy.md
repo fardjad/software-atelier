@@ -8,18 +8,20 @@ dependsOn:
   - dec-agentic-session-policy
   - problem-expensive-context
   - solution-agent-workers
+  - dec-agentic-reply-agent
 title: Context reuse and resets
 summary: Decide when an instance keeps its context for a related task and when
   it starts with an empty one.
-updatedAt: 2026-12-26T22:18:48.207Z
+updatedAt: 2026-12-27T02:15:55.829Z
 ---
 
 Addresses [One session pays for everything](page:problem-expensive-context). It applies to [Built-in agents](page:solution-agent-workers).
 
 ## What is decided
 
-- Tasks that you send together about the same page form a task group. One instance gets the group, and each comment still gets its own result.
-- A follow-up in the same thread goes to the instance that still has the context, if that was recent. The default is 30 minutes, and you can change it for each agent.
+- Tasks that you send together about the same page form a task group. One instance gets the group, and each comment still gets its own result. If one of them needs your answer, the agent finishes the others first.
+- A reply to a comment, or another follow-up in the same thread, goes to the instance that still has the context, if that was recent. The default is 30 minutes, and you can change it for each agent. A later reply goes to the same agent, but starts with an empty context and the earlier comments of the thread.
+- A message that you type in a console continues the context of that instance, until you use `/clear`, the idle time is over, or an unrelated task needs the instance.
 - Every other task starts with an empty context. Fixed rules decide this, not a model.
 
 ## What happens to an idle instance

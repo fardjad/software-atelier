@@ -1,0 +1,28 @@
+{
+  "id": "dec-agentic-daily-limit",
+  "collection": "decisions",
+  "data": {
+    "id": "dec-agentic-daily-limit",
+    "title": "Limit the cost of an initiative for each day",
+    "verdict": "Besides the limit of each agent, an initiative can have a limit for each day. When it is reached, no new task starts until you allow more or the next day begins. Running tasks finish. It is off until you enter an amount.",
+    "rationale": "A limit for each task group does not stop many small tasks from becoming expensive while you are away.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "dec-agentic-cost",
+      "dec-agentic-config-storage"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T02:15:23.930Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-20-total-limit",
+      "quote": "Yes, also a total for each day (recommended)",
+      "at": "2026-12-27T02:15:08.574Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T02:15:23.930Z"
+}

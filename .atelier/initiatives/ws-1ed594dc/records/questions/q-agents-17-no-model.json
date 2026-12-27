@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-17-no-model",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-17-no-model",
+    "phase": "discuss",
+    "title": "What if an agent has no model yet?",
+    "prompt": "You start the controller for the first time and have not chosen a model for the editor. Claude Code is listening too, and you send a comment.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "own",
+        "label": "Your own agent gets the task (recommended)",
+        "description": "An agent that is not set up counts as not active. If it only has a temporary problem, such as a rejected key, its tasks wait, and the browser says why."
+      },
+      {
+        "id": "wait",
+        "label": "The task waits until you choose a model",
+        "description": "The rule is simpler, but every comment waits until the setup is complete."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "wait"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T01:56:57.256Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T00:58:07.889Z",
+    "updatedAt": "2026-12-27T01:56:57.256Z"
+  },
+  "updatedAt": "2026-12-27T01:56:57.280Z"
+}

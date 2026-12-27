@@ -13,10 +13,12 @@ dependsOn:
   - dec-agentic-capabilities
   - dec-agentic-plan-sharing
   - dec-agentic-one-code-step
+  - dec-agentic-review-stops
+  - dec-agentic-step-checks
 title: Plan steps with a capability
 summary: Give each plan step one kind of work, its dependencies, and its own
   acceptance checks.
-updatedAt: 2026-12-26T22:30:13.659Z
+updatedAt: 2026-12-27T02:17:14.328Z
 ---
 
 Addresses [Plans cannot be handed out](page:problem-plan-handoff).
@@ -31,7 +33,15 @@ Built-in agents share a plan. Each step goes to an agent with the capability of 
 
 The capability decides who gets a step. It does not limit what that agent can do.
 
-Only one task that edits project files, such as code or `docs/`, runs at any moment, because agents share one project folder and files have no revision check. Research, reviews, and page edits can run next to it.
+If a step fails, is stopped, or is put on hold, all steps after it in the chain are skipped with the reason and go back to Todo. If it waits for you, they wait too. When you try the step again, you can send the skipped ones as well.
+
+The agent that does a step also runs its acceptance checks, fixes what fails, and reports the results.
+
+If a review finds a problem, its step fails with the findings, and the steps after it do not start. One click sends the findings to the agent of the reviewed step. The review then runs again, and the plan continues if it passes.
+
+When no task of an executed plan is unfinished any more, the editor gets one more task. It runs the checks of the plan and submits the build report. If you try steps again later, a new report replaces it.
+
+Only one task that edits project files, such as code or `docs/`, runs at any moment, because agents share one project folder and files have no revision check. Research, reviews, and page edits can run next to it. Running checks needs the same place, because tests would otherwise run on half-finished code.
 
 ## What agents know about each other
 

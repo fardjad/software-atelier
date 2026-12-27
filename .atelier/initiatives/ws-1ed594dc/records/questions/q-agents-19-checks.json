@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-19-checks",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-19-checks",
+    "phase": "discuss",
+    "title": "Who runs the checks of a plan step?",
+    "prompt": "You chose that checks such as tests run as commands, without an agent. It is still open who starts these commands when an agent says its step is done.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "agent",
+        "label": "The agent that did the step (recommended)",
+        "description": "It runs the commands with its shell, fixes what fails, and reports the results. An agent without a shell asks the scout, or reports that the checks did not run. Nothing new has to be built. An agent could report a wrong result, but the checks run again for the build report."
+      },
+      {
+        "id": "atelier",
+        "label": "The controller, after the agent says it is done",
+        "description": "The result does not depend on the agent, and a failed check goes back to it. This needs a new part in the controller, and it runs commands from a plan on your machine."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "agent"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T02:14:40.765Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T00:58:07.889Z",
+    "updatedAt": "2026-12-27T02:14:40.765Z"
+  },
+  "updatedAt": "2026-12-27T02:14:40.849Z"
+}

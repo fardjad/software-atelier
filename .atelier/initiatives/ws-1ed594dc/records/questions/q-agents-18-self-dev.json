@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-18-self-dev",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-18-self-dev",
+    "phase": "discuss",
+    "title": "Who handles Self-Dev comments?",
+    "prompt": "A Self-Dev comment asks for a change to Atelier itself, such as your comments on the agent screens. By the rules for Auto, it would go to the editor, because it is a comment. But it needs changes to code.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "own",
+        "label": "Always your own agent (recommended)",
+        "description": "Works as today, also while built-in agents run. They cannot break the program they run in."
+      },
+      {
+        "id": "implementer",
+        "label": "The implementer",
+        "description": "Self-Dev also works without an agent of your own. Its changes can restart the web app while other agents work."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "implementer"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T01:57:11.416Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T00:58:07.889Z",
+    "updatedAt": "2026-12-27T01:57:11.416Z"
+  },
+  "updatedAt": "2026-12-27T01:57:11.436Z"
+}

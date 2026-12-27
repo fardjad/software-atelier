@@ -5,13 +5,13 @@
     "id": "term-agents-instance",
     "area": "Agents",
     "term": "Instance",
-    "definition": "A running copy of an agent, such as editor-1, in its own process. It works on one task group at a time and is starting, idle, working, or waiting for you.",
+    "definition": "A running copy of an agent, such as editor-1, in its own process. It works on one task group at a time and is starting, idle, working, or waiting for you. A scout that another agent sent can exceed the maximum.",
     "aliases": [],
     "invariants": [
-      "The number of instances stays between the minimum and maximum of the agent.",
+      "The number of instances stays between the minimum and maximum of the agent, except for a scout that another agent sent, and until running tasks end after you lower the maximum.",
       "An instance without a task costs nothing."
     ],
     "updatedAt": "2026-12-26T22:54:24.439Z"
   },
-  "updatedAt": "2026-12-26T22:54:24.439Z"
+  "updatedAt": "2026-12-27T01:01:19.859Z"
 }

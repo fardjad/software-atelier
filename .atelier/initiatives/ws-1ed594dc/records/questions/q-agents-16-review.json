@@ -1,0 +1,41 @@
+{
+  "id": "q-agents-16-review",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-16-review",
+    "phase": "discuss",
+    "title": "What happens when a review finds a problem?",
+    "prompt": "A plan has a review step after a risky code step. The reviewer finds a bug, and more steps depend on the review.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "stop",
+        "label": "The plan stops there and you decide (recommended)",
+        "description": "The review fails with its findings, and the steps that depend on it do not start. One click sends the findings to the agent that did the step, and the review runs again afterwards. If it passes, the plan continues."
+      },
+      {
+        "id": "auto",
+        "label": "The agent fixes it without asking, up to two times",
+        "description": "Faster when you are away. It costs more, and two agents can disagree without you noticing at first."
+      },
+      {
+        "id": "comments",
+        "label": "The findings become comments and the plan continues",
+        "description": "Nothing stops. Later steps may build on the bug."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "stop"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T01:56:37.112Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T00:58:07.889Z",
+    "updatedAt": "2026-12-27T01:56:37.112Z"
+  },
+  "updatedAt": "2026-12-27T01:56:37.142Z"
+}

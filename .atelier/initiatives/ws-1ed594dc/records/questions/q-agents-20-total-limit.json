@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-20-total-limit",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-20-total-limit",
+    "phase": "discuss",
+    "title": "Do you want a cost limit for the whole initiative too?",
+    "prompt": "Each agent has a limit for one task group. It does not limit the total: many small tasks can still become expensive while you are away.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "both",
+        "label": "Yes, also a total for each day (recommended)",
+        "description": "At this limit, no new task starts until you allow more or the next day begins. Running tasks finish. It is off until you enter an amount."
+      },
+      {
+        "id": "agent-only",
+        "label": "No, only the limit for each task group",
+        "description": "Simpler. You see the total cost, but nothing stops when it grows."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "both"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T02:15:08.574Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T01:01:19.859Z",
+    "updatedAt": "2026-12-27T02:15:08.574Z"
+  },
+  "updatedAt": "2026-12-27T02:15:08.665Z"
+}

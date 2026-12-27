@@ -30,10 +30,12 @@ dependsOn:
   - dec-agentic-console
   - dec-agentic-model-access
   - dec-agentic-agent-tools
+  - dec-agentic-waiting-keeps-place
+  - dec-agentic-no-model-waits
 title: Agent controller
 summary: A separate process per initiative runs the agents. You watch, write to,
   and configure them in the browser.
-updatedAt: 2026-12-26T23:29:22.723Z
+updatedAt: 2026-12-27T01:57:11.676Z
 ---
 
 Describes how [Built-in agents](page:solution-agent-workers) run, and how you watch, write to, and configure them.
@@ -65,7 +67,7 @@ The controller opens the connection to the web app and never touches workspace f
 
 You start the controller with a command, for example `atelier controller --initiative <id>`, and stop it in the same terminal. The web app never starts it. If agents are configured but no controller is connected, the web app says so and shows the command to copy.
 
-If the web app restarts, instances keep working and the controller reconnects. If the controller stops, the web app shows its instances as paused and their task claims expire as usual. A second controller for the same initiative is refused.
+If the web app restarts, instances keep working and the controller reconnects. If the web app stays away longer, instances pause until they can renew their claims, so no other agent does the same work. If the controller stops, its instances end and their tasks become available again. After a crash, this takes a few minutes. A second controller for the same initiative is refused.
 
 ## What Core owns and what Playbooks own
 
@@ -74,7 +76,7 @@ If the web app restarts, instances keep working and the controller reconnects. I
 | The definition of an agent: name, instructions, capabilities, and default limits | The agents themselves, such as editor or reviewer |
 | Agent configuration, instances, turns, and their states | Extra capabilities, such as `hyperagentic.grill` |
 | The messages between the web app and a controller | Operations that belong to its methodology |
-| Limits on cost and number of instances, and claims | Which agent suits which task |
+| Limits on cost and number of instances, and claims | Which agent suits which task, and which capabilities edit project files |
 | The consoles and the settings screen | Optional labels and views for its agents |
 
 The general assistant in Core has neutral instructions, so you can ask something without a Playbook that defines agents.
@@ -93,7 +95,7 @@ The controller reads the setup that Pi already uses:
 
 You set these up once with Pi, and Atelier does not copy them or add a second format. The settings screen lists what was found, shows what failed to connect, and explains how to fix it.
 
-Project skills and MCP servers can run programs, so Pi loads them only for projects you trust. Atelier asks once for each project and uses the same decision as Pi.
+Project skills and MCP servers can run programs, so Pi loads them only for projects you trust. Atelier asks once for each project, in the browser and in the terminal of the controller, and uses the same decision as Pi. Until you answer, agents work without them.
 
 ## Instructions
 
@@ -109,7 +111,7 @@ Additional instructions add to the system instructions and do not replace them. 
 
 ## Keeping Pi replaceable
 
-- Only one module inside the controller uses the Pi SDK. Core, Playbooks, and the browser use the types and events of Core.
+- Only one folder uses the Pi SDK, and only the controller and its instances load it. Core, Playbooks, and the browser use the types and events of Core.
 - Playbooks describe what an agent needs, such as `research`, and never name Pi tools or settings.
 - Atelier settings refer to models, skills, and MCP servers by name. The details of skills and MCP servers stay in the Pi setup.
 - External agents keep working through the CLI, with their own integrations.
@@ -136,7 +138,9 @@ When a task arrives and no instance is free, a new one starts, up to the maximum
 
 This resembles Kubernetes, where an agent would be a deployment, an instance a pod, and a task a request. The comparison ends there. A task can wait although an instance is free, for example because a step it depends on is not done, or because another task is changing project files or the same page. The browser shows the reason for each waiting task.
 
-An instance that waits for your answer keeps its place and its context. If it is the only one its agent may have, further tasks wait as well. The browser marks it, so you can answer or shut it down.
+An agent has to finish each task with a result or ask you. If it stops without either, Atelier reminds it once, and then the task fails with its last message as the reason. For a message that you type in a console, the answer is the result.
+
+An instance that waits for your answer keeps its place and its context. It also keeps its place for project files and the page that it is changing, so nobody builds on half-finished work. If it is the only one its agent may have, further tasks wait as well. The browser marks it, so you can answer or shut it down.
 
 ## When two instances want to change the same thing
 
@@ -150,7 +154,8 @@ Being rejected costs tokens, so Atelier avoids it. A task waits while another in
 | Two comments on one page, sent separately | The second one waits |
 | An agent finds out that it also needs a page that another one is changing | The revision protects the page, and the later edit is merged |
 | A decision changes while the editor applies it | The editor stops at the next safe point and starts again with the new decision |
-| Two tasks edit project files | One waits, because files have no revision |
+| Two tasks edit project files | One waits, because files have no revision. This also applies to tasks of two initiatives |
+| An agent stops while it edits project files | The next task that edits files learns which ones were changed. Atelier does not revert them |
 
 ## The console
 
@@ -161,7 +166,7 @@ You select an instance to open its console. It is the interface of Pi, drawn int
 | Enter | A working instance reads the message before its next action. An idle one starts with it as a new task |
 | Alt+Enter | The instance reads the message when its tasks are done |
 | Arrow keys and Enter, after a question | Answers the question. The last option lets you type your own answer |
-| Esc | Closes the tasks. The instance keeps running |
+| Esc | Closes the tasks, and you can send them again. The instance keeps running |
 
 Each instance has its own process of about 100 to 120 MB, because quitting Pi ends the process. An idle instance does not stop while its console is open.
 
@@ -196,9 +201,9 @@ If an update of Pi changes a hook, the filter could stop working without an erro
 
 ## Configuring agents
 
-You choose which agents are active, and for each one the additional instructions, model, thinking level, skills, MCP servers, minimum and maximum instances, idle time, and cost limit. Changes apply from the next task on. Running tasks finish with the settings they started with.
+You choose which agents are active, and for each one the additional instructions, model, thinking level, skills, MCP servers, minimum and maximum instances, idle time, and cost limit. Changes apply from the next task on. Running tasks finish with the settings they started with. A higher cost limit is the exception and applies right away.
 
-All these settings are saved with the initiative and shared through Git. You can choose another model or thinking level for yourself. That choice is saved on your machine and takes priority. If your access does not offer the shared model, the agent does not start and asks you to choose one. The settings screen shows which values are shared and which are yours.
+All these settings are saved with the initiative and shared through Git. You can choose another model or thinking level for yourself. That choice is saved on your machine and takes priority. If your access does not offer the shared model, the agent does not start and asks you to choose one. Until then, its tasks wait, and they do not go to your own agent. If you turn the agent off, they do. The settings screen shows which values are shared and which are yours.
 
 Instructions tell an agent its scope. Atelier does not enforce that scope for now.
 
@@ -235,7 +240,7 @@ Version 1.12.0 of the Pi SDK was tested with Bun 1.5.0 on Linux, using a simulat
 | Eight agents at once in one process | Works, about 90 MB of memory in total |
 | A compiled binary starts copies of itself, each with the interface of Pi | Works on Linux. An instance is ready in about 0.3 seconds |
 | `/export` in a compiled binary | Needs about 300 KB of files from Pi, which Atelier has to bring along. Pi has a setting for their folder |
-| Added size of a compiled binary | About 8 MB |
+| Added size of a compiled binary | About 13 MB with the interface of Pi |
 | Added size of a source or npm install | Up to 165 MB, including dependencies Atelier may already have |
 
 Real models, reported costs, logins, remote MCP servers, macOS, and Windows have not been tested. The compiled binary needs a solution for the default MCP mode before release.

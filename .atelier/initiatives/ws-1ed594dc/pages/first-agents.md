@@ -22,10 +22,18 @@ dependsOn:
   - dec-agentic-console
   - solution-agent-access
   - dec-agentic-waiting
+  - dec-agentic-accept-apply
+  - dec-agentic-waiting-keeps-place
+  - dec-agentic-review-stops
+  - dec-agentic-no-model-waits
+  - dec-agentic-self-dev
+  - dec-agentic-step-checks
+  - dec-agentic-daily-limit
+  - dec-agentic-reply-agent
 title: First built-in agents
 summary: What the first version of the built-in agents includes. All questions
   so far are answered.
-updatedAt: 2026-12-26T23:35:56.240Z
+updatedAt: 2026-12-27T02:15:55.829Z
 ---
 
 You decided that instructions set the scope of each agent, and that different agents mainly exist to use different models. The next step is therefore to let Atelier run agents itself.
@@ -44,9 +52,10 @@ You decided that instructions set the scope of each agent, and that different ag
 - Each agent has a model and thinking level that your team shares. You can use others on your machine.
 - You select an instance to see its console, which is the interface of Pi in the browser. You can ask something, redirect it, leave a message for afterwards, and use your skills and most commands of Pi.
 - Agents execute plans together. Each step has one capability and goes to an agent with that capability. Every agent gets a short overview of the plan, who is working on what, and what was done, and opens more only when it needs it.
+- You accept a decision, or accept and apply it. The second one also sends the editor to update the affected pages.
 - For each comment or task you can select the agent that handles it. The default is Auto, which uses fixed rules.
 - The Playbook gives each agent system instructions that say what its work is and what to leave alone. You can add instructions for each agent in an initiative, and agents follow the `AGENTS.md` of your project. If something is outside its scope, it finishes the rest and tells you.
-- You see what each agent does, can stop it, and see what it costs.
+- You see what each agent does, can stop it, and see what it costs. You can limit the cost of a task and of a whole day.
 - You enter a key for OpenRouter once for all agents, with the address you want, such as the one for the EU. An agent can also have its own key, for example with other limits. An extension can supply the key instead. [Model access and connections](page:solution-agent-access) has the details.
 - You reload or restart agents in the browser, and sign in to each MCP server once for all agents.
 - For each agent, you turn skills, MCP servers, and single tools on or off. Your team shares this choice. You can also ask an agent to do it, because the CLI has commands for it.

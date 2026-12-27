@@ -1,0 +1,36 @@
+{
+  "id": "q-agents-21-late-reply",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-21-late-reply",
+    "phase": "discuss",
+    "title": "Who gets a reply that you send later?",
+    "prompt": "You send a comment to the architect on purpose, and it answers. The next morning you reply \"Yes, do it like that\". By then the instance is gone, and by the rules for Auto the reply goes to the editor, like every comment.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "same",
+        "label": "The agent that handled the thread last (recommended)",
+        "description": "Your choice stays for the whole thread. You can still choose another agent for the reply. This is a small exception to the rules for Auto that you approved."
+      },
+      {
+        "id": "auto",
+        "label": "The editor, as for every comment",
+        "description": "The rules for Auto have no exception. You choose the architect again when you need it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "same"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T02:15:37.501Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T01:06:57.317Z",
+    "updatedAt": "2026-12-27T02:15:37.501Z"
+  },
+  "updatedAt": "2026-12-27T02:15:37.616Z"
+}

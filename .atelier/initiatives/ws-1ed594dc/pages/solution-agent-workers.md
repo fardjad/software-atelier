@@ -15,10 +15,13 @@ dependsOn:
   - dec-agentic-capabilities
   - dec-agentic-six-agents
   - dec-agentic-scout-calls
+  - dec-agentic-self-dev
+  - dec-agentic-step-checks
+  - dec-agentic-reply-agent
 title: Built-in agents
 summary: Let Atelier run agents itself, so a strong model can hand routine edits
   to a cheaper one.
-updatedAt: 2026-12-26T22:18:48.207Z
+updatedAt: 2026-12-27T02:15:55.829Z
 ---
 
 Addresses [One session pays for everything](page:problem-expensive-context).
@@ -58,7 +61,7 @@ You chose these six agents. The table covers the pages, records, and requests th
 | Change code, clear steps | Plan steps with a known approach and checks | Good coding, running tests | Implementer | Medium |
 | Change code, hard steps | Migrations, concurrent work, unclear bugs, new contracts | Design while coding | Architect | Strongest |
 | Review | Plans before you approve them, code after risky steps, contradictions between pages | Finding what others missed | Reviewer | Strong, preferably a different one than the author used |
-| Run checks | Tests, types, format, workspace validation | Nothing to judge | No agent, only commands | None |
+| Run checks | Tests, types, format, workspace validation | Nothing to judge | No separate agent. The agent that did the step runs the commands | None |
 | Everything else | Chat, questions about the project, small mixed requests | Being broadly useful | Assistant | Medium |
 
 ### Points to weigh
@@ -83,7 +86,9 @@ The scout can miss something. The quotes and the full log make that easier to no
 
 | You send | Goes to |
 | --- | --- |
-| A comment, or an accepted decision to apply | Editor |
+| A comment, or a decision that you accept and apply | Editor |
+| A reply | The agent that handled the thread last |
+| A Self-Dev comment, which asks for a change to Atelier itself | Implementer |
 | A request to grill, or an answer to a question | Architect |
 | A source to fetch | Scout |
 | A plan to execute | Each step to the agent with its capability |
