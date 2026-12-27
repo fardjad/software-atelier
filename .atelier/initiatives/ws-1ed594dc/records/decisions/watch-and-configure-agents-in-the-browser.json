@@ -1,0 +1,25 @@
+{
+  "id": "watch-and-configure-agents-in-the-browser",
+  "collection": "decisions",
+  "data": {
+    "id": "watch-and-configure-agents-in-the-browser",
+    "title": "Watch and configure agents in the browser",
+    "verdict": "The browser shows the turns of each agent live, lets you chat with active agents, and saves their configuration. The controller acts on the saved configuration.",
+    "rationale": "You need the same visibility and control that a coding agent offers in the terminal. Requested by the user in chat on 2026-12-26. See [Agent controller](page:solution-agent-controller).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "one-controller-runs-the-agents-of-an-initiative"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:02:37.303Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:16:03.949Z",
+      "kind": "button",
+      "at": "2026-12-27T18:16:03.949Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:16:03.949Z"
+}

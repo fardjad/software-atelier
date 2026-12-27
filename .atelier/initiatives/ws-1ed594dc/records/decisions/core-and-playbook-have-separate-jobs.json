@@ -1,0 +1,41 @@
+{
+  "id": "core-and-playbook-have-separate-jobs",
+  "collection": "decisions",
+  "data": {
+    "id": "core-and-playbook-have-separate-jobs",
+    "title": "Core and Playbook have separate jobs",
+    "verdict": "Core (src/model/) owns only universal entities (Initiative, PageDocument, Comments, Signals, Diagrams, Decisions, Drift Engine, Atelier Impact, ExecutablePlan, BuildReport) and generic Playbook/DocumentTemplate interfaces & evaluators. Playbooks own phase IDs/order/requiredPhases, high-leverage phase tags, phase-flow dependency rules, and concrete built-in template data (src/playbooks/hyperagentic/).",
+    "rationale": "Keeps Atelier's core domain methodology-agnostic so teams can author custom Playbooks with their own phases, dependency flows, and templates without modifying src/model/, while keeping ExecutablePlan and BuildReport as first-class core types for software engineering handoff.",
+    "reversalCost": "hard",
+    "status": "replaced",
+    "dependsOn": [
+      "dependencies-point-inward",
+      "a-workspace-has-many-initiatives"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-19T21:39:04.432Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T17:57:35.518Z",
+      "kind": "button",
+      "at": "2026-12-27T17:57:35.518Z"
+    },
+    "replacement": {
+      "by": [
+        "decisions-and-plans-belong-to-the-playbook",
+        "questions-and-diagrams-belong-to-the-playbook",
+        "playbooks-define-their-own-phases"
+      ],
+      "reason": "Core keeps fewer things than this decision says. Its other half, that the Playbook defines the method, is in the newer decisions.",
+      "approval": {
+        "kind": "question",
+        "id": "q-replaced-decisions",
+        "quote": "Add a status for replaced decisions",
+        "at": "2026-12-27T17:51:03.506Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:04.146Z"
+}

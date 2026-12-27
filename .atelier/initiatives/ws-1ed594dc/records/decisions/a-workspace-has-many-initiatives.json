@@ -1,0 +1,25 @@
+{
+  "id": "a-workspace-has-many-initiatives",
+  "collection": "decisions",
+  "data": {
+    "id": "a-workspace-has-many-initiatives",
+    "title": "A workspace has many initiatives",
+    "verdict": "A workspace can hold many initiatives, and they do not affect each other. Each one uses a Playbook. A Playbook can be used by many initiatives, and defines their phases, completion criteria, and page templates.",
+    "rationale": "A team can use the Hyperagentic Playbook, or write one that fits its own way of working.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dependencies-point-inward"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-19T18:56:07.205Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:31:00.260Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:00.258Z"
+}

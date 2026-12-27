@@ -1,0 +1,26 @@
+{
+  "id": "sign-in-to-mcp-servers-in-one-place",
+  "collection": "decisions",
+  "data": {
+    "id": "sign-in-to-mcp-servers-in-one-place",
+    "title": "Sign in to MCP servers in one place",
+    "verdict": "All MCP servers are listed in one place, where you sign in once for all agents.",
+    "rationale": "Signing in for each agent would be tedious. A login is personal, so it is not part of the shared settings. See [Model access and connections](page:solution-agent-access).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "manage-running-agents-in-the-browser"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:29:22.722Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:19:57.842Z",
+      "kind": "quote",
+      "quote": "Logging into MCPs is a different matter, so we should list all MCPs in one place for logging in so the user won't have to go to each agent and login one by one",
+      "at": "2026-12-26T23:29:22.722Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:19:57.842Z"
+}

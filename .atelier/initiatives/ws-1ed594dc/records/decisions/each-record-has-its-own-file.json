@@ -1,0 +1,26 @@
+{
+  "id": "each-record-has-its-own-file",
+  "collection": "decisions",
+  "data": {
+    "id": "each-record-has-its-own-file",
+    "title": "Each record has its own file",
+    "verdict": "Each page, each record, and each comment has a file of its own. The plan and the report are one record each. Pages are ordered by numbers with gaps, so a new page does not change the files of the others.",
+    "rationale": "Two people can work on different records at the same time without a conflict in Git.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "pages-are-markdown-and-records-are-json",
+      "share-knowledge-and-keep-signals-local"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T17:42:36.206Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:30:58.882Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:30:58.880Z"
+}

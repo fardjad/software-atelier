@@ -21,10 +21,18 @@
         "description": "Commands still work on an old workspace, but they can misread or damage old data."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:45:22.659Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-27T17:28:32.354Z",
-    "updatedAt": "2026-12-27T17:28:32.353Z",
+    "updatedAt": "2026-12-27T17:45:22.659Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-27T17:28:32.353Z"
+  "updatedAt": "2026-12-27T17:45:22.774Z"
 }

@@ -4,23 +4,30 @@ type: note
 phase: discuss
 order: 6
 dependsOn:
-  - dec-glossary-apply
-  - dec-glossary-signal
-  - dec-glossary-drifted
-  - dec-names-address
-  - dec-names-cli
-  - dec-names-commands
-  - dec-names-gate
-  - dec-names-migrate
-  - dec-names-old
-  - dec-names-owner
-  - dec-names-page
-  - dec-names-reconcile
-  - dec-names-terms
+  - we-say-signal-everywhere
+  - a-page-whose-sources-changed-is-drifted
+  - addresses-contain-the-initiative
+  - commands-start-with-the-thing
+  - the-plan-lists-the-new-command-names
+  - the-upgrade-gate-blocks-every-command
+  - upgrades-are-a-gate-with-a-prompt
+  - the-upgrade-prompt-has-all-instructions
+  - only-changed-data-needs-an-upgrade
+  - a-playbook-has-its-own-commands-and-routes
+  - the-embedded-playbook-is-called-hyperagentic
+  - an-initiative-has-a-readable-id
+  - old-names-are-removed-at-once
+  - what-a-playbook-adds-is-recognizable
+  - we-say-page-everywhere
+  - the-align-button-becomes-reconcile
+  - there-is-one-command-for-each-thing
+  - artifact-and-record-and-grilling-are-terms
+  - decisions-have-readable-names
+  - replaced-decisions-have-their-own-status
 title: One language everywhere
 summary: How the code, all interfaces, and the documentation get the same words
   as the glossary.
-updatedAt: 2026-12-27T17:40:47.818Z
+updatedAt: 2026-12-27T18:31:34.328Z
 ---
 
 The glossary has one word for each thing, but the code and the interfaces still use older ones. This proposal brings everything in line: code, stored files, CLI, HTTP interface, extension interface, browser, agent instructions, and documentation.
@@ -66,32 +73,47 @@ Today `/pages/one-language` opens that page in the initiative that the browser t
 
 | What | Today | Then |
 | --- | --- | --- |
-| A page | `/pages/one-language` | `/initiatives/<initiative>/pages/one-language` |
-| A list, such as the glossary | `/views/glossary` | `/initiatives/<initiative>/views/glossary` |
-| Agents | `/agents/settings/editor` | `/initiatives/<initiative>/agents/settings/editor` |
-| An archived page | `/archive/<iteration>/pages/<page>` | `/initiatives/<initiative>/iterations/<iteration>/pages/<page>` |
-| Data for programs | `/api/pages` and a header | `/api/initiatives/<initiative>/pages` |
+| A page | `/pages/one-language` | `/initiatives/software-atelier/pages/one-language` |
+| A list, such as the glossary | `/views/glossary` | `/initiatives/software-atelier/views/glossary` |
+| Agents | `/agents/settings/editor` | `/initiatives/software-atelier/agents/settings/editor` |
+| An archived page | `/archive/<iteration>/pages/<page>` | `/initiatives/software-atelier/iterations/<iteration>/pages/<page>` |
+| Data for programs | `/api/pages` and a header | `/api/initiatives/software-atelier/pages` |
 | Documentation of the project | `/docs/…` | Stays, because all initiatives share it |
+
+### The id of an initiative
+
+An initiative gets a readable id, and it is used everywhere: in addresses, commands, routes, results, and the name of the folder.
+
+- Atelier makes it from the title when you create the initiative, and you can choose another one with `--id`.
+- It is unique in the workspace. If it is taken, Atelier says so and asks for another one.
+- It stays the same when you change the title, so links and commands keep working.
+- This initiative changes from `ws-1ed594dc` to `software-atelier`.
+
+### What happens to links
 
 The start address opens the initiative that is open. Links between pages do not change, because they contain only the page. Bookmarks from today stop working.
 
 ## What comes from a Playbook
 
-Everything that a Playbook or an extension registers has to be recognizable, in every interface. The last column shows the form that I recommend. The question above decides it.
+A Playbook is a command and a route of its own. Everything that it registers is there, and nothing of it is between the commands of Core.
 
-| What a Playbook registers | Where you see it | Today | Then |
-| --- | --- | --- | --- |
-| Operations | Commands, tools of agents | `incorporate-decision` | `hyperagentic/incorporate-decision` |
-| Record collections | Commands, routes, search | `decisions` | `hyperagentic/decisions` |
-| Page types and templates | Commands, pages | `decision-log` | `hyperagentic/decision-log` |
-| Phases | Commands, browser | `discuss` | `hyperagentic/discuss` in lists and results. The short name is enough as an option, because an initiative has only one Playbook |
-| Agents and capabilities | Commands, plans, browser | `architect`, `implement` | `hyperagentic/architect`, `hyperagentic/implement` |
-| Kinds of signals | What agents receive | `execute-plan` | `hyperagentic/execute-plan` |
-| Problems found by `validate` | Commands, browser | Some name the Playbook, some do not | Every one says who found it |
-| Views, blocks, and embeds | Browser, text of pages | `glossary`, `phase-questions` | `hyperagentic/glossary`, `hyperagentic/phase-questions` |
-| Routes | HTTP interface | `/api/ext/<id>/` | Stays, because it already names the Playbook |
+| What a Playbook registers | Today | Then |
+| --- | --- | --- |
+| Operations | `atelier operation run incorporate-decision` | `atelier hyperagentic incorporate-decision` |
+| Records | `atelier record get --collection decisions <id>` | `atelier hyperagentic record get decisions <id>` |
+| Page templates | `atelier list-templates` | `atelier hyperagentic template list` |
+| Phases | `atelier outline` | `atelier hyperagentic phase list`. The outline still shows the phases |
+| Agents and capabilities | `atelier agents list` | `atelier agent list` shows all agents in groups, one for Core and one for each Playbook, because Core runs all of them |
+| Routes for records | `/api/records/decisions` | `/api/initiatives/<initiative>/playbooks/hyperagentic/records/decisions` |
+| Routes of its own | `/api/ext/hyperagentic-software/…` | `/api/initiatives/<initiative>/playbooks/hyperagentic/…` |
+| Tools of built-in agents | `atelier_incorporate_decision` | `hyperagentic_incorporate_decision` |
+| Kinds of signals, agents, and page types in results | `"action": "execute-plan"` | A field next to it, `"playbook": "hyperagentic"` |
+| Problems found by `validate` | Some name the Playbook | Each one says who found it |
+| Blocks in the text of pages | `block:phase-questions` | `hyperagentic:phase-questions` |
 
-An extension that adds to a Playbook uses its own id, so you can tell the two apart. Core stays without a prefix, for example `apply-change-set` and `assistant`.
+`atelier hyperagentic --help` lists everything from the Playbook. An extension works the same way with its own id. An id that is already a command of Core is refused.
+
+Operations of Core stay at `atelier operation run`, for example `apply-change-set`. Pages also stay with Core, because every Playbook has them.
 
 The browser keeps short labels such as Decisions. It names the Playbook where you choose or manage something, such as in the sidebar, the settings of agents, and the list of templates. The documentation and `atelier --skill` have separate parts for Core and for each Playbook.
 
@@ -114,5 +136,5 @@ The steps, commands, and routes are in the plan [One language everywhere: plan](
 
 ## What stays the same
 
-- Ids of pages, records, and initiatives, and the text of archived pages.
+- Ids of pages and records, and the text of archived pages. Decisions already have their new names. Each id is the title in lowercase with dashes. Decisions that no longer apply have the status replaced.
 - What Atelier can do. If we find something that should work differently, it goes to the page with open problems.

@@ -1,0 +1,26 @@
+{
+  "id": "questions-and-diagrams-belong-to-the-playbook",
+  "collection": "decisions",
+  "data": {
+    "id": "questions-and-diagrams-belong-to-the-playbook",
+    "title": "Questions and diagrams belong to the Playbook",
+    "verdict": "Move Question (phase-questions), Diagram (diagrams-canvas and [[diagram:...]] inline embed), and CodebaseExplorer (codebase-explorer) out of Core into the Embedded Playbook alongside Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, BuildReport, and grilling-tree. Core ships only 2 document blocks (guidance-banner and markdown-sections) plus open extension points for UI blocks, sidebar views, inline Markdown embeds ([[kind:id]]), custom CommentTarget kinds, and validators.",
+    "rationale": "Achieves a genuinely minimal, methodology-agnostic Core with zero special-cased blocks or entities. Every rich interactive widget (questions, SVG diagrams, codebase explorer, grilling tree, plan execution, decisions, glossary, sources) exercises and proves the public Playbook/Extension contract.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "the-embedded-playbook-has-no-privileges",
+      "decisions-and-plans-belong-to-the-playbook"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T23:48:01.171Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:08:18.719Z",
+      "kind": "button",
+      "at": "2026-12-27T18:08:18.719Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:08:18.719Z"
+}

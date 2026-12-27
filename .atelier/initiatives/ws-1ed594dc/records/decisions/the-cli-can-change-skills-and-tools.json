@@ -1,0 +1,26 @@
+{
+  "id": "the-cli-can-change-skills-and-tools",
+  "collection": "decisions",
+  "data": {
+    "id": "the-cli-can-change-skills-and-tools",
+    "title": "The CLI can change skills and tools",
+    "verdict": "The CLI can list and change which skills, MCP servers, and tools each agent uses. The browser has buttons to select all, none, or the opposite.",
+    "rationale": "You can ask an agent to do it instead of clicking through every agent. See [Model access and connections](page:solution-agent-access).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "each-agent-has-its-own-skills-and-tools"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:35:56.237Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:20:08.690Z",
+      "kind": "quote",
+      "quote": "make sure to add conventient bulk select or select or invert select operations in the UI when it makes sense and make sure there's a programmatic (e.g. cli) interface to query and set enabled or disabled MCPs and skills so we can ask an agent to do this for us rather than clicking around the UI",
+      "at": "2026-12-26T23:35:56.238Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:20:08.690Z"
+}

@@ -29,6 +29,6 @@
   "createdAt": "2026-12-19T20:26:50.376Z",
   "updatedAt": "2026-12-19T20:27:22.452Z",
   "signalId": "sig-dbb467a8",
-  "resolutionNote": "Removed all external repo references from DESIGN.md, styles.css, DEC-006, 03-decisions-and-tradeoffs, and local .atelier workspace history.",
+  "resolutionNote": "Removed all external repo references from DESIGN.md, styles.css, the-design-is-flat-with-sharp-corners, 03-decisions-and-tradeoffs, and local .atelier workspace history.",
   "resolvedAt": "2026-12-19T20:27:22.452Z"
 }

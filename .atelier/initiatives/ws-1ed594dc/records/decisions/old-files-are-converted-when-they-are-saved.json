@@ -1,0 +1,39 @@
+{
+  "id": "old-files-are-converted-when-they-are-saved",
+  "collection": "decisions",
+  "data": {
+    "id": "old-files-are-converted-when-they-are-saved",
+    "title": "Old files are converted when they are saved",
+    "verdict": "FilesystemWorkspaceRepository transparently reads both legacy monolithic files (.atelier/index.json, initiatives/<id>/*.json) and the new per-record + .atelier/.local/ layout, automatically migrating each touched collection/state to the new layout on write and removing the superseded legacy file.",
+    "rationale": "Gives zero-ceremony upgrades for existing .atelier/ workspaces without requiring a manual migration command, while ensuring any workspace written by the new version converges cleanly to the conflict-free layout.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "dependsOn": [
+      "each-record-has-its-own-file",
+      "the-open-initiative-is-remembered-locally"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T17:44:05.285Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:14:30.298Z",
+      "kind": "button",
+      "at": "2026-12-27T18:14:30.298Z"
+    },
+    "replacement": {
+      "by": [
+        "upgrades-are-a-gate-with-a-prompt"
+      ],
+      "reason": "The code still converts old files until the plan One language everywhere is carried out.",
+      "approval": {
+        "kind": "question",
+        "id": "q-replaced-decisions",
+        "quote": "Add a status for replaced decisions",
+        "at": "2026-12-27T17:51:03.506Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:03.980Z"
+}

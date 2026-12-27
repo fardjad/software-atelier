@@ -1,0 +1,23 @@
+{
+  "id": "change-a-grilling-topic-in-the-tree",
+  "collection": "decisions",
+  "data": {
+    "id": "change-a-grilling-topic-in-the-tree",
+    "title": "Change a grilling topic in the tree",
+    "verdict": "Clicking a topic status badge opens a 4-item picker (frontier, open, settled, parked) and rewrites that Markdown line immediately.",
+    "rationale": "Exact in one click without overshooting, while keeping Markdown as the single source of truth.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T19:01:56.010Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:09:53.881Z",
+      "kind": "button",
+      "at": "2026-12-27T18:09:53.881Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:09:53.881Z"
+}

@@ -1,0 +1,28 @@
+{
+  "id": "tasks-wait-for-an-agent-without-a-model",
+  "collection": "decisions",
+  "data": {
+    "id": "tasks-wait-for-an-agent-without-a-model",
+    "title": "Tasks wait for an agent without a model",
+    "verdict": "If an active agent has no model yet, its tasks wait until you choose one. They do not go to the agent that you run yourself.",
+    "rationale": "There is one simple rule: an active agent keeps its tasks. The browser shows what is missing. If you turn an agent off, your own agent gets its tasks.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "built-in-agents-go-first",
+      "you-can-choose-the-agent-for-a-task"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T01:57:11.675Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-17-no-model",
+      "quote": "The task waits until you choose a model",
+      "at": "2026-12-27T01:56:57.256Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T01:57:11.675Z"
+}

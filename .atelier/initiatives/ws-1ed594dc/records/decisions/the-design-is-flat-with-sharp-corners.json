@@ -1,0 +1,24 @@
+{
+  "id": "the-design-is-flat-with-sharp-corners",
+  "collection": "decisions",
+  "data": {
+    "id": "the-design-is-flat-with-sharp-corners",
+    "title": "The design is flat with sharp corners",
+    "verdict": "Adopt a flat, sharp-corner editorial design system (border-radius: 0, no drop shadows, 1px hairline borders, CSS light-dark() semantic palette) with System/Light/Dark toggle.",
+    "rationale": "High information density and crisp visual hierarchy for technical documents. No page has to mention this, because it is about the look of the web app.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "affectsNoPage": true,
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T19:27:22.975Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:15:20.515Z",
+      "kind": "button",
+      "at": "2026-12-27T18:15:20.515Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:15:20.515Z"
+}

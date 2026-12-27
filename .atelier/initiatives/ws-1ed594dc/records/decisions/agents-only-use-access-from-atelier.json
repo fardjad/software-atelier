@@ -1,0 +1,28 @@
+{
+  "id": "agents-only-use-access-from-atelier",
+  "collection": "decisions",
+  "data": {
+    "id": "agents-only-use-access-from-atelier",
+    "title": "Agents only use access from Atelier",
+    "verdict": "Built-in agents do not use logins that you already have in Pi.",
+    "rationale": "You see in one place which account pays and where requests go. See [Model access and connections](page:solution-agent-access).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "atelier-manages-the-access-to-models"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:29:22.722Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:17:29.186Z",
+      "kind": "question",
+      "id": "q-agents-13-pi-logins",
+      "quote": "No, only what is set up in Atelier (recommended)",
+      "at": "2026-12-26T23:29:21.663Z",
+      "answeredIn": "cli"
+    }
+  },
+  "updatedAt": "2026-12-27T18:17:29.186Z"
+}

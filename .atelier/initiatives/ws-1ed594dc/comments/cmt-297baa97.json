@@ -1,0 +1,34 @@
+{
+  "id": "cmt-297baa97",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my65p3lz",
+    "label": "\"and minimal fallback views for lightweight playb…\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "and minimal fallback views for lightweight playbooks.",
+      "prefix": "provides the navigation shell, routing,",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "What does this mean?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/decisions",
+    "targetExcerpt": "and minimal fallback views for lightweight playbooks.",
+    "viewport": {
+      "width": 1520,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T18:02:55.778Z",
+  "signalId": "sig-4931cc50",
+  "resolutionNote": "It means the simple screens that Core shows when a Playbook does not bring its own, so that a small Playbook works without designing any. I rewrote the decision in plain words, with this example and one from Discuss & Decide. The choice is the same, and it is already built. It is now under To accept.",
+  "resolvedAt": "2026-12-27T18:03:19.596Z",
+  "handledBy": ""
+}

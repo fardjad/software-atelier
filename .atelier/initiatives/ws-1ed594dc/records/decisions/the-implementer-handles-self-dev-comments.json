@@ -1,0 +1,28 @@
+{
+  "id": "the-implementer-handles-self-dev-comments",
+  "collection": "decisions",
+  "data": {
+    "id": "the-implementer-handles-self-dev-comments",
+    "title": "The implementer handles Self-Dev comments",
+    "verdict": "While built-in agents run, Self-Dev comments go to the implementer, because they ask for changes to the code of Atelier. This is an exception to the rule that comments go to the editor.",
+    "rationale": "Self-Dev also works without an agent of your own. A change can restart the web app while other agents work, and they continue when it is back.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "you-can-choose-the-agent-for-a-task",
+      "there-are-six-agents"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T01:57:33.784Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-18-self-dev",
+      "quote": "The implementer",
+      "at": "2026-12-27T01:57:11.416Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T01:57:33.784Z"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "what-a-playbook-adds-is-recognizable",
+  "collection": "decisions",
+  "data": {
+    "id": "what-a-playbook-adds-is-recognizable",
+    "title": "What a Playbook adds is recognizable",
+    "verdict": "Whatever a Playbook registers is recognizable as such in the commands, the HTTP interface, the browser, the extension interface, what agents read, and the documentation.",
+    "rationale": "You and agents see at once what belongs to Atelier and what only exists with this Playbook. Today, only the glossary, parts of the documentation, and the addresses of Playbook routes say so.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "commands-start-with-the-thing"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:31:46.392Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:18:58.633Z",
+      "kind": "quote",
+      "quote": "so things that get registered by a playbook should be clear in cli and api and everywhere else",
+      "at": "2026-12-27T17:31:46.394Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:18:58.633Z"
+}

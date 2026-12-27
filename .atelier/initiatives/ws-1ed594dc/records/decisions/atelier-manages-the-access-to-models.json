@@ -1,0 +1,27 @@
+{
+  "id": "atelier-manages-the-access-to-models",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-manages-the-access-to-models",
+    "title": "Atelier manages the access to models",
+    "verdict": "The controller manages the access to models for all agents. Core supports OpenRouter with a key and a custom address, such as the one for the EU. Extensions can supply the key.",
+    "rationale": "One place to set up and replace a key, and companies can connect their own login. See [Model access and connections](page:solution-agent-access).",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "one-controller-runs-the-agents-of-an-initiative",
+      "built-in-agents-embed-the-pi-sdk"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:12:15.102Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:17:55.678Z",
+      "kind": "quote",
+      "quote": "I think authentication for using models should be managed centrally. Core should make sure pi supports using openrouter with key (with a custom URL so we can support the EU endpoint too) and we should support extensions for authentication so some custom code can manage feeding the key",
+      "at": "2026-12-26T23:12:15.103Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:17:55.678Z"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "instructions-set-the-scope-of-an-agent",
+  "collection": "decisions",
+  "data": {
+    "id": "instructions-set-the-scope-of-an-agent",
+    "title": "Instructions set the scope of an agent",
+    "verdict": "Instructions tell an agent the scope of its work. Atelier does not check or enforce it for now. Different agents exist mainly so that you can use different models. Better security comes later.",
+    "rationale": "This is much simpler, and an agent with shell access could get around checks in Atelier anyway. It replaces the earlier decision that operations check capabilities. The check that an accepted decision links to your approval stays.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "core-and-playbooks-register-operations"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T20:17:36.911Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:18:43.144Z",
+      "kind": "quote",
+      "quote": "I think at this point we should use instructions to tell agents the scope of their work and agents are mostly for choosing different models. Better security will come later",
+      "at": "2026-12-26T20:17:36.912Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:18:43.143Z"
+}

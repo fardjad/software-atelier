@@ -1,0 +1,26 @@
+{
+  "id": "pages-are-markdown-and-records-are-json",
+  "collection": "decisions",
+  "data": {
+    "id": "pages-are-markdown-and-records-are-json",
+    "title": "Pages are Markdown and records are JSON",
+    "verdict": "Pages are stored as Markdown with a YAML header, and records as JSON, in the folder of their initiative. The phases and page templates that an extension defines are YAML files in the folder of the extension.",
+    "rationale": "People can read the pages and their changes in Git. Records are checked against a schema.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dependencies-point-inward",
+      "a-workspace-has-many-initiatives"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-19T18:56:07.244Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:31:00.069Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:00.068Z"
+}

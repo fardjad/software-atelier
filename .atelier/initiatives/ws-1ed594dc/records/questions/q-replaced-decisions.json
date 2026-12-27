@@ -1,0 +1,43 @@
+{
+  "id": "q-replaced-decisions",
+  "collection": "questions",
+  "data": {
+    "id": "q-replaced-decisions",
+    "phase": "discuss",
+    "title": "What happens to decisions that no longer apply?",
+    "prompt": "While I renamed the decisions, I found some that newer ones replace, but all of them are still accepted. Agents can follow the wrong one. Replaced are: Playbooks own their migrations, Old files are converted when they are saved, Core and Playbook have separate jobs, and for decisions also Generated ids are random. Three others only described how one finished plan was built: The first plan is built in the main folder, The first plan checks approvals, and Tasks and operations are built first.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "mark",
+        "label": "Say in each one what replaces it",
+        "description": "For example, Playbooks own their migrations starts with: Replaced by Upgrades are a gate with a prompt. Links from archived pages still work, and nobody follows it by accident.",
+        "recommended": true
+      },
+      {
+        "id": "delete",
+        "label": "Delete them",
+        "description": "The list gets shorter. Git keeps the old text, but links from archived pages to them no longer work."
+      },
+      {
+        "id": "status",
+        "label": "Add a status for replaced decisions",
+        "description": "For example, a decision is proposed, accepted, or replaced, and the list hides replaced ones. This becomes one more step in the plan."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "status"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:51:03.506Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:48:04.709Z",
+    "updatedAt": "2026-12-27T17:51:03.506Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:51:03.622Z"
+}

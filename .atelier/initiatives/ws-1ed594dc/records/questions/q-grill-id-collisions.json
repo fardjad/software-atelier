@@ -17,7 +17,7 @@
       },
       {
         "id": "sequential-only",
-        "label": "Keep sequential IDs (DEC-001, 01-...) and resolve rare collisions in Git",
+        "label": "Keep sequential IDs (dependencies-point-inward, 01-...) and resolve rare collisions in Git",
         "description": "Prettier numbering, but concurrent creations on two branches will collide on the same filename."
       }
     ],

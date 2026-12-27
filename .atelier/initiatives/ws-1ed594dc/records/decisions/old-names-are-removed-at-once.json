@@ -1,0 +1,24 @@
+{
+  "id": "old-names-are-removed-at-once",
+  "collection": "decisions",
+  "data": {
+    "id": "old-names-are-removed-at-once",
+    "title": "Old names are removed at once",
+    "verdict": "Version 0.3.0 only knows the new names. Commands, routes, and extensions have to change at once.",
+    "rationale": "Two sets of names would need more code and would keep the old words alive. Nobody else depends on the old ones.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:25:12.879Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:18:48.282Z",
+      "kind": "quote",
+      "quote": "so if we can use an LLM to migrate and keep the code simpler and cleaner (also pages and such) I'm okay to do it. At this point Atelier is just used by me for building atelier itself and in another project and it's minimal",
+      "at": "2026-12-27T17:25:12.881Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:18:48.282Z"
+}

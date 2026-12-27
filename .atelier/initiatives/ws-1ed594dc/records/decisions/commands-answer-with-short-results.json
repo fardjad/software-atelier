@@ -1,0 +1,23 @@
+{
+  "id": "commands-answer-with-short-results",
+  "collection": "decisions",
+  "data": {
+    "id": "commands-answer-with-short-results",
+    "title": "Commands answer with short results",
+    "verdict": "Commands that change something answer with a short result of about 90 bytes. With `--verbose`, they return everything that they saved.",
+    "rationale": "An agent already knows what it sent, so repeating it only costs tokens.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T20:26:16.375Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:31:01.404Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:01.402Z"
+}

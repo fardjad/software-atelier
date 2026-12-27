@@ -1,0 +1,26 @@
+{
+  "id": "related-tasks-share-a-context",
+  "collection": "decisions",
+  "data": {
+    "id": "related-tasks-share-a-context",
+    "title": "Related tasks share a context",
+    "verdict": "Tasks that you send together about the same page go to one instance as a group. A follow-up in the same thread goes to the instance that still has the context, if that was recent. Every other task starts with an empty context. Fixed rules decide this, not a model.",
+    "rationale": "The page is read once, and a recent session is probably still in the cache of the provider. An older or unrelated session would resend a long history and may rely on old content. An earlier proposal, which was never accepted, wanted to wait for measurements.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "built-in-agents-are-optional-and-use-pi"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T22:18:48.206Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:19:55.502Z",
+      "kind": "quote",
+      "quote": "so now we using terms like task and work and job etc. we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
+      "at": "2026-12-26T22:18:48.207Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:19:55.502Z"
+}

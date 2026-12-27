@@ -1,0 +1,25 @@
+{
+  "id": "links-show-which-pages-a-decision-affects",
+  "collection": "decisions",
+  "data": {
+    "id": "links-show-which-pages-a-decision-affects",
+    "title": "Links show which pages a decision affects",
+    "verdict": "Atelier finds the pages a decision affects only through recorded links, and makes sure those links are recorded.",
+    "rationale": "Recorded links give no false matches. They only help if they are complete, so missing links have to be visible. Approved in the answer to question q-plan-affected-pages on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "core-and-playbooks-register-operations"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:38:23.963Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:12:03.768Z",
+      "kind": "button",
+      "at": "2026-12-27T18:12:03.768Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:12:03.768Z"
+}

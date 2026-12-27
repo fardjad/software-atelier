@@ -1,0 +1,33 @@
+{
+  "id": "cmt-8abfaf85",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my6629hv",
+    "label": "\"Measures come from workspace data Cheap to rever…\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "Measures come from workspace data Cheap to reverse Derive review-focus and signal-latency measures deterministically from local workspace JSON (comment-by-phase share and signal createdAt -> acknowledgedAt timestamps) instead of unmeasured subjective time-% targets. Zero external analytics or manual stopwatches; every metric in 02-hypotheses-and-measures becomes verifiable directly from workspace ",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "so just to be clear about this, something in the workspace (e.g. a extension) or an agent that does work can still get information from external sources but core is not concerned about integrating with external sources",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/decisions",
+    "targetExcerpt": "Measures come from workspace data Cheap to reverse Derive review-focus and signal-latency measures deterministically from local workspace JSON (comment-by-phase share and signal createdAt -> acknowledgedAt timestamps) instead of unmeasured subjective time-% targets. Zero external analytics or manual stopwatches; every metric in 02-hypotheses-and-measures becomes verifiable directly from workspace ",
+    "viewport": {
+      "width": 1520,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T18:13:09.929Z",
+  "signalId": "sig-3cad0cda",
+  "resolutionNote": "Yes, that is right. An agent or an extension can read outside sources and save the result in the workspace. Core does not know these systems and does not connect to them. There is one exception: for the built-in agents, Core contacts the provider of the models. This decision is only about the measures that Core calculates itself. I added this and an example to its reasons. The choice is the same, so you can confirm it.",
+  "resolvedAt": "2026-12-27T18:13:42.002Z",
+  "handledBy": ""
+}

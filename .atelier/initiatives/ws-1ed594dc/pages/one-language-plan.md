@@ -5,18 +5,28 @@ phase: plan
 order: 10
 dependsOn:
   - one-language
-  - dec-names-address
-  - dec-names-gate
-  - dec-names-migrate
-  - dec-names-old
-  - dec-names-terms
-  - dec-names-page
-  - dec-names-reconcile
-  - dec-names-cli
+  - replaced-decisions-have-their-own-status
+  - decisions-have-readable-names
+  - only-changed-data-needs-an-upgrade
+  - the-upgrade-gate-blocks-every-command
+  - the-upgrade-prompt-has-all-instructions
+  - what-a-playbook-adds-is-recognizable
+  - a-playbook-has-its-own-commands-and-routes
+  - there-is-one-command-for-each-thing
+  - the-embedded-playbook-is-called-hyperagentic
+  - the-plan-lists-the-new-command-names
+  - an-initiative-has-a-readable-id
+  - addresses-contain-the-initiative
+  - upgrades-are-a-gate-with-a-prompt
+  - old-names-are-removed-at-once
+  - artifact-and-record-and-grilling-are-terms
+  - we-say-page-everywhere
+  - the-align-button-becomes-reconcile
+  - commands-start-with-the-thing
 title: "One language everywhere: plan"
-summary: Thirteen steps that bring the code, all interfaces, and the
+summary: Fourteen steps that bring the code, all interfaces, and the
   documentation in line with the glossary.
-updatedAt: 2026-12-27T17:36:32.940Z
+updatedAt: 2026-12-27T18:31:35.228Z
 ---
 
 This plan carries out the proposal [One language everywhere](page:one-language). It changes names in the whole project. On the way, it simplifies signals and initiatives, and replaces migrations with a gate.
@@ -41,10 +51,20 @@ This workspace needs an upgrade before Atelier can open it.
 
 Run this prompt in your coding agent:
 
-  Read .atelier/.local/upgrade.md and upgrade this Atelier workspace as it says.
+--------------------------------------------------
+Upgrade the Atelier workspace in /home/me/my-project/.atelier.
+
+1. Commit it, or make a copy, and count its pages, records, and comments.
+2. Core, from version 1 to 2:
+   - Rename workspace.json in each initiative to initiative.json.
+   - ...
+3. Hyperagentic Software, from version 2 to 3:
+   - ...
+4. Set the new versions, run atelier validate, and compare the numbers.
+--------------------------------------------------
 ```
 
-The file has the instructions of Core and of each Playbook, in the right order. It tells the agent to keep a copy, what to change, how to compare the result, and which versions to set at the end.
+The prompt has the complete instructions of Core and of each Playbook, in the right order. Atelier writes no file for it.
 
 | Situation | What happens |
 | --- | --- |
@@ -67,7 +87,11 @@ This workspace changes together with each step. Your other project is upgraded a
 | `update-config` | `initiative update` |
 | `snapshot` | `initiative get` |
 | `list-iterations`, `archive close` | `iteration list`, `iteration close` |
-| `list-playbooks`, `list-templates` | `playbook list`, `template list` |
+| `list-playbooks` | `playbook list` |
+| `list-templates` | `hyperagentic template list` |
+| `record list`, `record get`, `record upsert`, `record delete`, each with `--collection <name>` | `hyperagentic record list <name>`, and the same for the others |
+| `operation run incorporate-decision` | `hyperagentic incorporate-decision` |
+| `operation describe incorporate-decision` | `hyperagentic incorporate-decision --help` |
 | `agents list`, `agents tools`, `agents set-tools` | `agent list`, `agent tools`, `agent set-tools` |
 | `renew`, `release` | `signal renew`, `signal release` |
 | `ack` | `signal finish` |
@@ -77,11 +101,11 @@ This workspace changes together with each step. Your other project is upgraded a
 | `--lease <minutes>` | `--claim-for <minutes>` |
 | `--type <docType>` | `--type <page type>` |
 
-These stay: `serve`, `init`, `listen`, `finish`, `controller`, `outline`, `search`, `validate`, `drift`, `reconcile`, `record`, and `operation`.
+These stay: `serve`, `init`, `listen`, `finish`, `controller`, `outline`, `search`, `validate`, `drift`, `reconcile`, and `operation` for the operations of Core.
 
 ## HTTP routes
 
-Every route for the content of an initiative starts with `/api/initiatives/:id`, for example `/api/initiatives/:id/pages`, `/records`, `/comments`, `/signals`, and `/agents`. The header that chooses the initiative today disappears.
+Every route for the content of an initiative starts with `/api/initiatives/:id`, for example `/api/initiatives/:id/pages`, `/comments`, `/signals`, and `/agents`. The header that chooses the initiative today disappears.
 
 | Today | Then |
 | --- | --- |
@@ -90,7 +114,8 @@ Every route for the content of an initiative starts with `/api/initiatives/:id`,
 | `/api/initiatives/:id/activate` | `/api/initiatives/:id/open` |
 | `/api/comments/flush` | `/api/initiatives/:id/comments/send` |
 | `/api/agent-settings/:agent` | `/api/initiatives/:id/agents/:agent/settings` |
-| `/api/ext/<owner>/…` | `/api/initiatives/:id/ext/<owner>/…` |
+| `/api/records/decisions` | `/api/initiatives/:id/playbooks/hyperagentic/records/decisions` |
+| `/api/ext/hyperagentic-software/…` | `/api/initiatives/:id/playbooks/hyperagentic/…` |
 | `/api/migrate` | Removed |
 | `/api/initiatives`, `/api/docs`, `/api/events` | Stay |
 

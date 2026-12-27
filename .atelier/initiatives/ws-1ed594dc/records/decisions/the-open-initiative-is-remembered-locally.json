@@ -1,0 +1,23 @@
+{
+  "id": "the-open-initiative-is-remembered-locally",
+  "collection": "decisions",
+  "data": {
+    "id": "the-open-initiative-is-remembered-locally",
+    "title": "The open initiative is remembered locally",
+    "verdict": "Move activeInitiativeId (currently .atelier/index.json) and dependency drift baselines (currently initiatives/<id>/dependencies.json) into gitignored .atelier/.local/ alongside signals and inbox.",
+    "rationale": "This is about two things that Atelier remembers for each person. They stay on your machine and do not go into Git, because two people would otherwise overwrite each other's values all the time.\n\n**Which initiative you opened last.** Atelier needs this when nothing names an initiative, for example when you open `localhost:4173` or run a command without `--initiative`. The decision Addresses contain the initiative makes this rarer, because a full address always names one. It does not replace it.\n\n**What you already checked for drift.** For example, you look at a page after a decision changed, and say that the page is still right. Atelier remembers that on your machine. No newer decision changes this.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T17:24:36.573Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:16:42.191Z",
+      "kind": "button",
+      "at": "2026-12-27T18:16:42.191Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:16:42.191Z"
+}

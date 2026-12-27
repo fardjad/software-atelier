@@ -1,0 +1,27 @@
+{
+  "id": "the-upgrade-gate-blocks-every-command",
+  "collection": "decisions",
+  "data": {
+    "id": "the-upgrade-gate-blocks-every-command",
+    "title": "The upgrade gate blocks every command",
+    "verdict": "The web app, the listener, the controller, and all commands that read or change a workspace stop until it is upgraded.",
+    "rationale": "Otherwise an agent could write new data into an old workspace by accident.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "upgrades-are-a-gate-with-a-prompt"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:45:43.825Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-8-blocks",
+      "quote": "Everything that opens the workspace",
+      "at": "2026-12-27T17:45:22.659Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:45:43.825Z"
+}

@@ -4,10 +4,10 @@
   "target": {
     "kind": "text-selection",
     "id": "sel-mxv0uy3d",
-    "label": "\"DEC-008\"",
+    "label": "\"share-knowledge-and-keep-signals-local\"",
     "selector": "[data-atelier-component=\"app-shell\"]",
     "textSelection": {
-      "quote": "DEC-008",
+      "quote": "share-knowledge-and-keep-signals-local",
       "suffix": "storage boundary keeping ephemeral runt",
       "containerComponent": "app-shell"
     }
@@ -20,7 +20,7 @@
     "selfDev": false,
     "uiFrozen": false,
     "urlPath": "/",
-    "targetExcerpt": "DEC-008",
+    "targetExcerpt": "share-knowledge-and-keep-signals-local",
     "viewport": {
       "width": 1672,
       "height": 1741
@@ -29,6 +29,6 @@
   "createdAt": "2026-12-19T23:02:02.525Z",
   "updatedAt": "2026-12-19T23:02:42.720Z",
   "signalId": "sig-928af470",
-  "resolutionNote": "Rewrote glossary entries to be completely self-contained (removed internal page slug 07b-hypothesis-dashboard, DEC-008, and implementation filenames) and updated references/domain-modeling.md with the self-contained glossary rule.",
+  "resolutionNote": "Rewrote glossary entries to be completely self-contained (removed internal page slug 07b-hypothesis-dashboard, share-knowledge-and-keep-signals-local, and implementation filenames) and updated references/domain-modeling.md with the self-contained glossary rule.",
   "resolvedAt": "2026-12-19T23:02:42.720Z"
 }

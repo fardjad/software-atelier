@@ -1,0 +1,35 @@
+{
+  "id": "cmt-f86acde4",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my66e4r6",
+    "label": "\"If a Playbook does not bring one of these screen…\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "If a Playbook does not bring one of these screens",
+      "prefix": "header, the sidebar, and the addresses.",
+      "suffix": ", Core shows a simple one instead.",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "Specify exactly what you mean by this with examples",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/decisions",
+    "targetExcerpt": "If a Playbook does not bring one of these screens",
+    "viewport": {
+      "width": 1520,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T18:22:23.668Z",
+  "signalId": "sig-9bf5a9ba",
+  "resolutionNote": "It means these three screens: the overview of an initiative, the cover of a phase, and Atelier Impact. The author of a Playbook can design each one, and Core shows a plain one for those that they leave out. The decision now lists what each screen shows, with three examples: your Playbook with all three, a small one with none, and one with only some. The reasons are also easier to read, because the list now shows paragraphs.",
+  "resolvedAt": "2026-12-27T18:23:07.506Z",
+  "handledBy": ""
+}

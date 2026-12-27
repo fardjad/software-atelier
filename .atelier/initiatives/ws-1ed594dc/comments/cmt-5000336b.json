@@ -1,0 +1,33 @@
+{
+  "id": "cmt-5000336b",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my66bzwu",
+    "label": "\"There are six agents Cheap to reverse The first …\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "There are six agents Cheap to reverse The first version has an assistant, an architect, a scout, an editor, an implementer, and a reviewer. The architect also takes code steps that the plan marks as hard. Checks such as tests run as commands, without an agent.",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "so except for one generic core agent, the rest are defined by the embedded playbook",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/decisions",
+    "targetExcerpt": "There are six agents Cheap to reverse The first version has an assistant, an architect, a scout, an editor, an implementer, and a reviewer. The architect also takes code steps that the plan marks as hard. Checks such as tests run as commands, without an agent.",
+    "viewport": {
+      "width": 1520,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T18:20:44.067Z",
+  "signalId": "sig-bee3515c",
+  "resolutionNote": "Yes. Core defines only the assistant. The embedded Playbook defines the architect, the scout, the editor, the implementer, and the reviewer. With another Playbook, you would have the assistant and the agents of that Playbook. I added this to the reasons of the decision.",
+  "resolvedAt": "2026-12-27T18:20:59.903Z",
+  "handledBy": ""
+}

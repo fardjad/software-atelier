@@ -1,0 +1,23 @@
+{
+  "id": "show-what-drifted-before-an-agent-starts",
+  "collection": "decisions",
+  "data": {
+    "id": "show-what-drifted-before-an-agent-starts",
+    "title": "Show what drifted before an agent starts",
+    "verdict": "When you click Reconcile, you first see which pages drifted and what changed. You choose what the agent works on, and can add a note.",
+    "rationale": "An agent does not spend work on drift that you do not care about.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T19:01:56.090Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:31:00.592Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:00.590Z"
+}

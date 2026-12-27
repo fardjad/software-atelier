@@ -1,0 +1,27 @@
+{
+  "id": "one-external-agent-handles-a-whole-plan",
+  "collection": "decisions",
+  "data": {
+    "id": "one-external-agent-handles-a-whole-plan",
+    "title": "One external agent handles a whole plan",
+    "verdict": "One agent receives all steps of a plan. Several agents sharing a plan comes with the built-in agents.",
+    "rationale": "This is simpler, and two agents never change the code in the same folder at once. Each step still records its kind of work and its dependencies, so sharing can be added later.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "each-plan-step-has-one-capability"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T20:12:12.427Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-perm-4-share",
+      "quote": "Not yet, one agent handles the whole plan",
+      "at": "2026-12-26T20:11:58.627Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-26T20:12:12.427Z"
+}

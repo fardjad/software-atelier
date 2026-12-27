@@ -1,0 +1,26 @@
+{
+  "id": "one-task-edits-project-files-at-a-time",
+  "collection": "decisions",
+  "data": {
+    "id": "one-task-edits-project-files-at-a-time",
+    "title": "One task edits project files at a time",
+    "verdict": "Only one task that edits files of the project, such as code or documentation, runs at any moment. Research, reviews, and page edits can run next to it.",
+    "rationale": "Agents share one project folder, and the unfinished change of one agent can break the tests of another. Plans with a lot of code take longer. Project files have no revision check, so the rule covers documentation in the repository as well.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "built-in-agents-share-a-plan"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T22:29:47.257Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:19:52.007Z",
+      "kind": "quote",
+      "quote": "yes, add them to the plan and the simulation",
+      "at": "2026-12-26T22:29:47.258Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:19:52.007Z"
+}

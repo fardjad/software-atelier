@@ -1,0 +1,23 @@
+{
+  "id": "agents-read-only-the-parts-they-need",
+  "collection": "decisions",
+  "data": {
+    "id": "agents-read-only-the-parts-they-need",
+    "title": "Agents read only the parts they need",
+    "verdict": "An agent can read a short outline, a single page or record, or one of them with everything that is linked to it. It never has to read the whole workspace.",
+    "rationale": "The whole workspace was 335 KB for each read. An outline is less than 2 KB.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T20:18:52.531Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:31:01.260Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:01.259Z"
+}

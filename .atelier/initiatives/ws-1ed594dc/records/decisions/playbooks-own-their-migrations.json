@@ -1,0 +1,37 @@
+{
+  "id": "playbooks-own-their-migrations",
+  "collection": "decisions",
+  "data": {
+    "id": "playbooks-own-their-migrations",
+    "title": "Playbooks own their migrations",
+    "verdict": "Workspace and schema migration is a Playbook responsibility. Core stores the workspace's recorded Playbook version and detects version skew automatically when opening a project; deterministic migrations run immediately on open, and LLM-assisted migration steps emit a migrate signal to the listening agent as soon as possible.",
+    "rationale": "Keeps Core free of legacy Playbook dual-read branches (such as old 4-bucket iteration layouts) while ensuring existing projects upgrade seamlessly without manual CLI steps.",
+    "reversalCost": "hard",
+    "status": "replaced",
+    "dependsOn": [
+      "the-embedded-playbook-has-no-privileges"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T23:52:52.432Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:08:07.254Z",
+      "kind": "button",
+      "at": "2026-12-27T18:08:07.254Z"
+    },
+    "replacement": {
+      "by": [
+        "upgrades-are-a-gate-with-a-prompt"
+      ],
+      "approval": {
+        "kind": "question",
+        "id": "q-replaced-decisions",
+        "quote": "Add a status for replaced decisions",
+        "at": "2026-12-27T17:51:03.506Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:03.807Z"
+}

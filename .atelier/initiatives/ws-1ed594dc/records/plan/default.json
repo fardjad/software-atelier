@@ -5,8 +5,8 @@
     "title": "One language everywhere",
     "intent": "The code, the stored files, every interface, the agent instructions, and the documentation use the words of the glossary. Whoever knows a word from the browser finds the same thing under the same name everywhere else.",
     "constraints": [
-      "This plan changes names and the two models that the proposal describes, and replaces migrations with the upgrade gate. It does not add other features.",
-      "Ids of pages, records, and initiatives, and the text of archived pages stay the same, except for complete addresses.",
+      "This plan changes names and the two models that the proposal describes, and replaces migrations with the upgrade gate. Beyond that, it only requires a Playbook to bring its own screens.",
+      "Ids of pages and records, and the text of archived pages stay the same, except for complete addresses.",
       "The code knows no old names and never converts old data. It only compares versions and shows a prompt. Agents do the rest.",
       "Stop the controller while the steps run, because the built-in agents would run on the code that they change.",
       "Commit each step separately. Do not push, and do not publish a version."
@@ -34,7 +34,7 @@
       {
         "id": "names-gate",
         "title": "Replace migrations with an upgrade gate",
-        "description": "Core and every Playbook have a version for their stored data, which only changes when existing data has to change. The workspace stores the version of Core, and each initiative the version of its Playbook. Everything that opens a workspace compares them first. If one is older, Atelier stops, writes the instructions of Core and of the Playbooks to a file in the part of the workspace that stays on the machine, and prints a short prompt for a coding agent that names this file. Nothing else changes. If the workspace is newer, the message says to update Atelier instead. A workspace without a version counts as the oldest. Remove the command and the route for migrations, the signal for it, the migration steps of Playbooks, and all code that converts old layouts and old data. Start the instructions of Core for workspaces from version 0.2.0. Replace Migration policy in the glossary with a term for this. Tests: `src/upgrade-gate.test.ts`.",
+        "description": "Core and every Playbook have a version for their stored data, which only changes when existing data has to change. The workspace stores the version of Core, and each initiative the version of its Playbook. Everything that opens a workspace compares them first. If one is older, Atelier stops and prints a prompt for a coding agent, with the complete instructions of Core and of the Playbooks. It writes no file and changes nothing. If the workspace is newer, the message says to update Atelier instead. A workspace without a version counts as the oldest. Remove the command and the route for migrations, the signal for it, the migration steps of Playbooks, and all code that converts old layouts and old data. Start the instructions of Core for workspaces from version 0.2.0. Replace Migration policy in the glossary with a term for this. Tests: `src/upgrade-gate.test.ts`.",
         "status": "pending",
         "capability": "implement-hard",
         "dependsOn": [
@@ -44,7 +44,7 @@
           "`bun test` and `bun run typecheck` pass",
           "An older workspace stops the web app, the listener, and the other commands that open it, with the same prompt",
           "One prompt covers Core and all initiatives, also with different Playbooks, and with a Playbook from an extension",
-          "Apart from the file with the instructions, a refused workspace is unchanged",
+          "A refused workspace is unchanged, and the prompt can be copied without other output in between",
           "After an agent converted the data and set the versions, Atelier starts",
           "A newer workspace is refused without a prompt",
           "No code converts data from an older version"
@@ -68,7 +68,7 @@
       {
         "id": "names-initiative",
         "title": "Separate the initiative from the workspace",
-        "description": "The settings and the content of one initiative get types of their own. The workspace only knows its folder, its initiatives, and which one is open. The file `workspace.json` of an initiative becomes `initiative.json`. Convert this workspace, and add the change to the instructions for upgrading. The gate also has to recognize a workspace that still has the old file.",
+        "description": "The settings and the content of one initiative get types of their own. The workspace only knows its folder, its initiatives, and which one is open. The file `workspace.json` of an initiative becomes `initiative.json`. The id of an initiative becomes a readable name that is unique in the workspace. Atelier makes it from the title, `--id` sets another one, and a new title does not change it. This initiative gets the id `software-atelier`, also in the data that stays on the machine, such as costs and conversations of agents. Convert this workspace, and add the change to the instructions for upgrading. The gate also has to recognize a workspace that still has the old file.",
         "status": "pending",
         "capability": "implement-hard",
         "dependsOn": [
@@ -78,6 +78,8 @@
           "`bun test` and `bun run typecheck` pass",
           "No type or function with workspace in its name holds the data of a single initiative",
           "A workspace with two initiatives keeps separate settings for both",
+          "Two initiatives cannot have the same id, and a title without letters that fit still gets a valid one",
+          "Costs, conversations, and the inbox of this initiative are still there under the new id",
           "A workspace from version 0.2.0 reaches the gate, and does not look empty"
         ]
       },
@@ -99,7 +101,7 @@
       {
         "id": "names-cli",
         "title": "Change the commands and the HTTP routes",
-        "description": "Give the commands, options, routes, and fields in results the names in the two tables on the plan page. Old ones do not exist any more. Routes name the initiative, and the hidden header disappears. Playbooks and extensions get the initiative in their routes as well. Update the scripts in this repository, the workflows, and `AGENTS.md`.",
+        "description": "Give the commands, options, routes, and fields in results the names in the two tables on the plan page. Old ones do not exist any more. Routes name the initiative, and the hidden header disappears. Give each Playbook and extension a command and a route of its own, with its records, operations, templates, and phases. Core creates them from what the Playbook registers, so a Playbook brings no code for commands. An id that is already a command of Core is refused. A new decision without an id gets one from its title, and a number or a random id is not used. Update the scripts in this repository, the workflows, and `AGENTS.md`.",
         "status": "pending",
         "capability": "implement",
         "dependsOn": [
@@ -109,6 +111,9 @@
         "acceptance": [
           "Every new command and route in the tables works",
           "A request without an initiative cannot reach data of one",
+          "A decision that is created without an id gets a readable one, also if the title is already taken",
+          "`atelier hyperagentic --help` lists everything that the Playbook registers, and no command of Core reaches its records or runs its operations",
+          "An extension gets its own command, and one with the id of a Core command is refused with a clear message",
           "No result of a command or a route contains a word from the list of old words",
           "The help text shows only new names: `bun test src/names.test.ts`",
           "`bun run export:pages` works"
@@ -131,7 +136,7 @@
       {
         "id": "names-extension",
         "title": "Change the extension interface",
-        "description": "Give everything that the package exports the new names, in the main entry, the client, the model, and the Playbooks. Move the embedded Playbook to it.",
+        "description": "Give everything that the package exports the new names, in the main entry, the client, the model, and the Playbooks. Move the embedded Playbook to it, and change its id to `hyperagentic`, also in this workspace and in the instructions for upgrading. Results name the Playbook next to everything that it registered, such as agents, page types, and kinds of signals. Tools of built-in agents and blocks in pages start with the id of the Playbook.",
         "status": "pending",
         "capability": "implement",
         "dependsOn": [
@@ -145,14 +150,29 @@
         ]
       },
       {
+        "id": "names-screens",
+        "title": "Require the screens of a Playbook",
+        "description": "A Playbook has to bring the overview of an initiative, the cover of a phase, and Atelier Impact. Make them required in the public interface, and remove the plain screens from Core. If one is missing, Atelier says which Playbook and which screen, and the rest of the browser still works. The parts that a Playbook can build its screens from, such as the list of measures, stay in the public interface. An extension that adds to an existing Playbook does not need them. Update the guide for extensions with a small example of all three screens, and add the change to the instructions for upgrading.",
+        "status": "pending",
+        "capability": "implement",
+        "dependsOn": [
+          "names-extension"
+        ],
+        "acceptance": [
+          "Core has no screen of its own for the overview, the cover of a phase, or Atelier Impact",
+          "A Playbook without one of them does not compile, and in the browser a message names the missing screen",
+          "The example from the guide works as it is written, and is part of the tests"
+        ]
+      },
+      {
         "id": "names-browser",
         "title": "Change the browser",
-        "description": "Change labels, tips, messages, empty screens, and dialogs, and the names of components and files. Use Reconcile instead of Align, Queue instead of batch, Iterations, Decisions, Sources, and Glossary. Say page or record instead of artifact. Put the initiative into every address that belongs to one, also in the static export, and remove the memory of the shown initiative that this replaces. Read every screen, because a list of words does not find a sentence that is only odd.",
+        "description": "Change labels, tips, messages, empty screens, and dialogs, and the names of components and files. Use Reconcile instead of Align, Queue instead of batch, Iterations, Decisions, Sources, and Glossary. Say page or record instead of artifact. Name the Playbook where you choose or manage something that comes from it. Put the initiative into every address that belongs to one, also in the static export, and remove the memory of the shown initiative that this replaces. Read every screen, because a list of words does not find a sentence that is only odd.",
         "status": "pending",
         "capability": "implement",
         "dependsOn": [
           "names-cli",
-          "names-extension"
+          "names-screens"
         ],
         "acceptance": [
           "Every screen was opened and read, in light and dark, and there are screenshots",
@@ -178,7 +198,7 @@
       {
         "id": "names-docs",
         "title": "Rewrite the documentation",
-        "description": "Read and rewrite the README, everything in `docs`, `SKILL.md`, the references, and `SECURITY.md`. Describe Atelier as it is now, with the words of the glossary, and fix what is stale or missing on the way. Add a glossary page for readers who do not have this workspace, and explain what happens when Atelier asks for an upgrade, for users and for authors of Playbooks. Check that the instructions for upgrading from 0.2.0 are complete, because an agent has to follow them without this workspace. Update the user guide for extensions with working examples.",
+        "description": "Read and rewrite the README, everything in `docs`, `SKILL.md`, the references, and `SECURITY.md`. Describe Atelier as it is now, with the words of the glossary, and fix what is stale or missing on the way. Describe Core and each Playbook in separate parts. Add a glossary page for readers who do not have this workspace, and explain what happens when Atelier asks for an upgrade, for users and for authors of Playbooks. Check that the instructions for upgrading from 0.2.0 are complete, because an agent has to follow them without this workspace. Update the user guide for extensions with working examples.",
         "status": "pending",
         "capability": "author",
         "dependsOn": [
@@ -202,7 +222,7 @@
         ],
         "acceptance": [
           "Atelier starts there, the workspace is valid, and it has as many pages, records, comments, and iterations as before",
-          "The agent needed nothing that is not in the prompt and its file"
+          "The agent needed nothing that is not in the prompt"
         ]
       },
       {
@@ -288,7 +308,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-27T17:36:32.771Z"
+    "updatedAt": "2026-12-27T18:31:35.073Z"
   },
-  "updatedAt": "2026-12-27T17:36:32.771Z"
+  "updatedAt": "2026-12-27T18:31:35.073Z"
 }

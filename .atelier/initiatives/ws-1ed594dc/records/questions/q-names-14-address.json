@@ -21,10 +21,16 @@
         "description": "For example /initiatives/software-atelier/pages/one-language. You see at once which initiative it is. Atelier has to store one more name for each initiative and keep it unique."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "how about we use the slug (readable name) as the unique id and then use that everywhere",
+      "answeredAt": "2026-12-27T17:43:27.594Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-27T17:36:32.441Z",
-    "updatedAt": "2026-12-27T17:36:32.439Z",
+    "updatedAt": "2026-12-27T17:43:27.594Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-27T17:36:32.439Z"
+  "updatedAt": "2026-12-27T17:43:27.667Z"
 }

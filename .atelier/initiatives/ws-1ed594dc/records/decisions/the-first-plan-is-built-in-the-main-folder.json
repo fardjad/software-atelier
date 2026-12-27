@@ -1,0 +1,35 @@
+{
+  "id": "the-first-plan-is-built-in-the-main-folder",
+  "collection": "decisions",
+  "data": {
+    "id": "the-first-plan-is-built-in-the-main-folder",
+    "title": "The first plan is built in the main folder",
+    "verdict": "The first plan is built directly in the current folder. The local signal data is backed up first.",
+    "rationale": "You see every change right away. Your Atelier may break for a moment while a step is unfinished. Approved in the answer to question q-plan-where-to-build on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "dependsOn": [
+      "tasks-and-operations-are-built-first"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:45:49.429Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:15:25.997Z",
+      "kind": "button",
+      "at": "2026-12-27T18:15:25.997Z"
+    },
+    "replacement": {
+      "reason": "It was only about the first plan for the agentic work, which is finished.",
+      "approval": {
+        "kind": "question",
+        "id": "q-replaced-decisions",
+        "quote": "Add a status for replaced decisions",
+        "at": "2026-12-27T17:51:03.506Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:04.298Z"
+}

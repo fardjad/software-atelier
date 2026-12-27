@@ -1,0 +1,27 @@
+{
+  "id": "built-in-agents-go-first",
+  "collection": "decisions",
+  "data": {
+    "id": "built-in-agents-go-first",
+    "title": "Built-in agents go first",
+    "verdict": "While built-in agents are running, an agent you run yourself gets only the tasks that no built-in agent handles. When you stop the built-in agents, it gets everything again.",
+    "rationale": "You can then predict which model does the work, and agents that you run yourself keep working as they do now.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "you-can-choose-the-agent-for-a-task",
+      "one-controller-runs-the-agents-of-an-initiative"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T22:21:19.587Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:19:28.356Z",
+      "kind": "quote",
+      "quote": "we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
+      "at": "2026-12-26T22:21:19.588Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:19:28.356Z"
+}

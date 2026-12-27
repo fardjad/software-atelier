@@ -1,0 +1,31 @@
+{
+  "id": "all-five-agentic-problems-are-in-scope",
+  "collection": "decisions",
+  "data": {
+    "id": "all-five-agentic-problems-are-in-scope",
+    "title": "All five agentic problems are in scope",
+    "verdict": "This work covers batch results, repeated steps, permissions, plan handoff, and expensive sessions. Choosing the problems does not accept the proposed solutions.",
+    "rationale": "Approved in the answer to question q-agentic-scope on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T17:27:57.024Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:09:39.195Z",
+      "kind": "button",
+      "at": "2026-12-27T18:09:39.195Z"
+    },
+    "replacement": {
+      "reason": "It chose what to work on, and that work is finished.",
+      "approval": {
+        "kind": "quote",
+        "quote": "and do this check and fix things",
+        "at": "2026-12-27T18:31:04.913Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:04.911Z"
+}

@@ -5,8 +5,8 @@ phase: discover
 order: 11
 parentSlug: open-problems
 dependsOn:
-  - dec-agentic-approval-source
-  - dec-agentic-capabilities
+  - accepted-decisions-link-to-your-approval
+  - instructions-set-the-scope-of-an-agent
 title: Every agent can do everything
 summary: Atelier does not know which agent is calling, so it cannot limit what
   that agent changes.

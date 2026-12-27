@@ -31,6 +31,6 @@
   "createdAt": "2026-12-25T23:46:07.220Z",
   "updatedAt": "2026-12-25T23:46:41.510Z",
   "signalId": "sig-83ca0580",
-  "resolutionNote": "Recorded dec-core-move-methodology-collections moving Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, and BuildReport (and their blocks/views) out of Core into Embedded Playbook; narrowed q-core-entities-picks and q-core-ui-blocks-picks to only the 3 remaining borderline primitives (Question, Diagram, CodebaseExplorer).",
+  "resolutionNote": "Recorded decisions-and-plans-belong-to-the-playbook moving Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, and BuildReport (and their blocks/views) out of Core into Embedded Playbook; narrowed q-core-entities-picks and q-core-ui-blocks-picks to only the 3 remaining borderline primitives (Question, Diagram, CodebaseExplorer).",
   "resolvedAt": "2026-12-25T23:46:41.510Z"
 }

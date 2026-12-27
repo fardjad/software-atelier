@@ -1,0 +1,23 @@
+{
+  "id": "editing-a-page-does-not-reconcile-it",
+  "collection": "decisions",
+  "data": {
+    "id": "editing-a-page-does-not-reconcile-it",
+    "title": "Editing a page does not reconcile it",
+    "verdict": "A page stays drifted until someone reconciles it. A normal edit does not clear the mark, in the browser or through the CLI.",
+    "rationale": "A small edit cannot hide that a page still has to be checked. It takes one more action after updating a page. Approved in the answer to question q-plan-edit-clears-outdated on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:53:59.814Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:31:00.412Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:00.410Z"
+}

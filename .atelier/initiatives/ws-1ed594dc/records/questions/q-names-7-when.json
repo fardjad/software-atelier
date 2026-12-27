@@ -21,10 +21,18 @@
         "description": "The gate compares the version of the release. You run the prompt after every update, also if there is nothing to convert."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "data"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:45:13.575Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-27T17:28:32.222Z",
-    "updatedAt": "2026-12-27T17:28:32.220Z",
+    "updatedAt": "2026-12-27T17:45:13.575Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-27T17:28:32.220Z"
+  "updatedAt": "2026-12-27T17:45:13.694Z"
 }

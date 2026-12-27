@@ -1,0 +1,26 @@
+{
+  "id": "tasks-that-change-the-same-page-wait",
+  "collection": "decisions",
+  "data": {
+    "id": "tasks-that-change-the-same-page-wait",
+    "title": "Tasks that change the same page wait",
+    "verdict": "A task waits while another instance changes the same page or record. Built-in agents always send the revision they read, so an edit of an older version is rejected and nothing is overwritten. The next task learns what was just changed, and the agent asks you if two tasks contradict each other.",
+    "rationale": "Atelier already rejects an edit with an old revision, also if it is to another part of the page. That is safe, but the agent then does part of its task again. Waiting avoids most of these cases. An agent can still find out later that it needs another page, and then the revision protects it. The cost is that separate comments on one busy page are handled one after another.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "agents-run-as-instances",
+      "related-tasks-share-a-context"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T22:29:47.257Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:31:01.890Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:01.889Z"
+}

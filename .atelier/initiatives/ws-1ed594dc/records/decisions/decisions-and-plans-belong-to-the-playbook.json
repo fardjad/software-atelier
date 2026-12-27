@@ -1,0 +1,25 @@
+{
+  "id": "decisions-and-plans-belong-to-the-playbook",
+  "collection": "decisions",
+  "data": {
+    "id": "decisions-and-plans-belong-to-the-playbook",
+    "title": "Decisions and plans belong to the Playbook",
+    "verdict": "Move Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, and BuildReport (and their corresponding UI blocks decisions-ledger, glossary-table, discovery-input, executable-plan-spec, plus sidebar views and routes) out of Core into the Embedded Hyperagentic Playbook, built on Core's public collection and extension primitives. Supersedes the ExecutablePlan/BuildReport Core exception in core-and-playbook-have-separate-jobs.",
+    "rationale": "Core and Playbook have separate jobs, the earlier decision, still kept plans and reports in Core. This one replaces it. It keeps Core strictly about generic collaboration primitives so custom Playbooks (RFCs, audits, spikes, incident reviews) never inherit Hyperagentic-only schemas, while proving zero-privilege parity for the Embedded Playbook.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "the-embedded-playbook-has-no-privileges"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T23:46:40.760Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T17:59:08.128Z",
+      "kind": "button",
+      "at": "2026-12-27T17:59:08.128Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:03.041Z"
+}

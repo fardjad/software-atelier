@@ -18,7 +18,7 @@
       {
         "id": "actions",
         "label": "Only operations get the name, the rest gets a field",
-        "description": "Commands stay short, such as `atelier record get --collection decisions` and `atelier incorporate-decision`. Lists and results gain a field that says where something comes from, for example `{\"id\": \"dec-glossary-apply\", \"collection\": \"hyperagentic/decisions\", \"from\": \"hyperagentic\"}`. In a single command, you do not see it: the command says `incorporate-decision`, and only the result names the Playbook."
+        "description": "Commands stay short, such as `atelier record get --collection decisions` and `atelier incorporate-decision`. Lists and results gain a field that says where something comes from, for example `{\"id\": \"the-whole-glossary-proposal-is-applied\", \"collection\": \"hyperagentic/decisions\", \"from\": \"hyperagentic\"}`. In a single command, you do not see it: the command says `incorporate-decision`, and only the result names the Playbook."
       },
       {
         "id": "group",

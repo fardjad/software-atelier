@@ -1,0 +1,33 @@
+{
+  "id": "the-whole-glossary-proposal-is-applied",
+  "collection": "decisions",
+  "data": {
+    "id": "the-whole-glossary-proposal-is-applied",
+    "title": "The whole glossary proposal is applied",
+    "verdict": "The glossary, the browser, the documentation, the agent instructions, and the two field names in the results of operations change together.",
+    "rationale": "The words only help if they are the same everywhere. The old field names were only in one release.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:16:03.142Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-6-apply",
+      "quote": "Yes, everything",
+      "at": "2026-12-27T17:14:53.133Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "reason": "The proposal is applied, so nothing is left to do.",
+      "approval": {
+        "kind": "quote",
+        "quote": "and do this check and fix things",
+        "at": "2026-12-27T18:31:05.242Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:05.240Z"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "decisions-have-readable-names",
+  "collection": "decisions",
+  "data": {
+    "id": "decisions-have-readable-names",
+    "title": "Decisions have readable names",
+    "verdict": "A decision has a short title in plain words that states the choice. Its id is the title in lowercase with dashes, and never a number. The id stays when the title changes. Existing decisions are converted.",
+    "rationale": "You and agents understand a link to a decision without opening it, and all names follow one rule.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:48:04.539Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:19:34.303Z",
+      "kind": "quote",
+      "quote": "also, I want you to migrate current decisions we have in atelier, and give them consistent readable names that are not numbers",
+      "at": "2026-12-27T17:48:04.546Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:19:34.302Z"
+}

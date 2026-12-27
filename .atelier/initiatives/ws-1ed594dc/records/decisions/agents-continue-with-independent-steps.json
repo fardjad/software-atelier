@@ -1,0 +1,25 @@
+{
+  "id": "agents-continue-with-independent-steps",
+  "collection": "decisions",
+  "data": {
+    "id": "agents-continue-with-independent-steps",
+    "title": "Agents continue with independent steps",
+    "verdict": "If a plan step fails or waits for you, the agent continues with the steps that do not depend on it. The plan says which steps depend on each other. The others stay open, with the reason.",
+    "rationale": "More work gets done than when everything stops, and nothing is built on a step that is missing.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "each-plan-step-has-its-own-task"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:43:04.429Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:30:59.579Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:30:59.578Z"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "playbooks-define-when-a-page-is-aligned",
+  "collection": "decisions",
+  "data": {
+    "id": "playbooks-define-when-a-page-is-aligned",
+    "title": "Playbooks define when a page is aligned",
+    "verdict": "Core owns the generic dependency graph, content-hash baselines, drift preview, and reconcile mechanics. Playbooks control alignment via declarative defaults (ordered phaseFlow edges, templateDependencies, declarative settleRules) plus an optional pure TypeScript AlignmentPolicy hook (computePhaseFlowEdges, evaluateAlignment) for custom logic.",
+    "rationale": "A Playbook can state simple rules in a file, and only needs code for special ones. The embedded Playbook uses the same interface.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "the-embedded-playbook-has-no-privileges",
+      "playbooks-define-their-own-phases"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T00:02:18.029Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:06:49.065Z",
+      "kind": "button",
+      "at": "2026-12-27T18:06:49.065Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:02.213Z"
+}

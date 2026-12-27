@@ -1,0 +1,26 @@
+{
+  "id": "agent-defaults-are-shared-and-personal-settings-are-local",
+  "collection": "decisions",
+  "data": {
+    "id": "agent-defaults-are-shared-and-personal-settings-are-local",
+    "title": "Agent defaults are shared and personal settings are local",
+    "verdict": "The settings of an agent are shared with the initiative, including its model, thinking level, limits, skills, and tools. You can use another model or thinking level on your machine.",
+    "rationale": "A team gets the same starting point, and each person can use the models they have. Credentials always stay on the machine that runs the controller.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "watch-and-configure-agents-in-the-browser"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:29:22.722Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:16:51.999Z",
+      "kind": "quote",
+      "quote": "I think these agents should have a shared model and thinking settings that can be overriden by the user (if needed)",
+      "at": "2026-12-26T23:29:22.722Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:16:51.999Z"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "the-cli-is-the-only-interface-for-agents",
+  "collection": "decisions",
+  "data": {
+    "id": "the-cli-is-the-only-interface-for-agents",
+    "title": "The CLI is the only interface for agents",
+    "verdict": "Keep the atelier CLI as the sole agent interface for this iteration; defer optional MCP server mode.",
+    "rationale": "Zero setup, works with every coding agent and CI script, and enables direct before/after byte and token benchmarks.",
+    "reversalCost": "hard",
+    "status": "replaced",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T20:18:52.606Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:08:44.631Z",
+      "kind": "button",
+      "at": "2026-12-27T18:08:44.631Z"
+    },
+    "replacement": {
+      "by": [
+        "agents-use-the-cli-and-listen-for-signals"
+      ],
+      "reason": "Built-in agents came later and have tools of their own.",
+      "approval": {
+        "kind": "quote",
+        "quote": "and do this check and fix things",
+        "at": "2026-12-27T18:31:05.614Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:05.611Z"
+}

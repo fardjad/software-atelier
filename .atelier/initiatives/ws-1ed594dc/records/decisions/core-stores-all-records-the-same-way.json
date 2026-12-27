@@ -1,0 +1,28 @@
+{
+  "id": "core-stores-all-records-the-same-way",
+  "collection": "decisions",
+  "data": {
+    "id": "core-stores-all-records-the-same-way",
+    "title": "Core stores all records the same way",
+    "verdict": "Core saves the records of all collections in the same way: one file for each record, checked against a schema, and part of search, the outline, and the check for drifted records. A Playbook only defines its collections and writes no code to store them. Its commands have the Playbook in front, and Core creates them.",
+    "rationale": "Playbooks stay small, and every collection works the same. The earlier version of this decision had no commands for a single Playbook, to avoid names that collide. Core now refuses a Playbook whose id is the name of a command.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "the-embedded-playbook-has-no-privileges",
+      "decisions-and-plans-belong-to-the-playbook"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:42:55.165Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-12-owner",
+      "quote": "The Playbook is a command and a route of its own",
+      "at": "2026-12-27T17:41:53.802Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:42:55.165Z"
+}

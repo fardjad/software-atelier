@@ -1,0 +1,29 @@
+{
+  "id": "core-and-playbooks-register-operations",
+  "collection": "decisions",
+  "data": {
+    "id": "core-and-playbooks-register-operations",
+    "title": "Core and Playbooks register operations",
+    "verdict": "Core and Playbooks register operations through one public contract. A generic CLI command runs those of Core, and those of a Playbook are commands of the Playbook, and agent instructions are generated from the same definitions.",
+    "rationale": "Agents currently rebuild common sequences and can skip steps. See [Shared operations](page:solution-operations). Approved in the answer to question q-agentic-proposals on 2026-12-26. A command of the Playbook shows where an operation comes from.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "changes-to-an-old-revision-are-rejected",
+      "core-stores-all-records-the-same-way",
+      "the-embedded-playbook-has-no-privileges"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:43:13.616Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-12-owner",
+      "quote": "The Playbook is a command and a route of its own",
+      "at": "2026-12-27T17:41:53.802Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:43:13.616Z"
+}

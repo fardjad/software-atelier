@@ -21,6 +21,6 @@
   "createdAt": "2026-12-19T21:38:17.134Z",
   "updatedAt": "2026-12-19T21:39:04.798Z",
   "signalId": "sig-07246ba7",
-  "resolutionNote": "Recorded DEC-012 (Core Domain vs. Playbook Boundary), updated 04a-model-playbook and 05a-layer-model to reflect the agreed split, approved 07c-core-vs-playbook-review, and reconciled drift to 0.",
+  "resolutionNote": "Recorded core-and-playbook-have-separate-jobs (Core Domain vs. Playbook Boundary), updated 04a-model-playbook and 05a-layer-model to reflect the agreed split, approved 07c-core-vs-playbook-review, and reconciled drift to 0.",
   "resolvedAt": "2026-12-19T21:39:04.798Z"
 }

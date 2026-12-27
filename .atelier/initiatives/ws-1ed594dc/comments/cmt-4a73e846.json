@@ -32,6 +32,6 @@
   "createdAt": "2026-12-25T23:47:21.996Z",
   "updatedAt": "2026-12-25T23:48:01.999Z",
   "signalId": "sig-cb2bcb4b",
-  "resolutionNote": "Recorded dec-core-minimal-blocks-and-entities moving Question, Diagram, and CodebaseExplorer out of Core into the Embedded Playbook too (leaving only guidance-banner and markdown-sections plus open extension registries in Core); closed q-core-entities-picks, q-core-ui-blocks-picks, and q-core-ui-blocks-mechanism; updated inventory and tree-grilling.",
+  "resolutionNote": "Recorded questions-and-diagrams-belong-to-the-playbook moving Question, Diagram, and CodebaseExplorer out of Core into the Embedded Playbook too (leaving only guidance-banner and markdown-sections plus open extension registries in Core); closed q-core-entities-picks, q-core-ui-blocks-picks, and q-core-ui-blocks-mechanism; updated inventory and tree-grilling.",
   "resolvedAt": "2026-12-25T23:48:01.999Z"
 }

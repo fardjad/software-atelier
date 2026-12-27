@@ -1,0 +1,33 @@
+{
+  "id": "cmt-58cb8dd2",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my665h56",
+    "label": "\"The open initiative is remembered locally Cheap …\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "The open initiative is remembered locally Cheap to reverse Move activeInitiativeId (currently .atelier/index.json) and dependency drift baselines (currently initiatives/<id>/dependencies.json) into gitignored .atelier/.local/ alongside signals and inbox. Active initiative selection and drift reconciliation baselines are per-developer working state. Keeping them in .atelier/.local/ eliminates two g",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "I think this is already replaced",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/decisions",
+    "targetExcerpt": "The open initiative is remembered locally Cheap to reverse Move activeInitiativeId (currently .atelier/index.json) and dependency drift baselines (currently initiatives/<id>/dependencies.json) into gitignored .atelier/.local/ alongside signals and inbox. Active initiative selection and drift reconciliation baselines are per-developer working state. Keeping them in .atelier/.local/ eliminates two g",
+    "viewport": {
+      "width": 1520,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T18:15:39.811Z",
+  "signalId": "sig-1d99755c",
+  "resolutionNote": "Only partly. Addresses contain the initiative means that a full address no longer depends on what Atelier remembers. But Atelier still has to know which initiative to open when nothing names one, for example at localhost:4173. This decision also keeps on your machine what you already checked for drift, and nothing newer changes that. So it still applies. I explained both parts in its reasons. If you think that Atelier should not remember the initiative at all, comment again.",
+  "resolvedAt": "2026-12-27T18:16:02.825Z",
+  "handledBy": ""
+}

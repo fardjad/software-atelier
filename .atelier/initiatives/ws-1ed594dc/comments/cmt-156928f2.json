@@ -30,6 +30,6 @@
   "createdAt": "2026-12-19T23:01:44.935Z",
   "updatedAt": "2026-12-19T23:02:42.720Z",
   "signalId": "sig-928af470",
-  "resolutionNote": "Rewrote glossary entries to be completely self-contained (removed internal page slug 07b-hypothesis-dashboard, DEC-008, and implementation filenames) and updated references/domain-modeling.md with the self-contained glossary rule.",
+  "resolutionNote": "Rewrote glossary entries to be completely self-contained (removed internal page slug 07b-hypothesis-dashboard, share-knowledge-and-keep-signals-local, and implementation filenames) and updated references/domain-modeling.md with the self-contained glossary rule.",
   "resolvedAt": "2026-12-19T23:02:42.720Z"
 }

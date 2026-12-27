@@ -31,7 +31,7 @@
       },
       {
         "id": "gap-5",
-        "label": "5. ADRs (add 05d-adr-004-core-vs-playbook for DEC-012)",
+        "label": "5. ADRs (add 05d-adr-004-core-vs-playbook for core-and-playbook-have-separate-jobs)",
         "recommended": true
       },
       {

@@ -1,0 +1,26 @@
+{
+  "id": "the-embedded-playbook-has-no-privileges",
+  "collection": "decisions",
+  "data": {
+    "id": "the-embedded-playbook-has-no-privileges",
+    "title": "The embedded Playbook has no privileges",
+    "verdict": "Ship Software Atelier as Core + Embedded Playbook (Hyperagentic) with Extensions applied per project or package. The Embedded Playbook uses the exact same public contract (phases, covers, measures, templates, alignment policy, UI blocks/views, backend API routes, and CLI primitives) as any external Extension, with zero privileged internal Core APIs.",
+    "rationale": "Ensures anyone can author an equally capable Playbook (RFC, incident review, migration, custom DDD) without forking Core or hitting hidden internal hooks.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "core-knows-no-templates-of-a-playbook",
+      "playbooks-define-their-own-phases"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T23:41:21.367Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:08:47.087Z",
+      "kind": "button",
+      "at": "2026-12-27T18:08:47.087Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:03.363Z"
+}

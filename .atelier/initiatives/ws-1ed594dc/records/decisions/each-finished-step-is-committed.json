@@ -1,0 +1,37 @@
+{
+  "id": "each-finished-step-is-committed",
+  "collection": "decisions",
+  "data": {
+    "id": "each-finished-step-is-committed",
+    "title": "Each finished step is committed",
+    "verdict": "The existing changes are committed first. Then each plan step is committed after its checks pass. Nothing is pushed.",
+    "rationale": "Each step can be reviewed or undone separately. This applies to the first plan only and does not change the commit policy of the project. Approved in the answer to question q-plan-build-commits on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "dependsOn": [
+      "projects-decide-when-agents-commit",
+      "the-first-plan-is-built-in-the-main-folder"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:48:10.955Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:10:59.905Z",
+      "kind": "button",
+      "at": "2026-12-27T18:10:59.905Z"
+    },
+    "replacement": {
+      "by": [
+        "projects-decide-when-agents-commit"
+      ],
+      "reason": "It was only about the first plan for the agentic work, which is finished. A newer plan says itself when to commit.",
+      "approval": {
+        "kind": "quote",
+        "quote": "and do this check and fix things",
+        "at": "2026-12-27T18:31:04.763Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:04.761Z"
+}

@@ -21,10 +21,18 @@
         "description": "Atelier writes no file, but you copy a long text from the terminal."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "prompt"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:45:38.269Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-27T17:28:32.497Z",
-    "updatedAt": "2026-12-27T17:28:32.495Z",
+    "updatedAt": "2026-12-27T17:45:38.269Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-27T17:28:32.495Z"
+  "updatedAt": "2026-12-27T17:45:38.374Z"
 }

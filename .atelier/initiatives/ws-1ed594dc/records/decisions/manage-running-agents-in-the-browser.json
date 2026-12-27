@@ -1,0 +1,26 @@
+{
+  "id": "manage-running-agents-in-the-browser",
+  "collection": "decisions",
+  "data": {
+    "id": "manage-running-agents-in-the-browser",
+    "title": "Manage running agents in the browser",
+    "verdict": "You can reload and restart agents in the browser, and see and manage their MCP servers and logins there.",
+    "rationale": "Changes to skills, servers, and settings should not need a terminal or a restart of everything. See [Model access and connections](page:solution-agent-access).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "agents-run-as-instances"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T23:12:15.103Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:19:45.314Z",
+      "kind": "quote",
+      "quote": "I think we should have some convenient ways to manage agents atelier runs (e.g. reload, restart, maybe MCP and their authentication etc.)",
+      "at": "2026-12-26T23:12:15.103Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:19:45.314Z"
+}

@@ -32,6 +32,6 @@
   "createdAt": "2026-12-26T00:16:49.506Z",
   "updatedAt": "2026-12-26T00:17:18.580Z",
   "signalId": "sig-2f41d43f",
-  "resolutionNote": "Recorded dec-core-unified-extension-layout: templates now always belong inside Playbooks/Extensions; removed separate top-level .atelier/playbooks/ and .atelier/templates/ in favor of unified .atelier/extensions/<name>/ (playbook.yaml, templates/*.yaml, server.ts, client.tsx), and added lossless v1->v2 migration coverage.",
+  "resolutionNote": "Recorded extensions-share-one-folder-layout: templates now always belong inside Playbooks/Extensions; removed separate top-level .atelier/playbooks/ and .atelier/templates/ in favor of unified .atelier/extensions/<name>/ (playbook.yaml, templates/*.yaml, server.ts, client.tsx), and added lossless v1->v2 migration coverage.",
   "resolvedAt": "2026-12-26T00:17:18.580Z"
 }

@@ -1,0 +1,27 @@
+{
+  "id": "an-initiative-has-a-readable-id",
+  "collection": "decisions",
+  "data": {
+    "id": "an-initiative-has-a-readable-id",
+    "title": "An initiative has a readable id",
+    "verdict": "The id of an initiative is a readable name that is unique in the workspace, such as software-atelier. It is the only id, and it is used everywhere: in addresses, commands, routes, results, and the name of the folder.",
+    "rationale": "You see at once which initiative is meant, and there is no second name to store or to look up.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "addresses-contain-the-initiative"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:43:52.117Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-14-address",
+      "quote": "how about we use the slug (readable name) as the unique id and then use that everywhere",
+      "at": "2026-12-27T17:43:27.594Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:43:52.117Z"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "one-controller-runs-the-agents-of-an-initiative",
+  "collection": "decisions",
+  "data": {
+    "id": "one-controller-runs-the-agents-of-an-initiative",
+    "title": "One controller runs the agents of an initiative",
+    "verdict": "Agents run in a controller, a separate process that connects to the web app. Each initiative has at most one controller.",
+    "rationale": "This is safer and easier to scale later than running agents inside the web app. Requested by the user in chat on 2026-12-26. See [Agent controller](page:solution-agent-controller).",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "built-in-agents-are-optional-and-use-pi"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:02:36.827Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:00:36.648Z",
+      "kind": "button",
+      "at": "2026-12-27T18:00:36.648Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:00:36.647Z"
+}

@@ -32,7 +32,7 @@
       "selectedOptionIds": [
         "playbook-owned-blocks"
       ],
-      "freeText": "All 4 link-strip blocks belong in the Embedded Playbook (recorded as dec-core-link-strips-in-playbook).",
+      "freeText": "All 4 link-strip blocks belong in the Embedded Playbook (recorded as playbooks-own-the-lists-of-linked-records).",
       "answeredAt": "2026-12-25T23:59:34.970Z"
     }
   },

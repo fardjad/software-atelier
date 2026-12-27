@@ -1,0 +1,35 @@
+{
+  "id": "q-how-far-drift-reaches",
+  "collection": "questions",
+  "data": {
+    "id": "q-how-far-drift-reaches",
+    "phase": "discuss",
+    "title": "How far should a changed decision reach?",
+    "prompt": "Today, a changed decision marks everything that builds on it as drifted, and everything that builds on that, and so on. Accepting a decision counts as a change too.\n\n**Example:** I rewrote the decision Core knows no page types of a Playbook in plain words. One decision and the current plan build on it directly, but 78 items were marked. Accepting it marks 78 items again, although you only agree with it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "direct",
+        "label": "Only what builds on it directly, and only if its text changes",
+        "description": "In the example, the rewrite marks one decision, the plan, and the page of the plan. Accepting marks nothing. If you then change that one decision too, whatever builds on it is marked next.",
+        "recommended": true
+      },
+      {
+        "id": "text",
+        "label": "Everything, but only if its text changes",
+        "description": "In the example, the rewrite marks 78 items. Accepting marks nothing."
+      },
+      {
+        "id": "keep",
+        "label": "Keep it as it is",
+        "description": "In the example, the rewrite marks 78 items, and accepting marks them again. Nothing can be missed, but most marks mean nothing."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-27T17:59:08.496Z",
+    "updatedAt": "2026-12-27T17:59:08.492Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:59:08.492Z"
+}

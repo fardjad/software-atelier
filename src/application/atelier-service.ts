@@ -615,7 +615,7 @@ export class AtelierService {
   }
 
   /**
-   * Automatic seamless Playbook migration on workspace open (`dec-core-playbook-owned-migration`):
+   * Automatic seamless Playbook migration on workspace open (`playbooks-own-their-migrations`):
    * - Detects `config.playbookVersion < bundle.manifest.version`
    * - Runs deterministic logical migrations via storage-agnostic `LogicalMigrationContext`
    * - Emits a `migrate` signal immediately if any `llm-assisted` step applies

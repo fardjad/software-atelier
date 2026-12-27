@@ -1,0 +1,25 @@
+{
+  "id": "artifact-and-record-and-grilling-are-terms",
+  "collection": "decisions",
+  "data": {
+    "id": "artifact-and-record-and-grilling-are-terms",
+    "title": "Artifact and record and grilling are terms",
+    "verdict": "The glossary explains artifact, record, and grilling. The browser says page or record instead of artifact.",
+    "rationale": "The interfaces need these words, and other definitions already use some of them.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:21:57.042Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-2-terms",
+      "quote": "Artifact. Record. Grilling",
+      "at": "2026-12-27T17:21:39.522Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:21:57.042Z"
+}

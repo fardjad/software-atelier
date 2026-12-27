@@ -1,0 +1,27 @@
+{
+  "id": "a-playbook-has-its-own-commands-and-routes",
+  "collection": "decisions",
+  "data": {
+    "id": "a-playbook-has-its-own-commands-and-routes",
+    "title": "A Playbook has its own commands and routes",
+    "verdict": "The Playbook is a command and a route of its own, such as atelier hyperagentic incorporate-decision. Everything that it registers is found there, and not between the commands of Core.",
+    "rationale": "You see in every command and address whether something belongs to Atelier or to the Playbook, and everything from the Playbook is in one place.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "what-a-playbook-adds-is-recognizable"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:42:55.306Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-12-owner",
+      "quote": "The Playbook is a command and a route of its own",
+      "at": "2026-12-27T17:41:53.802Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:42:55.306Z"
+}

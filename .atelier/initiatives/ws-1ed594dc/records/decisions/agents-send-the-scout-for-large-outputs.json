@@ -1,0 +1,27 @@
+{
+  "id": "agents-send-the-scout-for-large-outputs",
+  "collection": "decisions",
+  "data": {
+    "id": "agents-send-the-scout-for-large-outputs",
+    "title": "Agents send the scout for large outputs",
+    "verdict": "Every agent except the scout can ask the scout to run commands or read something, and gets a short answer with exact quotes and the location of the full output. Instructions tell agents to do this before a large output arrives. The scout does not edit or decide, and cannot call another agent.",
+    "rationale": "Large outputs then stay out of the context of expensive agents. The scout can miss something, so the full output stays available. The saving has not been measured.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "there-are-six-agents",
+      "pi-handles-large-outputs"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T21:49:17.149Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:19:13.038Z",
+      "kind": "quote",
+      "quote": "can we give the expensive agents a routine worker and instruct them to use it when they think there's going to be too much output proactively? [...] yes",
+      "at": "2026-12-26T21:49:17.149Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:19:13.038Z"
+}

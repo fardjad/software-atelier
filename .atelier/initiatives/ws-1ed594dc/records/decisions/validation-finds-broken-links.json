@@ -1,0 +1,25 @@
+{
+  "id": "validation-finds-broken-links",
+  "collection": "decisions",
+  "data": {
+    "id": "validation-finds-broken-links",
+    "title": "Validation finds broken links",
+    "verdict": "Keep per-record deletion simple without tombstones and extend validateWorkspace() / atelier validate to detect comments targeting deleted pages, diagrams, or questions alongside broken page: and dependsOn references.",
+    "rationale": "Surfaces post-merge semantic conflicts (e.g. Branch A deletes a page while Branch B comments on it) deterministically in validation and UI banners without adding distributed tombstone complexity.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "each-record-has-its-own-file"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T17:51:04.599Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:15:59.684Z",
+      "kind": "button",
+      "at": "2026-12-27T18:15:59.684Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:15:59.684Z"
+}

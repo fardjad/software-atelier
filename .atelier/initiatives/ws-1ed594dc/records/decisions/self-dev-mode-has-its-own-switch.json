@@ -1,0 +1,26 @@
+{
+  "id": "self-dev-mode-has-its-own-switch",
+  "collection": "decisions",
+  "data": {
+    "id": "self-dev-mode-has-its-own-switch",
+    "title": "Self-Dev mode has its own switch",
+    "verdict": "Expose DOM inspector & HMR only under `--self-dev`, while keeping frozen-UI area rectangle comments (⌘⇧A) available in both normal and Self-Dev modes.",
+    "rationale": "Lets developers evolve Atelier's own UI using the exact same listen/signal/do loop without cluttering normal product planning. No page has to mention this, because it is about the mode for developing Atelier's own UI.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "affectsNoPage": true,
+    "dependsOn": [
+      "agents-use-the-cli-and-listen-for-signals"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T19:27:22.975Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:14:51.234Z",
+      "kind": "button",
+      "at": "2026-12-27T18:14:51.234Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:14:51.234Z"
+}

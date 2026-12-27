@@ -1,0 +1,27 @@
+{
+  "id": "the-upgrade-prompt-has-all-instructions",
+  "collection": "decisions",
+  "data": {
+    "id": "the-upgrade-prompt-has-all-instructions",
+    "title": "The upgrade prompt has all instructions",
+    "verdict": "The prompt that Atelier prints contains the complete instructions of Core and of the Playbooks. Atelier writes no file for it.",
+    "rationale": "You copy one text, and nothing else has to exist on the machine.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "upgrades-are-a-gate-with-a-prompt"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:45:59.749Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-9-where",
+      "quote": "Completely in the prompt",
+      "at": "2026-12-27T17:45:38.269Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:45:59.749Z"
+}

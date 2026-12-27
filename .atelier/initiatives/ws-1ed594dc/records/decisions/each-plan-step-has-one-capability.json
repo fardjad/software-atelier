@@ -1,0 +1,27 @@
+{
+  "id": "each-plan-step-has-one-capability",
+  "collection": "decisions",
+  "data": {
+    "id": "each-plan-step-has-one-capability",
+    "title": "Each plan step has one capability",
+    "verdict": "Each plan step has one capability, its dependencies, and acceptance checks. Plans contain no model, provider, or agent names.",
+    "rationale": "Steps can then be offered to suitable agents, and the models can change without changing the plan. See [Plan steps with a capability](page:solution-plan-routing). Approved in the answer to question q-agentic-proposals on 2026-12-26.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "work-is-tracked-as-tasks",
+      "instructions-set-the-scope-of-an-agent"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T22:18:48.207Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:18:27.665Z",
+      "kind": "quote",
+      "quote": "so now we using terms like task and work and job etc. we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
+      "at": "2026-12-26T22:18:48.207Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:18:27.665Z"
+}

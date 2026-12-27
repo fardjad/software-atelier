@@ -1,0 +1,24 @@
+{
+  "id": "upgrades-are-a-gate-with-a-prompt",
+  "collection": "decisions",
+  "data": {
+    "id": "upgrades-are-a-gate-with-a-prompt",
+    "title": "Upgrades are a gate with a prompt",
+    "verdict": "When Atelier starts, it compares the versions of Core and of the Playbooks with the workspace. If they do not match, it stops and shows a prompt for your coding agent. The command for migrations and all migration code are removed.",
+    "rationale": "An agent can convert data with written instructions. The code only has to compare versions.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:27:57.950Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:20:49.319Z",
+      "kind": "quote",
+      "quote": "I think it should have a migration feature but it should use an LLM to do the work when it finds a different version to keep things as simple as possible. So when starting Atelier it should check concerns about core and the playbooks (versions) and if there's a mismatch, then it should say, run this prompt in your coding agent to upgrade. So it's not a command anymore, it's more of a gate",
+      "at": "2026-12-27T17:27:57.951Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:03.653Z"
+}

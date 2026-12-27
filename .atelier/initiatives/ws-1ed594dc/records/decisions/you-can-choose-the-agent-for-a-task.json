@@ -1,0 +1,26 @@
+{
+  "id": "you-can-choose-the-agent-for-a-task",
+  "collection": "decisions",
+  "data": {
+    "id": "you-can-choose-the-agent-for-a-task",
+    "title": "You can choose the agent for a task",
+    "verdict": "For each comment or task you can select the agent that handles it. The default is Auto, which uses fixed rules from the Playbook. Comments and accepted decisions go to the editor, and so do answers that only select an option. Answers in your own words and grilling go to the architect, sources to the scout, Self-Dev comments to the implementer, plan steps to the agent with the capability, and everything else to the assistant.",
+    "rationale": "Fixed rules are cheap and predictable, because no model has to read a signal to decide who gets it. You can still choose a stronger or cheaper agent when you know better. A reply is an exception: it goes to the agent of its thread. Simple answers first went to the architect too, which was expensive.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "built-in-agents-are-optional-and-use-pi",
+      "core-includes-one-general-assistant"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T22:18:48.207Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:30:59.763Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:51.095Z"
+}

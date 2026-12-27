@@ -1,0 +1,25 @@
+{
+  "id": "agents-use-the-cli-and-listen-for-signals",
+  "collection": "decisions",
+  "data": {
+    "id": "agents-use-the-cli-and-listen-for-signals",
+    "title": "Your own agents use the CLI",
+    "verdict": "Agents that you run yourself read and change the workspace only through the `atelier` CLI, and get their work from `atelier listen`. Built-in agents get tools from Atelier that do the same things. There is no MCP server for now.",
+    "rationale": "The CLI works with every coding agent and in scripts, without any setup. Built-in agents run inside Atelier, so they do not need a command for each step. In both cases, the same checks apply.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dependencies-point-inward"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-19T18:56:07.165Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:30:58.738Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:30:58.736Z"
+}

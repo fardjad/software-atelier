@@ -1,0 +1,25 @@
+{
+  "id": "replaced-decisions-have-their-own-status",
+  "collection": "decisions",
+  "data": {
+    "id": "replaced-decisions-have-their-own-status",
+    "title": "Replaced decisions have their own status",
+    "verdict": "A decision is proposed, accepted, or replaced. A replaced one names the decision that replaces it, or says why it no longer applies. The list hides replaced decisions until you ask for them, and links to them still work.",
+    "rationale": "Agents do not follow an old decision by accident, and archived pages keep their links.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:52:52.146Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-replaced-decisions",
+      "quote": "Add a status for replaced decisions",
+      "at": "2026-12-27T17:51:03.506Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:52:52.146Z"
+}

@@ -5,7 +5,7 @@
     "id": "q-core-phase-migration",
     "phase": "discuss",
     "title": "How should existing archived iterations handle open PhaseId?",
-    "prompt": "Existing .atelier/initiatives/*/iterations/*.json files use 4 named buckets (problems, decisionsAndBets, modelAndDesign, executedPlan). Under dec-core-open-phases, new iterations will store pages keyed by phaseId (plus phase label snapshot).",
+    "prompt": "Existing .atelier/initiatives/*/iterations/*.json files use 4 named buckets (problems, decisionsAndBets, modelAndDesign, executedPlan). Under playbooks-define-their-own-phases, new iterations will store pages keyed by phaseId (plus phase label snapshot).",
     "kind": "single-choice",
     "reversalCost": "cheap",
     "options": [
@@ -25,7 +25,7 @@
     "createdAt": "2026-12-25T23:16:17.555Z",
     "answer": {
       "selectedOptionIds": [],
-      "freeText": "Migration is a Playbook responsibility and happens seamlessly on workspace open: deterministic steps run automatically, and LLM-assisted steps emit a migrate signal to the listener immediately (recorded as dec-core-playbook-owned-migration).",
+      "freeText": "Migration is a Playbook responsibility and happens seamlessly on workspace open: deterministic steps run automatically, and LLM-assisted steps emit a migrate signal to the listener immediately (recorded as playbooks-own-their-migrations).",
       "answeredAt": "2026-12-25T23:52:52.506Z"
     }
   },

@@ -1,0 +1,25 @@
+{
+  "id": "work-restarts-when-its-decision-changes",
+  "collection": "decisions",
+  "data": {
+    "id": "work-restarts-when-its-decision-changes",
+    "title": "Work restarts when its decision changes",
+    "verdict": "If you change a decision while an agent is applying it, the agent stops at the next safe point. A new task applies the new decision and also corrects pages that were already changed.",
+    "rationale": "Outdated text does not spread further, and no work is finished only to be redone. Approved in the answer to question q-agentic-superseded on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "work-is-tracked-as-tasks"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:16:02.994Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:16:06.508Z",
+      "kind": "button",
+      "at": "2026-12-27T18:16:06.508Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:16:06.508Z"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "only-changed-data-needs-an-upgrade",
+  "collection": "decisions",
+  "data": {
+    "id": "only-changed-data-needs-an-upgrade",
+    "title": "Only changed data needs an upgrade",
+    "verdict": "Core and each Playbook have a separate version for their data. It only changes when existing data has to be converted, so most releases need no upgrade.",
+    "rationale": "An upgrade is work for you and your agent. A new release alone is no reason for it.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "upgrades-are-a-gate-with-a-prompt"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:45:41.414Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-7-when",
+      "quote": "Only when existing data has to change",
+      "at": "2026-12-27T17:45:13.575Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:45:41.414Z"
+}

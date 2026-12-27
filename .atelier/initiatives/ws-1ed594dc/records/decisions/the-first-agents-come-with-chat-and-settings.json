@@ -1,0 +1,42 @@
+{
+  "id": "the-first-agents-come-with-chat-and-settings",
+  "collection": "decisions",
+  "data": {
+    "id": "the-first-agents-come-with-chat-and-settings",
+    "title": "The first agents come with chat and settings",
+    "verdict": "The first version of the built-in agents includes chat and a settings screen in the browser, and the six agents you chose. You can watch and stop agents and see what they cost.",
+    "rationale": "This is closer to what you described at the start. It takes longer before you can try anything than a version that is set up in a file. You approved chat and the settings screen in the answer to question q-agents-1-first-version.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "dependsOn": [
+      "one-controller-runs-the-agents-of-an-initiative",
+      "watch-and-configure-agents-in-the-browser",
+      "built-in-agents-are-optional-and-use-pi",
+      "core-includes-one-general-assistant"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T21:36:56.926Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-5-types",
+      "quote": "Six: assistant, architect, researcher, editor, implementer, and reviewer (recommended)",
+      "at": "2026-12-26T21:36:17.377Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "watch-and-configure-agents-in-the-browser",
+        "there-are-six-agents"
+      ],
+      "reason": "It was about the first version, which is finished.",
+      "approval": {
+        "kind": "quote",
+        "quote": "and do this check and fix things",
+        "at": "2026-12-27T18:31:05.063Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:05.061Z"
+}

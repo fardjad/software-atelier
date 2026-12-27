@@ -1,0 +1,29 @@
+{
+  "id": "a-waiting-agent-keeps-its-place",
+  "collection": "decisions",
+  "data": {
+    "id": "a-waiting-agent-keeps-its-place",
+    "title": "A waiting agent keeps its place",
+    "verdict": "An agent that waits for your answer keeps its place for project files and the page that it is changing. Other tasks that need them wait and show the question. If you shut the agent down or stop the controller, the place becomes free, and the next task learns which files were changed.",
+    "rationale": "Nobody builds on half-finished code. Research and edits to other pages continue.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "one-task-edits-project-files-at-a-time",
+      "tasks-that-change-the-same-page-wait",
+      "a-waiting-instance-counts-toward-the-maximum"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T01:56:39.983Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-15-waiting-files",
+      "quote": "It keeps its place, so other tasks that edit files wait (recommended)",
+      "at": "2026-12-27T01:56:26.333Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T01:56:39.983Z"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "q-rewrite-old-decisions",
+  "collection": "questions",
+  "data": {
+    "id": "q-rewrite-old-decisions",
+    "phase": "discuss",
+    "title": "Should I rewrite the last ten old decisions in plain words?",
+    "prompt": "The check of all decisions already gave many of them clearer texts. About ten are still written for programmers. They are correct, and you have confirmed them, but they are hard to read.\n\n**Example:** Dependencies point inward says: Enforce inward-only dependencies: src/infrastructure -> src/application -> src/model, with zero framework or I/O imports in model/.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "all",
+        "label": "Yes, all of them",
+        "description": "I keep each choice the same, and add an example where it helps. You then confirm each new text.",
+        "recommended": true
+      },
+      {
+        "id": "asked",
+        "label": "Only the ones that I comment on",
+        "description": "Nothing changes until you comment on a decision."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-27T17:59:08.688Z",
+    "updatedAt": "2026-12-27T17:59:08.686Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T18:31:51.464Z"
+}

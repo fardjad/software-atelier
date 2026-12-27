@@ -30,6 +30,6 @@
   "createdAt": "2026-12-25T23:50:19.078Z",
   "updatedAt": "2026-12-25T23:52:53.193Z",
   "signalId": "sig-e96ee790",
-  "resolutionNote": "Cleaned up Phase 2: recorded dec-core-playbook-alignment, dec-core-playbook-archive-policy, and dec-core-playbook-owned-migration; closed q-core-phase-migration; removed redundant 02b-ui-blocks-gallery; focused 02-core-vs-playbook-inventory on the 8 settled decisions, only the 5 remaining uncertain UI surfaces (q-core-uncertain-surfaces), and the 4 open contract questions.",
+  "resolutionNote": "Cleaned up Phase 2: recorded playbooks-define-when-a-page-is-aligned, playbooks-define-what-the-archive-keeps, and playbooks-own-their-migrations; closed q-core-phase-migration; removed redundant 02b-ui-blocks-gallery; focused 02-core-vs-playbook-inventory on the 8 settled decisions, only the 5 remaining uncertain UI surfaces (q-core-uncertain-surfaces), and the 4 open contract questions.",
   "resolvedAt": "2026-12-25T23:52:53.193Z"
 }

@@ -1,0 +1,36 @@
+{
+  "id": "tasks-and-operations-are-built-first",
+  "collection": "decisions",
+  "data": {
+    "id": "tasks-and-operations-are-built-first",
+    "title": "Tasks and operations are built first",
+    "verdict": "The first plan covers tracked tasks and shared operations. The agent controller is planned afterwards.",
+    "rationale": "These two parts help external agents right away, and everything else builds on them. What we learn can still change the plan for the controller. Approved in the answer to question q-agentic-start-plan on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "dependsOn": [
+      "work-is-tracked-as-tasks",
+      "core-and-playbooks-register-operations"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:19:04.956Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:15:17.000Z",
+      "kind": "button",
+      "at": "2026-12-27T18:15:17.000Z"
+    },
+    "replacement": {
+      "reason": "It was only about the first plan for the agentic work, which is finished.",
+      "approval": {
+        "kind": "question",
+        "id": "q-replaced-decisions",
+        "quote": "Add a status for replaced decisions",
+        "at": "2026-12-27T17:51:03.506Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:04.447Z"
+}

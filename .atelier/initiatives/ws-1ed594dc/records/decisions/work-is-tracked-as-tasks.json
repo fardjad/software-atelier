@@ -1,0 +1,27 @@
+{
+  "id": "work-is-tracked-as-tasks",
+  "collection": "decisions",
+  "data": {
+    "id": "work-is-tracked-as-tasks",
+    "title": "Work is tracked as tasks",
+    "verdict": "A signal is what you send. Everything to do in it is a task of its own, with its source, its dependencies, a claim that expires, and its own result. Plan steps are tasks as well. An agent that you run yourself gets them from the listener.",
+    "rationale": "A signal can then be partly done, and plan steps can go to separate agents.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "changes-to-an-old-revision-are-rejected",
+      "claims-expire-after-thirty-minutes",
+      "agents-use-the-cli-and-listen-for-signals"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T18:15:34.041Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:31:00.760Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:00.759Z"
+}

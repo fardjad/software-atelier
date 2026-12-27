@@ -30,6 +30,6 @@
   "createdAt": "2026-12-25T17:36:02.275Z",
   "updatedAt": "2026-12-25T17:36:54.953Z",
   "signalId": "sig-cd5d3caf",
-  "resolutionNote": "Yes — added the missing atelier answer-question CLI subcommand and marked q-storage-drift-baseline as answered with Option B (local-only in .atelier/.local/, matching dec-storage-local-state).",
+  "resolutionNote": "Yes — added the missing atelier answer-question CLI subcommand and marked q-storage-drift-baseline as answered with Option B (local-only in .atelier/.local/, matching the-open-initiative-is-remembered-locally).",
   "resolvedAt": "2026-12-25T17:36:54.953Z"
 }

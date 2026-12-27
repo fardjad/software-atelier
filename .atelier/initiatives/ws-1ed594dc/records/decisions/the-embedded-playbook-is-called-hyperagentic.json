@@ -1,0 +1,27 @@
+{
+  "id": "the-embedded-playbook-is-called-hyperagentic",
+  "collection": "decisions",
+  "data": {
+    "id": "the-embedded-playbook-is-called-hyperagentic",
+    "title": "The embedded Playbook is called hyperagentic",
+    "verdict": "The id changes from hyperagentic-software to hyperagentic. The upgrade changes it in both workspaces.",
+    "rationale": "You and agents type it often, and it is the same word as the area in the glossary.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "a-playbook-has-its-own-commands-and-routes"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T17:42:55.468Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-names-13-id",
+      "quote": "Yes, hyperagentic",
+      "at": "2026-12-27T17:42:03.583Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T17:42:55.468Z"
+}

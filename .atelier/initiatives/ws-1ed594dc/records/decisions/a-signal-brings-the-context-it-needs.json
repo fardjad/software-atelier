@@ -1,0 +1,23 @@
+{
+  "id": "a-signal-brings-the-context-it-needs",
+  "collection": "decisions",
+  "data": {
+    "id": "a-signal-brings-the-context-it-needs",
+    "title": "A signal brings the context it needs",
+    "verdict": "atelier listen attaches a compact ~1.5 KB context bundle (targetSummary, targetHeadings, directUpstreams, linkedDecisionIds), keeps viewport only on self-dev/ui-element/screen-region signals, and prints a single concise nextStep.",
+    "rationale": "Eliminates 2-3 cold follow-up CLI turns per signal while preserving layout geometry for UI/region comments.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T20:31:28.831Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:09:07.064Z",
+      "kind": "button",
+      "at": "2026-12-27T18:09:07.064Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:09:07.064Z"
+}

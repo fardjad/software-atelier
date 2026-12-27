@@ -4,8 +4,8 @@ type: problem-brief
 phase: discover
 order: 10
 dependsOn:
-  - dec-agentic-capabilities
-  - dec-agentic-output-guards
+  - instructions-set-the-scope-of-an-agent
+  - pi-handles-large-outputs
 title: What is left
 summary: Open problems, missing tests, and ideas that remain after the first
   built-in agents.

@@ -1,0 +1,28 @@
+{
+  "id": "playbooks-do-not-know-how-data-is-stored",
+  "collection": "decisions",
+  "data": {
+    "id": "playbooks-do-not-know-how-data-is-stored",
+    "title": "Playbooks do not know how data is stored",
+    "verdict": "A Playbook or extension never sees files or folders. It works with pages, records, iterations, comments, signals, and settings, and Core stores them. This also applies to its routes and to its rules for drift and the archive.",
+    "rationale": "Atelier can store its data in another way later, for example in a database, without changing a single Playbook. A Playbook has no code for upgrades any more, only instructions for an agent.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "dependencies-point-inward",
+      "the-embedded-playbook-has-no-privileges",
+      "core-stores-all-records-the-same-way",
+      "upgrades-are-a-gate-with-a-prompt"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T00:20:57.135Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:30:59.236Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:30:59.234Z"
+}

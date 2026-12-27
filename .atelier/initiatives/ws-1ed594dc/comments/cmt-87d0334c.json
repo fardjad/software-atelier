@@ -21,6 +21,6 @@
   "createdAt": "2026-12-25T23:39:55.241Z",
   "updatedAt": "2026-12-25T23:41:22.783Z",
   "signalId": "sig-60d41a40",
-  "resolutionNote": "Recorded zero-privilege parity decision (dec-core-no-privileged-playbook), updated Glossary with Core/Embedded Playbook/Extension/Phase/Page/Alignment Policy definitions, refreshed 02-core-vs-playbook-inventory and tree-grilling, and added structured questions on collection primitives, alignment policy, and borderline entities.",
+  "resolutionNote": "Recorded zero-privilege parity decision (the-embedded-playbook-has-no-privileges), updated Glossary with Core/Embedded Playbook/Extension/Phase/Page/Alignment Policy definitions, refreshed 02-core-vs-playbook-inventory and tree-grilling, and added structured questions on collection primitives, alignment policy, and borderline entities.",
   "resolvedAt": "2026-12-25T23:41:22.783Z"
 }

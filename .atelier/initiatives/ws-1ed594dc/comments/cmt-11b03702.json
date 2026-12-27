@@ -1,0 +1,33 @@
+{
+  "id": "cmt-11b03702",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my65izjl",
+    "label": "\"Core knows no templates of a Playbook One-way do…\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "Core knows no templates of a Playbook One-way door Remove BuiltinDocumentType literals from src/model/ so core knows only the fallback \"note\" type and open string DocumentType values; replace hardcoded docType checks in dependencies.ts and playbook.ts with Playbook.templateDependencies, rule parameters, and block capabilities. Core currently hardcodes problem-brief, hypotheses-measures, and decisi",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "I don't understand this, needs more context and examples",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/decisions",
+    "targetExcerpt": "Core knows no templates of a Playbook One-way door Remove BuiltinDocumentType literals from src/model/ so core knows only the fallback \"note\" type and open string DocumentType values; replace hardcoded docType checks in dependencies.ts and playbook.ts with Playbook.templateDependencies, rule parameters, and block capabilities. Core currently hardcodes problem-brief, hypotheses-measures, and decisi",
+    "viewport": {
+      "width": 1520,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T17:58:10.570Z",
+  "signalId": "sig-4dc5aeca",
+  "resolutionNote": "I rewrote this decision in plain words, with the background and two examples. The choice itself is the same, and it is already built. Because the words are new and nothing showed that you approved it, it is now under To accept. Accept it if it is right, or comment on it again.",
+  "resolvedAt": "2026-12-27T17:58:37.952Z",
+  "handledBy": ""
+}

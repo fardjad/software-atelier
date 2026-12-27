@@ -1,0 +1,26 @@
+{
+  "id": "diagrams-are-drawn-from-data",
+  "collection": "decisions",
+  "data": {
+    "id": "diagrams-are-drawn-from-data",
+    "title": "Diagrams are drawn from data",
+    "verdict": "Render interactive diagrams from declarative JSON specs with stable data-id attributes on regions, nodes, and edges (plus Mermaid fallback).",
+    "rationale": "Enables reliable element-level commenting, zoom/pan, comment badges, and clean agent authoring without fragile hand-positioned raw SVG. No page has to mention this, because it is about how Atelier draws diagrams.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "affectsNoPage": true,
+    "dependsOn": [
+      "pages-are-markdown-and-records-are-json"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T19:27:22.975Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:10:39.757Z",
+      "kind": "button",
+      "at": "2026-12-27T18:10:39.757Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:10:39.757Z"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "generated-ids-are-random",
+  "collection": "decisions",
+  "data": {
+    "id": "generated-ids-are-random",
+    "title": "Generated ids are random",
+    "verdict": "Ids that Atelier generates, for example for comments, questions, and iterations, are random. Decisions and initiatives are the exception: their ids are readable and come from the title. You can always choose an id yourself.",
+    "rationale": "With numbers such as 13, two people on different branches would create the same id, and their files would collide.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "each-record-has-its-own-file"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T17:51:04.525Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "and do this check and fix things",
+      "at": "2026-12-27T18:30:59.421Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:30:59.419Z"
+}

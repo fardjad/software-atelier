@@ -1,0 +1,38 @@
+{
+  "id": "q-names-15-short",
+  "collection": "questions",
+  "data": {
+    "id": "q-names-15-short",
+    "phase": "discuss",
+    "title": "Can you still read a decision without naming the Playbook?",
+    "prompt": "You chose that the Playbook is a command of its own. The example there also said that the short form atelier record get decisions stays. But decisions come from the Playbook, so there would be two commands for the same thing.",
+    "kind": "single-choice",
+    "reversalCost": "hard",
+    "options": [
+      {
+        "id": "one",
+        "label": "No, only with the Playbook",
+        "description": "`atelier hyperagentic record get decisions commands-start-with-the-thing` works. `atelier record get decisions commands-start-with-the-thing` does not exist. There is one way to do it, and the command always shows where decisions come from.",
+        "recommended": true
+      },
+      {
+        "id": "two",
+        "label": "Yes, both forms work",
+        "description": "`atelier record get decisions commands-start-with-the-thing` is a shorter way to write the same command. Agents save a few words, but the short form does not show the Playbook."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "one"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-27T17:44:14.815Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-27T17:42:55.642Z",
+    "updatedAt": "2026-12-27T17:44:14.815Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-27T17:44:14.955Z"
+}

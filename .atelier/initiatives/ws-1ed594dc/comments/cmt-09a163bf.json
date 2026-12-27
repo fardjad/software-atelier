@@ -21,6 +21,6 @@
   "createdAt": "2026-12-19T23:00:52.370Z",
   "updatedAt": "2026-12-19T23:01:04.772Z",
   "signalId": "sig-0f7f02d7",
-  "resolutionNote": "Removed the redundant (DEC-012) reference from node-playbooks in diag-context so its subtitle matches the other architecture nodes ('Hyperagentic Playbook & Templates').",
+  "resolutionNote": "Removed the redundant (core-and-playbook-have-separate-jobs) reference from node-playbooks in diag-context so its subtitle matches the other architecture nodes ('Hyperagentic Playbook & Templates').",
   "resolvedAt": "2026-12-19T23:01:04.772Z"
 }

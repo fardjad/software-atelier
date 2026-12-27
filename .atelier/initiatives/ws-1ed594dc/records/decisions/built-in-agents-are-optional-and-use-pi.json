@@ -1,0 +1,27 @@
+{
+  "id": "built-in-agents-are-optional-and-use-pi",
+  "collection": "decisions",
+  "data": {
+    "id": "built-in-agents-are-optional-and-use-pi",
+    "title": "Built-in agents are optional and use Pi",
+    "verdict": "Atelier can run configured Pi agents that claim tasks. The task system and the Pi runtime are designed together. Everything else works without Pi.",
+    "rationale": "A strong model can hand routine edits to a cheaper one. The saving has not been measured, so a baseline of the current workflow is needed for comparison. Approved in the answer to question q-agentic-runtime on 2026-12-26. See [Built-in agent workers](page:solution-agent-workers).",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "work-is-tracked-as-tasks",
+      "core-and-playbooks-register-operations",
+      "instructions-set-the-scope-of-an-agent"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T17:27:57.420Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T17:56:30.942Z",
+      "kind": "button",
+      "at": "2026-12-27T17:56:30.942Z"
+    }
+  },
+  "updatedAt": "2026-12-27T17:56:30.942Z"
+}

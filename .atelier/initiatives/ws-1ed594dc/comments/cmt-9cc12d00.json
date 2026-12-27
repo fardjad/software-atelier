@@ -1,0 +1,33 @@
+{
+  "id": "cmt-9cc12d00",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my662uf8",
+    "label": "\"Old files are converted when they are saved Chea…\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "Old files are converted when they are saved Cheap to reverse FilesystemWorkspaceRepository transparently reads both legacy monolithic files (.atelier/index.json, initiatives/<id>/*.json) and the new per-record + .atelier/.local/ layout, automatically migrating each touched collection/state to the new layout on write and removing the superseded legacy file.",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "I think we already have a policy for upgrade",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/decisions",
+    "targetExcerpt": "Old files are converted when they are saved Cheap to reverse FilesystemWorkspaceRepository transparently reads both legacy monolithic files (.atelier/index.json, initiatives/<id>/*.json) and the new per-record + .atelier/.local/ layout, automatically migrating each touched collection/state to the new layout on write and removing the superseded legacy file.",
+    "viewport": {
+      "width": 1520,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T18:13:37.059Z",
+  "signalId": "sig-7ae12e95",
+  "resolutionNote": "Yes. Upgrades are a gate with a prompt replaces this decision, and it now says so. You do not have to confirm it. The plan already has a step that marks replaced decisions, so that the list hides them. You can also skip these five, which the same step marks: Playbooks own their migrations, Core and Playbook have separate jobs, The first plan is built in the main folder, The first plan checks approvals, and Tasks and operations are built first.",
+  "resolvedAt": "2026-12-27T18:14:04.508Z",
+  "handledBy": ""
+}

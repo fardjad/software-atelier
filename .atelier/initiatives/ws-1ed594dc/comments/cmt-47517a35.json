@@ -1,0 +1,35 @@
+{
+  "id": "cmt-47517a35",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my66gl27",
+    "label": "\"A Playbook can design three screens itself: the …\"",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "A Playbook can design three screens itself: the overview of an initiative, the cover of a phase, and Atelier Impact. For each one that its author does not design, Core shows a plain screen of its own. Core always provides everything around them, such as the header, the sidebar, and the addresses.",
+      "prefix": "g their own screensTo acceptOne-way door",
+      "suffix": "Every Playbook works in its own way, so",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "to make it simpler we should enforce playbooks to define these so we won't have to concern core with fallbacks and such",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/views/decisions",
+    "targetExcerpt": "A Playbook can design three screens itself: the overview of an initiative, the cover of a phase, and Atelier Impact. For each one that its author does not design, Core shows a plain screen of its own. Core always provides everything around them, such as the header, the sidebar, and the addresses.",
+    "viewport": {
+      "width": 1520,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-27T18:24:18.107Z",
+  "signalId": "sig-81e758c9",
+  "resolutionNote": "Done. The decision now says that a Playbook has to bring these three screens, and that Core has no replacements. Your comment is its approval, so you do not have to accept it. The plan has a new step that removes the plain screens and requires the three. One consequence: a new Playbook always needs a little code, and a file with its phases and kinds of pages is no longer enough. If you do not want that, comment again.",
+  "resolvedAt": "2026-12-27T18:24:52.659Z",
+  "handledBy": ""
+}

@@ -1,0 +1,25 @@
+{
+  "id": "closing-an-iteration-archives-settled-pages",
+  "collection": "decisions",
+  "data": {
+    "id": "closing-an-iteration-archives-settled-pages",
+    "title": "Closing an iteration archives settled pages",
+    "verdict": "Decouple cleanup from Delete via a global Close Iteration trigger that produces a lossless phase-by-phase archived iteration record and leaves Open/Aligned pages untouched.",
+    "rationale": "Preserves start-to-finish traceability (Problem -> Decisions -> Model & Design -> Execution -> Results) while keeping active phases clean.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "pages-are-open-or-aligned-or-settled"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T19:01:56.235Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T17:56:51.324Z",
+      "kind": "button",
+      "at": "2026-12-27T17:56:51.324Z"
+    }
+  },
+  "updatedAt": "2026-12-27T17:56:51.323Z"
+}

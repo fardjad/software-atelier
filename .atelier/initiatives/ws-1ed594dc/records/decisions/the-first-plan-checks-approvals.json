@@ -1,0 +1,39 @@
+{
+  "id": "the-first-plan-checks-approvals",
+  "collection": "decisions",
+  "data": {
+    "id": "the-first-plan-checks-approvals",
+    "title": "The first plan checks approvals",
+    "verdict": "The first plan includes the check that an accepted decision links to your approval. Decisions start as proposed. Existing decisions stay accepted.",
+    "rationale": "Applying a decision with one command is only safe if you approved the decision. Approved in the answer to question q-plan-approval-check on 2026-12-26.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "dependsOn": [
+      "accepted-decisions-link-to-your-approval",
+      "tasks-and-operations-are-built-first"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-26T18:45:29.915Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:15:24.526Z",
+      "kind": "button",
+      "at": "2026-12-27T18:15:24.526Z"
+    },
+    "replacement": {
+      "by": [
+        "accepted-decisions-link-to-your-approval"
+      ],
+      "reason": "It was only about the first plan for the agentic work, which is finished.",
+      "approval": {
+        "kind": "question",
+        "id": "q-replaced-decisions",
+        "quote": "Add a status for replaced decisions",
+        "at": "2026-12-27T17:51:03.506Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:04.608Z"
+}

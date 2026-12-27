@@ -1,0 +1,28 @@
+{
+  "id": "a-reply-goes-to-the-agent-of-its-thread",
+  "collection": "decisions",
+  "data": {
+    "id": "a-reply-goes-to-the-agent-of-its-thread",
+    "title": "A reply goes to the agent of its thread",
+    "verdict": "With Auto, a reply goes to the agent that handled the thread last, also when it is sent much later. This is an exception to the rule that comments go to the editor. You can choose another agent for the reply.",
+    "rationale": "Your choice of an agent stays for the whole thread.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "you-can-choose-the-agent-for-a-task",
+      "related-tasks-share-a-context"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-27T02:15:55.828Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-21-late-reply",
+      "quote": "The agent that handled the thread last (recommended)",
+      "at": "2026-12-27T02:15:37.501Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-27T02:15:55.828Z"
+}

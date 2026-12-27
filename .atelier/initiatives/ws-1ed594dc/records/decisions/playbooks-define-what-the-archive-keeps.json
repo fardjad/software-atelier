@@ -1,0 +1,26 @@
+{
+  "id": "playbooks-define-what-the-archive-keeps",
+  "collection": "decisions",
+  "data": {
+    "id": "playbooks-define-what-the-archive-keeps",
+    "title": "Playbooks define what the archive keeps",
+    "verdict": "Core owns the Iteration History container, timeline, search indexing, and settled Page snapshots. Templates declare archivePolicy (archive-on-close vs. keep-living); Playbooks declare stage connector labels and collections to auto-snapshot by page reference, plus optional onCloseIteration hooks (deterministic cleanup or agent signals) and custom archive stage renderers.",
+    "rationale": "A Playbook can state what the archive keeps in a file, and only needs code for a special cleanup or its own view of the archive.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [
+      "the-embedded-playbook-has-no-privileges",
+      "playbooks-define-their-own-phases"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T00:02:25.541Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:03:14.630Z",
+      "kind": "button",
+      "at": "2026-12-27T18:03:14.630Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:02.368Z"
+}

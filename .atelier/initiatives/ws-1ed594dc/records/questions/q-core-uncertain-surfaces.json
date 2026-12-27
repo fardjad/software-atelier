@@ -44,7 +44,7 @@
     "createdAt": "2026-12-25T23:52:52.570Z",
     "answer": {
       "selectedOptionIds": [],
-      "freeText": "Settled 4 of 5: Phase Cover, Impact View UI (Core stores raw telemetry only), and Initiative Home move to Playbook (dec-core-playbook-owned-views); Absorb & Remove is replaced by Core's Archive contract with Playbook hooks (dec-core-archive-replaces-absorb). Split item #1 (the 4 link-strip blocks) into q-core-collection-link-strips with live previews in 02c-collection-link-strips.",
+      "freeText": "Settled 4 of 5: Phase Cover, Impact View UI (Core stores raw telemetry only), and Initiative Home move to Playbook (playbooks-bring-their-own-views); Absorb & Remove is replaced by Core's Archive contract with Playbook hooks (the-archive-replaces-absorb-and-remove). Split item #1 (the 4 link-strip blocks) into q-core-collection-link-strips with live previews in 02c-collection-link-strips.",
       "answeredAt": "2026-12-25T23:58:01.213Z"
     }
   },

@@ -5,13 +5,14 @@
     "id": "term-decision",
     "area": "Hyperagentic",
     "term": "Decision",
-    "definition": "A choice that the work builds on, with a verdict and the reasons for it. It is proposed until you accept it.",
+    "definition": "A choice that the work builds on, with a verdict and the reasons for it. It is proposed until you accept it, and replaced once it no longer applies.",
     "aliases": [],
     "invariants": [
-      "Only you accept a decision.",
-      "A changed verdict of an accepted decision needs a new approval."
+      "Only you accept or replace a decision.",
+      "A changed verdict of an accepted decision needs a new approval.",
+      "A replaced decision names what applies instead, or says why it no longer applies."
     ],
     "updatedAt": "2026-12-27T17:15:23.906Z"
   },
-  "updatedAt": "2026-12-27T17:15:23.906Z"
+  "updatedAt": "2026-12-27T18:31:34.657Z"
 }

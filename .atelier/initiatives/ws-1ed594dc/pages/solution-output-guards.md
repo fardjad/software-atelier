@@ -4,8 +4,8 @@ type: note
 phase: discuss
 order: 10
 dependsOn:
-  - dec-agentic-output-guards
-  - dec-agentic-scout-calls
+  - pi-handles-large-outputs
+  - agents-send-the-scout-for-large-outputs
   - open-problems
 title: Large output handling
 summary: "An idea: store oversized tool results and give the agent a short

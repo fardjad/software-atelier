@@ -4,16 +4,15 @@ type: note
 phase: discuss
 order: 5
 dependsOn:
-  - dec-glossary-drifted
-  - dec-glossary-signal
-  - dec-glossary-extending
-  - dec-glossary-areas
-  - dec-glossary-missing
-  - dec-glossary-apply
+  - a-page-whose-sources-changed-is-drifted
+  - we-say-signal-everywhere
+  - terms-for-extension-authors-have-an-area
+  - the-glossary-has-five-areas
+  - the-glossary-gets-the-missing-terms
 title: Glossary proposal
 summary: The new glossary, and the texts that changed so that Atelier uses the
   same words everywhere.
-updatedAt: 2026-12-27T17:16:03.343Z
+updatedAt: 2026-12-27T18:31:34.496Z
 ---
 
 You approved this proposal, and all of it is done. The glossary has the new terms, and the browser, the documentation, and the instructions of the agents use the same words.

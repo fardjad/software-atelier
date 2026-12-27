@@ -1,0 +1,23 @@
+{
+  "id": "playbooks-define-their-own-phases",
+  "collection": "decisions",
+  "data": {
+    "id": "playbooks-define-their-own-phases",
+    "title": "Playbooks define their own phases",
+    "verdict": "Replace the fixed 4-phase PhaseId union (discover, discuss, model, plan) with open playbook-defined string phase IDs ordered by playbook.phases[].order; generalize drift phase-flow, ArchivedIteration phase buckets, and impact telemetry to read from the active playbook.",
+    "rationale": "Custom playbooks cannot define their own phase structures while core hardcodes 4 phase IDs in workspace.ts, dependencies.ts, impact-report.ts, and ArchivedIteration.",
+    "reversalCost": "hard",
+    "status": "accepted",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-25T23:15:36.977Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:03:05.454Z",
+      "kind": "button",
+      "at": "2026-12-27T18:03:05.454Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:31:03.209Z"
+}

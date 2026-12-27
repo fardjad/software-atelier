@@ -1,0 +1,28 @@
+{
+  "id": "there-are-six-agents",
+  "collection": "decisions",
+  "data": {
+    "id": "there-are-six-agents",
+    "title": "There are six agents",
+    "verdict": "The first version has an assistant, an architect, a scout, an editor, an implementer, and a reviewer. The architect also takes code steps that the plan marks as hard. Checks such as tests run as commands, without an agent.",
+    "rationale": "Core defines only the assistant. The embedded Hyperagentic Playbook defines the other five. Another Playbook would have the assistant and its own agents instead.\n\nEach kind of work can use a model that suits it. An agent is a set of instructions and a model, so six agents can run on three models. The model levels are a judgment and have not been measured. You chose the six agents in the answer to question q-agents-5-types, where the scout was still called researcher.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "dependsOn": [
+      "built-in-agents-share-a-plan",
+      "core-includes-one-general-assistant",
+      "built-in-agents-are-optional-and-use-pi"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-26T21:49:17.148Z",
+    "approval": {
+      "confirmedAt": "2026-12-27T18:21:08.154Z",
+      "kind": "quote",
+      "quote": "I think researcher is not a good name for this [...] yes",
+      "at": "2026-12-26T21:49:17.149Z"
+    }
+  },
+  "updatedAt": "2026-12-27T18:21:08.153Z"
+}
