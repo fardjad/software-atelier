@@ -11,6 +11,9 @@ import { openProjectTrust } from "./project-trust.ts";
 import type { ControllerSetup } from "./protocol.ts";
 import { systemSecretStore } from "./secret-store.ts";
 
+/** `bun run` passes Ctrl+C on, although the terminal already sent it, so it arrives twice. */
+const SAME_PRESS_MS = 300;
+
 const say = (text: string) => console.log(`[atelier] ${text}`);
 
 /** Returns when the controller has stopped. */
@@ -104,10 +107,13 @@ export async function runController(options: {
       }),
   });
 
-  let asked = false;
+  let askedAt: number | undefined;
   const onSignal = () => {
-    if (asked) process.exit(130);
-    asked = true;
+    if (askedAt !== undefined) {
+      if (performance.now() - askedAt > SAME_PRESS_MS) process.exit(130);
+      return;
+    }
+    askedAt = performance.now();
     say("Stopping. Press Ctrl+C again to stop without waiting.");
     finish();
   };

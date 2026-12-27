@@ -269,6 +269,9 @@ describe("controller", () => {
     expect(await second.child.exited).toBe(1);
     expect(second.output()).toContain("already runs");
     first.child.kill("SIGINT");
+    // The same press can arrive twice, and must not end it before it cleaned up.
+    await until("stopping", () => first.output().includes("Stopping"));
+    first.child.kill("SIGINT");
     expect(await first.child.exited).toBe(0);
     await until("gone", () => !tab.state().connected);
     // Nothing is left that would keep tasks away from your own agent.
