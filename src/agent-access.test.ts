@@ -25,6 +25,12 @@ function startService(keys: readonly string[]) {
       const key = (request.headers.get("authorization") ?? "").slice(7);
       asked.push({ path, key });
       if (path.endsWith("/moved")) return Response.redirect("/api/v1/key");
+      if (path === "/api/v1/models" && !key) {
+        const artificial_analysis = { intelligence_index: 59 };
+        return Response.json({
+          data: [{ id: "b/model", benchmarks: { artificial_analysis } }],
+        });
+      }
       if (!known.has(key)) {
         return Response.json(
           { error: { code: 401, message: `No auth: ${key}` } },
@@ -181,6 +187,11 @@ describe("access to models", () => {
       "b/model",
     ]);
     expect(access.state().models[0]?.price).toStartWith("$3 in and $15 out");
+    // The list for a key has no scores, but the public one does.
+    expect(access.state().models.map((m) => m.scores)).toEqual([
+      undefined,
+      { intelligence: 59 },
+    ]);
     expect(JSON.stringify(access.state())).not.toContain("key-1");
     // A new key applies to the next request.
     await access.save({ address: eu.address, source: "key", key: "key-2" });

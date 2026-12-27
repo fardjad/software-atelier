@@ -590,6 +590,30 @@ export function readRetention(answer: unknown): Map<string, Retention> {
   return list;
 }
 
+const listSchema = z.object({ data: z.array(z.unknown()) });
+
+/** OpenRouter only says the scores in the list of all models, which needs no key. */
+async function publicScores(
+  address: string,
+): Promise<ReadonlyMap<string, OfferedModel["scores"]>> {
+  try {
+    const list = await fetch(`${address.replace(/\/+$/, "")}/models`, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!list.ok) return new Map();
+    return new Map(
+      listSchema
+        .parse(await list.json())
+        .data.map(toOffered)
+        .flatMap((m) => (m?.scores ? [[m.id, m.scores] as const] : [])),
+    );
+  } catch {
+    // The models work without them.
+    return new Map();
+  }
+}
+
 /** Asks the service whether it knows this key, and which models it offers for it. */
 async function askForKey(
   address: string,
@@ -633,17 +657,21 @@ async function askForKey(
       problem: `The service answered with the code ${list.status}.`,
     };
   }
-  const { data } = z
-    .object({ data: z.array(z.unknown()) })
-    .parse(await list.json());
-  const retention = await retentionAt(address);
+  const { data } = listSchema.parse(await list.json());
+  const models = data.map(toOffered).filter((m) => m !== null);
+  const [retention, scores] = await Promise.all([
+    retentionAt(address),
+    models.some((m) => m.scores) ? null : publicScores(address),
+  ]);
   return {
     kind: null,
-    models: data
-      .map(toOffered)
-      .filter((m) => m !== null)
-      .map((m) =>
-        retention ? { ...m, retention: retention.get(m.id) ?? "kept" } : m,
-      ),
+    models: models.map((m) => {
+      const found = m.scores ?? scores?.get(m.id);
+      return {
+        ...m,
+        ...(found ? { scores: found } : {}),
+        ...(retention ? { retention: retention.get(m.id) ?? "kept" } : {}),
+      };
+    }),
   };
 }
