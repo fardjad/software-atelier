@@ -278,7 +278,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
   skillFragment: `## Embedded Playbook: Hyperagentic Software (v2.0.0)
 
 Registered collections (accessed via uniform \`atelier record <list|get|upsert|delete> --collection <name>\`):
-- \`decisions\` — reversal-cost decisions (\`hard\` / \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), and \`approval\`
+- \`decisions\` — reversal-cost decisions (\`hard\` / \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
 - \`questions\` — structured Open Questions (\`status: "open" | "answered"\`, \`options[]\`)
 - \`glossary\` — ubiquitous-language terms (\`area\`, \`term\`, \`definition\`)
 - \`diagrams\` — interactive \`svg-declarative\` or \`mermaid\` diagrams embedded via \`[[diagram:<id>]]\`
@@ -294,6 +294,8 @@ Accepting a decision: only the user can do that. They click Accept in the browse
 - \`"approval": {"kind": "message"}\` for what they last typed in the console of a built-in agent. Only that agent can use it
 - \`"approval": {"kind": "quote", "quote": "<their words>"}\` for a message in the chat. Atelier cannot check a quote and shows it to the user, so copy it literally
 Changing the verdict of an accepted decision needs a new approval. Never treat silence or your own recommendation as one.
+
+Replacing a decision: before you record a decision, search the accepted ones for the same topic. If the new one contradicts or replaces an old one, tell the user which, and ask. Then save the old one with \`"status": "replaced"\` and \`"replacement": {"by": ["<decision-id>"], "approval": {...}}\`, or with a \`reason\` if nothing replaces it, for example because its work is finished. The approval is what the user said about replacing it. Keep the verdict as it was. Never follow a replaced decision. Pages and decisions that depend on it have to be checked, and \`atelier validate\` lists them.
 
 After a decision is accepted or changed, run the operation \`incorporate-decision\`, or \`request-decision-task\` if another agent should edit the pages. If it changes again during an \`apply-decision\` task, that task is withdrawn and a new one is sent. A built-in agent that records a decision always requests the task. \`atelier context --for record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
 

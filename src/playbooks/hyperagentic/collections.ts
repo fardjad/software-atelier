@@ -1,4 +1,5 @@
 import type { CollectionSpec } from "../../model/index.ts";
+import { decisionContent } from "./decision-checks.ts";
 import {
   type BuildReport,
   type Decision,
@@ -25,10 +26,11 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
     archiveRelevance: "referenced-by-pages",
     validate: (data) =>
       decisionSchema.parse(data) as unknown as Record<string, unknown>,
+    contentOf: decisionContent,
     summarize: (raw) => {
       const d = raw as unknown as Decision;
       return {
-        title: d.title ?? d.id,
+        title: `${d.title ?? d.id}${d.status === "replaced" ? " (replaced)" : ""}`,
         searchText: [d.title, d.verdict, d.rationale, d.reversalCost, d.status]
           .filter(Boolean)
           .join("\n"),

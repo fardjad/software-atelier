@@ -8,7 +8,12 @@ import {
   PLAN_STEP_SOURCE,
 } from "./plan-step-tasks.ts";
 import { withAnswer } from "./questions.ts";
-import type { ExecutablePlan, PlanStepStatus, Question } from "./schemas.ts";
+import type {
+  Decision,
+  ExecutablePlan,
+  PlanStepStatus,
+  Question,
+} from "./schemas.ts";
 
 /**
  * Embedded Hyperagentic Playbook server routes.
@@ -112,6 +117,40 @@ export function registerHyperagenticServerRoutes(
       }
       return c.json(saved);
     });
+  });
+
+  // Confirm that a decision that is already accepted is right
+  router.post("/decisions/:id/confirm", async (c) => {
+    const id = c.req.param("id");
+    const { revision } = (await c.req.json()) as { revision?: string };
+    if (!revision) {
+      return c.json({ error: "Say which revision you confirm" }, 400);
+    }
+    const decision = await service.getRecord("decisions", id);
+    if (!decision) return c.json({ error: `Decision "${id}" not found` }, 404);
+    const { status, approval, replacement } =
+      decision.data as unknown as Decision;
+    if (status === "proposed") {
+      return c.json({ error: "Accept this decision first" }, 409);
+    }
+    const confirmedAt = new Date().toISOString();
+    const confirmed =
+      status === "replaced" && replacement
+        ? {
+            replacement: {
+              ...replacement,
+              approval: { ...replacement.approval, confirmedAt },
+            },
+          }
+        : { approval: { kind: "button", ...approval, confirmedAt } };
+    return c.json(
+      await service.upsertRecord(
+        "decisions",
+        { ...decision.data, ...confirmed },
+        id,
+        { ifRevision: revision },
+      ),
+    );
   });
 
   // Update a single Executable Plan step status

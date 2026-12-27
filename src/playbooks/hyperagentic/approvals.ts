@@ -5,6 +5,7 @@ import {
   approvalSchema,
   type Decision,
   type Question,
+  type Replacement,
 } from "./schemas.ts";
 
 type Data = Readonly<Record<string, unknown>>;
@@ -23,17 +24,40 @@ export function checkApprovals(ctx: RecordSaveContext): Data {
  * that were accepted before this rule keep their status without a link.
  */
 function checkDecision(ctx: RecordSaveContext): Data {
-  const { approval: given, ...data } = ctx.data as Data &
-    Partial<Pick<Decision, "approval">>;
+  const {
+    approval: given,
+    replacement,
+    ...data
+  } = ctx.data as Data & Partial<Pick<Decision, "approval" | "replacement">>;
   const previous = ctx.previous?.data as Partial<Decision> | undefined;
   // Decisions were accepted by default when they were saved without a status.
   const wasAccepted =
     previous !== undefined && (previous.status ?? "accepted") === "accepted";
-  const status = ctx.input.status ?? (wasAccepted ? "accepted" : "proposed");
+  const status =
+    ctx.input.status ??
+    (wasAccepted ? "accepted" : (previous?.status ?? "proposed"));
+  if (status === "replaced") {
+    return replaceDecision(ctx, data, previous, replacement);
+  }
   if (status !== "accepted") return { ...data, status };
+  if (
+    previous?.status === "replaced" &&
+    given &&
+    refersToSame(given, previous.approval)
+  ) {
+    throw new Error(
+      "This approval is from before the decision was replaced. Using it again needs a new one.",
+    );
+  }
 
   const sameVerdict =
     wasAccepted && previous.verdict?.trim() === String(data.verdict).trim();
+  // Only the user confirms an approval, so the field is ignored if anyone else sends it.
+  if (sameVerdict && given?.confirmedAt && ctx.origin === "browser") {
+    const now = new Date().toISOString();
+    const approval = previous.approval ?? { kind: "button", at: now };
+    return { ...data, status, approval: { confirmedAt: now, ...approval } };
+  }
   if (sameVerdict && (!given || refersToSame(given, previous.approval))) {
     return {
       ...data,
@@ -66,6 +90,67 @@ function checkDecision(ctx: RecordSaveContext): Data {
     );
   }
   return { ...data, status, approval };
+}
+
+/** Marks an accepted decision as replaced. Only the user decides that, as with accepting one. */
+function replaceDecision(
+  ctx: RecordSaveContext,
+  data: Data,
+  previous: Partial<Decision> | undefined,
+  given: Partial<Replacement> | undefined,
+): Data {
+  const status = "replaced";
+  if (!previous || previous.status === "proposed") {
+    throw new Error(
+      "Only an accepted decision can be replaced. Delete a proposal that is not needed any more.",
+    );
+  }
+  if (previous.verdict?.trim() !== String(data.verdict).trim()) {
+    throw new Error(
+      "Keep the verdict of a replaced decision. Write the new choice in the decision that replaces it.",
+    );
+  }
+  const kept = previous.approval ? { approval: previous.approval } : {};
+  const before = previous.replacement;
+  const by = [...new Set(given?.by ?? before?.by ?? [])];
+  const reason = (given?.reason ?? before?.reason)?.trim();
+  const details = {
+    ...(by.length > 0 ? { by } : {}),
+    ...(reason ? { reason } : {}),
+  };
+  if (
+    before &&
+    before.by?.join() === details.by?.join() &&
+    before.reason === details.reason &&
+    (!given?.approval || refersToSame(given.approval, before.approval))
+  ) {
+    const confirmed =
+      given?.approval?.confirmedAt && ctx.origin === "browser"
+        ? { confirmedAt: new Date().toISOString() }
+        : {};
+    const approval = { ...confirmed, ...before.approval };
+    return { ...data, status, ...kept, replacement: { ...before, approval } };
+  }
+  if (by.length === 0 && !reason) {
+    throw new Error(
+      'Say what replaces the decision, or why it no longer applies: "replacement": {"by": ["<decision-id>"], "reason": "...", "approval": {...}}.',
+    );
+  }
+  for (const id of by) {
+    const other = ctx.records.decisions?.find((r) => r.id === id);
+    if (id === ctx.id || other?.data.status !== "accepted") {
+      throw new Error(
+        `"${id}" cannot replace this decision. Name another decision that is accepted.`,
+      );
+    }
+  }
+  if (!given?.approval) {
+    throw new Error(
+      "Only the user can replace a decision. Link to what they said with `approval` in `replacement`.",
+    );
+  }
+  const approval = resolveApproval(given.approval, ctx);
+  return { ...data, status, ...kept, replacement: { ...details, approval } };
 }
 
 function refersToSame(a: Approval, b: Approval | undefined): boolean {

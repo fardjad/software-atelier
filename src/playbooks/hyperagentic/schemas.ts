@@ -8,7 +8,7 @@ import type {
 
 // --- Decisions ---
 export type ReversalCost = "cheap" | "hard";
-export type DecisionStatus = "proposed" | "accepted";
+export type DecisionStatus = "proposed" | "accepted" | "replaced";
 
 /** What the user said when they accepted a decision. */
 export interface Approval {
@@ -21,6 +21,8 @@ export interface Approval {
   /** Where the question was answered. An answer from the CLI was reported by an agent. */
   readonly answeredIn?: ChangeOrigin;
   readonly at?: string;
+  /** When the user confirmed in the browser that this is right, after it was already accepted. */
+  readonly confirmedAt?: string;
 }
 
 export const approvalSchema = z.object({
@@ -29,7 +31,24 @@ export const approvalSchema = z.object({
   quote: z.string().optional(),
   answeredIn: z.enum(["browser", "cli", "agent"]).optional(),
   at: z.string().optional(),
+  confirmedAt: z.string().optional(),
 }) as z.ZodType<Approval>;
+
+/** Why a decision no longer applies. It has at least one of `by` and `reason`. */
+export interface Replacement {
+  /** The decisions that apply instead. */
+  readonly by?: readonly string[];
+  /** Says why, for example if it was only about work that is finished. */
+  readonly reason?: string;
+  /** What the user said when they replaced it. */
+  readonly approval: Approval;
+}
+
+const replacementSchema = z.object({
+  by: z.array(z.string().min(1)).optional(),
+  reason: z.string().optional(),
+  approval: approvalSchema.optional(),
+});
 
 export interface Decision {
   readonly id: string;
@@ -40,6 +59,8 @@ export interface Decision {
   readonly status: DecisionStatus;
   /** Missing on decisions that were accepted before approvals were recorded. */
   readonly approval?: Approval;
+  /** Only on replaced decisions. */
+  readonly replacement?: Replacement;
   /** Set if no page has to mention this decision. The rationale says why. */
   readonly affectsNoPage?: boolean;
   readonly dependsOn: readonly string[];
@@ -53,8 +74,9 @@ export const decisionSchema = z.object({
   verdict: z.string().min(1),
   rationale: z.string().default(""),
   reversalCost: z.enum(["cheap", "hard"]).default("cheap"),
-  status: z.enum(["proposed", "accepted"]).default("proposed"),
+  status: z.enum(["proposed", "accepted", "replaced"]).default("proposed"),
   approval: approvalSchema.optional(),
+  replacement: replacementSchema.optional(),
   affectsNoPage: z.boolean().optional(),
   dependsOn: z.array(z.string()).default([]),
   linkedPhases: z.array(z.string()).default(["discuss"]),

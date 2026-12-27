@@ -11,6 +11,7 @@ import {
   recordArtifactId,
   type StaleReason,
 } from "../../model/index.ts";
+import { whyNotAccepted } from "./decision-checks.ts";
 
 const inputSchema = z.strictObject({
   decision: z.string().min(1).describe("The id of an accepted decision"),
@@ -101,11 +102,9 @@ export const incorporateDecision: Operation = {
         reason: "It changed since you read it. Read it again.",
         ...(record.revision ? { currentRevision: record.revision } : {}),
       });
-    } else if (record.data.status !== "accepted") {
-      conflicts.push({
-        on: decisionId,
-        reason: "It is only proposed. The user has to accept it first.",
-      });
+    } else {
+      const reason = whyNotAccepted(record.data);
+      if (reason) conflicts.push({ on: decisionId, reason });
     }
     if (slugs.length === 0) {
       conflicts.push({ on: "pages", reason: "List at least one page." });

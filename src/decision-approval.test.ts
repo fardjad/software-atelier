@@ -192,3 +192,144 @@ test("the rules also apply to change sets and the web API", async () => {
   expect(JSON.stringify(viaApi.body)).toContain("Only the user can accept");
   expect(await agent.getRecord("decisions", "d")).toBeNull();
 });
+
+test("only the user confirms an approval, and nothing that depends on it drifts", async () => {
+  const { dir, agent, post, save } = await setup();
+  const { id: initiative } = await agent.ensureInitialized();
+  await save({ ...ACCEPTED, approval: quote("15 is fine") });
+  // An agent cannot confirm it.
+  const byAgent = { ...quote("15 is fine"), confirmedAt: "2026-01-01" };
+  const saved = await save({ ...ACCEPTED, approval: byAgent });
+  expect(saved.approval).not.toHaveProperty("confirmedAt");
+  // This one was accepted before approvals existed.
+  await agent.upsertRecord(
+    "decisions",
+    { ...ACCEPTED, approval: quote("Yes") },
+    "old",
+  );
+  const file = join(
+    dir,
+    "initiatives",
+    initiative,
+    "records",
+    "decisions",
+    "old.json",
+  );
+  const { approval: _, ...data } = (await Bun.file(file).json()).data;
+  await Bun.write(
+    file,
+    JSON.stringify({
+      id: "old",
+      collection: "decisions",
+      data,
+      updatedAt: data.updatedAt,
+    }),
+  );
+  await agent.upsertRecord(
+    "decisions",
+    { ...PROPOSAL, dependsOn: ["d", "old"] },
+    "later",
+  );
+  const read = async (id: string) => await agent.getRecord("decisions", id);
+  const drifted = async () =>
+    (await agent.getSnapshot()).drift.nodes
+      .filter((n) => n.drifted)
+      .map((n) => n.id);
+
+  const confirm = (id: string, revision?: string) =>
+    post(`ext/hyperagentic-software/decisions/${id}/confirm`, { revision });
+  expect((await confirm("d", "outdated")).status).toBe(409);
+  expect((await confirm("later", (await read("later"))?.revision)).status).toBe(
+    409,
+  );
+  for (const id of ["d", "old"]) {
+    expect((await confirm(id, (await read(id))?.revision)).status).toBe(200);
+  }
+  expect((await read("d"))?.data.approval).toMatchObject({
+    ...quote("15 is fine"),
+    confirmedAt: expect.any(String),
+  });
+  expect((await read("old"))?.data.approval).toMatchObject({
+    kind: "button",
+    confirmedAt: expect.any(String),
+  });
+  expect(await drifted()).toEqual([]);
+
+  // A new verdict needs a new approval, and that one is not confirmed.
+  const next = { ...ACCEPTED, verdict: "10", approval: quote("Make it 10") };
+  expect((await save(next)).approval).not.toHaveProperty("confirmedAt");
+  expect(await drifted()).toEqual(["record:decisions:later"]);
+});
+
+test("only the user replaces a decision, and what builds on it is reported", async () => {
+  const { agent, post, save } = await setup();
+  const saveAs = (id: string, data: object) =>
+    agent.upsertRecord("decisions", { ...data }, id);
+  await saveAs("new", { ...ACCEPTED, approval: quote("Take the new one") });
+  await saveAs("idea", PROPOSAL);
+  const old = await save({ ...ACCEPTED, approval: quote("15 is fine") });
+  await saveAs("later", {
+    ...ACCEPTED,
+    approval: quote("Yes"),
+    dependsOn: ["d"],
+  });
+
+  const replaced = (replacement?: object) =>
+    save({ ...old, status: "replaced", ...(replacement && { replacement }) });
+  const approval = quote("The new one replaces it");
+  for (const [replacement, reason] of [
+    [undefined, "Say what replaces"],
+    [{ approval }, "Say what replaces"],
+    [{ by: ["new"] }, "Only the user can replace"],
+    [{ by: ["d"], approval }, "cannot replace"],
+    [{ by: ["idea"], approval }, "cannot replace"],
+    [{ by: ["nope"], approval }, "cannot replace"],
+    [{ by: ["new"], approval: { kind: "button" } }, "Only the user"],
+  ] as const) {
+    await expect(replaced(replacement)).rejects.toThrow(reason);
+  }
+  await expect(
+    saveAs("idea", {
+      ...PROPOSAL,
+      status: "replaced",
+      replacement: { reason: "Not needed", approval },
+    }),
+  ).rejects.toThrow("Only an accepted decision");
+
+  const saved = await replaced({ by: ["new"], approval });
+  expect(saved).toMatchObject({
+    status: "replaced",
+    approval: quote("15 is fine"),
+    replacement: { by: ["new"], approval },
+  });
+  // Saving it again changes nothing, and the old approval does not bring it back.
+  expect(await save({ ...PROPOSAL, title: "Renamed" })).toMatchObject({
+    status: "replaced",
+    replacement: saved.replacement,
+  });
+  await expect(save({ ...PROPOSAL, verdict: "20" })).rejects.toThrow("Keep");
+  await expect(save(old)).rejects.toThrow("before the decision was replaced");
+
+  const { validation } = await agent.getSnapshot();
+  expect(
+    validation.issues
+      .filter((i) => i.code === "builds-on-replaced-decision")
+      .map((i) => i.artifactId),
+  ).toEqual(["record:decisions:later"]);
+  const { conflicts } = await agent.runOperation("request-decision-task", {
+    decision: "d",
+  });
+  expect(conflicts[0]?.reason).toContain("replaced by new");
+
+  const { revision } = (await agent.getRecord("decisions", "d")) ?? {};
+  await post("ext/hyperagentic-software/decisions/d/confirm", { revision });
+  const { data } = (await agent.getRecord("decisions", "d")) ?? {};
+  expect(data?.replacement).toMatchObject({
+    approval: { ...approval, confirmedAt: expect.any(String) },
+  });
+  expect(data?.approval).not.toHaveProperty("confirmedAt");
+
+  expect(
+    await save({ ...ACCEPTED, approval: quote("Use it again") }),
+  ).not.toHaveProperty("replacement");
+});

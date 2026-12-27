@@ -4,6 +4,7 @@ import {
   type Operation,
   recordArtifactId,
 } from "../../model/index.ts";
+import { whyNotAccepted } from "./decision-checks.ts";
 import { decisionTask } from "./decision-tasks.ts";
 
 const inputSchema = z.strictObject({
@@ -28,11 +29,7 @@ export const requestDecisionTask: Operation = {
     const on = recordArtifactId("decisions", decision);
     const { records } = await ctx.read();
     const record = records.decisions?.find((r) => r.id === decision);
-    const reason = !record
-      ? "It does not exist."
-      : record.data.status !== "accepted"
-        ? "It is only proposed. The user has to accept it first."
-        : null;
+    const reason = !record ? "It does not exist." : whyNotAccepted(record.data);
     if (!record || reason) {
       return { checked: [], conflicts: [{ on, reason: reason ?? "" }] };
     }

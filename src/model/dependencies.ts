@@ -154,7 +154,9 @@ function collectArtifacts(
         collection: colId,
         phase,
         label,
-        contentHash: fingerprintText(JSON.stringify(rec.data)),
+        contentHash: fingerprintText(
+          JSON.stringify(spec?.contentOf?.(rec.data) ?? rec.data),
+        ),
       });
     }
   }

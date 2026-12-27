@@ -51,6 +51,7 @@ import {
   isStaticReadOnlyMode,
   MarkdownViewer,
   type PlaybookViewsSpec,
+  reconcileArtifacts,
   recordAnchor,
   type SidebarViewRenderProps,
   type SidebarViewSpec,
@@ -69,6 +70,11 @@ import {
   recordArtifactId,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
+import {
+  checkNeededFor,
+  type DecisionCheck,
+  doubtAbout,
+} from "./decision-checks.ts";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
 import { lacksReview } from "./plan-review.ts";
 import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
@@ -1680,7 +1686,7 @@ function ExecutablePlanBlock({
   );
 }
 
-// --- 5. Four Playbook-Owned Collection Link-Strip Blocks (`dec-core-link-strips-in-playbook`) ---
+// --- 5. Four Playbook-Owned Collection Link-Strip Blocks (`playbooks-own-the-lists-of-linked-records`) ---
 
 function CollectionLinkStrip({
   label,
@@ -1850,19 +1856,20 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
 ];
 
 /** Says how a decision was approved, and whether Atelier could check that. */
-function DecisionApproval({ approval }: { readonly approval: Approval }) {
-  const reported =
-    approval.kind === "quote" || approval.answeredIn === "cli"
-      ? "Reported by an agent. Check that you said this."
-      : approval.kind === "question" && !approval.answeredIn
-        ? "It is not known where this was answered."
-        : null;
+function DecisionApproval({
+  approval,
+  action = "approved",
+}: {
+  readonly approval: Approval;
+  readonly action?: "approved" | "replaced";
+}) {
+  const reported = doubtAbout(approval);
   const label = {
-    comment: "You approved this in a comment",
-    question: "You approved this by answering a question",
-    message: "You approved this in a message",
-    quote: "You approved this in a message",
-    button: "You accepted this in the browser",
+    comment: `You ${action} this in a comment`,
+    question: `You ${action} this by answering a question`,
+    message: `You ${action} this in a message`,
+    quote: `You ${action} this in a message`,
+    button: `You ${action === "approved" ? "accepted" : action} this in the browser`,
   }[approval.kind];
   return (
     <div
@@ -1889,6 +1896,11 @@ function DecisionApproval({ approval }: { readonly approval: Approval }) {
       {reported && (
         <span className="block" style={{ color: "var(--warn-text)" }}>
           {reported}
+        </span>
+      )}
+      {approval.confirmedAt && approval.kind !== "button" && (
+        <span className="block" style={{ color: "var(--positive-text)" }}>
+          You confirmed this on {approval.confirmedAt.slice(0, 10)}.
         </span>
       )}
     </div>
@@ -1994,15 +2006,135 @@ function AcceptDecisionButton({
   );
 }
 
+/** Lets the user say that a decision is right, although something about it needs a check. */
+function ConfirmDecisionButton({
+  label,
+  onConfirm,
+  onConfirmed,
+}: {
+  readonly label: string;
+  readonly onConfirm: () => Promise<unknown>;
+  readonly onConfirmed: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const confirm = async () => {
+    setSaving(true);
+    try {
+      await onConfirm();
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+    setSaving(false);
+    onConfirmed();
+  };
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        disabled={saving}
+        onClick={() => void confirm()}
+        data-atelier-component="confirm-decision-btn"
+        className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+      >
+        {label}
+      </button>
+      {error && (
+        <p className="mt-1 text-xs" style={{ color: "var(--danger-text)" }}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+async function confirmDecision(id: string, revision: string | undefined) {
+  const res = await fetch(
+    extensionApiUrl(PLAYBOOK_ID, `decisions/${encodeURIComponent(id)}/confirm`),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision }),
+    },
+  );
+  if (res.ok) return;
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  throw new Error(body.error ?? "This could not be saved.");
+}
+
+type DecisionFilter = DecisionCheck | "replaced" | "drifted";
+
+const DECISION_CHECKS: readonly {
+  readonly id: DecisionFilter;
+  readonly label: string;
+  readonly help: string;
+}[] = [
+  {
+    id: "proposed",
+    label: "To accept",
+    help: "An agent proposed these. They do not count until you accept them.",
+  },
+  {
+    id: "reported",
+    label: "To check",
+    help: "An agent says that you approved these, but Atelier did not see it. If the words are yours, confirm the decision. If not, comment on it.",
+  },
+  {
+    id: "missing",
+    label: "No approval",
+    help: "These are accepted, but nothing shows that you approved them. Most are older than the rule that every accepted decision links to your approval. Confirm the ones that are right, and comment on the others.",
+  },
+  {
+    id: "replaced",
+    label: "Replaced",
+    help: "These no longer apply, because a newer decision replaces them or because their work is finished. Agents do not follow them.",
+  },
+  {
+    id: "drifted",
+    label: "Drifted",
+    help: "These build on another decision that changed later. Check whether they are still right.",
+  },
+];
+
+const REVERSAL_COSTS = [
+  { id: "hard", label: "One-way" },
+  { id: "cheap", label: "Cheap" },
+] as const;
+
+function FilterButton({
+  label,
+  count,
+  active,
+  onClick,
+}: {
+  readonly label: string;
+  readonly count: number;
+  readonly active: boolean;
+  readonly onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`px-2 py-1 text-[11px] font-semibold ${
+        active ? "at-btn-primary" : "at-btn-secondary"
+      }`}
+    >
+      {label} {count}
+    </button>
+  );
+}
+
 function LivingDecisionsView({
   records,
   snapshot,
   onNavigatePage,
   onReload,
 }: SidebarViewRenderProps) {
-  const [filter, setFilter] = useState<
-    "all" | "proposed" | "hard" | "cheap" | "drifted"
-  >("all");
+  const [check, setCheck] = useState<DecisionFilter | null>(null);
+  const [cost, setCost] = useState<Decision["reversalCost"] | null>(null);
   const readOnly = isStaticReadOnlyMode();
   const revisions = new Map(records.map((r) => [r.id, r.revision]));
   const [search, setSearch] = useState("");
@@ -2016,19 +2148,41 @@ function LivingDecisionsView({
           : 1,
     );
 
-  const isDrifted = (id: string) =>
-    snapshot.drift.nodes.some(
-      (n) =>
-        n.drifted &&
-        (n.id === `decision:${id}` || n.id === `record:decisions:${id}`),
+  const titles = new Map(all.map((d) => [d.id, d.title]));
+  /** The decisions that changed after this one was last checked. */
+  const changedSources = new Map(
+    snapshot.drift.nodes
+      .filter((n) => n.drifted && n.collection === "decisions")
+      .map((n) => [n.id, n.staleReasons]),
+  );
+  const changedFor = (id: string) =>
+    changedSources.get(recordArtifactId("decisions", id));
+  // A link to a replaced decision still opens it.
+  const linkedTo = window.location.hash.slice(1);
+  const needs = (dec: Decision, wanted: typeof check) => {
+    const isReplaced = dec.status === "replaced";
+    if (wanted === null) {
+      return !isReplaced || recordAnchor(dec.id) === linkedTo;
+    }
+    if (wanted === "replaced") return isReplaced;
+    return wanted === "drifted"
+      ? !isReplaced && changedFor(dec.id) !== undefined
+      : checkNeededFor(dec) === wanted;
+  };
+  const showDecision = (id: string) => {
+    setCheck(null);
+    setCost(null);
+    setSearch("");
+    requestAnimationFrame(() =>
+      document.getElementById(recordAnchor(id))?.scrollIntoView(),
     );
+  };
+  const costs = (dec: Decision, wanted: typeof cost) =>
+    wanted === null || dec.reversalCost === wanted;
 
   const q = search.trim().toLowerCase();
   const filtered = all.filter((dec) => {
-    if (filter === "proposed" && dec.status !== "proposed") return false;
-    if (filter === "hard" && dec.reversalCost !== "hard") return false;
-    if (filter === "cheap" && dec.reversalCost !== "cheap") return false;
-    if (filter === "drifted" && !isDrifted(dec.id)) return false;
+    if (!needs(dec, check) || !costs(dec, cost)) return false;
     if (q) {
       const hay =
         `${dec.id} ${dec.title} ${dec.verdict} ${dec.rationale ?? ""}`.toLowerCase();
@@ -2041,25 +2195,41 @@ function LivingDecisionsView({
     <div className="mx-auto max-w-4xl space-y-3 pb-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold">
-          Living Decisions ({filtered.length}/{all.length})
+          Living Decisions ({filtered.length}/
+          {all.filter((d) => d.status !== "replaced").length})
         </h2>
-        <div className="flex items-center gap-1">
-          {(["all", "proposed", "hard", "cheap", "drifted"] as const).map(
-            (f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={`px-2 py-1 text-[10px] font-semibold uppercase ${
-                  filter === f ? "at-btn-primary" : "at-btn-secondary"
-                }`}
-              >
-                {f === "hard" ? "One-way" : f}
-              </button>
-            ),
-          )}
+        <div className="flex flex-wrap items-center gap-1">
+          {DECISION_CHECKS.map((c) => (
+            <FilterButton
+              key={c.id}
+              label={c.label}
+              count={all.filter((d) => needs(d, c.id) && costs(d, cost)).length}
+              active={check === c.id}
+              onClick={() => setCheck(check === c.id ? null : c.id)}
+            />
+          ))}
+          <span className="at-text-muted px-1" aria-hidden="true">
+            |
+          </span>
+          {REVERSAL_COSTS.map((c) => (
+            <FilterButton
+              key={c.id}
+              label={c.label}
+              count={
+                all.filter((d) => needs(d, check) && costs(d, c.id)).length
+              }
+              active={cost === c.id}
+              onClick={() => setCost(cost === c.id ? null : c.id)}
+            />
+          ))}
         </div>
       </div>
+
+      {check && (
+        <p className="at-text-support text-xs">
+          {DECISION_CHECKS.find((c) => c.id === check)?.help}
+        </p>
+      )}
 
       {all.length > 0 && (
         <input
@@ -2087,9 +2257,7 @@ function LivingDecisionsView({
               className="at-surface scroll-mt-20 border p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold">
-                  {dec.id}: {dec.title}
-                </span>
+                <span className="text-sm font-semibold">{dec.title}</span>
                 <div className="flex items-center gap-1.5">
                   {dec.status === "proposed" && (
                     <span
@@ -2100,10 +2268,15 @@ function LivingDecisionsView({
                         color: "var(--warn-text)",
                       }}
                     >
-                      Proposed
+                      To accept
                     </span>
                   )}
-                  {isDrifted(dec.id) && (
+                  {dec.status === "replaced" && (
+                    <span className="at-text-muted border px-2 py-0.5 text-[11px] font-semibold">
+                      Replaced
+                    </span>
+                  )}
+                  {changedFor(dec.id) && (
                     <span
                       className="inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold"
                       style={{
@@ -2146,10 +2319,9 @@ function LivingDecisionsView({
                 />
               </div>
               {dec.rationale && (
-                <div className="at-text-support mt-1 text-xs leading-relaxed">
+                <div className="at-text-support mt-1 text-xs leading-relaxed [&_li]:text-xs [&_p]:my-1.5 [&_p]:text-xs">
                   <MarkdownViewer
                     content={dec.rationale}
-                    inline
                     onNavigatePage={onNavigatePage}
                   />
                 </div>
@@ -2165,7 +2337,77 @@ function LivingDecisionsView({
                   onNavigatePage={onNavigatePage}
                 />
               )}
+              {dec.replacement && (
+                <div className="at-border-subtle mt-2 border p-2 text-xs">
+                  {dec.replacement.by && (
+                    <p>
+                      Replaced by{" "}
+                      {dec.replacement.by.map((id, i) => (
+                        <span key={id}>
+                          {i > 0 && ", "}
+                          <button
+                            type="button"
+                            onClick={() => showDecision(id)}
+                            className="underline"
+                            style={{ color: "var(--accent-text)" }}
+                          >
+                            {titles.get(id) ?? id}
+                          </button>
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                  {dec.replacement.reason && <p>{dec.replacement.reason}</p>}
+                  <DecisionApproval
+                    approval={dec.replacement.approval}
+                    action="replaced"
+                  />
+                </div>
+              )}
               {dec.approval && <DecisionApproval approval={dec.approval} />}
+              {!dec.approval && dec.status === "accepted" && (
+                <p
+                  className="mt-2 text-[11px]"
+                  style={{ color: "var(--warn-text)" }}
+                >
+                  Nothing shows that you approved this.
+                </p>
+              )}
+              {!readOnly &&
+                ["reported", "missing"].includes(checkNeededFor(dec) ?? "") && (
+                  <ConfirmDecisionButton
+                    label="Confirm"
+                    onConfirm={() =>
+                      confirmDecision(dec.id, revisions.get(dec.id))
+                    }
+                    onConfirmed={onReload}
+                  />
+                )}
+              {changedFor(dec.id) && (
+                <div className="mt-2 text-[11px]">
+                  <p style={{ color: "var(--warn-text)" }}>
+                    Changed since this was last checked:{" "}
+                    {changedFor(dec.id)
+                      ?.map(
+                        (r) =>
+                          titles.get(r.upstreamId.split(":").at(-1) ?? "") ??
+                          r.upstreamLabel,
+                      )
+                      .join(", ")}
+                  </p>
+                  {!readOnly && (
+                    <ConfirmDecisionButton
+                      label="Still right"
+                      onConfirm={() =>
+                        reconcileArtifacts([
+                          recordArtifactId("decisions", dec.id),
+                        ])
+                      }
+                      onConfirmed={onReload}
+                    />
+                  )}
+                </div>
+              )}
               {dec.status === "proposed" && !readOnly && (
                 <AcceptDecisionButton
                   id={dec.id}
@@ -2797,7 +3039,7 @@ function DiscoverySourcesView({
   );
 }
 
-// --- 7. Playbook-Owned Top-Level Views (`dec-core-playbook-owned-views`) ---
+// --- 7. Playbook-Owned Top-Level Views (`playbooks-bring-their-own-views`) ---
 
 const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
   initiativeHome: ({ snapshot, onOpenPhase, onOpenImpact }) => {
@@ -3132,9 +3374,9 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
   },
 
   impactView: ({ report, snapshot, onReload }) => {
-    const decisions = (snapshot.records.decisions ?? []).map(
-      (r) => r.data as unknown as Decision,
-    );
+    const decisions = (snapshot.records.decisions ?? [])
+      .map((r) => r.data as unknown as Decision)
+      .filter((d) => d.status !== "replaced");
     const hardTotal = decisions.filter((d) => d.reversalCost === "hard").length;
     const hardAccepted = decisions.filter(
       (d) => d.reversalCost === "hard" && d.status === "accepted",

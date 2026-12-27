@@ -96,7 +96,9 @@ Structured Playbook collections (`decisions`, `questions`, `glossary`, `diagrams
 | `record upsert --collection <name>`      | Create or update a record (`--id`, `--json <path-or-json>`, `--if-revision`, `--verbose`, `--workspace`) |
 | `record delete <id> --collection <name>` | Delete a record by ID (`--workspace`)                                                                    |
 
-A new decision has the status `proposed`. Saving it as `accepted` needs an `approval` that links to a comment from you, a question you answered, or a quote of your message. Changing the verdict of an accepted decision needs a new approval. You can also accept a decision in the browser. Atelier cannot check a quote, or an answer that was given through the CLI, so the browser marks those for you to judge. Decisions that were accepted before this rule stay accepted.
+A new decision has the status `proposed`. Saving it as `accepted` needs an `approval` that links to a comment from you, a question you answered, or a quote of your message. Changing the verdict of an accepted decision needs a new approval. You can also accept a decision in the browser. Atelier cannot check a quote, or an answer that was given through the CLI, so the browser marks those for you to judge. Decisions that were accepted before this rule stay accepted. You can confirm any of these in the browser.
+
+If a decision no longer applies, save it with the status `replaced` and `"replacement": {"by": ["<decision-id>"], "approval": {...}}`, or with a `reason` instead of `by`.
 
 ## Operation commands
 

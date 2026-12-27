@@ -247,7 +247,7 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
         const decision = data as unknown as Decision;
         const artifactId = recordArtifactId("decisions", id);
         if (
-          decision.status === "proposed" ||
+          decision.status !== "accepted" ||
           decision.affectsNoPage ||
           linked.has(artifactId) ||
           closed.has(id)
@@ -264,6 +264,36 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
             message: `No page links to the accepted decision "${id}".`,
             suggestion:
               "Link it with `atelier operation run incorporate-decision`, or save it with `affectsNoPage: true` and say why in the rationale.",
+          },
+        ];
+      },
+    );
+  },
+
+  // Warn when something that still applies builds on a replaced decision
+  (input) => {
+    const decisions = input.records?.decisions ?? [];
+    const dataOf = (id: string) =>
+      decisions.find((r) => recordArtifactId("decisions", r.id) === id)
+        ?.data as unknown as Decision | undefined;
+    return buildArtifactDependencyGraph(input).edges.flatMap(
+      ({ from, to, kind }): ValidationIssue[] => {
+        const old = dataOf(from);
+        const isPage = to.startsWith("page:");
+        if (kind !== "explicit" || old?.status !== "replaced") return [];
+        if (!isPage && dataOf(to)?.status !== "accepted") return [];
+        const by = old.replacement?.by;
+        return [
+          {
+            severity: "warning",
+            category: "reference",
+            code: "builds-on-replaced-decision",
+            artifactId: to,
+            location: to,
+            message: `${isPage ? "A page" : "A decision"} depends on "${old.title}", which no longer applies.`,
+            suggestion: by
+              ? `Check it against ${by.join(", ")}, and depend on that instead.`
+              : "Check whether it still fits, and remove the dependency.",
           },
         ];
       },

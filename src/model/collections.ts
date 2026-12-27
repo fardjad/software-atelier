@@ -36,6 +36,11 @@ export interface CollectionSpec<
   readonly validate: (data: unknown) => T;
   readonly summarize: (record: T, id: string) => CollectionRecordSummary;
   readonly archiveRelevance?: CollectionArchiveRelevance;
+  /**
+   * The part of a record that other artifacts build on. They drift only if it changes. The
+   * default is the whole record.
+   */
+  readonly contentOf?: (record: T) => Readonly<Record<string, unknown>>;
 }
 
 export type CollectionRecordsMap = Readonly<

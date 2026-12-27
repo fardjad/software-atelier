@@ -103,6 +103,8 @@ Two things can only be used by one task at a time: the project files, and each p
 
 Only the user accepts a decision. The Embedded Playbook checks this each time a decision is saved, whether through the CLI, a change set, or the web API. The approval links to a comment, an answered question, a message in the console of an agent, or a quote, and keeps a copy of the words.
 
+A decision that no longer applies gets the status `replaced`. It names the decisions that apply instead, or says why it no longer applies, and this needs an approval as well. The browser hides replaced decisions until you select their filter, and links to them still open them. `atelier validate` warns about pages and accepted decisions that depend on one.
+
 This prevents mistakes, not a hostile agent. An agent with shell access runs as the same user as you, so it could write files or call the web API directly.
 
 ## Concurrent writes
