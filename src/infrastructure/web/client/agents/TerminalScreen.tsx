@@ -2,12 +2,26 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
 import type { ConsoleMessage } from "../../../agents/model.ts";
+import { findAddresses } from "./addresses.ts";
 import { agentsSocketUrl } from "./source.ts";
 
 const RETRY_MS = 200;
 
 /** What Pi reads as Shift+Enter. A terminal sends the same as for Enter otherwise. */
 const NEW_LINE = "\n";
+
+/** One character for each column, so that a position in the text is one on the screen. */
+function readRow(term: Terminal, y: number): string | undefined {
+  const line = term.buffer.active.getLine(y);
+  if (!line) return undefined;
+  let row = "";
+  for (let x = 0; x < term.cols; x++) {
+    const text = line.getCell(x)?.getChars() ?? "";
+    // An empty cell is a space. A wide character takes the next cell too, which is never in an address.
+    row += text.length > 1 ? " " : text || " ";
+  }
+  return row;
+}
 
 function copyText(encoded: string): void {
   const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
@@ -27,7 +41,33 @@ export function TerminalScreen({
     const element = host.current;
     if (!element) return;
     const style = getComputedStyle(element);
+    // Selecting the text of a link also ends with a click on it.
+    let pressed = { x: 0, y: 0 };
+    const rememberPress = (event: MouseEvent) => {
+      pressed = { x: event.clientX, y: event.clientY };
+    };
+    const openLink = (event: MouseEvent, address: string) => {
+      const moved = Math.hypot(
+        event.clientX - pressed.x,
+        event.clientY - pressed.y,
+      );
+      if (event.button !== 0 || moved > 4) return;
+      if (!/^https?:$/.test(URL.parse(address)?.protocol ?? "")) return;
+      window.open(address, "_blank", "noopener,noreferrer");
+    };
+    // The text of a link can say something else than where it goes.
+    const showAddress = (_event: MouseEvent, address: string) => {
+      element.title = address;
+    };
+    const hideAddress = () => {
+      element.title = "";
+    };
     const term = new Terminal({
+      linkHandler: {
+        activate: openLink,
+        hover: showAddress,
+        leave: hideAddress,
+      },
       fontFamily: style.fontFamily,
       fontSize: 13,
       lineHeight: 1.25,
@@ -40,6 +80,21 @@ export function TerminalScreen({
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    // Addresses that are only text, such as in the output of a command.
+    term.registerLinkProvider({
+      provideLinks: (y, callback) => {
+        const parts = findAddresses((n) => readRow(term, n), y - 1, term.cols);
+        callback(
+          parts.map(({ address, from, to }) => ({
+            text: address,
+            range: { start: { x: from + 1, y }, end: { x: to, y } },
+            activate: openLink,
+            hover: showAddress,
+            leave: hideAddress,
+          })),
+        );
+      },
+    });
     term.open(element);
 
     let ws: WebSocket | undefined;
@@ -97,6 +152,7 @@ export function TerminalScreen({
     const keepRightClick = (event: MouseEvent) => {
       if (event.button === 2) event.stopPropagation();
     };
+    element.addEventListener("mousedown", rememberPress, true);
     element.addEventListener("mousedown", keepRightClick, true);
     element.addEventListener("mouseup", keepRightClick, true);
     const observer = new ResizeObserver(() => fit.fit());
@@ -106,6 +162,7 @@ export function TerminalScreen({
       closed = true;
       clearTimeout(retry);
       observer.disconnect();
+      element.removeEventListener("mousedown", rememberPress, true);
       element.removeEventListener("mousedown", keepRightClick, true);
       element.removeEventListener("mouseup", keepRightClick, true);
       ws?.close();

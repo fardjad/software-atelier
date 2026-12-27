@@ -183,6 +183,17 @@ describe("Pi in a console of Atelier", () => {
     await c.until("the end again", () => c.screen().includes("Finished"));
   }, 30_000);
 
+  test.concurrent("marks links, so that the browser can open them", async () => {
+    const c = await start();
+    c.task("Link", [
+      { kind: "text", text: "Read [the guide](https://example.com/guide)." },
+      { kind: "result", status: "done", text: "Finished" },
+    ]);
+    await c.until("the end", () => c.screen().includes("Finished"));
+    const drawn = c.messages.map((m) => (m.type === "draw" ? m.data : ""));
+    expect(drawn.join("")).toContain("\x1b]8;;https://example.com/guide");
+  }, 30_000);
+
   test.concurrent("never ends by itself", async () => {
     const c = await start();
     await c.type("/quit");

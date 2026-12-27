@@ -390,6 +390,7 @@ const settingsManager = SettingsManager.inMemory({
   doubleEscapeAction: "none",
   // One line for each step of the wheel is slow, and browsers move about three.
   fullscreenWheelScrollLines: 3,
+  terminal: { hyperlinks: true },
 });
 const runtime = await createAgentSessionRuntime(
   async ({ cwd, sessionManager, sessionStartEvent }) => {
@@ -417,6 +418,8 @@ const runtime = await createAgentSessionRuntime(
               },
               onInterface: (next) => {
                 tui = next;
+                // Pi would open links on this machine. The browser does it instead.
+                Reflect.set(next, "openUrl", undefined);
               },
             }),
           },
