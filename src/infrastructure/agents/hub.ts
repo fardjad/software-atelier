@@ -45,16 +45,23 @@ type Socket = Bun.ServerWebSocket<AgentsSocketData>;
 export type AgentsSocketData = { readonly initiativeId: string } & (
   | { readonly kind: "state" }
   | { readonly kind: "console"; readonly instanceId: string }
-  | {
-      readonly kind: "controller";
-      readonly controllerId: string;
-      /** What code it runs. */
-      readonly code: string | null;
-      peer?: Peer;
-      /** It said goodbye, so its agents do not count as active any longer. */
-      done?: boolean;
-    }
+  | ControllerConnection
 );
+
+interface ControllerConnection {
+  readonly initiativeId: string;
+  readonly kind: "controller";
+  readonly controllerId: string;
+  /** What code it runs. */
+  readonly code: string | null;
+  peer?: Peer;
+  /** It said goodbye, so its agents do not count as active any longer. */
+  done?: boolean;
+  /** The connection has ended. */
+  gone?: boolean;
+  /** Its last sign of life, while that is being saved. The end of the connection waits for it. */
+  saving?: Promise<void>;
+}
 
 export interface AgentHub {
   /** Null if the request is for something else. The caller checks that it is local. */
@@ -431,7 +438,8 @@ export function createAgentHub(options: {
   /** The instance that adds and commits files now. */
   let committing: string | undefined;
 
-  const answer = (initiativeId: string, controllerId: string) => {
+  const answer = (connection: ControllerConnection) => {
+    const { initiativeId, controllerId } = connection;
     const calls: Record<string, (input: unknown) => Promise<unknown>> = {
       claim: async (input) => {
         const { agent, instance, leaseMs } = claimSchema.parse(input);
@@ -574,7 +582,9 @@ export function createAgentHub(options: {
         // A new day can have started.
         checkDay(initiativeId).catch(report);
         const { ttlMs, agents, instances } = activeSchema.parse(input);
-        await service.setActiveAgents(
+        // It has stopped in the meantime. This would block the next controller.
+        if (connection.gone) return;
+        connection.saving = service.setActiveAgents(
           initiativeId,
           {
             agents: agents.map(({ id, problem }) => ({
@@ -586,6 +596,7 @@ export function createAgentHub(options: {
           },
           ttlMs,
         );
+        await connection.saving;
       },
     };
     return async (name: string, input: unknown) => {
@@ -674,9 +685,11 @@ export function createAgentHub(options: {
     if (owner?.controllerId !== controllerId) {
       await service.forgetInstances(initiativeId);
     }
+    // It would keep the place although nobody is there.
+    if (data.gone) return;
     data.peer = createPeer({
       send: (message) => void ws.send(JSON.stringify(message)),
-      answer: answer(initiativeId, controllerId),
+      answer: answer(data),
       hear: (name, value) => hear(room, ws, name, value),
     });
     room.controller = ws;
@@ -690,6 +703,7 @@ export function createAgentHub(options: {
     const { data } = ws;
     if (data.kind !== "controller") return;
     data.peer?.close();
+    data.gone = true;
     // The controller comes back after a restart of the web app, and keeps its place until then.
     if (closing) return;
     const room = rooms.get(data.initiativeId);
@@ -709,6 +723,7 @@ export function createAgentHub(options: {
       history.save(data.initiativeId, over).catch(report);
     }
     publish();
+    await data.saving?.catch(() => {});
     const active = (await service.getActiveAgents())[data.initiativeId];
     if (active?.controllerId !== data.controllerId) return;
     if (data.done) {

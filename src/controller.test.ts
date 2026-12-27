@@ -152,7 +152,7 @@ describe("controller", () => {
   });
 
   test("gives its tasks back when it stops, and after a crash only the unfinished ones", async () => {
-    const { user, connect, comment, taskOf } = await setUp();
+    const { user, connect, comment, taskOf, initiativeId } = await setUp();
     const sent = await comment("Shorten the goals");
     const first = connect();
     const editor = await first.instance();
@@ -162,6 +162,11 @@ describe("controller", () => {
     expect(editor.stopped).toBe(true);
     expect((await taskOf(sent))?.status).toBe("ready");
     first.app.close();
+    // A sign of life that was still being saved must not outlive the goodbye.
+    await until(
+      "released",
+      async () => !(await user.getActiveAgents())[initiativeId],
+    );
 
     const second = connect();
     const again = await second.instance();
