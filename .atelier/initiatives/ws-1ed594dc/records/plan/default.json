@@ -27,14 +27,44 @@
         "id": "names-check",
         "title": "Add a check for old names",
         "description": "Add a test with a list of old words, the word that replaces each one, and the places that may keep it, such as code that talks to a web server or to Pi. It looks at names in the code, labels in the browser, help texts, instructions, and documentation. Places that are still wrong are counted for each area, and the count may only go down. Tests: `src/names.test.ts`.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-27T23:54:27.928Z",
+        "note": "The test src/names.test.ts finds old names in code, labels, help texts, instructions, documentation, and names of files. 2,333 places are known, counted for each area, word, and file in src/testing/old-names-left.json. The count may only go down.",
         "role": "implementer",
         "dependsOn": [],
         "acceptance": [
           "A new use of an old word makes `bun test src/names.test.ts` fail, and the message names the right word",
           "The list covers every row of the table on the page One language everywhere, and every word that an accepted decision replaces, such as request for a signal, unaligned, outdated, migration, capability, and scout",
           "The words of the glossary and the list do not contradict each other, except the term Migration policy, which the next step replaces"
-        ]
+        ],
+        "result": {
+          "next": "The list with the reasons for exceptions is src/testing/old-names.ts. After you removed old names, run LOWER_NAMES=1 bun test src/names.test.ts. It refuses if the count of a word goes up in an area. The new file .atelier/workspace.json needs an exception, because the list treats workspace.json as the old name of initiative.json. Remove the exception for the term Migration policy in the test once the glossary has Upgrade.",
+          "changes": {
+            "files": [
+              "src/names.test.ts",
+              "src/testing/old-names-left.json",
+              "src/testing/old-names.ts"
+            ],
+            "fileCount": 3,
+            "artifacts": [],
+            "size": 52826
+          },
+          "checks": [
+            {
+              "check": "A new use of an old word makes `bun test src/names.test.ts` fail, and the message names the right word",
+              "result": "passed"
+            },
+            {
+              "check": "The list covers every row of the table on the page One language everywhere, and every word that an accepted decision replaces, such as request for a signal, unaligned, outdated, migration, capability, and scout",
+              "result": "passed"
+            },
+            {
+              "check": "The words of the glossary and the list do not contradict each other, except the term Migration policy, which the next step replaces",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-93a015c2.1"
+        }
       },
       {
         "id": "names-gate",
@@ -365,7 +395,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-27T23:30:42.479Z"
+    "updatedAt": "2026-12-27T23:54:27.928Z"
   },
-  "updatedAt": "2026-12-27T23:30:42.479Z"
+  "updatedAt": "2026-12-27T23:54:27.985Z"
 }

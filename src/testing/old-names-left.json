@@ -1,0 +1,875 @@
+{
+  "Application": {
+    "Atelier Impact, with an outcome": {
+      "src/application/atelier-service.ts": 14,
+      "src/application/ports/workspace-repository.ts": 8
+    },
+    "archive": {
+      "src/application/atelier-service.ts": 1
+    },
+    "claim": {
+      "src/application/atelier-service.ts": 16,
+      "src/application/signal-tasks.ts": 23
+    },
+    "drifted, or up to date": {
+      "src/application/atelier-service.ts": 8
+    },
+    "initiative": {
+      "src/application/agents-command.ts": 1,
+      "src/application/atelier-service.ts": 46,
+      "src/application/ports/workspace-repository.ts": 10
+    },
+    "iteration": {
+      "src/application/atelier-service.ts": 10,
+      "src/application/ports/workspace-repository.ts": 4
+    },
+    "measure": {
+      "src/application/atelier-service.ts": 2
+    },
+    "open initiative": {
+      "src/application/atelier-service.ts": 6,
+      "src/application/ports/workspace-repository.ts": 3,
+      "src/application/signal-tasks.ts": 13
+    },
+    "page": {
+      "src/application/atelier-service.ts": 34,
+      "src/application/operations/apply-change-set.ts": 1,
+      "src/application/ports/workspace-repository.ts": 8
+    },
+    "page state": {
+      "src/application/atelier-service.ts": 2,
+      "src/application/ports/workspace-repository.ts": 3
+    },
+    "queue, or send": {
+      "src/application/atelier-service.ts": 3,
+      "src/application/signal-tasks.ts": 1
+    },
+    "ready, claimed, waiting, or done as the status of a signal": {
+      "src/application/atelier-service.ts": 1
+    },
+    "reconcile": {
+      "src/application/atelier-service.ts": 4
+    },
+    "signal": {
+      "src/application/conversation.ts": 2,
+      "src/application/signal-tasks.ts": 4
+    },
+    "task": {
+      "src/application/atelier-service.ts": 4,
+      "src/application/conversation.ts": 3,
+      "src/application/earlier-changes.ts": 2,
+      "src/application/signal-tasks.ts": 35,
+      "src/application/task-routing.ts": 13
+    },
+    "the new actions: comment, reconcile, update-page, or check-measures": {
+      "src/application/atelier-service.ts": 1
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "src/application/agent-tools.ts": 1,
+      "src/application/agents-command.ts": 6,
+      "src/application/source-overview.ts": 4
+    },
+    "thread": {
+      "src/application/atelier-service.ts": 1,
+      "src/application/conversation.ts": 2,
+      "src/application/earlier-changes.ts": 1,
+      "src/application/signal-tasks.ts": 9,
+      "src/application/task-routing.ts": 1
+    },
+    "upgrade": {
+      "src/application/atelier-service.ts": 36,
+      "src/application/signal-tasks.ts": 1
+    }
+  },
+  "Browser": {
+    "Atelier Impact, with an outcome": {
+      "src/client.ts": 5,
+      "src/infrastructure/web/client/App.tsx": 5,
+      "src/infrastructure/web/client/api.ts": 7,
+      "src/infrastructure/web/client/block-registry.ts": 2,
+      "src/infrastructure/web/client/components/ImpactReportView.tsx": 63,
+      "src/infrastructure/web/client/components/PhaseOutline.tsx": 6
+    },
+    "a route that names the initiative, below /api/initiatives/": {
+      "src/infrastructure/web/client/agents/source.ts": 2,
+      "src/infrastructure/web/client/api.ts": 25,
+      "src/infrastructure/web/client/block-registry.ts": 3
+    },
+    "archive": {
+      "src/infrastructure/web/client/components/ConfirmDialog.tsx": 2
+    },
+    "claim": {
+      "src/infrastructure/web/client/App.tsx": 1,
+      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 2,
+      "src/infrastructure/web/client/components/DocumentCard.tsx": 1,
+      "src/infrastructure/web/client/components/ImpactReportView.tsx": 14
+    },
+    "cover": {
+      "src/infrastructure/web/client/App.tsx": 4
+    },
+    "drifted, or up to date": {
+      "src/infrastructure/web/client/App.tsx": 1,
+      "src/infrastructure/web/client/components/DocumentCard.tsx": 8,
+      "src/infrastructure/web/client/components/DriftPreviewModal.tsx": 2,
+      "src/infrastructure/web/client/components/HoverTip.tsx": 1,
+      "src/infrastructure/web/client/components/ImpactReportView.tsx": 3
+    },
+    "initiative": {
+      "src/infrastructure/web/client/App.tsx": 11,
+      "src/infrastructure/web/client/agents/ConnectAgent.tsx": 1,
+      "src/infrastructure/web/client/api.ts": 5,
+      "src/infrastructure/web/client/components/PhaseOutline.tsx": 1,
+      "src/infrastructure/web/client/navigation.ts": 2
+    },
+    "iteration": {
+      "src/infrastructure/web/client/App.tsx": 5,
+      "src/infrastructure/web/client/api.ts": 3,
+      "src/infrastructure/web/client/block-registry.ts": 5,
+      "src/infrastructure/web/client/components/CommentItem.tsx": 1,
+      "src/infrastructure/web/client/components/DocumentCard.tsx": 1,
+      "src/infrastructure/web/client/components/IterationsHistoryView.tsx": 18,
+      "src/infrastructure/web/client/components/PhaseOutline.tsx": 7,
+      "src/infrastructure/web/client/navigation.ts": 4
+    },
+    "measure": {
+      "src/client.ts": 1,
+      "src/infrastructure/web/client/api.ts": 2,
+      "src/infrastructure/web/client/components/ImpactReportView.tsx": 19
+    },
+    "open initiative": {
+      "src/infrastructure/web/client/App.tsx": 9,
+      "src/infrastructure/web/client/agents/AgentsView.tsx": 1,
+      "src/infrastructure/web/client/agents/ConnectAgent.tsx": 1,
+      "src/infrastructure/web/client/agents/ExternalAgents.tsx": 1,
+      "src/infrastructure/web/client/api.ts": 3,
+      "src/infrastructure/web/client/components/AgentChoice.tsx": 1,
+      "src/infrastructure/web/client/components/DocumentCard.tsx": 2,
+      "src/infrastructure/web/client/components/GlobalSearchModal.tsx": 1,
+      "src/infrastructure/web/client/components/PhaseOutline.tsx": 14
+    },
+    "page": {
+      "src/infrastructure/web/client/App.tsx": 17,
+      "src/infrastructure/web/client/api.ts": 8,
+      "src/infrastructure/web/client/block-registry.ts": 7,
+      "src/infrastructure/web/client/components/CommentItem.tsx": 1,
+      "src/infrastructure/web/client/components/DocsView.tsx": 4,
+      "src/infrastructure/web/client/components/DocumentCard.tsx": 16,
+      "src/infrastructure/web/client/components/GlobalSearchModal.tsx": 2,
+      "src/infrastructure/web/client/components/ImpactReportView.tsx": 1,
+      "src/infrastructure/web/client/components/PhaseOutline.tsx": 8,
+      "src/infrastructure/web/client/components/TextSelectionCommenter.tsx": 1,
+      "src/infrastructure/web/client/navigation.ts": 2
+    },
+    "page state": {
+      "src/infrastructure/web/client/App.tsx": 3,
+      "src/infrastructure/web/client/components/DocumentCard.tsx": 12,
+      "src/infrastructure/web/client/components/HoverTip.tsx": 1,
+      "src/infrastructure/web/client/components/PhaseOutline.tsx": 1
+    },
+    "queue, or send": {
+      "src/client.ts": 1,
+      "src/infrastructure/web/client/App.tsx": 3,
+      "src/infrastructure/web/client/api.ts": 5,
+      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 1,
+      "src/infrastructure/web/client/components/SelfDevInspector.tsx": 6
+    },
+    "ready, claimed, waiting, or done as the status of a signal": {
+      "src/infrastructure/web/client/App.tsx": 3,
+      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 1
+    },
+    "reconcile": {
+      "src/infrastructure/web/client/App.tsx": 20,
+      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 1,
+      "src/infrastructure/web/client/components/DocumentCard.tsx": 2,
+      "src/infrastructure/web/client/components/DriftPreviewModal.tsx": 4,
+      "src/infrastructure/web/client/components/HoverTip.tsx": 1,
+      "src/infrastructure/web/client/components/ImpactReportView.tsx": 2,
+      "src/infrastructure/web/client/components/PhaseOutline.tsx": 10
+    },
+    "signal": {
+      "src/infrastructure/web/client/components/AgentChoice.tsx": 1
+    },
+    "task": {
+      "src/infrastructure/web/client/agents/ExternalAgents.tsx": 1,
+      "src/infrastructure/web/client/components/AgentChoice.tsx": 2,
+      "src/infrastructure/web/client/components/DocumentCard.tsx": 1,
+      "src/infrastructure/web/client/components/InboxItem.tsx": 2
+    },
+    "the new actions: comment, reconcile, update-page, or check-measures": {
+      "src/infrastructure/web/client/App.tsx": 5,
+      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 2,
+      "src/infrastructure/web/client/components/DocumentCard.tsx": 2,
+      "src/infrastructure/web/client/components/DriftPreviewModal.tsx": 1,
+      "src/infrastructure/web/client/components/ImpactReportView.tsx": 2
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "src/infrastructure/web/client/App.tsx": 2,
+      "src/infrastructure/web/client/components/ImpactReportView.tsx": 3,
+      "src/infrastructure/web/client/components/PhaseOutline.tsx": 1
+    },
+    "upgrade": {
+      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 2
+    }
+  },
+  "Command line": {
+    "Atelier Impact, with an outcome": {
+      "src/cli.ts": 11
+    },
+    "claim": {
+      "src/cli.ts": 17
+    },
+    "drifted, or up to date": {
+      "src/cli.ts": 3
+    },
+    "embedded Playbook": {
+      "src/bin.ts": 2
+    },
+    "initiative": {
+      "src/cli.ts": 4
+    },
+    "iteration": {
+      "src/cli.ts": 1
+    },
+    "page": {
+      "src/cli.ts": 6
+    },
+    "ready, claimed, waiting, or done as the status of a signal": {
+      "src/cli.ts": 1
+    },
+    "task": {
+      "src/cli.ts": 1
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "src/cli.ts": 60
+    },
+    "upgrade": {
+      "src/cli.ts": 4
+    }
+  },
+  "Documentation": {
+    "Atelier Impact, with an outcome": {
+      "docs/user/explanation/architecture.md": 1,
+      "docs/user/how-to/extend-atelier.md": 1,
+      "docs/user/reference/cli.md": 3
+    },
+    "a placeholder with the Playbook, such as [[hyperagentic:block:phase-questions]]": {
+      "docs/user/explanation/architecture.md": 1
+    },
+    "a route that names the initiative, below /api/initiatives/": {
+      "docs/user/explanation/architecture.md": 2,
+      "docs/user/how-to/extend-atelier.md": 2
+    },
+    "claim": {
+      "docs/user/explanation/architecture.md": 3,
+      "docs/user/reference/cli.md": 4,
+      "docs/user/tutorials/getting-started.md": 2
+    },
+    "embedded Playbook": {
+      "docs/user/tutorials/getting-started.md": 1
+    },
+    "hyperagentic as the id of the embedded Playbook": {
+      "docs/user/explanation/architecture.md": 2
+    },
+    "initiative": {
+      "docs/README.md": 1,
+      "docs/user/how-to/extend-atelier.md": 1,
+      "docs/user/reference/cli.md": 2
+    },
+    "iteration": {
+      "docs/user/explanation/architecture.md": 2,
+      "docs/user/reference/cli.md": 4
+    },
+    "measure": {
+      "docs/user/reference/cli.md": 1
+    },
+    "open initiative": {
+      "docs/user/how-to/export-static-site.md": 1,
+      "docs/user/reference/cli.md": 2
+    },
+    "page": {
+      "docs/README.md": 2,
+      "docs/user/explanation/architecture.md": 2,
+      "docs/user/how-to/extend-atelier.md": 1
+    },
+    "reconcile": {
+      "docs/user/explanation/architecture.md": 1,
+      "docs/user/reference/cli.md": 1
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "README.md": 1,
+      "SECURITY.md": 1,
+      "docs/README.md": 1,
+      "docs/user/explanation/architecture.md": 3,
+      "docs/user/how-to/export-static-site.md": 3,
+      "docs/user/how-to/run-agents.md": 3,
+      "docs/user/reference/cli.md": 30,
+      "docs/user/tutorials/getting-started.md": 1
+    },
+    "thread": {
+      "docs/user/how-to/run-agents.md": 1,
+      "docs/user/reference/cli.md": 2
+    },
+    "upgrade": {
+      "docs/user/explanation/architecture.md": 7,
+      "docs/user/how-to/extend-atelier.md": 1,
+      "docs/user/reference/cli.md": 2
+    }
+  },
+  "Infrastructure": {
+    "Atelier Impact, with an outcome": {
+      "src/infrastructure/extensions/standalone-extension-builder.ts": 3,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 27,
+      "src/infrastructure/web/server.ts": 5
+    },
+    "a route that names the initiative, below /api/initiatives/": {
+      "src/infrastructure/agents/app-link.ts": 1,
+      "src/infrastructure/agents/hub.ts": 1,
+      "src/infrastructure/extensions/workspace-extensions.ts": 5,
+      "src/infrastructure/web/server.ts": 28
+    },
+    "claim": {
+      "src/infrastructure/agents/controller.ts": 17,
+      "src/infrastructure/agents/hub.ts": 14
+    },
+    "initiative": {
+      "src/index.ts": 1,
+      "src/infrastructure/agents/hub.ts": 1,
+      "src/infrastructure/agents/pi/instance.ts": 1,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 22,
+      "src/infrastructure/web/server.ts": 4
+    },
+    "iteration": {
+      "src/infrastructure/extensions/standalone-extension-builder.ts": 2,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 4
+    },
+    "measure": {
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 4,
+      "src/infrastructure/web/server.ts": 3
+    },
+    "open initiative": {
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 39,
+      "src/infrastructure/web/server.ts": 1
+    },
+    "page": {
+      "src/infrastructure/agents/atelier-tools.ts": 1,
+      "src/infrastructure/extensions/standalone-extension-builder.ts": 1,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 32,
+      "src/infrastructure/web/server.ts": 6
+    },
+    "page state": {
+      "src/infrastructure/extensions/standalone-extension-builder.ts": 1,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 4
+    },
+    "queue, or send": {
+      "src/infrastructure/extensions/standalone-extension-builder.ts": 1,
+      "src/infrastructure/web/server.ts": 3
+    },
+    "ready, claimed, waiting, or done as the status of a signal": {
+      "src/infrastructure/agents/hub.ts": 2
+    },
+    "researcher": {
+      "src/infrastructure/agents/pi/tools.ts": 1
+    },
+    "task": {
+      "src/infrastructure/agents/controller.ts": 6,
+      "src/infrastructure/agents/hub.ts": 1,
+      "src/infrastructure/web/server.ts": 2
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 2
+    },
+    "upgrade": {
+      "src/infrastructure/extensions/standalone-extension-builder.ts": 1,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 3,
+      "src/infrastructure/web/server.ts": 3
+    }
+  },
+  "Instructions": {
+    "Atelier Impact, with an outcome": {
+      "SKILL.md": 2
+    },
+    "a placeholder with the Playbook, such as [[hyperagentic:block:phase-questions]]": {
+      "SKILL.md": 1
+    },
+    "a route that names the initiative, below /api/initiatives/": {
+      "SKILL.md": 2
+    },
+    "claim": {
+      "SKILL.md": 4,
+      "references/plan-report-contract.md": 1
+    },
+    "decision": {
+      "references/domain-modeling.md": 1
+    },
+    "hyperagentic as the id of the embedded Playbook": {
+      "SKILL.md": 1
+    },
+    "iteration": {
+      "SKILL.md": 3
+    },
+    "measure": {
+      "references/plan-report-contract.md": 2
+    },
+    "one-way": {
+      "references/domain-modeling.md": 2,
+      "references/grilling.md": 1
+    },
+    "page": {
+      "SKILL.md": 1,
+      "references/architecture-lens.md": 1,
+      "references/plan-report-contract.md": 1,
+      "references/unslop.md": 1
+    },
+    "reconcile": {
+      "SKILL.md": 2
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "SKILL.md": 37,
+      "references/domain-modeling.md": 4,
+      "references/grilling.md": 2,
+      "references/plan-report-contract.md": 14,
+      "references/unslop.md": 1
+    },
+    "upgrade": {
+      "SKILL.md": 4
+    }
+  },
+  "Model": {
+    "Atelier Impact, with an outcome": {
+      "src/model/impact-report.ts": 49,
+      "src/model/index.ts": 1,
+      "src/model/playbook.ts": 1,
+      "src/model/validation.ts": 1
+    },
+    "a route that names the initiative, below /api/initiatives/": {
+      "src/model/playbook.ts": 1
+    },
+    "claim": {
+      "src/model/impact-report.ts": 23,
+      "src/model/signals.ts": 7,
+      "src/model/tasks.ts": 8
+    },
+    "completion criterion": {
+      "src/model/playbook.ts": 3
+    },
+    "cover": {
+      "src/model/playbook.ts": 3
+    },
+    "drifted, or up to date": {
+      "src/model/dependencies.ts": 11,
+      "src/model/impact-report.ts": 14
+    },
+    "initiative": {
+      "src/model/migration.ts": 9,
+      "src/model/operations.ts": 2,
+      "src/model/playbook.ts": 6,
+      "src/model/search.ts": 2,
+      "src/model/validation.ts": 2,
+      "src/model/workspace.ts": 1
+    },
+    "iteration": {
+      "src/model/migration.ts": 2,
+      "src/model/operations.ts": 2,
+      "src/model/playbook.ts": 8,
+      "src/model/search.ts": 5,
+      "src/model/validation.ts": 2,
+      "src/model/workspace.ts": 7
+    },
+    "measure": {
+      "src/model/impact-report.ts": 13
+    },
+    "page": {
+      "src/model/dependencies.ts": 12,
+      "src/model/docs.ts": 1,
+      "src/model/impact-report.ts": 3,
+      "src/model/migration.ts": 4,
+      "src/model/operations.ts": 5,
+      "src/model/playbook.ts": 44,
+      "src/model/revisions.ts": 3,
+      "src/model/search.ts": 20,
+      "src/model/templates.ts": 21,
+      "src/model/validation.ts": 7,
+      "src/model/workspace.ts": 6
+    },
+    "page state": {
+      "src/model/dependencies.ts": 6,
+      "src/model/playbook.ts": 2,
+      "src/model/workspace.ts": 1
+    },
+    "queue, or send": {
+      "src/model/signals.ts": 2
+    },
+    "ready, claimed, waiting, or done as the status of a signal": {
+      "src/model/impact-report.ts": 4
+    },
+    "reconcile": {
+      "src/model/dependencies.ts": 1,
+      "src/model/impact-report.ts": 1,
+      "src/model/operations.ts": 1
+    },
+    "signal": {
+      "src/model/roles.ts": 2,
+      "src/model/tasks.ts": 1
+    },
+    "task": {
+      "src/model/operations.ts": 2,
+      "src/model/signals.ts": 2,
+      "src/model/tasks.ts": 7
+    },
+    "the new actions: comment, reconcile, update-page, or check-measures": {
+      "src/model/signals.ts": 2
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "src/model/impact-report.ts": 1,
+      "src/model/index.ts": 1,
+      "src/model/migration.ts": 2,
+      "src/model/validation.ts": 1
+    },
+    "thread": {
+      "src/model/tasks.ts": 1
+    },
+    "upgrade": {
+      "src/model/index.ts": 1,
+      "src/model/migration.ts": 30,
+      "src/model/playbook.ts": 7,
+      "src/model/signals.ts": 1,
+      "src/model/workspace.ts": 1
+    }
+  },
+  "Playbook": {
+    "Atelier Impact, with an outcome": {
+      "src/playbooks/hyperagentic/client.tsx": 5
+    },
+    "a placeholder with the Playbook, such as [[hyperagentic:block:phase-questions]]": {
+      "src/playbooks/hyperagentic/client.tsx": 1,
+      "src/playbooks/hyperagentic/playbook.ts": 1,
+      "src/playbooks/hyperagentic/templates.ts": 4,
+      "src/playbooks/hyperagentic/validators.ts": 2
+    },
+    "a route that names the initiative, below /api/initiatives/": {
+      "src/playbooks/hyperagentic/server.ts": 1
+    },
+    "claim": {
+      "src/playbooks/hyperagentic/plan-step-tasks.ts": 2
+    },
+    "cover": {
+      "src/playbooks/hyperagentic/client.tsx": 2,
+      "src/playbooks/hyperagentic/playbook.ts": 4
+    },
+    "decision": {
+      "src/playbooks/hyperagentic/client.tsx": 5,
+      "src/playbooks/hyperagentic/playbook.ts": 1,
+      "src/playbooks/hyperagentic/policies.ts": 1,
+      "src/playbooks/hyperagentic/templates.ts": 3
+    },
+    "drifted, or up to date": {
+      "src/playbooks/hyperagentic/client.tsx": 1,
+      "src/playbooks/hyperagentic/grilling-tree.tsx": 1,
+      "src/playbooks/hyperagentic/incorporate-decision.ts": 3,
+      "src/playbooks/hyperagentic/templates.ts": 1
+    },
+    "embedded Playbook": {
+      "src/playbooks/hyperagentic/playbook.ts": 4,
+      "src/playbooks/index.ts": 3
+    },
+    "glossary": {
+      "src/playbooks/hyperagentic/client.tsx": 4,
+      "src/playbooks/hyperagentic/playbook.ts": 1
+    },
+    "hyperagentic as the id of the embedded Playbook": {
+      "src/playbooks/hyperagentic/client.tsx": 1,
+      "src/playbooks/hyperagentic/grilling-status.tsx": 1,
+      "src/playbooks/hyperagentic/playbook.ts": 1,
+      "src/playbooks/hyperagentic/server.ts": 1
+    },
+    "initiative": {
+      "src/playbooks/hyperagentic/client.tsx": 5
+    },
+    "iteration": {
+      "src/playbooks/hyperagentic/migrations.ts": 10
+    },
+    "measure": {
+      "src/playbooks/hyperagentic/client.tsx": 3,
+      "src/playbooks/hyperagentic/migrations.ts": 1,
+      "src/playbooks/hyperagentic/playbook.ts": 4,
+      "src/playbooks/hyperagentic/policies.ts": 1,
+      "src/playbooks/hyperagentic/schemas.ts": 6,
+      "src/playbooks/hyperagentic/templates.ts": 10
+    },
+    "one-way": {
+      "src/playbooks/hyperagentic/client.tsx": 11,
+      "src/playbooks/hyperagentic/collections.ts": 2,
+      "src/playbooks/hyperagentic/policies.ts": 1,
+      "src/playbooks/hyperagentic/schemas.ts": 4,
+      "src/playbooks/hyperagentic/templates.ts": 1
+    },
+    "open initiative": {
+      "src/playbooks/hyperagentic/client.tsx": 1
+    },
+    "page": {
+      "src/playbooks/hyperagentic/client.tsx": 6,
+      "src/playbooks/hyperagentic/grilling-status.tsx": 2,
+      "src/playbooks/hyperagentic/grilling-tree.tsx": 2,
+      "src/playbooks/hyperagentic/grilling.ts": 4,
+      "src/playbooks/hyperagentic/migrations.ts": 9,
+      "src/playbooks/hyperagentic/playbook.ts": 21,
+      "src/playbooks/hyperagentic/policies.ts": 4,
+      "src/playbooks/hyperagentic/templates.ts": 9,
+      "src/playbooks/hyperagentic/validators.ts": 1,
+      "src/playbooks/index.ts": 2
+    },
+    "page state": {
+      "src/playbooks/hyperagentic/policies.ts": 2
+    },
+    "queue, or send": {
+      "src/playbooks/hyperagentic/roles.ts": 1,
+      "src/playbooks/hyperagentic/server.ts": 1
+    },
+    "reconcile": {
+      "src/playbooks/hyperagentic/client.tsx": 1,
+      "src/playbooks/hyperagentic/grilling.ts": 1,
+      "src/playbooks/hyperagentic/incorporate-decision.ts": 2,
+      "src/playbooks/hyperagentic/playbook.ts": 1,
+      "src/playbooks/hyperagentic/policies.ts": 1,
+      "src/playbooks/hyperagentic/templates.ts": 1
+    },
+    "signal": {
+      "src/playbooks/hyperagentic/decision-tasks.ts": 1,
+      "src/playbooks/hyperagentic/plan-step-tasks.ts": 1,
+      "src/playbooks/hyperagentic/playbook.ts": 1
+    },
+    "source": {
+      "src/playbooks/hyperagentic/client.tsx": 16,
+      "src/playbooks/hyperagentic/collections.ts": 2,
+      "src/playbooks/hyperagentic/policies.ts": 1,
+      "src/playbooks/hyperagentic/schemas.ts": 2,
+      "src/playbooks/hyperagentic/templates.ts": 1
+    },
+    "task": {
+      "src/playbooks/hyperagentic/decision-tasks.ts": 2,
+      "src/playbooks/hyperagentic/grilling.ts": 2,
+      "src/playbooks/hyperagentic/plan-step-tasks.ts": 2,
+      "src/playbooks/hyperagentic/server.ts": 2
+    },
+    "the new actions: comment, reconcile, update-page, or check-measures": {
+      "src/playbooks/hyperagentic/roles.ts": 2,
+      "src/playbooks/hyperagentic/templates.ts": 7
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "src/playbooks/hyperagentic/client.tsx": 2,
+      "src/playbooks/hyperagentic/grilling.ts": 4,
+      "src/playbooks/hyperagentic/playbook.ts": 7,
+      "src/playbooks/hyperagentic/templates.ts": 10,
+      "src/playbooks/hyperagentic/validators.ts": 1
+    },
+    "thread": {
+      "src/playbooks/hyperagentic/client.tsx": 1
+    },
+    "upgrade": {
+      "src/playbooks/hyperagentic/migrations.ts": 6,
+      "src/playbooks/hyperagentic/playbook.ts": 4
+    }
+  },
+  "Scripts": {
+    "a route that names the initiative, below /api/initiatives/": {
+      "scripts/check-agents-binary.ts": 1
+    },
+    "claim": {
+      "scripts/measurements/before-tracked-tasks.json": 1
+    },
+    "embedded Playbook": {
+      "scripts/measure-agent-workflow.ts": 3,
+      "scripts/standalone-entries.ts": 2
+    },
+    "hyperagentic as the id of the embedded Playbook": {
+      "scripts/compare-agent-models.ts": 1
+    },
+    "initiative": {
+      "scripts/check-agents-binary.ts": 1,
+      "scripts/compare-agent-models.ts": 1,
+      "scripts/measure-agent-workflow.ts": 1
+    },
+    "open initiative": {
+      "scripts/check-agents-binary.ts": 2,
+      "scripts/compare-agent-models.ts": 2
+    },
+    "page": {
+      "scripts/compare-agent-models.ts": 2,
+      "scripts/measure-agent-workflow.ts": 1
+    },
+    "queue, or send": {
+      "scripts/check-agents-binary.ts": 1,
+      "scripts/compare-agent-models.ts": 1,
+      "scripts/measure-agent-workflow.ts": 1
+    },
+    "researcher": {
+      "scripts/measurements/agent-models.json": 2
+    },
+    "task": {
+      "scripts/measure-agent-workflow.ts": 1
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "package.json": 1,
+      "scripts/compare-agent-models.ts": 1,
+      "scripts/measure-agent-workflow.ts": 2,
+      "scripts/measurements/after-shared-operations.json": 6,
+      "scripts/measurements/before-tracked-tasks.json": 13
+    }
+  },
+  "Tests": {
+    "a route that names the initiative, below /api/initiatives/": {
+      "src/agent-chat.test.ts": 2,
+      "src/agent-conflicts.test.ts": 1,
+      "src/agent-instances.test.ts": 1,
+      "src/agent-researcher.test.ts": 1,
+      "src/agent-routing.test.ts": 8,
+      "src/agent-tools.test.ts": 1,
+      "src/atelier.test.ts": 4,
+      "src/concurrency.test.ts": 1,
+      "src/grilling.test.ts": 1,
+      "src/local-only.test.ts": 1,
+      "src/plan-overview.test.ts": 1,
+      "src/plan-step-tasks.test.ts": 1,
+      "src/tasks.test.ts": 1,
+      "src/testing/agent-harness.ts": 2
+    },
+    "claim": {
+      "src/agent-conflicts.test.ts": 1,
+      "src/agent-instances.test.ts": 1,
+      "src/agent-routing.test.ts": 8,
+      "src/concurrency.test.ts": 10,
+      "src/initiatives.test.ts": 2,
+      "src/live-updates.test.ts": 1,
+      "src/plan-step-tasks.test.ts": 2,
+      "src/tasks.test.ts": 15,
+      "src/testing/agent-harness.ts": 1,
+      "src/testing/agent-setup.ts": 1
+    },
+    "cover": {
+      "src/atelier.test.ts": 2,
+      "src/extensions.test.ts": 1
+    },
+    "drifted, or up to date": {
+      "src/agent-conflicts.test.ts": 3,
+      "src/operations.test.ts": 5
+    },
+    "embedded Playbook": {
+      "src/agent-routing.test.ts": 3,
+      "src/agent-tools.test.ts": 5,
+      "src/agents.test.ts": 7,
+      "src/atelier.test.ts": 2,
+      "src/concurrency.test.ts": 3,
+      "src/decision-approval.test.ts": 3,
+      "src/extensions.test.ts": 3,
+      "src/grilling.test.ts": 3,
+      "src/initiatives.test.ts": 3,
+      "src/live-updates.test.ts": 3,
+      "src/local-only.test.ts": 3,
+      "src/operations.test.ts": 7,
+      "src/plan-overview.test.ts": 3,
+      "src/plan-page.test.ts": 4,
+      "src/plan-step-tasks.test.ts": 3,
+      "src/tasks.test.ts": 5,
+      "src/testing/agent-harness.ts": 3
+    },
+    "hyperagentic as the id of the embedded Playbook": {
+      "src/agent-chat.test.ts": 1,
+      "src/agent-conflicts.test.ts": 1,
+      "src/agent-routing.test.ts": 1,
+      "src/atelier.test.ts": 1,
+      "src/decision-approval.test.ts": 4,
+      "src/grilling.test.ts": 1,
+      "src/initiatives.test.ts": 1,
+      "src/plan-overview.test.ts": 1,
+      "src/plan-step-tasks.test.ts": 1
+    },
+    "initiative": {
+      "src/agent-chat.test.ts": 1,
+      "src/atelier.test.ts": 3,
+      "src/concurrency.test.ts": 1,
+      "src/extensions.test.ts": 4,
+      "src/initiatives.test.ts": 1,
+      "src/live-updates.test.ts": 1,
+      "src/local-only.test.ts": 2,
+      "src/tasks.test.ts": 1
+    },
+    "measure": {
+      "src/atelier.test.ts": 2
+    },
+    "one-way": {
+      "src/atelier.test.ts": 2,
+      "src/operations.test.ts": 1
+    },
+    "open initiative": {
+      "src/agent-routing.test.ts": 1,
+      "src/atelier.test.ts": 1,
+      "src/initiatives.test.ts": 1
+    },
+    "page": {
+      "src/agent-conflicts.test.ts": 1,
+      "src/agent-sessions.test.ts": 1,
+      "src/atelier.test.ts": 1,
+      "src/grilling.test.ts": 2,
+      "src/operations.test.ts": 1,
+      "src/plan-page.test.ts": 8
+    },
+    "page state": {
+      "src/atelier.test.ts": 2
+    },
+    "queue, or send": {
+      "src/agent-manage.test.ts": 1,
+      "src/agent-routing.test.ts": 6,
+      "src/agent-sessions.test.ts": 2,
+      "src/agent-setup.test.ts": 1,
+      "src/agents.test.ts": 1,
+      "src/extensions.test.ts": 2,
+      "src/initiatives.test.ts": 1,
+      "src/plan-overview.test.ts": 2,
+      "src/tasks.test.ts": 1,
+      "src/testing/agent-harness.ts": 1
+    },
+    "ready, claimed, waiting, or done as the status of a signal": {
+      "src/agent-access.test.ts": 1,
+      "src/agent-chat.test.ts": 1,
+      "src/agent-instances.test.ts": 1,
+      "src/agent-routing.test.ts": 3,
+      "src/agent-sessions.test.ts": 1,
+      "src/concurrency.test.ts": 7,
+      "src/controller.test.ts": 3,
+      "src/grilling.test.ts": 1,
+      "src/initiatives.test.ts": 2,
+      "src/live-updates.test.ts": 1,
+      "src/plan-overview.test.ts": 1,
+      "src/plan-step-tasks.test.ts": 1,
+      "src/tasks.test.ts": 11
+    },
+    "reconcile": {
+      "src/operations.test.ts": 1
+    },
+    "task": {
+      "src/agent-routing.test.ts": 8,
+      "src/extensions.test.ts": 1,
+      "src/plan-overview.test.ts": 1,
+      "src/plan-step-tasks.test.ts": 1,
+      "src/tasks.test.ts": 3
+    },
+    "the new actions: comment, reconcile, update-page, or check-measures": {
+      "src/agents.test.ts": 1
+    },
+    "the new commands, as `atelier --help` lists them": {
+      "src/agent-tools.test.ts": 10,
+      "src/cli.test.ts": 4,
+      "src/concurrency.test.ts": 2,
+      "src/extensions.test.ts": 2,
+      "src/initiatives.test.ts": 1
+    },
+    "thread": {
+      "src/agent-instances.test.ts": 1,
+      "src/agent-sessions.test.ts": 1
+    },
+    "upgrade": {
+      "src/atelier.test.ts": 7,
+      "src/tasks.test.ts": 2
+    }
+  }
+}
