@@ -5,6 +5,7 @@ export * from "./external-agents.ts";
 export * from "./impact.ts";
 export * from "./initiative.ts";
 export * from "./initiative-names.ts";
+export * from "./iteration-choice.ts";
 export * from "./markdown-patch.ts";
 export * from "./operations.ts";
 export * from "./page-groups.ts";

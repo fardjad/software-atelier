@@ -4,21 +4,15 @@ import {
   type ArtifactEdge,
   pageArtifactId,
   recordArtifactId,
-  selectRelevantCollectionRecords,
 } from "../../model/index.ts";
 import { modelsOf, namedSourcesOf } from "./chains.ts";
-import { grillingIdOf } from "./grilling-state.ts";
+import { closeIteration } from "./close-iteration.ts";
 import {
   evaluatePageStates,
   groupByProblem,
   pagesWithoutWork,
 } from "./page-states.ts";
-import type {
-  BuildReport,
-  Decision,
-  ExecutablePlan,
-  PlanStep,
-} from "./schemas.ts";
+import type { Decision } from "./schemas.ts";
 
 export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
   phaseFlow: [
@@ -177,69 +171,5 @@ export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {
     plan: "leads to a plan",
   },
   snapshotCollections: ["decisions", "diagrams"],
-  onCloseIteration: async ({
-    pagesToArchive,
-    remainingPages,
-    records,
-    upsertRecord,
-    deleteRecord,
-  }) => {
-    for (const { slug } of pagesToArchive) {
-      const id = grillingIdOf(slug);
-      if (records.grillings?.some((r) => r.id === id)) {
-        await deleteRecord("grillings", id);
-      }
-    }
-    const relevantDecisions = selectRelevantCollectionRecords(
-      records.decisions ?? [],
-      pagesToArchive,
-    ).map((r) => r.id);
-
-    const planRec = records.plan?.[0];
-    const plan = planRec?.data as unknown as ExecutablePlan | undefined;
-    const report = records.report?.[0]?.data as unknown as
-      | BuildReport
-      | undefined;
-
-    // The steps belong to the page of the plan, so they stay in the plan as long as it stays.
-    const planStays = remainingPages.some(
-      (p) => p.pageType === "executable-plan",
-    );
-    const done = planStays
-      ? []
-      : (plan?.steps ?? []).filter((s) => s.status === "done");
-    const archived = planStays ? [] : (plan?.archivedSteps ?? []);
-    const isNew = (s: PlanStep) => !s.inIteration;
-    const executedStepTitles = [...archived.filter(isNew), ...done].map(
-      (s) => s.title,
-    );
-
-    // The steps can still be read, and the next iteration does not list them again.
-    if (plan && executedStepTitles.length > 0) {
-      await upsertRecord("plan", "default", {
-        ...plan,
-        steps: plan.steps.filter((s) => !done.includes(s)),
-        archivedSteps: [...archived, ...done].map((s) => ({
-          ...s,
-          inIteration: true,
-        })),
-        updatedAt: new Date().toISOString(),
-      });
-    }
-
-    return {
-      collections: {
-        decisions: relevantDecisions,
-      },
-      artifacts: {
-        executedStepTitles,
-        ...(report
-          ? {
-              reportStatus: report.status,
-              reportSummary: report.summary,
-            }
-          : {}),
-      },
-    };
-  },
+  onCloseIteration: closeIteration,
 };

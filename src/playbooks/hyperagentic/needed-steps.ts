@@ -1,10 +1,12 @@
 /** Finished steps that show that the work for a page is done. They stay until an iteration has them. */
 import type {
+  CollectionRecord,
+  Iteration,
   Page,
   RecordDeleteContext,
   RecordSaveContext,
 } from "../../model/index.ts";
-import { stepsOf } from "./chains.ts";
+import { artifactsOf, carriesOut, stepsOf } from "./chains.ts";
 import type { ExecutablePlan, PlanStep } from "./schemas.ts";
 
 type Steps = Partial<Pick<ExecutablePlan, "steps" | "archivedSteps">>;
@@ -25,14 +27,14 @@ const finishedStepsOf = ({
 export function neededSteps(
   plan: Steps,
   pages: readonly Pick<Page, "slug">[],
+  iterations: readonly Iteration[],
 ): ReadonlySet<string> {
-  const exists = new Set(pages.map((p) => p.slug));
   const current = [...(plan.archivedSteps ?? []), ...(plan.steps ?? [])].filter(
     (s) => !s.inIteration,
   );
   const counting = new Set(
     stepsOf(current, (step) =>
-      Boolean(step.carriesOut?.some((page) => exists.has(page))),
+      pages.some((p) => carriesOut(step, p.slug, iterations)),
     ).map((s) => s.id),
   );
   const byId = new Map(current.map((s) => [s.id, s]));
@@ -66,8 +68,9 @@ export function neededSteps(
 export function withoutArchivedSteps(
   plan: ExecutablePlan,
   pages: readonly Pick<Page, "slug">[],
+  iterations: readonly Iteration[],
 ): ExecutablePlan {
-  const needed = neededSteps(plan, pages);
+  const needed = neededSteps(plan, pages, iterations);
   const archived = plan.archivedSteps ?? [];
   const active = new Set(plan.steps.map((s) => s.id));
   const deleted = new Set(
@@ -98,6 +101,32 @@ const workOf = ({
   acceptance = [],
 }: PlanStep): string => JSON.stringify([title, description, role, acceptance]);
 
+/** A step with the id of an archived one would not count for its page. */
+function checkNewStepIds(
+  plan: ExecutablePlan,
+  previous: CollectionRecord | null,
+  iterations: readonly Iteration[],
+): void {
+  const { steps = [], archivedSteps = [] } = (previous?.data ?? {}) as Steps;
+  const known = new Set([...steps, ...archivedSteps].map((s) => s.id));
+  const listed = new Set(
+    iterations
+      .map(artifactsOf)
+      .flatMap(({ chains = [], pageSteps = {} }) => [
+        ...chains.flatMap((c) => c.steps.map((s) => s.id)),
+        ...Object.values(pageSteps).flat(),
+      ]),
+  );
+  const taken = [...plan.steps, ...(plan.archivedSteps ?? [])].find(
+    (s) => !known.has(s.id) && listed.has(s.id),
+  );
+  if (taken) {
+    throw new Error(
+      `An iteration already has a step with the id "${taken.id}". Give the new step another id.`,
+    );
+  }
+}
+
 const KEPT_FIELDS = ["status", "inIteration", "planInIteration"] as const;
 
 /**
@@ -109,17 +138,21 @@ export function checkPlan({
   input,
   data,
   pages,
+  iterations,
 }: RecordSaveContext): Readonly<Record<string, unknown>> {
+  checkNewStepIds(data as unknown as ExecutablePlan, previous, iterations);
   if (!previous) return data;
   const stored = previous.data as unknown as ExecutablePlan;
   const finished = new Map(finishedStepsOf(stored).map((s) => [s.id, s]));
-  const exists = new Set(pages.map((p) => p.slug));
 
   const checkStep = (step: PlanStep, sent: unknown, isArchived: boolean) => {
     const old = finished.get(step.id);
     if (!old) return step;
     const missing = old.carriesOut?.find(
-      (page) => exists.has(page) && !step.carriesOut?.includes(page),
+      (page) =>
+        !step.carriesOut?.includes(page) &&
+        pages.some((p) => p.slug === page) &&
+        carriesOut(old, page, iterations),
     );
     if (workOf(old) !== workOf(step) || missing !== undefined) {
       throw new Error(
@@ -151,7 +184,7 @@ export function checkPlan({
     checkStep(s, sent.archivedSteps?.[i], true),
   );
   const saved = new Set([...steps, ...(archived ?? [])].map((s) => s.id));
-  const needed = neededSteps(stored, pages);
+  const needed = neededSteps(stored, pages, iterations);
   const comesFirst = new Set(steps.flatMap((s) => s.dependsOn ?? []));
   const kept = [...finished.values()].filter(
     ({ id }) => !saved.has(id) && (needed.has(id) || comesFirst.has(id)),
@@ -165,9 +198,13 @@ export function checkPlan({
   };
 }
 
-export function checkPlanDelete({ record, pages }: RecordDeleteContext): void {
+export function checkPlanDelete({
+  record,
+  pages,
+  iterations,
+}: RecordDeleteContext): void {
   const plan = record.data as unknown as ExecutablePlan;
-  const count = neededSteps(plan, pages).size;
+  const count = neededSteps(plan, pages, iterations).size;
   if (count === 0) return;
   throw new Error(
     `The plan has ${count === 1 ? "a finished step" : `${count} finished steps`} that show${count === 1 ? "s" : ""} that the work for a page is done, so it cannot be deleted. Save a new plan instead. Atelier keeps these steps in it as archived.`,

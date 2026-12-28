@@ -718,7 +718,9 @@
         "id": "chain-sidebar",
         "title": "Group the sidebar by chain",
         "description": "A switch in the sidebar: by phase or by problem. By problem, each problem has its discussion, its model, and its steps under it, and shows the first gap of its chain. A page in two chains appears in both. Pages without a chain come last, under \"Other pages\". Atelier remembers the choice for each initiative on this machine.\n\nThe sidebar takes the groups that the Playbook returns since the step \"Give Core the groups of pages\", with their state. Core has no word for a chain, and the Playbook supplies the name of the switch.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T10:02:23.696Z",
+        "note": "The sidebar has a switch: by phase or by problem. By problem, each problem has its discussion, its model, and its steps below it, and says what is missing first. Pages of no problem come last. Atelier remembers the choice for each initiative on this machine.",
         "role": "engineer",
         "dependsOn": [
           "chain-groups"
@@ -733,7 +735,52 @@
           "A page that appears twice is selected in both places",
           "Each problem shows the first gap of its chain",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        ],
+        "result": {
+          "next": "buildGroupNodes in PhaseOutline.tsx builds the tree from pageGrouping. Dragging is off in it, because a move changes the phase or the parent of a page. PageGroupLink has an anchor now.",
+          "changes": {
+            "files": [
+              "src/chain-list.test.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/components/PhaseOutline.tsx",
+              "src/model/playbook.ts",
+              "src/playbooks/hyperagentic/chain-strip.tsx",
+              "src/playbooks/hyperagentic/chains.ts",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/page-states.ts"
+            ],
+            "fileCount": 8,
+            "artifacts": [],
+            "size": 23000
+          },
+          "checks": [
+            {
+              "check": "Core has no import and no word from the embedded Playbook",
+              "result": "passed"
+            },
+            {
+              "check": "Dragging, selecting several pages, and the menu of a page work in both groupings, or are switched off where they make no sense",
+              "result": "passed"
+            },
+            {
+              "check": "A Playbook without groups shows no switch",
+              "result": "passed"
+            },
+            {
+              "check": "A page that appears twice is selected in both places",
+              "result": "passed"
+            },
+            {
+              "check": "Each problem shows the first gap of its chain",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.9"
+        }
       },
       {
         "id": "chain-iteration",
@@ -961,7 +1008,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T10:00:24.786Z"
+    "updatedAt": "2026-12-28T10:02:23.696Z"
   },
-  "updatedAt": "2026-12-28T10:00:24.917Z"
+  "updatedAt": "2026-12-28T10:02:23.774Z"
 }

@@ -317,8 +317,8 @@ export function registerHyperagenticServerRoutes(
       const rec = await service.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
-      const { pages } = await service.getSnapshot();
-      const next = withoutArchivedSteps(plan, pages);
+      const { pages, iterations } = await service.getSnapshot();
+      const next = withoutArchivedSteps(plan, pages, iterations);
       const saved = await service.upsertRecord(
         "plan",
         { ...next, updatedAt: new Date().toISOString() },

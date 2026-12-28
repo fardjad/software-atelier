@@ -14,7 +14,7 @@ import {
   chainsOf,
   type ProblemChain,
   stepAnchor,
-  stepsForPage,
+  stepsCarryingOut,
 } from "./chains.ts";
 import type { ExecutablePlan, PlanStep } from "./schemas.ts";
 
@@ -79,7 +79,10 @@ export function pagesWithoutWork(ctx: AlignmentEvalContext): readonly string[] {
   );
   return ctx.pages
     .filter(({ slug, pageType }) => {
-      if (inChains.has(slug) || stepsForPage(slug, state).length > 0) {
+      if (
+        inChains.has(slug) ||
+        stepsCarryingOut(new Set([slug]), state).length > 0
+      ) {
         return false;
       }
       return pageType === "executable-plan"
@@ -119,7 +122,7 @@ export function evaluatePageStates(
         const least = FROM_LEAST_ADVANCED.find((s) => inChains.includes(s));
         return [slug, least ?? "open"];
       }
-      const steps = stepsForPage(slug, state);
+      const steps = stepsCarryingOut(new Set([slug]), state);
       if (steps.length === 0) return [slug, "open"];
       return [slug, areDone(steps) ? "settled" : "aligned"];
     }),

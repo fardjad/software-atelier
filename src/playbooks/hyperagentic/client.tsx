@@ -1217,7 +1217,7 @@ function ExecutablePlanBlock({
   const grillingNotice =
     actionableSteps.length > 0 ? planGrillingNotice(snapshot, page.slug) : null;
   const archivedSteps = plan.archivedSteps ?? [];
-  const needed = neededSteps(plan, snapshot.pages);
+  const needed = neededSteps(plan, snapshot.pages, snapshot.iterations);
   const neededCount = archivedSteps.filter((s) => needed.has(s.id)).length;
   const pct =
     totalSteps === 0 ? 100 : Math.round((doneSteps / totalSteps) * 100);

@@ -1,4 +1,5 @@
 import type { RecordSaveContext } from "../../model/index.ts";
+import { artifactsOf } from "./chains.ts";
 import { checkPlan } from "./needed-steps.ts";
 import { answerText } from "./questions.ts";
 import {
@@ -15,6 +16,7 @@ type Data = Readonly<Record<string, unknown>>;
 /** Applies the rules of the Playbook, whichever way a record is saved. */
 export function checkRecord(ctx: RecordSaveContext): Data {
   if (ctx.collection === "decisions") {
+    checkDecisionId(ctx);
     return checkNoWork(ctx, checkDecision(ctx));
   }
   if (ctx.collection === "chains") return checkChain(ctx);
@@ -150,6 +152,18 @@ function checkNoWork(ctx: RecordSaveContext, checked: Data): Data {
     );
   }
   return { ...data, noWorkApproval };
+}
+
+/** A decision with the id of an archived one would not count for a new problem of the same name. */
+function checkDecisionId({ id, previous, iterations }: RecordSaveContext) {
+  const isTaken = iterations.some((it) =>
+    artifactsOf(it).chains?.some((c) => c.decisions.some((d) => d.id === id)),
+  );
+  if (!previous && isTaken) {
+    throw new Error(
+      `An iteration already has a decision with the id "${id}". Choose another one.`,
+    );
+  }
 }
 
 /** Two records for one problem could disagree about it, so the id follows from the problem. */

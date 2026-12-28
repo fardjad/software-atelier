@@ -49,7 +49,6 @@ import { startAtelierServer } from "./infrastructure/web/server.ts";
 import { exportStaticSite } from "./infrastructure/web/static-export.ts";
 import {
   type ExternalAgent,
-  listArchivablePages,
   type MarkdownPatchHunk,
   type Operation,
   type PageType,
@@ -59,6 +58,7 @@ import {
   type SearchRecordKind,
   type SearchScopeFilter,
   type SignalTarget,
+  suggestIteration,
   type TaskResultKind,
   waitingFor,
 } from "./model/index.ts";
@@ -287,6 +287,7 @@ const OPTIONS = {
     parent: { type: "string" },
     "depends-on": { type: "string" },
     keep: { type: "string", multiple: true },
+    add: { type: "string", multiple: true },
     body: { type: "string" },
     id: { type: "string" },
     collection: { type: "string" },
@@ -379,8 +380,11 @@ Pages and records:
 
 Iterations and Atelier Impact:
   iteration list [--verbose]
-  iteration close [--summary <text>] [--keep <slug>]... [--verbose]
-    Moves all settled pages into a new iteration, except those that you keep.
+  iteration close [--summary <text>] [--keep <slug>]... [--add <slug>]... [--verbose]
+    Moves everything that is settled into a new iteration. Pages that the Playbook groups go
+    together, and a page that something else still needs stays, with a copy in the iteration.
+    --keep: a page that stays, together with the pages that belong to it.
+    --add: a page that is not settled, if nothing needs it any more.
   impact get
   impact save --json <path-or-json> [--verbose]
   export --out <dir>
@@ -1204,19 +1208,12 @@ export async function runCli(
       }
 
       case "iteration close": {
-        const { keep } = values;
-        const settled = listArchivablePages(await service.getSnapshot()).map(
-          (p) => p.slug,
-        );
-        const unknown = keep?.find((slug) => !settled.includes(slug));
-        if (unknown !== undefined) {
-          throw new Error(
-            `"${unknown}" is not one of the settled pages, so it stays anyway or does not exist. Nothing was changed. These are settled: ${settled.join(", ") || "none"}.`,
-          );
-        }
+        const { keep = [], add = [] } = values;
         const iteration = await service.closeIteration(
           values.summary,
-          keep && settled.filter((slug) => !keep.includes(slug)),
+          keep.length + add.length > 0
+            ? suggestIteration(await service.getSnapshot(), { keep, add })
+            : undefined,
         );
         console.log(
           verbose

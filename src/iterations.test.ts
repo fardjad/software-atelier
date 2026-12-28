@@ -114,13 +114,23 @@ test("only the chosen pages go into an iteration, and links still find them", as
 
 test("an iteration lists the steps that were archived before, but only once", async () => {
   const { service, plan } = await setup();
+  const archived = async () => {
+    const { steps, archivedSteps } = await plan();
+    expect(steps).toEqual([]);
+    return archivedSteps?.map((s) => [s.id, s.inIteration, s.planInIteration]);
+  };
+  // The pages that these steps carried out stay, so they still need them.
   const first = await service.closeIteration("First", ["the-plan"]);
-  expect(first.artifacts?.executedStepTitles).toEqual(["Step a", "Step b"]);
-  const { steps, archivedSteps } = await plan();
-  expect(steps).toEqual([]);
-  expect(archivedSteps?.map((s) => [s.id, s.inIteration])).toEqual([
-    ["a", true],
-    ["b", true],
+  expect(first.artifacts?.executedStepTitles).toEqual([]);
+  expect(await archived()).toEqual([
+    ["a", undefined, true],
+    ["b", undefined, true],
+  ]);
+  const second = await service.closeIteration("Second");
+  expect(second.artifacts?.executedStepTitles).toEqual(["Step a", "Step b"]);
+  expect(await archived()).toEqual([
+    ["a", true, true],
+    ["b", true, true],
   ]);
 });
 

@@ -191,6 +191,12 @@ export interface IterationCloseContext {
   /** The pages that stay in their phases. */
   readonly remainingPages: readonly Page[];
   readonly pagesToArchive: readonly Page[];
+  /** Pages of an archived group that stay. The iteration gets a copy of them. */
+  readonly copies: readonly Page[];
+  /** The groups that are archived. */
+  readonly groups: readonly PageGroup[];
+  /** The iterations before this one. */
+  readonly iterations: readonly Iteration[];
   readonly records: CollectionRecordsMap;
   readonly collections: readonly CollectionSpec[];
   readonly playbook: Playbook;
@@ -282,6 +288,7 @@ export interface RecordSaveContext {
   readonly data: Readonly<Record<string, unknown>>;
   readonly previous: CollectionRecord | null;
   readonly pages: readonly Page[];
+  readonly iterations: readonly Iteration[];
   readonly records: CollectionRecordsMap;
   readonly comments: readonly Comment[];
   readonly origin: ChangeOrigin;
@@ -293,6 +300,7 @@ export interface RecordDeleteContext {
   readonly collection: string;
   readonly record: CollectionRecord;
   readonly pages: readonly Page[];
+  readonly iterations: readonly Iteration[];
   readonly records: CollectionRecordsMap;
 }
 

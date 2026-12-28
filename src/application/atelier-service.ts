@@ -16,6 +16,7 @@ import {
   type Comment,
   type CommentContext,
   type CommentTarget,
+  checkIterationChoice,
   computePageRevision,
   computeRecordRevision,
   DEFAULT_CLAIM_MS,
@@ -37,7 +38,6 @@ import {
   type Iteration,
   type IterationPage,
   isSignalClaimExpired,
-  listArchivablePages,
   type MarkdownPatchHunk,
   missingPlaybook,
   type NewTask,
@@ -72,6 +72,7 @@ import {
   type SourceOverview,
   type StoredImpact,
   selectRelevantCollectionRecords,
+  suggestIteration,
   type TaskSource,
   threadOf,
   toIterationPage,
@@ -79,6 +80,7 @@ import {
   type ValidationReport,
   validatorsOf,
   waitingFor,
+  withoutLinksTo,
 } from "../model/index.ts";
 import type { KnownTools } from "./agent-tools.ts";
 import {
@@ -1150,7 +1152,7 @@ export class AtelierService {
   #prepareRecord(
     snap: Pick<
       InitiativeSnapshot,
-      "playbook" | "pages" | "records" | "comments"
+      "playbook" | "pages" | "iterations" | "records" | "comments"
     >,
     collection: string,
     id: string,
@@ -1177,6 +1179,7 @@ export class AtelierService {
             previous:
               snap.records[collection]?.find((r) => r.id === id) ?? null,
             pages: snap.pages,
+            iterations: snap.iterations,
             records: snap.records,
             comments: snap.comments,
             origin: this.#originNow(),
@@ -1325,11 +1328,12 @@ export class AtelierService {
     return this.#changeSource(async () => {
       const existing = await this.#repo.getRecord(collection, id);
       if (!existing) return { deleted: false };
-      const { playbook, pages, records } = await this.getSnapshot();
+      const { playbook, pages, iterations, records } = await this.getSnapshot();
       this.#getActiveBundle(playbook.id)?.checkRecordDelete?.({
         collection,
         record: existing,
         pages,
+        iterations,
         records,
       });
       await this.#repo.deleteRecord(collection, id);
@@ -2109,7 +2113,10 @@ export class AtelierService {
 
   // --- Core Archive Lifecycle Contract ---
 
-  /** Moves settled pages into a new iteration: these, or all of them. */
+  /**
+   * Moves pages into a new iteration: these, or everything that is settled. Pages that belong
+   * together only move together.
+   */
   async closeIteration(
     summary?: string,
     slugs?: readonly string[],
@@ -2119,32 +2126,26 @@ export class AtelierService {
       const bundle = this.#getActiveBundle(snap.playbook.id);
       const archivePolicy = bundle?.archive ?? snap.playbook.archive;
 
-      const archivable = listArchivablePages(snap);
-      const unknown = slugs?.find(
-        (slug) => !archivable.some((p) => p.slug === slug),
-      );
-      if (unknown !== undefined) {
-        throw new Error(
-          `The page "${unknown}" is not settled, or it does not exist. Nothing was changed.`,
-        );
-      }
-      if (slugs?.length === 0) {
-        throw new Error("Choose at least one page. Nothing was changed.");
-      }
-      const settledPages = slugs
-        ? archivable.filter((p) => slugs.includes(p.slug))
-        : archivable;
-
-      if (settledPages.length === 0) {
+      const wanted = slugs ?? suggestIteration(snap, {});
+      if (!slugs && wanted.length === 0) {
         throw new Error(
           "No settled archivable pages ready to close. Finish or reconcile the pages first, as the rules of the Playbook say.",
         );
       }
+      const {
+        pages: leaving,
+        copies,
+        groups,
+      } = checkIterationChoice(snap, wanted);
+      const remainingPages = snap.pages.filter((p) => !leaving.includes(p));
 
       const pagesByPhase: Record<PhaseId, IterationPage[]> = {};
-      for (const p of settledPages) {
+      for (const p of [...leaving, ...copies]) {
         const bucket = pagesByPhase[p.phase] ?? [];
-        bucket.push(toIterationPage(p));
+        bucket.push({
+          ...toIterationPage(p),
+          ...(copies.includes(p) ? { copy: true as const } : {}),
+        });
         pagesByPhase[p.phase] = bucket;
       }
 
@@ -2177,7 +2178,7 @@ export class AtelierService {
         } else if (mode === "referenced-by-pages") {
           collectionsSnapshot[colId] = selectRelevantCollectionRecords(
             list,
-            settledPages,
+            [...leaving, ...copies],
             spec?.summarize,
           ).map((r) => r.id);
         }
@@ -2187,8 +2188,11 @@ export class AtelierService {
       let customArtifacts: Readonly<Record<string, unknown>> | undefined;
       if (archivePolicy?.onCloseIteration) {
         const hookResult = await archivePolicy.onCloseIteration({
-          pagesToArchive: settledPages,
-          remainingPages: snap.pages.filter((p) => !settledPages.includes(p)),
+          pagesToArchive: leaving,
+          copies,
+          groups,
+          remainingPages,
+          iterations: snap.iterations,
           records: snap.records,
           collections: specs,
           playbook: snap.playbook,
@@ -2216,7 +2220,7 @@ export class AtelierService {
         closedAt,
         summary:
           summary?.trim() ||
-          `Iteration #${nextNumber} (${settledPages.length} settled page${settledPages.length === 1 ? "" : "s"})`,
+          `Iteration #${nextNumber} (${leaving.length} page${leaving.length === 1 ? "" : "s"})`,
         pagesByPhase,
         phaseSnapshots,
         ...(Object.keys(collectionsSnapshot).length > 0
@@ -2227,8 +2231,12 @@ export class AtelierService {
       };
 
       await this.#repo.saveIteration(iteration);
-      for (const p of settledPages) {
-        await this.#repo.deletePage(p.slug);
+      const gone = new Set(leaving.map((p) => p.slug));
+      for (const slug of gone) await this.#repo.deletePage(slug);
+      // A new page with one of these slugs would otherwise get their links.
+      for (const page of remainingPages) {
+        const next = withoutLinksTo(gone, page);
+        if (next !== page) await this.#repo.savePage(next);
       }
       await this.#repo.saveDependencyBaseline(
         recordClosedIteration(

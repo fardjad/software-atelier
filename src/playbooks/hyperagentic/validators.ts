@@ -9,6 +9,7 @@ import {
   recordArtifactId,
   type ValidationIssue,
 } from "../../model/index.ts";
+import { artifactsOf } from "./chains.ts";
 import { PLAYBOOK_ID } from "./id.ts";
 import type {
   Chain,
@@ -461,6 +462,29 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
         input.roles,
       ),
     ),
+
+  // 6. Warn when a plan reuses a measure of an archived plan, because the old result counts for it
+  (input) => {
+    const archived = new Set(
+      (input.iterations ?? []).flatMap((it) => artifactsOf(it).measures ?? []),
+    );
+    return (input.records?.plan ?? []).flatMap((rec): ValidationIssue[] => {
+      const plan = rec.data as unknown as ExecutablePlan;
+      if (plan.steps.every((s) => s.status === "done")) return [];
+      const artifactId = recordArtifactId("plan", rec.id);
+      return (plan.measures ?? [])
+        .filter((m) => archived.has(m.id))
+        .map((m) => ({
+          severity: "warning",
+          category: "plan",
+          code: "plan-measure-id-reused",
+          artifactId,
+          location: `${artifactId}:${m.id}`,
+          message: `The measure "${m.name}" has the id "${m.id}", which a plan in an iteration already uses. A result that was recorded for the old plan would count for this one.`,
+          suggestion: "Give the measure a new id.",
+        }));
+    });
+  },
 ];
 
 function planStepIssues(

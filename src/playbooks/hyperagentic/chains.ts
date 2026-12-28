@@ -3,6 +3,7 @@ import {
   type InitiativeDriftReport,
   type Iteration,
   isUnwritten,
+  listIterationPages,
   type Page,
   pageArtifactId,
 } from "../../model/index.ts";
@@ -91,6 +92,11 @@ export interface IterationArtifacts {
   readonly chains?: readonly ArchivedChain[];
   /** For each page without a chain, the ids of the steps that carried it out. */
   readonly pageSteps?: Readonly<Record<string, readonly string[]>>;
+  /** The diagrams and questions that a copy of a page shows, as they were. */
+  readonly diagrams?: readonly Readonly<Record<string, unknown>>[];
+  readonly questions?: readonly Readonly<Record<string, unknown>>[];
+  /** The ids of the measures of a plan whose page is here. */
+  readonly measures?: readonly string[];
 }
 
 export const artifactsOf = ({ artifacts }: Iteration): IterationArtifacts =>
@@ -208,23 +214,39 @@ const currentSteps = ({
   );
 };
 
+/** Whether an iteration has the page, and this step carried it out until then. */
+const wasFor = (iteration: Iteration, page: string, step: string): boolean => {
+  const { chains = [], pageSteps = {} } = artifactsOf(iteration);
+  if (pageSteps[page]?.includes(step)) return true;
+  // A copy stayed in its phase, so the step is still for the same page.
+  const isCopy = listIterationPages(iteration).some(
+    (p) => p.slug === page && p.copy,
+  );
+  return (
+    !isCopy &&
+    chains.some(
+      (c) => c.pages.includes(page) && c.steps.some((s) => s.id === step),
+    )
+  );
+};
+
 /** Whether a step carries out this page, and not an archived one that had the same slug. */
-const carriesOut = (
+export const carriesOut = (
   step: PlanStep,
   page: string,
-  kept: readonly IterationArtifacts[],
+  iterations: readonly Iteration[],
 ): boolean =>
   Boolean(step.carriesOut?.includes(page)) &&
-  !kept.some((a) => a.pageSteps?.[page]?.includes(step.id));
+  !iterations.some((it) => wasFor(it, page, step.id));
 
-/** The steps that carry out a page, and their reviews. */
-export const stepsForPage = (
-  page: string,
+/** The steps that carry out one of these pages, and their reviews. */
+export const stepsCarryingOut = (
+  pages: ReadonlySet<string>,
   state: Pick<ChainState, "records" | "iterations">,
-): readonly PlanStep[] => {
-  const kept = state.iterations.map(artifactsOf);
-  return stepsOf(currentSteps(state), (step) => carriesOut(step, page, kept));
-};
+): readonly PlanStep[] =>
+  stepsOf(currentSteps(state), (step) =>
+    [...pages].some((page) => carriesOut(step, page, state.iterations)),
+  );
 
 /** Works out the chain of each problem, in the order of the pages. */
 export function chainsOf(state: ChainState): readonly ProblemChain[] {
@@ -266,7 +288,7 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
         steps,
         (step) =>
           !oldSteps.has(step.id) &&
-          [...slugs].some((page) => carriesOut(step, page, kept)),
+          [...slugs].some((page) => carriesOut(step, page, iterations)),
       );
     return {
       problem,

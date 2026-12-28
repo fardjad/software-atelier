@@ -48,6 +48,8 @@ export interface IterationPage {
   readonly title: string;
   readonly summary: string;
   readonly body: string;
+  /** Set if the page stayed in its phase. This is how it was when the iteration was closed. */
+  readonly copy?: true;
 }
 
 export interface ArchivedPhaseSnapshot {
