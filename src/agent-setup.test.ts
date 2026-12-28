@@ -332,9 +332,10 @@ describe("the project and the code", () => {
     expect(implementer.setup.role.id).toBe("implementer");
     expect(prompt).toContain(join(import.meta.dir, ".."));
     expect(prompt).toContain("http://localhost:4173");
-    await web.stopWeb();
+    // Before the web app stops, because the agent can pause at any time after that.
     await Bun.write(join(web.project, "broken.ts"), "2");
     await Bun.write(join(web.project, ".env"), "SECRET=1");
+    await web.stopWeb();
     const note = await until("the names", () =>
       logged.find((l) => l.includes("away for too long")),
     );
