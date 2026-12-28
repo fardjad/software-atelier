@@ -2211,13 +2211,14 @@ export class AtelierService {
       const nextNumber =
         snap.iterations.reduce((max, it) => Math.max(max, it.number), 0) + 1;
       const closedAt = nowIso();
+      const count = leaving.length + copies.length;
       const iteration: Iteration = {
         id: makeId("iter"),
         number: nextNumber,
         closedAt,
         summary:
           summary?.trim() ||
-          `Iteration #${nextNumber} (${leaving.length} page${leaving.length === 1 ? "" : "s"})`,
+          `Iteration #${nextNumber} (${count} page${count === 1 ? "" : "s"})`,
         pagesByPhase,
         phaseSnapshots,
         ...(Object.keys(collectionsSnapshot).length > 0

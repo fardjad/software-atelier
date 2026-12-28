@@ -6,6 +6,7 @@ import {
   placeholdersIn,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
+import { openQuestionsPlacedOn } from "./chain-questions.ts";
 import {
   type ArchivedChain,
   chainPages,
@@ -132,6 +133,7 @@ export async function closeIteration(
     ...chains.flatMap((c) => c.decisions.map((d) => d.id)),
   ]);
   const { diagrams, questions } = shownRecords(copies, records);
+  const openQuestions = openQuestionsPlacedOn(pagesToArchive, { records });
   const report = records.report?.[0]?.data as unknown as
     | BuildReport
     | undefined;
@@ -175,6 +177,7 @@ export async function closeIteration(
     ...(Object.keys(pageSteps).length > 0 ? { pageSteps } : {}),
     ...(diagrams.length > 0 ? { diagrams } : {}),
     ...(questions.length > 0 ? { questions } : {}),
+    ...(openQuestions.length > 0 ? { openQuestions } : {}),
     ...(measures.length > 0 ? { measures } : {}),
     ...(report
       ? { reportStatus: report.status, reportSummary: report.summary }

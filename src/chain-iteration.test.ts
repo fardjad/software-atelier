@@ -238,6 +238,49 @@ describe("closing an iteration", () => {
     );
   });
 
+  test("an open question of an archived page reopens no chain", async () => {
+    const { service, page, decide, chain, settle } = await setup();
+    await decide("d-a", ["a"], {
+      noWork: true,
+      noWorkApproval: { kind: "quote", quote: "Leave it" },
+    });
+    for (const id of ["shown", "asked"]) {
+      await service.upsertRecord(
+        "questions",
+        { title: `Which ${id}?`, phase: "discover" },
+        id,
+      );
+    }
+    await page("idea", "discover", "note", [], {
+      body: "An idea\n\n[[hyperagentic:question:shown]]\n",
+    });
+    const at = "2026-01-01T00:00:00.000Z";
+    await service.upsertRecord(
+      "grillings",
+      {
+        ...{ page: "idea", title: "Page idea", phase: "discover" },
+        ...{ status: "stopped", repeat: false, maxRounds: 1, startedAt: at },
+        rounds: [
+          {
+            ...{ by: "interview", summary: "", found: [], at },
+            questions: ["asked"],
+          },
+        ],
+      },
+      "grill-idea",
+    );
+    await settle();
+    expect(await chain("a")).toMatchObject({ gap: null });
+    const snap = await service.getSnapshot();
+    const choice = suggestIteration(snap, { keep: ["a"], add: ["idea"] });
+    const it = await service.closeIteration("", choice);
+    expect([...(artifactsOf(it).openQuestions ?? [])].sort()).toEqual([
+      "asked",
+      "shown",
+    ]);
+    expect(await chain("a")).toMatchObject({ gap: null });
+  });
+
   test("keeps the whole chain of a kept page", async () => {
     const { service, plan, settle } = await setup();
     await plan([step("s", ["a"]), step("t", ["b"])]);
@@ -346,7 +389,9 @@ describe("a discussion of two chains", () => {
     const { service, plan, page, settle } = await shared();
     await plan(steps);
     await settle();
-    await service.closeIteration();
+    const { summary } = await service.closeIteration();
+    // The copy is a page of the iteration as well.
+    expect(summary).toBe("Iteration #1 (2 pages)");
     await page("both", "discuss", "note", ["b"], { body: "Second text" });
     await service.upsertRecord(
       "diagrams",

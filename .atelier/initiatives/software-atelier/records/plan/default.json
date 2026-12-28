@@ -567,7 +567,9 @@
         "id": "chain-list",
         "title": "Show the list of all chains",
         "description": "A view **Chains** of the embedded Playbook at the top of Discover. The sidebar shows the views of a phase below its pages today (`buildPhaseChildren` in `PhaseOutline.tsx`), so Core gets a way for a view to say that it comes first. It has a row for each problem and the columns Problem, Discuss, Model, Plan, and Next, as in the table of the discussion. **Next** names the first gap and opens the right place: the question, the decision, the page, or the plan. For a missing discussion, accepted decision, model, or steps, it sends the work to an agent, with the usual menu to choose one. The task says which links to set, such as the problem in `dependsOn` of a discussion, because the agents learn them only later. The task for steps adds them to the plan and leaves the other steps as they are. If there is no page of the plan, for example after it was archived, the task creates one. The record of the plan then still has the old title, intent, checks, and measures, so the task writes new ones, with new ids for the measures. A new initiative starts without the phases Discuss and Model, so the action for a missing discussion or model turns the phase on first, or the sidebar would not show the page. `patchInitiative` does this, but `src/client.ts`, from which the views of a Playbook import, does not export it yet. Whether a model is needed can be answered in the row.\n\nA chain that ended without work says \"Decided: no work\" in the column Plan. If open steps keep it from being finished, **Next** sends a task that takes it out of this work: its problem, and the pages that no chain with work shares, leave `carriesOut`. A step that then carries out nothing is removed, together with the reviews that check only removed steps, and leaves the `dependsOn` of the reviews that stay. If a step with other work needs it, directly or through its reviews, it stays instead, because without it that step could never start.\n\nA finished chain says \"Finished\". It gets its action when **Close iteration** can archive whole chains. The start page shows how many chains have a gap and links to the list. An operation `list-chains` returns the same for agents. To know if a page still has the text of its template, it needs the templates that the browser uses, also those that an extension replaces. `OperationState` in Core does not have them today, so it gets them. Without a problem, the view says how to add the first one. A static export shows the list without actions.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T11:22:17.753Z",
+        "note": "The header stays in the window when you follow a link in the list, and \"Open the plan\" opens the step that is not done.",
         "role": "engineer",
         "dependsOn": [
           "chain-steps",
@@ -590,36 +592,60 @@
           "The checks under **Before you finish** pass, and the step is committed locally"
         ],
         "result": {
-          "next": "ChainList, PartState, and gapPath are in chain-list.tsx, the texts in chain-texts.ts, and the tasks in chain-tasks.ts. The phase of a missing page is turned on by the server together with the task, so src/client.ts does not export patchInitiative. A finished chain only says Finished until chain-dialog adds the action.",
+          "next": "Checked in Chromium. The cause was a hidden label that made the whole app scroll, and main is positioned now.",
           "changes": {
-            "files": [
-              "src/application/atelier-service.ts",
-              "src/application/contributor-command.ts",
-              "src/chain-list.test.ts",
-              "src/infrastructure/web/client/block-registry.ts",
-              "src/infrastructure/web/client/components/PhaseOutline.tsx",
-              "src/model/operations.ts",
-              "src/playbooks/hyperagentic/StartPage.tsx",
-              "src/playbooks/hyperagentic/chain-list.tsx",
-              "src/playbooks/hyperagentic/chain-tasks.ts",
-              "src/playbooks/hyperagentic/chain-texts.ts",
-              "src/playbooks/hyperagentic/chains.ts",
-              "src/playbooks/hyperagentic/client.tsx",
-              "src/playbooks/hyperagentic/list-chains.ts",
-              "src/playbooks/hyperagentic/playbook.ts",
-              "src/playbooks/hyperagentic/roles.ts",
-              "src/playbooks/hyperagentic/server.ts",
-              "src/playbooks/hyperagentic/start-page.ts"
-            ],
-            "fileCount": 17,
+            "files": [],
+            "fileCount": 0,
             "artifacts": [],
-            "size": 50555
+            "size": 0
           },
-          "taskId": "sig-81737c3c.7"
-        },
-        "findings": {
-          "from": "chain-review",
-          "text": "The whole scenario works: all ten gaps are the same in the browser and the CLI, only the finished chain moves into the iteration, and it keeps the earlier text. Four defects have to be corrected.\n1. Chains list: \"Answer the question\" can scroll the whole app, so the header leaves the window and does not come back. \"Open the plan\" opens the top of the plan and not the open step.\n2. Iteration: if a page without a chain is archived and it shows an open question, the question then belongs to other chains and reopens finished ones. The default title also counts no copies, but the header does.\n3. State of a chain: an archived step that was saved without a status counts as not done, and nothing in the browser corrects it.\n4. Documentation: the glossary and the explanation say that a chain ends as soon as you decide on no work. It also needs its open steps and questions to be done."
+          "checks": [
+            {
+              "check": "Each gap leads to the place where it can be closed",
+              "result": "passed"
+            },
+            {
+              "check": "The list, the start page, and `atelier hyperagentic list-chains` agree with each other",
+              "result": "passed"
+            },
+            {
+              "check": "Adding the steps of one chain does not change the other steps of the plan",
+              "result": "passed"
+            },
+            {
+              "check": "A person can use the list with the keyboard, and the state is not shown by color alone",
+              "result": "passed"
+            },
+            {
+              "check": "A test covers the operation",
+              "result": "passed"
+            },
+            {
+              "check": "In a new initiative, a discussion that you ask for in the list appears in the sidebar",
+              "result": "passed"
+            },
+            {
+              "check": "After the page of a plan was archived, the task for steps says to write the plan anew, with new ids for the measures",
+              "result": "passed"
+            },
+            {
+              "check": "For a chain with `noWork` and an open step, **Next** sends a task that takes the chain out of the open work, and says to keep a step that other work needs",
+              "result": "passed"
+            },
+            {
+              "check": "An extension replaces the template of the problem brief, and a page still has the text of that template: `list-chains` and the browser both say that the problem is not described yet",
+              "result": "passed"
+            },
+            {
+              "check": "The sidebar shows **Chains** above the pages of Discover",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-9280011d.2"
         }
       },
       {
@@ -1258,7 +1284,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T11:22:17.203Z"
+    "updatedAt": "2026-12-28T11:22:17.753Z"
   },
-  "updatedAt": "2026-12-28T11:22:17.329Z"
+  "updatedAt": "2026-12-28T11:22:17.906Z"
 }

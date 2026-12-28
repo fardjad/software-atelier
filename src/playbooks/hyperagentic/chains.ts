@@ -95,6 +95,8 @@ export interface IterationArtifacts {
   /** The diagrams and questions that a copy of a page shows, as they were. */
   readonly diagrams?: readonly Readonly<Record<string, unknown>>[];
   readonly questions?: readonly Readonly<Record<string, unknown>>[];
+  /** The ids of the questions that a page here asked, and that were open when it was archived. */
+  readonly openQuestions?: readonly string[];
   /** The ids of the measures of a plan whose page is here. */
   readonly measures?: readonly string[];
 }
