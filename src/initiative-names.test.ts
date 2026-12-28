@@ -58,7 +58,10 @@ async function serve(dir: string) {
 
 function start(dir: string, ...args: readonly string[]) {
   const proc = Bun.spawn(
-    [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
+    [
+      ...[process.execPath, "src/bin.ts", ...args],
+      ...["--format", "json", "--workspace", dir],
+    ],
     { stdout: "pipe", stderr: "pipe" },
   );
   cleanups.push(async () => {

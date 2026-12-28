@@ -171,7 +171,7 @@ test("the list, the start page, and the command agree with each other", async ()
     [
       ...[process.execPath, "--no-env-file", "--config=/dev/null"],
       ...[join(import.meta.dir, "bin.ts"), "hyperagentic", "list-chains"],
-      ...["--workspace", dir],
+      ...["--format", "json", "--workspace", dir],
     ],
     { stdout: "pipe", stderr: "pipe" },
   );

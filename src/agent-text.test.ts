@@ -3,11 +3,12 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listText, operationText } from "./application/agent-text.ts";
+import { listText } from "./application/agent-text.ts";
 import { AtelierService } from "./application/atelier-service.ts";
 import { runAtelierTool } from "./infrastructure/agents/atelier-tools.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
+import { operationText } from "./model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 let workspaceDir = "";

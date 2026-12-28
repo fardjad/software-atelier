@@ -71,8 +71,9 @@ export const allOperationsOf = (
 /** Without `run`, which is code. */
 export const describeOperation = ({
   run: _run,
+  text: _text,
   ...description
-}: Operation): Omit<Operation, "run"> => description;
+}: Operation): Omit<Operation, "run" | "text"> => description;
 
 export const describePhases = (phases: readonly PlaybookPhase[]) =>
   [...phases]

@@ -426,7 +426,10 @@ test("a failed comment is sent again, also without its old task", async () => {
 
 async function cli(dir: string, ...args: readonly string[]) {
   const proc = Bun.spawn(
-    [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
+    [
+      ...[process.execPath, "src/bin.ts", ...args],
+      ...["--format", "json", "--workspace", dir],
+    ],
     { stdout: "pipe", stderr: "pipe" },
   );
   const [stdout, stderr] = await Promise.all([

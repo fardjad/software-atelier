@@ -614,7 +614,9 @@ async function compareWith(
     const bodies = new Map<string, string>();
     for (const { slug } of PAGES) {
       const page = JSON.parse(
-        await atelier("page", "get", slug, "--no-guidance"),
+        await atelier(
+          ...["page", "get", slug, "--no-guidance", "--format", "json"],
+        ),
       ) as { body: string };
       bodies.set(slug, page.body);
     }

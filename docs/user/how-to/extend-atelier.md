@@ -125,6 +125,7 @@ If the id of the extension is `reviews`, agents find it with `atelier reviews --
 - Built-in agents get each operation as a tool, such as `reviews_mark_reviewed`.
 - `input` and `output` are JSON Schema. Atelier shows them to agents but does not check them, so validate the input in `run`.
 - Return problems the agent can solve as `conflicts`, and save nothing in that case. Throw an error for invalid input.
+- The result can be anything, so the CLI prints it as JSON. To print short text instead, give the operation a `text` function, which gets a result without conflicts and returns a string. `operationText` from `software-atelier/model` writes the usual form, with one line for each field. Atelier shows the first lines of a long text, and all of it with `--no-limit`. Conflicts then go to the error output. Scripts add `--format json`.
 - `applyChangeSet` checks every edit before it saves the first one. Use one call for everything that belongs together.
 - A name can be used only once across Core, Playbooks, and extensions. It cannot be `record`, `template`, or `phase`, because the command has these already.
 

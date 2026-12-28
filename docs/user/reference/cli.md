@@ -28,20 +28,45 @@ The program contains everything that built-in agents need, and starts a copy of 
 
 ## Options for all commands
 
-| Option              | Description                                                                                                       |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `--workspace <dir>` | The folder of the workspace. Without it, `ATELIER_WORKSPACE` applies, and then `.atelier`                         |
-| `--initiative <id>` | Read or change this initiative instead of the open one. `listen` and `controller` always need it                  |
-| `--verbose`         | Print everything that was saved. Without it, commands that save something only print a short confirmation as JSON |
-| `--help`, `-h`      | List all commands. After the id of a Playbook or an extension, list what it adds                                  |
-| `--skill`           | Print the instructions for agents. With `--workspace`, those of its Playbooks and extensions are included         |
-| `--version`, `-V`   | Print the version                                                                                                 |
+| Option              | Description                                                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `--workspace <dir>` | The folder of the workspace. Without it, `ATELIER_WORKSPACE` applies, and then `.atelier`                                        |
+| `--initiative <id>` | Read or change this initiative instead of the open one. `listen` and `controller` always need it                                 |
+| `--verbose`         | Print what is listed or saved completely. Without it, a list has one line for each entry, and saving prints a short confirmation |
+| `--format json`     | Print JSON instead of text, for a script. See [Output](#output)                                                                  |
+| `--no-limit`        | Print a list completely                                                                                                          |
+| `--from <n>`        | Start a list at this entry                                                                                                       |
+| `--help`, `-h`      | List all commands. After the id of a Playbook or an extension, list what it adds                                                 |
+| `--skill`           | Print the instructions for agents. With `--workspace`, those of its Playbooks and extensions are included                        |
+| `--version`, `-V`   | Print the version                                                                                                                |
 
 Commands that do not belong to one initiative refuse `--initiative`: `serve`, `init`, `initiative list`, `initiative create`, `initiative open`, and `playbook list`. `finish` and `signal renew` refuse it as well, because the claim says which initiative it is.
 
 An unknown command fails and points to `atelier --help` and `atelier --skill`.
 
 If the data of the workspace is older than Atelier, every command that opens it stops with exit code 1 and prints instructions for your coding agent. See [Upgrade a workspace](../how-to/upgrade-a-workspace.md).
+
+## Output
+
+Commands print short text, which a person or a model reads. It has the ids and revisions that the next command needs:
+
+```text
+$ atelier page patch retry-once --find "once" --replace "one time"
+Saved page:retry-once. revision: 1f0c9a7b2d4e6f81. Edits applied: 1
+```
+
+**This changed after version 0.2.0.** Up to that version, most commands printed JSON without an option. A script that reads the output needs `--format json` now, also for commands that save something, such as `finish` and `signal renew`. With it, every command prints the JSON that it printed before.
+
+These print JSON also without the option:
+
+- `listen`, because a program waits for it and reads its fields.
+- `<id> record get`, because you change the data and send it back with `--if-revision`. The revision is next to the data.
+- `operation describe`, and `--help` of an operation, which describe the input and the result as JSON Schema.
+- An operation of a Playbook or an extension that does not say how its result looks as text.
+
+A list that is longer than 350 lines or 10 KB shows its first entries, and says how many there are and how to get the rest: `--from <n>` starts at an entry, and `--no-limit` prints all of them. Some commands can also list less, such as `outline --phase` or `record list --match`. `--no-limit` also works for `search`, which shows 40 places without it. A page or a record that you ask for is always complete. `--format json` has no limit of its own.
+
+Errors go to the error output, and the command ends with exit code 1. This includes the conflicts of an operation that prints text.
 
 ## Commands of Core
 
@@ -57,7 +82,7 @@ These work with every Playbook.
 | `signal finish <signal-id>`  | Mark everything that is left in a signal as done                                                                            | `--summary`, `--claim`                                                                                 |
 | `signal renew <signal-id>`   | Extend a claim, also one that ran out if no other agent has the work yet                                                    | `--claim`, `--claim-for`                                                                               |
 | `signal release <signal-id>` | Give a claimed signal back, so that another agent can take it                                                               | `--claim`                                                                                              |
-| `result list [<step-id>]`    | Print one line for each plan step. With a step, only those that it depends on, that depend on it, or that somebody works on | `--format json`                                                                                        |
+| `result list [<step-id>]`    | Print one line for each plan step. With a step, only those that it depends on, that depend on it, or that somebody works on |                                                                                                        |
 | `result get <step-id>`       | Print what came of a plan step, or what it changed                                                                          | `--changes`, `--file`                                                                                  |
 
 `serve` is for local use only. It has no login, listens on `127.0.0.1`, and rejects requests from other websites. See [Local use only](../../../SECURITY.md#local-use-only). With `--self-dev`, it builds the browser code from the source of Atelier, and saving a file under `src/` rebuilds it and reloads open tabs.
@@ -80,15 +105,15 @@ These work with every Playbook.
 
 ### Initiatives
 
-| Command             | What it does                                                                        | Options                                   |
-| ------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------- |
-| `init`              | Create the first initiative of a workspace                                          | `--title`, `--id`, `--goal`, `--playbook` |
-| `initiative create` | Create another one                                                                  | `--title`, `--id`, `--goal`, `--playbook` |
-| `initiative list`   | List all initiatives, and those that cannot be used, with the reason                |                                           |
-| `initiative get`    | Print everything about the initiative as JSON, which can be long                    |                                           |
-| `initiative open`   | Open another one. Commands without `--initiative` and a new browser tab then use it | `--id`                                    |
-| `initiative update` | Change the title, the goal, or which phases are on                                  | `--title`, `--goal`, `--phases p1,p2`     |
-| `playbook list`     | List the Playbooks that an initiative can use                                       |                                           |
+| Command             | What it does                                                                                    | Options                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `init`              | Create the first initiative of a workspace                                                      | `--title`, `--id`, `--goal`, `--playbook` |
+| `initiative create` | Create another one                                                                              | `--title`, `--id`, `--goal`, `--playbook` |
+| `initiative list`   | List all initiatives, and those that cannot be used, with the reason                            |                                           |
+| `initiative get`    | Print a summary of the initiative. With `--format json`, everything about it, which can be long |                                           |
+| `initiative open`   | Open another one. Commands without `--initiative` and a new browser tab then use it             | `--id`                                    |
+| `initiative update` | Change the title, the goal, or which phases are on                                              | `--title`, `--goal`, `--phases p1,p2`     |
+| `playbook list`     | List the Playbooks that an initiative can use                                                   |                                           |
 
 The id of an initiative is the name of its folder. It has lowercase letters, digits, and single hyphens between them, and at most 50 characters. Without `--id`, it is made from the title. If another initiative has that id, the command fails, and you choose one with `--id`. A new title does not change the id.
 
@@ -98,9 +123,9 @@ In a workspace without an initiative, you can start the web app and a listener, 
 
 | Command             | What it does                                                               | Options                                                                                                                     |
 | ------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `outline`           | Print a short map of the initiative: phases, pages, and numbers of records |                                                                                                                             |
+| `outline`           | Print a short map of the initiative: phases, pages, and numbers of records | `--phase`                                                                                                                   |
 | `page list`         | List the pages                                                             | `--phase`                                                                                                                   |
-| `page get <slug>`   | Print one page as JSON                                                     | `--no-guidance`                                                                                                             |
+| `page get <slug>`   | Print one page completely, with its revision                               | `--no-guidance`                                                                                                             |
 | `page upsert`       | Create or replace a page                                                   | `--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--if-revision` |
 | `page patch <slug>` | Change a part of a page                                                    | `--find` and `--replace`, `--section` and `--replace`, `--append`, `--json`, `--if-revision`                                |
 | `page delete`       | Delete a page                                                              | `--slug`                                                                                                                    |
@@ -117,7 +142,7 @@ Reading and saving a page or a record prints its `revision`. Pass it with `--if-
 | `artifact get <id>` | Print a page or a record with what it builds on, what builds on it, and its comments                                                                         |                                                                                                              |
 | `drift`             | List drifted pages and records                                                                                                                               | `--all`                                                                                                      |
 | `reconcile`         | Confirm that drifted pages and records were checked and fit                                                                                                  | `--id id1,id2`                                                                                               |
-| `validate`          | Find broken links and placeholders, cycles, wrong Mermaid syntax, comments about something that was deleted, and what the rules of the Playbook do not allow | `--strict`, `--format json`                                                                                  |
+| `validate`          | Find broken links and placeholders, cycles, wrong Mermaid syntax, comments about something that was deleted, and what the rules of the Playbook do not allow | `--strict`                                                                                                   |
 | `search <query>`    | Search pages, records, comments, iterations, Atelier Impact, and the documentation in `docs/` of the project                                                 | `--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit` |
 
 The id of an artifact is `page:<slug>` or `record:<collection>:<id>`.
@@ -144,7 +169,7 @@ Core has one, `apply-change-set`, which edits several pages and records together
 | ----------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
 | `iteration close` | Move everything that is settled into a new iteration                                              | `--summary`, `--keep`, `--add` |
 | `iteration list`  | List the iterations                                                                               |                                |
-| `impact get`      | Print Atelier Impact                                                                              |                                |
+| `impact get`      | Print Atelier Impact, with each recorded measure as JSON                                          |                                |
 | `impact save`     | Save results of measures, the summary, and the outcome                                            | `--json <path-or-json>`        |
 | `export`          | Write a [website](../how-to/export-static-site.md) that shows the initiative and cannot change it | `--out`                        |
 
@@ -167,13 +192,13 @@ atelier impact save --json '{"summary": "Fewer complaints", "recordedMeasures": 
 
 [How built-in agents behave](built-in-agents.md) explains what the settings mean.
 
-| Command                          | What it does                                                        | Options                                  |
-| -------------------------------- | ------------------------------------------------------------------- | ---------------------------------------- |
-| `controller`                     | Run the built-in agents of one initiative until you press Ctrl+C    | `--initiative`, `--port`                 |
-| `role list`                      | List the roles                                                      | `--format json`                          |
-| `role tools [<role>,...\|all]`   | List the skills, MCP servers, and tools of roles, and which are on  | `--format json`                          |
-| `role set-tools <role>,...\|all` | Turn them on or off                                                 | `--disable`, `--enable`, `--format json` |
-| `agent list`                     | List your own agents that listen or have listened, with their roles | `--format json`                          |
+| Command                          | What it does                                                        | Options                  |
+| -------------------------------- | ------------------------------------------------------------------- | ------------------------ |
+| `controller`                     | Run the built-in agents of one initiative until you press Ctrl+C    | `--initiative`, `--port` |
+| `role list`                      | List the roles                                                      |                          |
+| `role tools [<role>,...\|all]`   | List the skills, MCP servers, and tools of roles, and which are on  |                          |
+| `role set-tools <role>,...\|all` | Turn them on or off                                                 | `--disable`, `--enable`  |
+| `agent list`                     | List your own agents that listen or have listened, with their roles |                          |
 
 The names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`, and a `*` matches anything. What you disable applies first, so this lets the researcher only read from a server called `docs`:
 
@@ -190,13 +215,15 @@ Each Playbook and each extension has a command with its id. It reaches everythin
 | Command                                | What it does                                                                            | Options                                          |
 | -------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `<id> --help`                          | List its collections, operations, phases, and commands                                  |                                                  |
-| `<id> record list <collection>`        | List the records of a collection                                                        | `--phase`                                        |
-| `<id> record get <collection> <id>`    | Print one record                                                                        |                                                  |
+| `<id> record list <collection>`        | List the records of a collection                                                        | `--phase`, `--match <text>`                      |
+| `<id> record get <collection> <id>`    | Print one record as JSON, with its revision                                             |                                                  |
 | `<id> record upsert <collection>`      | Create or replace a record                                                              | `--id`, `--json <path-or-json>`, `--if-revision` |
 | `<id> record delete <collection> <id>` | Delete a record                                                                         |                                                  |
 | `<id> template list`                   | List its page templates                                                                 |                                                  |
 | `<id> phase list`                      | List its phases                                                                         |                                                  |
 | `<id> <operation>`                     | Run one of its operations. With `--help`, print its input and its result as JSON Schema | `--json <path-or-json>`                          |
+
+`--match` lists only the records with this text in their id or data.
 
 The command fails if the initiative uses another Playbook, and names the right one. The command of an extension that adds to a Playbook works in every initiative that uses this Playbook.
 

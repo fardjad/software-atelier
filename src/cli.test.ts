@@ -7,7 +7,10 @@ test("page patch --section replaces or appends to a section", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-cli-"));
   const cli = async (...args: string[]) => {
     const proc = Bun.spawn(
-      [process.execPath, "run", "src/bin.ts", ...args, "--workspace", dir],
+      [
+        ...[process.execPath, "run", "src/bin.ts", ...args],
+        ...["--format", "json", "--workspace", dir],
+      ],
       { stdout: "pipe", stderr: "pipe" },
     );
     const [stdout, stderr, code] = await Promise.all([
@@ -44,7 +47,10 @@ test("impact save checks everything before it saves", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-cli-"));
   const cli = async (...args: string[]) => {
     const proc = Bun.spawn(
-      [process.execPath, "run", "src/bin.ts", ...args, "--workspace", dir],
+      [
+        ...[process.execPath, "run", "src/bin.ts", ...args],
+        ...["--format", "json", "--workspace", dir],
+      ],
       { stdout: "pipe", stderr: "pipe" },
     );
     const [stdout, stderr, code] = await Promise.all([

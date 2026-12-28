@@ -112,4 +112,9 @@ export interface Operation {
     input: Readonly<Record<string, unknown>>,
     ctx: OperationContext,
   ) => Promise<OperationResult>;
+  /**
+   * The result as text, which the CLI prints. It is only asked without conflicts. Without it, the
+   * CLI prints the JSON. `operationText` is the standard form.
+   */
+  readonly text?: (result: OperationResult) => string;
 }

@@ -7,14 +7,15 @@ import { z } from "zod";
 import {
   artifactText,
   type Drifted,
-  type FoundHit,
+  driftedOf,
+  foundHit,
   listText,
   outlineText,
   type ReadArtifact,
   recordContains,
-  recordLine,
+  recordLines,
   recordsText,
-  type SearchedHit,
+  searchedHits,
   searchText,
 } from "../../application/agent-text.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
@@ -30,7 +31,6 @@ import {
   computeRecordRevision,
   type JsonSchema,
   type Operation,
-  type SearchHit,
   type SearchScopeFilter,
 } from "../../model/index.ts";
 import { scanDocsExplorer } from "../docs/filesystem-docs-scanner.ts";
@@ -104,19 +104,7 @@ const found = z.looseObject({
 });
 
 const driftedArtifacts = async (service: AtelierService): Promise<Drifted> =>
-  new Map(
-    (await service.getSnapshot()).drift.nodes
-      .filter((node) => node.drifted)
-      .map((node) => [node.id, node.driftReasons.map((r) => r.upstreamId)]),
-  );
-
-const lineOf = async (service: AtelierService) => {
-  const specs = new Map(
-    (await service.listCollections()).map((spec) => [spec.id, spec]),
-  );
-  return (record: Parameters<typeof recordLine>[0]) =>
-    recordLine(record, specs.get(record.collection));
-};
+  driftedOf((await service.getSnapshot()).drift);
 
 const readOne = async (
   service: AtelierService,
@@ -137,23 +125,6 @@ const readOne = async (
   if (!record) throw new Error(`There is no record "${id}".`);
   return { id, revision: computeRecordRevision(record), record };
 };
-
-/** A hit with the id that `atelier_read` takes, if it is a page or a record. */
-const foundItem = ({
-  id,
-  groupKey: _,
-  initiativeId,
-  score: __,
-  ...hit
-}: SearchHit): FoundHit => ({
-  ...(hit.kind === "page" && hit.pageSlug
-    ? { id: `page:${hit.pageSlug}` }
-    : {}),
-  ...(hit.kind === "record"
-    ? { id: id.replace(`record:${initiativeId}:`, "record:") }
-    : {}),
-  ...hit,
-});
 
 const TOOLS: readonly Tool[] = [
   tool({
@@ -217,7 +188,7 @@ const TOOLS: readonly Tool[] = [
     output: z.array(found),
     run: async ({ collection, match, from }, { service }) => {
       const all = await service.listRecords(collection);
-      const line = await lineOf(service);
+      const line = recordLines(await service.listCollections());
       const data = all
         .filter((record) => !match || recordContains(record, match))
         .map((record) => ({
@@ -276,31 +247,18 @@ const TOOLS: readonly Tool[] = [
         filter,
         scanDocsExplorer(workspaceDir),
       );
-      const line = await lineOf(service);
-      const { records } = await service.getSnapshot();
-      const lines = new Map<string, string>(
-        Object.entries(records).flatMap(([name, list]) =>
-          list.map((r) => [`record:${name}:${r.id}`, line(r)] as const),
-        ),
+      const searched = searchedHits(
+        hits,
+        (await service.getSnapshot()).records,
+        await service.listCollections(),
       );
-      const searched = hits.map((hit): SearchedHit => {
-        const item = foundItem(hit);
-        const own = item.id ? lines.get(item.id) : undefined;
-        return {
-          ...item,
-          ...(own ? { line: own } : {}),
-          ...(hit.kind === "comment"
-            ? { commentId: hit.id.slice(hit.id.lastIndexOf(":") + 1) }
-            : {}),
-        };
-      });
       const start = (from ?? 1) - 1;
       return {
         text: searchText(query, searched, {
           ...(from ? { from } : {}),
           count: limit,
         }),
-        data: hits.slice(start, start + limit).map(foundItem),
+        data: hits.slice(start, start + limit).map(foundHit),
       };
     },
   }),

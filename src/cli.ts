@@ -3,10 +3,37 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ParseArgsConfig, parseArgs } from "node:util";
 import {
+  driftedOf,
+  outlineText,
+  searchedHits,
+  searchText,
+} from "./application/agent-text.ts";
+import {
   AtelierService,
   LISTENING_TTL_MS,
 } from "./application/atelier-service.ts";
-import { runContributorCommand } from "./application/contributor-command.ts";
+import {
+  artifactContextText,
+  cliList,
+  closedIterationText,
+  driftText,
+  finishText,
+  impactText,
+  initiativesText,
+  initiativeText,
+  iterationsText,
+  listView,
+  NO_LIMIT,
+  namedText,
+  onCommandLine,
+  pageListText,
+  pageText,
+  validationText,
+} from "./application/cli-text.ts";
+import {
+  operationOutput,
+  runContributorCommand,
+} from "./application/contributor-command.ts";
 import {
   allOperationsOf,
   describeOperation,
@@ -26,7 +53,7 @@ import {
 } from "./application/role-command.ts";
 import {
   findSource,
-  overviewText,
+  overviewLine,
   relatedSources,
   resultText,
 } from "./application/source-overview.ts";
@@ -48,9 +75,11 @@ import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-dia
 import { startAtelierServer } from "./infrastructure/web/server.ts";
 import { exportStaticSite } from "./infrastructure/web/static-export.ts";
 import {
+  computePageRevision,
   type ExternalAgent,
   type MarkdownPatchHunk,
   type Operation,
+  oneLine,
   type PageType,
   type PhaseId,
   type PlaybookBundle,
@@ -228,6 +257,8 @@ async function readJsonArg(value: string): Promise<unknown> {
 }
 
 const DEFAULT_PORT = 4173;
+/** How many places of a search are shown, if nothing else is asked for. */
+const SEARCH_COUNT = 40;
 
 /** Commands that concern the whole workspace instead of one initiative. */
 const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
@@ -258,6 +289,9 @@ const OPTIONS = {
     all: { type: "boolean", default: false },
     verbose: { type: "boolean", default: false },
     "no-guidance": { type: "boolean", default: false },
+    "no-limit": { type: "boolean", default: false },
+    from: { type: "string" },
+    match: { type: "string" },
     format: { type: "string" },
     target: { type: "string" },
     once: { type: "boolean", default: false },
@@ -331,17 +365,17 @@ Work with the browser and with agents:
     Marks everything that is left in a signal as done.
   signal renew <signal-id> --claim <claim-id> [--claim-for <minutes>]
   signal release <signal-id> [--claim <claim-id>]
-  result list [<step-id>] [--format json]
+  result list [<step-id>]
   result get <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]
 
 Built-in agents:
   controller --initiative <id> [--port <n>]
     Runs the agents of one initiative until you press Ctrl+C. The web app has to run on this port.
-  role list [--format json]
-  role tools [<role>,...|all] [--format json]
-  role set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...] [--format json]
+  role list
+  role tools [<role>,...|all]
+  role set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...]
     Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.
-  agent list [--format json]
+  agent list
     Lists external agents that listen or have listened.
 
 Initiatives:
@@ -354,7 +388,7 @@ Initiatives:
   playbook list
 
 Pages:
-  outline
+  outline [--phase <p>]
   page list [--phase <p>] [--verbose]
   page get <slug> [--no-guidance]
   page upsert --slug <s> --phase <p> --title <t> [--type <page type>] [--order <n>] [--parent <slug>] [--depends-on a,b]
@@ -371,7 +405,7 @@ Pages and records:
     record:<collection>:<id>.
   drift [--all]
   reconcile [--id id1,id2] [--verbose]
-  validate [--strict] [--format json]
+  validate [--strict]
   search <query> [--scope all|docs|workspace] [--path <prefix>] [--phase <p>] [--page <slug>] [--tree <slug>]
          [--collection <name>] [--kind <csv>] [--limit <n>]
   operation list
@@ -393,6 +427,15 @@ Iterations and Atelier Impact:
 Playbooks and extensions:
   <id> --help
     Each Playbook and extension has a command with its records, page templates, phases, and operations.
+
+Output:
+  Commands print short text, with the ids and revisions that the next command needs.
+  --format json       Print JSON instead, for a script. listen, record get, operation describe, and
+                      --help of an operation print JSON without it.
+  --no-limit          Print a list completely. Without it, a list over 350 lines or 10 KB says how many
+                      entries there are and how to get the rest.
+  --from <n>          Start a list at this entry.
+  --verbose           Print what is listed or saved completely.
 
 Options:
   --workspace <dir>   The folder of the workspace. Without it, .atelier
@@ -493,6 +536,16 @@ export async function runCli(
     return;
   }
 
+  if (values.format && values.format !== "json" && values.format !== "text") {
+    throw new Error("--format must be json or text.");
+  }
+  const asJson = values.format === "json";
+  const view = listView(values.from, values["no-limit"]);
+  /** What a script gets, or else what a person or a model reads. */
+  const print = async (
+    json: () => string,
+    text: () => string | Promise<string>,
+  ) => console.log(asJson ? json() : await text());
   const workspaceDir = resolveWorkspaceDir(values.workspace);
   const verbose = Boolean(values.verbose);
   const ifRevision = values["if-revision"];
@@ -504,6 +557,8 @@ export async function runCli(
     origin: name === "serve" ? "browser" : "cli",
     changes: new GitChangeTracker(workspaceDir, repo),
   });
+
+  const drifted = async () => driftedOf((await service.getSnapshot()).drift);
 
   const extensions = await loadWorkspaceExtensions(workspaceDir);
   registerExtensionPlaybooks(service, extensions);
@@ -526,6 +581,9 @@ export async function runCli(
         phase: values.phase,
         ifRevision,
         verbose,
+        json: asJson,
+        view,
+        match: values.match,
         readJson: async () =>
           json === undefined ? undefined : readJsonArg(json),
       }).catch((err: unknown) => {
@@ -533,7 +591,8 @@ export async function runCli(
         throw new Error(`${err.message} Set it with --id.`);
       });
       if (!result) throw unknownCommand([command, ...args.slice(0, 2)]);
-      console.log(result.text);
+      if (result.error) console.error(result.text);
+      else console.log(result.text);
       if (result.failed) process.exitCode = 1;
     };
     return values.initiative === undefined
@@ -592,7 +651,11 @@ export async function runCli(
         if (!(err instanceof InitiativeIdError)) throw err;
         throw new Error(`${err.message} Set it with --id.`);
       });
-    console.log(JSON.stringify(initiative, null, 2));
+    await print(
+      () => JSON.stringify(initiative, null, 2),
+      () =>
+        `Created the initiative ${initiative.id} (${oneLine(initiative.title)}) with the Playbook ${initiative.playbookId}.`,
+    );
   }
 
   async function execute(): Promise<void> {
@@ -774,24 +837,27 @@ export async function runCli(
           agent || undefined,
           completed.initiativeId,
         );
-        if (verbose) {
-          console.log(
-            JSON.stringify(
-              { ...completed, nextStep: { listenAgain } },
-              null,
-              2,
-            ),
-          );
-        } else {
-          console.log(
-            JSON.stringify({
-              ok: true,
-              id: completed.id,
-              status: completed.status,
-              listenAgain,
-            }),
-          );
-        }
+        await print(
+          () =>
+            verbose
+              ? JSON.stringify(
+                  { ...completed, nextStep: { listenAgain } },
+                  null,
+                  2,
+                )
+              : JSON.stringify({
+                  ok: true,
+                  id: completed.id,
+                  status: completed.status,
+                  listenAgain,
+                }),
+          () =>
+            [
+              `Finished signal ${completed.id}. status: ${completed.status}`,
+              `listenAgain: ${listenAgain}`,
+              ...(verbose ? [JSON.stringify(completed, null, 1)] : []),
+            ].join("\n"),
+        );
         break;
       }
 
@@ -819,25 +885,23 @@ export async function runCli(
           ...(values.about ? { about: values.about } : {}),
           ...waitingFor(awaited),
         });
-        console.log(
-          JSON.stringify({
-            ok: true,
-            ...outcome,
-            ...(outcome.answer
-              ? {
-                  note: "This is already settled, so nothing waits for it. Continue with the answer.",
-                }
-              : {}),
-            ...(outcome.remaining.length === 0
-              ? {
-                  listenAgain: listenAgainCommand(
-                    values.workspace,
-                    undefined,
-                    agent,
-                  ),
-                }
-              : {}),
-          }),
+        const listenAgain =
+          outcome.remaining.length === 0
+            ? listenAgainCommand(values.workspace, undefined, agent)
+            : undefined;
+        await print(
+          () =>
+            JSON.stringify({
+              ok: true,
+              ...outcome,
+              ...(outcome.answer
+                ? {
+                    note: "This is already settled, so nothing waits for it. Continue with the answer.",
+                  }
+                : {}),
+              ...(listenAgain ? { listenAgain } : {}),
+            }),
+          () => finishText(outcome, listenAgain),
         );
         break;
       }
@@ -848,11 +912,17 @@ export async function runCli(
         const shown = id
           ? relatedSources(findSource(sources, id), sources)
           : sources;
-        console.log(
-          values.format === "json"
-            ? JSON.stringify(shown, null, 2)
-            : overviewText(shown) ||
-                (id ? `Nothing is related to "${id}".` : "There are no steps."),
+        await print(
+          () => JSON.stringify(shown, null, 2),
+          () =>
+            cliList(view, {
+              entries: shown.map(overviewLine),
+              what: "Steps",
+              empty: id
+                ? `Nothing is related to "${id}".`
+                : "There are no steps.",
+              more: onCommandLine("For only what is related, name a step."),
+            }),
         );
         break;
       }
@@ -891,12 +961,15 @@ export async function runCli(
           values.claim,
           parseClaimForMs(values["claim-for"]),
         );
-        console.log(
-          JSON.stringify({
-            ok: true,
-            id: renewed.id,
-            claimExpiresAt: renewed.claimExpiresAt,
-          }),
+        await print(
+          () =>
+            JSON.stringify({
+              ok: true,
+              id: renewed.id,
+              claimExpiresAt: renewed.claimExpiresAt,
+            }),
+          () =>
+            `Renewed signal ${renewed.id}. claimExpiresAt: ${renewed.claimExpiresAt}`,
         );
         break;
       }
@@ -905,12 +978,14 @@ export async function runCli(
         const id = args[0];
         if (!id) throw new Error("Usage: atelier signal release <signal-id>");
         const released = await service.releaseSignal(id, values.claim);
-        console.log(
-          JSON.stringify({
-            ok: true,
-            id: released.id,
-            status: released.status,
-          }),
+        await print(
+          () =>
+            JSON.stringify({
+              ok: true,
+              id: released.id,
+              status: released.status,
+            }),
+          () => `Released signal ${released.id}. status: ${released.status}`,
         );
         break;
       }
@@ -945,28 +1020,52 @@ export async function runCli(
               }
             : {}),
         });
-        console.log(JSON.stringify(initiative, null, 2));
+        await print(
+          () => JSON.stringify(initiative, null, 2),
+          () =>
+            [
+              `Saved the initiative ${initiative.id}.`,
+              `title: ${oneLine(initiative.title)}`,
+              `goal: ${oneLine(initiative.goal)}`,
+              `phases: ${initiative.enabledPhases.join(", ")}`,
+            ].join("\n"),
+        );
         break;
       }
 
       case "playbook list": {
         const list = await service.listPlaybooks();
-        console.log(JSON.stringify({ playbooks: list }, null, 2));
+        await print(
+          () => JSON.stringify({ playbooks: list }, null, 2),
+          () =>
+            namedText(
+              list.map((p) => ({
+                name: p.id,
+                description: `${p.name}: ${p.description}`,
+              })),
+              "Playbooks",
+              view,
+            ),
+        );
         break;
       }
 
       case "initiative list": {
         const initiatives = await service.listInitiatives();
         const refusedInitiatives = await service.listRefusedInitiatives();
-        console.log(
-          JSON.stringify(
-            {
-              initiatives,
-              ...(refusedInitiatives.length > 0 ? { refusedInitiatives } : {}),
-            },
-            null,
-            2,
-          ),
+        await print(
+          () =>
+            JSON.stringify(
+              {
+                initiatives,
+                ...(refusedInitiatives.length > 0
+                  ? { refusedInitiatives }
+                  : {}),
+              },
+              null,
+              2,
+            ),
+          () => initiativesText(initiatives, refusedInitiatives, view),
         );
         break;
       }
@@ -981,7 +1080,11 @@ export async function runCli(
         const id = values.id ?? args[0];
         if (!id) throw new Error("Required: --id <initiative-id>");
         const initiative = await service.openInitiative(id);
-        console.log(JSON.stringify(initiative, null, 2));
+        await print(
+          () => JSON.stringify(initiative, null, 2),
+          () =>
+            `Opened the initiative ${initiative.id} (${oneLine(initiative.title)}).`,
+        );
         break;
       }
 
@@ -989,21 +1092,49 @@ export async function runCli(
         const created = await service.scaffoldMissingTemplates(
           values.phase as PhaseId | undefined,
         );
-        console.log(
-          JSON.stringify(
-            verbose
-              ? { created }
-              : { ok: true, createdSlugs: created.map((p) => p.slug) },
-            null,
-            2,
-          ),
+        await print(
+          () =>
+            JSON.stringify(
+              verbose
+                ? { created }
+                : { ok: true, createdSlugs: created.map((p) => p.slug) },
+              null,
+              2,
+            ),
+          async () => {
+            const changed = await drifted();
+            return cliList(view, {
+              entries: created.map((p) =>
+                verbose
+                  ? pageText(p, changed, true)
+                  : `page:${p.slug}  revision: ${computePageRevision(p)}`,
+              ),
+              what: "Created pages",
+              empty: "No page was missing, so none was created.",
+              more: () =>
+                "The others were created as well. `atelier page list` names them.",
+            });
+          },
         );
         break;
       }
 
       case "outline": {
         const outline = await service.getOutline();
-        console.log(JSON.stringify(outline));
+        await print(
+          () => JSON.stringify(outline),
+          async () =>
+            outlineText(outline, await drifted(), {
+              phase: values.phase,
+              from: view.from,
+              limit: view.limit,
+              more: onCommandLine("For only one phase, add --phase."),
+              driftedRest: ", which `atelier drift` lists",
+              ...(view.limit === NO_LIMIT
+                ? { driftedShown: Number.POSITIVE_INFINITY }
+                : {}),
+            }),
+        );
         break;
       }
 
@@ -1011,29 +1142,55 @@ export async function runCli(
         const targetId = args[0];
         if (!targetId) throw new Error("Usage: atelier artifact get <id>");
         const ctx = await service.getContextFor(targetId);
-        console.log(JSON.stringify(ctx, null, 2));
+        await print(
+          () => JSON.stringify(ctx, null, 2),
+          () =>
+            artifactContextText(
+              targetId.includes(":") ? targetId : `page:${targetId}`,
+              ctx,
+              view,
+            ),
+        );
         break;
       }
 
       case "initiative get": {
         const snap = await service.getSnapshot();
-        console.log(JSON.stringify(snap, null, 2));
+        await print(
+          () => JSON.stringify(snap, null, 2),
+          () => initiativeText(snap),
+        );
         break;
       }
 
       case "page list": {
         const pages = await service.listPages(values.phase);
-        const compact = pages.map((p) => ({
-          slug: p.slug,
-          phase: p.phase,
-          pageType: p.pageType,
-          ...(p.playbook ? { playbook: p.playbook } : {}),
-          order: p.order,
-          ...(p.parentSlug ? { parentSlug: p.parentSlug } : {}),
-          title: p.title,
-          summary: p.summary,
-        }));
-        console.log(JSON.stringify(verbose ? pages : compact, null, 2));
+        await print(
+          () =>
+            JSON.stringify(
+              verbose
+                ? pages
+                : pages.map((p) => ({
+                    slug: p.slug,
+                    phase: p.phase,
+                    pageType: p.pageType,
+                    ...(p.playbook ? { playbook: p.playbook } : {}),
+                    order: p.order,
+                    ...(p.parentSlug ? { parentSlug: p.parentSlug } : {}),
+                    title: p.title,
+                    summary: p.summary,
+                  })),
+              null,
+              2,
+            ),
+          async () =>
+            pageListText(pages, {
+              phase: values.phase,
+              drifted: await drifted(),
+              complete: verbose,
+              view,
+            }),
+        );
         break;
       }
 
@@ -1041,11 +1198,20 @@ export async function runCli(
         const slug = args[0] ?? values.slug;
         if (!slug) throw new Error("Usage: atelier page get <slug>");
         const page = await service.getPage(slug);
-        if (!page) throw new Error(`Page "${slug}" not found`);
-        const out = values["no-guidance"]
-          ? { ...page, guidance: undefined }
-          : page;
-        console.log(JSON.stringify(out, null, 2));
+        if (!page) {
+          throw new Error(
+            `Page "${slug}" not found. \`atelier outline\` lists the pages.`,
+          );
+        }
+        await print(
+          () =>
+            JSON.stringify(
+              values["no-guidance"] ? { ...page, guidance: undefined } : page,
+              null,
+              2,
+            ),
+          async () => pageText(page, await drifted(), !values["no-guidance"]),
+        );
         break;
       }
 
@@ -1076,19 +1242,23 @@ export async function runCli(
           body: values.body ?? "",
           ...(ifRevision !== undefined ? { ifRevision } : {}),
         });
-        if (verbose) {
-          console.log(JSON.stringify(page, null, 2));
-        } else {
-          console.log(
-            JSON.stringify({
-              ok: true,
-              slug: page.slug,
-              phase: page.phase,
-              updatedAt: page.updatedAt,
-              revision: page.revision,
-            }),
-          );
-        }
+        await print(
+          () =>
+            verbose
+              ? JSON.stringify(page, null, 2)
+              : JSON.stringify({
+                  ok: true,
+                  slug: page.slug,
+                  phase: page.phase,
+                  updatedAt: page.updatedAt,
+                  revision: page.revision,
+                }),
+          async () =>
+            [
+              `Saved page:${page.slug}. revision: ${page.revision}`,
+              ...(verbose ? [pageText(page, await drifted(), true)] : []),
+            ].join("\n"),
+        );
         break;
       }
 
@@ -1127,19 +1297,23 @@ export async function runCli(
           hunks,
           ifRevision !== undefined ? { ifRevision } : {},
         );
-        if (verbose) {
-          console.log(JSON.stringify(res, null, 2));
-        } else {
-          console.log(
-            JSON.stringify({
-              ok: true,
-              slug: res.page.slug,
-              applied: res.applied,
-              updatedAt: res.page.updatedAt,
-              revision: res.page.revision,
-            }),
-          );
-        }
+        await print(
+          () =>
+            verbose
+              ? JSON.stringify(res, null, 2)
+              : JSON.stringify({
+                  ok: true,
+                  slug: res.page.slug,
+                  applied: res.applied,
+                  updatedAt: res.page.updatedAt,
+                  revision: res.page.revision,
+                }),
+          async () =>
+            [
+              `Saved page:${res.page.slug}. revision: ${res.page.revision}. Edits applied: ${res.applied}`,
+              ...(verbose ? [pageText(res.page, await drifted(), true)] : []),
+            ].join("\n"),
+        );
         break;
       }
 
@@ -1147,23 +1321,25 @@ export async function runCli(
         const slug = values.slug ?? args[0];
         if (!slug) throw new Error("Required: --slug <slug>");
         await service.deletePage(slug);
-        console.log(JSON.stringify({ ok: true, slug }));
-        break;
-      }
-
-      case "operation list": {
-        console.log(
-          JSON.stringify(
-            service.playbookRegistry
-              .coreOperations()
-              .map(({ name, description }) => ({ name, description })),
-            null,
-            2,
-          ),
+        await print(
+          () => JSON.stringify({ ok: true, slug }),
+          () => `Deleted page:${slug}.`,
         );
         break;
       }
 
+      case "operation list": {
+        const operations = service.playbookRegistry
+          .coreOperations()
+          .map(({ name, description }) => ({ name, description }));
+        await print(
+          () => JSON.stringify(operations, null, 2),
+          () => namedText(operations, "Operations of Core", view),
+        );
+        break;
+      }
+
+      // It describes an input and a result as JSON Schema, so it is always JSON.
       case "operation describe": {
         console.log(
           JSON.stringify(describeOperation(coreOperation(args[0])), null, 2),
@@ -1172,15 +1348,19 @@ export async function runCli(
       }
 
       case "operation run": {
-        const { name: operation } = coreOperation(args[0]);
+        const operation = coreOperation(args[0]);
         if (!values.json) throw new Error("Required: --json <path-or-json>");
         const result = await service.runOperation(
-          operation,
+          operation.name,
           await readJsonArg(values.json),
         );
-        const ok = result.conflicts.length === 0;
-        console.log(JSON.stringify({ ok, ...result }));
-        if (!ok) process.exitCode = 1;
+        const output = operationOutput(operation, result, {
+          json: asJson,
+          view,
+        });
+        if (output.error) console.error(output.text);
+        else console.log(output.text);
+        if (output.failed) process.exitCode = 1;
         break;
       }
 
@@ -1194,16 +1374,15 @@ export async function runCli(
             args,
             enable: values.enable,
             disable: values.disable,
-            json: values.format === "json",
+            json: asJson,
+            view,
           }),
         );
         break;
       }
 
       case "agent list": {
-        console.log(
-          await listExternalAgentsText(service, values.format === "json"),
-        );
+        console.log(await listExternalAgentsText(service, asJson, view));
         break;
       }
 
@@ -1215,43 +1394,50 @@ export async function runCli(
             ? suggestIteration(await service.getSnapshot(), { keep, add })
             : undefined,
         );
-        console.log(
-          verbose
-            ? JSON.stringify(iteration, null, 2)
-            : JSON.stringify({
-                ok: true,
-                id: iteration.id,
-                number: iteration.number,
-                closedAt: iteration.closedAt,
-                summary: iteration.summary,
-              }),
+        await print(
+          () =>
+            verbose
+              ? JSON.stringify(iteration, null, 2)
+              : JSON.stringify({
+                  ok: true,
+                  id: iteration.id,
+                  number: iteration.number,
+                  closedAt: iteration.closedAt,
+                  summary: iteration.summary,
+                }),
+          () => closedIterationText(iteration, verbose),
         );
         break;
       }
 
       case "iteration list": {
         const list = await service.listIterations();
-        console.log(
-          JSON.stringify(
-            verbose
-              ? list
-              : list.map((it) => ({
-                  id: it.id,
-                  number: it.number,
-                  closedAt: it.closedAt,
-                  summary: it.summary,
-                  phases: Object.keys(it.pagesByPhase),
-                })),
-            null,
-            2,
-          ),
+        await print(
+          () =>
+            JSON.stringify(
+              verbose
+                ? list
+                : list.map((it) => ({
+                    id: it.id,
+                    number: it.number,
+                    closedAt: it.closedAt,
+                    summary: it.summary,
+                    phases: Object.keys(it.pagesByPhase),
+                  })),
+              null,
+              2,
+            ),
+          () => iterationsText(list, verbose, view),
         );
         break;
       }
 
       case "impact get": {
         const snap = await service.getSnapshot();
-        console.log(JSON.stringify(snap.impact, null, 2));
+        await print(
+          () => JSON.stringify(snap.impact, null, 2),
+          () => impactText(snap.impact, view),
+        );
         break;
       }
 
@@ -1259,43 +1445,47 @@ export async function runCli(
         if (!values.json) throw new Error("Required: --json <path-or-json>");
         const data = parseImpact(await readJsonArg(values.json));
         const saved = await service.saveImpact(data);
-        const snap = await service.getSnapshot();
-        if (verbose) {
-          console.log(JSON.stringify(snap.impact, null, 2));
-        } else {
-          console.log(
-            JSON.stringify({
-              ok: true,
-              outcome: snap.impact.outcome,
-              metCount: snap.impact.metCount,
-              evaluatedCount: snap.impact.evaluatedCount,
-              updatedAt: saved.updatedAt,
-            }),
-          );
-        }
+        const { impact } = await service.getSnapshot();
+        await print(
+          () =>
+            verbose
+              ? JSON.stringify(impact, null, 2)
+              : JSON.stringify({
+                  ok: true,
+                  outcome: impact.outcome,
+                  metCount: impact.metCount,
+                  evaluatedCount: impact.evaluatedCount,
+                  updatedAt: saved.updatedAt,
+                }),
+          () =>
+            verbose
+              ? impactText(impact, view)
+              : `Saved Atelier Impact. outcome: ${impact.outcome}. Measures met: ${impact.metCount} of ${impact.evaluatedCount}.`,
+        );
         break;
       }
 
       case "drift": {
-        const snap = await service.getSnapshot();
-        if (values.all || verbose) {
-          console.log(JSON.stringify(snap.drift, null, 2));
-        } else {
-          console.log(
-            JSON.stringify({
-              driftedCount: snap.drift.driftedCount,
-              upToDateCount: snap.drift.upToDateCount,
-              drifted: snap.drift.nodes
-                .filter((n) => n.drifted)
-                .map((n) => ({
-                  id: n.id,
-                  phase: n.phase,
-                  label: n.label,
-                  reasons: n.driftReasons.map((r) => r.upstreamId),
-                })),
-            }),
-          );
-        }
+        const { drift } = await service.getSnapshot();
+        const all = Boolean(values.all) || verbose;
+        await print(
+          () =>
+            all
+              ? JSON.stringify(drift, null, 2)
+              : JSON.stringify({
+                  driftedCount: drift.driftedCount,
+                  upToDateCount: drift.upToDateCount,
+                  drifted: drift.nodes
+                    .filter((n) => n.drifted)
+                    .map((n) => ({
+                      id: n.id,
+                      phase: n.phase,
+                      label: n.label,
+                      reasons: n.driftReasons.map((r) => r.upstreamId),
+                    })),
+                }),
+          () => driftText(drift, all, view),
+        );
         break;
       }
 
@@ -1309,22 +1499,33 @@ export async function runCli(
             ? args
             : undefined;
         const result = await service.markArtifactsReconciled(ids);
-        console.log(JSON.stringify({ ok: true, ...result }));
+        await print(
+          () => JSON.stringify({ ok: true, ...result }),
+          () =>
+            [
+              cliList(view, {
+                entries: result.reconciled,
+                what: "Reconciled",
+                empty: "Nothing had to be reconciled.",
+                more: () =>
+                  "The others were reconciled as well. `atelier drift` shows what is still drifted.",
+              }),
+              `Drifted: ${result.driftedCount}. Up to date: ${result.upToDateCount}.`,
+            ].join("\n"),
+        );
         break;
       }
 
       case "validate": {
         const report = await service.validateInitiative();
         const failed =
-          !report.valid || (values.strict && report.summary.warningCount > 0);
-        if (values.format === "json" || failed) {
-          console.log(JSON.stringify(report, null, 2));
-        } else {
-          console.log(
-            `Workspace valid: ${report.summary.pageCount} pages, ${report.summary.recordCount} records, ${report.summary.inlineMermaidCount} inline Mermaid blocks (${report.summary.errorCount} errors, ${report.summary.warningCount} warnings).`,
-          );
-        }
-        if (failed) process.exit(1);
+          !report.valid ||
+          Boolean(values.strict && report.summary.warningCount > 0);
+        await print(
+          () => JSON.stringify(report, null, 2),
+          () => validationText(report, failed, view),
+        );
+        if (failed) process.exitCode = 1;
         break;
       }
 
@@ -1349,17 +1550,42 @@ export async function runCli(
             : {}),
           ...(values.limit ? { limit: Number(values.limit) } : {}),
         };
-        const res = await service.search(query, filter, docs);
+        /** As many as the index gives without a limit of its own. */
+        const count = view.limit === NO_LIMIT ? Infinity : filter.limit;
+        if (asJson) {
+          const { hits } = await service.search(
+            query,
+            { ...filter, ...(count === Infinity ? { limit: count } : {}) },
+            docs,
+          );
+          console.log(
+            JSON.stringify(
+              { query, count: hits.length, filter, hits },
+              null,
+              2,
+            ),
+          );
+          break;
+        }
+        // All of them, to say how many there are.
+        const { hits } = await service.search(
+          query,
+          { ...filter, limit: Infinity },
+          docs,
+        );
+        const { records } = await service.getSnapshot();
         console.log(
-          JSON.stringify(
+          searchText(
+            query,
+            searchedHits(hits, records, await service.listCollections()),
             {
-              query,
-              count: res.hits.length,
-              filter,
-              hits: res.hits,
+              from: view.from,
+              count: count ?? SEARCH_COUNT,
+              limit: view.limit,
+              more: onCommandLine(
+                "For fewer, add --collection, --page, or more words.",
+              ),
             },
-            null,
-            2,
           ),
         );
         break;
@@ -1369,7 +1595,10 @@ export async function runCli(
         if (!values.out) throw new Error("Required: --out <dir>");
         const outDir = resolve(values.out);
         await exportStaticSite({ service, workspaceDir, outDir });
-        console.log(JSON.stringify({ ok: true, outDir }));
+        await print(
+          () => JSON.stringify({ ok: true, outDir }),
+          () => `Exported to ${outDir}.`,
+        );
         break;
       }
 

@@ -75,6 +75,13 @@ function openService(workspace: string): AtelierService {
   );
 }
 
+/** A value from the text that a command prints, such as the revision. */
+function fieldOf(text: string, name: string): string {
+  const value = new RegExp(`^${name}: (.+)$`, "m").exec(text)?.[1];
+  if (!value) throw new Error(`There is no "${name}" in: ${text}`);
+  return value;
+}
+
 const USE_TEN = { find: "15 minutes", replace: "10 minutes" };
 
 const DECISION = {
@@ -136,10 +143,9 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
   };
   const pages = [];
   for (const slug of PAGES) {
-    const page = JSON.parse(
-      await agent.run("page", "get", slug, "--no-guidance"),
-    ) as { readonly revision: string };
-    pages.push({ slug, revision: page.revision, patches: [USE_TEN] });
+    const page = await agent.run("page", "get", slug, "--no-guidance");
+    const revision = fieldOf(page, "revision");
+    pages.push({ slug, revision, patches: [USE_TEN] });
   }
   await agent.run(
     "operation",
@@ -199,18 +205,17 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
   );
 
   const agent = new Agent(workspace);
-  const { artifact, directDownstreams } = JSON.parse(
-    await agent.run("artifact", "get", "record:decisions:dec-expiry"),
-  ) as {
-    readonly artifact: { readonly revision: string };
-    readonly directDownstreams: readonly string[];
-  };
+  const decision = await agent.run(
+    "artifact",
+    "get",
+    "record:decisions:dec-expiry",
+  );
   const pages = [];
-  for (const slug of directDownstreams.map((id) => id.slice(5))) {
-    const page = JSON.parse(
-      await agent.run("page", "get", slug, "--no-guidance"),
-    ) as { readonly revision: string };
-    pages.push({ slug, revision: page.revision, patches: [USE_TEN] });
+  for (const id of fieldOf(decision, "used by").split(", ")) {
+    const slug = id.slice("page:".length);
+    const page = await agent.run("page", "get", slug, "--no-guidance");
+    const revision = fieldOf(page, "revision");
+    pages.push({ slug, revision, patches: [USE_TEN] });
   }
   await agent.run(
     "hyperagentic",
@@ -218,7 +223,7 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
     "--json",
     JSON.stringify({
       decision: "dec-expiry",
-      revision: artifact.revision,
+      revision: fieldOf(decision, "revision"),
       pages,
     }),
   );

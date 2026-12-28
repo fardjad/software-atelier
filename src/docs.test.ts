@@ -132,7 +132,9 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       return stdout.toString();
     };
     const nextIs = async (text: string) => {
-      const list = JSON.parse(await run("atelier hyperagentic list-chains"));
+      const list = JSON.parse(
+        await run("atelier hyperagentic list-chains --format json"),
+      );
       expect(list.data.chains[0]?.gap?.text).toBe(text);
     };
     const [describe, discuss, model, decide, plan, close] = commands as [

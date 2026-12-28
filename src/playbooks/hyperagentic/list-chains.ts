@@ -1,5 +1,10 @@
 import { z } from "zod";
-import type { JsonSchema, Operation } from "../../model/index.ts";
+import {
+  type JsonSchema,
+  type Operation,
+  type OperationResult,
+  oneLine,
+} from "../../model/index.ts";
 import { gapText, partText } from "./chain-texts.ts";
 import {
   CHAIN_GAPS,
@@ -35,12 +40,30 @@ const outputSchema = z.object({
   ),
 });
 
+/** One line for each chain, with what is missing first. */
+function chainsText({ data }: OperationResult): string {
+  const { chains } = data as z.infer<typeof outputSchema>;
+  return [
+    `Chains (${chains.length}):`,
+    ...chains.map(({ problem, title, pages, steps, parts, gap }) =>
+      [
+        `${problem}  ${oneLine(title)}`,
+        CHAIN_PARTS.map((part) => `${part} ${parts[part]?.state}`).join(", "),
+        gap ? `missing first: ${oneLine(gap.text)}` : "finished",
+        `pages: ${pages.join(", ")}`,
+        ...(steps.length > 0 ? [`steps: ${steps.join(", ")}`] : []),
+      ].join(" | "),
+    ),
+  ].join("\n");
+}
+
 export const listChains: Operation = {
   name: "list-chains",
   description:
     "Lists the chain of each problem: its discussion, its model, the steps of the plan, and what is missing first.",
   input: z.toJSONSchema(z.strictObject({}), { io: "input" }) as JsonSchema,
   output: z.toJSONSchema(outputSchema) as JsonSchema,
+  text: chainsText,
 
   run: async (raw, ctx) => {
     z.strictObject({}).parse(raw);

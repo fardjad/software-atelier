@@ -6,7 +6,6 @@
 import { dirname } from "node:path";
 import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
-import { operationText } from "../../application/agent-text.ts";
 import type { KnownTools } from "../../application/agent-tools.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import { operationToolName } from "../../application/core-commands.ts";
@@ -14,7 +13,11 @@ import { InitiativeNotFoundError } from "../../application/initiative-errors.ts"
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import type { InitiativeRef } from "../../application/ports/repository.ts";
 import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
-import { idInLocalName, type UserMessage } from "../../model/index.ts";
+import {
+  idInLocalName,
+  operationText,
+  type UserMessage,
+} from "../../model/index.ts";
 import type { LoadedWorkspaceExtension } from "../extensions/workspace-extensions.ts";
 import {
   ATELIER_TOOLS,

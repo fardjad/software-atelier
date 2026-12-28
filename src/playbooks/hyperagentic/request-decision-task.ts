@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   type JsonSchema,
   type Operation,
+  operationText,
   recordArtifactId,
 } from "../../model/index.ts";
 import { whyNotAccepted } from "./decision-checks.ts";
@@ -27,6 +28,7 @@ export const requestDecisionTask: Operation = {
         .describe("False if there already is an unfinished task for it"),
     }),
   ) as JsonSchema,
+  text: operationText,
 
   run: async (raw, ctx) => {
     const { decision, agent } = inputSchema.parse(raw);

@@ -18,6 +18,14 @@ A workspace is the `.atelier` folder of a project. It contains one or more initi
 5. Follow `references/unslop.md` for every page, decision, question, and plan. Avoid em dashes and lists where every point starts with a bold label. Use sentence-case headings, plain words, and concrete details.
 6. Save each question for the user as a record with `atelier hyperagentic record upsert questions --json '...'`. Never write a list of questions into a page.
 
+## Reading the output
+
+Commands print short text with the ids and revisions that your next command needs.
+
+- A long list shows its first entries and says how many there are. Get the next ones with `--from <n>`, or all of them with `--no-limit`. Narrow it first if you can, such as with `record list <collection> --match <word>` or `search` with more words.
+- `record get` prints JSON, because you change the data and send it back with `--if-revision <revision>`. A page is complete Markdown after `body:`.
+- `listen`, `operation describe`, and `--help` of an operation print JSON as well. A script that reads the output of another command adds `--format json`.
+
 ## Running Atelier and listening for signals
 
 `atelier --skill --workspace <path>` prints these instructions with those of the Playbooks and extensions.
@@ -39,9 +47,9 @@ An agent that listens this way is called an external agent, because the user run
 When a signal arrives:
 
 1. Read the signal. `tasks` says what to do, each with its `action`, its `message`, and its `target`, and `playbook` names the Playbook that the action is from. `contextBundle` describes the page that the first task is about. `signalTarget` is `self-dev` if the task is about Atelier itself and not about the initiative. Add `--initiative <initiativeId>` from the signal to every command that reads or changes that initiative, because the user can open another one while you work.
-2. Read only what you need. Start with `atelier outline`, and continue with `atelier page get <slug> --no-guidance`, `atelier artifact get <artifact>`, or `atelier hyperagentic record list <collection>`. `atelier initiative get` prints everything and is rarely worth it.
+2. Read only what you need. Start with `atelier outline`, and continue with `atelier page get <slug> --no-guidance`, `atelier artifact get <artifact>`, or `atelier hyperagentic record list <collection>`. `atelier initiative get` only prints a summary.
 3. Do what the tasks ask for, and nothing else.
-4. Change only the part of a page that has to change, with `atelier page patch <slug>` (`--find` and `--replace`, `--section`, or several edits at once with `--json`). Use `page upsert` for a new page. Commands that save something print a short confirmation, and the whole object with `--verbose`.
+4. Change only the part of a page that has to change, with `atelier page patch <slug>` (`--find` and `--replace`, `--section`, or several edits at once with `--json`). Use `page upsert` for a new page. Commands that save something print a short confirmation with the new revision, and the whole page or record with `--verbose`.
 5. Look at what is drifted with `atelier drift`. A page or record is drifted if something changed that it depends on, and nobody has checked yet whether it still fits. Saving it does not change that. Check it against everything it depends on, correct it, and then confirm that with `atelier reconcile --id <artifact>`. Reconcile only what you checked.
 6. Finish the tasks as described below, then listen again. Run the listener in the background if you are told when a background command ends. Otherwise run it in the foreground and wait:
 
@@ -85,7 +93,7 @@ atelier hyperagentic incorporate-decision --json edits.json
 ```
 
 - Use an operation if one fits, instead of the same steps by hand. `apply-change-set` saves a change set, which is edits to several pages and records that belong together.
-- `conflicts` in the result means that nothing was saved. Read the listed artifacts again, and check that your change still makes sense.
+- `Nothing was changed.` in the result, or `conflicts` in its JSON, means that nothing was saved. Read the listed artifacts again, and check that your change still makes sense.
 - Use `newIssues` from the result instead of a separate `validate`.
 
 ## Built-in agents
@@ -111,7 +119,7 @@ atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 ## Validation, upgrades, and extensions
 
 - `atelier search <query>` finds pages, records, comments, iterations, and the documentation in `docs/`.
-- `atelier validate --strict` finds broken links, cycles, wrong Mermaid syntax, and what the rules of the Playbook do not allow, such as an accepted decision without a page. `foundBy` says whose rule it was.
+- `atelier validate --strict` finds broken links, cycles, wrong Mermaid syntax, and what the rules of the Playbook do not allow, such as an accepted decision without a page. Each issue says whose rule it was.
 - If a command stops and prints instructions for an upgrade, the data of the workspace is older than Atelier. Every command stops there until the upgrade is done, and nothing was changed. Tell the user, and follow the instructions if they agree. They start with a copy of the workspace. If it says that the workspace is newer, ask the user to update Atelier. Never change the versions in `.atelier/workspace.json`, in an initiative, or in `.atelier/.local/versions.json` just to get past this.
 - Extensions of a project are in `.atelier/extensions/<folder>/`. Each one gets a command, `atelier <id>`.
 

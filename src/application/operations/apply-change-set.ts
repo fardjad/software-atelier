@@ -1,9 +1,10 @@
 import { z } from "zod";
-import type {
-  ChangeSet,
-  JsonSchema,
-  Operation,
-  ValidationIssue,
+import {
+  type ChangeSet,
+  type JsonSchema,
+  type Operation,
+  operationText,
+  type ValidationIssue,
 } from "../../model/index.ts";
 
 const patchSchema = z.union([
@@ -105,6 +106,7 @@ export const applyChangeSet: Operation = {
     "Edits several pages and records together. If one revision is no longer current or one edit is not possible, nothing is saved.",
   input: z.toJSONSchema(changeSetSchema, { io: "input" }) as JsonSchema,
   output: z.toJSONSchema(outputSchema) as JsonSchema,
+  text: operationText,
   run: async (input, ctx) => {
     const changes = parseChangeSet(input);
     const before = await ctx.read();

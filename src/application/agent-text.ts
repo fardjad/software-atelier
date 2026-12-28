@@ -2,12 +2,14 @@
  * Text for a model to read. It is shorter than JSON, and keeps what an agent needs for its next
  * call: ids, revisions, and whether something is drifted.
  */
-import type {
-  CollectionRecord,
-  CollectionSpec,
-  OperationResult,
-  Page,
-  SearchHit,
+import {
+  type CollectionRecord,
+  type CollectionSpec,
+  exactText as exact,
+  type InitiativeDriftReport,
+  oneLine,
+  type Page,
+  type SearchHit,
 } from "../model/index.ts";
 import type { CompactOutline } from "./atelier-service.ts";
 
@@ -21,17 +23,12 @@ export const TEXT_LIMIT: TextLimit = { lines: 350, bytes: 10 * 1024 };
 /** The upstreams that changed, for each artifact that is drifted. */
 export type Drifted = ReadonlyMap<string, readonly string[]>;
 
-/** For a value that has to stay on its line. */
-export const oneLine = (text: unknown): string =>
-  String(text ?? "")
-    .replaceAll(/\s+/g, " ")
-    .trim();
-
-/** A value of one artifact, which an agent may have to send back exactly. */
-const exact = (text: string): string =>
-  /[\r\n\u2028\u2029]/.test(text) || text !== text.trim()
-    ? JSON.stringify(text)
-    : text;
+export const driftedOf = ({ nodes }: InitiativeDriftReport): Drifted =>
+  new Map(
+    nodes
+      .filter((node) => node.drifted)
+      .map((node) => [node.id, node.driftReasons.map((r) => r.upstreamId)]),
+  );
 
 const sizeOf = (text: string) => ({
   lines: text.split("\n").length,
@@ -95,6 +92,22 @@ export function listText(
 
 // --- Records ---
 
+/** How a list is shown, if it is not as for the tools of built-in agents. */
+export interface ListOptions {
+  readonly from?: number | undefined;
+  readonly limit?: TextLimit;
+  /** How to ask for the next ones. */
+  readonly more?: (next: number) => string;
+}
+
+/** Writes each record in one line, as its collection says. */
+export function recordLines(
+  specs: readonly CollectionSpec[],
+): (record: CollectionRecord) => string {
+  const byId = new Map(specs.map((spec) => [spec.id, spec]));
+  return (record) => recordLine(record, byId.get(record.collection));
+}
+
 /** What a record is, in one line. */
 export function recordLine(
   { id, data }: CollectionRecord,
@@ -131,8 +144,11 @@ export function recordsText({
   total,
   match,
   from,
+  limit,
+  more = (next) =>
+    `For the next ones, pass from: ${next}. For only some, pass match with a word.`,
   drifted,
-}: {
+}: ListOptions & {
   readonly collection: string;
   /** Those that contain `match`, or all. */
   readonly records: readonly {
@@ -143,11 +159,10 @@ export function recordsText({
   /** How many the collection has. */
   readonly total: number;
   readonly match?: string | undefined;
-  readonly from?: number | undefined;
   readonly drifted: Drifted;
 }): string {
   const part = match ? ` that contain ${JSON.stringify(match)}` : "";
-  return listText({
+  const list = {
     entries: records.map(({ id, revision, line }) =>
       [id, revision, ...(drifted.has(id) ? ["drifted"] : []), line].join("  "),
     ),
@@ -156,9 +171,9 @@ export function recordsText({
       ? `No record in ${collection} contains ${JSON.stringify(match)}. Records in it: ${total}.`
       : `There are no records in ${collection}.`,
     from,
-    more: (next) =>
-      `For the next ones, pass from: ${next}. For only some, pass match with a word.`,
-  });
+    more,
+  };
+  return listText(list, limit);
 }
 
 // --- Search ---
@@ -167,6 +182,48 @@ export function recordsText({
 export type FoundHit = Omit<SearchHit, "id" | "score" | "groupKey"> & {
   readonly id?: string;
 };
+
+/** A hit with the id that reads it, if it is a page or a record. */
+export const foundHit = ({
+  id,
+  groupKey: _,
+  initiativeId,
+  score: __,
+  ...hit
+}: SearchHit): FoundHit => ({
+  ...(hit.kind === "page" && hit.pageSlug
+    ? { id: `page:${hit.pageSlug}` }
+    : {}),
+  ...(hit.kind === "record"
+    ? { id: id.replace(`record:${initiativeId}:`, "record:") }
+    : {}),
+  ...hit,
+});
+
+/** Everything that was found, with what its line needs. */
+export function searchedHits(
+  hits: readonly SearchHit[],
+  records: Readonly<Record<string, readonly CollectionRecord[]>>,
+  specs: readonly CollectionSpec[],
+): readonly SearchedHit[] {
+  const line = recordLines(specs);
+  const lines = new Map<string, string>(
+    Object.entries(records).flatMap(([name, list]) =>
+      list.map((r) => [`record:${name}:${r.id}`, line(r)] as const),
+    ),
+  );
+  return hits.map((hit) => {
+    const item = foundHit(hit);
+    const own = item.id ? lines.get(item.id) : undefined;
+    return {
+      ...item,
+      ...(own ? { line: own } : {}),
+      ...(hit.kind === "comment"
+        ? { commentId: hit.id.slice(hit.id.lastIndexOf(":") + 1) }
+        : {}),
+    };
+  });
+}
 
 export interface SearchedHit extends FoundHit {
   /** Of the comment, which no other hit needs. */
@@ -199,20 +256,48 @@ export function searchText(
   query: string,
   /** Everything that was found. */
   hits: readonly SearchedHit[],
-  { from, count }: { readonly from?: number; readonly count: number },
+  {
+    from,
+    count,
+    limit,
+    more = (next) =>
+      `For the next ones, pass from: ${next}. For fewer, pass collection or page, or more words.`,
+  }: ListOptions & { readonly count: number },
 ): string {
-  return listText({
+  const list = {
     entries: hits.map(hitLine),
     what: `Places for ${JSON.stringify(query)}`,
     empty: `Nothing found for ${JSON.stringify(query)}.`,
     from,
     count,
-    more: (next) =>
-      `For the next ones, pass from: ${next}. For fewer, pass collection or page, or more words.`,
-  });
+    more,
+  };
+  return listText(list, limit);
 }
 
 // --- Outline ---
+
+/** A page in one line. */
+export function pageLine(
+  page: {
+    readonly slug: string;
+    readonly phase: string;
+    readonly pageType: string;
+    readonly title: string;
+    readonly summary: string;
+    readonly state?: string;
+    readonly parentSlug?: string | null | undefined;
+  },
+  drifted: Drifted,
+): string {
+  const id = `page:${page.slug}`;
+  const marks = [page.phase, page.pageType];
+  if (page.state) marks.push(page.state);
+  if (page.parentSlug) marks.push(`under ${page.parentSlug}`);
+  if (drifted.has(id)) marks.push("drifted");
+  const summary = oneLine(page.summary);
+  return `${id}  [${marks.join(", ")}]  ${oneLine(page.title) || "(no title)"}${summary ? `: ${summary}` : ""}`;
+}
 
 export function outlineText(
   { initiative, pages, collections, drift, iterations }: CompactOutline,
@@ -220,38 +305,44 @@ export function outlineText(
   {
     phase,
     from,
-  }: { readonly phase?: string | undefined; readonly from?: number },
+    limit,
+    more = (next) =>
+      `For the next ones, pass from: ${next}. For only one phase, pass phase.`,
+    driftedShown = 20,
+    driftedRest = "",
+  }: ListOptions & {
+    readonly phase?: string | undefined;
+    /** How many ids of drifted artifacts to name. */
+    readonly driftedShown?: number;
+    /** How to get the others. */
+    readonly driftedRest?: string;
+  },
 ): string {
   const listed = phase ? pages.filter((p) => p.phase === phase) : pages;
   const counts = Object.entries(collections).map(([name, n]) => `${name} ${n}`);
-  return listText({
+  const rest = drifted.size - driftedShown;
+  const list = {
     head: [
       `${oneLine(initiative.title)} (${initiative.id}), Playbook ${initiative.playbookId}`,
       `Goal: ${oneLine(initiative.goal)}`,
       `Phases: ${initiative.enabledPhases.join(", ")}`,
       "",
     ],
-    entries: listed.map((p) => {
-      const id = `page:${p.slug}`;
-      const marks = [p.phase, p.pageType, p.state];
-      if (drifted.has(id)) marks.push("drifted");
-      const summary = oneLine(p.summary);
-      return `${id}  [${marks.join(", ")}]  ${oneLine(p.title) || "(no title)"}${summary ? `: ${summary}` : ""}`;
-    }),
+    entries: listed.map((p) => pageLine(p, drifted)),
     what: phase ? `Pages in the phase ${phase}` : "Pages",
     empty: phase
       ? `There are no pages in the phase ${phase}.`
       : "There are no pages yet.",
     from,
-    more: (next) =>
-      `For the next ones, pass from: ${next}. For only one phase, pass phase.`,
+    more,
     tail: [
       "",
       `Records: ${counts.join(", ") || "none"}`,
-      `Drifted: ${drift.driftedCount}${drifted.size > 0 ? ` (${[...drifted.keys()].slice(0, 20).join(", ")}${drifted.size > 20 ? ", and more" : ""})` : ""}. Up to date: ${drift.upToDateCount}.`,
+      `Drifted: ${drift.driftedCount}${drifted.size > 0 ? ` (${[...drifted.keys()].slice(0, driftedShown).join(", ")}${rest > 0 ? `, and ${rest} more${driftedRest}` : ""})` : ""}. Up to date: ${drift.upToDateCount}.`,
       `Iterations: ${iterations}`,
     ],
-  });
+  };
+  return listText(list, limit);
 }
 
 // --- One page or record ---
@@ -292,46 +383,4 @@ export function artifactText(found: ReadArtifact, drifted: Drifted): string {
     ...(guidance ? [`guidance: ${exact(guidance)}`] : []),
     body ? `body:\n${body}` : "body: empty",
   ].join("\n");
-}
-
-// --- Operations ---
-
-const isSaved = (
-  value: unknown,
-): value is { readonly id: string; readonly revision: string } => {
-  const { id, revision, ...rest } = (value ?? {}) as Record<string, unknown>;
-  return (
-    typeof id === "string" &&
-    typeof revision === "string" &&
-    Object.keys(rest).length === 0
-  );
-};
-
-const valueText = (value: unknown): string =>
-  typeof value === "string" ? exact(value) : JSON.stringify(value);
-
-/** What an operation did. It leaves out `checked`, which repeats what was sent. */
-export function operationText({ conflicts, data }: OperationResult): string {
-  if (conflicts.length > 0) {
-    return [
-      "Nothing was changed.",
-      ...conflicts.map(
-        ({ on, reason, currentRevision }) =>
-          `- ${on}: ${reason}${currentRevision ? ` The current revision is ${currentRevision}.` : ""}`,
-      ),
-    ].join("\n");
-  }
-  const lines = Object.entries(data ?? {}).map(([name, value]) => {
-    if (!Array.isArray(value)) return `${name}: ${valueText(value)}`;
-    if (value.length === 0) return `${name}: none`;
-    return [
-      `${name}:`,
-      ...value.map((item) =>
-        isSaved(item)
-          ? `- ${item.id}  revision ${item.revision}`
-          : `- ${valueText(item)}`,
-      ),
-    ].join("\n");
-  });
-  return lines.join("\n") || "Done.";
 }

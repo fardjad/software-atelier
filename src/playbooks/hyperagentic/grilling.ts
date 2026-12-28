@@ -7,6 +7,7 @@ import {
   type Operation,
   type OperationContext,
   type OperationResult,
+  operationText,
   type Page,
   pageArtifactId,
   recordArtifactId,
@@ -243,6 +244,7 @@ function define<T extends z.ZodType>(
     description,
     input: z.toJSONSchema(schema, { io: "input" }) as JsonSchema,
     output: z.toJSONSchema(output) as JsonSchema,
+    text: operationText,
     run: async (raw, ctx) => {
       const parsed = schema.safeParse(raw);
       if (!parsed.success) {
