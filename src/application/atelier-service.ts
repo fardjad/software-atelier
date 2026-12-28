@@ -471,8 +471,17 @@ export class AtelierService {
     return this.#repo.getKnownTools();
   }
 
-  async saveKnownTools(known: KnownTools): Promise<void> {
-    await this.runExclusive(() => this.#repo.saveKnownTools(known));
+  /** Returns whether something changed. Skills and servers can arrive at the same time. */
+  async changeKnownTools(
+    change: (known: KnownTools) => KnownTools,
+  ): Promise<boolean> {
+    return this.runExclusive(async () => {
+      const known = await this.#repo.getKnownTools();
+      const next = change(known);
+      if (JSON.stringify(next) === JSON.stringify(known)) return false;
+      await this.#repo.saveKnownTools(next);
+      return true;
+    });
   }
 
   /** The built-in agents of the open or named initiative. */

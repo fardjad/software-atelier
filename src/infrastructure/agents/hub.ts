@@ -531,8 +531,7 @@ export function createAgentHub(options: {
       /** Keeps what was found on this machine, for the settings and the CLI. */
       found: async (input) => {
         const { skills, servers } = foundSchema.parse(input);
-        const known = await service.getKnownTools();
-        const next = {
+        const changed = await service.changeKnownTools((known) => ({
           skills: skills ? [...new Set(skills)].sort() : known.skills,
           mcpTools: servers
             ? Object.fromEntries(
@@ -542,9 +541,8 @@ export function createAgentHub(options: {
                 ]),
               )
             : known.mcpTools,
-        };
-        if (JSON.stringify(next) === JSON.stringify(known)) return;
-        await service.saveKnownTools(next);
+        }));
+        if (!changed) return;
         await refresh(localName);
         publish();
       },

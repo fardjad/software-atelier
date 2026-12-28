@@ -320,7 +320,10 @@ test("the settings show what was found before and what could not be read", async
   await user.setServers({ wiki: testServer, empty: {} });
   const service = modelService(() => "Hello");
   const web = await setUpAgents();
-  await web.user.saveKnownTools({ skills: ["old"], mcpTools: { old: ["x"] } });
+  await web.user.changeKnownTools(() => ({
+    skills: ["old"],
+    mcpTools: { old: ["x"] },
+  }));
   await web.user.changeSharedSettings(["editor"], () => ({ min: 1 }));
   const tab = await web.watch();
   await until("state", () => tab.state().skills.includes("old"));

@@ -36,7 +36,7 @@ describe("atelier agents", () => {
       { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
     );
     await service.createInitiative({ title: "A" });
-    await service.saveKnownTools(KNOWN);
+    await service.changeKnownTools(() => KNOWN);
     await service.changeSharedSettings(["researcher"], () => ({
       skillsOff: ["git-commit-hygiene"],
       mcpTools: {
@@ -137,7 +137,7 @@ test("the browser and the CLI change the same settings, for one initiative", asy
   );
   const first = await service.createInitiative({ title: "A" });
   const { id: second } = await service.createInitiative({ title: "B" });
-  await service.saveKnownTools(KNOWN);
+  await service.changeKnownTools(() => KNOWN);
   const { server, close } = await startAtelierServer({
     service,
     events,
