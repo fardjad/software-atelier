@@ -151,6 +151,8 @@ export interface AlignmentPolicy {
 }
 
 export interface IterationCloseContext {
+  /** The pages that stay in their phases. */
+  readonly remainingPages: readonly Page[];
   readonly pagesToArchive: readonly Page[];
   readonly records: CollectionRecordsMap;
   readonly collections: readonly CollectionSpec[];

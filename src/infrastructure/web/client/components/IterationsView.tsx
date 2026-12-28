@@ -34,6 +34,8 @@ interface IterationsViewProps {
     pageSlug?: string,
     iterationPhase?: PhaseId,
   ) => void;
+  /** Opens a page that is not in the iteration that is shown. */
+  readonly onOpenPage?: (slug: string) => void;
   readonly settledCount?: number;
   readonly onCloseIteration?: () => void;
 }
@@ -158,6 +160,7 @@ export function IterationsView({
   selectedPhase,
   selectedPageSlug,
   onNavigate,
+  onOpenPage,
   settledCount = 0,
   onCloseIteration,
 }: IterationsViewProps) {
@@ -218,7 +221,7 @@ export function IterationsView({
                 onNavigatePage={(slug) => {
                   if (allPages.some((p) => p.slug === slug)) {
                     onNavigate?.(iter.id, slug);
-                  }
+                  } else onOpenPage?.(slug);
                 }}
               />
             </div>

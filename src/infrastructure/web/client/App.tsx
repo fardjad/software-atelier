@@ -33,6 +33,7 @@ import {
   type ArtifactDriftNode,
   type CommentTarget,
   type DocsExplorerReport,
+  listArchivablePages,
   localNameOf,
   type PhaseId,
   resolvePageTemplate,
@@ -77,6 +78,7 @@ import {
 } from "./browser-address.ts";
 import { AgentActivityBar } from "./components/AgentActivityBar.tsx";
 import { AgentChoice, WithAgentChoice } from "./components/AgentChoice.tsx";
+import { CloseIterationDialog } from "./components/CloseIterationDialog.tsx";
 import {
   CommentHighlightsLayer,
   resolveTargetElement,
@@ -242,6 +244,7 @@ export function App() {
     readonly targetId: string;
     readonly driftedPages: readonly ArtifactDriftNode[];
   } | null>(null);
+  const [closingIteration, setClosingIteration] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<{
     readonly title: string;
     readonly description: string;
@@ -665,9 +668,14 @@ export function App() {
     return true;
   });
 
-  const settledCount = snapshot.pages.filter(
-    (p) => snapshot.pageStates[p.slug] === "settled",
-  ).length;
+  const archivablePages = listArchivablePages(snapshot);
+  const settledCount = archivablePages.length;
+
+  /** Also finds a page that is in an iteration now. */
+  const openPage = (slug: string) => {
+    const found = findPage(slug, snapshot);
+    if (found) navigate(found.view, found.phase || activePhase);
+  };
 
   const togglePhase = async (phase: PhaseId) => {
     const has = enabledPhases.includes(phase);
@@ -850,12 +858,7 @@ export function App() {
         comments={snapshot.comments}
         onSelectTarget={selectTargetForComment}
         onFocusComment={focusCommentInSidebar}
-        onNavigatePage={(slug) => {
-          const target = snapshot.pages.find((p) => p.slug === slug);
-          if (target) {
-            navigate({ kind: "page", slug: target.slug }, target.phase);
-          }
-        }}
+        onNavigatePage={openPage}
         onNavigateView={openView}
         onReload={() => void load()}
       />
@@ -1078,18 +1081,7 @@ export function App() {
               <button
                 type="button"
                 data-atelier-component="header-close-iteration"
-                onClick={() =>
-                  setPendingConfirm({
-                    title: `Close the iteration with ${settledCount} settled page${settledCount === 1 ? "" : "s"}?`,
-                    description:
-                      "This moves all settled pages from their phases into a new iteration. You can still read them there. Open and aligned pages stay where they are.",
-                    confirmLabel: "Close iteration",
-                    onConfirm: async () => {
-                      await closeIteration();
-                      await load();
-                    },
-                  })
-                }
+                onClick={() => setClosingIteration(true)}
                 className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
               >
                 Close iteration ({settledCount})
@@ -1528,10 +1520,7 @@ export function App() {
                     onOpenPhase={(ph) =>
                       navigate({ kind: "phase-cover", phase: ph }, ph)
                     }
-                    onOpenPage={(slug) => {
-                      const p = snapshot.pages.find((x) => x.slug === slug);
-                      if (p) navigate({ kind: "page", slug }, p.phase);
-                    }}
+                    onOpenPage={openPage}
                     onOpenView={(viewId) =>
                       navigate({ kind: "sidebar-view", viewId }, activePhase)
                     }
@@ -1619,17 +1608,7 @@ export function App() {
                     activeSignals={activeSignals}
                     onSelectTarget={selectTargetForComment}
                     onFocusComment={focusCommentInSidebar}
-                    onNavigatePage={(slug) => {
-                      const target = snapshot.pages.find(
-                        (p) => p.slug === slug,
-                      );
-                      if (target) {
-                        navigate(
-                          { kind: "page", slug: target.slug },
-                          target.phase,
-                        );
-                      }
-                    }}
+                    onNavigatePage={openPage}
                     onDeleted={() => {
                       navigate({ kind: "initiative-home" });
                       void load();
@@ -1665,10 +1644,7 @@ export function App() {
                   comments={snapshot.comments}
                   onSelectTarget={selectTargetForComment}
                   onFocusComment={focusCommentInSidebar}
-                  onNavigatePage={(slug) => {
-                    const p = snapshot.pages.find((x) => x.slug === slug);
-                    if (p) navigate({ kind: "page", slug }, p.phase);
-                  }}
+                  onNavigatePage={openPage}
                   onReload={() => void load()}
                 />
               );
@@ -1741,9 +1717,10 @@ export function App() {
                 })
               }
               settledCount={settledCount}
-              onCloseIteration={() => {
-                void closeIteration().then(() => load());
-              }}
+              onOpenPage={openPage}
+              {...(readOnly
+                ? {}
+                : { onCloseIteration: () => setClosingIteration(true) })}
             />
           )}
         </main>
@@ -2290,6 +2267,19 @@ export function App() {
         onClose={() => setSearchOpen(false)}
         onSelectHit={handleSelectSearchHit}
       />
+
+      {closingIteration && (
+        <CloseIterationDialog
+          pages={archivablePages}
+          playbook={snapshot.playbook}
+          onCancel={() => setClosingIteration(false)}
+          onConfirm={async ({ slugs, summary }) => {
+            await closeIteration(summary, slugs);
+            setClosingIteration(false);
+            await load();
+          }}
+        />
+      )}
 
       <ReconcileDialog
         open={Boolean(reconcilePreview)}

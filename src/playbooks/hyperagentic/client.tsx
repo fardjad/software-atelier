@@ -3595,6 +3595,27 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
     hoveredPage,
     onHover,
   }) => {
+    if (phaseId === "plan") {
+      const { executedStepTitles } = (iteration.artifacts ?? {}) as {
+        readonly executedStepTitles?: readonly string[];
+      };
+      if (!executedStepTitles?.length) return null;
+      return (
+        <div
+          data-atelier-component="archive-steps"
+          className="at-subtle border p-3 text-xs"
+        >
+          <div className="at-text-muted font-semibold">
+            Finished steps ({executedStepTitles.length})
+          </div>
+          <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+            {executedStepTitles.map((title) => (
+              <li key={title}>{title}</li>
+            ))}
+          </ol>
+        </div>
+      );
+    }
     if (phaseId !== "discuss") return null;
     const decIds = iteration.collections?.decisions ?? [];
     if (decIds.length === 0) return null;

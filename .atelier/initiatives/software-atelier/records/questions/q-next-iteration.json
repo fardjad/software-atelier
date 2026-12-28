@@ -1,0 +1,43 @@
+{
+  "id": "q-next-iteration",
+  "collection": "questions",
+  "data": {
+    "id": "q-next-iteration",
+    "phase": "discuss",
+    "title": "Which pages go into the next iteration",
+    "prompt": "The plan \"One language everywhere\" is finished, so its pages can go into iteration 5. Seven of the ten pages are done:\n\n| Page | Why it is done |\n| --- | --- |\n| [Glossary proposal](page:glossary-review) | You approved it, and all of it is applied |\n| [One language everywhere](page:one-language) | The plan carried it out |\n| [Check of all decisions](page:decision-check) | All corrections are made |\n| [The grilling loop](page:grilling-loop) | Built |\n| [Choose any agent for any task](page:choose-the-agent) | Built |\n| [Roles](page:models-for-capabilities) | Built |\n| [One language everywhere: plan](page:one-language-plan) | All 14 steps are done, and the final review passed |\n\nThree pages describe work that is still open: [What is left](page:open-problems), [Every agent can do everything](page:problem-no-permissions), and [Large output handling](page:solution-output-guards).\n\n**The problem:** you cannot choose pages when you close an iteration. Atelier takes every settled page. All ten count as settled, because the state follows from the plan and not from what a page says. So **please do not click Close iteration yet**: it would archive the three open pages as well. I tried it in a copy, and no page was left.\n\n**What stays in any case:** all decisions, questions, and glossary terms, and the plan record with its steps and the build report. The iteration gets a copy of the pages and refers to the 58 decisions that belong to them. The old grilling of the plan is deleted, and with it the last mark that something is drifted.\n\n**What the iteration will not show:** the 14 steps. It only lists steps that are still in the plan when you close it, and yours are already in the archive of the plan. The plan page in the iteration still describes them.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "seven-now",
+        "label": "Archive the seven now",
+        "description": "I close the iteration and put the three open pages back at once, with the same text and addresses. This worked in the copy. The iteration also contains a copy of these three. I also correct the links in two old answers that would no longer find their page.",
+        "recommended": true
+      },
+      {
+        "id": "choose-first",
+        "label": "Build the choice first, then archive",
+        "description": "The button Close iteration opens a dialog with all settled pages, and you untick those that stay. The CLI gets the same option. The iteration also lists steps that you archived before, and links to archived pages keep working. Then you close it yourself. In this example, you would untick What is left and the two others."
+      },
+      {
+        "id": "all",
+        "label": "Archive all ten",
+        "description": "Nothing stays open in the sidebar. You would have to look up what is left in iteration 5, or start a new page for it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "choose-first"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T05:12:09.636Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:11:10.541Z",
+    "updatedAt": "2026-12-28T05:12:09.636Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:12:09.774Z"
+}

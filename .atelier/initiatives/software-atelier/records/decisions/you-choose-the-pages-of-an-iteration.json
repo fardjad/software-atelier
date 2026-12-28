@@ -1,0 +1,29 @@
+{
+  "id": "you-choose-the-pages-of-an-iteration",
+  "collection": "decisions",
+  "data": {
+    "id": "you-choose-the-pages-of-an-iteration",
+    "title": "You choose the pages of an iteration",
+    "verdict": "When you close an iteration, you choose which settled pages go into it. All of them are selected at first. The others stay in their phases. In the CLI, `--keep <slug>` names a page that stays. Links to a page that moved open it in its iteration.",
+    "rationale": "Atelier works out whether a page is settled from the plan, and not from what the page says. After a plan is finished, a page about open work is therefore settled as well.\n\n**Example:** after the plan \"One language everywhere\", all ten pages were settled, also What is left. Without a choice, the list of open problems would have moved into the archive.\n\nIt affects no page, because it describes how Atelier itself works, and the documentation covers that.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "affectsNoPage": true,
+    "dependsOn": [
+      "closing-an-iteration-archives-settled-pages",
+      "playbooks-define-what-the-archive-keeps"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T05:16:22.315Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-next-iteration",
+      "quote": "Build the choice first, then archive",
+      "at": "2026-12-28T05:12:09.636Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T05:16:22.315Z"
+}

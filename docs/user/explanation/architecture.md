@@ -111,7 +111,9 @@ An operation can read the current state, apply a change set, and reconcile artif
 
 ### Iterations
 
-When you close an iteration, Atelier moves all settled pages into it, with a copy of the records that belong to them. The other pages stay where they are. The archive policy of the Playbook has the rules, for example which types of pages always stay.
+When you close an iteration, Atelier moves settled pages into it, together with the ids of the decisions that belong to them. You choose the pages, because a page can be settled and still describe work that is open. Atelier suggests all settled pages. The other pages and all records stay where they are. Links to a page that moved open it in its iteration.
+
+With the embedded Playbook, an iteration that contains the page of the plan also lists its finished steps. They stay in the plan record as archived steps, and the next iteration does not list them again. The archive policy of the Playbook has the rules, for example which types of pages always stay.
 
 ### Upgrades
 

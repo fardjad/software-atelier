@@ -13,7 +13,12 @@ import {
 } from "../../../../model/index.ts";
 import type { ClientSnapshot } from "../api.ts";
 import { resolvePlaceholder } from "../block-registry.ts";
-import { hrefOf, inAtelier, openAddress } from "../browser-address.ts";
+import {
+  addressOfPageLink,
+  hrefOf,
+  inAtelier,
+  openAddress,
+} from "../browser-address.ts";
 import { AtelierLink } from "./AtelierLink.tsx";
 
 function isDarkModeActive(): boolean {
@@ -203,7 +208,7 @@ function TextLink({
   readonly href?: string | undefined;
   readonly children?: ReactNode;
 }) {
-  const address = inAtelier(href);
+  const address = inAtelier(href) ?? addressOfPageLink(href);
   return (
     <span
       className="underline hover:opacity-80"

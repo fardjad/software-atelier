@@ -659,8 +659,13 @@ export function createAtelierApp(options: ServerOptions): Hono {
   });
 
   own.post("/iterations/close", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { summary?: string };
-    return c.json(await service.closeIteration(body.summary));
+    const { summary, pages } = z
+      .object({
+        summary: z.string().optional(),
+        pages: z.array(z.string()).optional(),
+      })
+      .parse(await c.req.json().catch(() => ({})));
+    return c.json(await service.closeIteration(summary, pages));
   });
 
   own.post("/impact", async (c) =>

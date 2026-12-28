@@ -678,11 +678,18 @@ export async function reconcileArtifacts(
   });
 }
 
-export async function closeIteration(summary?: string): Promise<Iteration> {
+export async function closeIteration(
+  summary?: string,
+  /** The slugs of the settled pages that go into it. Without this, all do. */
+  pages?: readonly string[],
+): Promise<Iteration> {
   const res = await requestJson(initiativeUrl("/iterations/close"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...(summary ? { summary } : {}) }),
+    body: JSON.stringify({
+      ...(summary ? { summary } : {}),
+      ...(pages ? { pages } : {}),
+    }),
   });
   return (await res.json()) as Iteration;
 }

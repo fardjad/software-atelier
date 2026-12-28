@@ -1,0 +1,142 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AtelierService } from "./application/atelier-service.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
+import { findPage } from "./infrastructure/web/client/navigation.ts";
+import { createAtelierApp } from "./infrastructure/web/server.ts";
+import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+/** A finished plan with one step in its archive, and three settled pages. */
+async function setup() {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-iterations-"));
+  dirs.push(dir);
+  const events = new InMemoryEventBus();
+  const service = new AtelierService(
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    events,
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
+  );
+  await service.createInitiative({ title: "A" });
+  for (const page of (await service.getSnapshot()).pages) {
+    await service.deletePage(page.slug);
+  }
+  const add = (
+    slug: string,
+    pageType: string,
+    phase: string,
+    body: string,
+    more: object = {},
+  ) =>
+    service.upsertPage({
+      slug,
+      ...more,
+      pageType,
+      phase,
+      title: slug,
+      summary: "",
+      body,
+    });
+  await add("built", "note", "discuss", "It is built.");
+  await add("left", "note", "discuss", "See [this](page:built).", {
+    dependsOn: ["built"],
+    parentSlug: "built",
+  });
+  await add("the-plan", "executable-plan", "plan", "What to do.");
+  const step = (id: string) => ({ id, title: `Step ${id}`, status: "done" });
+  await service.upsertRecord("plan", {
+    title: "P",
+    steps: [step("b")],
+    archivedSteps: [step("a")],
+  });
+  await service.markArtifactsReconciled();
+  const plan = async () =>
+    (await service.getRecord("plan", "default"))
+      ?.data as unknown as ExecutablePlan;
+  const slugs = async () =>
+    (await service.getSnapshot()).pages.map((p) => p.slug).sort();
+  return { dir, service, events, plan, slugs };
+}
+
+test("only the chosen pages go into an iteration, and links still find them", async () => {
+  const { service, events, dir, plan, slugs } = await setup();
+  const { pageStates, initiative } = await service.getSnapshot();
+  expect(Object.values(pageStates)).toEqual(["settled", "settled", "settled"]);
+  const app = createAtelierApp({
+    service,
+    events,
+    workspaceDir: dir,
+    port: 0,
+    selfDev: false,
+  });
+  const close = (body: object) =>
+    app.request(`/api/initiatives/${initiative.id}/iterations/close`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  for (const pages of [[], ["built", "typo"]]) {
+    expect((await close({ pages })).ok).toBe(false);
+  }
+  expect(await slugs()).toEqual(["built", "left", "the-plan"]);
+
+  expect((await close({ pages: ["built"], summary: "First" })).ok).toBe(true);
+  expect(await slugs()).toEqual(["left", "the-plan"]);
+  const [first] = await service.listIterations();
+  expect(first?.artifacts?.executedStepTitles).toEqual([]);
+  // The page of the plan stays, so its steps do too.
+  expect((await plan()).steps).toHaveLength(1);
+
+  const snapshot = await service.getSnapshot();
+  expect(snapshot.validation?.issues ?? []).toEqual([]);
+  expect(snapshot.drift.driftedCount).toBe(0);
+  expect(findPage("built", snapshot)?.view).toEqual({
+    kind: "iterations",
+    iterationId: first?.id ?? "",
+    pageSlug: "built",
+  });
+});
+
+test("an iteration lists the steps that were archived before, but only once", async () => {
+  const { service, plan } = await setup();
+  const first = await service.closeIteration("First", ["the-plan"]);
+  expect(first.artifacts?.executedStepTitles).toEqual(["Step a", "Step b"]);
+  const { steps, archivedSteps } = await plan();
+  expect(steps).toEqual([]);
+  expect(archivedSteps?.map((s) => [s.id, s.inIteration])).toEqual([
+    ["a", true],
+    ["b", true],
+  ]);
+});
+
+test("the command keeps the pages that it is told to keep", async () => {
+  const { dir, slugs } = await setup();
+  const run = async (...args: string[]) => {
+    const child = Bun.spawn(
+      [
+        ...[process.execPath, "--no-env-file", "--config=/dev/null"],
+        ...[join(import.meta.dir, "bin.ts"), "iteration", "close", ...args],
+        ...["--workspace", dir],
+      ],
+      { stdout: "ignore", stderr: "pipe" },
+    );
+    const text = await new Response(child.stderr).text();
+    return { text, code: await child.exited };
+  };
+  const wrong = await run("--keep", "lefft");
+  expect(wrong.code).toBe(1);
+  expect(wrong.text).toContain('"lefft" is not one of the settled pages');
+  expect(await slugs()).toHaveLength(3);
+  expect((await run("--keep", "left", "--keep", "the-plan")).code).toBe(0);
+  expect(await slugs()).toEqual(["left", "the-plan"]);
+});

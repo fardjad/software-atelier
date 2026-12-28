@@ -37,6 +37,7 @@ import {
   type Iteration,
   type IterationPage,
   isSignalClaimExpired,
+  listArchivablePages,
   type MarkdownPatchHunk,
   missingPlaybook,
   type NewTask,
@@ -62,7 +63,6 @@ import {
   recordArtifactBaseline,
   recordArtifactId,
   recordSavedArtifacts,
-  resolvePageTemplate,
   type SearchHit,
   type SearchResultGroup,
   type SearchScopeFilter,
@@ -2096,17 +2096,31 @@ export class AtelierService {
 
   // --- Core Archive Lifecycle Contract ---
 
-  async closeIteration(summary?: string): Promise<Iteration> {
+  /** Moves settled pages into a new iteration: these, or all of them. */
+  async closeIteration(
+    summary?: string,
+    slugs?: readonly string[],
+  ): Promise<Iteration> {
     return this.#changeSource(async () => {
       const snap = await this.getSnapshot();
       const bundle = this.#getActiveBundle(snap.playbook.id);
       const archivePolicy = bundle?.archive ?? snap.playbook.archive;
 
-      const settledPages = snap.pages.filter((p) => {
-        if (snap.pageStates[p.slug] !== "settled") return false;
-        const tpl = resolvePageTemplate(p.pageType, snap.templates);
-        return (tpl.archivePolicy ?? "archive-on-close") === "archive-on-close";
-      });
+      const archivable = listArchivablePages(snap);
+      const unknown = slugs?.find(
+        (slug) => !archivable.some((p) => p.slug === slug),
+      );
+      if (unknown !== undefined) {
+        throw new Error(
+          `The page "${unknown}" is not settled, or it does not exist. Nothing was changed.`,
+        );
+      }
+      if (slugs?.length === 0) {
+        throw new Error("Choose at least one page. Nothing was changed.");
+      }
+      const settledPages = slugs
+        ? archivable.filter((p) => slugs.includes(p.slug))
+        : archivable;
 
       if (settledPages.length === 0) {
         throw new Error(
@@ -2161,6 +2175,7 @@ export class AtelierService {
       if (archivePolicy?.onCloseIteration) {
         const hookResult = await archivePolicy.onCloseIteration({
           pagesToArchive: settledPages,
+          remainingPages: snap.pages.filter((p) => !settledPages.includes(p)),
           records: snap.records,
           collections: specs,
           playbook: snap.playbook,

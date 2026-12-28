@@ -8,7 +8,12 @@ import {
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
 import { grillingIdOf } from "./grilling-state.ts";
-import type { BuildReport, Decision, ExecutablePlan } from "./schemas.ts";
+import type {
+  BuildReport,
+  Decision,
+  ExecutablePlan,
+  PlanStep,
+} from "./schemas.ts";
 
 export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
   phaseFlow: [
@@ -199,6 +204,7 @@ export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {
   snapshotCollections: ["decisions", "diagrams"],
   onCloseIteration: async ({
     pagesToArchive,
+    remainingPages,
     records,
     upsertRecord,
     deleteRecord,
@@ -220,16 +226,28 @@ export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {
       | BuildReport
       | undefined;
 
-    const executedStepTitles = (plan?.steps ?? [])
-      .filter((s) => s.status === "done")
-      .map((s) => s.title);
+    // The steps belong to the page of the plan, so they stay in the plan as long as it stays.
+    const planStays = remainingPages.some(
+      (p) => p.pageType === "executable-plan",
+    );
+    const done = planStays
+      ? []
+      : (plan?.steps ?? []).filter((s) => s.status === "done");
+    const archived = planStays ? [] : (plan?.archivedSteps ?? []);
+    const isNew = (s: PlanStep) => !s.inIteration;
+    const executedStepTitles = [...archived.filter(isNew), ...done].map(
+      (s) => s.title,
+    );
 
-    // Clear done steps from active plan on close
-    if (plan?.steps.some((s) => s.status === "done")) {
-      const remainingSteps = plan.steps.filter((s) => s.status !== "done");
+    // The steps can still be read, and the next iteration does not list them again.
+    if (plan && executedStepTitles.length > 0) {
       await upsertRecord("plan", "default", {
-        ...(plan as unknown as Record<string, unknown>),
-        steps: remainingSteps,
+        ...plan,
+        steps: plan.steps.filter((s) => !done.includes(s)),
+        archivedSteps: [...archived, ...done].map((s) => ({
+          ...s,
+          inIteration: true,
+        })),
         updatedAt: new Date().toISOString(),
       });
     }

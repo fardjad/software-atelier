@@ -66,6 +66,12 @@ export function openAddress(address: string): void {
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
+/** The address of a link such as `page:goals`. It also finds a page that is in an iteration. */
+export function addressOfPageLink(href: string | undefined): string | null {
+  const slug = href?.match(/^#?page:([a-zA-Z0-9._-]+)$/)?.[1];
+  return slug ? addressInInitiative(`/pages/${slug}`) : null;
+}
+
 /** Null if a link in a text leads somewhere else. */
 export function inAtelier(href: string | undefined): string | null {
   if (!href?.startsWith("/") || href.startsWith("//")) return null;

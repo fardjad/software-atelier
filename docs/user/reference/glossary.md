@@ -43,9 +43,10 @@ One larger effort in a workspace, such as building a product. It has its own pag
 
 #### Iteration
 
-A finished round of work in the archive of an initiative. Closing an iteration moves all settled pages into it.
+A finished round of work in the archive of an initiative. Closing an iteration moves the settled pages that you choose into it.
 
 - Pages that are open or aligned stay where they are.
+- A settled page also stays if you do not choose it, for example because it describes work that is still open.
 - Records, such as decisions, stay in the initiative.
 
 #### Operation

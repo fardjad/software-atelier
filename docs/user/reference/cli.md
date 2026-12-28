@@ -142,7 +142,7 @@ Core has one, `apply-change-set`, which edits several pages and records together
 
 | Command           | What it does                                                                                      | Options                 |
 | ----------------- | ------------------------------------------------------------------------------------------------- | ----------------------- |
-| `iteration close` | Move all settled pages into a new iteration                                                       | `--summary`             |
+| `iteration close` | Move all settled pages into a new iteration, except those that you name with `--keep <slug>`      | `--summary`, `--keep`   |
 | `iteration list`  | List the iterations                                                                               |                         |
 | `impact get`      | Print Atelier Impact                                                                              |                         |
 | `impact save`     | Save results of measures, the summary, and the outcome                                            | `--json <path-or-json>` |

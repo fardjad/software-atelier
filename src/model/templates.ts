@@ -1,4 +1,4 @@
-import type { PhaseId } from "./initiative.ts";
+import type { Page, PageState, PhaseId } from "./initiative.ts";
 import type { SignalAction } from "./signals.ts";
 
 /**
@@ -114,5 +114,23 @@ export function resolvePageTemplate(
     templates.find((t) => t.id === pageType) ??
     templates.find((t) => t.id === "note") ??
     FALLBACK_NOTE_TEMPLATE
+  );
+}
+
+/** The settled pages that can go into an iteration. Some page types always stay. */
+export function listArchivablePages({
+  pages,
+  pageStates,
+  templates,
+}: {
+  readonly pages: readonly Page[];
+  readonly pageStates: Readonly<Record<string, PageState>>;
+  readonly templates: readonly PageTemplate[];
+}): readonly Page[] {
+  return pages.filter(
+    (p) =>
+      pageStates[p.slug] === "settled" &&
+      (resolvePageTemplate(p.pageType, templates).archivePolicy ??
+        "archive-on-close") === "archive-on-close",
   );
 }

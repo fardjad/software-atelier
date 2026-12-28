@@ -49,6 +49,7 @@ import { startAtelierServer } from "./infrastructure/web/server.ts";
 import { exportStaticSite } from "./infrastructure/web/static-export.ts";
 import {
   type ExternalAgent,
+  listArchivablePages,
   type MarkdownPatchHunk,
   type Operation,
   type PageType,
@@ -285,6 +286,7 @@ const OPTIONS = {
     order: { type: "string" },
     parent: { type: "string" },
     "depends-on": { type: "string" },
+    keep: { type: "string", multiple: true },
     body: { type: "string" },
     id: { type: "string" },
     collection: { type: "string" },
@@ -377,7 +379,8 @@ Pages and records:
 
 Iterations and Atelier Impact:
   iteration list [--verbose]
-  iteration close [--summary <text>] [--verbose]
+  iteration close [--summary <text>] [--keep <slug>]... [--verbose]
+    Moves all settled pages into a new iteration, except those that you keep.
   impact get
   impact save --json <path-or-json> [--verbose]
   export --out <dir>
@@ -1201,7 +1204,20 @@ export async function runCli(
       }
 
       case "iteration close": {
-        const iteration = await service.closeIteration(values.summary);
+        const { keep } = values;
+        const settled = listArchivablePages(await service.getSnapshot()).map(
+          (p) => p.slug,
+        );
+        const unknown = keep?.find((slug) => !settled.includes(slug));
+        if (unknown !== undefined) {
+          throw new Error(
+            `"${unknown}" is not one of the settled pages, so it stays anyway or does not exist. Nothing was changed. These are settled: ${settled.join(", ") || "none"}.`,
+          );
+        }
+        const iteration = await service.closeIteration(
+          values.summary,
+          keep && settled.filter((slug) => !keep.includes(slug)),
+        );
         console.log(
           verbose
             ? JSON.stringify(iteration, null, 2)

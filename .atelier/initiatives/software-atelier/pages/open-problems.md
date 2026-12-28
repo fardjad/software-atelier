@@ -9,7 +9,7 @@ dependsOn:
 title: What is left
 summary: Open problems, missing tests, and ideas that remain after the first
   built-in agents.
-updatedAt: 2026-12-28T04:27:00.326Z
+updatedAt: 2026-12-28T05:16:12.395Z
 ---
 
 ## Problem statement
@@ -26,7 +26,6 @@ The first built-in agents work, and everything that is solved is in the archive.
 | Pages can keep an old decision | If you change a decision while an agent applies it, and then accept it without applying it, the pages that were already changed are only marked as drifted |
 | Commands keep running on Windows | Atelier does not find commands that an agent left running in the background |
 | A reload of agents sometimes misses a new skill | In a test under heavy load, the skill or the tools of a new server were missing after a reload in 2 of 36 runs. The cause is not known. The test is `a reload keeps the context and finds a new skill and server` in `src/agent-manage.test.ts` |
-| Closing an iteration breaks links | A link such as `page:login` to a page that goes to the archive opens the start page afterwards. The links in the decisions were corrected by hand, but the next iteration that you close can break others |
 | The badge Unanchored needs the page | If somebody rewrites the text of an open comment, the comment only says so while its page or record is on the screen. The CLI and `atelier validate` do not say it |
 
 ## What can stay

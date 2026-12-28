@@ -10,6 +10,7 @@ import {
   openInitiative,
 } from "./infrastructure/web/client/api.ts";
 import {
+  addressOfPageLink,
   currentAddress,
   currentPath,
   hrefOf,
@@ -234,4 +235,14 @@ test("a page that is now in an iteration opens there, in the newest one", () => 
     pageSlug: "goals",
   });
   expect(viewOf("deleted")).toEqual({ kind: "initiative-home" });
+});
+
+test("a link to a page has an address in every text", () => {
+  setShownInitiative("first");
+  expect(addressOfPageLink("page:goals")).toBe(
+    "/initiatives/first/pages/goals",
+  );
+  for (const other of ["https://example.com/page:x", "/pages/x", undefined]) {
+    expect(addressOfPageLink(other)).toBeNull();
+  }
 });

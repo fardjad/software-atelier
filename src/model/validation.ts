@@ -7,6 +7,7 @@ import type {
   Page,
   PhaseId,
 } from "./initiative.ts";
+import { listIterationPages } from "./initiative.ts";
 import type { OwnedValidator, Playbook } from "./playbook.ts";
 import type { RoleCatalog } from "./roles.ts";
 import type { PageTemplate } from "./templates.ts";
@@ -288,6 +289,13 @@ export function evaluateValidation(
     ...(input.playbook?.templates ?? []).map((t) => t.id),
   ]);
 
+  // A link to a page that is in an iteration opens it there.
+  const knownSlugs = new Set([
+    ...input.pages.map((p) => p.slug),
+    ...(input.iterations ?? []).flatMap((it) =>
+      listIterationPages(it).map((p) => p.slug),
+    ),
+  ]);
   const pageSlugs = new Set<string>();
   const seenSlugs = new Set<string>();
   for (const p of input.pages) {
@@ -377,7 +385,7 @@ export function evaluateValidation(
         message: `Page "${page.slug}" references unknown template "${page.pageType}".`,
       });
     }
-    if (page.parentSlug && !pageSlugs.has(page.parentSlug)) {
+    if (page.parentSlug && !knownSlugs.has(page.parentSlug)) {
       issues.push({
         severity: "error",
         category: "reference",
@@ -389,7 +397,7 @@ export function evaluateValidation(
     }
     for (const dep of page.dependsOn ?? []) {
       const slug = dep.startsWith("page:") ? dep.slice(5) : dep;
-      if (!pageSlugs.has(slug) && !dep.startsWith("record:")) {
+      if (!knownSlugs.has(slug) && !dep.startsWith("record:")) {
         // Also allow matching any record ID in registered collections
         const matchesRecord = Object.values(input.records ?? {}).some((list) =>
           list.some((r) => r.id === dep || `${r.collection}:${r.id}` === dep),
@@ -422,7 +430,7 @@ export function evaluateValidation(
       });
     }
     for (const link of scanned.pageLinks) {
-      if (!pageSlugs.has(link.slug)) {
+      if (!knownSlugs.has(link.slug)) {
         issues.push({
           severity: "error",
           category: "reference",
@@ -436,7 +444,7 @@ export function evaluateValidation(
     for (const mb of scanned.mermaidBlocks) {
       for (const m of mb.code.matchAll(MERMAID_PAGE_LINK_RE)) {
         const targetSlug = m[1];
-        if (targetSlug && !pageSlugs.has(targetSlug)) {
+        if (targetSlug && !knownSlugs.has(targetSlug)) {
           issues.push({
             severity: "error",
             category: "reference",

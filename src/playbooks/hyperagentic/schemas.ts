@@ -306,6 +306,8 @@ export interface PlanStep {
   readonly result?: Omit<SourceResult, "summary">;
   /** Set while the step is open again because of what a later step, such as a review, found. */
   readonly findings?: { readonly from: string; readonly text: string };
+  /** Set on an archived step that an iteration already lists. */
+  readonly inIteration?: true;
   /** For a review: how often its findings go back by themselves, and each time that they did. */
   readonly rounds?: ReviewRounds;
 }
