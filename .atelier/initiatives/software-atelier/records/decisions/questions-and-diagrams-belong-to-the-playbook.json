@@ -5,7 +5,7 @@
     "id": "questions-and-diagrams-belong-to-the-playbook",
     "title": "Questions and diagrams belong to the Playbook",
     "verdict": "Questions, diagrams, the codebase explorer, and the grilling tree belong to the Hyperagentic Playbook as well. Core has only two blocks for pages: `guidance-banner`, which shows the guidance of a page template, and `markdown-sections`, which shows the text. For everything else, Core has extension points: blocks, sidebar views, embeds in Markdown (`[[kind:id]]`), things that you can comment on (`CommentTarget`), and validators.",
-    "rationale": "A block is a part of a page that a template lists, such as `phase-questions` for the open questions. An embed is a placeholder in the text: Core sees `[[diagram:login]]`, looks up who registered `diagram`, and lets the Playbook draw it.\n\n**Why it matters:** Core has no special case for any of these. The most demanding parts of the UI, such as SVG diagrams and the grilling tree, use the public interface. If something is missing there, we notice it before an author of another Playbook does.",
+    "rationale": "A block is a part of a page that a template lists, such as `phase-questions` for the open questions. A placeholder is a line in the text of a page: Core sees `[[hyperagentic:diagram:login]]`, looks up what the Playbook `hyperagentic` registered for `diagram`, and lets it draw the diagram.\n\n**Why it matters:** Core has no special case for any of these. The most demanding parts of the UI, such as SVG diagrams and the grilling tree, use the public interface. If something is missing there, we notice it before an author of another Playbook does.",
     "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
@@ -23,5 +23,5 @@
       "at": "2026-12-27T18:42:38.871Z"
     }
   },
-  "updatedAt": "2026-12-27T18:44:46.777Z"
+  "updatedAt": "2026-12-28T04:25:23.548Z"
 }

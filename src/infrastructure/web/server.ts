@@ -97,6 +97,7 @@ const commentTargetSchema = z.object({
   kind: z.string().min(1),
   id: z.string().min(1),
   label: z.string().optional(),
+  artifactId: z.string().min(1).optional(),
   selector: z.string().optional(),
   region: z
     .object({

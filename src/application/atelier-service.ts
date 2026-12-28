@@ -213,6 +213,22 @@ const isSameProfile = (a: ExternalAgentProfile, b: ExternalAgentProfile) =>
 export const LISTENING_TTL_MS = 30_000;
 
 /** Now, or right after the last comment, because the time decides their order. */
+/** The size of the window only helps an agent if the comment is about a place on the screen. */
+function contextFor(
+  target: CommentTarget,
+  context: CommentContext,
+): CommentContext {
+  if (
+    context.selfDev ||
+    target.kind === "ui-element" ||
+    target.kind === "screen-region"
+  ) {
+    return context;
+  }
+  const { viewport: _, ...rest } = context;
+  return rest;
+}
+
 const timeAfter = (comments: readonly Comment[]): string => {
   const now = Date.now();
   const last = Math.max(
@@ -1329,7 +1345,9 @@ export class AtelierService {
         author: input.author ?? "human",
         body: input.body,
         status: input.status ?? "queued",
-        ...(input.context ? { context: input.context } : {}),
+        ...(input.context
+          ? { context: contextFor(input.target, input.context) }
+          : {}),
         ...(input.agent ? { agent: input.agent } : {}),
         ...(input.replyTo ? { replyTo: input.replyTo } : {}),
         createdAt: timeAfter(await this.#repo.listComments()),
@@ -2261,6 +2279,7 @@ export class AtelierService {
         collections: this.#collections(snap.playbook.id),
         comments: snap.comments,
         iterations: snap.iterations,
+        impact: snap.impact,
       },
     });
     const index = new AtelierSearchIndex(records);

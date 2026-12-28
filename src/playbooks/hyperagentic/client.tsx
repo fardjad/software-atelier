@@ -199,6 +199,7 @@ function HyperagenticDiagramView({
     onSelectTarget?.({
       kind,
       id: `${diagram.id}:${id}`,
+      artifactId: recordArtifactId("diagrams", diagram.id),
       label: `${diagram.title} → ${label}`,
     });
   };
@@ -210,6 +211,7 @@ function HyperagenticDiagramView({
           expanded ? "fixed inset-6 z-40 flex flex-col" : ""
         }`}
         data-atelier-component="diagram-card"
+        data-atelier-artifact={recordArtifactId("diagrams", diagram.id)}
       >
         <div className="at-border-subtle flex items-center justify-between border-b px-4 py-3">
           <div>
@@ -250,6 +252,7 @@ function HyperagenticDiagramView({
       }`}
       data-atelier-component="diagram-card"
       data-atelier-target={`diagram:${diagram.id}`}
+      data-atelier-artifact={recordArtifactId("diagrams", diagram.id)}
     >
       <div className="at-border-subtle flex items-center justify-between gap-2 border-b px-4 py-3">
         <div className="min-w-0">
@@ -688,6 +691,7 @@ function QuestionCard({
   return (
     <div
       id={recordAnchor(q.id)}
+      data-atelier-artifact={recordArtifactId("questions", q.id)}
       className="at-surface scroll-mt-20 space-y-2.5 border p-4 text-xs"
     >
       <div className="flex items-center justify-between gap-2">
@@ -2386,6 +2390,7 @@ function DecisionsView({
               key={dec.id}
               id={recordAnchor(dec.id)}
               data-atelier-target={`decision:${dec.id}`}
+              data-atelier-artifact={recordArtifactId("decisions", dec.id)}
               className="at-surface scroll-mt-20 border p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2617,6 +2622,7 @@ function GlossaryView({ records, onNavigatePage }: SidebarViewRenderProps) {
               key={t.id}
               id={`term-${t.id}`}
               data-atelier-target={`glossary-term:${t.id}`}
+              data-atelier-artifact={recordArtifactId("glossary", t.id)}
               className="at-subtle scroll-mt-20 border p-3 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
@@ -3020,6 +3026,7 @@ function SourcesView({
                   <li
                     key={src.id}
                     id={`source-${src.id}`}
+                    data-atelier-artifact={recordArtifactId("sources", src.id)}
                     className="at-subtle scroll-mt-20 border p-3.5 text-xs"
                   >
                     {isEditing ? (

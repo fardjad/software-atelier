@@ -5,7 +5,7 @@
     "id": "each-agent-has-its-own-skills-and-tools",
     "title": "Each agent has its own skills and tools",
     "verdict": "For each role, you can turn skills, MCP servers, and single tools on or off. An MCP server without any tool that is on counts as off. These settings are shared with the initiative.",
-    "rationale": "An agent with fewer tools is easier to keep on its work and reads shorter instructions. See [Model access and connections](page:solution-agent-access).",
+    "rationale": "An agent with fewer tools is easier to keep on its work and reads shorter instructions. See [Model access and connections](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-access).",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -23,5 +23,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:57:03.843Z"
+  "updatedAt": "2026-12-28T04:25:20.326Z"
 }

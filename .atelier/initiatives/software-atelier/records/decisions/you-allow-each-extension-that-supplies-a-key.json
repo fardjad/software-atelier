@@ -5,7 +5,7 @@
     "id": "you-allow-each-extension-that-supplies-a-key",
     "title": "You allow each extension that supplies a key",
     "verdict": "Extensions that supply a key come from the workspace. Each person allows one on their machine before it gets a login, and again when its code changes.",
-    "rationale": "A team can share an extension, but nobody can change unnoticed what handles your key. See [Model access and connections](page:solution-agent-access).",
+    "rationale": "A team can share an extension, but nobody can change unnoticed what handles your key. See [Model access and connections](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-access).",
     "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
@@ -24,5 +24,5 @@
       "answeredIn": "cli"
     }
   },
-  "updatedAt": "2026-12-27T18:19:09.920Z"
+  "updatedAt": "2026-12-28T04:25:26.793Z"
 }

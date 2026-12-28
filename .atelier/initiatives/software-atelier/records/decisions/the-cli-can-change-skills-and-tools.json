@@ -5,7 +5,7 @@
     "id": "the-cli-can-change-skills-and-tools",
     "title": "The CLI can change skills and tools",
     "verdict": "The CLI can list and change which skills, MCP servers, and tools each agent uses. The browser has buttons to select all, none, or the opposite.",
-    "rationale": "You can ask an agent to do it instead of clicking through every agent. See [Model access and connections](page:solution-agent-access).",
+    "rationale": "You can ask an agent to do it instead of clicking through every agent. See [Model access and connections](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-access).",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -22,5 +22,5 @@
       "at": "2026-12-26T23:35:56.238Z"
     }
   },
-  "updatedAt": "2026-12-27T18:20:08.690Z"
+  "updatedAt": "2026-12-28T04:25:24.664Z"
 }

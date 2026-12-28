@@ -5,7 +5,7 @@
     "id": "track-agent-cost-and-use-caching",
     "title": "Track agent cost and use caching",
     "verdict": "Atelier tracks cost for each role and in total, and uses optimizations such as caching to reduce it.",
-    "rationale": "Cost has to be visible to judge whether built-in agents are worth using. Requested by the user in chat on 2026-12-26. See [Agent cost and caching](page:solution-agent-cost).",
+    "rationale": "Cost has to be visible to judge whether built-in agents are worth using. Requested by the user in chat on 2026-12-26. See [Agent cost and caching](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-cost).",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -23,5 +23,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:57:05.106Z"
+  "updatedAt": "2026-12-28T04:25:25.456Z"
 }

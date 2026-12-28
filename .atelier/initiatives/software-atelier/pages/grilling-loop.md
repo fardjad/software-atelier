@@ -13,7 +13,7 @@ dependsOn:
 title: The grilling loop
 summary: How Grill becomes a loop that goes on until everything about a page is
   clear, and where that belongs.
-updatedAt: 2026-12-27T23:20:39.982Z
+updatedAt: 2026-12-28T04:26:58.866Z
 ---
 
 **Grill** is a loop that goes on until everything about a page is clear. It works for any page, and a plan is the most important case. It is built, and this page describes how it works.
@@ -49,7 +49,7 @@ The dialog has these options. **Grill** for a whole phase and the buttons of pag
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| Repeat until nothing important is found | On | If it is off, Grill does one round, as today |
+| Repeat until nothing important is found | On | If it is off, Grill does one round, as before |
 | At most … rounds | 5 | If the last round corrected something, one more check looks only at these corrections. The loop stops if this check, or a check in the last round, finds something serious. The page then says so: *Stopped after 6 rounds, 2 points open.* You can then grill it again |
 | What to look at | Empty | A note for the agent, for example *only the upgrade steps* |
 | Asks and corrects | Auto | The agent for the rounds. Auto takes the architect |

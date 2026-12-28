@@ -5,7 +5,7 @@
     "id": "what-a-playbook-adds-is-recognizable",
     "title": "What a Playbook adds is recognizable",
     "verdict": "Whatever a Playbook registers is recognizable as such in the commands, the HTTP interface, the browser, the extension interface, what agents read, and the documentation.",
-    "rationale": "You and agents see at once what belongs to Atelier and what only exists with this Playbook. Today, only the glossary, parts of the documentation, and the addresses of Playbook routes say so.",
+    "rationale": "You and agents see at once what belongs to Atelier and what only exists with this Playbook. **Example:** `atelier hyperagentic record list decisions` names the Playbook, and `atelier page list` does not, because every initiative has pages.",
     "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
@@ -22,5 +22,5 @@
       "at": "2026-12-27T17:31:46.394Z"
     }
   },
-  "updatedAt": "2026-12-27T18:18:58.633Z"
+  "updatedAt": "2026-12-28T04:25:26.514Z"
 }

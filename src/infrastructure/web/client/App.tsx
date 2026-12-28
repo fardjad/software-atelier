@@ -212,6 +212,9 @@ export function App() {
   >("active");
   const [commentScope, setCommentScope] = useState<"all" | "current">("all");
   const [commentSearch, setCommentSearch] = useState("");
+  const [unanchoredComments, setUnanchoredComments] = useState<
+    readonly string[]
+  >([]);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const [hoveredCommentId, setHoveredCommentId] = useState<string | null>(null);
   const commentTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -879,6 +882,8 @@ export function App() {
         ...(iterId ? { iterationId: iterId } : {}),
         ...(slug ? { pageSlug: slug } : {}),
       });
+    } else if (hit.kind === "impact") {
+      navigate({ kind: "impact" });
     } else if (hit.artifactSection) {
       navigate(
         { kind: "sidebar-view", viewId: hit.artifactSection },
@@ -2096,6 +2101,7 @@ export function App() {
                                   key={c.id}
                                   comment={c}
                                   active={activeCommentId === c.id}
+                                  unanchored={unanchoredComments.includes(c.id)}
                                   onHover={setHoveredCommentId}
                                   onLocate={locateCommentOnPage}
                                   readOnly={readOnly}
@@ -2239,6 +2245,11 @@ export function App() {
         selectedTarget={commentTarget}
         viewKey={`${snapshot.initiative.id}:${activePhase}:${nav.view.kind}:${nav.view.kind === "page" ? nav.view.slug : nav.view.kind === "sidebar-view" ? nav.view.viewId : ""}`}
         onClickMark={focusCommentInSidebar}
+        onUnanchored={(ids) =>
+          setUnanchoredComments((before) =>
+            before.join() === ids.join() ? before : ids,
+          )
+        }
       />
 
       <TextSelectionCommenter

@@ -4,8 +4,8 @@
   "data": {
     "id": "diag-core-playbook-contract",
     "phase": "model",
-    "title": "Core, Public Playbook Contract, and Zero-Privilege Parity",
-    "description": "Three-layer module boundary showing how the Embedded Hyperagentic Playbook and external Extensions plug into Core through the exact same public PlaybookBundle contract.",
+    "title": "Core and the public interface for Playbooks",
+    "description": "The Embedded Playbook and your own extensions use the same public interface, a PlaybookBundle. Neither can use anything else of Core.",
     "kind": "svg-declarative",
     "svgSpec": {
       "viewBox": {
@@ -45,7 +45,7 @@
         {
           "id": "n-embedded",
           "label": "Embedded Playbook (Hyperagentic)",
-          "subtitle": "4 phases, 16 templates, 7 collections, views & blocks",
+          "subtitle": "4 phases, 16 page templates, 8 collections, 6 roles, views",
           "x": 45,
           "y": 66,
           "width": 415,
@@ -65,7 +65,7 @@
         {
           "id": "n-contract-data",
           "label": "Manifest, Collections & Policies",
-          "subtitle": "Phases, Alignment, Archive, Migrations, Validators",
+          "subtitle": "Phases, Alignment, Archive, Upgrades, Validators, Roles",
           "x": 45,
           "y": 236,
           "width": 415,
@@ -75,7 +75,7 @@
         {
           "id": "n-contract-ui",
           "label": "UI & Route Registries",
-          "subtitle": "Views, Blocks, [[kind:id]] Embeds, Hono Routes",
+          "subtitle": "Views, Blocks, Placeholders, Hono Routes",
           "x": 520,
           "y": 236,
           "width": 415,
@@ -148,5 +148,5 @@
     },
     "updatedAt": "2026-12-26T00:12:42.609Z"
   },
-  "updatedAt": "2026-12-26T00:12:42.609Z"
+  "updatedAt": "2026-12-28T04:26:46.792Z"
 }

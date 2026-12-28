@@ -10,7 +10,7 @@ dependsOn:
 title: Every agent can do everything
 summary: Atelier does not know which agent is calling, so it cannot limit what
   that agent changes.
-updatedAt: 2026-12-27T16:56:11.164Z
+updatedAt: 2026-12-28T04:27:13.672Z
 ---
 
 You accepted this for now. [Instructions](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-capabilities) tell each agent the scope of its work. Real limits need agents that run without a shell, together with checks in Atelier. That work comes later and gets its own decision.
@@ -23,6 +23,6 @@ This matters more when a smaller model does routine work, because it is more lik
 
 ## What happens today
 
-- CLI commands do not identify the caller.
+- Only `atelier listen` says which agent calls. The commands that change something do not.
 - Accepting a decision is the only change that is checked. Since 2026-12-26 it needs a link to your approval (`src/playbooks/hyperagentic/approvals.ts`), but Atelier cannot check a quote of your message.
 - Agents usually have shell access. They can edit `.atelier/` files directly, although the instructions tell them not to. Checks inside the CLI cannot prevent that.

@@ -16,7 +16,7 @@ dependsOn:
 title: Choose any agent for any task
 summary: How your own agents, such as Claude Code, say who they are, and how you
   choose them for comments, plan steps, and grillings.
-updatedAt: 2026-12-27T22:56:17.442Z
+updatedAt: 2026-12-28T04:26:58.382Z
 ---
 
 ## What you want
@@ -125,4 +125,4 @@ The glossary terms External agent and Listener changed too, because they said th
 
 ## What comes next
 
-The plan [One language everywhere](page:one-language-plan) covers the new parts. One more check with fresh eyes makes sure of that.
+The plan [One language everywhere](page:one-language-plan) gave all of this its current names, such as `--role`.

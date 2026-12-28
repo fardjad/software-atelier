@@ -5,7 +5,7 @@
     "id": "extensions-share-one-folder-layout",
     "title": "Extensions share one folder layout",
     "verdict": "Everything that a project adds to Atelier is in `.atelier/extensions/<name>/`: a new Playbook, additions to an existing one, page templates, screens, and routes. Page templates always belong to a Playbook or an extension. A new Playbook needs `client.tsx` for its screens. Every other file is optional.",
-    "rationale": "There is one place to look, and it is clear who owns a page template.\n\n**In the code:** The folder can contain `playbook.yaml` (a new Playbook, or additions to the one that `playbookId` names), `templates/*.yaml`, `server.ts` (operations and routes), and `client.tsx` (blocks and views). It replaces the separate folders `.atelier/templates/` and `.atelier/playbooks/`. Atelier does not require `client.tsx` yet. The plan One language everywhere adds that check.",
+    "rationale": "There is one place to look, and it is clear who owns a page template.\n\n**In the code:** The folder can contain `playbook.yaml` (a new Playbook, or additions to the one that `playbookId` names), `templates/*.yaml`, `server.ts` (operations and routes), and `client.tsx` (blocks and views). It replaces the separate folders `.atelier/templates/` and `.atelier/playbooks/`. If a Playbook has no `client.tsx`, Atelier says in the browser which screen is missing.",
     "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
@@ -23,5 +23,5 @@
       "at": "2026-12-27T18:30:59.911Z"
     }
   },
-  "updatedAt": "2026-12-27T18:43:54.514Z"
+  "updatedAt": "2026-12-28T04:25:21.107Z"
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Comment, CommentTarget } from "../../../../model/index.ts";
+import { markQuote, shownPlaceOf } from "../comment-places.ts";
 
 interface SpotlightBox {
   readonly top: number;
@@ -17,6 +18,8 @@ interface CommentHighlightsLayerProps {
   readonly selectedTarget: CommentTarget | null;
   readonly viewKey: string;
   readonly onClickMark: (commentId: string) => void;
+  /** Gets the ids of the comments whose text is no longer in the page or record that is shown. */
+  readonly onUnanchored: (commentIds: readonly string[]) => void;
 }
 
 function unwrapAllCommentMarks(container: Element): void {
@@ -32,84 +35,12 @@ function unwrapAllCommentMarks(container: Element): void {
   }
 }
 
-function wrapQuoteInContainer(
-  container: Element,
-  comment: Comment,
-  isActive: boolean,
-): boolean {
-  const quote = comment.target.textSelection?.quote?.trim();
-  if (!quote || quote.length < 2) return false;
-
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      const parent = node.parentElement;
-      if (!parent) return NodeFilter.FILTER_REJECT;
-      if (
-        parent.closest(
-          "mark[data-comment-id], input, textarea, select, button, script, style",
-        )
-      ) {
-        return NodeFilter.FILTER_REJECT;
-      }
-      return node.textContent && node.textContent.trim().length > 0
-        ? NodeFilter.FILTER_ACCEPT
-        : NodeFilter.FILTER_REJECT;
-    },
-  });
-
-  const nodes: Text[] = [];
-  let n = walker.nextNode();
-  while (n) {
-    nodes.push(n as Text);
-    n = walker.nextNode();
-  }
-
-  // First try exact match inside a single text node (handles 95% of selections cleanly)
-  for (const textNode of nodes) {
-    const val = textNode.nodeValue ?? "";
-    const idx = val.indexOf(quote);
-    if (idx !== -1) {
-      const range = document.createRange();
-      range.setStart(textNode, idx);
-      range.setEnd(textNode, idx + quote.length);
-      const mark = document.createElement("mark");
-      mark.className = `at-comment-mark${isActive ? " at-comment-mark-active" : ""}`;
-      mark.dataset.commentId = comment.id;
-      mark.title = `Comment (${comment.status}): ${comment.body}`;
-      try {
-        range.surroundContents(mark);
-        return true;
-      } catch {
-        return false;
-      }
-    }
-  }
-
-  // Fallback: match a shorter distinctive prefix of the quote (handles selections crossing inline `<code>` / `<strong>`)
-  const shortNeedle = quote.slice(0, Math.min(36, quote.length)).trim();
-  if (shortNeedle.length >= 4) {
-    for (const textNode of nodes) {
-      const val = textNode.nodeValue ?? "";
-      const idx = val.indexOf(shortNeedle);
-      if (idx !== -1) {
-        const range = document.createRange();
-        range.setStart(textNode, idx);
-        range.setEnd(textNode, idx + shortNeedle.length);
-        const mark = document.createElement("mark");
-        mark.className = `at-comment-mark${isActive ? " at-comment-mark-active" : ""}`;
-        mark.dataset.commentId = comment.id;
-        mark.title = `Comment (${comment.status}): ${comment.body}`;
-        try {
-          range.surroundContents(mark);
-          return true;
-        } catch {
-          return false;
-        }
-      }
-    }
-  }
-
-  return false;
+function createMarkFor(comment: Comment, isActive: boolean): HTMLElement {
+  const mark = document.createElement("mark");
+  mark.className = `at-comment-mark${isActive ? " at-comment-mark-active" : ""}`;
+  mark.dataset.commentId = comment.id;
+  mark.title = `Comment (${comment.status}): ${comment.body}`;
+  return mark;
 }
 
 export function resolveTargetElement(target: CommentTarget): Element | null {
@@ -163,10 +94,13 @@ export function CommentHighlightsLayer({
   selectedTarget,
   viewKey,
   onClickMark,
+  onUnanchored,
 }: CommentHighlightsLayerProps) {
   const [spotlight, setSpotlight] = useState<SpotlightBox | null>(null);
   const onClickMarkRef = useRef(onClickMark);
   onClickMarkRef.current = onClickMark;
+  const onUnanchoredRef = useRef(onUnanchored);
+  onUnanchoredRef.current = onUnanchored;
   const focusedId = hoveredCommentId ?? activeCommentId;
 
   // 1. Decorate active text-selection comments directly inside <main> as clickable <mark> highlights
@@ -175,19 +109,41 @@ export function CommentHighlightsLayer({
     const main = document.querySelector("main");
     if (!main) return;
 
-    unwrapAllCommentMarks(main);
-
     const openTextComments = comments.filter(
       (c) => c.status !== "resolved" && c.target.kind === "text-selection",
     );
 
-    for (const c of openTextComments) {
-      const scope = c.target.textSelection?.pageSlug
-        ? (document.getElementById(`page-${c.target.textSelection.pageSlug}`) ??
-          main)
-        : main;
-      wrapQuoteInContainer(scope, c, c.id === focusedId);
-    }
+    const markAll = () => {
+      unwrapAllCommentMarks(main);
+      const lost: string[] = [];
+      for (const c of openTextComments) {
+        const selection = c.target.textSelection;
+        if (!selection) continue;
+        const place = shownPlaceOf(c, main);
+        const isMarked = markQuote(place ?? main, selection, () =>
+          createMarkFor(c, c.id === focusedId),
+        );
+        // Without the page or record on the screen, nobody can say whether the text is still there.
+        if (place && !isMarked) lost.push(c.id);
+      }
+      onUnanchoredRef.current(lost);
+    };
+    markAll();
+
+    // Some parts of a page, such as diagrams, appear later.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        markAll();
+        observer.takeRecords();
+      }, 300);
+    });
+    observer.observe(main, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
 
     const handleClick = (e: Event) => {
       const target = e.target as HTMLElement | null;
@@ -200,6 +156,8 @@ export function CommentHighlightsLayer({
 
     main.addEventListener("click", handleClick);
     return () => {
+      clearTimeout(timer);
+      observer.disconnect();
       main.removeEventListener("click", handleClick);
       unwrapAllCommentMarks(main);
     };

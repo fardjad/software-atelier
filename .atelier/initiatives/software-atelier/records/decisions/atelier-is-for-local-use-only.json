@@ -5,7 +5,7 @@
     "id": "atelier-is-for-local-use-only",
     "title": "Atelier is for local use only",
     "verdict": "For now, the web app is used only from the machine it runs on. As a stopgap, it listens only on `127.0.0.1` and rejects requests from other websites. Authentication is deferred, and the remaining risks are documented.",
-    "rationale": "One person on one machine is the only supported setup today. The stopgap does not protect against other programs or users on the same machine, or against tunnels and proxies. Authentication is needed before another machine can connect. Requested by the user in chat on 2026-12-26. See [Agent controller](page:solution-agent-controller) and `SECURITY.md`.",
+    "rationale": "One person on one machine is the only supported setup today. The stopgap does not protect against other programs or users on the same machine, or against tunnels and proxies. Authentication is needed before another machine can connect. Requested by the user in chat on 2026-12-26. See [Agent controller](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-controller) and `SECURITY.md`.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -21,5 +21,5 @@
       "at": "2026-12-27T18:09:42.792Z"
     }
   },
-  "updatedAt": "2026-12-27T18:09:42.792Z"
+  "updatedAt": "2026-12-28T04:25:18.060Z"
 }

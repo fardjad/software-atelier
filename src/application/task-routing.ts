@@ -96,7 +96,9 @@ export function artifactOf({ action, target }: NewTask): string | null {
     target.textSelection?.pageSlug ?? (target.kind === "page" && target.id);
   if (page) return `page:${page}`;
   // Other kinds that Core knows are places on the screen. A Playbook adds kinds for its records.
-  return SCREEN_TARGETS.has(target.kind) ? null : `${target.kind}:${target.id}`;
+  return SCREEN_TARGETS.has(target.kind)
+    ? (target.artifactId ?? null)
+    : `${target.kind}:${target.id}`;
 }
 
 /** Whether a task is about this page or record, or changed it along the way. */

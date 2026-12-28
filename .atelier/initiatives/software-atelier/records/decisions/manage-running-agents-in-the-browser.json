@@ -5,7 +5,7 @@
     "id": "manage-running-agents-in-the-browser",
     "title": "Manage running agents in the browser",
     "verdict": "You can reload and restart agents in the browser, and see and manage their MCP servers and logins there.",
-    "rationale": "Changes to skills, servers, and settings should not need a terminal or a restart of everything. See [Model access and connections](page:solution-agent-access).",
+    "rationale": "Changes to skills, servers, and settings should not need a terminal or a restart of everything. See [Model access and connections](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-access).",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -22,5 +22,5 @@
       "at": "2026-12-26T23:12:15.103Z"
     }
   },
-  "updatedAt": "2026-12-27T18:19:45.314Z"
+  "updatedAt": "2026-12-28T04:25:22.188Z"
 }

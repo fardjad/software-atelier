@@ -1,6 +1,7 @@
 import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
 import type {
   Comment,
+  CommentTarget,
   Initiative,
   Iteration,
   Page,
@@ -236,6 +237,38 @@ export function detectDirectedCycles(
   return cycles;
 }
 
+/** What an open comment is about, if somebody deleted it. */
+function missingTarget(
+  target: CommentTarget,
+  known: {
+    readonly pageSlugs: ReadonlySet<string>;
+    readonly validPhases: ReadonlySet<string>;
+    readonly records: ValidationInput["records"];
+  },
+): string | null {
+  const { id, artifactId } = target;
+  const [, collection, ...rest] = artifactId?.split(":") ?? [];
+  if (artifactId?.startsWith("record:") && collection && known.records) {
+    const recordId = rest.join(":");
+    const list = known.records[collection] ?? [];
+    if (!list.some((r) => r.id === recordId)) {
+      return `record "${collection}:${recordId}"`;
+    }
+  }
+  const slug =
+    target.textSelection?.pageSlug ??
+    (target.kind === "section" ? id.split("#")[0] : undefined);
+  if (slug) return known.pageSlugs.has(slug) ? null : `page "${slug}"`;
+  const isPlace =
+    known.validPhases.has(id) ||
+    id === "impact" ||
+    id.includes(":") ||
+    id.startsWith("ws-");
+  return target.kind === "page" && !isPlace && !known.pageSlugs.has(id)
+    ? `page "${id}"`
+    : null;
+}
+
 /**
  * Pure Core workspace validator.
  * Checks universal page integrity, links, cycles, orphan comments, Mermaid syntax,
@@ -454,27 +487,23 @@ export function evaluateValidation(
     });
   }
 
-  // Orphaned open comments on deleted pages
+  // Orphaned open comments on deleted pages and records
   for (const comment of input.comments ?? []) {
-    if (comment.status === "resolved") continue;
-    if (comment.target.kind === "page") {
-      const id = comment.target.id;
-      if (
-        !pageSlugs.has(id) &&
-        !validPhases.has(id) &&
-        id !== "impact" &&
-        !id.includes(":") &&
-        !id.startsWith("ws-")
-      ) {
-        issues.push({
-          severity: "warning",
-          category: "comment",
-          code: "comment-orphaned-target",
-          artifactId: `comment:${comment.id}`,
-          location: `comment:${comment.id}`,
-          message: `Open comment "${comment.id}" targets missing page "${id}".`,
-        });
-      }
+    if (comment.status === "resolved" || comment.context?.selfDev) continue;
+    const missing = missingTarget(comment.target, {
+      pageSlugs,
+      validPhases,
+      records: input.records,
+    });
+    if (missing) {
+      issues.push({
+        severity: "warning",
+        category: "comment",
+        code: "comment-orphaned-target",
+        artifactId: `comment:${comment.id}`,
+        location: `comment:${comment.id}`,
+        message: `Open comment "${comment.id}" targets missing ${missing}.`,
+      });
     }
   }
 

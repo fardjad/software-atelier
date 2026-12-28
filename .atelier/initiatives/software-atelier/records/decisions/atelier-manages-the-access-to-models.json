@@ -5,7 +5,7 @@
     "id": "atelier-manages-the-access-to-models",
     "title": "Atelier manages the access to models",
     "verdict": "The controller manages the access to models for all agents. Core supports OpenRouter with a key and a custom address, such as the one for the EU. Extensions can supply the key.",
-    "rationale": "One place to set up and replace a key, and companies can connect their own login. See [Model access and connections](page:solution-agent-access).",
+    "rationale": "One place to set up and replace a key, and companies can connect their own login. See [Model access and connections](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-access).",
     "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
@@ -23,5 +23,5 @@
       "at": "2026-12-26T23:12:15.103Z"
     }
   },
-  "updatedAt": "2026-12-27T18:17:55.678Z"
+  "updatedAt": "2026-12-28T04:25:18.313Z"
 }

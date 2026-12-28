@@ -17,7 +17,7 @@ dependsOn:
 title: Roles
 summary: What a role is, why it replaced the built-in agents and their
   capabilities, and what changed.
-updatedAt: 2026-12-28T03:29:47.897Z
+updatedAt: 2026-12-28T04:26:58.614Z
 ---
 
 You asked for a model for each capability instead of each agent, and then why there are agents between capabilities and instances at all. The answer is that they are not needed. There are now only roles and instances. This is built.
@@ -73,4 +73,4 @@ atelier listen --agent critic --role reviewer --role researcher --initiative <id
 
 Every role kept the model of its agent. The engineer starts with the model of the architect, which did the hard steps before. You can change it under [Agents, Settings](/initiatives/software-atelier/agents/settings).
 
-There is no code that converts older workspaces. The upgrade gate from the plan [One language everywhere](page:one-language-plan) does this for others, and nothing is released before.
+Atelier has no code that converts older workspaces. When it opens one, it stops and shows a prompt, and your agent makes the change. The instructions are in `src/application/core-upgrades.ts` and `src/playbooks/hyperagentic/upgrades.ts`.

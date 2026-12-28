@@ -1,0 +1,35 @@
+{
+  "id": "q-new-names-in-verdicts",
+  "collection": "questions",
+  "data": {
+    "id": "q-new-names-in-verdicts",
+    "phase": "discuss",
+    "title": "Use the new names in five decisions",
+    "prompt": "Some accepted decisions name things in the code that have another name now. The choices themselves are still right, and Atelier does what they say. Only you can change a verdict, so here are the five sentences with the old and the new text.\n\n**1. Decisions and plans belong to the Playbook**\n- Old: This includes their types (`Decision`, `GlossaryTerm`, **`DiscoverySource`**, `ExecutablePlan`, `BuildReport`)\n- New: This includes their types (`Decision`, `GlossaryTerm`, **`Source`**, `ExecutablePlan`, `BuildReport`)\n\n**2. Questions and diagrams belong to the Playbook**\n- Old: blocks, sidebar views, **embeds in Markdown (`[[kind:id]]`)**, things that you can comment on\n- New: blocks, sidebar views, **placeholders in pages (`[[<playbook>:<kind>:<id>]]`)**, things that you can comment on\n\n**3. Playbooks own the lists of linked records**\n- Old: Move decisions-ledger, **discovery-input**, diagrams-canvas, and glossary-table into the Embedded Playbook\n- New: Move decisions-ledger, **source-list**, diagrams-canvas, and glossary-table into the Embedded Playbook\n\n**4. Agents cite the project for each fact**\n- Old: Provide a dedicated **'Ground in Repo'** quick-action on Problem Brief\n- New: Provide a dedicated **'Find evidence'** quick-action on Problem Brief\n\nThis is the button at the top of a problem brief, such as the page What is left. It still sends the signal `fetch-source`.\n\n**5. The open initiative is remembered locally**\n- Old: which initiative you opened last (**`activeInitiativeId`** in `state.json`), and what you already checked for drift (**`initiatives/<id>/dependencies.json`**)\n- New: which initiative you opened last (**`openInitiative`** in `state.json`), and what you already checked for drift (**`initiatives/<id>-<time of creation>/dependencies.json`**)\n\n**Why it matters:** an agent that reads the old text searches for `DiscoverySource` or `activeInitiativeId` and finds nothing.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "all",
+        "label": "Save all five",
+        "description": "The new texts replace the old ones, with your answer as the approval.",
+        "recommended": true
+      },
+      {
+        "id": "some",
+        "label": "Only some of them",
+        "description": "Write the numbers in the text field, for example 1, 2, and 5. You can also write another wording there."
+      },
+      {
+        "id": "none",
+        "label": "Keep the old texts",
+        "description": "The verdicts stay as they are. The explanations below them already have the new names."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T04:26:50.225Z",
+    "updatedAt": "2026-12-28T04:26:50.223Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T04:26:50.223Z"
+}

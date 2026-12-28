@@ -5,7 +5,7 @@
     "id": "addresses-contain-the-initiative",
     "title": "Addresses contain the initiative",
     "verdict": "Every address in the browser that belongs to an initiative names this initiative. The documentation of the project is the exception, because all initiatives share it.",
-    "rationale": "The same page address can open a different initiative today, depending on which one is shown. A link then does not always lead to the same place.",
+    "rationale": "Without this, the same address of a page could open a different initiative, depending on which one was shown last. A link would not always lead to the same place.",
     "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [],
@@ -20,5 +20,5 @@
       "at": "2026-12-27T17:36:32.294Z"
     }
   },
-  "updatedAt": "2026-12-27T17:53:56.394Z"
+  "updatedAt": "2026-12-28T04:25:16.987Z"
 }

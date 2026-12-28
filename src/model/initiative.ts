@@ -121,6 +121,8 @@ export interface CommentTarget {
   readonly kind: CommentTargetKind;
   readonly id: string;
   readonly label?: string;
+  /** The page or record around the place, such as `record:<collection>:<id>`. */
+  readonly artifactId?: string;
   readonly selector?: string;
   readonly region?: ScreenRegionMetadata;
   readonly textSelection?: TextSelectionMetadata;

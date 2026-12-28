@@ -4,8 +4,8 @@
   "data": {
     "id": "diag-context",
     "phase": "model",
-    "title": "Software Atelier — Core, Playbook Bundles & Signal Loop",
-    "description": "Click any region, node, or edge to attach a targeted comment. Shows inward-only hexagonal Core, equal-privilege Embedded/Extension Playbook bundles, and the uniform CLI signal loop.",
+    "title": "Software Atelier: Core, Playbooks, and the signal loop",
+    "description": "Click a region, a node, or an edge to comment on it. Core does not depend on the parts around it. The Embedded Playbook and extensions use the same interface, and agents work through one CLI.",
     "kind": "svg-declarative",
     "svgSpec": {
       "viewBox": {
@@ -54,7 +54,7 @@
         },
         {
           "id": "node-doc-ui",
-          "label": "Core Document View",
+          "label": "Core Page View",
           "subtitle": "2 blocks + Playbook views",
           "x": 45,
           "y": 212,
@@ -74,8 +74,8 @@
         },
         {
           "id": "node-hono",
-          "label": "Core Hono + SSE + Ext Routes",
-          "subtitle": "/api/* + /api/ext/* + /api/events",
+          "label": "Core Hono + SSE + Playbook Routes",
+          "subtitle": "/api/initiatives/<id>/* + /api/events",
           "x": 360,
           "y": 72,
           "width": 250,
@@ -85,7 +85,7 @@
         {
           "id": "node-service",
           "label": "AtelierService (Core Use Cases)",
-          "subtitle": "Pages, records, drift, archive, migrate",
+          "subtitle": "Pages, records, drift, archive, tasks",
           "x": 360,
           "y": 212,
           "width": 250,
@@ -95,7 +95,7 @@
         {
           "id": "node-model",
           "label": "Core Domain Model (src/model/)",
-          "subtitle": "Containers, PlaybookBundle contract",
+          "subtitle": "Pages, signals, PlaybookBundle",
           "x": 360,
           "y": 352,
           "width": 250,
@@ -115,7 +115,7 @@
         {
           "id": "node-cli",
           "label": "Uniform Core CLI",
-          "subtitle": "record, page, listen, ack",
+          "subtitle": "page, record, listen, finish",
           "x": 725,
           "y": 202,
           "width": 210,
@@ -197,5 +197,5 @@
     },
     "updatedAt": "2026-12-26T00:12:42.681Z"
   },
-  "updatedAt": "2026-12-26T00:12:42.681Z"
+  "updatedAt": "2026-12-28T04:26:46.547Z"
 }

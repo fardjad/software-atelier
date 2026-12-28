@@ -34,6 +34,8 @@ interface CommentItemProps {
   readonly comment: Comment;
   readonly showPhase?: boolean;
   readonly active?: boolean;
+  /** The page or record is on the screen, but the quoted text is not in it. */
+  readonly unanchored?: boolean;
   readonly onHover?: (id: string | null) => void;
   readonly onLocate?: (comment: Comment) => void;
   readonly readOnly?: boolean;
@@ -45,6 +47,7 @@ export function CommentItem({
   comment,
   showPhase = true,
   active = false,
+  unanchored = false,
   onHover,
   onLocate,
   readOnly = false,
@@ -168,6 +171,18 @@ export function CommentItem({
             >
               {comment.status}
             </span>
+            {unanchored && (
+              <span
+                className="border px-1 py-0.2 font-semibold"
+                style={{
+                  backgroundColor: "var(--warn-subtle)",
+                  color: "var(--warn-text)",
+                }}
+                title="The quoted text was not found. Somebody changed or removed it, or it is not shown now. The comment keeps the quote."
+              >
+                Unanchored
+              </span>
+            )}
             {by && <span data-atelier-component="comment-agent">{by}</span>}
             {comment.context?.uiFrozen && (
               <span className="font-mono text-[10px]">[frozen]</span>

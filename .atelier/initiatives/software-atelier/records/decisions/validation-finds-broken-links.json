@@ -5,7 +5,7 @@
     "id": "validation-finds-broken-links",
     "title": "Validation finds broken links",
     "verdict": "When you delete a page or record, Atelier deletes its file and leaves no marker (tombstone) behind. Instead, `atelier validate` finds what still points to it: links in pages (`page:<slug>`), dependencies (`dependsOn`), and open comments on deleted pages, diagrams, or questions.",
-    "rationale": "Git cannot find this problem. **Example:** On one branch, somebody deletes the page `login`. On another one, you comment on it. The changes are in different files, so Git merges them without a conflict, and your comment is now about a page that does not exist. `atelier validate` reports `comment-orphaned-target`, and the browser shows it too.\n\nTombstones are the usual alternative: a deleted record stays as a file that says deleted. Every part of Atelier would then have to skip these files, and nobody would know when they can go.\n\n**Not done yet:** Atelier only checks comments on pages. It does not notice an open comment on a deleted diagram or question.",
+    "rationale": "Git cannot find this problem. **Example:** On one branch, somebody deletes the page `login`. On another one, you comment on it. The changes are in different files, so Git merges them without a conflict, and your comment is now about a page that does not exist. `atelier validate` reports `comment-orphaned-target`, and the browser shows it too.\n\nTombstones are the usual alternative: a deleted record stays as a file that says deleted. Every part of Atelier would then have to skip these files, and nobody would know when they can go.\n\n**In the code:** A comment on a diagram, a question, or another record has its id in `artifactId`, such as `record:questions:q-login`. This works for the records of every Playbook, because Core only looks at the id. Comments from before December 28, 2026 do not have it, so Atelier cannot check those.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -22,5 +22,5 @@
       "at": "2026-12-27T18:42:39.833Z"
     }
   },
-  "updatedAt": "2026-12-27T18:46:34.374Z"
+  "updatedAt": "2026-12-28T04:25:26.019Z"
 }

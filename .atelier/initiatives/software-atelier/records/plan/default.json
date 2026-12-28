@@ -919,7 +919,12 @@
         "id": "names-decisions",
         "title": "Compare the code with every decision",
         "description": "Read all accepted decisions, one after another, and check in the code that Atelier does what each one says. If the code is wrong and the fix is small and clear, fix it with a test. Put what the review of the code left on the page What is left, with its reason. Start with the three differences that are known: comments on deleted diagrams and questions are not reported, the search does not find Atelier Impact, and every comment has the size of the window. If a decision is wrong, or it is not clear which side is right, ask the user with a question. Then update the texts of the decisions: commands, addresses, files, and names in the code that this plan changed, and notes about what is not done yet or what this plan will change. About 20 decisions link to pages that are archived. Such a link opens the start page, so point it to the archived page. The choices stay the same. If a verdict has to change, collect all of them in one question, with the old and the new text. Save them once the user has answered, with the answer as the approval. Look for decisions that no longer apply or contradict each other, and ask before one is replaced. Then read the other current content of this workspace: the diagrams, the glossary, and the pages that are not archived. Where it describes Atelier as it is today, bring it in line with the code: commands, routes, files, names of types, and how things work. Update the diagrams in place. Leave proposals, sources, answered questions, and history as they are.",
-        "status": "pending",
+        "status": "waiting",
+        "note": "Compared all accepted decisions with the code. Four of them were not carried out completely, and the code now does what they say. Five verdicts contain old names in the code and wait for your answer. Everything else is corrected.",
+        "waitsFor": {
+          "collection": "questions",
+          "id": "q-new-names-in-verdicts"
+        },
         "role": "implementer",
         "dependsOn": [
           "names-review-code"
@@ -1035,7 +1040,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T04:17:54.362Z"
+    "updatedAt": "2026-12-28T04:27:52.876Z"
   },
-  "updatedAt": "2026-12-28T04:17:54.475Z"
+  "updatedAt": "2026-12-28T04:27:52.963Z"
 }

@@ -5,7 +5,7 @@
     "id": "upgrade-is-the-word-for-new-data-formats",
     "title": "Upgrade is the word for new data formats",
     "verdict": "The step from an old workspace to a new one is called an upgrade. The glossary gets this term instead of Migration policy, with this definition: The change of a workspace to the data format of a newer version. Atelier compares the versions when it opens the workspace. If the workspace is older, it stops and shows a prompt with all instructions, and your agent does the work.",
-    "rationale": "The messages and the plan already use this word, and people search for it. Migration stood for code that runs by itself, which is what the plan removes.\n\n**In the code:** Today, a Playbook has a `migrationPolicy`, and there is a command `migrate`. Both disappear in the step that builds the gate.",
+    "rationale": "People search for this word. Migration stood for code that runs by itself, and Atelier has none any more.\n\n**In the code:** `src/application/upgrade-gate.ts` compares the versions and writes the prompt. The instructions of Core are in `src/application/core-upgrades.ts`, and a Playbook brings its own in `upgrades`. The earlier `migrationPolicy` and the command `migrate` are gone.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [],
@@ -21,5 +21,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T19:05:12.966Z"
+  "updatedAt": "2026-12-28T04:25:25.746Z"
 }

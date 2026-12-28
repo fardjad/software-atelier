@@ -7,6 +7,7 @@ import type {
 } from "../../../../model/index.ts";
 import { type ClientSnapshot, postComment } from "../api.ts";
 import { currentPath } from "../browser-address.ts";
+import { artifactAround } from "../comment-places.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { AgentChoice } from "./AgentChoice.tsx";
 
@@ -28,6 +29,7 @@ interface CapturedSelection {
   readonly quote: string;
   readonly label: string;
   readonly selector: string;
+  readonly artifactId?: string;
   readonly metadata: TextSelectionMetadata;
   readonly anchorX: number;
   readonly anchorY: number;
@@ -107,10 +109,13 @@ function extractSelectionMetadata(
       ? `"${clippedQuote}" (${pageSlug})`
       : `"${clippedQuote}"`;
 
+  const artifactId = artifactAround(commonEl);
+
   return {
     quote: quote.slice(0, 400),
     label,
     selector,
+    ...(artifactId ? { artifactId } : {}),
     metadata: {
       quote: quote.slice(0, 400),
       ...(prefix ? { prefix } : {}),
@@ -305,6 +310,7 @@ export function TextSelectionCommenter({
         kind: "text-selection",
         id: `sel-${Date.now().toString(36)}`,
         label: captured.label,
+        ...(captured.artifactId ? { artifactId: captured.artifactId } : {}),
         selector: captured.selector,
         textSelection: captured.metadata,
       };

@@ -8,6 +8,7 @@ import type {
   CommentTarget,
   ScreenRegionMetadata,
 } from "../../../../model/index.ts";
+import { artifactAt } from "../comment-places.ts";
 
 interface RegionCommentOverlayProps {
   readonly active: boolean;
@@ -201,10 +202,15 @@ export function RegionCommentOverlay({
           }
         : draftRect;
     const detected = detectContextUnderRect(finalRect);
+    const artifactId = artifactAt(
+      finalRect.x + finalRect.width / 2,
+      finalRect.y + finalRect.height / 2,
+    );
     const target: CommentTarget = {
       kind: "screen-region",
       id: `region-${Date.now().toString(36)}`,
       label: detected.label,
+      ...(artifactId ? { artifactId } : {}),
       selector: detected.selector,
       region: detected.metadata,
     };

@@ -5,7 +5,7 @@
     "id": "the-controller-route-names-the-initiative",
     "title": "The controller route names the initiative",
     "verdict": "The controller connects to `/api/initiatives/:id/controller`, for example `/api/initiatives/software-atelier/controller`. This replaces the row in the table that you accepted before, which had `/api/controller`.",
-    "rationale": "A controller always works for one initiative, and every route for the content of an initiative starts with it. The short address would have needed a parameter, as the only exception.\n\n**In the code:** Today it is `/api/agents/controller?initiative=<id>` (`src/infrastructure/agents/app-link.ts` and `hub.ts`).",
+    "rationale": "A controller always works for one initiative, and every route for the content of an initiative starts with it. The short address would have needed a parameter, as the only exception.\n\n**In the code:** `src/infrastructure/agents/app-link.ts` connects to it, and `hub.ts` answers. It was `/api/agents/controller?initiative=<id>` before.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [
@@ -23,5 +23,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T19:23:27.008Z"
+  "updatedAt": "2026-12-28T04:25:25.171Z"
 }

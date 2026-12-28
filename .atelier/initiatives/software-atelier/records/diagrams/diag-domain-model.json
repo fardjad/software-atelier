@@ -4,8 +4,8 @@
   "data": {
     "id": "diag-domain-model",
     "phase": "model",
-    "title": "Domain Aggregate Map — PlaybookBundle, Core Containers & Records",
-    "description": "How any PlaybookBundle (Embedded or Extension) configures a Core Initiative, open Phases, Pages, generic Record Collections, Comments, Signals, and Iteration Archives.",
+    "title": "Domain model: Playbook, initiative, and records",
+    "description": "How a Playbook, from Atelier or an extension, shapes an initiative with its phases, pages, record collections, comments, signals, and iterations.",
     "kind": "svg-declarative",
     "svgSpec": {
       "viewBox": {
@@ -35,8 +35,8 @@
       "nodes": [
         {
           "id": "dom-playbook",
-          "label": "PlaybookManifest",
-          "subtitle": "open Phases, version, requiredPhases",
+          "label": "Playbook",
+          "subtitle": "phases, version, requiredPhases",
           "x": 45,
           "y": 72,
           "width": 220,
@@ -45,7 +45,7 @@
         },
         {
           "id": "dom-template",
-          "label": "DocumentTemplate",
+          "label": "PageTemplate",
           "subtitle": "blocks, actions, archivePolicy",
           "x": 45,
           "y": 212,
@@ -56,7 +56,7 @@
         {
           "id": "dom-policies",
           "label": "Collections & Policies",
-          "subtitle": "Alignment, Archive, Migrations, UI",
+          "subtitle": "Alignment, Archive, Upgrades, UI",
           "x": 45,
           "y": 352,
           "width": 220,
@@ -65,8 +65,8 @@
         },
         {
           "id": "dom-init",
-          "label": "Initiative (config.json)",
-          "subtitle": "playbookId, playbookVersion, phases",
+          "label": "Initiative (initiative.json)",
+          "subtitle": "playbookId, playbookDataVersion",
           "x": 385,
           "y": 72,
           "width": 220,
@@ -75,8 +75,8 @@
         },
         {
           "id": "dom-page",
-          "label": "PageDocument (pages/*.md)",
-          "subtitle": "open phase/docType, dependsOn",
+          "label": "Page (pages/*.md)",
+          "subtitle": "phase, type, dependsOn",
           "x": 385,
           "y": 212,
           "width": 220,
@@ -96,7 +96,7 @@
         {
           "id": "dom-comment",
           "label": "Comment (open target kind)",
-          "subtitle": "text, section, region, custom",
+          "subtitle": "text, section, region, record",
           "x": 715,
           "y": 72,
           "width": 220,
@@ -105,8 +105,8 @@
         },
         {
           "id": "dom-signal",
-          "label": "Signal (single / batch)",
-          "subtitle": "workspace | self-dev | migrate",
+          "label": "Signal (one or more tasks)",
+          "subtitle": "workspace | self-dev",
           "x": 715,
           "y": 212,
           "width": 220,
@@ -115,8 +115,8 @@
         },
         {
           "id": "dom-archive",
-          "label": "ArchivedIteration & Impact",
-          "subtitle": "pagesByPhase, collections, telemetry",
+          "label": "Iteration & Atelier Impact",
+          "subtitle": "pagesByPhase, collections, measures",
           "x": 715,
           "y": 352,
           "width": 220,
@@ -159,7 +159,7 @@
           "id": "de-6",
           "from": "dom-comment",
           "to": "dom-signal",
-          "label": "flushes to"
+          "label": "sent with"
         },
         {
           "id": "de-7",
@@ -171,5 +171,5 @@
     },
     "updatedAt": "2026-12-26T00:12:11.340Z"
   },
-  "updatedAt": "2026-12-26T00:12:11.340Z"
+  "updatedAt": "2026-12-28T04:26:47.046Z"
 }

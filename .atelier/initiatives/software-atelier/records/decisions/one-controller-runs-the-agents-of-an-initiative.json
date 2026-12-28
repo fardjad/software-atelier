@@ -5,7 +5,7 @@
     "id": "one-controller-runs-the-agents-of-an-initiative",
     "title": "One controller runs the agents of an initiative",
     "verdict": "Agents run in a controller, a separate process that connects to the web app. Each initiative has at most one controller.",
-    "rationale": "This is safer and easier to scale later than running agents inside the web app. Requested by the user in chat on 2026-12-26. See [Agent controller](page:solution-agent-controller).",
+    "rationale": "This is safer and easier to scale later than running agents inside the web app. Requested by the user in chat on 2026-12-26. See [Agent controller](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-controller).",
     "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
@@ -21,5 +21,5 @@
       "at": "2026-12-27T18:00:36.648Z"
     }
   },
-  "updatedAt": "2026-12-27T18:00:36.647Z"
+  "updatedAt": "2026-12-28T04:25:22.425Z"
 }
