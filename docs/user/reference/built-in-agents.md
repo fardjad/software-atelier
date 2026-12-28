@@ -68,7 +68,29 @@ Agents can send the researcher with a question, for example which tests fail. Th
 
 ## Large outputs
 
-An output with more than 350 lines or 10 KB is shortened before the agent gets it. This applies to commands, to what a script prints, to reading a file, and to searches. The agent gets the first and last 50 lines with their numbers, and the exit code of a command. Each of the two parts is also at most 2.5 KB, so that a few long lines get shorter as well. A line that says how another tool gives its full text, such as `[full output: rtk recall ...]`, stays. A note says how much is left out, where the full text is, and that the agent can search in it, read lines of it, or send the researcher.
+An output with more than 350 lines or 10 KB is shortened before the agent gets it. This applies to commands, to what a script prints, to reading a file, and to searches. The agent gets the first and last 50 lines with their numbers, and the exit code of a command. Each of the two parts is also at most a quarter of the limit for KB, so that a few long lines get shorter as well. A line that says how another tool gives its full text, such as `[full output: rtk recall ...]`, stays.
+
+The settings of each role change these numbers, under **Agents > Settings**, for everyone in the initiative. An empty field means the default:
+
+| Setting                | Default | Values                                                                              |
+| ---------------------- | ------- | ----------------------------------------------------------------------------------- |
+| Line limit for outputs | 350     | Up to 2,000. 0 turns this limit off                                                 |
+| KB limit for outputs   | 10      | Up to 50. 0 turns this limit off, and each part is then at most 12.5 KB             |
+| First and last lines   | 50      | 1 to 1,000. If the first and last lines are all of an output, the agent gets it all |
+
+Pi cuts an output at 2,000 lines or 50 KB before Atelier sees it, so no setting gives an agent more than that. With both limits off, the agent gets outputs as Pi gives them.
+
+A shortened output starts by saying how long it is, and ends with a note like this one, before the exit code of a command:
+
+```text
+[Left out: 2,900 lines and 13 KB.
+The full text is in /home/you/project/.atelier/.local/agents/outputs/.../output.log.
+- If you know what you are looking for, search in this file, or read certain lines of it with offset and limit.
+- If you have a question about it, send the researcher with the question and this path.
+Do not run the command again to see the rest.]
+```
+
+The note only names the researcher if it can work, and only names a file if there is one.
 
 | Where the output is from | Full text                                                                                                                                                    |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -1,5 +1,9 @@
 import { type ReactNode, useState } from "react";
 import {
+  DEFAULT_OUTPUT_SETTINGS,
+  PI_OUTPUT_LIMITS,
+} from "../../../../model/roles.ts";
+import {
   type AgentsState,
   type ModelInfo,
   type PersonalSettings,
@@ -254,6 +258,91 @@ const SavedModelOption = ({
     </option>
   ) : null;
 
+type OutputSetting = keyof typeof DEFAULT_OUTPUT_SETTINGS;
+
+const OUTPUT_ROWS: readonly {
+  readonly name: OutputSetting;
+  readonly label: string;
+  readonly help: string;
+  readonly min: number;
+  readonly max: number;
+}[] = [
+  {
+    name: "outputLines",
+    label: "Line limit for outputs",
+    help: "An output of a command, script, file, or search with more lines is shortened. 0 turns this limit off.",
+    min: 0,
+    max: PI_OUTPUT_LIMITS.lines,
+  },
+  {
+    name: "outputKb",
+    label: "KB limit for outputs",
+    help: "An output that is larger is shortened as well. 0 turns this limit off.",
+    min: 0,
+    max: PI_OUTPUT_LIMITS.kb,
+  },
+  {
+    name: "outputShownLines",
+    label: "First and last lines",
+    help: "How many of each the agent sees of a shortened output. Long lines make it fewer, because each end has at most a quarter of the KB limit.",
+    min: 1,
+    max: 1000,
+  },
+];
+
+/** When the agent gets a large output shortened. An empty field means the default. */
+function OutputSettings({
+  agent,
+  form,
+  onChange,
+}: {
+  readonly agent: Role;
+  readonly form: RoleSettings;
+  readonly onChange: (next: Partial<RoleSettings>) => void;
+}) {
+  const pi = `${PI_OUTPUT_LIMITS.lines.toLocaleString("en-US")} lines or ${PI_OUTPUT_LIMITS.kb} KB`;
+  if (agent.answersAgents) {
+    return (
+      <div className="py-3" data-atelier-component="agent-outputs">
+        <span className="block text-sm font-semibold">Large outputs</span>
+        <span className="at-text-support mt-0.5 block text-xs">
+          The {agent.name.toLowerCase()} gets outputs as Pi gives them, up to{" "}
+          {pi}, because it is sent to read them.
+        </span>
+      </div>
+    );
+  }
+  return (
+    <fieldset className="py-3" data-atelier-component="agent-outputs">
+      <legend className="float-left w-full text-sm font-semibold">
+        Large outputs
+      </legend>
+      <p className="at-text-support clear-both text-xs">
+        A large output is shortened, and the agent can read the rest if it needs
+        it. Pi cuts at {pi} even without a limit here. An empty field means the
+        default.
+      </p>
+      {OUTPUT_ROWS.map(({ name, label, help, min, max }) => (
+        <Row key={name} label={label} help={help}>
+          <input
+            type="number"
+            min={min}
+            max={max}
+            className={CONTROL}
+            placeholder={`Default: ${DEFAULT_OUTPUT_SETTINGS[name]}`}
+            value={form[name] ?? ""}
+            onChange={(e) =>
+              onChange({
+                [name]: e.target.value === "" ? null : Number(e.target.value),
+              })
+            }
+          />
+        </Row>
+      ))}
+    </fieldset>
+  );
+}
+
 const CONTROL = "at-input h-9 w-full px-2 text-sm";
 const CHECKBOX = "h-4 w-4 sm:justify-self-end";
 
@@ -505,6 +594,7 @@ function AgentForm({
             }
           />
         </Row>
+        <OutputSettings agent={agent} form={form} onChange={change} />
         <SkillsSetting
           skills={state.skills}
           off={form.skillsOff}

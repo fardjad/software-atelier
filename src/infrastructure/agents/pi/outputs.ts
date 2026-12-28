@@ -16,9 +16,10 @@ import type { Kept } from "../protocol.ts";
 import {
   type Excerpt,
   excerptOf,
+  isOverLimit,
   isTooLong,
-  OUTPUT_LIMITS,
   type OutputLimits,
+  outputLimits,
   type ShownLine,
 } from "./excerpt.ts";
 
@@ -27,7 +28,8 @@ export interface ShortOutputsHost {
   readonly keep: (save: boolean) => Promise<Kept>;
   /** The files in these folders are instructions, so they are never shortened. */
   readonly skillDirs: () => readonly string[];
-  readonly limits?: OutputLimits;
+  /** Read for each output, so that a changed setting applies. */
+  readonly limits?: () => OutputLimits;
 }
 
 interface Source {
@@ -339,7 +341,6 @@ function note(
 
 export const createShortOutputs =
   (host: ShortOutputsHost) => (pi: ExtensionAPI) => {
-    const limits = host.limits ?? OUTPUT_LIMITS;
     /** The details of the last partial result of each command. */
     const updates = new Map<string, CommandDetails | undefined>();
     pi.on(
@@ -383,6 +384,7 @@ export const createShortOutputs =
       // A script gets everything. Only what it prints for the agent is an output.
       if (event.parentToolCallId) return undefined;
       const source = sourceOf(event, ctx.cwd);
+      const limits = host.limits?.() ?? outputLimits();
       if (!source || !(source.long || isTooLong(source.body, limits))) {
         return undefined;
       }
@@ -393,6 +395,18 @@ export const createShortOutputs =
         limits,
         source.first,
       );
+      // With a higher limit, what Pi cut of a file can still be within it.
+      if (source.long && !isOverLimit(excerpt, limits)) return undefined;
+      // With a low limit for lines, the first and last ones can be all of them.
+      const { leftOut } = excerpt;
+      if (
+        !source.total &&
+        !source.missing &&
+        !leftOut.lines &&
+        !leftOut.bytes
+      ) {
+        return undefined;
+      }
       const { researcher, dir } = await host
         .keep(!source.own)
         .catch((): Kept => ({}));

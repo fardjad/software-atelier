@@ -48,6 +48,7 @@ import type {
   ToInstance,
 } from "../protocol.ts";
 import { createBrowserTerminal } from "./browser-terminal.ts";
+import { outputLimits } from "./excerpt.ts";
 import { allowedServers, readServers } from "./mcp.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createShortOutputs } from "./outputs.ts";
@@ -765,6 +766,7 @@ const runtime = await createAgentSessionRuntime(
                     keep: async (save) =>
                       (await controller.call("keep", { save })) as Kept,
                     skillDirs: () => skillDirs,
+                    limits: () => outputLimits(settings),
                   }),
                 },
               ]),

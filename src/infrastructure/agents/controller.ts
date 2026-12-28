@@ -1574,6 +1574,9 @@ export function createController(options: {
       s?.additionalInstructions,
       s?.skillsOff,
       s?.mcpTools,
+      s?.outputLines,
+      s?.outputKb,
+      s?.outputShownLines,
     ]);
   };
 

@@ -1,26 +1,43 @@
 /** The first and last lines of a long text, without holding all of it in memory. */
 
+import {
+  DEFAULT_OUTPUT_SETTINGS,
+  PI_OUTPUT_LIMITS,
+  type RoleSettings,
+} from "../../../model/index.ts";
+
 export interface OutputLimits {
-  /** A longer output is shortened. */
+  /** A longer output is shortened. 0 means no limit, here and for the bytes. */
   readonly lines: number;
   readonly bytes: number;
   /** How many lines of each end the agent gets. */
   readonly shown: number;
 }
 
-export const OUTPUT_LIMITS: OutputLimits = {
-  lines: 350,
-  bytes: 10 * 1024,
-  shown: 50,
-};
+/** What the settings of an agent mean. */
+export const outputLimits = ({
+  outputLines,
+  outputKb,
+  outputShownLines,
+}: Partial<RoleSettings> = {}): OutputLimits => ({
+  lines: outputLines ?? DEFAULT_OUTPUT_SETTINGS.outputLines,
+  bytes: (outputKb ?? DEFAULT_OUTPUT_SETTINGS.outputKb) * 1024,
+  shown: outputShownLines ?? DEFAULT_OUTPUT_SETTINGS.outputShownLines,
+});
+
+export const isOverLimit = (
+  { lines, bytes }: { readonly lines: number; readonly bytes: number },
+  limits: OutputLimits,
+): boolean =>
+  (limits.lines > 0 && lines > limits.lines) ||
+  (limits.bytes > 0 && bytes > limits.bytes);
 
 export const isTooLong = (text: string, limits: OutputLimits): boolean => {
-  if (Buffer.byteLength(text) > limits.bytes) return true;
   let lines = text && !text.endsWith("\n") ? 1 : 0;
   for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) {
     lines++;
   }
-  return lines > limits.lines;
+  return isOverLimit({ lines, bytes: Buffer.byteLength(text) }, limits);
 };
 
 export interface ShownLine {
@@ -71,7 +88,8 @@ export async function excerptOf(
   limits: OutputLimits,
   first = 1,
 ): Promise<Excerpt> {
-  const part = Math.floor(limits.bytes / 4);
+  // Without a limit for the size, long lines still must not add up to more than Pi gives.
+  const part = Math.floor((limits.bytes || PI_OUTPUT_LIMITS.kb * 1024) / 4);
   /** How much of one line is kept. */
   const kept = Math.max(part, 4096);
   const head: ShownLine[] = [];

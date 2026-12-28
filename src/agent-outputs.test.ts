@@ -86,11 +86,19 @@ async function run(
   for (const [name, text] of Object.entries(files)) {
     await Bun.write(join(web.project, name), text);
   }
-  web.connect(
-    SLOWER,
-    accessTo(service.address),
-    await realInstances({ PI_CODING_AGENT_DIR: piDir }),
-  );
+  const startInstance = await realInstances({ PI_CODING_AGENT_DIR: piDir });
+  /** What the controller told the instances. */
+  const told: string[] = [];
+  web.connect(SLOWER, accessTo(service.address), (setup, events) => {
+    const instance = startInstance(setup, events);
+    return {
+      ...instance,
+      tell: (name, data) => {
+        told.push(name);
+        instance.tell(name, data);
+      },
+    };
+  });
   const sent = await web.comment("Look at the outputs");
   await until(
     `${calls.length} results, got ${results.length}`,
@@ -104,6 +112,7 @@ async function run(
   return {
     ...web,
     results,
+    told,
     tools,
     piDir,
     saved,
@@ -460,3 +469,24 @@ test("outputs of a controller that was killed follow their tasks", async () => {
   await instance.finish("done", "Did it");
   await until("all are gone", () => !existsSync(shared));
 });
+
+test("a changed limit applies to the next task without a restart", async () => {
+  const run_ = await run([bash("seq 1 40")], {
+    settings: { outputLines: 20, outputShownLines: 5 },
+  });
+  expect(run_.results[0]).toContain("[Lines 36-40]");
+  await run_.finish();
+
+  // Empty fields are the defaults again.
+  await run_.user.changeSharedSettings(["editor"], () => ({
+    outputLines: null,
+    outputShownLines: null,
+  }));
+  await until("the instance has them", () => run_.told.includes("reload"));
+  const sent = await run_.comment("Look again");
+  await until(
+    "the second result",
+    async () => (await run_.taskOf(sent))?.finishedAt,
+  );
+  expect(run_.results[0]).toStartWith(lines(40, String));
+}, 60_000);

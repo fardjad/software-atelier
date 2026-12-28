@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { PersonalSettings, RoleSettings } from "../model/index.ts";
+import {
+  type PersonalSettings,
+  PI_OUTPUT_LIMITS,
+  type RoleSettings,
+} from "../model/index.ts";
 
 const thinking = z.enum(["off", "low", "medium", "high"]);
 
@@ -15,6 +19,9 @@ export const roleSettingsSchema = z.object({
   costLimit: z.number().positive().nullable(),
   skillsOff: z.array(z.string()).readonly(),
   mcpTools: z.record(z.string(), z.array(z.string()).readonly()),
+  outputLines: z.number().int().min(0).max(PI_OUTPUT_LIMITS.lines).nullable(),
+  outputKb: z.number().int().min(0).max(PI_OUTPUT_LIMITS.kb).nullable(),
+  outputShownLines: z.number().int().min(1).max(1000).nullable(),
 }) satisfies z.ZodType<RoleSettings>;
 
 export const personalSettingsSchema = z.object({

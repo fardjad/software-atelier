@@ -5,7 +5,9 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { RoleSettings } from "../../../model/index.ts";
 import type { Kept } from "../protocol.ts";
+import { outputLimits } from "./excerpt.ts";
 import { createShortOutputs } from "./outputs.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "atelier-outputs-"));
@@ -24,10 +26,15 @@ async function shorten(
     readonly parentToolCallId?: string;
   },
   kept: Kept = { researcher: "researcher", dir: folder },
+  settings: Partial<RoleSettings> = {},
 ) {
   const handlers: Record<string, (event: unknown, ctx: unknown) => unknown> =
     {};
-  createShortOutputs({ keep: async () => kept, skillDirs: () => [] })({
+  createShortOutputs({
+    keep: async () => kept,
+    skillDirs: () => [],
+    limits: () => outputLimits(settings),
+  })({
     on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
       handlers[name] = handler;
     },
@@ -136,4 +143,26 @@ test("leaves alone what is short, not an output, or for a script", async () => {
   ]) {
     expect(await shorten(event)).toBeUndefined();
   }
+});
+
+test("the settings change the limits, and turn them off", async () => {
+  const cut = (settings: Partial<RoleSettings>, text = many) =>
+    shorten({ text }, undefined, settings);
+  // 500 lines and 3.8 KB
+  expect(await cut({ outputLines: 500 })).toBeUndefined();
+  expect(await cut({ outputLines: 0 })).toBeUndefined();
+  expect(await cut({ outputLines: 0, outputKb: 3 })).toContain("[Lines 1-");
+  expect(await cut({ outputLines: 499, outputShownLines: 2 })).toContain(
+    "[Lines 1-2]\nrow 1\nrow 2\n",
+  );
+  // The first and last 50 lines are all of these.
+  expect(await cut({ outputLines: 20 }, "row\n".repeat(60))).toBeUndefined();
+
+  // Without a limit for the size, long lines are still not shown without end.
+  const wide = `${"w".repeat(2000)}\n`.repeat(400);
+  const note = await cut({ outputKb: 0 }, wide);
+  expect(note).toContain("[Lines 1-6]");
+  expect(note?.length).toBeLessThan(30_000);
+  const off = { outputLines: 0, outputKb: 0 };
+  expect(await cut(off, wide)).toBeUndefined();
 });

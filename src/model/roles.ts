@@ -74,7 +74,26 @@ export interface RoleSettings {
   readonly mcpTools: Readonly<Record<string, readonly string[]>>;
   /** The names of the skills that this role does not get. New skills are on. */
   readonly skillsOff: readonly string[];
+  /**
+   * A longer output of a command, script, file, or search is shortened. Null means the default,
+   * and 0 turns this limit off.
+   */
+  readonly outputLines: number | null;
+  /** The same for its size. */
+  readonly outputKb: number | null;
+  /** How many of the first and of the last lines the agent then sees. Null means the default. */
+  readonly outputShownLines: number | null;
 }
+
+/** What applies while the settings for large outputs are empty. */
+export const DEFAULT_OUTPUT_SETTINGS = {
+  outputLines: 350,
+  outputKb: 10,
+  outputShownLines: 50,
+} as const;
+
+/** Pi cuts an output there before Atelier sees it, so a higher limit would not do anything. */
+export const PI_OUTPUT_LIMITS = { lines: 2000, kb: 50 } as const;
 
 /** What a person uses instead of the shared settings, on their machine. */
 export type PersonalSettings = Partial<
@@ -204,6 +223,9 @@ export function effectiveSettings(
     costLimit,
     mcpTools: {},
     skillsOff: [],
+    outputLines: null,
+    outputKb: null,
+    outputShownLines: null,
   };
   const shared = { ...start, ...saved };
   const originOf = (key: string): SettingOrigin =>
