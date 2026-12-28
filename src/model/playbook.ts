@@ -142,6 +142,33 @@ export interface AlignmentEvalContext {
   readonly playbook?: Playbook;
 }
 
+/** Something that belongs to a group and is not a page of it, such as a step of the work. */
+export interface PageGroupLink {
+  readonly id: string;
+  readonly title: string;
+  /** The slug of the page that shows it, if there is one. */
+  readonly page?: string;
+  readonly done: boolean;
+}
+
+/** Pages that belong together although they are in different phases. */
+export interface PageGroup {
+  /** The slug of its main page. */
+  readonly id: string;
+  /** The slugs of all its pages, with the main page first. A page can be in several groups. */
+  readonly pages: readonly string[];
+  readonly state: PageState;
+  /** What is missing first. */
+  readonly gap?: string;
+  readonly links: readonly PageGroupLink[];
+}
+
+export interface PageGrouping {
+  /** The name of the choice to show the pages like this, such as "By customer". */
+  readonly label: string;
+  readonly groups: readonly PageGroup[];
+}
+
 export interface AlignmentPolicy {
   readonly phaseFlow?: readonly PlaybookPhaseFlowEdge[];
   readonly templateDependencies?: readonly PlaybookTemplateDependency[];
@@ -152,6 +179,10 @@ export interface AlignmentPolicy {
   readonly evaluateAlignment?: (
     ctx: AlignmentEvalContext,
   ) => Readonly<Record<string, PageState>>;
+  /** Groups pages across phases. */
+  readonly groupPages?: (ctx: AlignmentEvalContext) => PageGrouping;
+  /** The slugs of the pages that the user can archive although they are not settled. */
+  readonly listAddablePages?: (ctx: AlignmentEvalContext) => readonly string[];
 }
 
 export interface IterationCloseContext {

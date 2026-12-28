@@ -315,7 +315,9 @@
         "id": "chain-pages",
         "title": "Say when a page is settled",
         "description": "`evaluateAlignment` in `policies.ts` uses the chains. Read this table from left to right, and take the first column that fits:\n\n| Page | Open | Aligned | Settled |\n| --- | --- | --- | --- |\n| Any page | It is drifted or empty, or none of the rows below fits | | |\n| In a chain | The chain has one of the gaps 1 to 9 | It has gap 10 | The chain is finished |\n| Named by a step, but in no chain | | These steps are not all done | They are done |\n| The page of the plan | It has neither steps nor archived steps of its own | It is neither open nor settled | Every step in `steps` is done, and its own measures are recorded |\n\n- If a page belongs to several chains, the least advanced one counts.\n- The measures belong to the plan, so a chain does not wait for them. The page of a plan stays aligned until they are recorded.\n- An archived step is done. A step in `steps` is only done if its status says so, also if it has `inIteration`, because a later review can open it again.\n- Today, only the number of recorded measures is compared, and this workspace has some of an older plan. `AlignmentEvalContext` in Core therefore gets their ids and the iterations as well. The number stays, because extensions can read it. A recorded measure counts for each plan that has its id, so each measure of a new plan needs a new id.\n- After the page of a plan was archived, the record of the plan still has its old steps and measures. Archived steps with `planInIteration` belong to such a plan. So do steps with `inIteration` that no iteration lists in `artifacts.chains` or `artifacts.pageSteps`: before this plan, closing moved steps only together with the page of the plan, and set nothing else. The step \"Archive whole chains\" sets the field and writes the lists. Until then, they only have to be read. The old steps in this workspace were deleted, so nothing has to be converted.\n\nThe help about the states of a page (`PAGE_STATE_HELP` in `HoverTip.tsx`) says that a page is open if there is no plan, and aligned until the plan is finished. Both become wrong with this step, so it changes them. Core does not use the word chain there: a page is settled when the work that it belongs to is done.\n\n`src/iterations.test.ts` expects today that pages are settled although no step names them. It changes with this step. Until our own problems become chains, \"What is left\" is the only problem brief here and shows gaps. Leave them.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T09:49:09.452Z",
+        "note": "A page is now settled when the work for its own problem is done, and no longer when the whole plan is. The page of the plan waits until its own measures are recorded.",
         "role": "engineer",
         "dependsOn": [
           "chain-state"
@@ -333,7 +335,64 @@
           "A step that a review opened again keeps the page of the plan from being settled",
           "The help about the states of a page says the same as the table, without the word chain",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        ],
+        "result": {
+          "next": "evaluatePageStates in page-states.ts has the rules. planInIteration is only read so far; chain-iteration has to set it and write artifacts.chains and artifacts.pageSteps. stepsForPage(slug, state) in chains.ts returns the steps that name a page, with their reviews. The commit of this step (a83eff0) was made while one unrelated test failed now and then; the cause was a bug in the list of changed files, fixed in the commit after it.",
+          "changes": {
+            "files": [
+              "src/agent-setup.test.ts",
+              "src/chains.test.ts",
+              "src/infrastructure/agents/changed-files.ts",
+              "src/infrastructure/persistence/filesystem-repository.ts",
+              "src/infrastructure/web/client/components/HoverTip.tsx",
+              "src/iterations.test.ts",
+              "src/model/dependencies.ts",
+              "src/model/playbook.ts",
+              "src/playbooks/hyperagentic/chains.ts",
+              "src/playbooks/hyperagentic/page-states.ts",
+              "src/playbooks/hyperagentic/policies.ts",
+              "src/playbooks/hyperagentic/schemas.ts"
+            ],
+            "fileCount": 12,
+            "artifacts": [],
+            "size": 24834
+          },
+          "checks": [
+            {
+              "check": "A test covers each cell of the table, and a page in two chains",
+              "result": "passed"
+            },
+            {
+              "check": "A finished plan does not settle a page that no step names",
+              "result": "passed"
+            },
+            {
+              "check": "A chain is settled while the plan still has other steps",
+              "result": "passed"
+            },
+            {
+              "check": "The page of a plan is aligned while its measures are missing, and measures of an older plan do not count",
+              "result": "passed"
+            },
+            {
+              "check": "The page of a new, empty plan is open although the record still has the steps and measures of the archived one, also if the steps have only `inIteration`, as older versions saved them",
+              "result": "passed"
+            },
+            {
+              "check": "A step that a review opened again keeps the page of the plan from being settled",
+              "result": "passed"
+            },
+            {
+              "check": "The help about the states of a page says the same as the table, without the word chain",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.4"
+        }
       },
       {
         "id": "chain-groups",
@@ -676,7 +735,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T09:43:51.322Z"
+    "updatedAt": "2026-12-28T09:49:09.452Z"
   },
-  "updatedAt": "2026-12-28T09:43:51.392Z"
+  "updatedAt": "2026-12-28T09:49:09.532Z"
 }

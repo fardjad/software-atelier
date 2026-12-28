@@ -2,11 +2,14 @@
 import {
   type AlignmentEvalContext,
   isUnwritten,
+  type PageGrouping,
   type PageState,
   pageArtifactId,
 } from "../../model/index.ts";
+import { gapText } from "./chain-texts.ts";
 import {
   artifactsOf,
+  type ChainState,
   chainPages,
   chainsOf,
   type ProblemChain,
@@ -28,15 +31,72 @@ const stateOfChain = ({ gap }: ProblemChain): PageState => {
 const areDone = (steps: readonly PlanStep[]): boolean =>
   steps.every((s) => s.status === "done");
 
+const chainStateOf = ({
+  playbook,
+  ...ctx
+}: AlignmentEvalContext): ChainState => ({
+  ...ctx,
+  templates: playbook?.templates ?? [],
+});
+
+const planOf = ({
+  records,
+}: Pick<AlignmentEvalContext, "records">): ExecutablePlan | undefined =>
+  records.plan?.[0]?.data as unknown as ExecutablePlan | undefined;
+
+/** Each problem with its discussions, its models, and the steps that carry them out. */
+export function groupByProblem(ctx: AlignmentEvalContext): PageGrouping {
+  const planPage = ctx.pages.find((p) => p.pageType === "executable-plan");
+  return {
+    label: "By problem",
+    groups: chainsOf(chainStateOf(ctx)).map((chain) => {
+      const gap = gapText(chain);
+      return {
+        id: chain.problem.slug,
+        pages: chainPages(chain).map((p) => p.slug),
+        state: stateOfChain(chain),
+        ...(gap ? { gap } : {}),
+        links: chain.steps.map(({ id, title, status }) => ({
+          id,
+          title,
+          done: status === "done",
+          ...(planPage ? { page: planPage.slug } : {}),
+        })),
+      };
+    }),
+  };
+}
+
+/** Pages that are in no chain and that no step names. The page of a plan with open steps is not. */
+export function pagesWithoutWork(ctx: AlignmentEvalContext): readonly string[] {
+  const state = chainStateOf(ctx);
+  const inChains = new Set(
+    chainsOf(state).flatMap((c) => chainPages(c).map((p) => p.slug)),
+  );
+  const openSteps = (planOf(ctx)?.steps ?? []).filter(
+    (s) => s.status !== "done",
+  );
+  return ctx.pages
+    .filter(({ slug, pageType }) => {
+      if (inChains.has(slug) || stepsForPage(slug, state).length > 0) {
+        return false;
+      }
+      return pageType === "executable-plan"
+        ? openSteps.length === 0
+        : !openSteps.some((s) => s.carriesOut?.includes(slug));
+    })
+    .map((p) => p.slug);
+}
+
 export function evaluatePageStates(
   ctx: AlignmentEvalContext,
 ): Readonly<Record<string, PageState>> {
-  const { pages, records, drift, iterations, playbook } = ctx;
-  const templates = playbook?.templates ?? [];
+  const { pages, drift } = ctx;
+  const state = chainStateOf(ctx);
+  const { templates } = state;
   const drifted = new Set(
     drift.nodes.filter((n) => n.drifted).map((n) => n.id),
   );
-  const state = { pages, records, drift, iterations, templates };
   const chains = chainsOf(state).map((chain) => ({
     slugs: new Set(chainPages(chain).map((p) => p.slug)),
     state: stateOfChain(chain),
@@ -70,7 +130,7 @@ function stateOfPlanPage({
   iterations,
   recordedMeasureIds,
 }: AlignmentEvalContext): PageState {
-  const plan = records.plan?.[0]?.data as unknown as ExecutablePlan | undefined;
+  const plan = planOf({ records });
   const steps = plan?.steps ?? [];
   // Older versions moved steps only together with the page of the plan, and listed none of them.
   const listed = new Set(

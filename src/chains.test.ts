@@ -10,6 +10,13 @@ import type { ClientSnapshot } from "./client.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { PAGE_STATE_HELP } from "./infrastructure/web/client/components/HoverTip.tsx";
+import {
+  type AlignmentEvalContext,
+  type AlignmentPolicy,
+  deriveAddablePages,
+  derivePageGrouping,
+  type Page,
+} from "./model/index.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./playbooks/hyperagentic/collections.ts";
 import { DecisionProblems } from "./playbooks/hyperagentic/decision-problems.tsx";
 import {
@@ -687,4 +694,123 @@ test("the help about page states follows the same rules in the words of Core", (
   expect(help).not.toMatch(/chain/i);
   expect(PAGE_STATE_HELP.aligned.body).toContain("planned, but not done");
   expect(PAGE_STATE_HELP.settled.body).toContain("is done");
+});
+
+describe("groups of pages", () => {
+  const step = (
+    id: string,
+    carriesOut: readonly string[],
+    status = "done",
+  ) => ({
+    id,
+    title: `Step ${id}`,
+    carriesOut,
+    status,
+  });
+
+  test("each problem is a group with its pages, steps, state, and first gap", async () => {
+    const { service, page, decide } = await setup();
+    const groups = async () => {
+      const { pageGrouping } = await service.getSnapshot();
+      expect(pageGrouping?.label).toBe("By problem");
+      return Object.fromEntries(
+        pageGrouping?.groups.map((g) => [g.id, g]) ?? [],
+      );
+    };
+    await decide("slow", false);
+    await page("both", "discuss", "note", ["slow", "loud"]);
+    await service.markArtifactsReconciled();
+    expect(await groups()).toMatchObject({
+      slow: { state: "open", gap: "No steps in the plan yet", links: [] },
+      loud: { state: "open", gap: "No accepted decision yet" },
+    });
+    const steps = [step("a", ["slow"]), step("b", ["both"], "pending")];
+    await service.upsertRecord("plan", { title: "P", steps });
+    const { slow, loud } = await groups();
+    expect(slow).toMatchObject({ state: "aligned", gap: "1 of 2 steps done" });
+    expect(slow?.pages[0]).toBe("slow");
+    expect([...(slow?.pages ?? [])].sort()).toEqual([
+      "about-slow",
+      "both",
+      "slow",
+    ]);
+    expect(loud?.pages).toContain("both");
+    expect(slow?.links).toEqual([
+      { id: "a", title: "Step a", done: true },
+      { id: "b", title: "Step b", done: false },
+    ]);
+
+    await page("the-plan", "plan", "executable-plan");
+    await service.upsertRecord("plan", {
+      title: "P",
+      steps: steps.map((s) => ({ ...s, status: "done" })),
+    });
+    await service.markArtifactsReconciled();
+    const finished = (await groups()).slow;
+    expect(finished?.state).toBe("settled");
+    expect(finished).not.toHaveProperty("gap");
+    expect(finished?.links[0]?.page).toBe("the-plan");
+  });
+
+  test("pages that nothing needs can be archived although they are not settled", async () => {
+    const { service, page } = await setup();
+    const addable = async () =>
+      [...(await service.getSnapshot()).addablePages].sort();
+    await page("the-plan", "plan", "executable-plan");
+    await page("idea", "plan", "note");
+    await page("named", "plan", "note");
+    await page("log", "discuss", "decision-log");
+    const plan = (...steps: object[]) =>
+      service.upsertRecord("plan", { title: "P", steps });
+    // The decision log is about no problem.
+    const others = (await addable()).filter(
+      (slug) => !["idea", "named", "the-plan"].includes(slug),
+    );
+    expect(others).toEqual(expect.arrayContaining(["log"]));
+    expect(others).not.toContain("slow");
+    expect(others).not.toContain("about-slow");
+    await plan(step("a", ["named"], "pending"));
+    expect(await addable()).toEqual([...others, "idea"].sort());
+    // A review opened a step again that an iteration has.
+    await plan({ ...step("a", ["named"], "pending"), inIteration: true });
+    expect(await addable()).toEqual([...others, "idea"].sort());
+    await plan(step("a", ["slow"]));
+    expect(await addable()).toEqual([...others, "idea", "named"].sort());
+  });
+});
+
+describe("Core and the groups of a Playbook", () => {
+  const pages = ["a", "b", "log"].map(
+    (slug) =>
+      ({
+        slug,
+        pageType: slug === "log" ? "log" : "note",
+        dependsOn: [],
+      }) as unknown as Page,
+  );
+  const ctx = {
+    pages,
+    drift: { nodes: [] },
+    records: {},
+    recordedMeasuresCount: 0,
+    recordedMeasureIds: [],
+    iterations: [],
+    playbook: { templates: [{ id: "log", archivePolicy: "keep-living" }] },
+  } as unknown as AlignmentEvalContext;
+
+  test("without these functions there is no grouping, and nothing can be added", () => {
+    expect(derivePageGrouping(undefined, ctx)).toBeNull();
+    expect(derivePageGrouping({}, ctx)).toBeNull();
+    expect(deriveAddablePages({}, ctx, {})).toEqual([]);
+  });
+
+  test("Core leaves out pages that are missing, are settled, or always stay", () => {
+    const group = { id: "a", pages: ["a", "gone"], state: "open", links: [] };
+    const policy = {
+      groupPages: () => ({ label: "By customer", groups: [group] }),
+      listAddablePages: () => ["a", "b", "log", "gone"],
+    } as unknown as AlignmentPolicy;
+    expect(derivePageGrouping(policy, ctx)?.groups[0]?.pages).toEqual(["a"]);
+    expect(deriveAddablePages(policy, ctx, { b: "settled" })).toEqual(["a"]);
+  });
 });

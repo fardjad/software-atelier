@@ -128,6 +128,14 @@ export function isUnwritten(
   return text === resolvePageTemplate(pageType, templates).initialBody.trim();
 }
 
+/** Whether pages of this type always stay in their phase when an iteration is closed. */
+export const staysInPhase = (
+  { pageType }: Pick<Page, "pageType">,
+  templates: readonly PageTemplate[],
+): boolean =>
+  (resolvePageTemplate(pageType, templates).archivePolicy ??
+    "archive-on-close") !== "archive-on-close";
+
 /** The settled pages that can go into an iteration. Some page types always stay. */
 export function listArchivablePages({
   pages,
@@ -139,9 +147,6 @@ export function listArchivablePages({
   readonly templates: readonly PageTemplate[];
 }): readonly Page[] {
   return pages.filter(
-    (p) =>
-      pageStates[p.slug] === "settled" &&
-      (resolvePageTemplate(p.pageType, templates).archivePolicy ??
-        "archive-on-close") === "archive-on-close",
+    (p) => pageStates[p.slug] === "settled" && !staysInPhase(p, templates),
   );
 }

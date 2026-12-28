@@ -8,7 +8,11 @@ import {
 } from "../../model/index.ts";
 import { modelsOf, namedSourcesOf } from "./chains.ts";
 import { grillingIdOf } from "./grilling-state.ts";
-import { evaluatePageStates } from "./page-states.ts";
+import {
+  evaluatePageStates,
+  groupByProblem,
+  pagesWithoutWork,
+} from "./page-states.ts";
 import type {
   BuildReport,
   Decision,
@@ -162,6 +166,8 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
     return edges;
   },
   evaluateAlignment: evaluatePageStates,
+  groupPages: groupByProblem,
+  listAddablePages: pagesWithoutWork,
 };
 
 export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {

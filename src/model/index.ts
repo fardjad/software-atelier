@@ -7,6 +7,7 @@ export * from "./initiative.ts";
 export * from "./initiative-names.ts";
 export * from "./markdown-patch.ts";
 export * from "./operations.ts";
+export * from "./page-groups.ts";
 export * from "./placeholders.ts";
 export * from "./playbook.ts";
 export * from "./revisions.ts";

@@ -38,6 +38,8 @@ import {
   computePageRevision,
   computeRecordRevision,
   type DependencyBaseline,
+  deriveAddablePages,
+  derivePageGrouping,
   derivePageStates,
   type ExternalAgent,
   emptyDependencyBaseline,
@@ -1425,7 +1427,7 @@ export class FilesystemRepository implements Repository {
       .filter((m) => m.observed.trim().length > 0)
       .map((m) => m.id);
 
-    const pageStates = derivePageStates({
+    const evalContext = {
       pages,
       drift,
       records: recordsMap,
@@ -1433,6 +1435,9 @@ export class FilesystemRepository implements Repository {
       recordedMeasureIds,
       iterations,
       playbook,
+    };
+    const pageStates = derivePageStates({
+      ...evalContext,
       ...(alignmentPolicy ? { alignmentPolicy } : {}),
     });
 
@@ -1489,6 +1494,12 @@ export class FilesystemRepository implements Repository {
       signals,
       drift,
       pageStates,
+      pageGrouping: derivePageGrouping(alignmentPolicy, evalContext),
+      addablePages: deriveAddablePages(
+        alignmentPolicy,
+        evalContext,
+        pageStates,
+      ),
       iterations,
       impact,
       validation,

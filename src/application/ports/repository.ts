@@ -14,6 +14,7 @@ import type {
   InitiativeSummary,
   Iteration,
   Page,
+  PageGrouping,
   PageState,
   PageTemplate,
   PersonalSettings,
@@ -64,6 +65,10 @@ export interface InitiativeSnapshot {
   readonly signals: readonly Signal[];
   readonly drift: InitiativeDriftReport;
   readonly pageStates: Readonly<Record<string, PageState>>;
+  /** Null if the Playbook does not group pages. */
+  readonly pageGrouping: PageGrouping | null;
+  /** The slugs of the pages that can go into an iteration although they are not settled. */
+  readonly addablePages: readonly string[];
   readonly iterations: readonly Iteration[];
   readonly impact: EvaluatedImpact;
   readonly validation: ValidationReport;
