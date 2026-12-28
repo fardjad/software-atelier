@@ -311,34 +311,6 @@ const TOOLS: readonly Tool[] = [
       };
     },
   }),
-  tool({
-    name: "atelier_comment",
-    label: "Comment",
-    description:
-      "Leaves a comment on a page or record. Use it for something the user should see there, and not for the result of a task.",
-    schema: z.object({
-      on: artifactId,
-      text: z.string().min(1),
-    }),
-    run: async ({ on, text }, { service }) => {
-      const found = await readOne(service, on);
-      const isPage = "slug" in found;
-      const { phase } = isPage
-        ? found
-        : (found.record as { readonly phase?: unknown });
-      const { id } = await service.addComment({
-        phase: typeof phase === "string" ? phase : "default",
-        target: isPage
-          ? { kind: "page", id: found.slug, label: found.title }
-          : { kind: "record", id: found.record.id },
-        body: text,
-        author: "agent",
-        // It is for the user, so it must not wait for an agent.
-        status: "sent",
-      });
-      return { text: `Saved comment ${id}.` };
-    },
-  }),
 ];
 
 /** The tool of an operation. A script gets its whole result. */
