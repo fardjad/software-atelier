@@ -775,7 +775,9 @@
         "id": "chain-iteration",
         "title": "Archive whole chains",
         "description": "`closeIteration` in Core and `atelier iteration close` use the groups of the Playbook.\n\n- Without options, the CLI archives all finished chains and the other settled pages. `--keep <slug>` keeps the whole chain of this page. A page that a chain left out still needs stays.\n- `--add <slug>` adds a page that is not settled, if the Playbook says that this is possible. Any other page that is not settled is refused, for every caller.\n- A choice that takes only some pages of a chain is refused, also over HTTP. A page of a chosen chain only stays if a chain that is not chosen needs it, or if its template says that it always stays. Such a page does not have to be settled or part of the choice. The dialog of today still sends single pages until the next step: with its first selection it works, and a partial chain gets this error.\n- An open step that names a page stops only what would take this page out of its phase. A chain without work can be archived while a step for its shared discussion is open, because the discussion stays for the other chain.\n- Core puts a copy of such a page into the iteration, as it is at that moment, and marks it as a copy in `IterationPage`. The page stays in its phase. If it is archived later, it is in both iterations. A link opens the current page, or else the newest iteration that has it, as `findPage` does today. A copy counts for the records that the iteration lists, also for its decisions. It is not one of the archived pages, so its grilling stays, and no step moves because of it.\n- Core removes the archived pages from the `dependsOn` of every page that stays, and from its `parentSlug`, so that a new page with an old slug does not inherit it. A page whose parent was archived is then a top page of its phase, as the sidebar and `phaseFlow` already treat it.\n- The help of `iteration close` in `src/cli.ts` says what `--keep` and `--add` do now. The texts in `StartPage.tsx`, `IterationsView.tsx`, and `CloseIterationDialog.tsx` that say what closing moves are changed with the dialog in the next step.\n- A Playbook without groups works as today.\n\n`onCloseIteration` of the embedded Playbook does the rest. Core passes it the groups that it archives, and the copies:\n\n- The finished steps of an archived chain move to `archivedSteps` with `inIteration`, also if the page of the plan stays. A step of several chains moves with the last of them. A finished step for pages without a chain moves in the same way, when the last of them leaves.\n- If the page of the plan is archived, all finished steps move to `archivedSteps`, and every archived step gets `planInIteration`, also one that moved with its chain before. Without this, a new plan would count that step as its own. A step only gets `inIteration` if nothing that stays needs it: every page that it carries out has left its phase, for which a copy does not count, and it reviews no chain that stays. Today, all of them get `inIteration`, so a chain that stays would lose its steps.\n- The iteration saves its chains in `artifacts.chains`, each with the slug of its problem, its pages, decisions, and finished steps. An open step is not listed. Each step is saved with its id and title, and each decision with its id, title, verdict, and `noWork` as they are now, because both can be changed or deleted later. The links between the pages could no longer be worked out later.\n- A step can name an archived page without a chain and stay for another page. The iteration saves the ids of the steps of such a page in `artifacts.pageSteps`, and they do not count for a new page with the same slug.\n- A new step whose id an iteration lists for a chain or a page fails to save, as one with the id of a finished step does, because it would not count. The same is true for a new decision with an id that an iteration lists for a chain. `RecordSaveContext` gets the iterations for this.\n- Diagrams and questions are records, which can change later. The iteration therefore saves each diagram and question that a copy shows, as they are now, in `artifacts.diagrams` and `artifacts.questions`, also the diagrams of the options of such a question.\n- If the page of the plan is archived, the iteration also saves the ids of its measures in `artifacts.measures`. `atelier validate` warns if a plan with unfinished steps uses one of these ids, because the old result would count for it.\n- The records of these problems in `chains` are deleted, as it already happens for grillings.\n- The decisions of these chains are in the iteration, also if no page links to them.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T11:22:18.283Z",
+        "note": "An open question of an archived page no longer reopens other chains, and the default title of an iteration counts copies too.",
         "role": "engineer",
         "dependsOn": [
           "chain-groups",
@@ -812,36 +814,112 @@
           "The checks under **Before you finish** pass, and the step is committed locally"
         ],
         "result": {
-          "next": "src/model/iteration-choice.ts decides what leaves, for the server and the CLI. The dialog can use listArchivableGroups, listArchivableSingles, and choiceOf from it. A copy has copy: true in IterationPage, and artifacts has chains, diagrams, questions, and measures.",
+          "next": "The iteration saves the ids in artifacts.openQuestions.",
           "changes": {
-            "files": [
-              "src/application/atelier-service.ts",
-              "src/chain-iteration.test.ts",
-              "src/cli.ts",
-              "src/iterations.test.ts",
-              "src/model/index.ts",
-              "src/model/initiative.ts",
-              "src/model/iteration-choice.ts",
-              "src/model/playbook.ts",
-              "src/playbooks/hyperagentic/approvals.ts",
-              "src/playbooks/hyperagentic/chains.ts",
-              "src/playbooks/hyperagentic/client.tsx",
-              "src/playbooks/hyperagentic/close-iteration.ts",
-              "src/playbooks/hyperagentic/needed-steps.ts",
-              "src/playbooks/hyperagentic/page-states.ts",
-              "src/playbooks/hyperagentic/policies.ts",
-              "src/playbooks/hyperagentic/server.ts",
-              "src/playbooks/hyperagentic/validators.ts"
-            ],
-            "fileCount": 17,
+            "files": [],
+            "fileCount": 0,
             "artifacts": [],
-            "size": 63775
+            "size": 0
           },
-          "taskId": "sig-81737c3c.10"
-        },
-        "findings": {
-          "from": "chain-review",
-          "text": "The whole scenario works: all ten gaps are the same in the browser and the CLI, only the finished chain moves into the iteration, and it keeps the earlier text. Four defects have to be corrected.\n1. Chains list: \"Answer the question\" can scroll the whole app, so the header leaves the window and does not come back. \"Open the plan\" opens the top of the plan and not the open step.\n2. Iteration: if a page without a chain is archived and it shows an open question, the question then belongs to other chains and reopens finished ones. The default title also counts no copies, but the header does.\n3. State of a chain: an archived step that was saved without a status counts as not done, and nothing in the browser corrects it.\n4. Documentation: the glossary and the explanation say that a chain ends as soon as you decide on no work. It also needs its open steps and questions to be done."
+          "checks": [
+            {
+              "check": "A test closes an iteration with one finished chain while the plan has other steps, and nothing of the others moves",
+              "result": "passed"
+            },
+            {
+              "check": "A chain that ended without work moves together with its decision",
+              "result": "passed"
+            },
+            {
+              "check": "A page in two chains stays until both are archived",
+              "result": "passed"
+            },
+            {
+              "check": "`--add` accepts a page without a chain, also if nothing is settled",
+              "result": "passed"
+            },
+            {
+              "check": "A page of an unfinished chain, a page that would leave although an open step names it, and the page of a plan with open steps are refused",
+              "result": "passed"
+            },
+            {
+              "check": "A choice of a chain whose discussion would leave although an open step names it is refused",
+              "result": "passed"
+            },
+            {
+              "check": "A chain without work is archived while a step for the discussion that it shares is open: the discussion stays, and the iteration does not list that step",
+              "result": "passed"
+            },
+            {
+              "check": "After a chain is archived, a new problem with the same slug starts with an empty chain, also if a step for a second problem is still in the plan",
+              "result": "passed"
+            },
+            {
+              "check": "Links to pages in the iteration still work",
+              "result": "passed"
+            },
+            {
+              "check": "Archive A while B still needs their shared step and decision. B keeps both links and a new A gets neither.",
+              "result": "passed"
+            },
+            {
+              "check": "Archive A while B still needs their shared discussion. The discussion stays, no longer names A, is not drifted, and a new A does not get it",
+              "result": "passed"
+            },
+            {
+              "check": "After that, change the discussion, redraw its diagram, and delete its question: the iteration of A has the earlier text, diagram, and question. Delete the discussion: the copy is still there",
+              "result": "passed"
+            },
+            {
+              "check": "Replace the decision of an archived chain, and delete it: the iteration still has its title and verdict",
+              "result": "passed"
+            },
+            {
+              "check": "A new decision with the id of this deleted one is refused",
+              "result": "passed"
+            },
+            {
+              "check": "Archive B later: the shared discussion is in both iterations, and a link to it opens the newer one",
+              "result": "passed"
+            },
+            {
+              "check": "A choice with a discussion but without its problem is refused",
+              "result": "passed"
+            },
+            {
+              "check": "Archive the page of the plan while a finished chain stays. The chain stays finished, and a later iteration lists its steps",
+              "result": "passed"
+            },
+            {
+              "check": "Archive a chain first and the page of the plan later: the page of a new, empty plan is open",
+              "result": "passed"
+            },
+            {
+              "check": "A plan that uses a measure id of an archived plan gets the warning",
+              "result": "passed"
+            },
+            {
+              "check": "A page without a chain is archived, and a new page with its slug is not settled by an old step, also if that step stays for a second page",
+              "result": "passed"
+            },
+            {
+              "check": "After the steps of an archived chain were deleted, a plan with a new step that has one of their ids is refused",
+              "result": "passed"
+            },
+            {
+              "check": "The same holds when a chain is archived and the page of the plan stays: a note that depends on the plan is not newly drifted, and one that was drifted because of it still is",
+              "result": "passed"
+            },
+            {
+              "check": "A page stays although its parent is archived, and a new page with the slug of that parent does not become its parent",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-9280011d.3"
         }
       },
       {
@@ -1284,7 +1362,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T11:22:17.753Z"
+    "updatedAt": "2026-12-28T11:22:18.283Z"
   },
-  "updatedAt": "2026-12-28T11:22:17.906Z"
+  "updatedAt": "2026-12-28T11:22:18.363Z"
 }

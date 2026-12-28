@@ -9,10 +9,11 @@
     "aliases": [],
     "invariants": [
       "Each problem has one chain. A page or a step can be in several.",
-      "A chain is finished when it has no gap, or when you decided that the problem needs no work.",
+      "A chain is finished when it has no gap.",
+      "If you decided that the problem needs no work, it needs neither a model nor steps.",
       "A finished chain goes into an iteration as a whole."
     ],
-    "updatedAt": "2026-12-28T10:14:52.465Z"
+    "updatedAt": "2026-12-28T11:20:38.903Z"
   },
-  "updatedAt": "2026-12-28T10:14:52.465Z"
+  "updatedAt": "2026-12-28T11:20:38.903Z"
 }

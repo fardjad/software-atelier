@@ -309,7 +309,8 @@ What came of a plan: what was built, which checks passed, what differs from the 
 The way from a problem to its solution: the problem brief, its discussion, a model if it needs one, and the steps of the plan. A gap is what is missing in it, and Atelier shows the first one.
 
 - Each problem has one chain. A page or a step can be in several.
-- A chain is finished when it has no gap, or when you decided that the problem needs no work.
+- A chain is finished when it has no gap.
+- If you decided that the problem needs no work, it needs neither a model nor steps.
 - A finished chain goes into an iteration as a whole.
 
 #### Check

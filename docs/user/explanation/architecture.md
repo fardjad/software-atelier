@@ -186,17 +186,17 @@ Each problem has a chain: the problem brief, its discussion, a model if it needs
 
 These links make a chain:
 
-| Part       | What belongs to it                                                                              |
-| ---------- | ----------------------------------------------------------------------------------------------- |
-| Problem    | A page of the type Problem Brief                                                                |
-| Discussion | Pages in Discuss that have the slug of the problem in `dependsOn`                               |
-| Decision   | Records in `decisions` that have the slug in `problems`                                         |
-| Model      | Pages in Model that have the slug of the discussion in `dependsOn`                              |
-| Plan       | Steps that name a page of the chain in `carriesOut`, and the reviews that depend on these steps |
+| Part       | What belongs to it                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Problem    | A page of the type Problem Brief                                                                                                       |
+| Discussion | Pages in Discuss that have the slug of the problem in `dependsOn`                                                                      |
+| Decision   | Records in `decisions` that have the slug in `problems`                                                                                |
+| Model      | Pages in Model that have the slug of the discussion in `dependsOn`. If such a page also names problems there, it only counts for those |
+| Plan       | Steps that name a page of the chain in `carriesOut`, and the reviews that depend on these steps                                        |
 
 For example, customers are charged twice if a payment is retried. The page `charged-twice` describes this. The page `retry-once` has `dependsOn: ["charged-twice"]` and compares two solutions. You accept the decision "One key per payment", which has `problems: ["charged-twice"]`, and say that the problem needs no model. A step of the plan has `carriesOut: ["charged-twice"]`. When it is done, the chain is finished. You close the iteration, and both pages move into it, together with the decision and the step.
 
-A chain is finished if the problem is described and discussed, a decision about it is accepted, a needed model exists, all of its steps are done, no question on its pages is open, and none of its pages is drifted. It also ends if you decide that the problem needs no work. The decision then has `noWork: true`.
+A chain is finished if the problem is described and discussed, a decision about it is accepted, a needed model exists, all of its steps are done, no question on its pages is open, and none of its pages is drifted. If you decide that the problem needs no work, it needs neither a model nor steps. The decision then has `noWork: true`. An open question, a drifted page, or a step that is already in the plan still keeps the chain open.
 
 This decides the state of a page:
 
