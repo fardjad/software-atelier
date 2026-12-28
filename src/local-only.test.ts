@@ -6,14 +6,17 @@ import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 test("the server only accepts requests made on this machine by its own page", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-local-"));
   const events = new InMemoryEventBus();
-  const repo = new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES);
+  const repo = new FilesystemWorkspaceRepository(
+    dir,
+    EMBEDDED_PLAYBOOK_BUNDLES,
+  );
   const service = new AtelierService(repo, events, {
-    playbooks: BUILTIN_PLAYBOOK_BUNDLES,
+    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
   });
   const { server, close } = await startAtelierServer({
     service,
@@ -31,7 +34,6 @@ test("the server only accepts requests made on this machine by its own page", as
         method: "POST",
         headers: { Host: host, "Content-Type": "text/plain", ...headers },
         body: JSON.stringify({
-          mode: "single",
           items: [{ action: "comment", message: "Hi" }],
         }),
       })

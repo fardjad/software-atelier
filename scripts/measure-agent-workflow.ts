@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "../src/infrastructure/persistence/filesystem-workspace-repository.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const PAGES = ["login", "sessions", "tokens"] as const;
@@ -69,9 +69,9 @@ class Agent {
 
 function openService(workspace: string): AtelierService {
   return new AtelierService(
-    new FilesystemWorkspaceRepository(workspace, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
 }
 
@@ -90,7 +90,7 @@ async function seedPages(service: AtelierService): Promise<void> {
     await service.upsertPage({
       slug,
       phase: "discuss",
-      docType: "decision-log",
+      pageType: "decision-log",
       title: `About ${slug}`,
       summary: `How ${slug} work.`,
       body: `## Expiry\n\nThe ${slug} rule: credentials expire after 15 minutes.\n\n## Background\n\n${"Some background about this topic. ".repeat(20)}`,
@@ -114,7 +114,7 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
     });
     ids.push(comment.id);
   }
-  await service.flushQueuedComments();
+  await service.sendQueuedComments();
 
   const agent = new Agent(workspace);
   const signal = JSON.parse(

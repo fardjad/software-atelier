@@ -8,7 +8,7 @@ import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/file
 import { WorkspaceLock } from "./infrastructure/persistence/workspace-lock.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import type { Signal } from "./model/index.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
 
@@ -19,10 +19,13 @@ afterEach(async () => {
 });
 
 function openWorkspace(dir: string) {
-  const repo = new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES);
+  const repo = new FilesystemWorkspaceRepository(
+    dir,
+    EMBEDDED_PLAYBOOK_BUNDLES,
+  );
   const events = new InMemoryEventBus();
   const service = new AtelierService(repo, events, {
-    playbooks: BUILTIN_PLAYBOOK_BUNDLES,
+    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
   });
   return { dir, repo, events, service };
 }
@@ -50,7 +53,6 @@ async function cli(dir: string, ...args: string[]) {
 
 const target = { kind: "page", id: "p", label: "P" } as const;
 const signalInput = {
-  mode: "single",
   items: [{ action: "comment", message: "Fix this" }],
 } as const;
 const pageInput = {
@@ -73,18 +75,12 @@ describe("signal claims", () => {
     const second = await service.claimNextPendingSignal();
     expect(second?.signal.id).toBe(id);
     expect(second?.signal.claimId).not.toBe(first?.signal.claimId as string);
-    expect(second?.signal.acknowledgedAt).toBe(
-      first?.signal.acknowledgedAt as string,
-    );
+    expect(second?.signal.claimedAt).toBe(first?.signal.claimedAt as string);
 
     await expect(
-      service.acknowledgeSignal(id, "late", first?.signal.claimId),
+      service.finishSignal(id, "late", first?.signal.claimId),
     ).rejects.toThrow("no longer valid");
-    const done = await service.acknowledgeSignal(
-      id,
-      "done",
-      second?.signal.claimId,
-    );
+    const done = await service.finishSignal(id, "done", second?.signal.claimId);
     expect(done.status).toBe("completed");
     expect(done.agentSummary).toBe("done");
   });
@@ -102,9 +98,7 @@ describe("signal claims", () => {
       service.renewSignalClaim(id, first?.signal.claimId as string),
     ).rejects.toThrow("no longer valid");
     expect((await service.claimNextPendingSignal())?.signal.id).toBe(id);
-    expect((await service.acknowledgeSignal(id, "ok")).status).toBe(
-      "completed",
-    );
+    expect((await service.finishSignal(id, "ok")).status).toBe("completed");
     await expect(service.releaseSignal(id)).rejects.toThrow("completed");
   });
 
@@ -125,7 +119,7 @@ describe("signal claims", () => {
 });
 
 describe("concurrent writes", () => {
-  test("comments added while signals are acknowledged are kept", async () => {
+  test("comments added while signals are finished are kept", async () => {
     const { dir, service } = await makeWorkspace();
     const other = openWorkspace(dir).service;
     const { id } = await service.emitSignal(signalInput);
@@ -137,7 +131,7 @@ describe("concurrent writes", () => {
           body: `Comment ${i}`,
         }),
       ),
-      other.acknowledgeSignal(id, "done"),
+      other.finishSignal(id, "done"),
     ]);
     const kept = new Set(
       (await service.getSnapshot()).comments.map((c) => c.id),

@@ -6,7 +6,7 @@
     "title": "Playbooks define what the archive keeps",
     "verdict": "When you close an iteration, Core moves the settled pages into the archive, keeps the history, and makes it searchable. The Playbook decides the rest. A page template says with `archivePolicy` if its pages are archived (`archive-on-close`, the default) or stay (`keep-living`). The Playbook says which records are copied with the pages that refer to them (`snapshotCollections`), can run code when an iteration closes (`onCloseIteration`), and can bring its own view of the archive.",
     "rationale": "Core cannot know what is finished. A plan belongs to one iteration, but a glossary is used in the next one as well.\n\n**Example:** Decisions stay in the initiative, because they still apply. The archive gets a copy of those that its pages refer to, so that an old iteration shows them as they were, even if they change later. `onCloseIteration` can delete records that only made sense in that iteration.\n\nA Playbook can state the templates and collections in a file, and only needs code for a special cleanup or its own view.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "the-embedded-playbook-has-no-privileges",

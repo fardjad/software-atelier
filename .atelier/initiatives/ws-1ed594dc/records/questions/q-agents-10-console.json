@@ -7,7 +7,7 @@
     "title": "What should the console be?",
     "prompt": "Pi can draw its own terminal interface into the browser. In a test with a simulated model, its commands, project skills, and Esc worked, and a task sent from outside appeared while a person typed. Each instance then needs its own process of about 120 MB.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "pi",

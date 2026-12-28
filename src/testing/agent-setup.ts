@@ -38,7 +38,7 @@ export const accessTo =
 
 /** Real instances need more time than those that a test plays. */
 export const SLOWER: Partial<ControllerTimes> = {
-  leaseMs: 3000,
+  claimForMs: 3000,
   renewMs: 500,
   marginMs: 600,
   activeMs: 2000,

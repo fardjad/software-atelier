@@ -5,8 +5,8 @@ import type {
 } from "./collections.ts";
 import { recordArtifactId } from "./collections.ts";
 import type { AlignmentPolicy, Playbook } from "./playbook.ts";
-import type { DocumentTemplate } from "./templates.ts";
-import type { IterationState, PageDocument, PhaseId } from "./workspace.ts";
+import type { PageTemplate } from "./templates.ts";
+import type { Page, PageState, PhaseId } from "./workspace.ts";
 
 export type ArtifactKind = "page" | "record";
 
@@ -32,7 +32,7 @@ export interface DependencyBaseline {
   readonly artifacts: Readonly<Record<ArtifactId, ArtifactBaselineEntry>>;
 }
 
-export interface StaleReason {
+export interface DriftReason {
   readonly upstreamId: ArtifactId;
   readonly upstreamLabel: string;
   readonly upstreamPhase: PhaseId;
@@ -52,23 +52,23 @@ export interface ArtifactDriftNode {
   readonly drifted: boolean;
   readonly directUpstreams: readonly ArtifactId[];
   readonly directDownstreams: readonly ArtifactId[];
-  readonly staleReasons: readonly StaleReason[];
+  readonly driftReasons: readonly DriftReason[];
 }
 
 export interface InitiativeDriftReport {
   readonly nodes: readonly ArtifactDriftNode[];
   readonly edges: readonly ArtifactEdge[];
   readonly totalCount: number;
-  readonly freshCount: number;
+  readonly upToDateCount: number;
   readonly driftedCount: number;
   readonly driftedByPhase: Readonly<Record<PhaseId, number>>;
 }
 
 export interface DependencyEvaluationInput {
-  readonly pages: readonly PageDocument[];
+  readonly pages: readonly Page[];
   readonly records?: CollectionRecordsMap;
   readonly collections?: readonly CollectionSpec[];
-  readonly templates?: readonly DocumentTemplate[];
+  readonly templates?: readonly PageTemplate[];
   readonly playbook?: Playbook;
   readonly alignmentPolicy?: AlignmentPolicy;
 }
@@ -351,13 +351,13 @@ export function buildArtifactDependencyGraph(
   const templatesById = new Map(
     (input.templates ?? input.playbook?.templates ?? []).map((t) => [t.id, t]),
   );
-  const participatesInPhaseFlow = (p: PageDocument): boolean => {
-    const tpl = templatesById.get(p.docType);
+  const participatesInPhaseFlow = (p: Page): boolean => {
+    const tpl = templatesById.get(p.pageType);
     return (tpl?.phaseFlow ?? "auto") !== "explicit-only";
   };
 
   const policy = input.alignmentPolicy ?? input.playbook?.alignment;
-  const rootsByPhase = new Map<PhaseId, PageDocument[]>();
+  const rootsByPhase = new Map<PhaseId, Page[]>();
   for (const p of input.pages) {
     if (p.parentSlug && pageBySlug.has(p.parentSlug)) continue;
     const list = rootsByPhase.get(p.phase) ?? [];
@@ -410,10 +410,10 @@ export function buildArtifactDependencyGraph(
   ];
   for (const td of templateDeps) {
     const upstreamPages = input.pages.filter(
-      (p) => p.docType === td.dependsOnDocType,
+      (p) => p.pageType === td.dependsOnPageType,
     );
     const downstreamPages = input.pages.filter(
-      (p) => p.docType === td.fromDocType,
+      (p) => p.pageType === td.fromPageType,
     );
     for (const up of upstreamPages) {
       for (const down of downstreamPages) {
@@ -476,7 +476,7 @@ export function evaluateDependencyDrift(
     const baseEntry = baseline.artifacts[raw.id];
     const directIn = incomingByNode.get(raw.id) ?? [];
     const directOut = outgoingByNode.get(raw.id) ?? [];
-    const staleReasons: StaleReason[] = [];
+    const driftReasons: DriftReason[] = [];
 
     if (baseEntry) {
       // Only direct links count. If a change matters further on, the artifact in between changes
@@ -487,7 +487,7 @@ export function evaluateDependencyDrift(
         if (!upNode) continue;
         const recordedHash = baseEntry.reconciledInputs[upId];
         if (recordedHash !== undefined && recordedHash !== upNode.contentHash) {
-          staleReasons.push({
+          driftReasons.push({
             upstreamId: upId,
             upstreamLabel: upNode.label,
             upstreamPhase: upNode.phase,
@@ -495,7 +495,7 @@ export function evaluateDependencyDrift(
             reason: edge.reason,
           });
         } else if (recordedHash === undefined && baseline.artifacts[upId]) {
-          staleReasons.push({
+          driftReasons.push({
             upstreamId: upId,
             upstreamLabel: upNode.label,
             upstreamPhase: upNode.phase,
@@ -507,7 +507,7 @@ export function evaluateDependencyDrift(
       }
     }
 
-    const drifted = staleReasons.length > 0;
+    const drifted = driftReasons.length > 0;
     if (drifted) {
       driftedByPhase[raw.phase] = (driftedByPhase[raw.phase] ?? 0) + 1;
     }
@@ -522,7 +522,7 @@ export function evaluateDependencyDrift(
       drifted,
       directUpstreams: directIn.map((e) => e.from),
       directDownstreams: directOut.map((e) => e.to),
-      staleReasons,
+      driftReasons,
     };
   });
 
@@ -531,7 +531,7 @@ export function evaluateDependencyDrift(
     nodes,
     edges,
     totalCount: nodes.length,
-    freshCount: nodes.length - driftedCount,
+    upToDateCount: nodes.length - driftedCount,
     driftedCount,
     driftedByPhase,
   };
@@ -597,8 +597,8 @@ export function recordArtifactBaseline(
   );
 }
 
-/** Marks each artifact as aligned with the given upstreams only, and leaves the others as they are. */
-export function alignArtifactsWith(
+/** Reconciles each artifact with the given upstreams only, and leaves the others as they are. */
+export function reconcileArtifactsWith(
   input: DependencyEvaluationInput,
   previous: DependencyBaseline,
   alignments: Readonly<Record<ArtifactId, readonly ArtifactId[]>>,
@@ -658,8 +658,8 @@ export function listDriftedArtifactsInPhaseOrder(
     );
 }
 
-export interface DeriveIterationStatesInput {
-  readonly pages: readonly PageDocument[];
+export interface DerivePageStatesInput {
+  readonly pages: readonly Page[];
   readonly drift: InitiativeDriftReport;
   readonly records?: CollectionRecordsMap;
   readonly recordedMeasuresCount?: number;
@@ -672,9 +672,9 @@ export interface DeriveIterationStatesInput {
  * Delegates to the active Playbook's `AlignmentPolicy.evaluateAlignment` hook when provided,
  * otherwise evaluates declarative `settleRules` (defaulting to undrifted non-empty pages -> aligned/settled).
  */
-export function deriveIterationStates(
-  input: DeriveIterationStatesInput,
-): Readonly<Record<string, IterationState>> {
+export function derivePageStates(
+  input: DerivePageStatesInput,
+): Readonly<Record<string, PageState>> {
   const policy = input.alignmentPolicy ?? input.playbook?.alignment;
   if (policy?.evaluateAlignment) {
     return policy.evaluateAlignment({
@@ -716,7 +716,7 @@ export function deriveIterationStates(
     }
   });
 
-  const result: Record<string, IterationState> = {};
+  const result: Record<string, PageState> = {};
   for (const page of input.pages) {
     const isDrifted = driftByPage.get(page.slug) ?? false;
     if (isDrifted || !page.body.trim()) {

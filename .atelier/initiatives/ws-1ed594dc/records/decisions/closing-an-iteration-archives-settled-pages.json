@@ -6,7 +6,7 @@
     "title": "Closing an iteration archives settled pages",
     "verdict": "Decouple cleanup from Delete via a global Close Iteration trigger that produces a lossless phase-by-phase archived iteration record and leaves Open/Aligned pages untouched.",
     "rationale": "Preserves start-to-finish traceability (Problem -> Decisions -> Model & Design -> Execution -> Results) while keeping active phases clean.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "pages-are-open-or-aligned-or-settled"

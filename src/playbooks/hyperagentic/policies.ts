@@ -2,7 +2,7 @@ import {
   type AlignmentPolicy,
   type ArchivePolicy,
   type ArtifactEdge,
-  type IterationState,
+  type PageState,
   pageArtifactId,
   recordArtifactId,
   selectRelevantCollectionRecords,
@@ -30,8 +30,8 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
   ],
   templateDependencies: [
     {
-      fromDocType: "hypotheses-measures",
-      dependsOnDocType: "problem-brief",
+      fromPageType: "solution-measures",
+      dependsOnPageType: "problem-brief",
       reason: "Solution direction & measures build on Problem Brief",
     },
   ],
@@ -73,7 +73,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
       const d = rec.data as unknown as Decision;
       const from = recordArtifactId("decisions", rec.id);
       for (const dst of discussRoots) {
-        if (dst.docType === "decision-log") {
+        if (dst.pageType === "decision-log") {
           edges.push({
             from,
             to: pageArtifactId(dst.slug),
@@ -82,7 +82,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
           });
         }
       }
-      if (d.reversalCost === "hard") {
+      if (d.reversalCost === "one-way") {
         for (const dst of modelRoots) {
           edges.push({
             from,
@@ -175,7 +175,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
       recordedMeasuresCount >= definedMeasuresCount;
     const cycleSettled = allStepsDone && allMeasuresRecorded;
 
-    const result: Record<string, IterationState> = {};
+    const result: Record<string, PageState> = {};
     for (const page of pages) {
       const isDrifted = driftByPage.get(page.slug) ?? false;
       if (isDrifted || !page.body.trim() || !hasPlan) {

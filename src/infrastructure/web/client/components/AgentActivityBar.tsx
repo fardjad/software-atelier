@@ -31,8 +31,6 @@ function formatSignalSummary(
       return `Aligning downstream${targetLabel}`;
     case "self-dev-edit":
       return `Self-Dev UI edit${targetLabel}${extra}`;
-    case "batch-comments":
-      return `Processing ${sig.items.length} queued comments`;
     default:
       return `${first.message.slice(0, 72)}${first.message.length > 72 ? "…" : ""}${extra}`;
   }
@@ -73,7 +71,7 @@ export function AgentActivityBar({
 
   // What an agent works on now says more than what is still waiting in front of it.
   const primary =
-    activeSignals.find((s) => s.status === "acknowledged") ??
+    activeSignals.find((s) => s.status === "claimed") ??
     activeSignals[0] ??
     null;
 
@@ -111,7 +109,7 @@ export function AgentActivityBar({
   }, [latestCompleted, dismissedCompletedId]);
 
   if (primary) {
-    const isClaimed = primary.status === "acknowledged";
+    const isClaimed = primary.status === "claimed";
     const isExpired = isSignalClaimExpired(primary, Date.now());
     const isWorking = isClaimed && !isExpired;
     const held = primary.tasks?.find((t) => snapshot.taskHoldups?.[t.id]);

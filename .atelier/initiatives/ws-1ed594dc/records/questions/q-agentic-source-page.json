@@ -7,7 +7,7 @@
     "title": "Remove the original handoff page?",
     "prompt": "The problem and solution pages now cover sections 1 to 8 in shortened form. Sections 9 and 10 exist only in the original: 13 test scenarios, how to measure cost and quality, and a suggested delivery order. The detailed examples, such as the proposed task fields and worker configuration, are also only there. The page is not in git yet, so deleting it now would be permanent.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "extract-then-delete",

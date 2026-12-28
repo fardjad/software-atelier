@@ -323,7 +323,7 @@ describe("the project and the code", () => {
       author: "human",
       context: { phase: "discover", selfDev: true },
     });
-    await web.user.flushQueuedComments("self-dev");
+    await web.user.sendQueuedComments("self-dev");
     const implementer = await instance();
     const prompt = await until("task", () => implementer.prompt());
     expect(implementer.setup.role.id).toBe("implementer");

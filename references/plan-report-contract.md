@@ -14,7 +14,7 @@ Frame plans around intent, domain invariants, explicit constraints, and determin
   - `dependsOn`: the ids of the steps that have to be done first
   - `acceptance`: what has to be true when the step is done, with commands in backticks. Split a step only if each part can be checked separately
 - `checks`: deterministic commands (`invariant`, `fitness-function`, `acceptance`, `property`, and doc format/lint checks when docs change).
-- `measures`: quantifiable hypothesis measures (`metric`, `target`, `timeframe`) carried from Discovery.
+- `measures`: numbers that show whether the plan achieved what you wanted (`name`, `target`, `timeframe`).
 - `reportInstruction`: mandatory instruction for the implementing agent to update affected project documentation, run all checks, and submit a build report.
 
 ### Executing the plan

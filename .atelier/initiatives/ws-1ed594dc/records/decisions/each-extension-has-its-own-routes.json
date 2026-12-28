@@ -6,7 +6,7 @@
     "title": "Each extension has its own routes",
     "verdict": "Core gives each Playbook and each extension routes of its own, under its id. It never gives them access to the routes of Core or of another extension. An id that is not valid or already taken is refused.",
     "rationale": "An extension cannot hide or change a route of Atelier by accident. The decision A Playbook has its own commands and routes says what the addresses look like.\n\n**In the code:** Atelier never passes its Hono app to an extension. It creates a router for each one and mounts it under `/api/ext/<namespace>/`. The namespace has to match `^[a-z0-9][a-z0-9-]*$`, and a duplicate stops Atelier at the start (`src/infrastructure/extensions/workspace-extensions.ts`). The plan One language everywhere changes the address, but not the separation.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "the-embedded-playbook-has-no-privileges"

@@ -48,7 +48,7 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "The documentation of the project",
       },
       {
-        files: /^src\/infrastructure\/docs\//,
+        files: /^src\/(infrastructure\/docs\/|model\/docs\.ts)/,
         why: "The documentation of the project",
       },
       { text: /\bmarkdown documents?\b/g, why: "What a page is made of" },
@@ -143,6 +143,12 @@ export const OLD_NAMES: readonly OldName[] = [
     use: "task",
     term: "Task",
     words: /\b(signal|work) items?\b/g,
+    keep: [
+      {
+        text: /\b(emit|new) signal items\b/g,
+        why: "Two words of a call that stand next to each other",
+      },
+    ],
   },
   {
     use: "ready, claimed, waiting, or done as the status of a signal",
@@ -210,6 +216,13 @@ export const OLD_NAMES: readonly OldName[] = [
     use: "measure",
     term: "Measure",
     words: /\bhypothes[ie]s( measures?)?\b|\bimpact measures?\b|\bmetrics?\b/g,
+    keep: [
+      {
+        files: /\/schemas\.ts$/,
+        text: /\bhypothesis\b/g,
+        why: "A kind of source: something that you assume",
+      },
+    ],
   },
   {
     use: "Atelier Impact, with an outcome",

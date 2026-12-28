@@ -7,7 +7,7 @@
     "title": "Grounding Current Reality in Existing Codebases",
     "prompt": "Problem Brief separates `Current Reality & Evidence` from solution choices. When starting an initiative in a non-trivial existing repo, how should Atelier ground that section?",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "agent-grounded-citations",

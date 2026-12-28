@@ -7,7 +7,7 @@ import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import type { Grilling } from "./playbooks/hyperagentic/schemas.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -16,14 +16,14 @@ afterEach(async () => {
   }
 });
 
-async function setup(docType = "note") {
+async function setup(pageType = "note") {
   const dir = await mkdtemp(join(tmpdir(), "atelier-grilling-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin: "browser" },
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
   );
   await service.ensureInitialized("A");
   const { app } = await createAtelierAppWithExtensions({
@@ -37,7 +37,7 @@ async function setup(docType = "note") {
     service.upsertPage({
       slug: "login",
       phase: "plan",
-      docType,
+      pageType,
       title: "Login",
       summary: "",
       body,

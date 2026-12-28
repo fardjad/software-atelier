@@ -7,7 +7,7 @@
     "title": "How should UI blocks be split between Core and Playbooks?",
     "prompt": "Pick the registration architecture for interactive document blocks (see Table 1 in 02-core-vs-playbook-inventory).",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "playbook-block-registry",

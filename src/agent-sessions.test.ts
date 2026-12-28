@@ -35,7 +35,7 @@ async function start(
     web.user.upsertPage({
       slug,
       phase: "discover",
-      docType: "note",
+      pageType: "note",
       title: slug,
       summary: "",
       body,
@@ -58,7 +58,7 @@ async function start(
       agent: "editor",
     });
   const send = async () => {
-    const signal = await web.user.flushQueuedComments();
+    const signal = await web.user.sendQueuedComments();
     if (!signal) throw new Error("Nothing was sent");
     return signal;
   };
@@ -267,7 +267,9 @@ describe("a reply", () => {
     });
     await web.reply(root.id, "One more");
     expect(await web.user.claimNextPendingSignal()).toMatchObject({
-      items: [{ conversation: expect.stringContaining("Weigh the options") }],
+      items: [
+        { thread: { earlier: expect.stringContaining("Weigh the options") } },
+      ],
     });
   });
 });
@@ -292,7 +294,7 @@ test("Pi keeps the context for a reply, and empties it for something else", asyn
   await done(root);
   expect(controller.state().instances[0]?.contextTokens).toBeGreaterThan(0);
   const comment = await web.user.replyToComment(root.id, { body: "Again" });
-  const signal = await web.user.flushQueuedComments();
+  const signal = await web.user.sendQueuedComments();
   if (!signal) throw new Error("Nothing was sent");
   await done({ id: comment.id, signal });
   await done(await web.comment("Something else", "roles"));

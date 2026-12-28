@@ -2,14 +2,9 @@ import type { CollectionRecordsMap } from "./collections.ts";
 import type { ArtifactId, InitiativeDriftReport } from "./dependencies.ts";
 import type { MarkdownPatchHunk } from "./markdown-patch.ts";
 import type { SignalItem } from "./signals.ts";
-import type { DocumentType } from "./templates.ts";
+import type { PageType } from "./templates.ts";
 import type { WorkspaceValidationReport } from "./validation.ts";
-import type {
-  ArchivedIteration,
-  PageDocument,
-  PhaseId,
-  WorkspaceConfig,
-} from "./workspace.ts";
+import type { Iteration, Page, PhaseId, WorkspaceConfig } from "./workspace.ts";
 
 /** A JSON Schema that describes the input or the result of an operation. */
 export type JsonSchema = Readonly<Record<string, unknown>>;
@@ -17,11 +12,11 @@ export type JsonSchema = Readonly<Record<string, unknown>>;
 /** What an operation can read. It never receives file paths. */
 export interface OperationState {
   readonly config: WorkspaceConfig;
-  readonly pages: readonly PageDocument[];
+  readonly pages: readonly Page[];
   readonly records: CollectionRecordsMap;
   readonly drift: InitiativeDriftReport;
   readonly validation: WorkspaceValidationReport;
-  readonly iterations: readonly ArchivedIteration[];
+  readonly iterations: readonly Iteration[];
 }
 
 /** A page to change or add. Fields that are left out keep their value. */
@@ -34,7 +29,7 @@ export interface PageEdit {
   readonly title?: string;
   readonly summary?: string;
   readonly phase?: PhaseId;
-  readonly docType?: DocumentType;
+  readonly pageType?: PageType;
   readonly order?: number;
   readonly parentSlug?: string | null;
   readonly dependsOn?: readonly string[];
@@ -71,8 +66,8 @@ export interface OperationContext {
   readonly read: () => Promise<OperationState>;
   /** Checks and prepares every edit before it saves the first one. */
   readonly applyChangeSet: (changes: ChangeSet) => Promise<ChangeSetResult>;
-  /** Marks each artifact as aligned with the listed upstreams, and with nothing else. */
-  readonly align: (
+  /** Reconciles each artifact with the listed upstreams, and with nothing else. */
+  readonly reconcile: (
     alignments: Readonly<Record<ArtifactId, readonly ArtifactId[]>>,
   ) => Promise<void>;
   /** Asks for more work. False if its source already has an unfinished task. */

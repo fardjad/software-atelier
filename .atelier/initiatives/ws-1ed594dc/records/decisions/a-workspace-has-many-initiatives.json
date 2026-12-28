@@ -6,7 +6,7 @@
     "title": "A workspace has many initiatives",
     "verdict": "A workspace can hold many initiatives, and they do not affect each other. Each one uses a Playbook. A Playbook can be used by many initiatives, and defines their phases, completion criteria, and page templates.",
     "rationale": "A team can use the Hyperagentic Playbook, or write one that fits its own way of working.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "dependencies-point-inward"

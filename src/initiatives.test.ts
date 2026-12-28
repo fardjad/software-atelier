@@ -7,7 +7,7 @@ import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { INITIATIVE_HEADER } from "./infrastructure/web/client/shown-initiative.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -17,9 +17,9 @@ afterEach(async () => {
 function open(dir: string, origin: "browser" | "cli" = "cli") {
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin },
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
   );
   return { service, events };
 }
@@ -44,7 +44,7 @@ async function setup() {
     target: { kind: "page", id: "spec", label: "Spec" },
     body: "Use 10",
   });
-  await service.flushQueuedComments();
+  await service.sendQueuedComments();
   const b = (await service.createInitiative({ title: "B" })).id;
   await service.upsertPage(SPEC);
   const claimed = await service.claimNextPendingSignal();
@@ -94,7 +94,7 @@ test("an agent changes the initiative it names while another one is open", async
 test("a result reaches the initiative the work came from", async () => {
   const { service, a, b, comment, signal } = await setup();
   expect(signal.initiativeId).toBe(a);
-  await service.acknowledgeSignal(signal.id, "Done", signal.claimId);
+  await service.finishSignal(signal.id, "Done", signal.claimId);
 
   const inA = await service.inInitiative(a, () => service.getSnapshot());
   expect(inA.comments.find((c) => c.id === comment.id)?.status).toBe(
@@ -148,7 +148,7 @@ test("a signal without an initiative finds it through its comment", async () => 
   const claimed = await service.claimNextPendingSignal();
   expect(claimed?.signal.initiativeId).toBe(a);
   expect(claimed?.contextBundle?.targetSlug).toBe("spec");
-  await service.acknowledgeSignal(claimed?.signal.id ?? "", "Done");
+  await service.finishSignal(claimed?.signal.id ?? "", "Done");
   const { comments } = await service.inInitiative(a, () =>
     service.getSnapshot(),
   );

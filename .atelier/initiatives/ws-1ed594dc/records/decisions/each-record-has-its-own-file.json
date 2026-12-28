@@ -6,7 +6,7 @@
     "title": "Each record has its own file",
     "verdict": "Each page, each record, and each comment has a file of its own. The plan and the report are one record each. Pages are ordered by numbers with gaps, so a new page does not change the files of the others.",
     "rationale": "Two people can work on different records at the same time without a conflict in Git.\n\n**In the code:** Pages are in `pages/<slug>.md`, records in `records/<collection>/<id>.json`, and comments in `comments/<id>.json`, all in `.atelier/initiatives/<id>/`. If all decisions were in one JSON array, two branches that each add one would both change its end, and Git would report a conflict. With a file for each, it merges them. The plan is the exception that remains: it is one file, `records/plan/default.json`, so two people who edit different steps can still get a conflict.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "pages-are-markdown-and-records-are-json",

@@ -80,7 +80,7 @@ export async function writeStandaloneEntries(
     `import thirdPartyLicensesMd from "repo:THIRD_PARTY_LICENSES.md" with { type: "text" };`,
     `import { runCli } from "repo:src/cli.ts";`,
     `import { setEmbeddedAssets } from "repo:src/embedded-assets.ts";`,
-    `import { BUILTIN_PLAYBOOK_BUNDLES } from "repo:src/playbooks/index.ts";`,
+    `import { EMBEDDED_PLAYBOOK_BUNDLES } from "repo:src/playbooks/index.ts";`,
     ...files.map(
       ({ source }, i) =>
         `import f${i} from "repo:${source}" with { type: "file" };`,
@@ -94,7 +94,7 @@ export async function writeStandaloneEntries(
     ...files.map(({ target }, i) => `    ${JSON.stringify(target)}: f${i},`),
     `  },`,
     `});`,
-    `await runCli(Bun.argv.slice(2), { playbooks: BUILTIN_PLAYBOOK_BUNDLES });`,
+    `await runCli(Bun.argv.slice(2), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES });`,
   ]);
   const entry = await write("entry.ts", [
     `import { INSTANCE_ARGUMENT } from "repo:src/embedded-assets.ts";`,

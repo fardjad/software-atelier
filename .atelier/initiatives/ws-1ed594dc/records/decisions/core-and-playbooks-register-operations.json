@@ -6,7 +6,7 @@
     "title": "Core and Playbooks register operations",
     "verdict": "Core and Playbooks register operations through one public contract. A generic CLI command runs those of Core, and those of a Playbook are commands of the Playbook, and agent instructions are generated from the same definitions.",
     "rationale": "Agents currently rebuild common sequences and can skip steps. See [Shared operations](page:solution-operations). Approved in the answer to question q-agentic-proposals on 2026-12-26. A command of the Playbook shows where an operation comes from.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "changes-to-an-old-revision-are-rejected",

@@ -7,7 +7,7 @@
     "title": "Can you still read a decision without naming the Playbook?",
     "prompt": "You chose that the Playbook is a command of its own. The example there also said that the short form atelier record get decisions stays. But decisions come from the Playbook, so there would be two commands for the same thing.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "one",

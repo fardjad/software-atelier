@@ -1,28 +1,28 @@
 import { expect, test } from "bun:test";
-import { type PageDocument, roleCatalogOf } from "./model/index.ts";
+import { type Page, roleCatalogOf } from "./model/index.ts";
 import { lacksReview } from "./playbooks/hyperagentic/plan-review.ts";
-import { DEFAULT_PLAYBOOK_ID } from "./playbooks/hyperagentic/playbook.ts";
+import { EMBEDDED_PLAYBOOK_ID } from "./playbooks/hyperagentic/playbook.ts";
 import { planSchema } from "./playbooks/hyperagentic/schemas.ts";
-import { HYPERAGENTIC_DOCUMENT_TEMPLATES } from "./playbooks/hyperagentic/templates.ts";
+import { HYPERAGENTIC_PAGE_TEMPLATES } from "./playbooks/hyperagentic/templates.ts";
 import { HYPERAGENTIC_VALIDATORS } from "./playbooks/hyperagentic/validators.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
-function planIssues(docType: string, stepStatuses: readonly string[]) {
+function planIssues(pageType: string, stepStatuses: readonly string[]) {
   return issuesOf(
-    docType,
+    pageType,
     stepStatuses.map((status, i) => ({ id: `s${i}`, status })),
   );
 }
 
 function issuesOf(
-  docType: string,
+  pageType: string,
   steps: readonly object[],
   archivedSteps: readonly object[] = [],
 ) {
-  const page: PageDocument = {
+  const page: Page = {
     slug: "some-page",
     phase: "plan",
-    docType,
+    pageType,
     order: 1,
     title: "Some page",
     summary: "",
@@ -38,9 +38,9 @@ function issuesOf(
   return HYPERAGENTIC_VALIDATORS.flatMap((validate) =>
     validate({
       pages: [page],
-      templates: HYPERAGENTIC_DOCUMENT_TEMPLATES,
+      templates: HYPERAGENTIC_PAGE_TEMPLATES,
       records: { plan: [plan] },
-      roles: roleCatalogOf(BUILTIN_PLAYBOOK_BUNDLES, DEFAULT_PLAYBOOK_ID),
+      roles: roleCatalogOf(EMBEDDED_PLAYBOOK_BUNDLES, EMBEDDED_PLAYBOOK_ID),
     }),
   );
 }

@@ -19,7 +19,7 @@ async function start() {
     user.upsertPage({
       slug,
       phase: "discover",
-      docType: "note",
+      pageType: "note",
       title: slug,
       summary: "",
       body,
@@ -164,7 +164,7 @@ describe("two requests about one page", () => {
       ...FAST,
       tickMs: 60_000,
       renewMs: 60_000,
-      leaseMs: 90_000,
+      claimForMs: 90_000,
     });
     const sent = await web.comment("Make the price 20");
     const editor = await instance();
@@ -227,7 +227,7 @@ describe("a decision that changes", () => {
       expect((await web.body(slug))?.trim()).toBe("5 minutes");
     }
     const { drift } = await web.user.getSnapshot();
-    const stale = drift.nodes.filter((n) => n.staleReasons.length > 0);
+    const stale = drift.nodes.filter((n) => n.driftReasons.length > 0);
     expect(stale.map((n) => n.id)).toEqual([]);
   });
 

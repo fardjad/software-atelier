@@ -1,9 +1,9 @@
-import type { DocumentTemplate } from "../../model/index.ts";
+import type { PageTemplate } from "../../model/index.ts";
 
 /**
  * Default opinionated Hyperagentic + Domain-Driven template set across the 5 Atelier phases.
  */
-export const DEFAULT_DOCUMENT_TEMPLATES: readonly DocumentTemplate[] = [
+export const DEFAULT_PAGE_TEMPLATES: readonly PageTemplate[] = [
   {
     id: "problem-brief",
     label: "Problem Brief",
@@ -52,7 +52,7 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
           "Keep problems & baseline reality in Discover; move solution direction, constraints, and decisions to Discuss & Decide linked back to this problem.",
         signalAction: "update-downstream",
         prompt:
-          "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss & Decide (`hypotheses-measures` or `decision-log` pages) with explicit `dependsOn` and `page:<problem-slug>` links back to the Discover problem page(s). Run `atelier validate` when done.",
+          "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss & Decide (`solution-measures` or `decision-log` pages) with explicit `dependsOn` and `page:<problem-slug>` links back to the Discover problem page(s). Run `atelier validate` when done.",
       },
     ],
     capabilities: {
@@ -62,7 +62,7 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
     source: "builtin",
   },
   {
-    id: "hypotheses-measures",
+    id: "solution-measures",
     label: "Solution Direction & Measures",
     description:
       "Chosen solution direction, design constraints, scope/non-goals, and quantifiable post-ship proof metrics — explicitly linked to Discover problem(s).",
@@ -781,5 +781,5 @@ Capture context, notes, or spike findings here.`,
   },
 ];
 
-export const HYPERAGENTIC_DOCUMENT_TEMPLATES: readonly DocumentTemplate[] =
-  DEFAULT_DOCUMENT_TEMPLATES;
+export const HYPERAGENTIC_PAGE_TEMPLATES: readonly PageTemplate[] =
+  DEFAULT_PAGE_TEMPLATES;

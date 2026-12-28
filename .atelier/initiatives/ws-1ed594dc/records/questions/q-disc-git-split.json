@@ -7,7 +7,7 @@
     "title": "Git-committed vs. Ephemeral State in .atelier/",
     "prompt": "02-hypotheses-and-measures says `.atelier/` is gitignored by default with opt-in to commit. If a team commits an initiative to git, `signals.json` and `inbox.json` will churn on every comment/ack. How should v1 partition shareable knowledge vs. local runtime queues?",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "split-runtime",

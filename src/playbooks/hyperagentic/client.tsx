@@ -46,11 +46,11 @@ import {
   emitSignal,
   extensionApiUrl,
   handledBy,
-  type ImpactMeasureHint,
   ImpactReportView,
   type InlineEmbedRenderProps,
   isStaticReadOnlyMode,
   MarkdownViewer,
+  type MeasureHint,
   type PlaybookViewsSpec,
   reconcileArtifacts,
   recordAnchor,
@@ -696,7 +696,7 @@ function QuestionCard({
         <span
           className="shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
           style={
-            q.reversalCost === "hard"
+            q.reversalCost === "one-way"
               ? {
                   backgroundColor: "var(--danger-subtle)",
                   borderColor: "var(--danger-border)",
@@ -709,7 +709,7 @@ function QuestionCard({
                 }
           }
         >
-          {q.reversalCost === "hard" ? "One-way door" : "Cheap"}
+          {q.reversalCost === "one-way" ? "One-way door" : "Cheap"}
         </span>
       </div>
       {q.prompt && <RecordText text={q.prompt} />}
@@ -1904,7 +1904,7 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
                   >
                     {q.status} · {q.phase}
                   </span>
-                  {q.reversalCost === "hard" && (
+                  {q.reversalCost === "one-way" && (
                     <span
                       className="border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
                       style={{
@@ -2241,7 +2241,7 @@ const DECISION_CHECKS: readonly {
 ];
 
 const REVERSAL_COSTS = [
-  { id: "hard", label: "One-way" },
+  { id: "one-way", label: "One-way" },
   { id: "cheap", label: "Cheap" },
 ] as const;
 
@@ -2286,7 +2286,7 @@ function LivingDecisionsView({
     .sort((a, b) =>
       a.reversalCost === b.reversalCost
         ? a.id.localeCompare(b.id)
-        : a.reversalCost === "hard"
+        : a.reversalCost === "one-way"
           ? -1
           : 1,
     );
@@ -2296,7 +2296,7 @@ function LivingDecisionsView({
   const changedSources = new Map(
     snapshot.drift.nodes
       .filter((n) => n.drifted && n.collection === "decisions")
-      .map((n) => [n.id, n.staleReasons]),
+      .map((n) => [n.id, n.driftReasons]),
   );
   const changedFor = (id: string) =>
     changedSources.get(recordArtifactId("decisions", id));
@@ -2435,7 +2435,7 @@ function LivingDecisionsView({
                   <span
                     className="border px-2 py-0.5 text-[11px] font-medium"
                     style={
-                      dec.reversalCost === "hard"
+                      dec.reversalCost === "one-way"
                         ? {
                             backgroundColor: "var(--danger-subtle)",
                             borderColor: "var(--danger-border)",
@@ -2448,7 +2448,7 @@ function LivingDecisionsView({
                           }
                     }
                   >
-                    {dec.reversalCost === "hard"
+                    {dec.reversalCost === "one-way"
                       ? "One-way door"
                       : "Cheap to reverse"}
                   </span>
@@ -2779,7 +2779,6 @@ function DiscoverySourcesView({
       );
 
       await emitSignal({
-        mode: "single",
         signalTarget: "workspace",
         items: [
           {
@@ -3234,8 +3233,8 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
               className="at-btn-primary inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
             >
               <BarChart3 className="h-3.5 w-3.5" />
-              Atelier Impact ({snapshot.impactReport.metCount}/
-              {snapshot.impactReport.evaluatedCount})
+              Atelier Impact ({snapshot.impact.metCount}/
+              {snapshot.impact.evaluatedCount})
             </button>
           </div>
 
@@ -3521,15 +3520,17 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
     const decisions = (snapshot.records.decisions ?? [])
       .map((r) => r.data as unknown as Decision)
       .filter((d) => d.status !== "replaced");
-    const hardTotal = decisions.filter((d) => d.reversalCost === "hard").length;
+    const hardTotal = decisions.filter(
+      (d) => d.reversalCost === "one-way",
+    ).length;
     const hardAccepted = decisions.filter(
-      (d) => d.reversalCost === "hard" && d.status === "accepted",
+      (d) => d.reversalCost === "one-way" && d.status === "accepted",
     ).length;
     const hardOpen = hardTotal - hardAccepted;
     const plan = snapshot.records.plan?.[0]?.data as unknown as
       | ExecutablePlan
       | undefined;
-    const measureHints = new Map<string, ImpactMeasureHint>(
+    const measureHints = new Map<string, MeasureHint>(
       (plan?.measures ?? []).map((pm) => [
         pm.id,
         {
@@ -3581,7 +3582,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
       .map((rec) => ({ rec, d: rec.data as unknown as Decision }))
       .sort((a, b) => {
         if (a.d.reversalCost !== b.d.reversalCost) {
-          return a.d.reversalCost === "hard" ? -1 : 1;
+          return a.d.reversalCost === "one-way" ? -1 : 1;
         }
         return a.d.id.localeCompare(b.d.id);
       });
@@ -3677,7 +3678,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
                       </span>
                       {d.title}
                     </div>
-                    {d.reversalCost === "hard" && (
+                    {d.reversalCost === "one-way" && (
                       <span
                         className="shrink-0 border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase"
                         style={{

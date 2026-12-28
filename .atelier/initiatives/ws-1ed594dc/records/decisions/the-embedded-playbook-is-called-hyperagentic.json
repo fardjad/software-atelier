@@ -6,7 +6,7 @@
     "title": "The embedded Playbook is called hyperagentic",
     "verdict": "The id changes from hyperagentic-software to hyperagentic. The upgrade changes it in both workspaces.",
     "rationale": "You and agents type it often, and it is the same word as the area in the glossary.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "a-playbook-has-its-own-commands-and-routes"

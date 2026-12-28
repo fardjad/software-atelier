@@ -7,7 +7,7 @@
     "title": "How should Playbooks store structured data & expose CLI commands?",
     "prompt": "Under zero-privilege parity, any Playbook (including the Embedded Playbook) needs structured per-record storage (e.g., decisions, glossary, sources, plan, or custom risks/incidents) with low-token CLI access, search indexing, and drift participation.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "core-collection-primitive-with-aliases",

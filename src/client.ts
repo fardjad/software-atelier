@@ -13,7 +13,7 @@ export {
   listRecords,
   RevisionConflict,
   reconcileArtifacts,
-  saveImpactReport,
+  saveImpact,
   savePage,
   searchWorkspace,
   upsertRecord,
@@ -57,10 +57,10 @@ export {
 } from "./infrastructure/web/client/components/AwaitedRecordLink.tsx";
 export { HoverTip } from "./infrastructure/web/client/components/HoverTip.tsx";
 export {
-  type ImpactMeasureHint,
   ImpactReportView,
   type ImpactReportViewProps,
   type ImpactTelemetryTile,
+  type MeasureHint,
 } from "./infrastructure/web/client/components/ImpactReportView.tsx";
 export { MarkdownViewer } from "./infrastructure/web/client/components/MarkdownViewer.tsx";
 export {

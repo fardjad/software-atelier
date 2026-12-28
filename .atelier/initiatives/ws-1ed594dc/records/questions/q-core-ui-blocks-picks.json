@@ -7,7 +7,7 @@
     "title": "Which of the remaining 3 UI blocks stay in Core?",
     "prompt": "Settled in Core: guidance-banner, markdown-sections. Settled in Embedded Playbook: grilling-tree, executable-plan-spec, decisions-ledger, discovery-input, glossary-table. Select which of the remaining 3 blocks stay in Core (see 02b-ui-blocks-gallery).",
     "kind": "multi-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "phase-questions",

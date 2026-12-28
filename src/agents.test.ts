@@ -13,7 +13,7 @@ import {
   settingsProblem,
 } from "./model/index.ts";
 import {
-  BUILTIN_PLAYBOOK_BUNDLES,
+  EMBEDDED_PLAYBOOK_BUNDLES,
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "./playbooks/index.ts";
 
@@ -73,7 +73,7 @@ async function cli(dir: string, ...args: string[]) {
 
 describe("roles of an initiative", () => {
   test("come from Core and the Playbook", () => {
-    const registry = new PlaybookRegistry(BUILTIN_PLAYBOOK_BUNDLES);
+    const registry = new PlaybookRegistry(EMBEDDED_PLAYBOOK_BUNDLES);
     const catalog = registry.roles(PLAYBOOK);
     expect(catalog.roles.map((a) => a.id)).toEqual([
       "assistant",
@@ -97,13 +97,13 @@ describe("roles of an initiative", () => {
   });
 
   test("get the requests that the fixed rules say", () => {
-    const catalog = new PlaybookRegistry(BUILTIN_PLAYBOOK_BUNDLES).roles(
+    const catalog = new PlaybookRegistry(EMBEDDED_PLAYBOOK_BUNDLES).roles(
       PLAYBOOK,
     );
     expect(
       [
         "comment",
-        "batch-comments",
+        "comment",
         "self-dev-edit",
         "grill",
         "answer-question",
@@ -122,7 +122,7 @@ describe("roles of an initiative", () => {
   });
 
   test("can come from an extension of the Playbook", () => {
-    const registry = new PlaybookRegistry(BUILTIN_PLAYBOOK_BUNDLES);
+    const registry = new PlaybookRegistry(EMBEDDED_PLAYBOOK_BUNDLES);
     const bundle = extension("translations", {
       roles: [translator],
       auto: { translate: "translator" },
@@ -160,7 +160,7 @@ describe("roles of an initiative", () => {
       "needs a maximum",
     ],
   ])("refuse %s", (_name, roles, message) => {
-    const registry = new PlaybookRegistry(BUILTIN_PLAYBOOK_BUNDLES);
+    const registry = new PlaybookRegistry(EMBEDDED_PLAYBOOK_BUNDLES);
     expect(() => registry.register(extension("bad", roles))).toThrow(message);
     expect(registry.roles(PLAYBOOK).roles).toHaveLength(7);
   });
@@ -191,9 +191,9 @@ describe("settings of roles", () => {
     const dir = await mkdtemp(join(tmpdir(), "atelier-settings-"));
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
     const service = new AtelierService(
-      new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+      new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       new InMemoryEventBus(),
-      { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
     );
     const { id } = await service.ensureInitialized("A");
     const editor = async () => {

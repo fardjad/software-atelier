@@ -509,7 +509,7 @@ describe("instances", () => {
       const count = async () =>
         Number(await Bun.file(join(project, "count.txt")).text());
       await stopWeb();
-      await Bun.sleep(SLOWER.leaseMs ?? 0);
+      await Bun.sleep(SLOWER.claimForMs ?? 0);
       const before = await count();
       await Bun.sleep(400);
       expect(await count()).toBe(before);

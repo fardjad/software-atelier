@@ -420,7 +420,7 @@ test(
     const comment = await web.user.replyToComment(root.id, {
       body: "Who am I?",
     });
-    const signal = await web.user.flushQueuedComments();
+    const signal = await web.user.sendQueuedComments();
     if (!signal) throw new Error("Nothing was sent");
     const asked = await until("request", () => service.requests[1]);
     // The conversation is still there.

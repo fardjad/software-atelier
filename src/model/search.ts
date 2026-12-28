@@ -1,25 +1,20 @@
 import MiniSearch from "minisearch";
 import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
 import type { DocsExplorerReport } from "./docs.ts";
-import type {
-  ArchivedIteration,
-  Comment,
-  PageDocument,
-  PhaseId,
-} from "./workspace.ts";
-import { listArchivedIterationPages } from "./workspace.ts";
+import type { Comment, Iteration, Page, PhaseId } from "./workspace.ts";
+import { listIterationPages } from "./workspace.ts";
 
 export interface SearchableWorkspaceSnapshot {
   readonly initiativeId: string;
-  readonly pages: readonly PageDocument[];
+  readonly pages: readonly Page[];
   readonly records?: CollectionRecordsMap;
   readonly collections?: readonly CollectionSpec[];
   readonly comments: readonly Comment[];
-  readonly iterations?: readonly ArchivedIteration[];
+  readonly iterations?: readonly Iteration[];
 }
 
 export type CoreSearchRecordKind =
-  "doc" | "page" | "record" | "comment" | "iteration";
+  "docs" | "page" | "record" | "comment" | "iteration";
 
 export type SearchRecordKind = CoreSearchRecordKind | (string & {});
 
@@ -36,7 +31,7 @@ export interface SearchRecord {
   readonly phase?: PhaseId;
   readonly pageSlug?: string;
   readonly ancestorSlugs?: readonly string[];
-  readonly docRelPath?: string;
+  readonly docsPath?: string;
   readonly artifactSection?: string;
   readonly anchorId?: string;
 }
@@ -65,7 +60,7 @@ export interface SearchHit {
   readonly initiativeId?: string;
   readonly phase?: PhaseId;
   readonly pageSlug?: string;
-  readonly docRelPath?: string;
+  readonly docsPath?: string;
   readonly artifactSection?: string;
   readonly anchorId?: string;
 }
@@ -136,7 +131,7 @@ function splitMarkdownIntoSections(
 
 function computeAncestorSlugs(
   slug: string,
-  bySlug: ReadonlyMap<string, PageDocument>,
+  bySlug: ReadonlyMap<string, Page>,
 ): string[] {
   const ancestors: string[] = [];
   const seen = new Set<string>([slug]);
@@ -163,13 +158,13 @@ export function buildSearchRecords(input: {
       chunks.forEach((chunk, idx) => {
         records.push({
           id: `doc:${file.path}:${idx}`,
-          kind: "doc",
+          kind: "docs",
           groupKey: `doc:${file.path}`,
           title: file.title,
           ...(chunk.heading ? { sectionTitle: chunk.heading } : {}),
           body: chunk.body,
           path: `docs/${file.path}`,
-          docRelPath: file.path,
+          docsPath: file.path,
         });
       });
     }
@@ -270,9 +265,9 @@ export function buildSearchRecords(input: {
     });
   }
 
-  // 5. Core Archived Iterations (generic pagesByPhase)
+  // 5. Iterations
   for (const iter of ws.iterations ?? []) {
-    const iterPages = listArchivedIterationPages(iter);
+    const iterPages = listIterationPages(iter);
     for (const p of iterPages) {
       const chunks = splitMarkdownIntoSections(p.body);
       if (chunks.length === 0) {
@@ -321,13 +316,13 @@ function matchesScope(
   record: SearchRecord,
   filter: SearchScopeFilter,
 ): boolean {
-  if (filter.scope === "docs" && record.kind !== "doc") return false;
-  if (filter.scope === "workspace" && record.kind === "doc") return false;
+  if (filter.scope === "docs" && record.kind !== "docs") return false;
+  if (filter.scope === "workspace" && record.kind === "docs") return false;
 
   if (filter.pathPrefix) {
     const norm = normalizePrefix(filter.pathPrefix);
     const targetPath =
-      record.kind === "doc" ? (record.docRelPath ?? "") : record.path;
+      record.kind === "docs" ? (record.docsPath ?? "") : record.path;
     if (
       targetPath !== norm &&
       !targetPath.startsWith(`${norm}/`) &&
@@ -427,15 +422,15 @@ export class AtelierSearchIndex {
           ...(r.initiativeId ? { initiativeId: r.initiativeId } : {}),
           ...(r.phase ? { phase: r.phase } : {}),
           ...(r.pageSlug ? { pageSlug: r.pageSlug } : {}),
-          ...(r.docRelPath ? { docRelPath: r.docRelPath } : {}),
+          ...(r.docsPath ? { docsPath: r.docsPath } : {}),
           ...(r.artifactSection ? { artifactSection: r.artifactSection } : {}),
           ...(r.anchorId ? { anchorId: r.anchorId } : {}),
         }));
     }
 
     const raw = this.#mini.search(trimmed, {
-      filter: (doc) => {
-        const rec = this.#byId.get(String(doc.id));
+      filter: (found) => {
+        const rec = this.#byId.get(String(found.id));
         return rec ? matchesScope(rec, filter) : false;
       },
     });
@@ -457,7 +452,7 @@ export class AtelierSearchIndex {
         ...(rec.initiativeId ? { initiativeId: rec.initiativeId } : {}),
         ...(rec.phase ? { phase: rec.phase } : {}),
         ...(rec.pageSlug ? { pageSlug: rec.pageSlug } : {}),
-        ...(rec.docRelPath ? { docRelPath: rec.docRelPath } : {}),
+        ...(rec.docsPath ? { docsPath: rec.docsPath } : {}),
         ...(rec.artifactSection
           ? { artifactSection: rec.artifactSection }
           : {}),

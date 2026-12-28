@@ -1,27 +1,27 @@
 import type {
   ActiveAgents,
-  ArchivedIteration,
   CollectionRecord,
   CollectionRecordsMap,
   CollectionSpec,
   Comment,
   DependencyBaseline,
-  DocumentTemplate,
-  EvaluatedImpactReport,
+  EvaluatedImpact,
   ExternalAgent,
   ExternalAgentState,
-  ImpactReportDocument,
   InboxEntry,
   InitiativeDriftReport,
   InitiativeSummary,
-  IterationState,
-  PageDocument,
+  Iteration,
+  Page,
+  PageState,
+  PageTemplate,
   PersonalSettings,
   Playbook,
   PlaybookBundle,
   RoleCatalog,
   RoleSettings,
   Signal,
+  StoredImpact,
   WorkspaceConfig,
   WorkspaceValidationReport,
 } from "../../model/index.ts";
@@ -36,8 +36,8 @@ export interface WorkspaceSnapshot {
   readonly initiatives: readonly InitiativeSummary[];
   readonly playbooks: readonly Playbook[];
   readonly playbook: Playbook;
-  readonly templates: readonly DocumentTemplate[];
-  readonly pages: readonly PageDocument[];
+  readonly templates: readonly PageTemplate[];
+  readonly pages: readonly Page[];
   /** Playbook-declared typed collections persisted through Core's storage-agnostic port. */
   readonly records: CollectionRecordsMap;
   readonly collections: readonly {
@@ -51,9 +51,9 @@ export interface WorkspaceSnapshot {
   readonly inbox: readonly InboxEntry[];
   readonly signals: readonly Signal[];
   readonly drift: InitiativeDriftReport;
-  readonly iterationStates: Readonly<Record<string, IterationState>>;
-  readonly iterations: readonly ArchivedIteration[];
-  readonly impactReport: EvaluatedImpactReport;
+  readonly pageStates: Readonly<Record<string, PageState>>;
+  readonly iterations: readonly Iteration[];
+  readonly impact: EvaluatedImpact;
   readonly validation: WorkspaceValidationReport;
   /** The built-in agents of this initiative, and which of them run now. */
   readonly agents?: {
@@ -103,14 +103,14 @@ export interface WorkspaceRepository {
 
   listExtensionPlaybooks(): Promise<readonly Playbook[]>;
   listExtensionTemplatesByPlaybook(): Promise<
-    Readonly<Record<string, readonly DocumentTemplate[]>>
+    Readonly<Record<string, readonly PageTemplate[]>>
   >;
 
   getConfig(): Promise<WorkspaceConfig>;
   saveConfig(config: WorkspaceConfig): Promise<void>;
 
-  listPages(): Promise<readonly PageDocument[]>;
-  savePage(page: PageDocument): Promise<void>;
+  listPages(): Promise<readonly Page[]>;
+  savePage(page: Page): Promise<void>;
   deletePage(slug: string): Promise<void>;
 
   /** Generic per-record persistence for any Playbook-declared CollectionSpec. */
@@ -161,11 +161,11 @@ export interface WorkspaceRepository {
   getDependencyBaseline(): Promise<DependencyBaseline>;
   saveDependencyBaseline(baseline: DependencyBaseline): Promise<void>;
 
-  getImpactReport(): Promise<ImpactReportDocument | null>;
-  saveImpactReport(doc: ImpactReportDocument): Promise<void>;
+  getImpact(): Promise<StoredImpact | null>;
+  saveImpact(impact: StoredImpact): Promise<void>;
 
-  listIterations(): Promise<readonly ArchivedIteration[]>;
-  saveIteration(iteration: ArchivedIteration): Promise<void>;
+  listIterations(): Promise<readonly Iteration[]>;
+  saveIteration(iteration: Iteration): Promise<void>;
 }
 
 export type { CollectionSpec };

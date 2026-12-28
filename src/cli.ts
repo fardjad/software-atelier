@@ -32,10 +32,10 @@ import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/file
 import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
 import {
-  type DocumentType,
   type ExternalAgent,
   type MarkdownPatchHunk,
   type Operation,
+  type PageType,
   type PhaseId,
   type PlaybookBundle,
   type RecordRef,
@@ -178,7 +178,7 @@ function parseRecordRef(value: string): RecordRef {
   return { collection, id };
 }
 
-function parseLeaseMs(minutes: string | undefined): number | undefined {
+function parseClaimForMs(minutes: string | undefined): number | undefined {
   if (minutes === undefined) return undefined;
   const value = Number(minutes);
   if (!Number.isFinite(value) || value <= 0) {
@@ -277,7 +277,7 @@ Pages (Core):
   context --for <artifact-id> [--workspace <dir>]
   list-pages [--phase <p>] [--workspace <dir>]
   get-page <slug> [--no-guidance] [--workspace <dir>]
-  upsert-page --slug <s> --phase <p> --title <t> [--type <docType>] [--order <n>] [--parent <slug>] [--depends-on a,b] --summary <s> --body <b> [--if-revision <rev>] [--verbose]
+  upsert-page --slug <s> --phase <p> --title <t> [--type <page type>] [--order <n>] [--parent <slug>] [--depends-on a,b] --summary <s> --body <b> [--if-revision <rev>] [--verbose]
   patch-page <slug> [--section <heading> --replace <text> | --find <old> --replace <new> | --json <hunks>] [--if-revision <rev>] [--verbose]
   delete-page --slug <s> [--workspace <dir>]
 
@@ -443,7 +443,7 @@ Options:
       case "listen": {
         const target = values.target as SignalTarget | undefined;
         const once = Boolean(values.once);
-        const leaseMs = parseLeaseMs(values.lease);
+        const claimForMs = parseClaimForMs(values.lease);
         if (!values.agent) {
           throw new Error(
             "Say which agent listens, so that the user can choose it: atelier listen --agent claude-code --initiative <id> --once. Add --role <role> if it does not take all roles.",
@@ -486,7 +486,7 @@ Options:
           }
           const claimed = await service.claimNextPendingSignal(
             target,
-            leaseMs,
+            claimForMs,
             (initiativeId) => {
               heldBack = true;
               if (warned.has(initiativeId)) return;
@@ -546,7 +546,7 @@ Options:
           throw new Error("Usage: atelier ack <signal-id> --summary <text>");
         }
         const agent = values.claim && (await service.stayForNext(values.claim));
-        const completed = await service.acknowledgeSignal(
+        const completed = await service.finishSignal(
           id,
           values.summary,
           values.claim,
@@ -668,7 +668,7 @@ Options:
         const renewed = await service.renewSignalClaim(
           id,
           values.claim,
-          parseLeaseMs(values.lease),
+          parseClaimForMs(values.lease),
         );
         console.log(
           JSON.stringify({
@@ -799,7 +799,7 @@ Options:
         const compact = pages.map((p) => ({
           slug: p.slug,
           phase: p.phase,
-          docType: p.docType,
+          pageType: p.pageType,
           order: p.order,
           ...(p.parentSlug ? { parentSlug: p.parentSlug } : {}),
           title: p.title,
@@ -828,7 +828,7 @@ Options:
         const page = await service.upsertPage({
           slug: values.slug,
           phase: values.phase,
-          ...(values.type ? { docType: values.type as DocumentType } : {}),
+          ...(values.type ? { pageType: values.type as PageType } : {}),
           ...(values.order !== undefined
             ? { order: Number(values.order) }
             : {}),
@@ -1120,26 +1120,26 @@ Options:
 
       case "impact-report": {
         const snap = await service.getSnapshot();
-        console.log(JSON.stringify(snap.impactReport, null, 2));
+        console.log(JSON.stringify(snap.impact, null, 2));
         break;
       }
 
       case "save-impact-report": {
         if (!values.json) throw new Error("Required: --json <path-or-json>");
         const data = (await readJsonArg(values.json)) as Parameters<
-          typeof service.saveImpactReport
+          typeof service.saveImpact
         >[0];
-        const saved = await service.saveImpactReport(data);
+        const saved = await service.saveImpact(data);
         const snap = await service.getSnapshot();
         if (verbose) {
-          console.log(JSON.stringify(snap.impactReport, null, 2));
+          console.log(JSON.stringify(snap.impact, null, 2));
         } else {
           console.log(
             JSON.stringify({
               ok: true,
-              verdict: snap.impactReport.verdict,
-              metCount: snap.impactReport.metCount,
-              evaluatedCount: snap.impactReport.evaluatedCount,
+              verdict: snap.impact.outcome,
+              metCount: snap.impact.metCount,
+              evaluatedCount: snap.impact.evaluatedCount,
               updatedAt: saved.updatedAt,
             }),
           );
@@ -1155,14 +1155,14 @@ Options:
           console.log(
             JSON.stringify({
               driftedCount: snap.drift.driftedCount,
-              freshCount: snap.drift.freshCount,
+              upToDateCount: snap.drift.upToDateCount,
               drifted: snap.drift.nodes
                 .filter((n) => n.drifted)
                 .map((n) => ({
                   id: n.id,
                   phase: n.phase,
                   label: n.label,
-                  reasons: n.staleReasons.map((r) => r.upstreamId),
+                  reasons: n.driftReasons.map((r) => r.upstreamId),
                 })),
             }),
           );

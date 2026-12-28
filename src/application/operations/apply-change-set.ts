@@ -38,7 +38,7 @@ const changeSetSchema = z.strictObject({
         title: z.string().min(1).optional(),
         summary: z.string().optional(),
         phase: z.string().optional(),
-        docType: z.string().optional(),
+        pageType: z.string().optional(),
         order: z.number().optional(),
         parentSlug: z.string().nullable().optional(),
         dependsOn: z.array(z.string()).optional(),

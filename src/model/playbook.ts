@@ -12,24 +12,24 @@ import {
   type RoleContribution,
 } from "./roles.ts";
 import type { TaskSourceHandler } from "./tasks.ts";
-import type { DocumentTemplate, DocumentType } from "./templates.ts";
-import { mergeDocumentTemplates } from "./templates.ts";
+import type { PageTemplate, PageType } from "./templates.ts";
+import { mergePageTemplates } from "./templates.ts";
 import type {
   ValidationIssue,
   WorkspaceValidationInput,
 } from "./validation.ts";
 import type {
-  ArchivedIterationPage,
   Comment,
-  IterationState,
-  PageDocument,
+  IterationPage,
+  Page,
+  PageState,
   PhaseId,
 } from "./workspace.ts";
 
 export type PhaseCompletionRule =
   | {
-      readonly kind: "doc-type-progressed";
-      readonly docType: DocumentType;
+      readonly kind: "page-type-progressed";
+      readonly pageType: PageType;
       readonly minCount: number;
     }
   | {
@@ -55,11 +55,11 @@ export type PhaseCompletionRule =
   | {
       readonly kind: "linked-to-phase";
       readonly sourcePhases: readonly PhaseId[];
-      readonly sourceDocTypes?: readonly DocumentType[];
-      readonly targetDocTypes?: readonly DocumentType[];
+      readonly sourcePageTypes?: readonly PageType[];
+      readonly targetPageTypes?: readonly PageType[];
     };
 
-export interface PhaseCompletionCriterion {
+export interface CompletionCriterion {
   readonly id: string;
   readonly label: string;
   readonly description?: string;
@@ -95,12 +95,12 @@ export interface PlaybookPhase {
   readonly order: number;
   readonly defaultEnabled: boolean;
   readonly frontPage: PhaseFrontPageSpec;
-  readonly completionCriteria: readonly PhaseCompletionCriterion[];
+  readonly completionCriteria: readonly CompletionCriterion[];
 }
 
 export interface PlaybookTemplateDependency {
-  readonly fromDocType: DocumentType;
-  readonly dependsOnDocType: DocumentType;
+  readonly fromPageType: PageType;
+  readonly dependsOnPageType: PageType;
   readonly reason: string;
 }
 
@@ -127,14 +127,14 @@ export type DeclarativeSettleRule =
   | { readonly kind: "measures-recorded"; readonly minCount?: number };
 
 export interface AlignmentEdgeContext {
-  readonly pages: readonly PageDocument[];
+  readonly pages: readonly Page[];
   readonly records: CollectionRecordsMap;
-  readonly templates: readonly DocumentTemplate[];
+  readonly templates: readonly PageTemplate[];
   readonly playbook?: Playbook;
 }
 
 export interface AlignmentEvalContext {
-  readonly pages: readonly PageDocument[];
+  readonly pages: readonly Page[];
   readonly drift: InitiativeDriftReport;
   readonly records: CollectionRecordsMap;
   readonly recordedMeasuresCount: number;
@@ -150,11 +150,11 @@ export interface AlignmentPolicy {
   ) => readonly ArtifactEdge[];
   readonly evaluateAlignment?: (
     ctx: AlignmentEvalContext,
-  ) => Readonly<Record<string, IterationState>>;
+  ) => Readonly<Record<string, PageState>>;
 }
 
 export interface ArchiveCloseContext {
-  readonly pagesToArchive: readonly PageDocument[];
+  readonly pagesToArchive: readonly Page[];
   readonly records: CollectionRecordsMap;
   readonly collections: readonly CollectionSpec[];
   readonly playbook: Playbook;
@@ -216,12 +216,12 @@ export interface Playbook {
   readonly extendsPlaybookId?: string;
   /** Phases that remain enabled on every initiative instantiated from this Playbook. */
   readonly requiredPhases?: readonly PhaseId[];
-  /** Phases counted as upstream/high-leverage critique in Core Impact telemetry. */
+  /** Phases counted as upstream/high-leverage critique in Atelier Impact. */
   readonly highLeveragePhases?: readonly PhaseId[];
   /** Intra-phase or cross-template dependency edges declared by this Playbook. */
   readonly templateDependencies?: readonly PlaybookTemplateDependency[];
   readonly phases: readonly PlaybookPhase[];
-  readonly templates: readonly DocumentTemplate[];
+  readonly templates: readonly PageTemplate[];
   readonly sidebarViews?: readonly PlaybookSidebarViewManifest[];
   readonly alignment?: AlignmentPolicy;
   readonly archive?: ArchivePolicy;
@@ -320,7 +320,7 @@ export interface PlaybookBundle {
 
 export interface PhaseEvaluationContext {
   readonly phase: PhaseId;
-  readonly pages: readonly PageDocument[];
+  readonly pages: readonly Page[];
   readonly records: CollectionRecordsMap;
   readonly collections?: readonly CollectionSpec[];
 }
@@ -331,169 +331,165 @@ export function evaluatePhaseCompletion(
 ): PhaseCompletionSummary {
   const specById = new Map((ctx.collections ?? []).map((s) => [s.id, s]));
 
-  const criteria: EvaluatedCriterion[] = playbookPhase.completionCriteria.map(
-    (c) => {
-      const r = c.rule;
-      switch (r.kind) {
-        case "doc-type-progressed": {
-          const matching = ctx.pages.filter((p) => p.docType === r.docType);
-          const progressed = matching.filter((p) => p.body.trim().length > 0);
-          const met = progressed.length >= r.minCount;
-          return {
-            id: c.id,
-            label: c.label,
-            ...(c.description ? { description: c.description } : {}),
-            met,
-            detail: `${progressed.length}/${r.minCount} drafted (${matching.length} total)`,
-          };
+  const { completionCriteria } = playbookPhase;
+  const criteria: EvaluatedCriterion[] = completionCriteria.map((c) => {
+    const r = c.rule;
+    switch (r.kind) {
+      case "page-type-progressed": {
+        const matching = ctx.pages.filter((p) => p.pageType === r.pageType);
+        const progressed = matching.filter((p) => p.body.trim().length > 0);
+        const met = progressed.length >= r.minCount;
+        return {
+          id: c.id,
+          label: c.label,
+          ...(c.description ? { description: c.description } : {}),
+          met,
+          detail: `${progressed.length}/${r.minCount} drafted (${matching.length} total)`,
+        };
+      }
+      case "collection-min-count": {
+        const all = ctx.records[r.collection] ?? [];
+        const spec = specById.get(r.collection);
+        const scoped = r.phaseScoped
+          ? all.filter((rec) => {
+              const p =
+                spec?.summarize(rec.data, rec.id).phase ??
+                (typeof rec.data.phase === "string"
+                  ? rec.data.phase
+                  : undefined);
+              return p === ctx.phase;
+            })
+          : all;
+        return {
+          id: c.id,
+          label: c.label,
+          ...(c.description ? { description: c.description } : {}),
+          met: scoped.length >= r.minCount,
+          detail: `${scoped.length}/${r.minCount} ${r.collection}`,
+        };
+      }
+      case "collection-field-zero": {
+        const all = ctx.records[r.collection] ?? [];
+        const scoped = r.phaseScoped
+          ? all.filter(
+              (rec) =>
+                typeof rec.data.phase === "string" &&
+                rec.data.phase === ctx.phase,
+            )
+          : all;
+        const matching = scoped.filter(
+          (rec) => rec.data[r.field] === r.value,
+        ).length;
+        return {
+          id: c.id,
+          label: c.label,
+          ...(c.description ? { description: c.description } : {}),
+          met: matching === 0,
+          detail:
+            scoped.length === 0
+              ? "0 matching"
+              : `${matching} matching / ${scoped.length} total`,
+        };
+      }
+      case "collection-field-present": {
+        const all = ctx.records[r.collection] ?? [];
+        const first = all[0]?.data;
+        const fieldVal = first ? first[r.field] : undefined;
+        let met = false;
+        let detail = "not present";
+        if (r.minArrayLength !== undefined) {
+          const len = Array.isArray(fieldVal) ? fieldVal.length : 0;
+          met = len >= r.minArrayLength;
+          detail = `${len}/${r.minArrayLength} ${r.field}`;
+        } else if (r.equals !== undefined) {
+          met = fieldVal === r.equals;
+          detail =
+            fieldVal !== undefined
+              ? `${r.field}: ${String(fieldVal)}`
+              : "not set";
+        } else {
+          met = fieldVal !== undefined && fieldVal !== null && fieldVal !== "";
+          detail = met ? `${r.field}: ${String(fieldVal)}` : "not set";
         }
-        case "collection-min-count": {
-          const all = ctx.records[r.collection] ?? [];
-          const spec = specById.get(r.collection);
-          const scoped = r.phaseScoped
-            ? all.filter((rec) => {
-                const p =
-                  spec?.summarize(rec.data, rec.id).phase ??
-                  (typeof rec.data.phase === "string"
-                    ? rec.data.phase
-                    : undefined);
-                return p === ctx.phase;
-              })
-            : all;
-          return {
-            id: c.id,
-            label: c.label,
-            ...(c.description ? { description: c.description } : {}),
-            met: scoped.length >= r.minCount,
-            detail: `${scoped.length}/${r.minCount} ${r.collection}`,
-          };
-        }
-        case "collection-field-zero": {
-          const all = ctx.records[r.collection] ?? [];
-          const scoped = r.phaseScoped
-            ? all.filter(
-                (rec) =>
-                  typeof rec.data.phase === "string" &&
-                  rec.data.phase === ctx.phase,
-              )
-            : all;
-          const matching = scoped.filter(
-            (rec) => rec.data[r.field] === r.value,
-          ).length;
-          return {
-            id: c.id,
-            label: c.label,
-            ...(c.description ? { description: c.description } : {}),
-            met: matching === 0,
-            detail:
-              scoped.length === 0
-                ? "0 matching"
-                : `${matching} matching / ${scoped.length} total`,
-          };
-        }
-        case "collection-field-present": {
-          const all = ctx.records[r.collection] ?? [];
-          const first = all[0]?.data;
-          const fieldVal = first ? first[r.field] : undefined;
-          let met = false;
-          let detail = "not present";
-          if (r.minArrayLength !== undefined) {
-            const len = Array.isArray(fieldVal) ? fieldVal.length : 0;
-            met = len >= r.minArrayLength;
-            detail = `${len}/${r.minArrayLength} ${r.field}`;
-          } else if (r.equals !== undefined) {
-            met = fieldVal === r.equals;
-            detail =
-              fieldVal !== undefined
-                ? `${r.field}: ${String(fieldVal)}`
-                : "not set";
-          } else {
-            met =
-              fieldVal !== undefined && fieldVal !== null && fieldVal !== "";
-            detail = met ? `${r.field}: ${String(fieldVal)}` : "not set";
-          }
-          return {
-            id: c.id,
-            label: c.label,
-            ...(c.description ? { description: c.description } : {}),
-            met,
-            detail,
-          };
-        }
-        case "linked-to-phase": {
-          const sourcePhases = new Set(r.sourcePhases);
-          const sourceDocTypes = r.sourceDocTypes
-            ? new Set(r.sourceDocTypes)
-            : null;
-          const upstreamSlugs = new Set(
-            ctx.pages
-              .filter(
-                (p) =>
-                  sourcePhases.has(p.phase) ||
-                  (sourceDocTypes?.has(p.docType) ?? false),
-              )
-              .map((p) => p.slug),
-          );
-          const candidates = ctx.pages.filter(
-            (p) =>
-              p.phase === ctx.phase &&
-              p.body.trim().length > 0 &&
-              (!r.targetDocTypes || r.targetDocTypes.includes(p.docType)),
-          );
-          if (upstreamSlugs.size === 0) {
-            return {
-              id: c.id,
-              label: c.label,
-              ...(c.description ? { description: c.description } : {}),
-              met: false,
-              detail: "0 upstream pages to link to",
-            };
-          }
-          if (candidates.length === 0) {
-            return {
-              id: c.id,
-              label: c.label,
-              ...(c.description ? { description: c.description } : {}),
-              met: false,
-              detail: "0 progressed pages yet",
-            };
-          }
-          const isLinked = (page: PageDocument): boolean => {
-            for (const dep of page.dependsOn ?? []) {
-              const slug = dep.startsWith("page:") ? dep.slice(5) : dep;
-              if (upstreamSlugs.has(slug)) return true;
-            }
-            for (const m of page.body.matchAll(
-              /\bpage:([a-z0-9][a-z0-9-]*)/gi,
-            )) {
-              if (m[1] && upstreamSlugs.has(m[1])) return true;
-            }
-            return false;
-          };
-          const unlinked = candidates.filter((p) => !isLinked(p));
-          const linkedCount = candidates.length - unlinked.length;
-          return {
-            id: c.id,
-            label: c.label,
-            ...(c.description ? { description: c.description } : {}),
-            met: unlinked.length === 0,
-            detail:
-              unlinked.length === 0
-                ? `${linkedCount}/${candidates.length} linked upstream`
-                : `${linkedCount}/${candidates.length} linked (missing: ${unlinked.map((p) => p.slug).join(", ")})`,
-          };
-        }
-        default:
+        return {
+          id: c.id,
+          label: c.label,
+          ...(c.description ? { description: c.description } : {}),
+          met,
+          detail,
+        };
+      }
+      case "linked-to-phase": {
+        const sourcePhases = new Set(r.sourcePhases);
+        const sourcePageTypes = r.sourcePageTypes
+          ? new Set(r.sourcePageTypes)
+          : null;
+        const upstreamSlugs = new Set(
+          ctx.pages
+            .filter(
+              (p) =>
+                sourcePhases.has(p.phase) ||
+                (sourcePageTypes?.has(p.pageType) ?? false),
+            )
+            .map((p) => p.slug),
+        );
+        const candidates = ctx.pages.filter(
+          (p) =>
+            p.phase === ctx.phase &&
+            p.body.trim().length > 0 &&
+            (!r.targetPageTypes || r.targetPageTypes.includes(p.pageType)),
+        );
+        if (upstreamSlugs.size === 0) {
           return {
             id: c.id,
             label: c.label,
             ...(c.description ? { description: c.description } : {}),
             met: false,
-            detail: "unsupported rule",
+            detail: "0 upstream pages to link to",
           };
+        }
+        if (candidates.length === 0) {
+          return {
+            id: c.id,
+            label: c.label,
+            ...(c.description ? { description: c.description } : {}),
+            met: false,
+            detail: "0 progressed pages yet",
+          };
+        }
+        const isLinked = (page: Page): boolean => {
+          for (const dep of page.dependsOn ?? []) {
+            const slug = dep.startsWith("page:") ? dep.slice(5) : dep;
+            if (upstreamSlugs.has(slug)) return true;
+          }
+          for (const m of page.body.matchAll(/\bpage:([a-z0-9][a-z0-9-]*)/gi)) {
+            if (m[1] && upstreamSlugs.has(m[1])) return true;
+          }
+          return false;
+        };
+        const unlinked = candidates.filter((p) => !isLinked(p));
+        const linkedCount = candidates.length - unlinked.length;
+        return {
+          id: c.id,
+          label: c.label,
+          ...(c.description ? { description: c.description } : {}),
+          met: unlinked.length === 0,
+          detail:
+            unlinked.length === 0
+              ? `${linkedCount}/${candidates.length} linked upstream`
+              : `${linkedCount}/${candidates.length} linked (missing: ${unlinked.map((p) => p.slug).join(", ")})`,
+        };
       }
-    },
-  );
+      default:
+        return {
+          id: c.id,
+          label: c.label,
+          ...(c.description ? { description: c.description } : {}),
+          met: false,
+          detail: "unsupported rule",
+        };
+    }
+  });
 
   const metCount = criteria.filter((c) => c.met).length;
   const totalCount = criteria.length;
@@ -506,7 +502,7 @@ export function mergePlaybooks(
   registeredPlaybooks: readonly Playbook[],
   extensionPlaybooks: readonly Playbook[],
   extensionTemplatesByPlaybook: Readonly<
-    Record<string, readonly DocumentTemplate[]>
+    Record<string, readonly PageTemplate[]>
   > = {},
 ): readonly Playbook[] {
   const byId = new Map<string, Playbook>();
@@ -514,7 +510,7 @@ export function mergePlaybooks(
     const extra = extensionTemplatesByPlaybook[pb.id] ?? [];
     byId.set(pb.id, {
       ...pb,
-      templates: mergeDocumentTemplates(pb.templates, extra),
+      templates: mergePageTemplates(pb.templates, extra),
     });
   }
   for (const ext of extensionPlaybooks) {
@@ -524,14 +520,14 @@ export function mergePlaybooks(
     if (base) {
       byId.set(base.id, {
         ...base,
-        templates: mergeDocumentTemplates(base.templates, ext.templates),
+        templates: mergePageTemplates(base.templates, ext.templates),
       });
       continue;
     }
     const extra = extensionTemplatesByPlaybook[ext.id] ?? [];
     byId.set(ext.id, {
       ...ext,
-      templates: mergeDocumentTemplates(ext.templates, extra),
+      templates: mergePageTemplates(ext.templates, extra),
       source: "custom",
     });
   }
@@ -553,13 +549,11 @@ export function resolvePlaybook(
   return resolved;
 }
 
-export function toArchivedIterationPage(
-  page: PageDocument,
-): ArchivedIterationPage {
+export function toIterationPage(page: Page): IterationPage {
   return {
     slug: page.slug,
     phase: page.phase,
-    docType: page.docType,
+    pageType: page.pageType,
     title: page.title,
     summary: page.summary,
     body: page.body,

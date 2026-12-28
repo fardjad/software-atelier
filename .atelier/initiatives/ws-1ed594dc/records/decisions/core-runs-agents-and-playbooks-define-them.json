@@ -6,7 +6,7 @@
     "title": "Core runs agents and Playbooks define them",
     "verdict": "Core owns a minimal set of types, the running of agents, and the contract for roles. Playbooks define their own roles through the public contract.",
     "rationale": "Core has to stay minimal and free of methodology. Requested by the user in chat on 2026-12-26. See [Agent controller](page:solution-agent-controller).",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "built-in-agents-are-optional-and-use-pi",

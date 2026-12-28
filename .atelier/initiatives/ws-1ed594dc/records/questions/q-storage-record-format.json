@@ -7,7 +7,7 @@
     "title": "Shared artifact file layout for conflict-free Git collaboration",
     "prompt": "How should shared initiative collections (comments, decisions, glossary, diagrams, questions, sources, plan steps, impact measures) be stored to avoid Git merge conflicts?",
     "kind": "tradeoff",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "one-file-per-record",

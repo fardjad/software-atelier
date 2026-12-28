@@ -74,7 +74,6 @@ export function registerHyperagenticServerRoutes(
         !(await service.isAwaited("questions", id))
       ) {
         await service.emitSignal({
-          mode: "single",
           signalTarget: "workspace",
           items: [
             {
@@ -157,7 +156,6 @@ export function registerHyperagenticServerRoutes(
         // If the earlier version was being applied, saving it already sent the task again.
         if (!busy.includes(item.source?.id ?? "")) {
           await service.emitSignal({
-            mode: "single",
             signalTarget: "workspace",
             items: [item],
           });
@@ -474,7 +472,6 @@ async function sendSteps(
     });
   }
   const signal = await service.emitSignal({
-    mode: steps.length === 1 ? "single" : "batch",
     signalTarget: "workspace",
     items,
   });

@@ -6,7 +6,7 @@
     "title": "The archive replaces absorb and remove",
     "verdict": "Remove legacy Absorb & Remove from Core page deletion in favor of Core's Archive lifecycle contract. Core defines the archive trigger and contract; each Playbook implements what happens on archive (hooks, deterministic actions/cleanup, optional agent signals, and how archived records are built and rendered).",
     "rationale": "Eliminates duplicate cleanup flows (Absorb vs. Archive) and keeps archive side effects strictly under Playbook control.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "playbooks-define-what-the-archive-keeps"

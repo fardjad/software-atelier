@@ -29,8 +29,8 @@ import {
   type DocsExplorerReport,
   type DocsTreeNode,
   evaluatePhaseCompletion,
-  listArchivedIterationPages,
-  type PageDocument,
+  listIterationPages,
+  type Page,
   type PhaseId,
   type PlaybookPhase,
 } from "../../../../model/index.ts";
@@ -68,7 +68,7 @@ export interface PhaseOutlineProps {
           readonly phase: PhaseId;
           readonly label: string;
         }
-      | { readonly kind: "page"; readonly page: PageDocument },
+      | { readonly kind: "page"; readonly page: Page },
   ) => readonly PlaybookContextAction[];
   readonly onAlignPhase?: (phase: PhaseId) => void;
   readonly onAlignPage?: (slug: string) => void;
@@ -116,8 +116,8 @@ function buildPhaseChildren(
   const children: OutlineNode[] = [];
   const pages = snapshot.pages.filter((p) => p.phase === phase);
   const pageBySlug = new Map(pages.map((p) => [p.slug, p]));
-  const childrenByParent = new Map<string, PageDocument[]>();
-  const rootPages: PageDocument[] = [];
+  const childrenByParent = new Map<string, Page[]>();
+  const rootPages: Page[] = [];
 
   for (const p of pages) {
     if (
@@ -133,16 +133,16 @@ function buildPhaseChildren(
     }
   }
 
-  const sortPages = (list: readonly PageDocument[]) =>
+  const sortPages = (list: readonly Page[]) =>
     [...list].sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
 
   const driftedIds = new Set(
     (snapshot.drift?.nodes ?? []).filter((n) => n.drifted).map((n) => n.id),
   );
 
-  const buildPageNode = (p: PageDocument): OutlineNode => {
+  const buildPageNode = (p: Page): OutlineNode => {
     const subPages = sortPages(childrenByParent.get(p.slug) ?? []);
-    const state = snapshot.iterationStates?.[p.slug] ?? "open";
+    const state = snapshot.pageStates?.[p.slug] ?? "open";
     const isDrifted = driftedIds.has(`page:${p.slug}`);
     return {
       id: `page-${p.slug}`,
@@ -1317,16 +1317,16 @@ export function PhaseOutline({
                       />
                       <span className="truncate">Atelier Impact</span>
                     </span>
-                    {snapshot.impactReport && (
+                    {snapshot.impact && (
                       <span
                         className="at-subtle shrink-0 border px-1 py-0.2 font-mono text-[10px]"
                         style={
-                          snapshot.impactReport.verdict === "validated"
+                          snapshot.impact.outcome === "validated"
                             ? {
                                 backgroundColor: "var(--positive-subtle)",
                                 color: "var(--positive-text)",
                               }
-                            : snapshot.impactReport.verdict === "partial"
+                            : snapshot.impact.outcome === "partial"
                               ? {
                                   backgroundColor: "var(--warn-subtle)",
                                   borderColor: "var(--warn-border)",
@@ -1335,8 +1335,8 @@ export function PhaseOutline({
                               : undefined
                         }
                       >
-                        {snapshot.impactReport.metCount}/
-                        {snapshot.impactReport.evaluatedCount}
+                        {snapshot.impact.metCount}/
+                        {snapshot.impact.evaluatedCount}
                       </span>
                     )}
                   </button>
@@ -1413,8 +1413,7 @@ export function PhaseOutline({
                             .map((iter) => {
                               const iterKey = `iter-${iter.id}`;
                               const iterCollapsed = collapsedNodes.has(iterKey);
-                              const allIterPages =
-                                listArchivedIterationPages(iter);
+                              const allIterPages = listIterationPages(iter);
                               const phaseGroups =
                                 iter.phaseSnapshots &&
                                 iter.phaseSnapshots.length > 0

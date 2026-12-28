@@ -13,7 +13,7 @@ import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import type { SourceOverview } from "./model/index.ts";
 import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 import {
   accessTo,
   modelService,
@@ -57,10 +57,10 @@ async function setup({ inGit = true } = {}) {
   const workspace = join(project, ".atelier");
   await mkdir(workspace);
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(workspace, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
     {
-      playbooks: BUILTIN_PLAYBOOK_BUNDLES,
+      playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
       changes: new GitChangeTracker(workspace),
     },
   );
@@ -76,7 +76,6 @@ async function setup({ inGit = true } = {}) {
   });
   const send = (...ids: readonly string[]) =>
     service.emitSignal({
-      mode: "batch",
       items: ids.map((id) => ({
         action: "execute-plan",
         phase: "plan",
@@ -380,7 +379,6 @@ describe("a plan that several agents share", () => {
 
     const own = await setup();
     await own.service.emitSignal({
-      mode: "batch",
       items: ["a", "b"].map((id) => ({
         action: "execute-plan",
         source: { kind: "plan-step", id },

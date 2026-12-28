@@ -6,7 +6,7 @@
     "title": "A Playbook has its own commands and routes",
     "verdict": "The Playbook is a command and a route of its own, such as atelier hyperagentic incorporate-decision. Everything that it registers is found there, and not between the commands of Core.",
     "rationale": "You see in every command and address whether something belongs to Atelier or to the Playbook, and everything from the Playbook is in one place.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "what-a-playbook-adds-is-recognizable"

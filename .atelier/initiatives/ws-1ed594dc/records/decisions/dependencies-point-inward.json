@@ -6,7 +6,7 @@
     "title": "Dependencies point inward",
     "verdict": "The code has three layers, and imports only go inward: `src/infrastructure` can import `src/application`, and both can import `src/model`. `src/model` imports no framework and does no I/O, so it never reads a file or sends a request.",
     "rationale": "`src/model` has the types and rules, such as when a page is drifted. `src/application` has what Atelier can do, such as saving a page. `src/infrastructure` connects that to the outside: files, HTTP, the browser, and the built-in agents.\n\n**Why it matters:** `evaluateDependencyDrift` in `src/model/dependencies.ts` gets pages and records as plain values and returns the result. A test needs no folder and no server, and takes milliseconds. Storing the data in SQLite or Postgres instead of files would need a new adapter in `src/infrastructure`, and no change to the rules.\n\nNo page has to mention this, because it is about the layers of Atelier's code, which the architecture documentation describes.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "affectsNoPage": true,
     "dependsOn": [],

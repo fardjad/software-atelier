@@ -12,14 +12,13 @@ import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
 import { getEmbeddedAssets } from "../../embedded-assets.ts";
 import {
   type CommentTarget,
-  type DocumentType,
+  type PageType,
   type PhaseId,
-  type RecordedImpactMeasure,
+  type RecordedMeasure,
   RevisionConflictError,
   type SearchRecordKind,
   type SearchScopeFilter,
   type SignalItem,
-  type SignalMode,
   type SignalTarget,
 } from "../../model/index.ts";
 import { type AgentsSocketData, createAgentHub } from "../agents/hub.ts";
@@ -66,7 +65,7 @@ function ifMatch(c: Context): { readonly ifRevision?: string } {
 const pageUpsertSchema = z.object({
   slug: z.string().min(1),
   phase: phaseSchema,
-  docType: z.string().min(1).optional(),
+  pageType: z.string().min(1).optional(),
   order: z.number().optional(),
   parentSlug: z.string().nullable().optional(),
   dependsOn: z.array(z.string()).optional(),
@@ -140,7 +139,6 @@ const commentPatchSchema = z.object({
 });
 
 const signalEmitSchema = z.object({
-  mode: z.enum(["single", "batch"]).default("single"),
   signalTarget: z.enum(["workspace", "self-dev"]).default("workspace"),
   items: z.array(
     z.looseObject({
@@ -155,14 +153,14 @@ const signalEmitSchema = z.object({
 
 const impactSaveSchema = z.object({
   summary: z.string().default(""),
-  overallVerdict: z
+  outcome: z
     .enum(["validated", "partial", "not-validated", "insufficient-data"])
     .nullable()
     .optional(),
   recordedMeasures: z.array(
     z.object({
       id: z.string().min(1),
-      metric: z.string().min(1),
+      name: z.string().min(1),
       target: z.string().default(""),
       baseline: z.string().optional(),
       timeframe: z.string().optional(),
@@ -417,7 +415,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     const saved = await service.upsertPage({
       slug: parsed.slug,
       phase: parsed.phase,
-      ...(parsed.docType ? { docType: parsed.docType as DocumentType } : {}),
+      ...(parsed.pageType ? { pageType: parsed.pageType as PageType } : {}),
       ...(parsed.order !== undefined ? { order: parsed.order } : {}),
       ...(parsed.parentSlug !== undefined
         ? { parentSlug: parsed.parentSlug }
@@ -575,7 +573,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     const body = (await c.req.json().catch(() => ({}))) as {
       signalTarget?: SignalTarget;
     };
-    const sig = await service.flushQueuedComments(
+    const sig = await service.sendQueuedComments(
       body.signalTarget ?? "workspace",
     );
     return c.json({ signal: sig });
@@ -585,7 +583,6 @@ export function createAtelierApp(options: ServerOptions): Hono {
   app.post("/api/signals", async (c) => {
     const parsed = signalEmitSchema.parse(await c.req.json());
     const sig = await service.emitSignal({
-      mode: parsed.mode as SignalMode,
       signalTarget: parsed.signalTarget as SignalTarget,
       items: parsed.items as readonly SignalItem[],
     });
@@ -693,13 +690,10 @@ export function createAtelierApp(options: ServerOptions): Hono {
   app.post("/api/impact", async (c) => {
     const parsed = impactSaveSchema.parse(await c.req.json());
     return c.json(
-      await service.saveImpactReport({
+      await service.saveImpact({
         summary: parsed.summary,
-        ...(parsed.overallVerdict
-          ? { overallVerdict: parsed.overallVerdict }
-          : {}),
-        recordedMeasures:
-          parsed.recordedMeasures as readonly RecordedImpactMeasure[],
+        ...(parsed.outcome ? { outcome: parsed.outcome } : {}),
+        recordedMeasures: parsed.recordedMeasures as readonly RecordedMeasure[],
       }),
     );
   });

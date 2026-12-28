@@ -6,7 +6,7 @@
     "title": "The plan lists the new command names",
     "verdict": "The commands and routes get the names in the tables of the plan. Among them are result list for overview, artifact get for context, and signal finish for ack.",
     "rationale": "They follow the rule that the thing comes first, and they use words from the glossary.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "commands-start-with-the-thing"

@@ -7,7 +7,7 @@
     "title": "Are the new command names right?",
     "prompt": "The plan page has the full tables with commands and HTTP routes. Most names follow from your decision that the thing comes first. These three are my own choice: overview becomes result list, context becomes artifact get, and ack becomes signal finish.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "yes",

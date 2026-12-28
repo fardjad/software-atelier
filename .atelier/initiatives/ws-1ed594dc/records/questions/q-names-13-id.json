@@ -7,7 +7,7 @@
     "title": "Does the embedded Playbook get a shorter id?",
     "prompt": "Its id is hyperagentic-software today. If the Playbook is part of names, you and agents see and type it often.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "short",

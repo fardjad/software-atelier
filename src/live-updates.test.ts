@@ -6,7 +6,7 @@ import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 async function startWorkspace() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-live-"));
@@ -14,10 +14,10 @@ async function startWorkspace() {
     const events = new InMemoryEventBus();
     const repo = new FilesystemWorkspaceRepository(
       dir,
-      BUILTIN_PLAYBOOK_BUNDLES,
+      EMBEDDED_PLAYBOOK_BUNDLES,
     );
     const service = new AtelierService(repo, events, {
-      playbooks: BUILTIN_PLAYBOOK_BUNDLES,
+      playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
     });
     return { events, service };
   };
@@ -64,14 +64,13 @@ test("the server announces changes written by another process, and reading cause
       await announcedAfter(() => agent.upsertPage({ ...page, body: "one" })),
     ).toBeGreaterThan(0);
     const { id } = await agent.emitSignal({
-      mode: "single",
       items: [{ action: "comment", message: "Fix this" }],
     });
     expect(
       await announcedAfter(() => agent.claimNextPendingSignal()),
     ).toBeGreaterThan(0);
     expect(
-      await announcedAfter(() => agent.acknowledgeSignal(id, "done")),
+      await announcedAfter(() => agent.finishSignal(id, "done")),
     ).toBeGreaterThan(0);
   } finally {
     await stop();

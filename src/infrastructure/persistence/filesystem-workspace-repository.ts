@@ -24,27 +24,26 @@ import {
 } from "../../application/upgrade-gate.ts";
 import {
   type ActiveAgents,
-  type ArchivedIteration,
   type CollectionRecord,
   type Comment,
   computePageRevision,
   computeRecordRevision,
   type DependencyBaseline,
-  type DocumentTemplate,
-  type DocumentType,
-  deriveIterationStates,
+  derivePageStates,
   type ExternalAgent,
   emptyDependencyBaseline,
   evaluateDependencyDrift,
-  evaluateImpactReport,
+  evaluateImpact,
   evaluateWorkspaceValidation,
-  type ImpactReportDocument,
   type InboxEntry,
   type InitiativeSummary,
+  type Iteration,
   mergePlaybooks,
   missingPlaybook,
   normalizeEnabledPhases,
-  type PageDocument,
+  type Page,
+  type PageTemplate,
+  type PageType,
   type PersonalSettings,
   type PhaseId,
   type Playbook,
@@ -53,6 +52,7 @@ import {
   resolvePlaybook,
   roleCatalogOf,
   type Signal,
+  type StoredImpact,
   type WorkspaceConfig,
 } from "../../model/index.ts";
 import { WorkspaceLock } from "./workspace-lock.ts";
@@ -81,10 +81,10 @@ function isComplete({ stored }: { readonly stored: StoredVersions }): boolean {
   return stored.initiatives.every((i) => versions.initiatives[i.id]);
 }
 
-function formatMarkdownPage(page: PageDocument): string {
+function formatMarkdownPage(page: Page): string {
   const frontmatter = YAML.stringify({
     slug: page.slug,
-    type: page.docType,
+    type: page.pageType,
     phase: page.phase,
     order: page.order,
     ...(page.parentSlug ? { parentSlug: page.parentSlug } : {}),
@@ -103,13 +103,13 @@ function parseMarkdownPage(
   raw: string,
   fallbackSlug: string,
   defaultPhase: PhaseId,
-): PageDocument {
+): Page {
   const match = raw.match(/^---\n([\s\S]*?)\n---\n*([\s\S]*)$/);
   if (!match) {
     return {
       slug: fallbackSlug,
       phase: defaultPhase,
-      docType: "note",
+      pageType: "note",
       order: 100,
       title: fallbackSlug,
       summary: "",
@@ -117,13 +117,13 @@ function parseMarkdownPage(
       updatedAt: new Date().toISOString(),
     };
   }
-  const meta = YAML.parse(match[1] ?? "") as Partial<PageDocument> & {
-    type?: DocumentType;
+  const meta = YAML.parse(match[1] ?? "") as Partial<Page> & {
+    type?: PageType;
   };
   return {
     slug: meta.slug ?? fallbackSlug,
     phase: meta.phase ?? defaultPhase,
-    docType: meta.type ?? meta.docType ?? "note",
+    pageType: meta.type ?? "note",
     order: typeof meta.order === "number" ? meta.order : 100,
     ...(meta.parentSlug ? { parentSlug: meta.parentSlug } : {}),
     ...(Array.isArray(meta.dependsOn) && meta.dependsOn.length > 0
@@ -222,7 +222,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return join(this.#initiativeDir(id), "impact");
   }
 
-  #impactMeasuresDir(id: string): string {
+  #measuresDir(id: string): string {
     return join(this.#impactDir(id), "measures");
   }
 
@@ -513,10 +513,10 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     const enabledSet = new Set(enabledPhases);
     for (const tpl of playbook.templates) {
       if (!tpl.autoScaffold || !enabledSet.has(tpl.defaultPhase)) continue;
-      const page: PageDocument = {
+      const page: Page = {
         slug: tpl.defaultSlug,
         phase: tpl.defaultPhase,
-        docType: tpl.id,
+        pageType: tpl.id,
         order: tpl.defaultOrder,
         ...(tpl.defaultParentSlug ? { parentSlug: tpl.defaultParentSlug } : {}),
         title: tpl.defaultTitle,
@@ -693,15 +693,15 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return out;
   }
 
-  async #readTemplatesDir(dir: string): Promise<DocumentTemplate[]> {
+  async #readTemplatesDir(dir: string): Promise<PageTemplate[]> {
     if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
     const files = (await readdir(dir).catch(() => [] as string[]))
       .filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"))
       .sort();
-    const out: DocumentTemplate[] = [];
+    const out: PageTemplate[] = [];
     for (const f of files) {
       const raw = await Bun.file(join(dir, f)).text();
-      const parsed = YAML.parse(raw) as Omit<DocumentTemplate, "source"> | null;
+      const parsed = YAML.parse(raw) as Omit<PageTemplate, "source"> | null;
       if (parsed && typeof parsed.id === "string") {
         out.push({ ...parsed, source: "custom" });
       }
@@ -710,10 +710,10 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async listExtensionTemplatesByPlaybook(): Promise<
-    Readonly<Record<string, readonly DocumentTemplate[]>>
+    Readonly<Record<string, readonly PageTemplate[]>>
   > {
     const extPlaybooks = await this.listExtensionPlaybooks();
-    const map: Record<string, DocumentTemplate[]> = {};
+    const map: Record<string, PageTemplate[]> = {};
     for (const pb of extPlaybooks) {
       const target = pb.extendsPlaybookId ?? pb.id;
       const list = map[target] ?? [];
@@ -723,7 +723,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return map;
   }
 
-  async listPages(): Promise<readonly PageDocument[]> {
+  async listPages(): Promise<readonly Page[]> {
     const activeId = await this.getActiveInitiativeId();
     const config = await this.#readConfigFor(activeId);
     const defaultPhase = config.enabledPhases[0] ?? "default";
@@ -731,7 +731,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     const files = (await readdir(dir).catch(() => [] as string[]))
       .filter((f) => f.endsWith(".md"))
       .sort();
-    const pages: PageDocument[] = [];
+    const pages: Page[] = [];
     for (const f of files) {
       const raw = await Bun.file(join(dir, f)).text();
       const page = parseMarkdownPage(raw, f.replace(/\.md$/, ""), defaultPhase);
@@ -742,7 +742,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     );
   }
 
-  async savePage(page: PageDocument): Promise<void> {
+  async savePage(page: Page): Promise<void> {
     await this.#beforeWrite();
     const activeId = await this.getActiveInitiativeId();
     await mkdir(this.#pagesDir(activeId), { recursive: true });
@@ -1016,55 +1016,49 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     );
   }
 
-  async getImpactReport(): Promise<ImpactReportDocument | null> {
+  async getImpact(): Promise<StoredImpact | null> {
     const activeId = await this.getActiveInitiativeId();
     const meta = await this.#readJson<{
       readonly summary: string;
-      readonly overallVerdict?: ImpactReportDocument["overallVerdict"];
+      readonly outcome?: StoredImpact["outcome"];
       readonly updatedAt: string;
     } | null>(join(this.#impactDir(activeId), "meta.json"), null);
     if (!meta) return null;
     const recordedMeasures = await this.#readRecordDir<
-      ImpactReportDocument["recordedMeasures"][number]
-    >(this.#impactMeasuresDir(activeId));
+      StoredImpact["recordedMeasures"][number]
+    >(this.#measuresDir(activeId));
     return {
       summary: meta.summary,
-      ...(meta.overallVerdict ? { overallVerdict: meta.overallVerdict } : {}),
+      ...(meta.outcome ? { outcome: meta.outcome } : {}),
       recordedMeasures,
       updatedAt: meta.updatedAt,
     };
   }
 
-  async #saveImpactReportFor(
-    id: string,
-    doc: ImpactReportDocument,
-  ): Promise<void> {
+  async #saveImpactFor(id: string, impact: StoredImpact): Promise<void> {
     await mkdir(this.#impactDir(id), { recursive: true });
     await this.#writeJson(join(this.#impactDir(id), "meta.json"), {
-      summary: doc.summary,
-      ...(doc.overallVerdict ? { overallVerdict: doc.overallVerdict } : {}),
-      updatedAt: doc.updatedAt,
+      summary: impact.summary,
+      ...(impact.outcome ? { outcome: impact.outcome } : {}),
+      updatedAt: impact.updatedAt,
     });
-    await this.#writeRecordDir(
-      this.#impactMeasuresDir(id),
-      doc.recordedMeasures,
-    );
+    await this.#writeRecordDir(this.#measuresDir(id), impact.recordedMeasures);
   }
 
-  async saveImpactReport(doc: ImpactReportDocument): Promise<void> {
+  async saveImpact(impact: StoredImpact): Promise<void> {
     const activeId = await this.getActiveInitiativeId();
-    await this.#saveImpactReportFor(activeId, doc);
+    await this.#saveImpactFor(activeId, impact);
   }
 
-  async listIterations(): Promise<readonly ArchivedIteration[]> {
+  async listIterations(): Promise<readonly Iteration[]> {
     const activeId = await this.getActiveInitiativeId();
-    const raw = await this.#readRecordDir<ArchivedIteration>(
+    const raw = await this.#readRecordDir<Iteration>(
       this.#iterationsDir(activeId),
     );
     return raw.sort((a, b) => a.number - b.number);
   }
 
-  async saveIteration(iteration: ArchivedIteration): Promise<void> {
+  async saveIteration(iteration: Iteration): Promise<void> {
     const activeId = await this.getActiveInitiativeId();
     await mkdir(this.#iterationsDir(activeId), { recursive: true });
     await this.#writeJson(
@@ -1098,7 +1092,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       this.listInbox(),
       this.listSignals(),
       this.getDependencyBaseline(),
-      this.getImpactReport(),
+      this.getImpact(),
       this.listIterations(),
       this.listCollectionNames(),
     ]);
@@ -1135,7 +1129,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       (m) => m.observed.trim().length > 0,
     ).length;
 
-    const iterationStates = deriveIterationStates({
+    const pageStates = derivePageStates({
       pages,
       drift,
       records: recordsMap,
@@ -1144,7 +1138,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       ...(alignmentPolicy ? { alignmentPolicy } : {}),
     });
 
-    const impactReport = evaluateImpactReport({
+    const impact = evaluateImpact({
       pages,
       comments,
       signals,
@@ -1191,9 +1185,9 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       inbox,
       signals,
       drift,
-      iterationStates,
+      pageStates,
       iterations,
-      impactReport,
+      impact,
       validation,
     };
   }

@@ -13,14 +13,14 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type {
-  EvaluatedImpactMeasure,
-  EvaluatedImpactReport,
-  ImpactVerdict,
+  EvaluatedImpact,
+  EvaluatedMeasure,
+  ImpactOutcome,
   MeasureStatus,
   Playbook,
-  RecordedImpactMeasure,
+  RecordedMeasure,
 } from "../../../../model/index.ts";
-import { type ClientSnapshot, emitSignal, saveImpactReport } from "../api.ts";
+import { type ClientSnapshot, emitSignal, saveImpact } from "../api.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { usePersistedState } from "../ui-storage.ts";
 import { WithAgentChoice } from "./AgentChoice.tsx";
@@ -31,24 +31,24 @@ export interface ImpactTelemetryTile {
   readonly detail: string;
 }
 
-export interface ImpactMeasureHint {
+export interface MeasureHint {
   readonly dataSource?: string;
   readonly extractionTool?: string;
 }
 
 export interface ImpactReportViewProps {
   readonly initiativeTitle: string;
-  readonly report: EvaluatedImpactReport;
+  readonly report: EvaluatedImpact;
   readonly playbook: Playbook;
   /** Needed to choose the agent that verifies the measures. */
   readonly snapshot?: ClientSnapshot;
   readonly extraTelemetryTiles?: readonly ImpactTelemetryTile[];
-  readonly measureHints?: ReadonlyMap<string, ImpactMeasureHint>;
+  readonly measureHints?: ReadonlyMap<string, MeasureHint>;
   readonly onSaved: () => void;
 }
 
 const VERDICT_META: Record<
-  ImpactVerdict,
+  ImpactOutcome,
   {
     readonly label: string;
     readonly subtitle: string;
@@ -205,11 +205,11 @@ function PhaseReviewChart({
   report,
   playbook,
 }: {
-  readonly report: EvaluatedImpactReport;
+  readonly report: EvaluatedImpact;
   readonly playbook: Playbook;
 }) {
   const { commentsByPhase, humanCommentsTotal, highLeverageSharePercent } =
-    report.telemetry;
+    report.numbers;
   const maxCount = Math.max(1, ...commentsByPhase.map((b) => b.comments));
   const phaseMap = new Map(playbook.phases.map((p) => [p.id, p]));
   const highLeverageSet = new Set(playbook.highLeveragePhases ?? []);
@@ -287,14 +287,10 @@ function PhaseReviewChart({
   );
 }
 
-function SignalLatencyChart({
-  report,
-}: {
-  readonly report: EvaluatedImpactReport;
-}) {
-  const points = report.telemetry.signalLatencies.slice(-12);
+function SignalLatencyChart({ report }: { readonly report: EvaluatedImpact }) {
+  const points = report.numbers.signalLatencies.slice(-12);
   const targetMs = 5000;
-  const maxMs = Math.max(targetMs, ...points.map((p) => p.pickupMs), 1000);
+  const maxMs = Math.max(targetMs, ...points.map((p) => p.timeToClaimMs), 1000);
   const chartW = 420;
   const chartH = 148;
   const padL = 36;
@@ -313,8 +309,8 @@ function SignalLatencyChart({
           Signal Response Speed
         </h3>
         <span className="at-text-muted text-xs tabular-nums">
-          median {formatMs(report.telemetry.medianPickupMs)} · p90{" "}
-          {formatMs(report.telemetry.p90PickupMs)}
+          median {formatMs(report.numbers.medianTimeToClaimMs)} · p90{" "}
+          {formatMs(report.numbers.p90TimeToClaimMs)}
         </span>
       </div>
       <p className="at-text-muted mt-1 text-xs leading-relaxed">
@@ -373,10 +369,10 @@ function SignalLatencyChart({
           {points.map((pt, idx) => {
             const slotW = plotW / points.length;
             const barW = Math.max(10, Math.min(22, slotW - 8));
-            const barH = Math.max(4, (pt.pickupMs / maxMs) * plotH);
+            const barH = Math.max(4, (pt.timeToClaimMs / maxMs) * plotH);
             const x = padL + idx * slotW + (slotW - barW) / 2;
             const y = padT + plotH - barH;
-            const underTarget = pt.pickupMs < targetMs;
+            const underTarget = pt.timeToClaimMs < targetMs;
             return (
               <g key={pt.id}>
                 <rect
@@ -389,7 +385,7 @@ function SignalLatencyChart({
                   }
                   opacity="0.82"
                 >
-                  <title>{`${pt.id}: ${formatMs(pt.pickupMs)} pickup${
+                  <title>{`${pt.id}: ${formatMs(pt.timeToClaimMs)} pickup${
                     pt.turnaroundMs !== null
                       ? ` · ${formatMs(pt.turnaroundMs)} total`
                       : ""
@@ -402,9 +398,9 @@ function SignalLatencyChart({
                   fontSize="9"
                   fill="var(--text-muted)"
                 >
-                  {pt.pickupMs < 1000
-                    ? `${pt.pickupMs}`
-                    : `${(pt.pickupMs / 1000).toFixed(1)}s`}
+                  {pt.timeToClaimMs < 1000
+                    ? `${pt.timeToClaimMs}`
+                    : `${(pt.timeToClaimMs / 1000).toFixed(1)}s`}
                 </text>
                 <text
                   x={x + barW / 2}
@@ -442,45 +438,44 @@ export function ImpactReportView({
   useWarnBeforeLeaving(editing);
   const [summary, setSummary] = useState(report.summary);
   const [verdictOverride, setVerdictOverride] = useState<
-    ImpactVerdict | "auto"
-  >(report.verdictOverridden ? report.verdict : "auto");
-  const [draftMeasures, setDraftMeasures] = useState<RecordedImpactMeasure[]>(
-    () =>
-      report.measures
-        .filter((m) => m.source !== "auto-telemetry")
-        .map((m) => ({
-          id: m.id,
-          metric: m.metric,
-          target: m.target,
-          observed: m.observed,
-          status: m.status,
-          ...(m.baseline ? { baseline: m.baseline } : {}),
-          ...(m.timeframe ? { timeframe: m.timeframe } : {}),
-          ...(m.dataSource ? { dataSource: m.dataSource } : {}),
-          ...(m.extractionTool ? { extractionTool: m.extractionTool } : {}),
-          ...(m.evidence ? { evidence: m.evidence } : {}),
-          ...(m.numericValue !== undefined
-            ? { numericValue: m.numericValue }
-            : {}),
-          ...(m.numericTarget !== undefined
-            ? { numericTarget: m.numericTarget }
-            : {}),
-          ...(m.unit ? { unit: m.unit } : {}),
-        })),
+    ImpactOutcome | "auto"
+  >(report.outcomeOverridden ? report.outcome : "auto");
+  const [draftMeasures, setDraftMeasures] = useState<RecordedMeasure[]>(() =>
+    report.measures
+      .filter((m) => m.source !== "calculated")
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        target: m.target,
+        observed: m.observed,
+        status: m.status,
+        ...(m.baseline ? { baseline: m.baseline } : {}),
+        ...(m.timeframe ? { timeframe: m.timeframe } : {}),
+        ...(m.dataSource ? { dataSource: m.dataSource } : {}),
+        ...(m.extractionTool ? { extractionTool: m.extractionTool } : {}),
+        ...(m.evidence ? { evidence: m.evidence } : {}),
+        ...(m.numericValue !== undefined
+          ? { numericValue: m.numericValue }
+          : {}),
+        ...(m.numericTarget !== undefined
+          ? { numericTarget: m.numericTarget }
+          : {}),
+        ...(m.unit ? { unit: m.unit } : {}),
+      })),
   );
   const [saving, setSaving] = useState(false);
 
-  const meta = VERDICT_META[report.verdict];
+  const meta = VERDICT_META[report.outcome];
 
   const startEdit = () => {
     setSummary(report.summary);
-    setVerdictOverride(report.verdictOverridden ? report.verdict : "auto");
+    setVerdictOverride(report.outcomeOverridden ? report.outcome : "auto");
     setDraftMeasures(
       report.measures
-        .filter((m) => m.source !== "auto-telemetry")
+        .filter((m) => m.source !== "calculated")
         .map((m) => ({
           id: m.id,
-          metric: m.metric,
+          name: m.name,
           target: m.target,
           observed: m.observed,
           status: m.status,
@@ -504,11 +499,11 @@ export function ImpactReportView({
   const handleSave = async () => {
     setSaving(true);
     try {
-      await saveImpactReport({
+      await saveImpact({
         summary: summary.trim(),
-        overallVerdict: verdictOverride === "auto" ? null : verdictOverride,
+        outcome: verdictOverride === "auto" ? null : verdictOverride,
         recordedMeasures: draftMeasures.filter(
-          (m) => m.metric.trim() && m.target.trim(),
+          (m) => m.name.trim() && m.target.trim(),
         ),
       });
       setEditing(false);
@@ -523,7 +518,7 @@ export function ImpactReportView({
       ...prev,
       {
         id: `m-${Date.now().toString(36)}`,
-        metric: "",
+        name: "",
         target: "",
         observed: "",
         status: "pending",
@@ -531,10 +526,7 @@ export function ImpactReportView({
     ]);
   };
 
-  const updateMeasure = (
-    idx: number,
-    patch: Partial<RecordedImpactMeasure>,
-  ) => {
+  const updateMeasure = (idx: number, patch: Partial<RecordedMeasure>) => {
     setDraftMeasures((prev) =>
       prev.map((m, i) => (i === idx ? { ...m, ...patch } : m)),
     );
@@ -545,10 +537,10 @@ export function ImpactReportView({
   };
 
   const initiativeMeasures = report.measures.filter(
-    (m) => m.source !== "auto-telemetry",
+    (m) => m.source !== "calculated",
   );
   const atelierMeasures = report.measures.filter(
-    (m) => m.source === "auto-telemetry",
+    (m) => m.source === "calculated",
   );
 
   const initMet = initiativeMeasures.filter((m) => m.status === "met").length;
@@ -565,23 +557,23 @@ export function ImpactReportView({
     {
       label: "Upstream Critique",
       value:
-        report.telemetry.highLeverageSharePercent === null
+        report.numbers.highLeverageSharePercent === null
           ? "—"
-          : `${report.telemetry.highLeverageSharePercent}%`,
-      detail: `${report.telemetry.highLeverageComments} of ${report.telemetry.humanCommentsTotal} comments`,
+          : `${report.numbers.highLeverageSharePercent}%`,
+      detail: `${report.numbers.highLeverageComments} of ${report.numbers.humanCommentsTotal} comments`,
     },
     {
       label: "Median Pickup",
-      value: formatMs(report.telemetry.medianPickupMs),
-      detail: `${report.telemetry.signalLatencies.length} signals measured`,
+      value: formatMs(report.numbers.medianTimeToClaimMs),
+      detail: `${report.numbers.signalLatencies.length} signals measured`,
     },
     {
       label: "Docs in Sync",
-      value: `${report.telemetry.driftFresh}/${report.telemetry.driftTotal}`,
+      value: `${report.numbers.upToDateCount}/${report.numbers.driftTotal}`,
       detail:
-        report.telemetry.driftStale === 0
+        report.numbers.driftedCount === 0
           ? "Zero drift"
-          : `${report.telemetry.driftStale} drifted`,
+          : `${report.numbers.driftedCount} drifted`,
     },
   ];
 
@@ -606,10 +598,10 @@ export function ImpactReportView({
                   color: meta.fg,
                 }}
               >
-                {report.verdict === "validated" ? (
+                {report.outcome === "validated" ? (
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                ) : report.verdict === "not-validated" ||
-                  report.verdict === "partial" ? (
+                ) : report.outcome === "not-validated" ||
+                  report.outcome === "partial" ? (
                   <AlertTriangle className="h-3.5 w-3.5" />
                 ) : (
                   <Activity className="h-3.5 w-3.5" />
@@ -633,7 +625,6 @@ export function ImpactReportView({
                   type="button"
                   onClick={() =>
                     void emitSignal({
-                      mode: "single",
                       signalTarget: "workspace",
                       items: [
                         {
@@ -641,7 +632,7 @@ export function ImpactReportView({
                           ...choice,
                           target: {
                             kind: "page",
-                            id: "impact-report",
+                            id: "impact",
                             label: "Atelier Impact",
                           },
                           message:
@@ -787,7 +778,7 @@ export function ImpactReportView({
                       value={verdictOverride}
                       onChange={(e) =>
                         setVerdictOverride(
-                          e.target.value as ImpactVerdict | "auto",
+                          e.target.value as ImpactOutcome | "auto",
                         )
                       }
                       className="at-input w-full px-2.5 py-2 text-xs"
@@ -810,9 +801,9 @@ export function ImpactReportView({
                       className="at-subtle grid grid-cols-1 gap-2.5 border p-3.5 md:grid-cols-12"
                     >
                       <input
-                        value={m.metric}
+                        value={m.name}
                         onChange={(e) =>
-                          updateMeasure(idx, { metric: e.target.value })
+                          updateMeasure(idx, { name: e.target.value })
                         }
                         placeholder="Measure name"
                         className="at-input px-2.5 py-1.5 text-xs md:col-span-4"
@@ -874,7 +865,7 @@ export function ImpactReportView({
               </p>
             ) : (
               <div className="at-border-subtle mt-5 divide-y">
-                {initiativeMeasures.map((m: EvaluatedImpactMeasure) => {
+                {initiativeMeasures.map((m: EvaluatedMeasure) => {
                   const badge = STATUS_BADGE[m.status];
                   const hint = measureHints?.get(m.id);
                   const dataSource = m.dataSource ?? hint?.dataSource;
@@ -890,7 +881,7 @@ export function ImpactReportView({
                           className="text-sm font-medium"
                           style={{ color: "var(--text-default)" }}
                         >
-                          {m.metric}
+                          {m.name}
                         </span>
                         <span
                           className="border px-2 py-0.5 text-[11px] font-semibold"
@@ -998,7 +989,7 @@ export function ImpactReportView({
               workspace.
             </p>
             <div className="at-border-subtle mt-5 divide-y">
-              {atelierMeasures.map((m: EvaluatedImpactMeasure) => {
+              {atelierMeasures.map((m: EvaluatedMeasure) => {
                 const badge = STATUS_BADGE[m.status];
                 return (
                   <div
@@ -1010,7 +1001,7 @@ export function ImpactReportView({
                         className="text-sm font-medium"
                         style={{ color: "var(--text-default)" }}
                       >
-                        {m.metric}
+                        {m.name}
                       </span>
                       <span
                         className="border px-2 py-0.5 text-[11px] font-semibold"

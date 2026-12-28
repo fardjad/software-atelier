@@ -6,7 +6,7 @@
     "title": "What a Playbook adds is recognizable",
     "verdict": "Whatever a Playbook registers is recognizable as such in the commands, the HTTP interface, the browser, the extension interface, what agents read, and the documentation.",
     "rationale": "You and agents see at once what belongs to Atelier and what only exists with this Playbook. Today, only the glossary, parts of the documentation, and the addresses of Playbook routes say so.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "commands-start-with-the-thing"

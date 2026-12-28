@@ -6,7 +6,7 @@
     "title": "Each plan step has one capability",
     "verdict": "Each plan step has one capability, its dependencies, and acceptance checks. Plans contain no model, provider, or agent names.",
     "rationale": "Steps can then be offered to suitable agents, and the models can change without changing the plan. See [Plan steps with a capability](page:solution-plan-routing). Approved in the answer to question q-agentic-proposals on 2026-12-26.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "replaced",
     "dependsOn": [
       "work-is-tracked-as-tasks",

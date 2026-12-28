@@ -10,7 +10,7 @@ import {
 } from "./infrastructure/extensions/workspace-extensions.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -52,9 +52,9 @@ async function workspace(extensions: Readonly<Record<string, string>>) {
 async function open(dir: string) {
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
   registerExtensionPlaybooks(service, await loadWorkspaceExtensions(dir));
   return { service, events };
@@ -145,9 +145,7 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
   await expect(
     service.patchPage("p", [{ find: "text", replace: "new" }]),
   ).rejects.toThrow(message);
-  await expect(
-    service.emitSignal({ mode: "single", items: [] }),
-  ).rejects.toThrow(message);
+  await expect(service.emitSignal({ items: [] })).rejects.toThrow(message);
   const res = await fetch(`http://localhost:${server.port}/api/config`, {
     method: "PATCH",
     body: JSON.stringify({ title: "Y" }),
@@ -169,7 +167,7 @@ test("a running listener continues once a broken extension is fixed", async () =
     target: { kind: "page", id: "p", label: "P" },
     body: "Do this",
   });
-  await service.flushQueuedComments();
+  await service.sendQueuedComments();
 
   await Bun.write(helper, "export const playbookBundle = ;");
   const listener = Bun.spawn(
@@ -221,7 +219,7 @@ test("stopping a listener that restarted itself also stops its new process", asy
     target: { kind: "page", id: "p", label: "P" },
     body: "Do this",
   });
-  await service.flushQueuedComments();
+  await service.sendQueuedComments();
   const file = join(dir, "extensions", "rfc", "server.js");
   await Bun.write(file, "export const a = ;");
   for (const how of ["SIGTERM", "SIGKILL"] as const) {

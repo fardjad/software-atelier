@@ -7,7 +7,7 @@
     "title": "How is the initiative written in an address?",
     "prompt": "Addresses get the form /initiatives/<initiative>/pages/one-language. An initiative has an id, such as ws-1ed594dc, and a title that you can change.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "id",

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   type ArtifactId,
+  type DriftReason,
   isRecordedLink,
   type JsonSchema,
   type Operation,
@@ -9,7 +10,6 @@ import {
   type PageEdit,
   pageArtifactId,
   recordArtifactId,
-  type StaleReason,
 } from "../../model/index.ts";
 import { whyNotAccepted } from "./decision-checks.ts";
 
@@ -49,8 +49,8 @@ const outputSchema = z.object({
 
 function reasonsOf(state: OperationState, id: ArtifactId) {
   const node = state.drift.nodes.find((n) => n.id === id);
-  return new Map<ArtifactId, StaleReason>(
-    node?.staleReasons.map((r) => [r.upstreamId, r]),
+  return new Map<ArtifactId, DriftReason>(
+    node?.driftReasons.map((r) => [r.upstreamId, r]),
   );
 }
 
@@ -156,7 +156,7 @@ export const incorporateDecision: Operation = {
           .filter((upstreamId) => !old.has(upstreamId)),
       ];
     }
-    await ctx.align(alignments);
+    await ctx.reconcile(alignments);
 
     const after = await ctx.read();
     const known = new Set(before.validation.issues.map((i) => i.message));

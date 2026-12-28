@@ -5,7 +5,6 @@ export interface CollectionRecordSummary {
   readonly searchText: string;
   readonly phase?: PhaseId;
   readonly dependsOn?: readonly string[];
-  readonly driftWeight?: "normal" | "hard";
   readonly sectionTitle?: string;
 }
 

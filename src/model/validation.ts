@@ -1,11 +1,11 @@
 import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
 import type { Playbook, PlaybookValidator } from "./playbook.ts";
 import type { RoleCatalog } from "./roles.ts";
-import type { DocumentTemplate } from "./templates.ts";
+import type { PageTemplate } from "./templates.ts";
 import type {
-  ArchivedIteration,
   Comment,
-  PageDocument,
+  Iteration,
+  Page,
   PhaseId,
   WorkspaceConfig,
 } from "./workspace.ts";
@@ -70,14 +70,14 @@ export interface MermaidParseFailure {
 export interface WorkspaceValidationInput {
   /** Set when the Playbook of the initiative could not be loaded. */
   readonly missingPlaybookId?: string;
-  readonly pages: readonly PageDocument[];
-  readonly templates: readonly DocumentTemplate[];
+  readonly pages: readonly Page[];
+  readonly templates: readonly PageTemplate[];
   readonly playbook?: Playbook;
   readonly records?: CollectionRecordsMap;
   readonly collections?: readonly CollectionSpec[];
   readonly comments?: readonly Comment[];
   /** Closed iterations, so that a validator can tell finished content from missing content. */
-  readonly iterations?: readonly ArchivedIteration[];
+  readonly iterations?: readonly Iteration[];
   readonly mermaidFailures?: readonly MermaidParseFailure[];
   readonly extraValidators?: readonly PlaybookValidator[];
   /** The agents of the initiative. */
@@ -171,7 +171,7 @@ function scanPageMarkdown(body: string): MarkdownScanResult {
  * (e.g. headless Mermaid parser) can parse-check them.
  */
 export function extractMermaidBlocks(
-  pages: readonly PageDocument[],
+  pages: readonly Page[],
   extraBlocks: readonly ExtractedMermaidBlock[] = [],
 ): readonly ExtractedMermaidBlock[] {
   const blocks: ExtractedMermaidBlock[] = [...extraBlocks];
@@ -326,14 +326,14 @@ export function evaluateWorkspaceValidation(
         message: `Page "${page.slug}" uses phase "${page.phase}" which is not declared by playbook "${input.playbook?.id ?? "unknown"}".`,
       });
     }
-    if (!templateIds.has(page.docType)) {
+    if (!templateIds.has(page.pageType)) {
       issues.push({
         severity: "warning",
         category: "template",
         code: "page-unknown-template",
         artifactId: artId,
         location: artId,
-        message: `Page "${page.slug}" references unknown template "${page.docType}".`,
+        message: `Page "${page.slug}" references unknown template "${page.pageType}".`,
       });
     }
     if (page.parentSlug && !pageSlugs.has(page.parentSlug)) {
@@ -454,7 +454,7 @@ export function evaluateWorkspaceValidation(
       if (
         !pageSlugs.has(id) &&
         !validPhases.has(id) &&
-        id !== "impact-report" &&
+        id !== "impact" &&
         !id.includes(":") &&
         !id.startsWith("ws-")
       ) {

@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import type {
-  ArchivedIteration,
-  ArchivedIterationPage,
   CollectionRecord,
   CollectionRecordsMap,
   Comment,
   CommentTarget,
-  DocumentTemplate,
-  EvaluatedImpactReport,
-  PageDocument,
+  EvaluatedImpact,
+  Iteration,
+  IterationPage,
+  Page,
+  PageTemplate,
   PhaseId,
   Playbook,
   PlaybookPhase,
@@ -18,8 +18,8 @@ import type { ClientSnapshot } from "./api.ts";
 
 export interface CustomBlockRenderProps {
   readonly blockId: string;
-  readonly page: PageDocument;
-  readonly template: DocumentTemplate;
+  readonly page: Page;
+  readonly template: PageTemplate;
   readonly snapshot: ClientSnapshot;
   readonly comments: readonly Comment[];
   readonly onSelectTarget: (target: CommentTarget) => void;
@@ -70,7 +70,7 @@ export interface SidebarViewSpec {
 }
 
 export interface PlaybookPageStatusProps {
-  readonly page: PageDocument;
+  readonly page: Page;
   readonly snapshot: ClientSnapshot;
   readonly onOpenView: ((viewId: string, anchor: string) => void) | undefined;
   readonly onReload: () => void;
@@ -89,25 +89,25 @@ export interface PlaybookViewsSpec {
   readonly phaseCover?: (props: {
     readonly phase: PlaybookPhase;
     readonly snapshot: ClientSnapshot;
-    readonly pages: readonly PageDocument[];
+    readonly pages: readonly Page[];
     readonly onOpenPage: (slug: string) => void;
     readonly onNewPage: () => void;
     readonly onOpenView: (viewId: string) => void;
     readonly onReload: () => void;
   }) => ReactNode;
   readonly impactView?: (props: {
-    readonly report: EvaluatedImpactReport;
+    readonly report: EvaluatedImpact;
     readonly snapshot: ClientSnapshot;
     readonly onReload: () => void;
   }) => ReactNode;
   readonly archiveStageExtras?: (props: {
-    readonly iteration: ArchivedIteration;
+    readonly iteration: Iteration;
     readonly phaseId: PhaseId;
     readonly records: CollectionRecordsMap;
     readonly playbook: Playbook;
-    readonly allPages: readonly ArchivedIterationPage[];
+    readonly allPages: readonly IterationPage[];
     readonly hoveredKey: string | null;
-    readonly hoveredPage: ArchivedIterationPage | null;
+    readonly hoveredPage: IterationPage | null;
     readonly onHover: (
       key: string | null,
       linkedPageSlugs?: readonly string[],
@@ -121,7 +121,7 @@ export interface PlaybookViewsSpec {
           readonly phase: PhaseId;
           readonly label: string;
         }
-      | { readonly kind: "page"; readonly page: PageDocument };
+      | { readonly kind: "page"; readonly page: Page };
     readonly snapshot: ClientSnapshot;
     readonly onReload: () => void;
     /** Shows a dialog until it calls `close`. */

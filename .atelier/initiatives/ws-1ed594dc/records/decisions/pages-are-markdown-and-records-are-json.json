@@ -6,7 +6,7 @@
     "title": "Pages are Markdown and records are JSON",
     "verdict": "Pages are stored as Markdown with a YAML header, and records as JSON, in the folder of their initiative. The phases and page templates that an extension defines are YAML files in the folder of the extension.",
     "rationale": "People can read the pages and their changes in Git. Records are checked against a schema.\n\n**In the code:** A page is `.atelier/initiatives/<id>/pages/<slug>.md`, with fields such as `phase` and `dependsOn` in the YAML header. A record is `records/<collection>/<id>.json`, and its collection has a zod schema that is checked on each save. The files of an extension are `playbook.yaml` and `templates/*.yaml` in `.atelier/extensions/<name>/`.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "dependencies-point-inward",

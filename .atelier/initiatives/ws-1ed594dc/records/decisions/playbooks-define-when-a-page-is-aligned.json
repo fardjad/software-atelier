@@ -6,7 +6,7 @@
     "title": "Playbooks define when a page is aligned",
     "verdict": "Core finds out what is drifted: it knows what depends on what, compares fingerprints of the texts, and records what somebody reconciled. The Playbook has the rules on top. It says which phases feed each other (`phaseFlow`), which page templates depend on each other (`templateDependencies`), and when a page is settled (`settleRules`). If that is not enough, it can add code: `computeExtraEdges` for more dependencies, and `evaluateAlignment` to work out the state itself.",
     "rationale": "Drift works the same everywhere, but what counts as finished does not.\n\n**Example of a simple rule:** `{ kind: \"collection-min-count\", collection: \"sources\", minCount: 3 }` means that pages are only settled if there are at least three sources. No code is needed.\n\n**Example of code:** In the Hyperagentic Playbook, every one-way decision also feeds the plan, even if the plan does not name it. `computeExtraEdges` in `src/playbooks/hyperagentic/policies.ts` adds these dependencies. The interface is `AlignmentPolicy` in `src/model/playbook.ts`, and it is the same for every Playbook.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "the-embedded-playbook-has-no-privileges",

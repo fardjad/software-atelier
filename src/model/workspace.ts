@@ -1,5 +1,5 @@
 import type { RecordRef } from "./tasks.ts";
-import type { DocumentType } from "./templates.ts";
+import type { PageType } from "./templates.ts";
 
 /**
  * Open playbook-defined phase identifier.
@@ -37,12 +37,12 @@ export interface InitiativeSummary {
   readonly updatedAt: string;
 }
 
-export type IterationState = "open" | "aligned" | "settled";
+export type PageState = "open" | "aligned" | "settled";
 
-export interface ArchivedIterationPage {
+export interface IterationPage {
   readonly slug: string;
   readonly phase: PhaseId;
-  readonly docType?: DocumentType;
+  readonly pageType?: PageType;
   readonly title: string;
   readonly summary: string;
   readonly body: string;
@@ -55,15 +55,13 @@ export interface ArchivedPhaseSnapshot {
   readonly connectorLabel?: string;
 }
 
-export interface ArchivedIteration {
+export interface Iteration {
   readonly id: string;
   readonly number: number;
   readonly closedAt: string;
   readonly summary: string;
   /** Generic phase-ordered map of archived pages (primary v2 representation). */
-  readonly pagesByPhase: Readonly<
-    Record<PhaseId, readonly ArchivedIterationPage[]>
-  >;
+  readonly pagesByPhase: Readonly<Record<PhaseId, readonly IterationPage[]>>;
   /** Snapshot of Playbook phase metadata at close time so archives remain readable if phases change later. */
   readonly phaseSnapshots?: readonly ArchivedPhaseSnapshot[];
   /** Relevant Playbook collection record IDs snapshotted by ArchivePolicy (e.g. { decisions: [...] }). */
@@ -73,10 +71,10 @@ export interface ArchivedIteration {
   readonly impactSummary?: string;
 }
 
-export interface PageDocument {
+export interface Page {
   readonly slug: string;
   readonly phase: PhaseId;
-  readonly docType: DocumentType;
+  readonly pageType: PageType;
   readonly order: number;
   readonly parentSlug?: string;
   readonly dependsOn?: readonly string[];
@@ -200,10 +198,10 @@ export function normalizeEnabledPhases(
   return [...ordered, ...extras];
 }
 
-export function listArchivedIterationPages(
-  iteration: ArchivedIteration,
-): readonly ArchivedIterationPage[] {
-  const out: ArchivedIterationPage[] = [];
+export function listIterationPages(
+  iteration: Iteration,
+): readonly IterationPage[] {
+  const out: IterationPage[] = [];
   const seen = new Set<string>();
   const orderedPhases =
     iteration.phaseSnapshots && iteration.phaseSnapshots.length > 0

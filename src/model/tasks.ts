@@ -16,6 +16,12 @@ export interface TaskSource {
   readonly id: string;
 }
 
+/** The thread of a reply: its first comment, and the built-in agent that handled it last. */
+export interface TaskThread {
+  readonly id: string;
+  readonly agent?: string;
+}
+
 export interface RecordRef {
   readonly collection: string;
   readonly id: string;
@@ -98,7 +104,7 @@ export type TaskResultKind = "done" | "failed" | "skipped" | "waiting";
 
 export interface TaskResult {
   /**
-   * `closed` means that an agent acknowledged the whole signal without a result for this task.
+   * `closed` means that an agent finished the whole signal without a result for this task.
    * `ready` means that the record the task waited for is settled.
    */
   readonly kind: TaskResultKind | "closed" | "ready";
@@ -216,8 +222,8 @@ export interface TaskSourceHandler {
     execution: string,
     records: CollectionRecordsMap,
   ) => SignalItem | null;
-  /** Set to false if acknowledging the whole signal says nothing about a single source. */
-  readonly ackMeansDone?: boolean;
+  /** Set to false if finishing the whole signal says nothing about a single source. */
+  readonly finishesWithSignal?: boolean;
 }
 
 /** One item of a claimed signal, as an agent receives it. */
@@ -227,8 +233,10 @@ export interface TaskDelivery extends SignalItem {
   readonly answer?: CollectionRecord;
   /** All of them, if it waited for several. */
   readonly answers?: readonly CollectionRecord[];
-  /** The earlier comments of the thread, with their results. */
-  readonly conversation?: string;
+  /** `earlier` has the comments before this one, with their results. */
+  readonly thread?: TaskThread & {
+    readonly earlier?: string;
+  };
   /** The results this work builds on, and one line for each other related source. */
   readonly context?: string;
   /** Ids of the sources that have to be done first. */
@@ -296,7 +304,7 @@ export function updateTasks(
     )
     .at(-1);
   const status = running
-    ? "acknowledged"
+    ? "claimed"
     : tasks.some((t) => t.status === "ready")
       ? "pending"
       : tasks.some((t) => t.status === "waiting")

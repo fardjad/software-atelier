@@ -6,7 +6,7 @@
     "title": "Pages are open or aligned or settled",
     "verdict": "Replace manual editorial statuses (seed/draft/review/approved/stale) with derived states: Open, Aligned, Settled.",
     "rationale": "You see how far a page is carried out. Nobody has to set the state, so it cannot be wrong.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [],
     "linkedPhases": [

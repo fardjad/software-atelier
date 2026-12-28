@@ -7,7 +7,7 @@
     "title": "Which of the remaining 3 borderline primitives stay in Core?",
     "prompt": "Settled in Embedded Playbook (decisions-and-plans-belong-to-the-playbook): Decision, GlossaryTerm, DiscoverySource, ExecutablePlan, BuildReport. Select which of the remaining 3 primitives stay in Core (unchecked move to Embedded Playbook).",
     "kind": "multi-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "question",

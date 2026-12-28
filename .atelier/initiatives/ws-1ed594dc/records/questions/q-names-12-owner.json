@@ -7,7 +7,7 @@
     "title": "How do we show that something comes from a Playbook?",
     "prompt": "The page One language everywhere lists what a Playbook can register, with examples, under What comes from a Playbook.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "full-name",

@@ -6,7 +6,7 @@
     "title": "Work is tracked as tasks",
     "verdict": "A signal is what you send. Everything to do in it is a task of its own, with its source, its dependencies, a claim that expires, and its own result. Plan steps are tasks as well. An agent that you run yourself gets them from the listener.",
     "rationale": "A signal can then be partly done, and plan steps can go to separate agents.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "changes-to-an-old-revision-are-rejected",

@@ -6,7 +6,7 @@ import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -25,9 +25,9 @@ async function setup() {
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli") =>
     new AtelierService(
-      new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+      new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       events,
-      { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin },
+      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
     );
   const agent = open("cli");
   await agent.ensureInitialized("A");

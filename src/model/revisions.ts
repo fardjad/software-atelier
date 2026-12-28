@@ -1,14 +1,14 @@
 import type { CollectionRecord } from "./collections.ts";
 import { fingerprintText } from "./dependencies.ts";
-import type { PageDocument } from "./workspace.ts";
+import type { Page } from "./workspace.ts";
 
 /** Content revision of a page. Ignores `updatedAt`, so a no-op save keeps the revision. */
-export function computePageRevision(page: PageDocument): string {
+export function computePageRevision(page: Page): string {
   return fingerprintText(
     JSON.stringify([
       page.slug,
       page.phase,
-      page.docType,
+      page.pageType,
       page.order,
       page.parentSlug ?? null,
       page.dependsOn ?? [],

@@ -34,7 +34,7 @@ atelier listen --agent claude-code --initiative <id> --workspace /path/to/repo/.
 
 When a signal arrives:
 
-1. Inspect the signal JSON (`mode`, `signalTarget`, `items[]`, `together[]`, and `contextBundle`). Add `--initiative <initiativeId>` from the signal to every command that reads or changes that initiative, because the user can open another one while you work.
+1. Inspect the signal JSON (`signalTarget`, `items[]`, `together[]`, and `contextBundle`). Add `--initiative <initiativeId>` from the signal to every command that reads or changes that initiative, because the user can open another one while you work.
 2. Perform the requested work (codebase inspection, grilling, domain modeling, diagram or plan updates).
 3. Read context with token-efficient CLI commands. Prefer `atelier outline` (<3 KB map), `atelier get-page <slug> --no-guidance`, `atelier list-pages`, `atelier record list --collection <name>`, and `atelier context --for <artifact>` over monolithic `atelier snapshot`.
 4. Write updates via Core CLI primitives. Prefer `atelier patch-page <slug>` (`--find`/`--replace`, `--section`, or atomic `--json` multi-hunk) for targeted edits, alongside `upsert-page`, `record upsert --collection <name>`, `save-impact-report`, and `archive close`. All write commands return compact JSON acks by default (`--verbose` for full objects).

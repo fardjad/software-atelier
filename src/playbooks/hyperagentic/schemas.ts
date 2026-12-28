@@ -7,7 +7,7 @@ import type {
 } from "../../model/index.ts";
 
 // --- Decisions ---
-export type ReversalCost = "cheap" | "hard";
+export type ReversalCost = "cheap" | "one-way";
 export type DecisionStatus = "proposed" | "accepted" | "replaced";
 
 /** What the user said when they accepted a decision. */
@@ -73,7 +73,7 @@ export const decisionSchema = z.object({
   title: z.string().min(1),
   verdict: z.string().min(1),
   rationale: z.string().default(""),
-  reversalCost: z.enum(["cheap", "hard"]).default("cheap"),
+  reversalCost: z.enum(["cheap", "one-way"]).default("cheap"),
   status: z.enum(["proposed", "accepted", "replaced"]).default("proposed"),
   approval: approvalSchema.optional(),
   replacement: replacementSchema.optional(),
@@ -105,7 +105,7 @@ export interface Question {
   readonly title: string;
   readonly prompt: string;
   readonly kind: QuestionKind;
-  readonly reversalCost: "cheap" | "hard";
+  readonly reversalCost: "cheap" | "one-way";
   readonly options: readonly QuestionOption[];
   readonly status: "open" | "answered";
   readonly answer?: {
@@ -134,7 +134,7 @@ export const questionSchema = z.object({
       "free-text",
     ])
     .default("single-choice"),
-  reversalCost: z.enum(["cheap", "hard"]).default("cheap"),
+  reversalCost: z.enum(["cheap", "one-way"]).default("cheap"),
   options: z
     .array(
       z.object({
@@ -316,9 +316,9 @@ export interface PlanCheck {
   readonly kind: "invariant" | "fitness-function" | "acceptance" | "property";
 }
 
-export interface HypothesisMeasure {
+export interface PlanMeasure {
   readonly id: string;
-  readonly metric: string;
+  readonly name: string;
   readonly target: string;
   readonly timeframe: string;
   readonly dataSource?: string;
@@ -333,7 +333,7 @@ export interface ExecutablePlan {
   readonly steps: readonly PlanStep[];
   readonly archivedSteps?: readonly PlanStep[];
   readonly checks: readonly PlanCheck[];
-  readonly measures: readonly HypothesisMeasure[];
+  readonly measures: readonly PlanMeasure[];
   readonly reportInstruction: string;
   readonly updatedAt: string;
 }
@@ -422,7 +422,7 @@ export const planSchema = z.looseObject({
     .array(
       z.looseObject({
         id: z.string().min(1),
-        metric: z.string().min(1),
+        name: z.string().min(1),
         target: z.string().default(""),
         timeframe: z.string().default(""),
         dataSource: z.string().optional(),

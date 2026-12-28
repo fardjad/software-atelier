@@ -1,13 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   type ActiveAgents,
-  type ArchivedIteration,
-  type ArchivedIterationPage,
   type ArchivedPhaseSnapshot,
   type ArtifactId,
   type AskedQuestion,
   AtelierSearchIndex,
-  alignArtifactsWith,
   applyMarkdownPatches,
   assertRevision,
   buildSearchRecords,
@@ -21,11 +18,9 @@ import {
   type CommentTarget,
   computePageRevision,
   computeRecordRevision,
-  DEFAULT_CLAIM_LEASE_MS,
+  DEFAULT_CLAIM_MS,
   type DependencyEvaluationInput,
   type DocsExplorerReport,
-  type DocumentTemplate,
-  type DocumentType,
   type EffectiveSettings,
   EXTERNAL_AGENT_ID,
   type ExternalAgent,
@@ -36,9 +31,10 @@ import {
   externalAgentStatus,
   extractMermaidBlocks,
   extractPageHeadings,
-  type ImpactReportDocument,
-  type ImpactVerdict,
+  type ImpactOutcome,
   type InitiativeSummary,
+  type Iteration,
+  type IterationPage,
   isSignalClaimExpired,
   type MarkdownPatchHunk,
   missingPlaybook,
@@ -46,39 +42,41 @@ import {
   type Operation,
   type OperationConflict,
   type OperationResult,
-  type PageDocument,
+  type Page,
+  type PageTemplate,
+  type PageType,
   type PersonalSettings,
   type PhaseId,
   type Playbook,
   type PlaybookBundle,
   pageArtifactId,
   type QuestionSupport,
-  type RecordedImpactMeasure,
+  type RecordedMeasure,
   type RoleCatalog,
   type RoleSettings,
+  reconcileArtifactsWith,
   recordArtifactBaseline,
   recordArtifactId,
   recordSavedArtifacts,
-  resolveDocumentTemplate,
+  resolvePageTemplate,
   type SearchHit,
   type SearchResultGroup,
   type SearchScopeFilter,
   type Signal,
   type SignalItem,
-  type SignalMode,
   type SignalTarget,
   type SourceOverview,
+  type StoredImpact,
   selectRelevantCollectionRecords,
   type TaskSource,
   threadOf,
-  toArchivedIterationPage,
+  toIterationPage,
   type UserMessage,
   type WorkspaceConfig,
   type WorkspaceValidationReport,
   waitingFor,
 } from "../model/index.ts";
 import type { KnownTools } from "./agent-tools.ts";
-import { threadFor } from "./conversation.ts";
 import { parseChangeSet } from "./operations/apply-change-set.ts";
 import { PlaybookRegistry } from "./playbook-registry.ts";
 import type { ChangeTracker } from "./ports/change-tracker.ts";
@@ -98,6 +96,7 @@ import {
   type WaitingTask,
 } from "./signal-tasks.ts";
 import type { Claimant, InstanceClaimant } from "./task-routing.ts";
+import { threadFor } from "./threads.ts";
 
 function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -118,7 +117,7 @@ export interface CompactOutline {
   readonly pages: readonly {
     readonly slug: string;
     readonly phase: PhaseId;
-    readonly docType: DocumentType;
+    readonly pageType: PageType;
     readonly title: string;
     readonly summary: string;
     readonly state: string;
@@ -126,9 +125,9 @@ export interface CompactOutline {
   readonly collections: Readonly<Record<string, number>>;
   readonly drift: {
     readonly driftedCount: number;
-    readonly freshCount: number;
+    readonly upToDateCount: number;
   };
-  readonly archivedIterations: number;
+  readonly iterations: number;
 }
 
 export interface SignalContextBundle {
@@ -152,7 +151,7 @@ function assertName(name: string): void {
 interface PageInput {
   readonly slug: string;
   readonly phase: PhaseId;
-  readonly docType?: DocumentType;
+  readonly pageType?: PageType;
   readonly order?: number;
   readonly parentSlug?: string | null;
   readonly dependsOn?: readonly string[];
@@ -163,10 +162,7 @@ interface PageInput {
 }
 
 /** Fills in everything the caller left out. */
-function preparePage(
-  input: PageInput,
-  existing: PageDocument | undefined,
-): PageDocument {
+function preparePage(input: PageInput, existing: Page | undefined): Page {
   const nextParent =
     input.parentSlug === null
       ? undefined
@@ -177,7 +173,7 @@ function preparePage(
   return {
     slug: input.slug,
     phase: input.phase,
-    docType: input.docType ?? existing?.docType ?? "note",
+    pageType: input.pageType ?? existing?.pageType ?? "note",
     order: input.order ?? existing?.order ?? 100,
     ...(nextParent ? { parentSlug: nextParent } : {}),
     ...(nextDeps && nextDeps.length > 0 ? { dependsOn: nextDeps } : {}),
@@ -362,7 +358,7 @@ export class AtelierService {
     const now = Date.now();
     const held = (await this.#repo.listSignals()).find(
       (s) =>
-        s.status === "acknowledged" &&
+        s.status === "claimed" &&
         !isSignalClaimExpired(s, now) &&
         s.initiativeId !== undefined &&
         s.initiativeId !== openId,
@@ -527,10 +523,10 @@ export class AtelierService {
           return result;
         },
         sendTask: (item) => this.#tasks.emitOnce(item),
-        align: async (alignments) => {
+        reconcile: async (alignments) => {
           const snap = await this.getSnapshot();
           await this.#repo.saveDependencyBaseline(
-            alignArtifactsWith(
+            reconcileArtifactsWith(
               this.#dependencyInput(snap),
               await this.#repo.getDependencyBaseline(),
               alignments,
@@ -657,17 +653,17 @@ export class AtelierService {
       pages: snap.pages.map((p) => ({
         slug: p.slug,
         phase: p.phase,
-        docType: p.docType,
+        pageType: p.pageType,
         title: p.title,
         summary: p.summary,
-        state: snap.iterationStates[p.slug] ?? "open",
+        state: snap.pageStates[p.slug] ?? "open",
       })),
       collections: counts,
       drift: {
         driftedCount: snap.drift.driftedCount,
-        freshCount: snap.drift.freshCount,
+        upToDateCount: snap.drift.upToDateCount,
       },
-      archivedIterations: snap.iterations.length,
+      iterations: snap.iterations.length,
     };
   }
 
@@ -712,7 +708,7 @@ export class AtelierService {
       // The rest of the node repeats what is already in this result.
       driftNode: driftNode && {
         drifted: driftNode.drifted,
-        staleReasons: driftNode.staleReasons,
+        driftReasons: driftNode.driftReasons,
       },
       directUpstreams: driftNode?.directUpstreams ?? [],
       directDownstreams: driftNode?.directDownstreams ?? [],
@@ -727,7 +723,7 @@ export class AtelierService {
     return snap.playbooks;
   }
 
-  async listTemplates(): Promise<readonly DocumentTemplate[]> {
+  async listTemplates(): Promise<readonly PageTemplate[]> {
     const snap = await this.getSnapshot();
     return snap.templates;
   }
@@ -821,12 +817,12 @@ export class AtelierService {
 
   async scaffoldMissingTemplates(
     phaseFilter?: PhaseId,
-  ): Promise<readonly PageDocument[]> {
+  ): Promise<readonly Page[]> {
     return this.#change(async () => {
       const snap = await this.getSnapshot();
       const existingSlugs = new Set(snap.pages.map((p) => p.slug));
       const enabled = new Set(snap.config.enabledPhases);
-      const created: PageDocument[] = [];
+      const created: Page[] = [];
       const now = nowIso();
 
       for (const tpl of snap.templates) {
@@ -834,10 +830,10 @@ export class AtelierService {
         if (phaseFilter && tpl.defaultPhase !== phaseFilter) continue;
         if (!phaseFilter && !enabled.has(tpl.defaultPhase)) continue;
         if (existingSlugs.has(tpl.defaultSlug)) continue;
-        const page: PageDocument = {
+        const page: Page = {
           slug: tpl.defaultSlug,
           phase: tpl.defaultPhase,
-          docType: tpl.id,
+          pageType: tpl.id,
           order: tpl.defaultOrder,
           ...(tpl.defaultParentSlug
             ? { parentSlug: tpl.defaultParentSlug }
@@ -864,12 +860,12 @@ export class AtelierService {
 
   // --- Pages (Core Primitive) ---
 
-  async listPages(phase?: PhaseId): Promise<readonly PageDocument[]> {
+  async listPages(phase?: PhaseId): Promise<readonly Page[]> {
     const snap = await this.getSnapshot();
     return phase ? snap.pages.filter((p) => p.phase === phase) : snap.pages;
   }
 
-  async getPage(slug: string): Promise<PageDocument | null> {
+  async getPage(slug: string): Promise<Page | null> {
     const snap = await this.getSnapshot();
     return snap.pages.find((p) => p.slug === slug) ?? null;
   }
@@ -879,7 +875,7 @@ export class AtelierService {
       /** Reject the write unless this is still the stored revision. */
       readonly ifRevision?: string;
     },
-  ): Promise<PageDocument> {
+  ): Promise<Page> {
     return this.#change(async () => {
       const snap = await this.getSnapshot();
       const existing = snap.pages.find((p) => p.slug === input.slug);
@@ -901,7 +897,7 @@ export class AtelierService {
     hunks: readonly MarkdownPatchHunk[],
     options: { readonly ifRevision?: string } = {},
   ): Promise<{
-    readonly page: PageDocument;
+    readonly page: Page;
     readonly applied: number;
   }> {
     return this.#change(async () => {
@@ -918,7 +914,7 @@ export class AtelierService {
       const saved = await this.upsertPage({
         slug: existing.slug,
         phase: existing.phase,
-        docType: existing.docType,
+        pageType: existing.pageType,
         order: existing.order,
         parentSlug: existing.parentSlug ?? null,
         dependsOn: existing.dependsOn ?? [],
@@ -939,14 +935,14 @@ export class AtelierService {
     readonly phase: PhaseId;
     readonly parentSlug?: string | null;
     readonly order?: number;
-  }): Promise<PageDocument> {
+  }): Promise<Page> {
     return this.#change(async () => {
       const existing = await this.getPage(input.slug);
       if (!existing) throw new Error(`Page "${input.slug}" not found`);
       return this.upsertPage({
         slug: existing.slug,
         phase: input.phase,
-        docType: existing.docType,
+        pageType: existing.pageType,
         order: input.order ?? existing.order,
         parentSlug:
           input.parentSlug !== undefined
@@ -1071,7 +1067,7 @@ export class AtelierService {
   async #applyChangeSet(changes: ChangeSet): Promise<ChangeSetResult> {
     const snap = await this.getSnapshot();
     const conflicts: OperationConflict[] = [];
-    const pages = new Map<string, PageDocument>();
+    const pages = new Map<string, Page>();
     const records = new Map<string, CollectionRecord>();
     // Later edits see the earlier ones, for example an answer and the decision it approves.
     let working = snap.records;
@@ -1327,7 +1323,7 @@ export class AtelierService {
     });
   }
 
-  async flushQueuedComments(
+  async sendQueuedComments(
     target: SignalTarget = "workspace",
   ): Promise<Signal | null> {
     return this.#change(async () => {
@@ -1341,15 +1337,9 @@ export class AtelierService {
       if (queued.length === 0) return null;
 
       const signal = await this.emitSignal({
-        mode: queued.length === 1 ? "single" : "batch",
         signalTarget: target,
         items: queued.map((c) => ({
-          action:
-            target === "self-dev"
-              ? "self-dev-edit"
-              : queued.length === 1
-                ? "comment"
-                : "batch-comments",
+          action: target === "self-dev" ? "self-dev-edit" : "comment",
           phase: c.phase,
           target: c.target,
           message: c.body,
@@ -1378,7 +1368,6 @@ export class AtelierService {
   // --- Signals & Inbox (Core Primitive) ---
 
   async emitSignal(input: {
-    readonly mode: SignalMode;
     readonly signalTarget?: SignalTarget;
     readonly items: readonly SignalItem[];
   }): Promise<Signal> {
@@ -1406,7 +1395,7 @@ export class AtelierService {
    */
   async claimNextPendingSignal(
     target?: SignalTarget,
-    leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
+    claimForMs: number = DEFAULT_CLAIM_MS,
     onSkipped?: (initiativeId: string) => void,
     /** Who asks. Without it, it is an agent that can do everything and has no name. */
     by?: Claimant,
@@ -1423,7 +1412,7 @@ export class AtelierService {
     await this.ensureInitialized();
     const claimed = await this.#tasks.claimNext(
       target,
-      leaseMs,
+      claimForMs,
       onSkipped,
       by,
       only,
@@ -1466,9 +1455,9 @@ export class AtelierService {
   async renewSignalClaim(
     id: string,
     claimId: string,
-    leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
+    claimForMs: number = DEFAULT_CLAIM_MS,
   ): Promise<Signal> {
-    return this.#tasks.renew(id, claimId, leaseMs);
+    return this.#tasks.renew(id, claimId, claimForMs);
   }
 
   /** Returns claimed work to the queue and invalidates the previous claim. */
@@ -1527,11 +1516,11 @@ export class AtelierService {
   /** Starts a task for what the user typed to an instance, which has it from the start. */
   async startMessage(
     message: string,
-    leaseMs: number,
+    claimForMs: number,
     by: Pick<InstanceClaimant, "agent" | "instance">,
   ): Promise<ClaimedWork> {
     await this.#assertWritable();
-    return this.#tasks.startMessage(message, leaseMs, by);
+    return this.#tasks.startMessage(message, claimForMs, by);
   }
 
   /** Call this when an instance has stopped working on tasks that no longer run. */
@@ -1742,7 +1731,7 @@ export class AtelierService {
   async ask(input: {
     readonly claimId: string;
     readonly taskIds: readonly string[];
-    readonly leaseMs?: number;
+    readonly claimForMs?: number;
     readonly question?: AskedQuestion;
     readonly more?: readonly AskedQuestion[];
     readonly id?: string;
@@ -1757,7 +1746,7 @@ export class AtelierService {
     }[];
     readonly answer?: string;
   }> {
-    const { claimId, taskIds, leaseMs, question, more = [], pages } = input;
+    const { claimId, taskIds, claimForMs, question, more = [], pages } = input;
     const support = await this.#questions();
     const { collection } = support;
     const lost = (await this.checkTasks(claimId, taskIds)).find((t) => !t.held);
@@ -1785,7 +1774,7 @@ export class AtelierService {
         [id, ...others.map((o) => o.id)].map((i) => ({ collection, id: i })),
       ),
       waitingPages: pages,
-      ...(leaseMs ? { leaseMs } : {}),
+      ...(claimForMs ? { claimForMs } : {}),
     });
     const record = await this.getRecord(collection, id);
     if (!record) throw new Error(`There is no question "${id}".`);
@@ -1866,12 +1855,12 @@ export class AtelierService {
   }
 
   /** Finishes all remaining work of a signal. Omitting `claimId` skips the ownership check. */
-  async acknowledgeSignal(
+  async finishSignal(
     id: string,
     summary: string,
     claimId?: string,
   ): Promise<Signal> {
-    return this.#tasks.acknowledge(id, summary, claimId);
+    return this.#tasks.finishSignal(id, summary, claimId);
   }
 
   /** Offers failed or skipped tasks to an agent again. */
@@ -1929,7 +1918,7 @@ export class AtelierService {
   async markArtifactsReconciled(ids?: readonly ArtifactId[]): Promise<{
     readonly reconciled: readonly ArtifactId[];
     readonly driftedCount: number;
-    readonly freshCount: number;
+    readonly upToDateCount: number;
   }> {
     return this.#change(async () => {
       const snap = await this.getSnapshot();
@@ -1948,35 +1937,35 @@ export class AtelierService {
       return {
         reconciled: targetIds,
         driftedCount: updated.drift.driftedCount,
-        freshCount: updated.drift.freshCount,
+        upToDateCount: updated.drift.upToDateCount,
       };
     });
   }
 
   // --- Core Archive Lifecycle Contract ---
 
-  async closeIteration(summary?: string): Promise<ArchivedIteration> {
+  async closeIteration(summary?: string): Promise<Iteration> {
     return this.#changeSource(async () => {
       const snap = await this.getSnapshot();
       const bundle = this.#getActiveBundle(snap.playbook.id);
       const archivePolicy = bundle?.archive ?? snap.playbook.archive;
 
       const settledPages = snap.pages.filter((p) => {
-        if (snap.iterationStates[p.slug] !== "settled") return false;
-        const tpl = resolveDocumentTemplate(p.docType, snap.templates);
+        if (snap.pageStates[p.slug] !== "settled") return false;
+        const tpl = resolvePageTemplate(p.pageType, snap.templates);
         return (tpl.archivePolicy ?? "archive-on-close") === "archive-on-close";
       });
 
       if (settledPages.length === 0) {
         throw new Error(
-          "No settled archivable pages ready to close. Align pages and satisfy the active Playbook's settlement policy first.",
+          "No settled archivable pages ready to close. Finish or reconcile the pages first, as the rules of the Playbook say.",
         );
       }
 
-      const pagesByPhase: Record<PhaseId, ArchivedIterationPage[]> = {};
+      const pagesByPhase: Record<PhaseId, IterationPage[]> = {};
       for (const p of settledPages) {
         const bucket = pagesByPhase[p.phase] ?? [];
-        bucket.push(toArchivedIterationPage(p));
+        bucket.push(toIterationPage(p));
         pagesByPhase[p.phase] = bucket;
       }
 
@@ -2041,7 +2030,7 @@ export class AtelierService {
       const nextNumber =
         snap.iterations.reduce((max, it) => Math.max(max, it.number), 0) + 1;
       const closedAt = nowIso();
-      const iteration: ArchivedIteration = {
+      const iteration: Iteration = {
         id: makeId("iter"),
         number: nextNumber,
         closedAt,
@@ -2054,9 +2043,7 @@ export class AtelierService {
           ? { collections: collectionsSnapshot }
           : {}),
         ...(customArtifacts ? { artifacts: customArtifacts } : {}),
-        ...(snap.impactReport.summary
-          ? { impactSummary: snap.impactReport.summary }
-          : {}),
+        ...(snap.impact.summary ? { impactSummary: snap.impact.summary } : {}),
       };
 
       await this.#repo.saveIteration(iteration);
@@ -2069,31 +2056,29 @@ export class AtelierService {
     });
   }
 
-  async listIterations(): Promise<readonly ArchivedIteration[]> {
+  async listIterations(): Promise<readonly Iteration[]> {
     const snap = await this.getSnapshot();
     return snap.iterations;
   }
 
-  // --- Impact (Core Raw Telemetry + Recorded Measures Store) ---
+  // --- Atelier Impact ---
 
-  async saveImpactReport(input: {
+  async saveImpact(input: {
     readonly summary: string;
-    readonly overallVerdict?: ImpactVerdict | null;
-    readonly recordedMeasures: readonly RecordedImpactMeasure[];
-  }): Promise<ImpactReportDocument> {
+    readonly outcome?: ImpactOutcome | null;
+    readonly recordedMeasures: readonly RecordedMeasure[];
+  }): Promise<StoredImpact> {
     return this.#change(async () => {
       await this.ensureInitialized();
-      const doc: ImpactReportDocument = {
+      const impact: StoredImpact = {
         summary: input.summary,
-        ...(input.overallVerdict
-          ? { overallVerdict: input.overallVerdict }
-          : {}),
+        ...(input.outcome ? { outcome: input.outcome } : {}),
         recordedMeasures: input.recordedMeasures,
         updatedAt: nowIso(),
       };
-      await this.#repo.saveImpactReport(doc);
+      await this.#repo.saveImpact(impact);
       this.#notify("workspace-updated");
-      return doc;
+      return impact;
     });
   }
 

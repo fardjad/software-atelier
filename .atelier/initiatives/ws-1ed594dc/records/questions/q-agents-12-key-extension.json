@@ -7,7 +7,7 @@
     "title": "Where do extensions that supply a key come from?",
     "prompt": "Such an extension handles your key or your company login, so it matters who can change its code.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "workspace-confirmed",

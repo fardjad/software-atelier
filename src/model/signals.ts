@@ -1,16 +1,10 @@
-import type { RecordRef, Task, TaskSource } from "./tasks.ts";
+import type { RecordRef, Task, TaskSource, TaskThread } from "./tasks.ts";
 import type { CommentTarget, PhaseId } from "./workspace.ts";
-
-export type SignalMode = "single" | "batch";
 
 export type SignalTarget = "workspace" | "self-dev";
 
 export type CoreSignalAction =
-  | "comment"
-  | "batch-comments"
-  | "update-downstream"
-  | "self-dev-edit"
-  | "message";
+  "comment" | "update-downstream" | "self-dev-edit" | "message";
 
 /** What the user typed in the console of an instance. */
 export const MESSAGE_ACTION = "message" satisfies CoreSignalAction;
@@ -31,7 +25,7 @@ export interface SignalItem {
   /** What the work is for, if it is something other than a comment. */
   readonly source?: TaskSource;
   /** Set for a reply: the first comment, and the built-in agent that handled the thread last. */
-  readonly thread?: { readonly id: string; readonly agent?: string };
+  readonly thread?: TaskThread;
   /** Tasks with the same value were sent to get one thing done, such as a whole plan. */
   readonly execution?: string;
   /** The settled record this item reports, so a task that waits for it does not get it twice. */
@@ -44,7 +38,6 @@ export interface SignalItem {
 
 export interface Signal {
   readonly id: string;
-  readonly mode: SignalMode;
   readonly signalTarget: SignalTarget;
   /** The initiative the work belongs to. Signals from before this field was added lack it. */
   readonly initiativeId?: string;
@@ -52,9 +45,9 @@ export interface Signal {
   /** The work for each item. The status and the fields below are derived from it. */
   readonly tasks: readonly Task[];
   /** `waiting` means that everything that is left waits for the user. */
-  readonly status: "pending" | "acknowledged" | "waiting" | "completed";
+  readonly status: "pending" | "claimed" | "waiting" | "completed";
   readonly createdAt: string;
-  readonly acknowledgedAt?: string;
+  readonly claimedAt?: string;
   /** Identifies the current claim, so an agent that lost its claim cannot complete the signal. */
   readonly claimId?: string;
   /** When the claim lapses and the signal is offered to listeners again. */
@@ -65,10 +58,10 @@ export interface Signal {
   readonly waitedMs?: number;
 }
 
-export const DEFAULT_CLAIM_LEASE_MS = 30 * 60 * 1000;
+export const DEFAULT_CLAIM_MS = 30 * 60 * 1000;
 
 /** True when an agent claimed the signal but its claim has lapsed. */
 export function isSignalClaimExpired(signal: Signal, nowMs: number): boolean {
-  if (signal.status !== "acknowledged") return false;
+  if (signal.status !== "claimed") return false;
   return !(Date.parse(signal.claimExpiresAt ?? "") > nowMs);
 }

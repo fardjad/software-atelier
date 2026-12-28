@@ -97,7 +97,7 @@ export function DriftPreviewModal({
               const checked = selected.has(node.id);
               const uniqueUpstreams = Array.from(
                 new Map(
-                  node.staleReasons.map((r) => [r.upstreamId, r]),
+                  node.driftReasons.map((r) => [r.upstreamId, r]),
                 ).values(),
               );
               return (

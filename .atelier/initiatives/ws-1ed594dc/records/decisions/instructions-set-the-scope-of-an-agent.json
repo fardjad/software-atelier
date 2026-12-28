@@ -6,7 +6,7 @@
     "title": "Instructions set the scope of an agent",
     "verdict": "Instructions tell an agent the scope of its work. Atelier does not check or enforce it for now. Different roles exist mainly so that you can use different models. Better security comes later.",
     "rationale": "This is much simpler, and an agent with shell access could get around checks in Atelier anyway. It replaces the earlier decision that operations check capabilities. The check that an accepted decision links to your approval stays.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "core-and-playbooks-register-operations"

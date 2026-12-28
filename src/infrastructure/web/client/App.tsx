@@ -34,7 +34,7 @@ import {
   type CommentTarget,
   type DocsExplorerReport,
   type PhaseId,
-  resolveDocumentTemplate,
+  resolvePageTemplate,
   type SearchHit,
   type TemplateBlockKind,
   type WorkspaceValidationReport,
@@ -606,7 +606,7 @@ export function App() {
 
   const activePageTemplate = useMemo(() => {
     if (!snapshot || !activePage) return null;
-    return resolveDocumentTemplate(activePage.docType, snapshot.templates);
+    return resolvePageTemplate(activePage.pageType, snapshot.templates);
   }, [snapshot, activePage]);
 
   if (versionsDiffer && !snapshot) {
@@ -654,7 +654,7 @@ export function App() {
   const unreadInbox = snapshot.inbox.filter((i) => !i.read).length;
 
   const activeSignals = snapshot.signals.filter(
-    (s) => s.status === "pending" || s.status === "acknowledged",
+    (s) => s.status === "pending" || s.status === "claimed",
   );
   const latestCompletedSignal =
     [...snapshot.signals]
@@ -701,7 +701,7 @@ export function App() {
   });
 
   const settledCount = snapshot.pages.filter(
-    (p) => snapshot.iterationStates[p.slug] === "settled",
+    (p) => snapshot.pageStates[p.slug] === "settled",
   ).length;
 
   const togglePhase = async (phase: PhaseId) => {
@@ -907,9 +907,9 @@ export function App() {
 
   const handleSelectSearchHit = (hit: SearchHit) => {
     setSearchOpen(false);
-    if (hit.kind === "doc" && hit.docRelPath) {
+    if (hit.kind === "docs" && hit.docsPath) {
       navigate(
-        { kind: "docs", docPath: hit.docRelPath },
+        { kind: "docs", docPath: hit.docsPath },
         activePhase,
         hit.anchorId,
       );
@@ -1318,7 +1318,6 @@ export function App() {
                 choosesAgent: true,
                 onPrimary: async (agent) => {
                   await emitSignal({
-                    mode: "single",
                     signalTarget: "workspace",
                     items: [
                       {
@@ -1630,7 +1629,7 @@ export function App() {
             activePage &&
             activePageTemplate &&
             (() => {
-              const activeIterState = snapshot.iterationStates[activePage.slug];
+              const activeIterState = snapshot.pageStates[activePage.slug];
               const activeDriftNode = snapshot.drift.nodes.find(
                 (n) => n.id === `page:${activePage.slug}`,
               );
@@ -1730,7 +1729,7 @@ export function App() {
                 return (
                   <ImpactView
                     key={`impact:${snapshot.playbook.id}:${snapshot.activeInitiativeId}`}
-                    report={snapshot.impactReport}
+                    report={snapshot.impact}
                     snapshot={snapshot}
                     onReload={() => void load()}
                   />
@@ -1739,7 +1738,7 @@ export function App() {
               return (
                 <ImpactReportView
                   initiativeTitle={snapshot.config.title}
-                  report={snapshot.impactReport}
+                  report={snapshot.impact}
                   playbook={snapshot.playbook}
                   snapshot={snapshot}
                   onSaved={() => void load()}
@@ -2333,7 +2332,6 @@ export function App() {
               : `Target: "${alignPreview.targetLabel}".`;
           const focusText = focusNote ? ` Focus: ${focusNote}.` : "";
           void emitSignal({
-            mode: "single",
             signalTarget: "workspace",
             items: [
               {
@@ -2430,7 +2428,6 @@ export function App() {
                         type="button"
                         onClick={() => {
                           void emitSignal({
-                            mode: "single",
                             signalTarget: "workspace",
                             items: [
                               {
@@ -2605,7 +2602,7 @@ export function App() {
                   void savePage({
                     slug,
                     phase,
-                    docType: selectedTemplate?.id ?? "note",
+                    pageType: selectedTemplate?.id ?? "note",
                     ...(parentSlug ? { parentSlug } : {}),
                     title: finalTitle,
                     summary:

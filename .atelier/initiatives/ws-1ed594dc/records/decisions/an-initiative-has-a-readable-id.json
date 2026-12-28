@@ -6,7 +6,7 @@
     "title": "An initiative has a readable id",
     "verdict": "The id of an initiative is a readable name that is unique in the workspace, such as software-atelier. It is the only id, and it is used everywhere: in addresses, commands, routes, results, and the name of the folder.",
     "rationale": "You see at once which initiative is meant, and there is no second name to store or to look up.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "addresses-contain-the-initiative"

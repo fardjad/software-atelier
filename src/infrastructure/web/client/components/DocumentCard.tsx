@@ -16,9 +16,9 @@ import {
   awaitedRecords,
   type Comment,
   type CommentTarget,
-  type DocumentTemplate,
-  type IterationState,
-  type PageDocument,
+  type Page,
+  type PageState,
+  type PageTemplate,
   type RecordRef,
   type Signal,
   type TemplateBlockKind,
@@ -50,9 +50,9 @@ interface PageDraft {
 }
 
 interface DocumentCardProps {
-  readonly page: PageDocument;
-  readonly iterationState?: IterationState;
-  readonly template: DocumentTemplate;
+  readonly page: Page;
+  readonly iterationState?: PageState;
+  readonly template: PageTemplate;
   readonly snapshot?: ClientSnapshot;
   readonly comments: readonly Comment[];
   readonly driftNode?: ArtifactDriftNode;
@@ -75,9 +75,7 @@ interface ParsedSectionBlock {
   readonly lines: string[];
 }
 
-function parseMarkdownSections(
-  page: PageDocument,
-): readonly ParsedSectionBlock[] {
+function parseMarkdownSections(page: Page): readonly ParsedSectionBlock[] {
   const lines = page.body.split("\n");
   const blocks: ParsedSectionBlock[] = [];
 
@@ -126,7 +124,7 @@ function parseMarkdownSections(
 }
 
 function renderMarkdownSections(
-  page: PageDocument,
+  page: Page,
   blocks: readonly ParsedSectionBlock[],
   comments: readonly Comment[],
   snapshot: ClientSnapshot | undefined,
@@ -376,7 +374,7 @@ export function DocumentCard({
       await savePage({
         slug: page.slug,
         phase: page.phase,
-        docType: page.docType,
+        pageType: page.pageType,
         order: page.order,
         title: title.trim(),
         summary: summary.trim(),
@@ -401,13 +399,10 @@ export function DocumentCard({
     }
   };
 
-  const runTemplateAction = async (
-    action: DocumentTemplate["actions"][number],
-  ) => {
+  const runTemplateAction = async (action: PageTemplate["actions"][number]) => {
     setRunningActionId(action.id);
     try {
       await emitSignal({
-        mode: "single",
         signalTarget: "workspace",
         items: [
           {
@@ -517,7 +512,7 @@ export function DocumentCard({
                       <Sparkles className="h-3.5 w-3.5" />
                     )}
                     {activeForAction
-                      ? activeForAction.status === "acknowledged"
+                      ? activeForAction.status === "claimed"
                         ? `${act.label} (working…)`
                         : `${act.label} (waiting…)`
                       : act.label}
@@ -660,7 +655,6 @@ export function DocumentCard({
                         type="button"
                         onClick={() =>
                           void emitSignal({
-                            mode: "single",
                             items: [
                               {
                                 action: "comment",
@@ -713,8 +707,8 @@ export function DocumentCard({
               <div className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 <span>
-                  Upstream changed ({driftNode.staleReasons.length} dependenc
-                  {driftNode.staleReasons.length === 1 ? "y" : "ies"})
+                  Upstream changed ({driftNode.driftReasons.length} dependenc
+                  {driftNode.driftReasons.length === 1 ? "y" : "ies"})
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -727,7 +721,6 @@ export function DocumentCard({
                       type="button"
                       onClick={() =>
                         void emitSignal({
-                          mode: "single",
                           items: [
                             {
                               action: "update-downstream",
@@ -765,15 +758,15 @@ export function DocumentCard({
               when the page matches what it depends on.
             </p>
             <ul className="mt-2 space-y-0.5 text-[11px] opacity-90">
-              {driftNode.staleReasons.slice(0, 4).map((r) => (
+              {driftNode.driftReasons.slice(0, 4).map((r) => (
                 <li key={r.upstreamId}>
                   • <strong>{r.upstreamLabel}</strong> ({r.upstreamPhase}) —{" "}
                   {r.reason}
                 </li>
               ))}
-              {driftNode.staleReasons.length > 4 && (
+              {driftNode.driftReasons.length > 4 && (
                 <li>
-                  • +{driftNode.staleReasons.length - 4} more upstream changes
+                  • +{driftNode.driftReasons.length - 4} more upstream changes
                 </li>
               )}
             </ul>

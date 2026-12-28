@@ -307,7 +307,7 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
         .filter((t) => t.blocks.includes("executable-plan-spec"))
         .map((t) => t.id),
     );
-    if (input.pages.some((p) => planTemplateIds.has(p.docType))) return [];
+    if (input.pages.some((p) => planTemplateIds.has(p.pageType))) return [];
 
     return (input.records?.plan ?? []).flatMap((rec): ValidationIssue[] => {
       const plan = rec.data as unknown as ExecutablePlan;

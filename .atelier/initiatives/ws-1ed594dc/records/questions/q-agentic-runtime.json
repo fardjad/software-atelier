@@ -7,7 +7,7 @@
     "title": "Who should run the agents?",
     "prompt": "Today you start an agent such as Claude Code, it listens for signals, and it does both the reasoning and the edits. The handoff wants Atelier to start its own Pi agents. You would configure an architect and an editor, and the strong model would pass routine edits to the cheaper one. Atelier would then also handle model credentials, sessions, and agent failures. Details are on the page Built-in agent workers.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "external-first",

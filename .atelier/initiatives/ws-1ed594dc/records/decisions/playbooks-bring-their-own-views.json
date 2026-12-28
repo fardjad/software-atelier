@@ -6,7 +6,7 @@
     "title": "Playbooks bring their own screens",
     "verdict": "A Playbook has to bring three screens: the overview of an initiative, the cover of a phase, and Atelier Impact. Core has no plain screens for a Playbook that leaves one out. Instead, Atelier says which one is missing. Core provides only what is around them, such as the header, the sidebar, and the addresses.",
     "rationale": "Every Playbook works in its own way, so it shows its work in its own way. Core stays simpler, because it does not need a second version of each screen.\n\n**What each screen shows**, for example in the Hyperagentic Playbook, which you use:\n\n- **Overview:** the title and goal, a bar that shows how much is completed, a notice about drift, and a card for each phase.\n- **Cover of a phase:** the goal, the pages, a button for a new page, and the completion criteria, such as no open questions left.\n- **Atelier Impact:** the measures, and how many one-way decisions are accepted.\n\n**Example of a missing screen:** somebody writes a Playbook for meeting notes and forgets the cover of a phase. When they open the phase Follow up, Atelier says that the Playbook has no cover for its phases. They add it, and the phase opens.\n\n**What this costs:** a new Playbook always needs a little code. Today, a file with its phases and kinds of pages is enough. An extension that only adds to an existing Playbook is not affected, because that Playbook already has the screens.\n\nThe plain screens still exist in the code. The plan One language everywhere removes them.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "the-embedded-playbook-has-no-privileges",

@@ -7,7 +7,7 @@
     "title": "What happens to the old names?",
     "prompt": "Version 0.2.0 is published, so scripts and extensions of others can use the old names. Your workspace is upgraded in every case.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "remove",

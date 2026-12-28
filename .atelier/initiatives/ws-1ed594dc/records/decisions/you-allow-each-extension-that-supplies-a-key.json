@@ -6,7 +6,7 @@
     "title": "You allow each extension that supplies a key",
     "verdict": "Extensions that supply a key come from the workspace. Each person allows one on their machine before it gets a login, and again when its code changes.",
     "rationale": "A team can share an extension, but nobody can change unnoticed what handles your key. See [Model access and connections](page:solution-agent-access).",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "atelier-manages-the-access-to-models"

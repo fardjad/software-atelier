@@ -53,7 +53,7 @@ const KIND_LABELS: Readonly<Record<string, string>> = {
 
 function kindIcon(kind: SearchRecordKind) {
   switch (kind) {
-    case "doc":
+    case "docs":
       return <BookOpen className="h-3.5 w-3.5 shrink-0" />;
     case "page":
       return <FileText className="h-3.5 w-3.5 shrink-0" />;

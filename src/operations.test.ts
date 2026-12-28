@@ -6,7 +6,7 @@ import { AtelierService } from "./application/atelier-service.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -35,9 +35,9 @@ const DECISION = {
 async function open(pages: Readonly<Record<string, readonly string[]>>) {
   const dir = await workspace();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
   await service.ensureInitialized("A");
   const decide = (id: string, data: object = {}) =>
@@ -57,7 +57,7 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
     service.upsertPage({
       slug,
       phase: "discuss",
-      docType: "note",
+      pageType: "note",
       title: slug,
       summary: "",
       body,
@@ -75,7 +75,7 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
         slug,
         drift.nodes
           .find((n) => n.id === `page:${slug}`)
-          ?.staleReasons.map((r) => r.upstreamId)
+          ?.driftReasons.map((r) => r.upstreamId)
           .sort(),
       ]),
     );
@@ -153,7 +153,7 @@ test("the CLI runs an operation of an extension, and the agent instructions list
 }, 20_000);
 
 test("a Playbook offers its operations only to initiatives that use it", () => {
-  const [builtin] = BUILTIN_PLAYBOOK_BUNDLES;
+  const [builtin] = EMBEDDED_PLAYBOOK_BUNDLES;
   if (!builtin) throw new Error("No Playbook");
   const operation = (name: string) => ({
     name,
@@ -218,7 +218,7 @@ test("saving a page keeps it drifted, and aligning clears it", async () => {
 test("only a changed text marks what directly depends on it, until someone checks it", async () => {
   const { decide, savePage, drifted } = await open({ roles: ["dec-a"] });
   await decide("dec-new");
-  await decide("dec-a", { dependsOn: ["dec-new"], reversalCost: "hard" });
+  await decide("dec-a", { dependsOn: ["dec-new"], reversalCost: "one-way" });
   await decide("dec-new", { verdict: "Changed further away." });
   expect(await drifted()).toEqual({ roles: [] });
 
@@ -466,7 +466,7 @@ test("validation warns about an accepted decision without a page", async () => {
 });
 
 test("a decision that belongs to a closed iteration needs no page", async () => {
-  const [bundle] = BUILTIN_PLAYBOOK_BUNDLES;
+  const [bundle] = EMBEDDED_PLAYBOOK_BUNDLES;
   const validate = bundle?.validators ?? [];
   const decision = {
     id: "dec-old",
@@ -511,9 +511,9 @@ test("the example in the extension guide works", async () => {
   });
   const page = { slug: "a", phase: "discuss", title: "A", summary: "" };
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
   await service.ensureInitialized();
   const { revision } = await service.upsertPage({
@@ -551,7 +551,7 @@ test("context shows a decision, its revision, and the pages that depend on it", 
   });
   expect((await service.getContextFor("page:roles")).driftNode).toEqual({
     drifted: true,
-    staleReasons: [
+    driftReasons: [
       expect.objectContaining({ upstreamId: "record:decisions:dec-a" }),
     ],
   });

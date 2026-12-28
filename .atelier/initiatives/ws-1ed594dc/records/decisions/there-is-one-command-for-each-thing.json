@@ -6,7 +6,7 @@
     "title": "There is one command for each thing",
     "verdict": "Records of a Playbook are only reached through the Playbook, such as atelier hyperagentic record get decisions. There is no shorter form without it.",
     "rationale": "There is one way to do it, and the command always shows where the records come from.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "a-playbook-has-its-own-commands-and-routes"

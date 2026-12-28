@@ -5,10 +5,10 @@
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { threadOfItem } from "../../application/conversation.ts";
 import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
 import { describeTask } from "../../application/signal-tasks.ts";
 import type { InstanceClaimant } from "../../application/task-routing.ts";
+import { threadOfItem } from "../../application/threads.ts";
 import {
   MESSAGE_ACTION,
   type Role,
@@ -80,7 +80,7 @@ export type StartInstance = (
 
 export interface ControllerTimes {
   /** After this without a renewal, others can have the tasks. */
-  readonly leaseMs: number;
+  readonly claimForMs: number;
   readonly renewMs: number;
   /** An instance pauses this long before its claim ends. */
   readonly marginMs: number;
@@ -94,7 +94,7 @@ export interface ControllerTimes {
 }
 
 export const CONTROLLER_TIMES: ControllerTimes = {
-  leaseMs: 3 * 60_000,
+  claimForMs: 3 * 60_000,
   renewMs: 30_000,
   marginMs: 10_000,
   activeMs: 60_000,
@@ -593,7 +593,7 @@ export function createController(options: {
     const input = {
       ...call,
       claimId: work.claimId,
-      leaseMs: times.leaseMs,
+      claimForMs: times.claimForMs,
     };
     let outcome: unknown;
     try {
@@ -619,7 +619,7 @@ export function createController(options: {
       call.taskIds,
       call.result === "skipped" ? status.skipped : call.result,
     );
-    work.claimUntil = Date.now() + times.leaseMs;
+    work.claimUntil = Date.now() + times.claimForMs;
     if (instance) sendClaim(instance);
     publishGroup(work);
     schedule();
@@ -651,7 +651,7 @@ export function createController(options: {
       await callUntilAnswered("ask", {
         ...call,
         claimId: work.claimId,
-        leaseMs: times.leaseMs,
+        claimForMs: times.claimForMs,
       })
     ).answer as Asked;
     const { question, more = [], answer } = asked;
@@ -691,7 +691,7 @@ export function createController(options: {
       } = (await app.call("continue", {
         agent: instance.roleId,
         instance: instance.id,
-        leaseMs: times.leaseMs,
+        claimForMs: times.claimForMs,
         taskIds: waiting,
       })) as {
         readonly work?: ClaimedWork;
@@ -1080,7 +1080,7 @@ export function createController(options: {
       claimId: work.claimId,
       signalIds: work.signalIds,
       taskIds: open,
-      ...(renew ? { leaseMs: times.leaseMs } : {}),
+      ...(renew ? { claimForMs: times.claimForMs } : {}),
     })) as { readonly tasks: readonly HeldTask[]; readonly until?: string };
     if (instance.work !== work || work.stopping) return;
     const lost = tasks.filter((t) => !t.held && openTasks(work).includes(t.id));
@@ -1142,7 +1142,7 @@ export function createController(options: {
   const claimEnd = ({ signal, claimId }: ClaimedWork) =>
     Date.parse(
       signal.tasks.find((t) => t.claimId === claimId)?.claimExpiresAt ?? "",
-    ) || Date.now() + times.leaseMs;
+    ) || Date.now() + times.claimForMs;
 
   const newWork = (instance: Instance, claimed: Claimed): Work => {
     const works = [claimed, ...claimed.together];
@@ -1320,7 +1320,7 @@ export function createController(options: {
         text,
         agent: instance.roleId,
         instance: instance.id,
-        leaseMs: times.leaseMs,
+        claimForMs: times.claimForMs,
       })) as Claimed;
     } catch (error) {
       if (!work) instance.status = "idle";
@@ -1468,10 +1468,10 @@ export function createController(options: {
     const claimed = (await app.call("claim", {
       agent: role.id,
       instance: id,
-      leaseMs: times.leaseMs,
+      claimForMs: times.claimForMs,
       ...threads,
     } satisfies Omit<InstanceClaimant, "initiativeId"> & {
-      readonly leaseMs: number;
+      readonly claimForMs: number;
     })) as Claimed | null;
     if (!claimed) return false;
     const instance = instances.get(id) ?? start(role, id);
@@ -1841,8 +1841,7 @@ function promptFor(
   return items
     .map((item) => {
       const { title, source } = describeTask(item);
-      const { target, answer, dependsOn, context, conversation, metadata } =
-        item;
+      const { target, answer, dependsOn, context, thread, metadata } = item;
       const answers = item.answers ?? (answer ? [answer] : []);
       const checks = item.checks?.map((check, i) => `${i + 1}. ${check}`);
       const selected = target?.textSelection?.quote;
@@ -1866,8 +1865,8 @@ function promptFor(
         ...answers.map(
           (a) => `The answer you waited for:\n${JSON.stringify(a)}`,
         ),
-        ...(conversation && !knowsThread
-          ? [`### What came before\n\n${conversation}`]
+        ...(thread?.earlier && !knowsThread
+          ? [`### What came before\n\n${thread.earlier}`]
           : []),
         ...(context ? [`### What came before\n\n${context}`] : []),
       ].join("\n\n");

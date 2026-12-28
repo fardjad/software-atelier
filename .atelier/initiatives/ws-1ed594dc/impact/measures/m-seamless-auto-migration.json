@@ -1,6 +1,6 @@
 {
   "id": "m-seamless-auto-migration",
-  "metric": "Automatic deterministic v1 -> v2 upgrade when opening a legacy v1 .atelier/ workspace",
+  "name": "Automatic deterministic v1 -> v2 upgrade when opening a legacy v1 .atelier/ workspace",
   "target": "0 data loss and validate --strict 0 errors/warnings",
   "observed": "Both fixture test and real repo .atelier/ auto-migrated to v2.0.0 with 0 data loss (8 pages, 102 records, 0 errors, 0 warnings)",
   "status": "met",

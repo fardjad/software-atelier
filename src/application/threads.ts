@@ -12,14 +12,14 @@ const MAX_LENGTH = 1000;
 const cut = (text: string) =>
   text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH - 1)}…` : text;
 
-/** The thread that a request belongs to. A comment without a reply is a thread as well. */
+/** The thread that a task belongs to. A comment without a reply is a thread as well. */
 export function threadOfItem(item: SignalItem | undefined): string | undefined {
   if (item?.thread) return item.thread.id;
   const id = item?.metadata?.commentId;
   return typeof id === "string" ? id : undefined;
 }
 
-/** What a request has to say about the thread of its comment. */
+/** What a signal has to say about the thread of its comment. */
 export function threadFor(
   comments: readonly Comment[],
   comment: Comment,
@@ -30,7 +30,7 @@ export function threadFor(
 }
 
 /** What the thread was about so far, for an agent that has not seen it. */
-export function conversationText(
+export function threadText(
   comments: readonly Comment[],
   thread: string,
   /** The replies that the agent gets as its tasks. */

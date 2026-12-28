@@ -11,7 +11,7 @@ import {
   type PlaybookPageStatusProps,
 } from "../../client.ts";
 import {
-  type PageDocument,
+  type Page,
   type PhaseId,
   recordArtifactId,
 } from "../../model/index.ts";
@@ -94,7 +94,7 @@ export function GrillDialog({
   onClose,
   onStarted,
 }: {
-  readonly page: PageDocument;
+  readonly page: Page;
   readonly snapshot: ClientSnapshot;
   readonly onClose: () => void;
   readonly onStarted: () => void;
@@ -249,7 +249,6 @@ export function GrillPhaseDialog({
     e.preventDefault();
     try {
       await emitSignal({
-        mode: "single",
         signalTarget: "workspace",
         items: [
           {

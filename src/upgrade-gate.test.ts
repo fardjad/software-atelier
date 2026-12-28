@@ -16,23 +16,23 @@ import { createUsageLog } from "./infrastructure/agents/usage-log.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-const PLAYBOOK = BUILTIN_PLAYBOOK_BUNDLES[0]?.manifest;
+const PLAYBOOK = EMBEDDED_PLAYBOOK_BUNDLES[0]?.manifest;
 if (!PLAYBOOK) throw new Error("No Playbook");
 const PLAYBOOK_VERSION = PLAYBOOK.dataVersion ?? 1;
 
 function open(dir: string) {
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
   return { service, events };
 }
@@ -65,7 +65,7 @@ async function sendComment(service: AtelierService) {
     target: { kind: "page", id: "spec", label: "Spec" },
     body: "Shorter",
   });
-  await service.flushQueuedComments();
+  await service.sendQueuedComments();
   return comment;
 }
 
@@ -190,18 +190,31 @@ describe("an older workspace", () => {
     expect(after.stdout).toContain("Text");
   }, 20_000);
 
+  test("gets only the instructions for the versions after its own", async () => {
+    const { dir } = await workspace();
+    for (let version = 1; version < CORE_DATA_VERSION; version++) {
+      await write(join(dir, "workspace.json"), { coreDataVersion: version });
+      const prompt = (await gateOf(dir))?.prompt ?? "";
+      const named = [...prompt.matchAll(/^Version (\d+):$/gm)].map(([, v]) =>
+        Number(v),
+      );
+      expect(Math.min(...named)).toBe(version + 1);
+      expect(Math.max(...named)).toBe(CORE_DATA_VERSION);
+    }
+  });
+
   test("cannot be written by a service that nobody asked first", async () => {
     const { dir, a } = await workspace();
     await ageGit(dir);
     const before = await contentOf(dir);
     const repo = new FilesystemWorkspaceRepository(
       dir,
-      BUILTIN_PLAYBOOK_BUNDLES,
+      EMBEDDED_PLAYBOOK_BUNDLES,
     );
     const page = {
       slug: "x",
       phase: "discuss",
-      docType: "note",
+      pageType: "note",
       order: 1,
       title: "X",
       summary: "",
@@ -531,6 +544,10 @@ describe("Playbooks", () => {
       playbookId: "x",
       playbookDataVersion: 1,
     });
+    const versions = join(dir, ".local", "versions.json");
+    const local = await read(versions);
+    local.initiatives[a].playbookDataVersion = 1;
+    await write(versions, local);
     return { dir, a };
   }
 

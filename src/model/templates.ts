@@ -2,14 +2,14 @@ import type { SignalAction } from "./signals.ts";
 import type { PhaseId } from "./workspace.ts";
 
 /**
- * Core only knows the universal fallback `"note"` document type.
+ * Core only knows the universal fallback page type `"note"`.
  * All methodology-specific template IDs are declared by Playbooks and Extensions.
  */
-export type CoreDocumentType = "note";
-export type DocumentType = CoreDocumentType | (string & {});
+export type CorePageType = "note";
+export type PageType = CorePageType | (string & {});
 
 /**
- * Core ships only 2 document page blocks (`guidance-banner` and `markdown-sections`).
+ * Core ships only 2 page blocks (`guidance-banner` and `markdown-sections`).
  * All other blocks are registered by Playbooks and Extensions via the public client registry.
  */
 export type CoreTemplateBlockKind = "guidance-banner" | "markdown-sections";
@@ -39,20 +39,20 @@ export interface TemplateCapabilities {
   readonly sectionComments: boolean;
 }
 
-export interface DocumentTemplate {
-  readonly id: DocumentType;
+export interface PageTemplate {
+  readonly id: PageType;
   readonly label: string;
   readonly description: string;
   readonly defaultPhase: PhaseId;
   readonly defaultSlug: string;
   readonly defaultOrder: number;
-  /** Optional parent document slug so child templates nest cleanly under a section parent in the sidebar tree. */
+  /** Optional slug of a parent page, so child templates nest cleanly under a section parent in the sidebar tree. */
   readonly defaultParentSlug?: string;
   readonly defaultTitle: string;
   readonly defaultSummary: string;
   readonly guidance: string;
   readonly initialBody: string;
-  /** Whether a fresh workspace automatically scaffolds one document of this template. */
+  /** Whether a new initiative automatically gets one page of this template. */
   readonly autoScaffold: boolean;
   /** Optional phase-flow participation override (defaults to `"auto"`). */
   readonly phaseFlow?: TemplatePhaseFlowMode;
@@ -64,7 +64,7 @@ export interface DocumentTemplate {
   readonly source: "builtin" | "custom";
 }
 
-export const FALLBACK_NOTE_TEMPLATE: DocumentTemplate = {
+export const FALLBACK_NOTE_TEMPLATE: PageTemplate = {
   id: "note",
   label: "Freeform Note",
   description:
@@ -91,11 +91,11 @@ export const FALLBACK_NOTE_TEMPLATE: DocumentTemplate = {
  * Merges base Playbook templates with Extension-defined custom templates.
  * Custom templates with the same `id` override the base definition; new IDs extend the set.
  */
-export function mergeDocumentTemplates(
-  baseTemplates: readonly DocumentTemplate[],
-  customTemplates: readonly DocumentTemplate[] = [],
-): readonly DocumentTemplate[] {
-  const byId = new Map<string, DocumentTemplate>();
+export function mergePageTemplates(
+  baseTemplates: readonly PageTemplate[],
+  customTemplates: readonly PageTemplate[] = [],
+): readonly PageTemplate[] {
+  const byId = new Map<string, PageTemplate>();
   for (const tpl of baseTemplates) {
     byId.set(tpl.id, tpl);
   }
@@ -107,12 +107,12 @@ export function mergeDocumentTemplates(
   );
 }
 
-export function resolveDocumentTemplate(
-  docType: DocumentType,
-  templates: readonly DocumentTemplate[],
-): DocumentTemplate {
+export function resolvePageTemplate(
+  pageType: PageType,
+  templates: readonly PageTemplate[],
+): PageTemplate {
   return (
-    templates.find((t) => t.id === docType) ??
+    templates.find((t) => t.id === pageType) ??
     templates.find((t) => t.id === "note") ??
     FALLBACK_NOTE_TEMPLATE
   );

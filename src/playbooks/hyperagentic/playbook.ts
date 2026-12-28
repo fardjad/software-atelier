@@ -13,17 +13,17 @@ import { QUESTIONS } from "./questions.ts";
 import { requestDecisionTask } from "./request-decision-task.ts";
 import { HYPERAGENTIC_ROLES } from "./roles.ts";
 import { registerHyperagenticServerRoutes } from "./server.ts";
-import { DEFAULT_DOCUMENT_TEMPLATES } from "./templates.ts";
+import { DEFAULT_PAGE_TEMPLATES } from "./templates.ts";
 import {
   HYPERAGENTIC_DATA_VERSION,
   HYPERAGENTIC_UPGRADES,
 } from "./upgrades.ts";
 import { HYPERAGENTIC_VALIDATORS } from "./validators.ts";
 
-export const DEFAULT_PLAYBOOK_ID = "hyperagentic-software";
+export const EMBEDDED_PLAYBOOK_ID = "hyperagentic-software";
 
 export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
-  id: DEFAULT_PLAYBOOK_ID,
+  id: EMBEDDED_PLAYBOOK_ID,
   name: "Hyperagentic Software Playbook",
   description:
     "Opinionated 4-phase engineering playbook combining problem grounding, reversal-cost decision triage, domain modeling, and constraint-first executable plans.",
@@ -34,8 +34,8 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
   highLeveragePhases: ["discuss", "model", "plan"],
   templateDependencies: [
     {
-      fromDocType: "hypotheses-measures",
-      dependsOnDocType: "problem-brief",
+      fromPageType: "solution-measures",
+      dependsOnPageType: "problem-brief",
       reason: "Solution direction & measures build on Problem Brief",
     },
   ],
@@ -77,8 +77,8 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
           id: "discover-problem-brief",
           label: "Problem Brief drafted",
           rule: {
-            kind: "doc-type-progressed",
-            docType: "problem-brief",
+            kind: "page-type-progressed",
+            pageType: "problem-brief",
             minCount: 1,
           },
         },
@@ -126,8 +126,8 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
           id: "discuss-hypotheses",
           label: "Solution Direction & quantifiable measures defined",
           rule: {
-            kind: "doc-type-progressed",
-            docType: "hypotheses-measures",
+            kind: "page-type-progressed",
+            pageType: "solution-measures",
             minCount: 1,
           },
         },
@@ -135,8 +135,8 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
           id: "discuss-log",
           label: "Decision Log document drafted",
           rule: {
-            kind: "doc-type-progressed",
-            docType: "decision-log",
+            kind: "page-type-progressed",
+            pageType: "decision-log",
             minCount: 1,
           },
         },
@@ -146,7 +146,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
           rule: {
             kind: "linked-to-phase",
             sourcePhases: ["discover"],
-            sourceDocTypes: ["problem-brief"],
+            sourcePageTypes: ["problem-brief"],
           },
         },
         {
@@ -193,8 +193,8 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
           id: "model-domain-doc",
           label: "Domain Model & Invariants drafted",
           rule: {
-            kind: "doc-type-progressed",
-            docType: "domain-model",
+            kind: "page-type-progressed",
+            pageType: "domain-model",
             minCount: 1,
           },
         },
@@ -202,8 +202,8 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
           id: "model-boundaries-doc",
           label: "Use Cases & Boundaries drafted",
           rule: {
-            kind: "doc-type-progressed",
-            docType: "architecture-boundaries",
+            kind: "page-type-progressed",
+            pageType: "architecture-boundaries",
             minCount: 1,
           },
         },
@@ -252,8 +252,8 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
           id: "plan-doc",
           label: "Executable Plan page drafted",
           rule: {
-            kind: "doc-type-progressed",
-            docType: "executable-plan",
+            kind: "page-type-progressed",
+            pageType: "executable-plan",
             minCount: 1,
           },
         },
@@ -280,11 +280,11 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       ],
     },
   ],
-  templates: DEFAULT_DOCUMENT_TEMPLATES,
+  templates: DEFAULT_PAGE_TEMPLATES,
   skillFragment: `## Embedded Playbook: Hyperagentic Software (v2.0.0)
 
 Registered collections (accessed via uniform \`atelier record <list|get|upsert|delete> --collection <name>\`):
-- \`decisions\` — reversal-cost decisions (\`hard\` / \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
+- \`decisions\` — reversal-cost decisions (\`one-way\` or \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
 - \`questions\` — structured Open Questions (\`status: "open" | "answered"\`, \`options[]\`)
 - \`grillings\` — the last grilling of a page, with its rounds. Only change it with the operations for it
 - \`glossary\` — ubiquitous-language terms (\`area\`, \`term\`, \`definition\`)
@@ -352,9 +352,9 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
     ),
 };
 
-export const BUILTIN_PLAYBOOKS: readonly Playbook[] = [
+export const EMBEDDED_PLAYBOOKS: readonly Playbook[] = [
   DEFAULT_HYPERAGENTIC_PLAYBOOK,
 ];
-export const BUILTIN_PLAYBOOK_BUNDLES: readonly PlaybookBundle[] = [
+export const EMBEDDED_PLAYBOOK_BUNDLES: readonly PlaybookBundle[] = [
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 ];

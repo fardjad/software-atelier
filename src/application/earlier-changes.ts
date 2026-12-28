@@ -1,7 +1,7 @@
 /** Tells an agent what happened to its page or record since the user asked for the change. */
 import { isTaskFinal, type Signal, type Task } from "../model/index.ts";
-import { threadOfItem } from "./conversation.ts";
 import { artifactOf, nameOf, touches } from "./task-routing.ts";
+import { threadOfItem } from "./threads.ts";
 
 const MAX_LISTED = 5;
 const MAX_LENGTH = 300;

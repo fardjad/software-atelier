@@ -24,7 +24,7 @@ import type { LoadedWorkspaceExtension } from "../infrastructure/extensions/work
 import { FilesystemWorkspaceRepository } from "../infrastructure/persistence/filesystem-workspace-repository.ts";
 import { startAtelierServer } from "../infrastructure/web/server.ts";
 import type { Signal } from "../model/index.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "../playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "../playbooks/index.ts";
 
 export { accessTo, SLOWER } from "./agent-setup.ts";
 
@@ -37,7 +37,7 @@ afterEach(async () => {
 });
 
 export const FAST: Partial<ControllerTimes> = {
-  leaseMs: 900,
+  claimForMs: 900,
   renewMs: 150,
   marginMs: 300,
   activeMs: 900,
@@ -131,10 +131,10 @@ export async function setUpAgents(
   const open = (origin: "browser" | "cli") => {
     const events = new InMemoryEventBus();
     const service = new AtelierService(
-      new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+      new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       events,
       {
-        playbooks: BUILTIN_PLAYBOOK_BUNDLES,
+        playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
         origin,
         changes: new GitChangeTracker(dir),
       },
@@ -247,7 +247,7 @@ export async function setUpAgents(
       author: "human",
       ...(agent ? { agent } : {}),
     });
-    const signal = await user.flushQueuedComments();
+    const signal = await user.sendQueuedComments();
     if (!signal) throw new Error("Nothing was sent");
     return { id, signal };
   };

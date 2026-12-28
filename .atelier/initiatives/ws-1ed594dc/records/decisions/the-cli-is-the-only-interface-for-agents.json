@@ -6,7 +6,7 @@
     "title": "The CLI is the only interface for agents",
     "verdict": "Keep the atelier CLI as the sole agent interface for this iteration; defer optional MCP server mode.",
     "rationale": "Zero setup, works with every coding agent and CI script, and enables direct before/after byte and token benchmarks.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "replaced",
     "dependsOn": [],
     "linkedPhases": [

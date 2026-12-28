@@ -6,7 +6,7 @@ import {
   type Operation,
   type OperationContext,
   type OperationResult,
-  type PageDocument,
+  type Page,
   pageArtifactId,
   recordArtifactId,
   type SignalItem,
@@ -223,7 +223,7 @@ async function save(
     ],
   });
   if (conflicts.length === 0) {
-    await ctx.align({
+    await ctx.reconcile({
       [recordArtifactId("grillings", grilling.id)]: grilling.dependsOn,
     });
   }
@@ -305,9 +305,11 @@ export const startGrilling = define(
 );
 
 /** The steps of a plan are in a record next to its page. */
-const dependenciesOf = (page: PageDocument, records: CollectionRecordsMap) => [
+const dependenciesOf = (page: Page, records: CollectionRecordsMap) => [
   pageArtifactId(page.slug),
-  ...(page.docType === "executable-plan" && records.plan?.length ? [PLAN] : []),
+  ...(page.pageType === "executable-plan" && records.plan?.length
+    ? [PLAN]
+    : []),
 ];
 
 export const saveGrillingRound = define(

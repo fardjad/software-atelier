@@ -6,7 +6,7 @@
     "title": "The embedded Playbook has no privileges",
     "verdict": "Ship Software Atelier as Core + Embedded Playbook (Hyperagentic) with Extensions applied per project or package. The Embedded Playbook uses the exact same public contract (phases, covers, measures, templates, alignment policy, UI blocks/views, backend API routes, and CLI primitives) as any external Extension, with zero privileged internal Core APIs.",
     "rationale": "Ensures anyone can author an equally capable Playbook (RFC, incident review, migration, custom DDD) without forking Core or hitting hidden internal hooks.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "core-knows-no-templates-of-a-playbook",

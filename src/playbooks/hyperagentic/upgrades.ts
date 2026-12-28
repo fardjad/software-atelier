@@ -1,7 +1,7 @@
 /** How a coding agent upgrades the data of this Playbook. Entries for older versions stay. */
 import type { DataUpgrade } from "../../model/index.ts";
 
-export const HYPERAGENTIC_DATA_VERSION = 2;
+export const HYPERAGENTIC_DATA_VERSION = 3;
 
 export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
   {
@@ -16,5 +16,12 @@ export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
 - In \`.local/agents/usage/<id>.jsonl\`, change the \`roleId\` \`scout\` to \`researcher\`.
 - In \`.local/agents/runs/<id>/\`, change the \`roleId\` \`scout\` to \`researcher\` in every \`run-*.json\`. In every \`run-*.jsonl\`, change entries of the kind \`scout\` to the kind \`helper\`, and add \`"name": "Researcher"\` to them.
 - Leave the names of instances, such as \`scout-1\`, as they are. They are history.`,
+  },
+  {
+    to: 3,
+    git: `
+- In \`initiatives/<id>/records/decisions/\` and \`initiatives/<id>/records/questions/\`, change the value \`hard\` of \`reversalCost\` in \`data\` to \`one-way\`.
+- In \`initiatives/<id>/records/plan/\`, rename the field \`metric\` of each entry of \`measures\` in \`data\` to \`name\`.
+- In \`initiatives/<id>/pages/*.md\`, change the \`type\` \`hypotheses-measures\` in the header to \`solution-measures\`. In \`initiatives/<id>/iterations/*.json\`, change the same value of \`pageType\`.`,
   },
 ];

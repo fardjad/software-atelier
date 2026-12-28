@@ -38,8 +38,8 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
           .join("\n"),
         phase: d.linkedPhases?.[0] ?? "discuss",
         dependsOn: d.dependsOn ?? [],
-        driftWeight: d.reversalCost === "hard" ? "hard" : "normal",
-        sectionTitle: d.reversalCost === "hard" ? "One-way door" : "Cheap door",
+        sectionTitle:
+          d.reversalCost === "one-way" ? "One-way door" : "Cheap door",
       };
     },
   },

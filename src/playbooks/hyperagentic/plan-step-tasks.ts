@@ -14,7 +14,7 @@ export const PLAN_REPORT_SOURCE = "plan-report";
 export const planStepTasks: TaskSourceHandler = {
   kind: PLAN_STEP_SOURCE,
   // Acknowledging a whole request does not say that each of its steps is done.
-  ackMeansDone: false,
+  finishesWithSignal: false,
   collection: "plan",
 
   needs: (stepId, records) => {

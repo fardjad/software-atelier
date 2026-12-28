@@ -10,10 +10,10 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  type ArchivedIteration,
-  type ArchivedIterationPage,
   type CollectionRecordsMap,
-  listArchivedIterationPages,
+  type Iteration,
+  type IterationPage,
+  listIterationPages,
   type PhaseId,
   type Playbook,
 } from "../../../../model/index.ts";
@@ -22,7 +22,7 @@ import { resolvePlaybookViews } from "../block-registry.ts";
 import { MarkdownViewer } from "./MarkdownViewer.tsx";
 
 interface IterationsHistoryViewProps {
-  readonly iterations: readonly ArchivedIteration[];
+  readonly iterations: readonly Iteration[];
   readonly records: CollectionRecordsMap;
   readonly playbook: Playbook;
   readonly snapshot?: ClientSnapshot;
@@ -49,7 +49,7 @@ function extractLinkedSlugs(body: string): readonly string[] {
 }
 
 function buildIterationConnections(
-  allPages: readonly ArchivedIterationPage[],
+  allPages: readonly IterationPage[],
 ): ReadonlyMap<string, ReadonlySet<string>> {
   const slugSet = new Set(allPages.map((p) => p.slug));
   const map = new Map<string, Set<string>>();
@@ -94,7 +94,7 @@ function StageCard({
   onHover,
   onSelect,
 }: {
-  readonly page: ArchivedIterationPage;
+  readonly page: IterationPage;
   readonly selected?: boolean;
   readonly connected?: boolean;
   readonly linkedCount?: number;
@@ -185,7 +185,7 @@ export function IterationsHistoryView({
   // Selected single archived page reader
   if (selectedIterationId && selectedPageSlug) {
     const iter = iterations.find((i) => i.id === selectedIterationId);
-    const allPages = iter ? listArchivedIterationPages(iter) : [];
+    const allPages = iter ? listIterationPages(iter) : [];
     const page = allPages.find((p) => p.slug === selectedPageSlug);
     if (iter && page) {
       return (
@@ -240,7 +240,7 @@ export function IterationsHistoryView({
         playbook.phases.find((p) => p.id === selectedArchivePhase)?.label ??
         selectedArchivePhase;
       const phasePages = iter.pagesByPhase?.[selectedArchivePhase] ?? [];
-      const allPages = listArchivedIterationPages(iter);
+      const allPages = listIterationPages(iter);
       const connections = buildIterationConnections(allPages);
       const pageBySlug = new Map(allPages.map((p) => [p.slug, p]));
       const activeHover =
@@ -407,7 +407,7 @@ export function IterationsHistoryView({
           {displayedIterations.map((iter) => {
             const isOpen =
               selectedIterationId === iter.id || expandedIds.has(iter.id);
-            const allPages = listArchivedIterationPages(iter);
+            const allPages = listIterationPages(iter);
             const connections = buildIterationConnections(allPages);
             const pageBySlug = new Map(allPages.map((p) => [p.slug, p]));
             const activeHover =
@@ -441,7 +441,7 @@ export function IterationsHistoryView({
               readonly id: PhaseId;
               readonly label: string;
               readonly connectorLabel?: string;
-              readonly pages: readonly ArchivedIterationPage[];
+              readonly pages: readonly IterationPage[];
             }[] =
               iter.phaseSnapshots && iter.phaseSnapshots.length > 0
                 ? [...iter.phaseSnapshots]

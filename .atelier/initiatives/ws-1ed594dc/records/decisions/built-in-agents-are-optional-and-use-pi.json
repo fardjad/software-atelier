@@ -6,7 +6,7 @@
     "title": "Built-in agents are optional and use Pi",
     "verdict": "Atelier can run configured Pi agents that claim tasks. The task system and the Pi runtime are designed together. Everything else works without Pi.",
     "rationale": "A strong model can hand routine edits to a cheaper one. The saving has not been measured, so a baseline of the current workflow is needed for comparison. Approved in the answer to question q-agentic-runtime on 2026-12-26. See [Built-in agent workers](page:solution-agent-workers).",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
       "work-is-tracked-as-tasks",

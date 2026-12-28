@@ -6,7 +6,7 @@ import {
   type CollectionRecordsMap,
   type Comment,
   createTasks,
-  DEFAULT_CLAIM_LEASE_MS,
+  DEFAULT_CLAIM_MS,
   type InboxEntry,
   isTaskClaimable,
   isTaskFinal,
@@ -16,7 +16,6 @@ import {
   type RoleCatalog,
   type Signal,
   type SignalItem,
-  type SignalMode,
   type SignalTarget,
   type SourceOverview,
   type Task,
@@ -28,7 +27,6 @@ import {
   updateTasks,
   waitingFor,
 } from "../model/index.ts";
-import { conversationText, threadFor, threadOfItem } from "./conversation.ts";
 import { earlierChanges } from "./earlier-changes.ts";
 import type { ChangeTracker, DetectedChanges } from "./ports/change-tracker.ts";
 import type { WorkspaceRepository } from "./ports/workspace-repository.ts";
@@ -39,6 +37,7 @@ import {
   type InstanceClaimant,
   TaskRouting,
 } from "./task-routing.ts";
+import { threadFor, threadOfItem, threadText } from "./threads.ts";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -111,7 +110,7 @@ export interface FinishInput {
   /** Pages that stay unfinished until the answer is there. */
   readonly waitingPages?: readonly string[];
   /** How long the claim on the remaining tasks lasts from now on. */
-  readonly leaseMs?: number;
+  readonly claimForMs?: number;
 }
 
 /** The next agent gets this without asking, so it has to stay short. */
@@ -208,7 +207,6 @@ export class SignalTasks {
   }
 
   async emit(input: {
-    readonly mode: SignalMode;
     readonly signalTarget?: SignalTarget;
     readonly items: readonly SignalItem[];
   }): Promise<Signal> {
@@ -220,7 +218,7 @@ export class SignalTasks {
 
   /** Sends one request, unless its source already has an unfinished task. */
   async emitOnce(item: SignalItem): Promise<boolean> {
-    const input = { mode: "single", items: [item] } as const;
+    const input = { items: [item] };
     const signal = newSignal(input, await this.#repo.getActiveInitiativeId());
     if (isRequested(await this.#repo.listSignals(), signal)) return false;
     await this.emit(input);
@@ -274,7 +272,7 @@ export class SignalTasks {
    */
   async claimNext(
     target: SignalTarget | undefined,
-    leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
+    claimForMs: number = DEFAULT_CLAIM_MS,
     onSkipped?: (initiativeId: string) => void,
     claimant?: Claimant,
     /** Only these tasks, for an instance that waits for an answer. */
@@ -295,7 +293,7 @@ export class SignalTasks {
       const routing = await this.#routing(signals, now);
       const claim = {
         claimId: makeId("clm"),
-        claimExpiresAt: new Date(now + leaseMs).toISOString(),
+        claimExpiresAt: new Date(now + claimForMs).toISOString(),
       };
       const take = async (
         idx: number,
@@ -345,8 +343,8 @@ export class SignalTasks {
           });
         }
         const next = updateTasks(
-          // Keep the first pickup time so an abandoned claim does not skew latency.
-          { ...signal, acknowledgedAt: signal.acknowledgedAt ?? nowIso() },
+          // Keep the time of the first claim, so that an abandoned one does not change the numbers.
+          { ...signal, claimedAt: signal.claimedAt ?? nowIso() },
           tasks,
         );
         signals[idx] = next;
@@ -431,7 +429,7 @@ export class SignalTasks {
   /** A message for an instance is a task that this instance has from the start. */
   async startMessage(
     message: string,
-    leaseMs: number,
+    claimForMs: number,
     by: Pick<InstanceClaimant, "agent" | "instance">,
   ): Promise<ClaimedWork> {
     return this.#repo.runExclusive(async () => {
@@ -444,19 +442,18 @@ export class SignalTasks {
       const signal = updateTasks(
         {
           id,
-          mode: "single",
           signalTarget: "workspace",
           initiativeId: await this.#repo.getActiveInitiativeId(),
           items,
           status: "pending",
           createdAt: now,
-          acknowledgedAt: now,
+          claimedAt: now,
         },
         createTasks(id, items).map((task) => ({
           ...task,
           status: "running",
           claimId,
-          claimExpiresAt: new Date(Date.now() + leaseMs).toISOString(),
+          claimExpiresAt: new Date(Date.now() + claimForMs).toISOString(),
           agent: by.agent,
           instance: by.instance,
         })),
@@ -495,13 +492,13 @@ export class SignalTasks {
   async renew(
     signalId: string,
     claimId: string,
-    leaseMs: number = DEFAULT_CLAIM_LEASE_MS,
+    claimForMs: number = DEFAULT_CLAIM_MS,
   ): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
       const signal = this.#find(signals, signalId);
       if (!this.#holds(signal, claimId)) throw lostClaim(signal, claimId);
-      this.#extend(signals, claimId, leaseMs);
+      this.#extend(signals, claimId, claimForMs);
       await this.#repo.saveSignals(signals);
       this.#host.notify("signal-updated");
       return this.#find(signals, signalId);
@@ -702,11 +699,11 @@ export class SignalTasks {
         withdrawn.some((w) => w.taskId === t.id),
       );
       // The agent is still there, so it keeps the steps that depend on this one.
-      this.#extend(signals, claimId, input.leaseMs ?? DEFAULT_CLAIM_LEASE_MS);
+      this.#extend(signals, claimId, input.claimForMs ?? DEFAULT_CLAIM_MS);
       await this.#afterChanges(signals);
       await this.#repo.saveSignals(signals);
       await detected?.keep(open.map((o) => o.task.id));
-      this.#host.notify("signal-acknowledged");
+      this.#host.notify("signal-updated");
       return {
         finished: isAnswered ? [] : open.map((o) => o.task.id),
         withdrawn,
@@ -724,7 +721,7 @@ export class SignalTasks {
    * Finishes everything in a signal that is ready or running. Work that waits for the user, that
    * failed, or whose answer no agent has received yet keeps its status.
    */
-  async acknowledge(
+  async finishSignal(
     signalId: string,
     summary: string,
     claimId?: string,
@@ -767,14 +764,14 @@ export class SignalTasks {
       } else if (
         claimId !== undefined &&
         (signal.status === "pending" ||
-          signal.status === "acknowledged" ||
+          signal.status === "claimed" ||
           !tasks.some((t) => t.claimId === claimId))
       ) {
         throw lostClaim(signal, claimId);
       }
       await this.#afterChanges(signals);
       await this.#repo.saveSignals(signals);
-      this.#host.notify("signal-acknowledged");
+      this.#host.notify("signal-updated");
       return this.#find(signals, signalId);
     });
   }
@@ -881,7 +878,6 @@ export class SignalTasks {
           );
         }
         const next = await this.emit({
-          mode: items.length === 1 ? "single" : "batch",
           signalTarget: signal.signalTarget,
           items,
         });
@@ -933,7 +929,6 @@ export class SignalTasks {
       }
       const { unfinished: _unfinished, ...open } = comment;
       const signal = await this.emit({
-        mode: "single",
         signalTarget: comment.context?.selfDev ? "self-dev" : "workspace",
         items: [
           chooseAgent(
@@ -1011,8 +1006,8 @@ export class SignalTasks {
   }
 
   /** Renews everything a claim holds, and never shortens it. */
-  #extend(signals: Signal[], claimId: string, leaseMs: number): void {
-    const until = new Date(Date.now() + leaseMs).toISOString();
+  #extend(signals: Signal[], claimId: string, claimForMs: number): void {
+    const until = new Date(Date.now() + claimForMs).toISOString();
     for (const [i, signal] of signals.entries()) {
       if (!this.#holds(signal, claimId)) continue;
       signals[i] = updateTasks(
@@ -1300,14 +1295,14 @@ export class SignalTasks {
         ? await this.#repo.listComments()
         : [];
       const sent = work.items.map((i) => String(i.metadata?.commentId));
-      const withConversation = (item: TaskDelivery): TaskDelivery => {
+      const withThread = (item: TaskDelivery): TaskDelivery => {
         const { thread } = item;
         // Replies that were sent together share what came before.
         const isFirst =
           work.items.find((i) => i.thread?.id === thread?.id) === item;
-        const conversation =
-          thread && isFirst && conversationText(comments, thread.id, sent);
-        return conversation ? { ...item, conversation } : item;
+        const earlier =
+          thread && isFirst && threadText(comments, thread.id, sent);
+        return earlier ? { ...item, thread: { ...thread, earlier } } : item;
       };
       const ids = work.items.map((i) => i.taskId);
       let edits = false;
@@ -1321,7 +1316,7 @@ export class SignalTasks {
           ...work,
           items: work.items.map((item) => {
             const context = earlierOf(item);
-            return withConversation(context ? { ...item, context } : item);
+            return withThread(context ? { ...item, context } : item);
           }),
         };
       }
@@ -1331,7 +1326,7 @@ export class SignalTasks {
       );
       const records = await this.#records();
       const items: TaskDelivery[] = [];
-      for (const delivered of work.items.map(withConversation)) {
+      for (const delivered of work.items.map(withThread)) {
         const source = taskSourceOf(delivered);
         const needs =
           source && (await this.#handler(source))?.needs?.(source.id, records);
@@ -1458,9 +1453,7 @@ export class SignalTasks {
                 signal.items[i]?.agent,
               );
               if (item) {
-                replacements.push(
-                  newSignal({ mode: "single", items: [item] }, initiativeId),
-                );
+                replacements.push(newSignal({ items: [item] }, initiativeId));
               }
             }
             return refreshed;
@@ -1529,9 +1522,7 @@ export class SignalTasks {
       }).catch(() => null); // The initiative is gone.
       if (!next) continue;
       const item = { ...next, source: { kind: next.source?.kind ?? kind, id } };
-      signals.push(
-        newSignal({ mode: "single", items: [item] }, signal.initiativeId ?? ""),
-      );
+      signals.push(newSignal({ items: [item] }, signal.initiativeId ?? ""));
       this.#host.notify("signal-emitted");
     }
   }
@@ -1878,11 +1869,11 @@ export class SignalTasks {
       await this.#save(async () => {
         for (const task of finished) {
           const handler = await this.#handler(task.source);
-          // An acknowledgment covers the whole signal, which says nothing about one plan step.
+          // This finishes the whole signal, which says nothing about one plan step.
           const own: TaskResult = {
             ...result,
             taskId: task.id,
-            ...(wholeSignal && handler?.ackMeansDone === false
+            ...(wholeSignal && handler?.finishesWithSignal === false
               ? { kind: "closed" }
               : {}),
           };
@@ -1956,7 +1947,6 @@ export class SignalTasks {
 
 function newSignal(
   input: {
-    readonly mode: SignalMode;
     readonly signalTarget?: SignalTarget;
     readonly items: readonly SignalItem[];
   },
@@ -1966,7 +1956,6 @@ function newSignal(
   return updateTasks(
     {
       id,
-      mode: input.mode,
       signalTarget: input.signalTarget ?? "workspace",
       initiativeId,
       items: input.items,

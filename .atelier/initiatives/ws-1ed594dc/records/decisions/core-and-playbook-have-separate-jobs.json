@@ -6,7 +6,7 @@
     "title": "Core and Playbook have separate jobs",
     "verdict": "Core (src/model/) owns only universal entities (Initiative, PageDocument, Comments, Signals, Diagrams, Decisions, Drift Engine, Atelier Impact, ExecutablePlan, BuildReport) and generic Playbook/DocumentTemplate interfaces & evaluators. Playbooks own phase IDs/order/requiredPhases, high-leverage phase tags, phase-flow dependency rules, and concrete built-in template data (src/playbooks/hyperagentic/).",
     "rationale": "Keeps Atelier's core domain methodology-agnostic so teams can author custom Playbooks with their own phases, dependency flows, and templates without modifying src/model/, while keeping ExecutablePlan and BuildReport as first-class core types for software engineering handoff.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "replaced",
     "dependsOn": [
       "dependencies-point-inward",

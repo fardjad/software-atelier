@@ -7,7 +7,7 @@
     "title": "What if an agent works on an initiative that is not open?",
     "prompt": "Agents always read and edit the initiative that is open in Atelier. For example, an agent works on a comment in initiative A and you open initiative B. If both have a page with the same address, the agent edits the page in B without noticing. I reproduced this. You have only one initiative now, so it has not affected you.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "address",

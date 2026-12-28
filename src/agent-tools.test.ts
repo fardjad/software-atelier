@@ -7,7 +7,7 @@ import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 /** What agents found on this machine. Nobody signed in to jira, so its tools are unknown. */
 const KNOWN = {
@@ -31,9 +31,12 @@ describe("atelier agents", () => {
   beforeEach(async () => {
     workspaceDir = mkdtempSync(join(tmpdir(), "atelier-agents-cli-"));
     service = new AtelierService(
-      new FilesystemWorkspaceRepository(workspaceDir, BUILTIN_PLAYBOOK_BUNDLES),
+      new FilesystemWorkspaceRepository(
+        workspaceDir,
+        EMBEDDED_PLAYBOOK_BUNDLES,
+      ),
       new InMemoryEventBus(),
-      { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
     );
     await service.ensureInitialized("A");
     await service.saveKnownTools(KNOWN);
@@ -131,9 +134,9 @@ test("the browser and the CLI change the same settings, for one initiative", asy
   const dir = mkdtempSync(join(tmpdir(), "atelier-agents-web-"));
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES },
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
   const first = await service.ensureInitialized("A");
   const { id: second } = await service.createInitiative({ title: "B" });

@@ -1,4 +1,4 @@
-import type { PageDocument, PhaseId } from "../../../model/index.ts";
+import type { Page, PhaseId } from "../../../model/index.ts";
 
 export type PhaseViewTarget =
   | { readonly kind: "initiative-home" }
@@ -32,7 +32,7 @@ export interface NavigationSnapshotLike {
   readonly config: {
     readonly enabledPhases: readonly PhaseId[];
   };
-  readonly pages: readonly PageDocument[];
+  readonly pages: readonly Page[];
 }
 
 function safeDecode(segment: string): string {

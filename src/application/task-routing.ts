@@ -16,7 +16,7 @@ import {
   type TaskSource,
   taskSourceOf,
 } from "../model/index.ts";
-import { threadOfItem } from "./conversation.ts";
+import { threadOfItem } from "./threads.ts";
 
 /** An instance of a built-in agent that asks for work. */
 export interface InstanceClaimant {

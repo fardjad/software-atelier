@@ -6,7 +6,7 @@
     "title": "Playbooks own their migrations",
     "verdict": "Workspace and schema migration is a Playbook responsibility. Core stores the workspace's recorded Playbook version and detects version skew automatically when opening a project; deterministic migrations run immediately on open, and LLM-assisted migration steps emit a migrate signal to the listening agent as soon as possible.",
     "rationale": "Keeps Core free of legacy Playbook dual-read branches (such as old 4-bucket iteration layouts) while ensuring existing projects upgrade seamlessly without manual CLI steps.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "replaced",
     "dependsOn": [
       "the-embedded-playbook-has-no-privileges"

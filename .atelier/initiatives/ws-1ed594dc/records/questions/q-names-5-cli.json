@@ -7,7 +7,7 @@
     "title": "How are commands built?",
     "prompt": "Today there are two forms: get-page and list-initiatives, but record get and operation run.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "noun-first",

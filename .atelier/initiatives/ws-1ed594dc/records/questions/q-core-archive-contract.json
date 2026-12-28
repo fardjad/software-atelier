@@ -7,7 +7,7 @@
     "title": "How should Playbooks and Templates shape Iteration History archives?",
     "prompt": "Core archives settled Page primitives and their page: links into a generic phase-ordered iteration record. How should Playbooks and Templates control everything beyond Core primitives (which pages archive vs. stay living, stage connector labels, which Playbook collection records snapshot, post-close cleanup, and custom archive rendering)?",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "declarative-plus-archive-hooks",

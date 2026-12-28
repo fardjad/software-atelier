@@ -329,7 +329,7 @@ export function HyperagenticGrillingTreeBlock({
       await savePage({
         slug: page.slug,
         phase: page.phase,
-        docType: page.docType,
+        pageType: page.pageType,
         order: page.order,
         ...(page.parentSlug !== undefined
           ? { parentSlug: page.parentSlug }
@@ -362,7 +362,6 @@ export function HyperagenticGrillingTreeBlock({
         ? `Grill and expand the "${input.node.label}" branch (${pathStr}) on page "${page.slug}" with direction: ${input.direction}. Emit structured Open Questions and update the tree.`
         : `Grill and expand the "${input.node.label}" branch (${pathStr}) on page "${page.slug}". Emit structured Open Questions for unresolved tradeoffs and grow child branches.`;
       await emitSignal({
-        mode: "single",
         signalTarget: "workspace",
         items: [
           {

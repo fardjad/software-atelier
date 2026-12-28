@@ -7,7 +7,7 @@
     "title": "How should Pi be installed?",
     "prompt": "Pi has to stay optional, and its size matters. The full Pi coding agent (version 1.12.0) is about 26 MB unpacked, before its own dependencies, and needs Node 22.19 or later when run with Node. Pi also has a smaller core package without the coding agent. For example, someone who only wants the workspace and CLI would download Pi too if it were included. I have not tested Pi with Bun or inside the standalone binary yet.",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "separate-package",

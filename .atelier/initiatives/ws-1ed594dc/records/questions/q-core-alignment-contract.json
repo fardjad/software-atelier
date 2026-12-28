@@ -7,7 +7,7 @@
     "title": "How should a Playbook control Alignment & Iteration settlement?",
     "prompt": "Core owns the generic dependency graph, content-hash baselines, drift preview, and reconcile. How should a Playbook define its own phase-flow edges and open -> aligned -> settled transitions?",
     "kind": "single-choice",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "options": [
       {
         "id": "hybrid-declarative-plus-hook",

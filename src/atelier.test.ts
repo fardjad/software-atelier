@@ -18,12 +18,12 @@ import {
   selectRelevantCollectionRecords,
 } from "./model/index.ts";
 import {
-  BUILTIN_PLAYBOOK_BUNDLES,
+  EMBEDDED_PLAYBOOK_BUNDLES,
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "./playbooks/index.ts";
 
 async function makeTempService(
-  bundles: readonly PlaybookBundle[] = BUILTIN_PLAYBOOK_BUNDLES,
+  bundles: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
 ) {
   const dir = await mkdtemp(join(tmpdir(), "atelier-v2-test-"));
   const repo = new FilesystemWorkspaceRepository(dir, bundles);
@@ -65,8 +65,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       { name: "src/playbooks import", re: /from\s+["'][^"']*playbooks\// },
       { name: "problem-brief literal", re: /["']problem-brief["']/ },
       {
-        name: "hypotheses-measures literal",
-        re: /["']hypotheses-measures["']/,
+        name: "solution-measures literal",
+        re: /["']solution-measures["']/,
       },
       { name: "decision-log literal", re: /["']decision-log["']/ },
       { name: "grilling-tree literal", re: /["']grilling-tree["']/ },
@@ -284,7 +284,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       await service.upsertPage({
         slug: "rfc-001",
         phase: "draft",
-        docType: "rfc-proposal",
+        pageType: "rfc-proposal",
         title: "RFC-001: Event Sourcing",
         summary: "Covers RFC-42",
         body: "See `RFC-42` for ledger status.",
@@ -293,7 +293,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
 
       // Still aligned (not settled) while RFC-42 status === "draft"
       const before = await service.getSnapshot();
-      expect(before.iterationStates["rfc-001"]).toBe("aligned");
+      expect(before.pageStates["rfc-001"]).toBe("aligned");
 
       // Ratify RFC-42 -> settles automatically via declarative AlignmentPolicy!
       await service.upsertRecord(
@@ -303,7 +303,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       );
       await service.markArtifactsReconciled();
       const settled = await service.getSnapshot();
-      expect(settled.iterationStates["rfc-001"]).toBe("settled");
+      expect(settled.pageStates["rfc-001"]).toBe("settled");
 
       // Search indexes the custom collection
       const searchRes = await service.search("Event Sourcing");
@@ -388,7 +388,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         title: "Use Hexagonal Architecture",
         verdict: "Inward-only dependencies",
         rationale: "Keep domain pure",
-        reversalCost: "hard",
+        reversalCost: "one-way",
         status: "accepted",
         approval: { kind: "quote", quote: "Yes, do that" },
       });

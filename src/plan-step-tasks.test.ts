@@ -7,7 +7,7 @@ import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -25,9 +25,9 @@ async function setup() {
   dirs.push(dir);
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin: "browser" },
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
   );
   await service.ensureInitialized("A");
   const { app } = await createAtelierAppWithExtensions({
@@ -153,7 +153,7 @@ test("a plain ack leaves unfinished steps open", async () => {
   const { service, steps, start } = await setup();
   const { signal, claimId, finish } = await start();
   await finish(["a"], "done", "Built a");
-  await service.acknowledgeSignal(signal.id, "All done", claimId);
+  await service.finishSignal(signal.id, "All done", claimId);
   expect(await steps()).toMatchObject({
     a: { status: "done" },
     b: { status: "pending" },

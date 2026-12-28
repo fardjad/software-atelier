@@ -1,18 +1,18 @@
 import type { WorkspaceSnapshot } from "../../../application/ports/workspace-repository.ts";
 import type {
-  ArchivedIteration,
   CollectionRecord,
   Comment,
   CommentContext,
   CommentTarget,
   DocsExplorerReport,
-  DocumentType,
-  EvaluatedImpactReport,
-  ImpactVerdict,
-  PageDocument,
+  EvaluatedImpact,
+  ImpactOutcome,
+  Iteration,
+  Page,
+  PageType,
   PersonalSettings,
   PhaseId,
-  RecordedImpactMeasure,
+  RecordedMeasure,
   RoleSettings,
   SearchHit,
   SearchRecordKind,
@@ -255,7 +255,7 @@ export async function deleteInitiative(id: string): Promise<void> {
 export async function savePage(input: {
   readonly slug: string;
   readonly phase: PhaseId;
-  readonly docType?: DocumentType;
+  readonly pageType?: PageType;
   readonly order?: number;
   readonly parentSlug?: string | null;
   readonly dependsOn?: readonly string[];
@@ -265,7 +265,7 @@ export async function savePage(input: {
   readonly body: string;
   /** Reject the save with `RevisionConflict` unless this is still the stored revision. */
   readonly ifRevision?: string;
-}): Promise<PageDocument> {
+}): Promise<Page> {
   const { ifRevision, ...page } = input;
   const res = await requestJson("/api/pages", {
     method: "POST",
@@ -275,7 +275,7 @@ export async function savePage(input: {
     },
     body: JSON.stringify(page),
   });
-  return (await res.json()) as PageDocument;
+  return (await res.json()) as Page;
 }
 
 export async function movePage(input: {
@@ -283,7 +283,7 @@ export async function movePage(input: {
   readonly phase: PhaseId;
   readonly parentSlug?: string | null;
   readonly order?: number;
-}): Promise<PageDocument> {
+}): Promise<Page> {
   const res = await requestJson(
     `/api/pages/${encodeURIComponent(input.slug)}/move`,
     {
@@ -298,7 +298,7 @@ export async function movePage(input: {
       }),
     },
   );
-  return (await res.json()) as PageDocument;
+  return (await res.json()) as Page;
 }
 
 export async function deletePage(slug: string): Promise<void> {
@@ -516,7 +516,6 @@ export async function flushComments(
 }
 
 export async function emitSignal(input: {
-  readonly mode: "single" | "batch";
   readonly signalTarget?: "workspace" | "self-dev";
   readonly items: readonly {
     readonly action: SignalAction;
@@ -565,26 +564,24 @@ export async function reconcileArtifacts(
   });
 }
 
-export async function closeIteration(
-  summary?: string,
-): Promise<ArchivedIteration> {
+export async function closeIteration(summary?: string): Promise<Iteration> {
   const res = await requestJson("/api/iterations/close", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...(summary ? { summary } : {}) }),
   });
-  return (await res.json()) as ArchivedIteration;
+  return (await res.json()) as Iteration;
 }
 
-export async function saveImpactReport(input: {
+export async function saveImpact(input: {
   readonly summary: string;
-  readonly overallVerdict?: ImpactVerdict | null;
-  readonly recordedMeasures: readonly RecordedImpactMeasure[];
-}): Promise<EvaluatedImpactReport> {
+  readonly outcome?: ImpactOutcome | null;
+  readonly recordedMeasures: readonly RecordedMeasure[];
+}): Promise<EvaluatedImpact> {
   const res = await requestJson("/api/impact", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  return (await res.json()) as EvaluatedImpactReport;
+  return (await res.json()) as EvaluatedImpact;
 }

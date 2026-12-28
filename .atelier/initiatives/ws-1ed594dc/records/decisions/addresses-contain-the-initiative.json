@@ -6,7 +6,7 @@
     "title": "Addresses contain the initiative",
     "verdict": "Every address in the browser that belongs to an initiative names this initiative. The documentation of the project is the exception, because all initiatives share it.",
     "rationale": "The same page address can open a different initiative today, depending on which one is shown. A link then does not always lead to the same place.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [],
     "linkedPhases": [

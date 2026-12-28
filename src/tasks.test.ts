@@ -8,7 +8,7 @@ import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts
 import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import { registerHyperagenticServerRoutes } from "./playbooks/hyperagentic/server.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -17,7 +17,7 @@ afterEach(async () => {
   }
 });
 
-function open(dir: string, playbooks = BUILTIN_PLAYBOOK_BUNDLES) {
+function open(dir: string, playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
   return new AtelierService(
     new FilesystemWorkspaceRepository(dir, playbooks),
     new InMemoryEventBus(),
@@ -25,7 +25,7 @@ function open(dir: string, playbooks = BUILTIN_PLAYBOOK_BUNDLES) {
   );
 }
 
-async function setup(playbooks = BUILTIN_PLAYBOOK_BUNDLES) {
+async function setup(playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
   const dir = await mkdtemp(join(tmpdir(), "atelier-tasks-"));
   dirs.push(dir);
   const service = open(dir, playbooks);
@@ -43,13 +43,13 @@ async function sendComments(service: Service, ...texts: readonly string[]) {
       body,
     });
   }
-  const signal = await service.flushQueuedComments();
+  const signal = await service.sendQueuedComments();
   if (!signal) throw new Error("Nothing was sent");
   return signal;
 }
 
-async function claim(service: Service, leaseMs?: number) {
-  const claimed = await service.claimNextPendingSignal(undefined, leaseMs);
+async function claim(service: Service, claimForMs?: number) {
+  const claimed = await service.claimNextPendingSignal(undefined, claimForMs);
   if (!claimed) throw new Error("Nothing to claim");
   const { signal, items, together } = claimed;
   return {
@@ -152,18 +152,18 @@ test("after a claim expires, the next agent gets only unfinished work", async ()
 test("a plain ack completes pending, claimed, expired, and released work", async () => {
   const { service } = await setup();
   const pending = await sendComments(service, "pending");
-  await service.acknowledgeSignal(pending.id, "ok");
+  await service.finishSignal(pending.id, "ok");
   const claimed = await sendComments(service, "claimed");
   await claim(service);
-  await service.acknowledgeSignal(claimed.id, "ok");
+  await service.finishSignal(claimed.id, "ok");
   const expired = await sendComments(service, "expired");
   await claim(service, 1);
   await Bun.sleep(5);
-  await service.acknowledgeSignal(expired.id, "ok");
+  await service.finishSignal(expired.id, "ok");
   const released = await sendComments(service, "released");
   await claim(service);
   await service.releaseSignal(released.id);
-  await service.acknowledgeSignal(released.id, "ok");
+  await service.finishSignal(released.id, "ok");
 
   for (const comment of Object.values(await commentsByBody(service))) {
     expect(comment.status).toBe("resolved");
@@ -189,7 +189,7 @@ test("a waiting task continues with its answer, which a plain ack leaves alone",
   ).rejects.toThrow("not found");
   await service.finishTasks(wait);
 
-  await service.acknowledgeSignal(id, "Did b", claimId);
+  await service.finishSignal(id, "Did b", claimId);
   expect((await signalById(service, id)).status).toBe("waiting");
   expect(await service.claimNextPendingSignal()).toBeNull();
   expect((await commentsByBody(service)).a?.unfinished?.waitsFor).toEqual(
@@ -198,7 +198,7 @@ test("a waiting task continues with its answer, which a plain ack leaves alone",
 
   await answerQuestion(service);
   expect(await service.isAwaited("questions", "q1")).toBe(true);
-  await service.acknowledgeSignal(id, "again");
+  await service.finishSignal(id, "again");
   expect((await commentsByBody(service)).a?.status).toBe("sent");
 
   const next = await claim(service);
@@ -206,7 +206,7 @@ test("a waiting task continues with its answer, which a plain ack leaves alone",
     { message: "a", answer: { data: { answer: { freeText: "10" } } } },
   ]);
   expect(await service.isAwaited("questions", "q1")).toBe(false);
-  await service.acknowledgeSignal(id, "Did a", next.claimId);
+  await service.finishSignal(id, "Did a", next.claimId);
   const done = await signalById(service, id);
   expect(done.status).toBe("completed");
   expect(done.waitedMs).toBeGreaterThan(0);
@@ -280,7 +280,7 @@ test("a task that waits for several questions continues once, with all answers",
     result: "waiting",
     waitsFor: ref("q1"),
   });
-  await service.acknowledgeSignal(id, "Done", next.claimId);
+  await service.finishSignal(id, "Done", next.claimId);
   expect((await commentsByBody(service)).a?.status).toBe("resolved");
 });
 
@@ -376,7 +376,6 @@ test("deleting an initiative removes its signals", async () => {
 test("failed work without a comment or step can be sent again once", async () => {
   const { service } = await setup();
   const { id } = await service.emitSignal({
-    mode: "single",
     items: [{ action: "tidy", message: "Tidy up" }],
   });
   const { claimId, ids } = await claim(service);
@@ -493,13 +492,13 @@ test("an answer that came early is delivered once", async () => {
 });
 
 test("an initiative with a broken Playbook does not hold back work from others", async () => {
-  const [builtin] = BUILTIN_PLAYBOOK_BUNDLES;
+  const [builtin] = EMBEDDED_PLAYBOOK_BUNDLES;
   if (!builtin) throw new Error("No Playbook");
   const custom = {
     ...builtin,
     manifest: { ...builtin.manifest, id: "custom" },
   };
-  const all = [...BUILTIN_PLAYBOOK_BUNDLES, custom];
+  const all = [...EMBEDDED_PLAYBOOK_BUNDLES, custom];
   const { dir, service, initiative } = await setup(all);
   const { id } = await service.createInitiative({
     title: "B",

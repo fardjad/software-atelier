@@ -8,7 +8,7 @@ import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/file
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import type { SignalItem, TaskResultKind } from "./model/index.ts";
 import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
-import { BUILTIN_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -33,9 +33,9 @@ async function setup() {
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli" = "browser") =>
     new AtelierService(
-      new FilesystemWorkspaceRepository(dir, BUILTIN_PLAYBOOK_BUNDLES),
+      new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       events,
-      { playbooks: BUILTIN_PLAYBOOK_BUNDLES, origin },
+      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
     );
   const service = open();
   await service.ensureInitialized("A");
@@ -65,10 +65,14 @@ async function setup() {
       ttl,
     );
   /** Claims as a built-in agent, or as the user's own if there is no name. */
-  const claim = async (agent?: string, initiative = home, leaseMs?: number) => {
+  const claim = async (
+    agent?: string,
+    initiative = home,
+    claimForMs?: number,
+  ) => {
     const work = await service.claimNextPendingSignal(
       undefined,
-      leaseMs,
+      claimForMs,
       undefined,
       agent ? { agent, instance: agent, initiativeId: initiative } : undefined,
     );
@@ -96,7 +100,6 @@ async function setup() {
   };
   const send = (...items: readonly (Partial<SignalItem> & object)[]) =>
     service.emitSignal({
-      mode: items.length > 1 ? "batch" : "single",
       items: items.map((item, i) => ({
         action: "comment",
         phase: "plan",
@@ -354,12 +357,12 @@ describe("agents that the user runs", () => {
     const claimAs = async (
       id: string,
       can?: readonly string[],
-      leaseMs?: number,
+      claimForMs?: number,
       initiativeId = home,
     ) => {
       const work = await service.claimNextPendingSignal(
         undefined,
-        leaseMs,
+        claimForMs,
         undefined,
         {
           external: true,
@@ -513,7 +516,7 @@ describe("agents that the user runs", () => {
       author: "human",
       agent: "claude",
     });
-    await service.flushQueuedComments();
+    await service.sendQueuedComments();
     await service.upsertRecord("questions", { title: "Which?" }, "which");
     await (await claimAs("claude"))?.finish({ waitsFor: "which" });
     await plan("POST", "questions/which/answer", { freeText: "This" });
@@ -521,7 +524,7 @@ describe("agents that the user runs", () => {
     await (await claimAs("claude"))?.finish();
 
     await service.replyToComment(id, { body: "Second" });
-    await service.flushQueuedComments();
+    await service.sendQueuedComments();
     expect(await claim("editor")).toBeNull();
     expect(await claimAs("claude")).not.toBeNull();
   });
@@ -538,11 +541,11 @@ describe("agents that the user runs", () => {
       author: "human",
       agent: "claude",
     });
-    await service.flushQueuedComments();
+    await service.sendQueuedComments();
     await (await claimAs("claude"))?.finish();
     await listen("claude", undefined, -1);
     await service.replyToComment(id, { body: "Second" });
-    await service.flushQueuedComments();
+    await service.sendQueuedComments();
     await service.upsertRecord("questions", { title: "Which?" }, "which");
     await (await claim("editor"))?.finish("waiting", undefined, "which");
     await listen("claude");
@@ -679,7 +682,7 @@ describe("agents that the user runs", () => {
       { message: "two", agent: "other" },
     );
     await claimAs("claude");
-    await service.acknowledgeSignal(signal.id, "Done");
+    await service.finishSignal(signal.id, "Done");
     const statuses = async () =>
       (await service.getSnapshot()).signals[0]?.tasks?.map((t) => t.status);
     expect(await statuses()).toEqual(["done", "ready"]);
@@ -944,7 +947,7 @@ test("ack and release without a claim leave built-in agents alone", async () => 
   );
   const editor = await claim("editor");
   await service.releaseSignal(signal.id);
-  await service.acknowledgeSignal(signal.id, "Done");
+  await service.finishSignal(signal.id, "Done");
   const tasks = (await service.getSnapshot()).signals[0]?.tasks;
   expect(tasks?.map((t) => t.status)).toEqual(["running", "done"]);
   await editor?.finish();

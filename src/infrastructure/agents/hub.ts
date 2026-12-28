@@ -100,7 +100,7 @@ interface Room {
 const claimSchema = z.object({
   agent: z.string(),
   instance: z.string(),
-  leaseMs: z.number().int().positive(),
+  claimForMs: z.number().int().positive(),
 });
 const foundSchema = z.object({
   skills: z.array(z.string()).exactOptional(),
@@ -117,7 +117,7 @@ const holdSchema = z.object({
   claimId: z.string(),
   taskIds: z.array(z.string()),
   /** Missing if it only asks whether it still has the tasks. */
-  leaseMs: z.number().int().positive().optional(),
+  claimForMs: z.number().int().positive().optional(),
 });
 const finishSchema = z.object({
   claimId: z.string(),
@@ -141,13 +141,13 @@ const finishSchema = z.object({
   alsoWaitsFor: z
     .array(z.object({ collection: z.string(), id: z.string() }))
     .exactOptional(),
-  leaseMs: z.number().int().positive(),
+  claimForMs: z.number().int().positive(),
 });
 const messageSchema = z.object({
   text: z.string().min(1),
   agent: z.string(),
   instance: z.string(),
-  leaseMs: z.number().int().positive(),
+  claimForMs: z.number().int().positive(),
 });
 /** What the user typed to the agent that calls. The controller adds it, and not the agent. */
 const messagesIn = (input: unknown): readonly UserMessage[] =>
@@ -174,7 +174,7 @@ const questionSchema = z.object({
 const askSchema = z.object({
   claimId: z.string(),
   taskIds: z.array(z.string()).min(1),
-  leaseMs: z.number().int().positive(),
+  claimForMs: z.number().int().positive(),
   id: z.string().optional(),
   question: questionSchema.optional(),
   more: z.array(questionSchema).default([]),
@@ -449,28 +449,37 @@ export function createAgentHub(options: {
     const { initiativeId, controllerId } = connection;
     const calls: Record<string, (input: unknown) => Promise<unknown>> = {
       claim: async (input) => {
-        const { agent, instance, leaseMs } = claimSchema.parse(input);
+        const { agent, instance, claimForMs } = claimSchema.parse(input);
         if (await overDay(initiativeId)) return null;
-        return service.claimNextPendingSignal(undefined, leaseMs, undefined, {
-          agent,
-          instance,
-          initiativeId,
-          ...threadsSchema.parse(input),
-        });
+        return service.claimNextPendingSignal(
+          undefined,
+          claimForMs,
+          undefined,
+          {
+            agent,
+            instance,
+            initiativeId,
+            ...threadsSchema.parse(input),
+          },
+        );
       },
       /** Which of these pages and records are not what an instance has read any more. */
       changed: async (input) =>
         service.findChanged(z.record(z.string(), z.string()).parse(input)),
       hold: async (input) => {
-        const { claimId, signalIds, taskIds, leaseMs } =
+        const { claimId, signalIds, taskIds, claimForMs } =
           holdSchema.parse(input);
         const tasks = await service.checkTasks(claimId, taskIds);
-        if (leaseMs === undefined || !tasks.some((t) => t.held)) {
+        if (claimForMs === undefined || !tasks.some((t) => t.held)) {
           return { tasks };
         }
         for (const id of signalIds) {
           try {
-            const signal = await service.renewSignalClaim(id, claimId, leaseMs);
+            const signal = await service.renewSignalClaim(
+              id,
+              claimId,
+              claimForMs,
+            );
             const until = signal.tasks.find(
               (t) => t.claimId === claimId && t.claimExpiresAt,
             )?.claimExpiresAt;
@@ -545,11 +554,11 @@ export function createAgentHub(options: {
       },
       /** Gives an instance its tasks back once their question has an answer. */
       continue: async (input) => {
-        const { agent, instance, leaseMs, taskIds } =
+        const { agent, instance, claimForMs, taskIds } =
           continueSchema.parse(input);
         const work = await service.claimNextPendingSignal(
           undefined,
-          leaseMs,
+          claimForMs,
           undefined,
           { agent, instance, initiativeId },
           taskIds,
@@ -566,11 +575,11 @@ export function createAgentHub(options: {
         };
       },
       message: async (input) => {
-        const { text, leaseMs, ...by } = messageSchema.parse(input);
+        const { text, claimForMs, ...by } = messageSchema.parse(input);
         const problem = await overDay(initiativeId);
         if (problem) throw new Error(`${problem}.`);
         return {
-          ...(await service.startMessage(text, leaseMs, by)),
+          ...(await service.startMessage(text, claimForMs, by)),
           together: [],
         };
       },

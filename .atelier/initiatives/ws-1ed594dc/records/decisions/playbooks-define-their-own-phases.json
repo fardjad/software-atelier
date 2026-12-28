@@ -6,7 +6,7 @@
     "title": "Playbooks define their own phases",
     "verdict": "A Playbook defines its phases, with any ids and in any number. Their order comes from `order` in its list of phases. Core takes the phases from the Playbook for drift, the archive, and Atelier Impact, and has no fixed list.",
     "rationale": "Core used to have the type `PhaseId = \"discover\" | \"discuss\" | \"model\" | \"plan\"`, so every Playbook had to have these four phases. Now `PhaseId` is a string.\n\n**Example:** A Playbook for incident reviews can have `timeline`, `causes`, and `actions`. By default, each phase feeds the next one. So a page in `causes` drifts if a page in `timeline` changes. The archive groups the pages by these three phases.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [],
     "linkedPhases": [

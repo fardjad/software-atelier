@@ -499,7 +499,7 @@ async function compareWith(
       await api("POST", "pages", {
         ...page,
         phase: "discover",
-        docType: "note",
+        pageType: "note",
         summary: page.title,
       });
     }
@@ -595,7 +595,7 @@ async function compareWith(
         await api("POST", "pages", {
           ...page,
           phase: "discover",
-          docType: "note",
+          pageType: "note",
           summary: page.title,
           body: CORRECT_PAGES[page.slug],
         });

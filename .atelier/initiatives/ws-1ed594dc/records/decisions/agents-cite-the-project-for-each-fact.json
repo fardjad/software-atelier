@@ -6,7 +6,7 @@
     "title": "Agents cite the project for each fact",
     "verdict": "Provide a dedicated 'Ground in Repo' quick-action on Problem Brief that emits a fetch-source signal instructing the agent to inspect the repository and attach verified path:line baseline evidence (strictly facts, no solution choices).",
     "rationale": "Prevents hand-wavy or stale problem briefs in existing codebases by making evidence gathering a first-class workflow step. No page has to mention this, because it is about a quick action of the problem brief.",
-    "reversalCost": "hard",
+    "reversalCost": "one-way",
     "status": "accepted",
     "affectsNoPage": true,
     "dependsOn": [
