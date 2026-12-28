@@ -33,7 +33,7 @@ The reviewer works on plan steps with the role `reviewer`, checks a page at the 
 
 A strong model helps the architect and the engineer most. The researcher reads a lot and answers briefly, so a cheap model saves the most there.
 
-Every request sends everything that the instance remembers. Above 400,000 tokens, or earlier if the model holds less, the older part is therefore replaced by a summary. The agent may then read some files again.
+Every request sends everything that the instance remembers. Each role has a **Max context tokens** setting (default `400,000`, or earlier if the model holds less) that controls both when Pi replaces the older part of the context with a summary and when an idle instance stops reusing its warm context.
 
 ## Use your own agents
 
@@ -107,9 +107,9 @@ To do a single round without a check, turn off **Repeat until nothing important 
 
 Each step of a plan names a role, such as `implementer` or `reviewer`. It can name the steps that come first and what has to be true when it is done. The button **Execute** at the top of the plan sends all open steps, and says how many there are. Afterwards, the editor has the checks of the plan run and submits a build report.
 
-Agents are told to write small steps, because each turn sends the whole context of an agent to the model. A long step gets slower and more expensive toward its end. For example, to change a word in 80 files, a plan has four steps of 20 files, each depending on the one before, and only the fourth checks that the old word is gone. Parts that only work together stay in one step. A grilling of a plan also looks for steps that are too large.
+Agents are told to write coherent, independently verifiable steps and to assign verification at three levels: implementation steps run only the relevant tests and step-specific checks; risky integration boundaries run broader checks covering affected subsystems; and the full test suite runs once in the final report (with a timeout of at least 600s). Steps that work on the same subsystem can also share an optional `contextGroup`.
 
-Each step of a built-in agent starts with an empty context, also if the same agent did the step before it. Your own agents, such as Claude Code, are different. If no controller runs, or you choose one of them for the whole plan, it gets all open steps at once and does them with one context, which grows with every step. Atelier cannot empty that context. It tells the agent to give each step to a helper with a context of its own, if it has helpers.
+Within one plan execution, a built-in agent can reuse an idle warm instance across compatible non-review steps (matching `contextGroup` or a step that depends directly on the previous step) when its context is still economical (below **Max context tokens** and within **Idle minutes**) and valid (same capabilities and verified Git baseline, with changed files and artifacts reported on continuation). Otherwise it falls back cleanly to a fresh context. Independent `reviewer` steps always start with a fresh context, even when reassigned to another agent. Your own agents, such as Claude Code, may similarly reuse one warm helper across compatible non-review steps, and should always run independent `reviewer` steps in a fresh helper or session.
 
 A review fails if the plan is not met, or if it finds a problem that can happen in realistic use or that an attacker could cause. Smaller problems are only mentioned in its result. If a review fails and names the steps to correct, its findings go back to the agents that had these steps, and the review runs again.
 
