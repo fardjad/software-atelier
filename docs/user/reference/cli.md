@@ -140,13 +140,22 @@ Core has one, `apply-change-set`, which edits several pages and records together
 
 ### Iterations, Atelier Impact, and export
 
-| Command           | What it does                                                                                      | Options                 |
-| ----------------- | ------------------------------------------------------------------------------------------------- | ----------------------- |
-| `iteration close` | Move all settled pages into a new iteration, except those that you name with `--keep <slug>`      | `--summary`, `--keep`   |
-| `iteration list`  | List the iterations                                                                               |                         |
-| `impact get`      | Print Atelier Impact                                                                              |                         |
-| `impact save`     | Save results of measures, the summary, and the outcome                                            | `--json <path-or-json>` |
-| `export`          | Write a [website](../how-to/export-static-site.md) that shows the initiative and cannot change it | `--out`                 |
+| Command           | What it does                                                                                      | Options                        |
+| ----------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `iteration close` | Move everything that is settled into a new iteration                                              | `--summary`, `--keep`, `--add` |
+| `iteration list`  | List the iterations                                                                               |                                |
+| `impact get`      | Print Atelier Impact                                                                              |                                |
+| `impact save`     | Save results of measures, the summary, and the outcome                                            | `--json <path-or-json>`        |
+| `export`          | Write a [website](../how-to/export-static-site.md) that shows the initiative and cannot change it | `--out`                        |
+
+`iteration close` moves pages that the Playbook groups together, such as a [chain](../explanation/architecture.md#the-chain-of-a-problem). A page that something else still needs stays, and the iteration gets a copy of it. You can use both options several times:
+
+- `--keep <slug>` names a page that stays, together with the pages that belong to it.
+- `--add <slug>` names a page that is not settled, if nothing needs it any more. If something does, the command changes nothing and lists the pages that you can add.
+
+```sh
+atelier iteration close --summary "Payments" --keep login-is-slow --add old-notes
+```
 
 `impact save` replaces what was saved before, so pass all recorded measures. `status` is `met`, `at-risk`, `missed`, or `pending`. `outcome` is `validated`, `partial`, `not-validated`, or `insufficient-data`, and without it, Atelier works it out from the measures:
 
@@ -195,12 +204,13 @@ The command fails if the initiative uses another Playbook, and names the right o
 
 Its id is `hyperagentic`, so its commands start with `atelier hyperagentic`.
 
-Its collections are `decisions`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `plan`, and `report`. `plan` and `report` have only one record, so you can leave out its id: `atelier hyperagentic record get plan`.
+Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `plan`, and `report`. `plan` and `report` have only one record, so you can leave out its id: `atelier hyperagentic record get plan`.
 
 | Operation               | What it does                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `incorporate-decision`  | Apply an accepted decision to the pages that you list, link them to it, and reconcile them with this decision only |
 | `request-decision-task` | Send a task to apply an accepted decision, for an agent that should leave the affected pages to another one        |
+| `list-chains`           | List the chain of each problem: its pages, the steps of the plan, and what is missing first. It needs no `--json`  |
 | `start-grilling`        | Start to grill a page in rounds                                                                                    |
 | `save-grilling-round`   | Save what a round found, ask its questions, and send the next round                                                |
 | `continue-grilling`     | Send the next round once all questions have an answer. The browser does this itself                                |

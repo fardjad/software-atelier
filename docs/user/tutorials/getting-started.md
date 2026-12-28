@@ -1,6 +1,6 @@
 # Getting started
 
-In this tutorial, you install Atelier, create an initiative, and send a comment to your coding agent. At the end, the agent has changed a page for you.
+In this tutorial, you install Atelier, create an initiative, and send a comment to your coding agent. Then you follow one problem to its solution. At the end, the solution is built, and the problem is in the archive.
 
 You need a project in a Git repository, and a coding agent that can run commands, such as Claude Code or Codex.
 
@@ -77,9 +77,55 @@ atelier listen --agent claude-code --initiative payment-retries --once
 
 The browser shows the new text without a reload, and the summary at your comment. If the result is not right, reply to the comment, and the agent gets it again.
 
+## 6. Follow the problem to its solution
+
+Open **Chains**, the first entry under Discover. Each problem has a chain: its discussion, a model if it needs one, and the steps of the plan. The list has one row for your problem, and its last column says what comes next. You press buttons there and decide, and your agent does the work in between. The commands below show what it runs. You can also run them yourself.
+
+1. **Describe the problem.** Press **Describe the problem**, and say what is wrong today. You can edit the page yourself, or ask your agent with a comment:
+
+   ```bash
+   atelier page upsert --slug 01-problem-brief --phase discover --type problem-brief --title "Customers are charged twice" --body "If a payment times out, the shop sends it again. About 3 customers a week pay twice."
+   ```
+
+2. **Discuss it.** The row now says that there is no discussion yet. Press **Start the discussion**. The agent writes a page with the options and links it to the problem:
+
+   ```bash
+   atelier page upsert --slug retry-once --phase discuss --type note --title "Retry without charging twice" --depends-on 01-problem-brief --body "Send one key with each payment, or stop retrying. I recommend the key."
+   ```
+
+3. **Say if it needs a model.** A model describes terms, flows, or a structure before somebody builds them. This problem is small, so choose **Needs none** in the column Model. This saves a record:
+
+   ```bash
+   atelier hyperagentic record upsert chains --id chain-01-problem-brief --json '{"problem": "01-problem-brief", "needsModel": false}'
+   ```
+
+4. **Decide.** Press **Prepare the decision**. The agent proposes one that names the problem:
+
+   ```bash
+   atelier hyperagentic record upsert decisions --json '{"title": "One key per payment", "verdict": "Each payment has a key, and the service charges a key only once.", "problems": ["01-problem-brief"], "affectsNoPage": true}'
+   ```
+
+   Only you can accept it. Follow **Accept the decision** in the list, and press **Accept**.
+
+5. **Plan the work.** Press **Add steps to the plan**. The step names the problem that it solves in `carriesOut`:
+
+   ```bash
+   atelier hyperagentic record upsert plan --json '{"title": "Payments", "steps": [{"id": "payment-key", "title": "Send a key with each payment", "carriesOut": ["01-problem-brief"]}]}'
+   ```
+
+6. **Build it.** Open the page of the plan, and execute the step. Your agent gets it as a task, changes the code, and finishes the task as in part 5.
+
+7. **Archive it.** The chain is finished, so its row says **Archive it**. Press it, and close the iteration. The command for this is:
+
+   ```bash
+   atelier iteration close --summary "Nobody is charged twice"
+   ```
+
+The problem and its discussion are now under **Iterations**, together with the decision and the step. Discover and Discuss are free for the next problem.
+
 ## What next
 
-- Fill in the problem brief with your agent, and answer the questions that it saves for you.
+- Describe the next problem with a new page of the type Problem Brief, and let your agent ask you about it with **Grill**.
 - Read [How Atelier works](../explanation/architecture.md), or look up a word in the [glossary](../reference/glossary.md).
 - Let Atelier's own agents do the work: [Run built-in agents](../how-to/run-agents.md).
 - Share an initiative as a website: [Export a static site](../how-to/export-static-site.md).

@@ -122,9 +122,15 @@ An operation can read the current state, apply a change set, and reconcile artif
 
 ### Iterations
 
-When you close an iteration, Atelier moves settled pages into it, together with the ids of the decisions that belong to them. You choose the pages, because a page can be settled and still describe work that is open. Atelier suggests all settled pages. The other pages and all records stay where they are. Links to a page that moved open it in its iteration.
+When you close an iteration, Atelier moves settled pages into it, together with the ids of the decisions that belong to them. You choose what goes into it, and Atelier suggests everything that is settled. The other pages and all records stay where they are. Links to a page that moved open it in its iteration. Pages that stay lose their links to the pages that moved, so that a new page with an old slug does not get them.
 
-With the embedded Playbook, an iteration that contains the page of the plan also lists its finished steps. They stay in the plan record as archived steps, and the next iteration does not list them again. The archive policy of the Playbook has the rules, for example which types of pages always stay.
+A Playbook can put pages into groups that belong together, such as the [chains](#the-chain-of-a-problem) of the embedded Playbook. Then:
+
+- A group goes into the iteration as a whole or not at all.
+- A page that a group outside of the iteration needs too stays in its phase. The iteration gets a copy of it, as it is at that moment. If the page is archived later, it is in both iterations, and a link opens the newest one.
+- You can add a page that is not settled if the Playbook says that nothing needs it.
+
+The archive policy of the Playbook has more rules, for example which types of pages always stay.
 
 ### Upgrades
 
@@ -167,12 +173,38 @@ It is called Hyperagentic Software. Core knows it only through the same interfac
 | Part           | What it defines                                                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Phases         | Discover, Discuss, Model, and Plan                                                                                                                |
-| Records        | Decisions, questions, grillings, glossary terms, diagrams, sources, a plan, and a build report                                                    |
+| Records        | Decisions, questions, grillings, glossary terms, diagrams, sources, whether a problem needs a model, a plan, and a build report                   |
 | Page types     | For example a problem brief, a decision log, a domain model, architecture boundaries, and a plan. `atelier hyperagentic template list` lists them |
 | Rules          | When a page is aligned or settled, what an iteration keeps, and what `atelier validate` finds, such as an accepted decision without a page        |
-| Operations     | Apply an accepted decision to pages, and grill a page in rounds                                                                                   |
+| Operations     | Apply an accepted decision to pages, grill a page in rounds, and list all chains                                                                  |
 | Roles          | Architect, researcher, editor, engineer, implementer, and reviewer. The assistant is from Core                                                    |
 | Parts of pages | Lists and diagrams that a page can show with a placeholder, such as `[[hyperagentic:diagram:login]]`                                              |
+
+### The chain of a problem
+
+Each problem has a chain: the problem brief, its discussion, a model if it needs one, and the steps of the plan. The view **Chains** in Discover lists all of them and says what is missing first. The line above the text of a page shows its chain, and **By problem** in the sidebar groups the pages by their problems.
+
+These links make a chain:
+
+| Part       | What belongs to it                                                                              |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| Problem    | A page of the type Problem Brief                                                                |
+| Discussion | Pages in Discuss that have the slug of the problem in `dependsOn`                               |
+| Decision   | Records in `decisions` that have the slug in `problems`                                         |
+| Model      | Pages in Model that have the slug of the discussion in `dependsOn`                              |
+| Plan       | Steps that name a page of the chain in `carriesOut`, and the reviews that depend on these steps |
+
+For example, customers are charged twice if a payment is retried. The page `charged-twice` describes this. The page `retry-once` has `dependsOn: ["charged-twice"]` and compares two solutions. You accept the decision "One key per payment", which has `problems: ["charged-twice"]`, and say that the problem needs no model. A step of the plan has `carriesOut: ["charged-twice"]`. When it is done, the chain is finished. You close the iteration, and both pages move into it, together with the decision and the step.
+
+A chain is finished if the problem is described and discussed, a decision about it is accepted, a needed model exists, all of its steps are done, no question on its pages is open, and none of its pages is drifted. It also ends if you decide that the problem needs no work. The decision then has `noWork: true`.
+
+This decides the state of a page:
+
+- A page in a chain is settled when its chain is finished. A page in several chains waits for all of them.
+- A page in no chain is settled when the steps that name it are done. If no step names it, it stays open. You can still archive it: it is under **Other pages** in the dialog **Close iteration**, and `atelier iteration close --add <slug>` does the same.
+- The page of the plan is settled when all steps are done and all measures have a result.
+
+An iteration keeps the decisions and finished steps of its chains as they were, so you can still read them after somebody changed or deleted the records. The steps leave the plan with the last chain that needs them, also if the page of the plan stays.
 
 ### Approvals
 

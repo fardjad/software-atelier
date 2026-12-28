@@ -6,7 +6,7 @@ The pages follow [Diátaxis](https://diataxis.fr/): a tutorial to learn, guides 
 
 | Type        | Page                                                            | Read it to                                                                   |
 | ----------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Tutorial    | [Getting started](user/tutorials/getting-started.md)            | Send your first comment to an agent, and see its result                      |
+| Tutorial    | [Getting started](user/tutorials/getting-started.md)            | Send your first comment to an agent, and follow a problem to its solution    |
 | How-to      | [Run built-in agents](user/how-to/run-agents.md)                | Let Atelier's own agents work on comments and plans                          |
 | How-to      | [Upgrade a workspace](user/how-to/upgrade-a-workspace.md)       | Continue when a new version of Atelier needs the data in another form        |
 | How-to      | [Export a static site](user/how-to/export-static-site.md)       | Publish an initiative as a website that cannot be changed                    |

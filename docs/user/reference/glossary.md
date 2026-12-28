@@ -45,8 +45,9 @@ One larger effort in a workspace, such as building a product. It has its own pag
 
 A finished round of work in the archive of an initiative. Closing an iteration moves the settled pages that you choose into it.
 
-- Pages that are open or aligned stay where they are.
-- A settled page also stays if you do not choose it, for example because it describes work that is still open.
+- Pages that are open or aligned stay where they are, unless nothing needs them and you add them yourself.
+- Pages that the Playbook groups go together. If something that stays needs a page too, the page stays, and the iteration gets a copy.
+- A settled page also stays if you do not choose it.
 - Records, such as decisions, stay in the initiative.
 
 #### Operation
@@ -61,7 +62,7 @@ A Markdown document in a phase. It can have a parent page, and it can depend on 
 
 #### Page state
 
-How far the content of a page is carried out. An open page still needs work, for example because it is drifted or there is no plan yet. An aligned page matches the plan, and the plan is not finished. A settled page is carried out and ready for the archive.
+How far the work that a page describes is done. An open page still needs something, for example because it is drifted or there is no plan yet. The work for an aligned page is planned, but not done. The work for a settled page is done, and the page is ready for the archive.
 
 Also called: open, aligned, settled.
 
@@ -303,6 +304,14 @@ What came of a plan: what was built, which checks passed, what differs from the 
 
 - A new report replaces the one before it.
 
+#### Chain
+
+The way from a problem to its solution: the problem brief, its discussion, a model if it needs one, and the steps of the plan. A gap is what is missing in it, and Atelier shows the first one.
+
+- Each problem has one chain. A page or a step can be in several.
+- A chain is finished when it has no gap, or when you decided that the problem needs no work.
+- A finished chain goes into an iteration as a whole.
+
 #### Check
 
 Something that shows whether the work of a plan is right, such as a test. It passes or fails right after the work.
@@ -354,7 +363,7 @@ The steps, constraints, checks, and measures for building something. Agents only
 
 #### Plan step
 
-One part of a plan that can be checked on its own. It names one role and lists the steps that have to be done first.
+One part of a plan that can be checked on its own. It names one role, the pages that it carries out, and the steps that have to be done first.
 
 - A step on hold is skipped.
 

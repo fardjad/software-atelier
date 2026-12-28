@@ -188,7 +188,49 @@ atelier incidents record upsert actions --initiative outage-in-may --json '{"tit
 atelier incidents record get actions add-an-alert --initiative outage-in-may
 ```
 
-`validate` gets what somebody wants to save, and returns what Atelier saves. If it throws an error, nothing is saved, and the user or the agent sees the text. The type `PlaybookBundle` describes everything else that a Playbook can define, such as `alignment` and `archive` for the states of pages and for iterations, `validators`, `roles`, and `checkRecordSave`. The embedded Playbook in [`src/playbooks/hyperagentic/`](https://github.com/fardjad/software-atelier/tree/main/src/playbooks/hyperagentic) uses all of it.
+`validate` gets what somebody wants to save, and returns what Atelier saves. If it throws an error, nothing is saved, and the user or the agent sees the text. The type `PlaybookBundle` describes everything else that a Playbook can define, such as `alignment` and `archive` for the states of pages and for iterations, `validators`, `roles`, `checkRecordSave`, and `checkRecordDelete`. If `checkRecordDelete` throws an error, the record is not deleted, and the user or the agent sees the text. The embedded Playbook in [`src/playbooks/hyperagentic/`](https://github.com/fardjad/software-atelier/tree/main/src/playbooks/hyperagentic) uses all of it.
+
+### Group pages that belong together
+
+If pages of several phases belong together, such as a problem and its solution, return them from `groupPages` in `alignment`. The sidebar then has a switch with your `label`, and an iteration takes a group as a whole:
+
+```ts
+import type { AlignmentPolicy } from "software-atelier/model";
+
+const alignment: AlignmentPolicy = {
+  groupPages: ({ pages }) => ({
+    label: "By incident",
+    groups: pages
+      .filter((page) => page.pageType === "incident")
+      .map(({ slug }) => ({
+        id: slug,
+        pages: [
+          slug,
+          ...pages
+            .filter((page) => page.dependsOn?.includes(slug))
+            .map((page) => page.slug),
+        ],
+        state: "open",
+        gap: "Nobody has written what to change",
+        links: [],
+      })),
+  }),
+  listAddablePages: ({ pages }) =>
+    pages.filter((page) => page.pageType === "note").map((page) => page.slug),
+};
+```
+
+- `id` is the slug of the main page, which comes first in `pages`. A page can be in several groups.
+- `state` is `open`, `aligned`, or `settled`. Only a settled group can go into an iteration.
+- `gap` says what is missing first, in a few words. Leave it out if nothing is.
+- `links` are other things in the group, such as tasks, each with an `id`, a `title`, and `done`. With `page` and `anchor`, a click opens a place on a page.
+- `listAddablePages` returns pages that the user can archive although they are not settled.
+
+`onCloseIteration` in `archive` gets the groups and the copies of pages that stay, so that you can save in `artifacts` what the records can lose later.
+
+### Starting pages
+
+A page template with `autoScaffold: true` gives each new initiative a page. If this page builds on others, name their slugs in `defaultDependsOn`. Atelier sets those that exist as `dependsOn`.
 
 ## Keys for models (`server.ts`)
 
@@ -388,8 +430,8 @@ Export a `PlaybookClient` if you bring a Playbook, and otherwise a `WorkspaceCli
 
 - `blocks`: parts of a page. A page template names them in `blocks`, and a page can show one with `[[<id>:block:<name>]]`
 - `placeholders`: other things that a page can show with `[[<id>:<kind>:<name>]]`, by their kind
-- `sidebarViews`: lists or other screens in the sidebar, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`
-- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `iterationPhaseExtras`, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, and custom `AgentActivityBar` `formatSignalLabel`
+- `sidebarViews`: lists or other screens in the sidebar, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`. With `first: true`, the view is above the pages of its phase. A view gets `onCloseIteration`, which opens the dialog **Close iteration**. It is missing if nothing can go into an iteration
+- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `iterationExtras` for something about a whole iteration, `iterationPhaseExtras` for one of its phases, `iterationRecords` for the records that a copy of a page shows as they were, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, and custom `AgentActivityBar` `formatSignalLabel`
 
 `InitiativeLink` is a link to something in the initiative that the tab shows. For example, `<InitiativeLink path="/views/decisions">Decisions</InitiativeLink>` opens `/initiatives/billing/views/decisions`. In the text of a page, write the complete address, or `page:<slug>` for another page.
 

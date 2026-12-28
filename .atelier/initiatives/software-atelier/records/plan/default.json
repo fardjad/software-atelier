@@ -1053,7 +1053,9 @@
         "id": "chain-agents",
         "title": "Teach the agents",
         "description": "Agents have to set the new links, or every chain shows gaps:\n\n- Whoever writes a discussion puts the problem in `dependsOn`, shows its questions on the page, and says if it needs a model.\n- Whoever writes a model puts the discussion in `dependsOn`, not only the problem. If the discussion covers several problems and the model only some of them, it names these problems as well.\n- Whoever records a decision names its problems, also `incorporate-decision` and the task for an answer. A decision not to act gets `noWork`. To take such a problem up again, the user replaces that decision.\n- Whoever asks a question about a chain shows it on one of its pages with the placeholder. Without one, the question holds every chain whose pages list it, or none. The guidance of the problem brief and the other texts that say to save questions say so.\n- The architect names the pages in each step and does not rewrite the steps of other chains. It gives each measure of a new plan a new id. The prompt of **Write the plan from the pages** says so.\n- An agent that gets a step also gets links to its problem and to the decisions behind it.\n\nBuilt-in agents get neither the instructions of the Playbook (`playbook.ts`) nor the guidance of templates. These rules therefore also go into what they do get: the system instructions of the roles (`roles.ts`) and the messages of tasks.\n\nThe page `solution-measures` of a new initiative depends on the problem brief from the start. Templates have no field for this today, so they get one in Core. The starting pages are created in two places: `src/application/atelier-service.ts` and `src/infrastructure/persistence/filesystem-repository.ts`. The text of the phase Discuss no longer says that a link in the text is enough.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T10:13:42.662Z",
+        "note": "All texts for agents share one set of rules for the links of a chain: the Playbook, the roles architect and editor, the page templates, and the tasks. An agent with a step gets its problem, the decisions, and the other pages about it. The page about the solution depends on the problem brief from the start.",
         "role": "engineer",
         "dependsOn": [
           "chain-list",
@@ -1070,7 +1072,57 @@
           "The agent with a step sees its problem without reading the whole workspace",
           "A built-in agent that writes a discussion, a model, a decision, a question, or a plan gets the rules for the links that it has to set",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        ],
+        "result": {
+          "next": "The rules are in chain-rules.ts of the embedded Playbook. Templates have defaultDependsOn, and a task source has background, which Core adds to the context of a task.",
+          "changes": {
+            "files": [
+              "src/application/atelier-service.ts",
+              "src/application/signal-tasks.ts",
+              "src/chain-rules.test.ts",
+              "src/grilling.test.ts",
+              "src/infrastructure/persistence/filesystem-repository.ts",
+              "src/model/tasks.ts",
+              "src/model/templates.ts",
+              "src/playbooks/hyperagentic/chain-rules.ts",
+              "src/playbooks/hyperagentic/chain-tasks.ts",
+              "src/playbooks/hyperagentic/decision-tasks.ts",
+              "src/playbooks/hyperagentic/grilling.ts",
+              "src/playbooks/hyperagentic/incorporate-decision.ts",
+              "src/playbooks/hyperagentic/plan-step-tasks.ts",
+              "src/playbooks/hyperagentic/playbook.ts",
+              "src/playbooks/hyperagentic/roles.ts",
+              "src/playbooks/hyperagentic/server.ts",
+              "src/playbooks/hyperagentic/templates.ts"
+            ],
+            "fileCount": 17,
+            "artifacts": [],
+            "size": 45829
+          },
+          "checks": [
+            {
+              "check": "In a new initiative, the first gap is that the problem is not described. After you describe it, the gap is the missing discussion, and not a drifted one",
+              "result": "passed"
+            },
+            {
+              "check": "A test follows only the instructions from a problem to a step, and no gap is left that the instructions do not name",
+              "result": "passed"
+            },
+            {
+              "check": "The agent with a step sees its problem without reading the whole workspace",
+              "result": "passed"
+            },
+            {
+              "check": "A built-in agent that writes a discussion, a model, a decision, a question, or a plan gets the rules for the links that it has to set",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.12"
+        }
       },
       {
         "id": "chain-docs",
@@ -1205,7 +1257,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T10:10:48.309Z"
+    "updatedAt": "2026-12-28T10:13:42.662Z"
   },
-  "updatedAt": "2026-12-28T10:10:48.420Z"
+  "updatedAt": "2026-12-28T10:13:42.778Z"
 }

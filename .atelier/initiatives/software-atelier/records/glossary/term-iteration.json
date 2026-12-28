@@ -8,11 +8,12 @@
     "definition": "A finished round of work in the archive of an initiative. Closing an iteration moves the settled pages that you choose into it.",
     "aliases": [],
     "invariants": [
-      "Pages that are open or aligned stay where they are.",
-      "A settled page also stays if you do not choose it, for example because it describes work that is still open.",
+      "Pages that are open or aligned stay where they are, unless nothing needs them and you add them yourself.",
+      "Pages that the Playbook groups go together. If something that stays needs a page too, the page stays, and the iteration gets a copy.",
+      "A settled page also stays if you do not choose it.",
       "Records, such as decisions, stay in the initiative."
     ],
-    "updatedAt": "2026-12-27T17:15:21.537Z"
+    "updatedAt": "2026-12-28T10:14:52.781Z"
   },
-  "updatedAt": "2026-12-28T05:16:22.060Z"
+  "updatedAt": "2026-12-28T10:14:52.781Z"
 }

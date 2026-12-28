@@ -5,6 +5,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { $, Glob } from "bun";
+import { AtelierService } from "./application/atelier-service.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 import { glossaryPage, type Term } from "./testing/glossary-page.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -105,3 +109,96 @@ test("the Playbook with records in the extension guide works", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 }, 20_000);
+
+test("the tutorial leads from a problem to an archived chain", async () => {
+  const guide = await Bun.file(
+    join(ROOT, "docs/user/tutorials/getting-started.md"),
+  ).text();
+  const part = guide.split("## 6. ")[1]?.split("\n## ")[0] ?? "";
+  const commands = [...part.matchAll(/```bash\n\s*(.+)\n\s*```/g)].map(
+    ([, command = ""]) => command,
+  );
+  expect(commands).toHaveLength(6);
+  const dir = await mkdtemp(join(tmpdir(), "atelier-tutorial-"));
+  try {
+    const run = async (command: string) => {
+      const { exitCode, stdout, stderr } =
+        await $`${{ raw: command.replace(/^atelier/, `${process.execPath} --no-env-file --config=/dev/null src/bin.ts`) }}`
+          .cwd(ROOT)
+          .env({ ...process.env, ATELIER_WORKSPACE: dir })
+          .quiet()
+          .nothrow();
+      expect([command, exitCode, stderr.toString()]).toEqual([command, 0, ""]);
+      return stdout.toString();
+    };
+    const nextIs = async (text: string) => {
+      const list = JSON.parse(await run("atelier hyperagentic list-chains"));
+      expect(list.data.chains[0]?.gap?.text).toBe(text);
+    };
+    const [describe, discuss, model, decide, plan, close] = commands as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    await run('atelier initiative create --title "Payment retries"');
+    await nextIs("Problem not described yet");
+    await run(describe);
+    await nextIs("No discussion yet");
+    await run(discuss);
+    await nextIs("No accepted decision yet");
+    await run(model);
+    await run(decide);
+    await nextIs("1 decision to accept");
+    // What the user clicks, and what the agent does with the step.
+    const events = new InMemoryEventBus();
+    const service = new AtelierService(
+      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+      events,
+      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
+    );
+    const [decision] = (await service.getSnapshot()).records.decisions ?? [];
+    if (!decision) throw new Error("No decision");
+    await service.upsertRecord(
+      "decisions",
+      {
+        ...decision.data,
+        status: "accepted",
+        approval: { kind: "button" },
+      },
+      decision.id,
+    );
+    await nextIs("No steps in the plan yet");
+    await run(plan);
+    await nextIs("0 of 1 step done");
+    await service.emitSignal({
+      tasks: [
+        {
+          ...{ action: "execute-plan", phase: "plan", message: "Do it" },
+          source: { kind: "plan-step", id: "payment-key" },
+        },
+      ],
+    });
+    const work = await service.claimNextSignal();
+    await service.finishTasks({
+      taskIds: work?.tasks.map((t) => t.id) ?? [],
+      claimId: work?.claimId ?? "",
+      result: "done",
+      summary: "Built",
+    });
+    await run(close);
+    const [iteration] = await service.listIterations();
+    expect(iteration?.artifacts?.chains).toMatchObject([
+      {
+        problem: "01-problem-brief",
+        pages: ["01-problem-brief", "retry-once"],
+        decisions: [{ title: "One key per payment" }],
+        steps: [{ title: "Send a key with each payment" }],
+      },
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30_000);
