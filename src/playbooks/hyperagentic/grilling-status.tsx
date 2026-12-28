@@ -8,6 +8,7 @@ import {
   contributorUrl,
   emitSignal,
   isStaticReadOnlyMode,
+  MarkdownViewer,
   type PlaybookPageStatusProps,
 } from "../../client.ts";
 import {
@@ -429,11 +430,13 @@ export function GrillingStatus({
             {grilling.rounds.map((round) => (
               <li key={round.at}>
                 {round.by === "fresh" ? "Fresh check: " : ""}
-                {round.summary}
+                <MarkdownViewer content={round.summary} inline />
                 {round.found.length > 0 && (
                   <ul className="at-text-support mt-1 list-disc space-y-1 pl-4">
                     {round.found.map((f) => (
-                      <li key={f}>{f}</li>
+                      <li key={f}>
+                        <MarkdownViewer content={f} inline />
+                      </li>
                     ))}
                   </ul>
                 )}
@@ -442,7 +445,9 @@ export function GrillingStatus({
                     <p className="at-text-muted mt-1">Small points:</p>
                     <ul className="at-text-support mt-1 list-disc space-y-1 pl-4">
                       {round.minor.map((m) => (
-                        <li key={m}>{m}</li>
+                        <li key={m}>
+                          <MarkdownViewer content={m} inline />
+                        </li>
                       ))}
                     </ul>
                   </>
