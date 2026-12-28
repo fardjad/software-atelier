@@ -37,7 +37,6 @@ const extension = (
     version: "1.0.0",
     phases: [],
     templates: [],
-    source: "custom",
     ...(extendsPlaybookId ? { extendsPlaybookId } : {}),
   },
   collections: [],
@@ -131,7 +130,10 @@ describe("roles of an initiative", () => {
     // Registering it again replaces it.
     registry.register(bundle);
     const catalog = registry.roles(PLAYBOOK);
-    expect(catalog.roles.at(-1)).toEqual(translator);
+    expect(catalog.roles.at(-1)).toEqual({
+      ...translator,
+      playbook: "translations",
+    });
     expect(autoRoleFor(catalog, "translate")).toBe("translator");
     expect(registry.roles("other").roles).toHaveLength(1);
   });
@@ -180,7 +182,12 @@ describe("roles of an initiative", () => {
     await cli(dir, "init", "--title", "Payments");
     const text = await cli(dir, "role", "list");
     expect(text.err).toBe("");
-    expect(text.out.trim().split("\n")).toHaveLength(8);
+    expect(text.out.match(/^From .*:$/gm)).toEqual([
+      "From Core:",
+      "From hyperagentic:",
+      "From translations:",
+    ]);
+    expect(text.out.match(/^ {2}\S/gm)).toHaveLength(8);
     expect(text.out).toContain("translator: Translations");
     const json = await cli(dir, "role", "list", "--format", "json");
     expect(JSON.parse(json.out).roles[0].id).toBe("assistant");

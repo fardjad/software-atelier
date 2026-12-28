@@ -1008,6 +1008,7 @@ export async function runCli(
           slug: p.slug,
           phase: p.phase,
           pageType: p.pageType,
+          ...(p.playbook ? { playbook: p.playbook } : {}),
           order: p.order,
           ...(p.parentSlug ? { parentSlug: p.parentSlug } : {}),
           title: p.title,

@@ -96,6 +96,9 @@ export interface OperationResult {
  * Something an agent can do in one call instead of several. It is ordinary code that never calls
  * a model: the agent supplies every decision and every sentence.
  */
+/** What a result says about where an operation is from. One of Core has no `playbook`. */
+export type OwnedOperation = Operation & { readonly playbook?: string };
+
 export interface Operation {
   /** Lowercase words joined with hyphens. It has to be unique among all operations. */
   readonly name: string;

@@ -38,19 +38,19 @@ import {
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import {
   AgentChoice,
+  AtelierImpactView,
   AwaitedRecordLink,
+  type BlockRenderProps,
   type ClientSnapshot,
-  type CustomBlockRenderProps,
   cancelSignal,
   contributorUrl,
   deleteRecord,
   emitSignal,
   handledBy,
-  ImpactReportView,
-  type InlineEmbedRenderProps,
   isStaticReadOnlyMode,
   MarkdownViewer,
   type MeasureHint,
+  type PlaceholderRenderProps,
   type PlaybookViewsSpec,
   reconcileArtifacts,
   recordAnchor,
@@ -86,6 +86,7 @@ import {
   planGrillingNotice,
 } from "./grilling-status.tsx";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
+import { PLAYBOOK_ID } from "./id.ts";
 import { lacksReview } from "./plan-review.ts";
 import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import type {
@@ -93,20 +94,19 @@ import type {
   BuildReport,
   Decision,
   Diagram,
-  DiscoverySource,
   ExecutablePlan,
   GlossaryTerm,
   Grilling,
   PlanStep,
   PlanStepStatus,
   Question,
+  Source,
   SourceAttachment,
 } from "./schemas.ts";
 
-const PLAYBOOK_ID = "hyperagentic";
 const PLAYBOOK = { playbook: PLAYBOOK_ID };
 
-// --- 1. Inline SVG / Mermaid Diagram Canvas (used by [[diagram:<id>]] embed & Diagrams sidebar view) ---
+// --- 1. Inline SVG / Mermaid Diagram Canvas (used by [[hyperagentic:diagram:<id>]] embed & Diagrams sidebar view) ---
 
 const NEUTRAL_DIAGRAM_TONE = {
   fill: "var(--bg-surface)",
@@ -176,7 +176,7 @@ function HyperagenticDiagramView({
 }: {
   readonly diagram: Diagram;
   readonly comments?: readonly Comment[];
-  readonly onSelectTarget?: InlineEmbedRenderProps["onSelectTarget"];
+  readonly onSelectTarget?: PlaceholderRenderProps["onSelectTarget"];
   readonly onNavigatePage?: (slug: string) => void;
 }) {
   const [zoom, setZoom] = useState(1);
@@ -794,11 +794,7 @@ function QuestionCard({
   );
 }
 
-function PhaseQuestionsBlock({
-  page,
-  snapshot,
-  onReload,
-}: CustomBlockRenderProps) {
+function PhaseQuestionsBlock({ page, snapshot, onReload }: BlockRenderProps) {
   const openQs = (snapshot.records.questions ?? [])
     .map((r) => r.data as unknown as Question)
     .filter((q) => q.phase === page.phase && q.status === "open");
@@ -820,7 +816,7 @@ function PhaseQuestionsBlock({
 
 // --- 3. Grilling Tree Block ---
 
-function GrillingTreeBlock(props: CustomBlockRenderProps) {
+function GrillingTreeBlock(props: BlockRenderProps) {
   return (
     <HyperagenticGrillingTreeBlock
       {...props}
@@ -1076,7 +1072,7 @@ function ExecutablePlanBlock({
   snapshot,
   onReload,
   onNavigateView,
-}: CustomBlockRenderProps) {
+}: BlockRenderProps) {
   const plan = snapshot.records.plan?.[0]?.data as unknown as
     | ExecutablePlan
     | undefined;
@@ -1820,8 +1816,8 @@ function CollectionLinkStrip({
   readonly label: string;
   readonly collection: string;
   readonly viewId: string;
-  readonly snapshot: CustomBlockRenderProps["snapshot"];
-  readonly onNavigateView?: CustomBlockRenderProps["onNavigateView"];
+  readonly snapshot: BlockRenderProps["snapshot"];
+  readonly onNavigateView?: BlockRenderProps["onNavigateView"];
 }) {
   const count = snapshot.records[collection]?.length ?? 0;
   return (
@@ -2681,7 +2677,7 @@ function DiscoverySourcesView({
   onNavigatePage,
   onReload,
 }: SidebarViewRenderProps) {
-  const list = records.map((r) => r.data as unknown as DiscoverySource);
+  const list = records.map((r) => r.data as unknown as Source);
   const [content, setContent] = useDraft("source", "");
   const [attachments, setAttachments] = useState<SourceAttachment[]>([]);
   useWarnBeforeLeaving(attachments.length > 0);
@@ -2753,7 +2749,7 @@ function DiscoverySourcesView({
         ?.slice(0, 72) ||
       attachments[0]?.name ||
       "Discovery note";
-    const derivedKind: DiscoverySource["kind"] =
+    const derivedKind: Source["kind"] =
       attachments.length > 0 ? "upload" : detectedUrl ? "link" : "note";
 
     setBusy(true);
@@ -2804,14 +2800,14 @@ function DiscoverySourcesView({
     }
   };
 
-  const startEdit = (src: DiscoverySource) => {
+  const startEdit = (src: Source) => {
     setEditingId(src.id);
     setEditTitle(src.title);
     setEditUrl(src.url ?? "");
     setEditContent(src.content ?? "");
   };
 
-  const saveEdit = async (src: DiscoverySource) => {
+  const saveEdit = async (src: Source) => {
     setSavingEdit(true);
     try {
       const nextTitle = editTitle.trim() || src.title;
@@ -3538,12 +3534,12 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
     );
 
     return (
-      <ImpactReportView
+      <AtelierImpactView
         initiativeTitle={snapshot.initiative.title}
         report={report}
         playbook={snapshot.playbook}
         snapshot={snapshot}
-        extraTelemetryTiles={[
+        extraTiles={[
           {
             label: "One-Way Doors",
             value: `${hardAccepted}/${hardTotal}`,
@@ -3776,8 +3772,6 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
 };
 
 export const HYPERAGENTIC_CLIENT_EXTENSION: WorkspaceClientExtension = {
-  id: PLAYBOOK_ID,
-  playbookId: PLAYBOOK_ID,
   blocks: {
     "phase-questions": PhaseQuestionsBlock,
     "grilling-tree": GrillingTreeBlock,
@@ -3824,14 +3818,14 @@ export const HYPERAGENTIC_CLIENT_EXTENSION: WorkspaceClientExtension = {
       />
     ),
   },
-  inlineEmbeds: {
+  placeholders: {
     diagram: ({
       id,
       snapshot,
       comments,
       onSelectTarget,
       onNavigatePage,
-    }: InlineEmbedRenderProps) => {
+    }: PlaceholderRenderProps) => {
       const rec = (snapshot?.records.diagrams ?? []).find((r) => r.id === id);
       if (!rec) {
         return (

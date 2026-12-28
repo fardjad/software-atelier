@@ -26,7 +26,6 @@ export {
   type PlaybookServerContext,
   registerExtensionPlaybooks,
   type WorkspaceServerExtension,
-  type WorkspaceServerExtensionContext,
 } from "./infrastructure/extensions/workspace-extensions.ts";
 export { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 export { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";

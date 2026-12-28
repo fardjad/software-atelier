@@ -8,7 +8,11 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { Comment, PhaseId } from "../../../../model/index.ts";
-import { type ClientSnapshot, flushComments, postComment } from "../api.ts";
+import {
+  type ClientSnapshot,
+  postComment,
+  sendQueuedComments,
+} from "../api.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { AgentChoice } from "./AgentChoice.tsx";
 import { CommentItem } from "./CommentItem.tsx";
@@ -428,7 +432,7 @@ export function SelfDevInspector({
     if (queuedComments.length === 0) return;
     setSending(true);
     try {
-      await flushComments("self-dev");
+      await sendQueuedComments("self-dev");
     } finally {
       setSending(false);
     }

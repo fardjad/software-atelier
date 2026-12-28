@@ -79,6 +79,8 @@ export interface NewTask {
 /** One thing that an agent is asked to do, and what came of it. */
 export interface Task extends NewTask {
   readonly id: string;
+  /** Which Playbook or extension the action is from. Only in results, and never saved. */
+  readonly playbook?: string;
   readonly status: TaskStatus;
   /** The current claim, or the last one if the task is no longer running. */
   readonly claimId?: string;
@@ -252,6 +254,8 @@ export interface TaskSourceHandler {
 /** A claimed task, as an agent receives it. */
 export interface TaskDelivery extends NewTask {
   readonly id: string;
+  /** Which Playbook or extension the action is from. One of Core has none. */
+  readonly playbook?: string;
   /** The settled record this task waited for. */
   readonly answer?: CollectionRecord;
   /** All of them, if it waited for several. */

@@ -258,7 +258,7 @@ export interface SourceAttachment {
   readonly dataUrl: string;
 }
 
-export interface DiscoverySource {
+export interface Source {
   readonly id: string;
   readonly title: string;
   readonly kind: "note" | "link" | "upload" | "agent-fetch" | "hypothesis";

@@ -25,7 +25,7 @@ import { useWarnBeforeLeaving } from "../drafts.ts";
 import { usePersistedState } from "../ui-storage.ts";
 import { WithAgentChoice } from "./AgentChoice.tsx";
 
-export interface ImpactTelemetryTile {
+export interface ImpactTile {
   readonly label: string;
   readonly value: string;
   readonly detail: string;
@@ -36,13 +36,13 @@ export interface MeasureHint {
   readonly extractionTool?: string;
 }
 
-export interface ImpactReportViewProps {
+export interface AtelierImpactViewProps {
   readonly initiativeTitle: string;
   readonly report: EvaluatedImpact;
   readonly playbook: Playbook;
   /** Needed to choose the agent that verifies the measures. */
   readonly snapshot?: ClientSnapshot;
-  readonly extraTelemetryTiles?: readonly ImpactTelemetryTile[];
+  readonly extraTiles?: readonly ImpactTile[];
   readonly measureHints?: ReadonlyMap<string, MeasureHint>;
   readonly onSaved: () => void;
 }
@@ -420,15 +420,15 @@ function SignalLatencyChart({ report }: { readonly report: EvaluatedImpact }) {
   );
 }
 
-export function ImpactReportView({
+export function AtelierImpactView({
   initiativeTitle,
   report,
   playbook,
   snapshot,
-  extraTelemetryTiles = [],
+  extraTiles = [],
   measureHints,
   onSaved,
-}: ImpactReportViewProps) {
+}: AtelierImpactViewProps) {
   const [activeTab, setActiveTab] = usePersistedState<"initiative" | "atelier">(
     "impact-tab",
     "initiative",
@@ -552,8 +552,8 @@ export function ImpactReportView({
     (m) => m.status !== "pending",
   ).length;
 
-  const coreTiles: ImpactTelemetryTile[] = [
-    ...extraTelemetryTiles,
+  const coreTiles: ImpactTile[] = [
+    ...extraTiles,
     {
       label: "Upstream Critique",
       value:
@@ -580,7 +580,7 @@ export function ImpactReportView({
   return (
     <div
       className="mx-auto max-w-4xl space-y-6 pb-8"
-      data-atelier-component="impact-report-view"
+      data-atelier-component="atelier-impact-view"
     >
       {/* Header + Segmented Separation: Initiative Impact vs Atelier Telemetry */}
       <div className="at-surface border p-6">

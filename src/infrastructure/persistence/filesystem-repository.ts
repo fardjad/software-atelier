@@ -31,6 +31,7 @@ import {
 } from "../../application/upgrade-gate.ts";
 import {
   type ActiveAgents,
+  bundlesFor,
   type CollectionRecord,
   type Comment,
   collectionsOf,
@@ -71,6 +72,7 @@ import {
   type StoredSignal,
   storedSignal,
   timeInLocalName,
+  validatorsOf,
   withTasks,
 } from "../../model/index.ts";
 import {
@@ -937,7 +939,7 @@ export class FilesystemRepository implements Repository {
         join(extDir, "templates"),
       );
       const inlineTemplates = Array.isArray(parsed.templates)
-        ? parsed.templates.map((t) => ({ ...t, source: "custom" as const }))
+        ? parsed.templates
         : [];
 
       out.push({
@@ -968,7 +970,6 @@ export class FilesystemRepository implements Repository {
         ...(parsed.skillFragment
           ? { skillFragment: parsed.skillFragment }
           : {}),
-        source: "custom",
       });
     }
 
@@ -983,9 +984,9 @@ export class FilesystemRepository implements Repository {
     const out: PageTemplate[] = [];
     for (const f of files) {
       const raw = await Bun.file(join(dir, f)).text();
-      const parsed = YAML.parse(raw) as Omit<PageTemplate, "source"> | null;
+      const parsed = YAML.parse(raw) as PageTemplate | null;
       if (parsed && typeof parsed.id === "string") {
-        out.push({ ...parsed, source: "custom" });
+        out.push(parsed);
       }
     }
     return out;
@@ -999,7 +1000,7 @@ export class FilesystemRepository implements Repository {
     for (const pb of extPlaybooks) {
       const target = pb.extendsPlaybookId ?? pb.id;
       const list = map[target] ?? [];
-      list.push(...pb.templates);
+      list.push(...pb.templates.map((t) => ({ ...t, playbook: pb.id })));
       map[target] = list;
     }
     return map;
@@ -1451,16 +1452,21 @@ export class FilesystemRepository implements Repository {
       collections: collectionSpecs,
       comments,
       iterations,
-      ...(activeBundle?.validators
-        ? { extraValidators: activeBundle.validators }
-        : {}),
+      playbookValidators: validatorsOf(this.#bundles, playbook.id),
       roles: roleCatalogOf(this.#bundles, playbook.id),
     });
 
+    const ownerOf = (collection: string) => {
+      const from = bundlesFor(this.#bundles, playbook.id).find((b) =>
+        b.collections.some((c) => c.id === collection),
+      );
+      return from ? { playbook: from.manifest.id } : {};
+    };
     const collectionsMeta = collectionSpecs.map((spec) => ({
       id: spec.id,
       label: spec.label,
       cardinality: spec.cardinality,
+      ...ownerOf(spec.id),
       ...(spec.phase ? { phase: spec.phase } : {}),
       count: (recordsMap[spec.id] ?? []).length,
     }));

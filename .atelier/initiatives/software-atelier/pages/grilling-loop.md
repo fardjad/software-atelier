@@ -18,7 +18,7 @@ updatedAt: 2026-12-27T23:20:39.982Z
 
 **Grill** is a loop that goes on until everything about a page is clear. It works for any page, and a plan is the most important case. It is built, and this page describes how it works.
 
-[[block:phase-questions]]
+[[hyperagentic:block:phase-questions]]
 
 ## What was missing
 

@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Hono } from "hono";
+import YAML from "yaml";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { Contributor } from "../../application/contributors.ts";
 import {
@@ -12,6 +13,7 @@ import type { EventBus } from "../../application/ports/event-bus.ts";
 import type {
   ModelKeySupplier,
   Operation,
+  Playbook,
   PlaybookBundle,
 } from "../../model/index.ts";
 import { addContributorRoutes } from "../web/contributor-routes.ts";
@@ -32,8 +34,6 @@ export interface PlaybookServerContext {
   readonly service: AtelierService;
   readonly events: EventBus;
 }
-
-export type WorkspaceServerExtensionContext = PlaybookServerContext;
 
 export interface WorkspaceServerExtension {
   readonly id?: string;
@@ -56,7 +56,6 @@ export interface DiscoveredWorkspaceExtension {
 export interface DiscoveredWorkspaceExtensions {
   readonly extensionsDir: string;
   readonly entries: readonly DiscoveredWorkspaceExtension[];
-  readonly serverModules: readonly string[];
   readonly clientModules: readonly string[];
 }
 
@@ -84,13 +83,11 @@ export function discoverWorkspaceExtensions(
     return {
       extensionsDir,
       entries: [],
-      serverModules: [],
       clientModules: [],
     };
   }
 
   const entries: DiscoveredWorkspaceExtension[] = [];
-  const serverModules: string[] = [];
   const clientModules: string[] = [];
 
   for (const entry of readdirSync(extensionsDir).sort()) {
@@ -105,11 +102,10 @@ export function discoverWorkspaceExtensions(
       serverModule,
       clientModule,
     });
-    if (serverModule) serverModules.push(serverModule);
     if (clientModule) clientModules.push(clientModule);
   }
 
-  return { extensionsDir, entries, serverModules, clientModules };
+  return { extensionsDir, entries, clientModules };
 }
 
 export interface LoadedWorkspaceExtension {
@@ -131,13 +127,8 @@ export async function loadWorkspaceExtensions(
   for (const ext of discoverWorkspaceExtensions(workspaceDir).entries) {
     if (!ext.serverModule) continue;
     try {
-      const mod = (await import(
-        pathToFileURL(ext.serverModule).href
-      )) as Partial<WorkspaceServerExtension> & {
-        default?: Partial<WorkspaceServerExtension>;
-      };
-      const module = { ...mod.default, ...mod };
-      const id = extensionId(ext.folder, module);
+      const module = await importServerModule(ext.serverModule);
+      const id = extensionId(ext, module);
       if (loaded.has(id)) {
         throw new Error(`Another extension already has the id "${id}".`);
       }
@@ -149,17 +140,92 @@ export async function loadWorkspaceExtensions(
   return [...loaded.values()];
 }
 
+async function importServerModule(
+  path: string,
+): Promise<Partial<WorkspaceServerExtension>> {
+  const mod = (await import(
+    pathToFileURL(path).href
+  )) as Partial<WorkspaceServerExtension> & {
+    default?: Partial<WorkspaceServerExtension>;
+  };
+  return { ...mod.default, ...mod };
+}
+
+type PlaybookIds = Partial<Pick<Playbook, "id" | "extendsPlaybookId">>;
+
+/** What `playbook.yaml` says, or null if there is none. */
+function playbookInFile({
+  dir,
+  folder,
+}: DiscoveredWorkspaceExtension): PlaybookIds | null {
+  const path = join(dir, "playbook.yaml");
+  if (!existsSync(path)) return null;
+  const { id = folder, extendsPlaybookId } = (YAML.parse(
+    readFileSync(path, "utf8"),
+  ) ?? {}) as PlaybookIds;
+  return { id, ...(extendsPlaybookId ? { extendsPlaybookId } : {}) };
+}
+
+export interface ClientExtension {
+  /** The same as for its command and its routes. */
+  readonly id: string;
+  /** The Playbook that it is, or that it adds something to. */
+  readonly playbookId?: string;
+  /** The path of its client module. */
+  readonly path: string;
+}
+
+/**
+ * The extensions that show something in the browser. One whose server module cannot be loaded is
+ * left out, because its id is not known then. The server says what is wrong with it.
+ */
+export async function listClientExtensions(
+  workspaceDir: string,
+): Promise<readonly ClientExtension[]> {
+  const found: ClientExtension[] = [];
+  for (const ext of discoverWorkspaceExtensions(workspaceDir).entries) {
+    if (!ext.clientModule) continue;
+    try {
+      const module = ext.serverModule
+        ? await importServerModule(ext.serverModule)
+        : {};
+      const id = extensionId(ext, module);
+      if (found.some((e) => e.id === id)) continue;
+      const playbook = module.playbookBundle?.manifest ?? playbookInFile(ext);
+      const playbookId = playbook?.extendsPlaybookId ?? playbook?.id;
+      found.push({
+        id,
+        ...(playbookId ? { playbookId } : {}),
+        path: ext.clientModule,
+      });
+    } catch {}
+  }
+  return found;
+}
+
+/** The code that hands each client module to the browser, with the id of its extension. */
+export const clientRegistrations = (
+  extensions: readonly ClientExtension[],
+  specifierOf: (path: string) => string,
+): string =>
+  extensions
+    .map(
+      ({ path, ...from }, i) =>
+        `import * as ext${i} from ${JSON.stringify(specifierOf(path))};\nregisterPlaybookClient(${JSON.stringify(from)}, ext${i}.default ?? ext${i});`,
+    )
+    .join("\n");
+
 function extensionId(
-  folder: string,
+  ext: DiscoveredWorkspaceExtension,
   { id: own, playbookBundle }: Partial<WorkspaceServerExtension>,
 ): string {
-  const ofPlaybook = playbookBundle?.manifest.id;
+  const ofPlaybook = playbookBundle?.manifest.id ?? playbookInFile(ext)?.id;
   if (own && ofPlaybook && own !== ofPlaybook) {
     throw new Error(
       `It has two ids, "${own}" and "${ofPlaybook}" in its Playbook. Give both the same one, or remove \`id\`.`,
     );
   }
-  const id = ofPlaybook ?? own ?? folder;
+  const id = ofPlaybook ?? own ?? ext.folder;
   const problem = contributorIdProblem(id);
   if (problem) throw new Error(problem);
   return id;

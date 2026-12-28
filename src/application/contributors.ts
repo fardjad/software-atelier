@@ -2,13 +2,14 @@
  * What a Playbook or an extension brings, as its command and its routes offer it. Core creates
  * both from this, so a Playbook needs no code for them.
  */
-import type {
-  CollectionSpec,
-  Operation,
-  PageTemplate,
-  Playbook,
-  PlaybookBundle,
-  PlaybookPhase,
+import {
+  type CollectionSpec,
+  isCoreAction,
+  type Operation,
+  type PageTemplate,
+  type Playbook,
+  type PlaybookBundle,
+  type PlaybookPhase,
 } from "../model/index.ts";
 
 export interface Contributor {
@@ -25,15 +26,26 @@ export interface Contributor {
   readonly operationsForAll: readonly Operation[];
   readonly templates: readonly PageTemplate[];
   readonly phases: readonly PlaybookPhase[];
+  /** The kinds of signals that it sends, besides those of Core. */
+  readonly signalActions: readonly string[];
 }
 
 export function contributorOf(
   id: string,
   manifest: Playbook | undefined,
-  bundle: Pick<PlaybookBundle, "collections" | "operations"> | undefined,
+  bundle:
+    | Pick<PlaybookBundle, "collections" | "operations" | "signalActions">
+    | undefined,
   operationsForAll: readonly Operation[] = [],
 ): Contributor {
   const playbookId = manifest && (manifest.extendsPlaybookId ?? manifest.id);
+  const templates = (manifest?.templates ?? []).map((t) => ({
+    ...t,
+    playbook: id,
+  }));
+  const fromTemplates = templates.flatMap((t) =>
+    (t.actions ?? []).map((a) => a.signalAction),
+  );
   return {
     id,
     kind: playbookId === id ? "playbook" : "extension",
@@ -42,8 +54,11 @@ export function contributorOf(
     collections: bundle?.collections ?? [],
     operations: bundle?.operations ?? [],
     operationsForAll,
-    templates: manifest?.templates ?? [],
+    templates,
     phases: manifest?.phases ?? [],
+    signalActions: [
+      ...new Set([...(bundle?.signalActions ?? []), ...fromTemplates]),
+    ].filter((action) => !isCoreAction(action)),
   };
 }
 

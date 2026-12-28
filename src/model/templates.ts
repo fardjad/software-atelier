@@ -61,7 +61,8 @@ export interface PageTemplate {
   readonly blocks: readonly TemplateBlockKind[];
   readonly actions: readonly TemplateActionSpec[];
   readonly capabilities: TemplateCapabilities;
-  readonly source: "builtin" | "custom";
+  /** Which Playbook or extension it is from. Atelier sets this. One of Core has none. */
+  readonly playbook?: string;
 }
 
 export const FALLBACK_NOTE_TEMPLATE: PageTemplate = {
@@ -84,7 +85,6 @@ export const FALLBACK_NOTE_TEMPLATE: PageTemplate = {
     editableMarkdown: true,
     sectionComments: true,
   },
-  source: "builtin",
 };
 
 /**
@@ -100,7 +100,7 @@ export function mergePageTemplates(
     byId.set(tpl.id, tpl);
   }
   for (const custom of customTemplates) {
-    byId.set(custom.id, { ...custom, source: "custom" });
+    byId.set(custom.id, custom);
   }
   return Array.from(byId.values()).sort(
     (a, b) => a.defaultOrder - b.defaultOrder || a.id.localeCompare(b.id),

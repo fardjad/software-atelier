@@ -3,7 +3,11 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join, relative } from "node:path";
 import { compile } from "tailwindcss";
-import { discoverWorkspaceExtensions } from "./workspace-extensions.ts";
+import {
+  clientRegistrations,
+  discoverWorkspaceExtensions,
+  listClientExtensions,
+} from "./workspace-extensions.ts";
 
 export interface StandaloneExtensionBundle {
   readonly js: string;
@@ -17,167 +21,35 @@ export interface BuildStandaloneExtensionsOptions {
   readonly production?: boolean;
 }
 
-const RUNTIME_REACT_SHIM = `
-const R = globalThis.__ATELIER_RUNTIME__?.React;
-if (!R) throw new Error("Atelier React runtime is not initialized.");
-export default R;
-export const {
-  Children,
-  Component,
-  Fragment,
-  Profiler,
-  PureComponent,
-  StrictMode,
-  Suspense,
-  cache,
-  cloneElement,
-  createContext,
-  createElement,
-  createRef,
-  forwardRef,
-  isValidElement,
-  lazy,
-  memo,
-  startTransition,
-  use,
-  useActionState,
-  useCallback,
-  useContext,
-  useDebugValue,
-  useDeferredValue,
-  useEffect,
-  useId,
-  useImperativeHandle,
-  useInsertionEffect,
-  useLayoutEffect,
-  useMemo,
-  useOptimistic,
-  useReducer,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-} = R;
-`;
-
-const RUNTIME_JSX_SHIM = `
-const J = globalThis.__ATELIER_RUNTIME__?.jsxRuntime;
-if (!J) throw new Error("Atelier JSX runtime is not initialized.");
-export const { Fragment, jsx, jsxs } = J;
-export const jsxDEV = J.jsxDEV ?? J.jsx;
-`;
-
-const RUNTIME_CLIENT_SHIM = `
-const C = globalThis.__ATELIER_RUNTIME__?.atelierClient;
-if (!C) throw new Error("Atelier client runtime is not initialized.");
-export const {
-  AwaitedRecordLink,
-  HoverTip,
-  ImpactReportView,
-  MarkdownViewer,
-  addComment,
-  closeIteration,
-  deleteRecord,
-  emitSignal,
-  contributorUrl,
-  fetchDocsExplorer,
-  fetchSnapshot,
-  fetchValidation,
-  flushComments,
-  isStaticReadOnlyMode,
-  listRecords,
-  listRegisteredCustomBlocks,
-  listRegisteredInlineEmbeds,
-  listRegisteredSidebarViews,
-  reconcileArtifacts,
-  recordAnchor,
-  registerBlocks,
-  registerCustomBlocks,
-  registerInlineEmbed,
-  registerPlaybookClient,
-  registerPlaybookViews,
-  registerSidebarViews,
-  resolveCustomBlock,
-  resolveInlineEmbed,
-  resolvePlaybookViews,
-  resolveSidebarView,
-  saveImpact,
-  savePage,
-  searchWorkspace,
-  upsertRecord,
-  useDraft,
-  useWarnBeforeLeaving,
-} = C;
-`;
-
-const RUNTIME_MODEL_SHIM = `
-const M = globalThis.__ATELIER_RUNTIME__?.atelierModel;
-if (!M) throw new Error("Atelier model runtime is not initialized.");
-export const {
-  AtelierSearchIndex,
-  FALLBACK_NOTE_TEMPLATE,
-  applyMarkdownPatches,
-  buildDependencyGraph,
-  buildSearchRecords,
-  computeContentHash,
-  derivePageStates,
-  evaluateImpact,
-  evaluatePhaseCompletion,
-  evaluateWorkspaceValidation,
-  extractMermaidBlocks,
-  extractPageHeadings,
-  isRecordedLink,
-  isTaskFinal,
-  isCoreBlockKind,
-  listIterationPages,
-  listDriftedArtifactsInPhaseOrder,
-  mergePlaybooks,
-  normalizeEnabledPhases,
-  pageArtifactId,
-  recordArtifactBaseline,
-  recordArtifactId,
-  resolvePageTemplate,
-  resolvePlaybook,
-  selectRelevantCollectionRecords,
-  toIterationPage,
-} = M;
-`;
+/**
+ * What the browser already has, by the name with which an extension imports it. `main.tsx` puts
+ * it there. The names inside are not listed here, so an extension can use all of them.
+ */
+const RUNTIME: Readonly<Record<string, string>> = {
+  react: "React",
+  "react/jsx-runtime": "jsxRuntime",
+  "react/jsx-dev-runtime": "jsxRuntime",
+  "software-atelier/client": "atelierClient",
+  "software-atelier/model": "atelierModel",
+};
 
 const runtimeBridgePlugin: Bun.BunPlugin = {
   name: "atelier-standalone-runtime-bridge",
   setup(build) {
-    build.onResolve({ filter: /^react$/ }, () => ({
-      path: "react",
-      namespace: "atelier-runtime",
+    const namespace = "atelier-runtime";
+    build.onResolve(
+      { filter: /^(react|software-atelier)(\/|$)/ },
+      ({ path }) => (Object.hasOwn(RUNTIME, path) ? { path, namespace } : null),
+    );
+    // A CommonJS module, because its names do not have to be known when it is built.
+    build.onLoad({ filter: /.*/, namespace }, ({ path }) => ({
+      contents: `
+const own = globalThis.__ATELIER_RUNTIME__?.${RUNTIME[path]};
+if (!own) throw new Error(${JSON.stringify(`Atelier has not loaded "${path}" yet.`)});
+module.exports = own;
+${path === "react/jsx-dev-runtime" ? "module.exports = { ...own, jsxDEV: own.jsxDEV ?? own.jsx };" : ""}`,
+      loader: "js",
     }));
-    build.onResolve({ filter: /^react\/jsx-(dev-)?runtime$/ }, () => ({
-      path: "react/jsx-runtime",
-      namespace: "atelier-runtime",
-    }));
-    build.onResolve({ filter: /^software-atelier\/client$/ }, () => ({
-      path: "software-atelier/client",
-      namespace: "atelier-runtime",
-    }));
-    build.onResolve({ filter: /^software-atelier\/model$/ }, () => ({
-      path: "software-atelier/model",
-      namespace: "atelier-runtime",
-    }));
-
-    build.onLoad({ filter: /.*/, namespace: "atelier-runtime" }, (args) => {
-      if (args.path === "react") {
-        return { contents: RUNTIME_REACT_SHIM, loader: "js" };
-      }
-      if (args.path === "react/jsx-runtime") {
-        return { contents: RUNTIME_JSX_SHIM, loader: "js" };
-      }
-      if (args.path === "software-atelier/client") {
-        return { contents: RUNTIME_CLIENT_SHIM, loader: "js" };
-      }
-      if (args.path === "software-atelier/model") {
-        return { contents: RUNTIME_MODEL_SHIM, loader: "js" };
-      }
-      return undefined;
-    });
   },
 };
 
@@ -232,10 +104,8 @@ function toImportSpecifier(fromDir: string, targetPath: string): string {
 export async function buildStandaloneExtensions(
   options: BuildStandaloneExtensionsOptions,
 ): Promise<StandaloneExtensionBundle | null> {
-  const discovered = discoverWorkspaceExtensions(options.workspaceDir);
-  if (discovered.clientModules.length === 0) {
-    return null;
-  }
+  const extensions = await listClientExtensions(options.workspaceDir);
+  if (extensions.length === 0) return null;
 
   const production = Boolean(options.production);
   const rawTmpDir = await mkdtemp(join(tmpdir(), "atelier-ext-"));
@@ -243,26 +113,14 @@ export async function buildStandaloneExtensions(
     await mkdir(rawTmpDir, { recursive: true });
     const tmpDir = await realpath(rawTmpDir);
 
-    const extImports = discovered.clientModules
-      .map(
-        (mod, idx) =>
-          `import * as ext${idx} from ${JSON.stringify(toImportSpecifier(tmpDir, mod))};`,
-      )
-      .join("\n");
-    const extRegisters = discovered.clientModules
-      .map(
-        (_, idx) =>
-          `const mod${idx} = ext${idx};\nconst blocks${idx} = mod${idx}.blocks ?? mod${idx}.default?.blocks;\nif (blocks${idx}) registerCustomBlocks(blocks${idx});`,
-      )
-      .join("\n");
-
     const entryPath = join(tmpDir, "extensions-entry.tsx");
     await Bun.write(
       entryPath,
       [
-        `import { registerCustomBlocks } from "software-atelier/client";`,
-        extImports,
-        extRegisters,
+        'import { registerPlaybookClient } from "software-atelier/client";',
+        clientRegistrations(extensions, (path) =>
+          toImportSpecifier(tmpDir, path),
+        ),
         "",
       ].join("\n"),
     );
@@ -287,7 +145,8 @@ export async function buildStandaloneExtensions(
     const js = await firstOutput.text();
 
     const sourceFiles: string[] = [];
-    collectSourceFiles(discovered.extensionsDir, sourceFiles);
+    const { extensionsDir } = discoverWorkspaceExtensions(options.workspaceDir);
+    collectSourceFiles(extensionsDir, sourceFiles);
     const candidateSet = new Set<string>();
     for (const file of sourceFiles) {
       const content = await Bun.file(file).text();

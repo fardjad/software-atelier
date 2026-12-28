@@ -19,6 +19,8 @@ export interface RoleDefaults {
  */
 export interface Role {
   readonly id: string;
+  /** Which Playbook or extension it is from. Atelier sets this. One of Core has none. */
+  readonly playbook?: string;
   readonly name: string;
   /** What it is for, in a few words. */
   readonly work: string;

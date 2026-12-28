@@ -11,7 +11,7 @@ import {
 import { type ReactNode, useMemo, useState } from "react";
 import {
   AgentChoice,
-  type CustomBlockRenderProps,
+  type BlockRenderProps,
   emitSignal,
   HoverTip,
   isStaticReadOnlyMode,
@@ -269,7 +269,7 @@ export function HyperagenticGrillingTreeBlock({
   snapshot,
   onReload,
   renderQuestions,
-}: CustomBlockRenderProps & {
+}: BlockRenderProps & {
   readonly renderQuestions?: (questions: readonly Question[]) => ReactNode;
 }) {
   const readOnly = isStaticReadOnlyMode();

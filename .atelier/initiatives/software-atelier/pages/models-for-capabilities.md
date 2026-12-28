@@ -22,7 +22,7 @@ updatedAt: 2026-12-27T22:56:17.261Z
 
 You asked for a model for each capability instead of each agent, and then why there are agents between capabilities and instances at all. The answer is that they are not needed. There are now only roles and instances. This is built.
 
-[[block:phase-questions]]
+[[hyperagentic:block:phase-questions]]
 
 ## What a role is
 

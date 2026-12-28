@@ -207,7 +207,3 @@ export async function runAtelierTool(
   if (!found) throw new Error(`There is no tool "${name}".`);
   return found.run(input, context);
 }
-
-/** The name of the tool for an operation. Models only accept simple characters. */
-export const operationToolName = (operation: string): string =>
-  `atelier_${operation.replace(/[^a-zA-Z0-9]+/g, "_")}`.slice(0, 64);

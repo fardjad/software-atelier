@@ -1,3 +1,5 @@
+import type { OwnedOperation } from "../model/index.ts";
+
 /**
  * The commands of Core with their actions. The CLI and its help have to know all of them. A
  * Playbook or an extension becomes a command itself, so its id cannot be one of these names.
@@ -46,6 +48,9 @@ export const CONTRIBUTOR_ROUTES = [
   "phases",
 ] as const;
 
+/** Results use `core` for what Core did, and the tools of agents start with `atelier`. */
+const RESERVED: readonly string[] = ["core", "atelier"];
+
 export const isCoreCommand = (name: string): boolean => ACTIONS.has(name);
 
 export const actionsOf = (command: string): readonly string[] =>
@@ -57,6 +62,9 @@ const VALID_ID = /^[a-z0-9][a-z0-9-]*$/;
 export function contributorIdProblem(id: string): string | null {
   if (!VALID_ID.test(id)) {
     return `"${id}" cannot be the id of a Playbook or an extension. Use lowercase letters, digits, and hyphens.`;
+  }
+  if (RESERVED.includes(id)) {
+    return `"${id}" cannot be the id of a Playbook or an extension, because it stands for Atelier itself. Choose another id.`;
   }
   return isCoreCommand(id)
     ? `"${id}" cannot be the id of a Playbook or an extension, because \`atelier ${id}\` is a command of Atelier. Choose another id.`
@@ -70,5 +78,26 @@ export function operationNameProblem(name: string): string | null {
   }
   return Object.hasOwn(CONTRIBUTOR_COMMANDS, name)
     ? `An operation cannot be called "${name}", because the command of every Playbook and extension already has \`${name}\`. Choose another name.`
+    : null;
+}
+
+/** Models only accept simple names of tools, and no longer ones. */
+const MAX_TOOL_NAME = 64;
+
+/** The tool for an operation. It starts with the id of its Playbook or extension. */
+export const operationToolName = (operation: OwnedOperation): string =>
+  `${operation.playbook ?? "atelier"}_${operation.name}`.replaceAll("-", "_");
+
+/** What is wrong with the tool for an operation, or null. */
+export function toolNameProblem(
+  operation: OwnedOperation,
+  taken: ReadonlySet<string>,
+): string | null {
+  const name = operationToolName(operation);
+  if (name.length > MAX_TOOL_NAME) {
+    return `The tool for the operation "${operation.name}" would be called "${name}", which is longer than ${MAX_TOOL_NAME} characters. Choose a shorter name.`;
+  }
+  return taken.has(name)
+    ? `The operation "${operation.name}" of "${operation.playbook}" cannot have the tool "${name}", because another one has it. Choose another name.`
     : null;
 }

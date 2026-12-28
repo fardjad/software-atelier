@@ -1,7 +1,12 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { discoverWorkspaceExtensions } from "../src/infrastructure/extensions/workspace-extensions.ts";
+import {
+  clientRegistrations,
+  discoverWorkspaceExtensions,
+  listClientExtensions,
+} from "../src/infrastructure/extensions/workspace-extensions.ts";
+import { PLAYBOOK_ID } from "../src/playbooks/hyperagentic/id.ts";
 
 const skillRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const defaultOutDir = join(skillRoot, ".tmp");
@@ -44,10 +49,9 @@ export async function buildClient(
   await mkdir(rawOutDir, { recursive: true });
   const outDir = await realpath(rawOutDir);
 
-  const discovered = options.workspaceDir
-    ? discoverWorkspaceExtensions(options.workspaceDir)
-    : null;
-  const clientModules = discovered?.clientModules ?? [];
+  const extensions = options.workspaceDir
+    ? await listClientExtensions(options.workspaceDir)
+    : [];
 
   const mainEntry = join(skillRoot, "src/infrastructure/web/client/main.tsx");
   const hyperClientEntry = join(
@@ -61,24 +65,11 @@ export async function buildClient(
 
   // Always emit a thin generated bootstrap in .tmp/ so Core web shell stays 100% free of Playbook/workspace imports.
   const bootstrapPath = join(outDir, "client-entry.tsx");
-  const extImports = clientModules
-    .map(
-      (mod, idx) =>
-        `import * as ext${idx} from ${JSON.stringify(toImportSpecifier(outDir, mod))};`,
-    )
-    .join("\n");
-  const extRegisters = clientModules
-    .map(
-      (_, idx) =>
-        `const mod${idx}: WorkspaceClientExtension & { default?: WorkspaceClientExtension } = ext${idx};\nregisterPlaybookClient(mod${idx}.default ?? mod${idx});`,
-    )
-    .join("\n");
-
   const bootstrapCode = [
-    `import { type WorkspaceClientExtension, registerPlaybookClient } from ${JSON.stringify(toImportSpecifier(outDir, registryPath))};`,
+    `import { registerPlaybookClient } from ${JSON.stringify(toImportSpecifier(outDir, registryPath))};`,
     `import { HYPERAGENTIC_CLIENT_EXTENSION } from ${JSON.stringify(toImportSpecifier(outDir, hyperClientEntry))};`,
-    "registerPlaybookClient(HYPERAGENTIC_CLIENT_EXTENSION);",
-    ...(clientModules.length > 0 ? [extImports, extRegisters] : []),
+    `registerPlaybookClient({ id: "${PLAYBOOK_ID}", playbookId: "${PLAYBOOK_ID}" }, HYPERAGENTIC_CLIENT_EXTENSION);`,
+    clientRegistrations(extensions, (path) => toImportSpecifier(outDir, path)),
     `import ${JSON.stringify(toImportSpecifier(outDir, mainEntry))};`,
     "",
   ].join("\n");
@@ -121,9 +112,9 @@ export async function buildClient(
     `@import ${JSON.stringify(toImportSpecifier(outDir, xtermCssPath))};`,
     `@source ${JSON.stringify(toImportSpecifier(outDir, clientSrcDir))};`,
     `@source ${JSON.stringify(toImportSpecifier(outDir, playbooksSrcDir))};`,
-    ...(discovered && clientModules.length > 0
+    ...(options.workspaceDir && extensions.length > 0
       ? [
-          `@source ${JSON.stringify(toImportSpecifier(outDir, discovered.extensionsDir))};`,
+          `@source ${JSON.stringify(toImportSpecifier(outDir, discoverWorkspaceExtensions(options.workspaceDir).extensionsDir))};`,
         ]
       : []),
     "",

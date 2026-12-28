@@ -10,7 +10,6 @@ export {
   fetchDocsExplorer,
   fetchSnapshot,
   fetchValidation,
-  flushComments,
   isStaticReadOnlyMode,
   listRecords,
   RevisionConflict,
@@ -18,27 +17,25 @@ export {
   saveImpact,
   savePage,
   searchInitiative,
+  sendQueuedComments,
   upsertRecord,
 } from "./infrastructure/web/client/api.ts";
 export {
-  type CustomBlockRenderer,
-  type CustomBlockRenderProps,
-  type InlineEmbedRenderer,
-  type InlineEmbedRenderProps,
-  listRegisteredCustomBlocks,
-  listRegisteredInlineEmbeds,
-  listRegisteredSidebarViews,
+  type BlockRenderer,
+  type BlockRenderProps,
+  listSidebarViews,
+  type PlaceholderRenderer,
+  type PlaceholderRenderProps,
   type PlaybookContextAction,
   type PlaybookPageStatusProps,
   type PlaybookViewsSpec,
   registerBlocks,
-  registerCustomBlocks,
-  registerInlineEmbed,
+  registerPlaceholders,
   registerPlaybookClient,
   registerPlaybookViews,
   registerSidebarViews,
-  resolveCustomBlock,
-  resolveInlineEmbed,
+  resolveBlock,
+  resolvePlaceholder,
   resolvePlaybookViews,
   resolveSidebarView,
   type SidebarViewRenderProps,
@@ -53,16 +50,16 @@ export {
   WithAgentChoice,
 } from "./infrastructure/web/client/components/AgentChoice.tsx";
 export {
+  AtelierImpactView,
+  type AtelierImpactViewProps,
+  type ImpactTile,
+  type MeasureHint,
+} from "./infrastructure/web/client/components/AtelierImpactView.tsx";
+export {
   AwaitedRecordLink,
   recordAnchor,
 } from "./infrastructure/web/client/components/AwaitedRecordLink.tsx";
 export { HoverTip } from "./infrastructure/web/client/components/HoverTip.tsx";
-export {
-  ImpactReportView,
-  type ImpactReportViewProps,
-  type ImpactTelemetryTile,
-  type MeasureHint,
-} from "./infrastructure/web/client/components/ImpactReportView.tsx";
 export { MarkdownViewer } from "./infrastructure/web/client/components/MarkdownViewer.tsx";
 export {
   useDraft,

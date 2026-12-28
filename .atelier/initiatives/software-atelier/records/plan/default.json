@@ -705,7 +705,9 @@
         "id": "names-extension",
         "title": "Change the extension interface",
         "description": "Give everything that the package exports the new names, in the main entry, the client, the model, and the Playbooks. Move the embedded Playbook to it. The standalone program loads extensions in its own way (`src/infrastructure/extensions/standalone-extension-builder.ts`), and today it only registers their blocks. It has to register everything that an extension brings, like the normal build, and offer every name that the client and the model export. The names are in a text there, so renaming with the compiler does not change them, and some are missing already. Derive them from the exports, or compare both in a test. Results name the Playbook next to everything that it registered, such as roles, page types, and kinds of signals. Tools of built-in agents start with the id of the Playbook. The instructions for agents get the new placeholders and tool names in this step too. A placeholder in a page has three parts: `[[hyperagentic:block:phase-questions]]` and `[[hyperagentic:diagram:login]]`. This also applies where Atelier looks for links between pages and records. Convert the placeholders that are shown as a block or a diagram in all pages of this workspace, also in archived ones, but not those in code or in examples, and add this to the instructions for upgrading.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T03:04:18.182Z",
+        "note": "The extension interface has the new names. Placeholders have three parts, such as [[hyperagentic:block:phase-questions]], and the seven in this workspace are converted, also in archived pages. Results name the Playbook next to roles, page types, pages, operations, collections, and tasks, and each problem of validate says who found it. Tools of built-in agents for operations start with the id of the Playbook. The standalone program now registers everything that an extension brings, and offers every exported name without a list. The upgrade instructions were compared with version 0.2.0, which added about 30 names that earlier steps had missed. The rules of an extension that extends a Playbook now run too, which they did not before.",
         "role": "implementer",
         "dependsOn": [
           "names-initiative",
@@ -717,7 +719,75 @@
           "The extension from the tests also works in the standalone program, with its view and its placeholder. `bun run check:binary` tries it",
           "The instructions for upgrading list every name that an extension has to change",
           "Every block and diagram in a page is shown, also in archived pages, and there are as many as before"
-        ]
+        ],
+        "result": {
+          "next": "Core data is now version 6. src/testing/extension/ is an extension that uses every part of the interface, and src/extension-interface.test.ts compares the exports with 0.2.0. A copy of the workspace from before is in ~/.local/share/software-atelier/workspace-before-names-extension.",
+          "changes": {
+            "files": [
+              "SKILL.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "scripts/build-client.ts",
+              "scripts/check-agents-binary.ts",
+              "src/agent-conflicts.test.ts",
+              "src/agents.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/contributors.ts",
+              "src/application/core-commands.ts",
+              "src/application/core-upgrades.ts",
+              "src/application/playbook-registry.ts",
+              "src/application/role-command.ts",
+              "src/atelier.test.ts",
+              "src/cli.ts",
+              "src/client.ts",
+              "src/extension-interface.test.ts",
+              "src/extensions.test.ts",
+              "src/index.ts",
+              "src/infrastructure/agents/atelier-tools.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instructions.ts",
+              "src/infrastructure/extensions/standalone-extension-builder.ts",
+              "src/infrastructure/extensions/workspace-extensions.ts",
+              "src/infrastructure/persistence/filesystem-repository.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/api.ts",
+              "src/infrastructure/web/client/block-registry.ts",
+              "src/infrastructure/web/client/components/AtelierImpactView.tsx",
+              "src/infrastructure/web/client/components/AwaitedRecordLink.tsx"
+            ],
+            "fileCount": 63,
+            "artifacts": [
+              "page:choose-the-agent",
+              "page:grilling-loop",
+              "page:models-for-capabilities",
+              "page:one-language"
+            ],
+            "size": 265656
+          },
+          "checks": [
+            {
+              "check": "The embedded Playbook uses only the public interface",
+              "result": "passed"
+            },
+            {
+              "check": "An extension from the tests, with a Playbook, a view, an operation, a role, and a source for keys, works with the new names",
+              "result": "passed"
+            },
+            {
+              "check": "The extension from the tests also works in the standalone program, with its view and its placeholder. `bun run check:binary` tries it",
+              "result": "passed"
+            },
+            {
+              "check": "The instructions for upgrading list every name that an extension has to change",
+              "result": "passed"
+            },
+            {
+              "check": "Every block and diagram in a page is shown, also in archived pages, and there are as many as before",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-93a015c2.7"
+        }
       },
       {
         "id": "names-agents",
@@ -906,7 +976,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T02:50:14.695Z"
+    "updatedAt": "2026-12-28T03:04:18.182Z"
   },
-  "updatedAt": "2026-12-28T02:50:14.786Z"
+  "updatedAt": "2026-12-28T03:04:18.307Z"
 }

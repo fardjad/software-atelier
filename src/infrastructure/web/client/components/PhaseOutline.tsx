@@ -38,7 +38,7 @@ import {
 import { AgentsNav } from "../agents/AgentsNav.tsx";
 import { type ClientSnapshot, isStaticReadOnlyMode } from "../api.ts";
 import {
-  listRegisteredSidebarViews,
+  listSidebarViews,
   type PlaybookContextAction,
   type SidebarViewSpec,
 } from "../block-registry.ts";
@@ -647,7 +647,7 @@ export function PhaseOutline({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectionMode, selectedKeys.size]);
 
-  const registeredViews = listRegisteredSidebarViews();
+  const registeredViews = listSidebarViews();
   const viewsByPhase = new Map<PhaseId, SidebarViewSpec[]>();
   const dynamicPhaseViews: SidebarViewSpec[] = [];
   const globalViews: SidebarViewSpec[] = [];

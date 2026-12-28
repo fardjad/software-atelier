@@ -14,12 +14,12 @@ Templates always belong to a Playbook or Extension. Standalone `.atelier/templat
 ├── playbook.yaml        # Optional: defines a new Playbook or extends an existing playbookId
 ├── templates/*.yaml     # Optional: split template definitions owned by this Playbook or Extension
 ├── server.ts            # Optional: operations, and scoped Hono routes below the one of the initiative
-└── client.tsx           # Optional: UI blocks, inline embeds, sidebar views, and top-level views
+└── client.tsx           # Optional: UI blocks, placeholders, sidebar views, and top-level views
 ```
 
 ## One id for everything
 
-Each extension has one id. It is the one of its Playbook, the `id` that `server.ts` exports, or else the name of its folder. The same id is used in its command, its routes, and messages:
+Each extension has one id. It is the one of its Playbook, the `id` that `server.ts` exports, or else the name of its folder. The same id is used in its command, its routes, its placeholders in pages, the tools of agents, and messages:
 
 | What the extension brings                            | Its command                                                 | Its routes, below `/api/initiatives/<initiative>/` |
 | ---------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------- |
@@ -27,7 +27,7 @@ Each extension has one id. It is the one of its Playbook, the `id` that `server.
 | Something for another Playbook (`extendsPlaybookId`) | `atelier <id>`, in every initiative that uses that Playbook | `extensions/<id>/`                                 |
 | Neither of them, such as only operations or routes   | `atelier <id>`, in every initiative                         | `extensions/<id>/`                                 |
 
-The id has lowercase letters, digits, and hyphens. It cannot be the name of a command of Atelier, such as `page`, or belong to another Playbook or extension. Otherwise, Atelier does not load the extension and says why.
+The id has lowercase letters, digits, and hyphens. It cannot be `core`, `atelier`, or the name of a command of Atelier, such as `page`, or belong to another Playbook or extension. Otherwise, Atelier does not load the extension and says why.
 
 You do not write any code for this. Core creates the command and these routes from what you register:
 
@@ -38,6 +38,8 @@ You do not write any code for this. Core creates the command and these routes fr
 | `templates`, `phases`                                   | List its page templates and its phases       |
 
 `atelier <id> --help` shows the same for the command.
+
+Results name the Playbook or the extension as well. Roles, page templates, pages, operations, collections, and the tasks of signals have a field `playbook` with its id, unless they are from Core. Each problem that `atelier validate --format json` finds says in `foundBy` whose rule it was. You do not set these fields.
 
 ## Routes of your own (`server.ts`)
 
@@ -116,6 +118,7 @@ export const operations = [markReviewed];
 
 If the id of the extension is `reviews`, agents find it with `atelier reviews --help` and run it with `atelier reviews mark-reviewed --json '{"slug": "...", ...}'`.
 
+- Built-in agents get each operation as a tool, such as `reviews_mark_reviewed`.
 - `input` and `output` are JSON Schema. Atelier shows them to agents but does not check them, so validate the input in `run`.
 - Return problems the agent can solve as `conflicts`, and save nothing in that case. Throw an error for invalid input.
 - `applyChangeSet` checks every edit before it saves the first one. Use one call for everything that belongs together.
@@ -167,14 +170,22 @@ earlierIds:
 - Write for an agent that knows nothing else. Say what to do if the new form is there already.
 - `earlierIds` lists ids that the Playbook had before, so that initiatives with an old id still get the instructions. Your instructions have to say that `playbookId` changes.
 
-## Client blocks, embeds, views, and hooks (`client.tsx`)
+## Signals of your own
 
-Export a `WorkspaceClientExtension` registering any combination of:
+If your code sends signals with an `action` that Core does not have, list it in `signalActions` of the `PlaybookBundle`. Results then say that the action is yours. An action in `signalAction` of a page template is known already. Set a role for it in `roles.auto`, or the assistant gets the work.
 
-- `blocks`: custom document blocks referenced by template `blocks[]`
-- `inlineEmbeds`: custom Markdown embeds matching `[[<kind>:<id>]]`
+## Blocks, placeholders, views, and hooks (`client.tsx`)
+
+Export a `WorkspaceClientExtension` with any combination of:
+
+- `blocks`: parts of a page. A page template names them in `blocks`, and a page can show one with `[[<id>:block:<name>]]`
+- `placeholders`: other things that a page can show with `[[<id>:<kind>:<name>]]`, by their kind
 - `sidebarViews`: collection or artifact views, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`
 - `views` (`PlaybookViewsSpec`): `initiativeHome`, `phaseCover`, `impactView`, `archiveStageExtras`, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, and custom `AgentActivityBar` `formatSignalLabel`
+
+A placeholder has a line of its own in the page. `<id>` is the id of your extension, such as `[[reviews:reviewer:sam]]`. This way, two extensions can use the same kind.
+
+Atelier registers what you export, with the same id as on the server. If `views` are for a Playbook that your extension does not bring or extend, set `playbookId` to its id.
 
 Use `useDraft(id, empty)` instead of `useState` for text the user types, so that it survives a reload. It is kept for each browser tab and initiative until you set it back to `empty`.
 
@@ -182,11 +193,11 @@ Use `contributorUrl({ extension: "<id>" }, path)` for the address of one of your
 
 ```tsx
 import {
-  type CustomBlockRenderProps,
+  type BlockRenderProps,
   type WorkspaceClientExtension,
 } from "software-atelier/client";
 
-function SummaryBlock({ page }: CustomBlockRenderProps) {
+function SummaryBlock({ page }: BlockRenderProps) {
   return (
     <div
       className="at-surface border p-3"
@@ -198,6 +209,8 @@ function SummaryBlock({ page }: CustomBlockRenderProps) {
 }
 
 const extension: WorkspaceClientExtension = {
+  // The Playbook that the views are for.
+  playbookId: "hyperagentic",
   blocks: {
     "custom-summary": SummaryBlock,
   },
@@ -210,17 +223,17 @@ const extension: WorkspaceClientExtension = {
 export default extension;
 ```
 
-Both Bun/npm installs and the standalone compiled binary load client extensions through the same `globalThis.__ATELIER_RUNTIME__` bridge, which provides `react`, `react/jsx-runtime`, `software-atelier/client`, and `software-atelier/model`.
+Your code can import `react`, `react/jsx-runtime`, `software-atelier/client`, and `software-atelier/model`, and everything that these export. This also works in the standalone program, which has no npm packages.
 
 While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`. A running `atelier listen` does not need a restart if it is holding back work because a Playbook failed to load. It starts again by itself when a file in `extensions/` changes.
 
 ## Package entrypoints
 
-| Import path                  | Purpose                                                                                                                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, repositories, and `PlaybookServerContext`                                                       |
-| `software-atelier/client`    | `registerPlaybookClient`, `registerBlocks`, `registerInlineEmbed`, `registerSidebarViews`, `registerPlaybookViews`, `contributorUrl`, `MarkdownViewer`, `ImpactReportView`, `HoverTip`, and API helpers |
-| `software-atelier/model`     | Methodology-agnostic Core domain types, `PlaybookBundle` contract, and drift, search, validation, and Markdown patch engines                                                                            |
-| `software-atelier/playbooks` | Embedded `HYPERAGENTIC_PLAYBOOK_BUNDLE` and templates                                                                                                                                                   |
-| `software-atelier/cli`       | `runCli(argv, { playbooks })` Core CLI entrypoint (the default executable composition root lives in `src/bin.ts`)                                                                                       |
-| `software-atelier/skill`     | Raw `SKILL.md` file                                                                                                                                                                                     |
+| Import path                  | Purpose                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, repositories, and `PlaybookServerContext` |
+| `software-atelier/client`    | `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `AtelierImpactView`, `HoverTip`, `useDraft`, and API helpers                      |
+| `software-atelier/model`     | Methodology-agnostic Core domain types, `PlaybookBundle` contract, and drift, search, validation, and Markdown patch engines                      |
+| `software-atelier/playbooks` | Embedded `HYPERAGENTIC_PLAYBOOK_BUNDLE` and templates                                                                                             |
+| `software-atelier/cli`       | `runCli(argv, { playbooks })` Core CLI entrypoint (the default executable composition root lives in `src/bin.ts`)                                 |
+| `software-atelier/skill`     | Raw `SKILL.md` file                                                                                                                               |

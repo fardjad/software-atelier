@@ -3,18 +3,19 @@ import {
   detectDirectedCycles,
   isRecordedLink,
   type PlaybookValidator,
+  parsePlaceholder,
+  placeholderText,
   type RoleCatalog,
   recordArtifactId,
   type ValidationIssue,
 } from "../../model/index.ts";
+import { PLAYBOOK_ID } from "./id.ts";
 import type {
   Decision,
   DeclarativeSvgSpec,
   Diagram,
   ExecutablePlan,
 } from "./schemas.ts";
-
-const DIAGRAM_EMBED_RE = /^\[\[diagram:([a-zA-Z0-9._-]+)\]\]$/;
 
 function rectsOverlap(
   a: { x: number; y: number; width: number; height: number },
@@ -143,7 +144,7 @@ export function validateDeclarativeSvgSpec(
 }
 
 export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
-  // 1. Validate diagrams collection + [[diagram:...]] page embeds
+  // 1. Validate diagrams collection + the placeholders for diagrams in pages
   (input) => {
     const issues: ValidationIssue[] = [];
     const diagramRecs = input.records?.diagrams ?? [];
@@ -175,15 +176,19 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
           continue;
         }
         if (inFence) continue;
-        const m = line.trim().match(DIAGRAM_EMBED_RE);
-        if (m?.[1] && !diagramIds.has(m[1])) {
+        const placeholder = parsePlaceholder(line);
+        if (
+          placeholder?.playbook === PLAYBOOK_ID &&
+          placeholder.kind === "diagram" &&
+          !diagramIds.has(placeholder.id)
+        ) {
           issues.push({
             severity: "error",
             category: "reference",
             code: "page-broken-diagram-embed",
             artifactId: `page:${page.slug}`,
             location: `page:${page.slug}:L${i + 1}`,
-            message: `Page "${page.slug}" embeds missing diagram "[[diagram:${m[1]}]]".`,
+            message: `Page "${page.slug}" shows a diagram that does not exist: ${placeholderText(placeholder)}.`,
           });
         }
       }

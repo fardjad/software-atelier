@@ -10,13 +10,14 @@ import type {
   Page,
   PageTemplate,
   PhaseId,
+  Placeholder,
   Playbook,
   PlaybookPhase,
   Signal,
 } from "../../../model/index.ts";
 import type { ClientSnapshot } from "./api.ts";
 
-export interface CustomBlockRenderProps {
+export interface BlockRenderProps {
   readonly blockId: string;
   readonly page: Page;
   readonly template: PageTemplate;
@@ -29,9 +30,9 @@ export interface CustomBlockRenderProps {
   readonly onReload: () => void;
 }
 
-export type CustomBlockRenderer = (props: CustomBlockRenderProps) => ReactNode;
+export type BlockRenderer = (props: BlockRenderProps) => ReactNode;
 
-export interface InlineEmbedRenderProps {
+export interface PlaceholderRenderProps {
   readonly kind: string;
   readonly id: string;
   readonly snapshot?: ClientSnapshot;
@@ -40,7 +41,7 @@ export interface InlineEmbedRenderProps {
   readonly onNavigatePage?: (slug: string) => void;
 }
 
-export type InlineEmbedRenderer = (props: InlineEmbedRenderProps) => ReactNode;
+export type PlaceholderRenderer = (props: PlaceholderRenderProps) => ReactNode;
 
 export interface SidebarViewRenderProps {
   readonly viewId: string;
@@ -141,97 +142,111 @@ export interface PlaybookContextAction {
   readonly onSelect: () => void | Promise<void>;
 }
 
+/** What the `client.tsx` of a Playbook or an extension exports. Its id comes from the server. */
 export interface WorkspaceClientExtension {
-  readonly id?: string;
+  /** Only for an extension that has no Playbook: the one that its `views` are for. */
   readonly playbookId?: string;
-  readonly blocks?: Readonly<Record<string, CustomBlockRenderer>>;
-  readonly inlineEmbeds?: Readonly<Record<string, InlineEmbedRenderer>>;
+  /** By the names that page templates and `[[<id>:block:<name>]]` use. */
+  readonly blocks?: Readonly<Record<string, BlockRenderer>>;
+  /** Other kinds of placeholders, such as `diagram` for `[[<id>:diagram:<diagram>]]`. */
+  readonly placeholders?: Readonly<Record<string, PlaceholderRenderer>>;
   readonly sidebarViews?: readonly SidebarViewSpec[];
   readonly views?: PlaybookViewsSpec;
 }
 
-const blockRegistry = new Map<string, CustomBlockRenderer>();
-const inlineEmbedRegistry = new Map<string, InlineEmbedRenderer>();
-const sidebarViewRegistry = new Map<string, SidebarViewSpec>();
-const playbookViewsRegistry = new Map<string, PlaybookViewsSpec>();
+const BLOCK = "block";
+const blocks = new Map<string, BlockRenderer>();
+const placeholders = new Map<string, PlaceholderRenderer>();
+const sidebarViews = new Map<string, SidebarViewSpec>();
+const playbookViews = new Map<string, PlaybookViewsSpec>();
 
-export function registerCustomBlocks(
-  blocks: Readonly<Record<string, CustomBlockRenderer>>,
+/** Two extensions can use the same name, so the id of each is part of the key. */
+const keyOf = (contributorId: string, name: string) =>
+  `${contributorId}:${name}`;
+
+export function registerBlocks(
+  contributorId: string,
+  own: Readonly<Record<string, BlockRenderer>>,
 ): void {
-  for (const [id, renderer] of Object.entries(blocks)) {
-    blockRegistry.set(id, renderer);
+  for (const [name, render] of Object.entries(own)) {
+    blocks.set(keyOf(contributorId, name), render);
   }
 }
 
-export const registerBlocks = registerCustomBlocks;
+export const resolveBlock = (
+  contributorId: string,
+  name: string,
+): BlockRenderer | undefined => blocks.get(keyOf(contributorId, name));
 
-export function resolveCustomBlock(
-  blockId: string,
-): CustomBlockRenderer | undefined {
-  return blockRegistry.get(blockId);
-}
-
-export function listRegisteredCustomBlocks(): readonly string[] {
-  return Array.from(blockRegistry.keys()).sort();
-}
-
-export function registerInlineEmbed(
-  kind: string,
-  renderer: InlineEmbedRenderer,
+export function registerPlaceholders(
+  contributorId: string,
+  own: Readonly<Record<string, PlaceholderRenderer>>,
 ): void {
-  inlineEmbedRegistry.set(kind, renderer);
+  for (const [kind, render] of Object.entries(own)) {
+    if (kind === BLOCK) {
+      throw new Error(
+        `"${contributorId}" cannot register placeholders of the kind "${BLOCK}", because these are for its blocks.`,
+      );
+    }
+    placeholders.set(keyOf(contributorId, kind), render);
+  }
 }
 
-export function resolveInlineEmbed(
-  kind: string,
-): InlineEmbedRenderer | undefined {
-  return inlineEmbedRegistry.get(kind);
-}
-
-export function listRegisteredInlineEmbeds(): readonly string[] {
-  return Array.from(inlineEmbedRegistry.keys()).sort();
-}
+export const resolvePlaceholder = ({
+  playbook,
+  kind,
+}: Pick<Placeholder, "playbook" | "kind">): PlaceholderRenderer | undefined =>
+  placeholders.get(keyOf(playbook, kind));
 
 export function registerSidebarViews(views: readonly SidebarViewSpec[]): void {
   for (const v of views) {
-    sidebarViewRegistry.set(v.id, v);
+    sidebarViews.set(v.id, v);
   }
 }
 
-export function listRegisteredSidebarViews(): readonly SidebarViewSpec[] {
-  return Array.from(sidebarViewRegistry.values()).sort(
+export function listSidebarViews(): readonly SidebarViewSpec[] {
+  return Array.from(sidebarViews.values()).sort(
     (a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id),
   );
 }
 
 export function resolveSidebarView(id: string): SidebarViewSpec | undefined {
-  return sidebarViewRegistry.get(id);
+  return sidebarViews.get(id);
 }
 
 export function registerPlaybookViews(
   playbookId: string,
   views: PlaybookViewsSpec,
 ): void {
-  const prev = playbookViewsRegistry.get(playbookId) ?? {};
-  playbookViewsRegistry.set(playbookId, { ...prev, ...views });
+  const prev = playbookViews.get(playbookId) ?? {};
+  playbookViews.set(playbookId, { ...prev, ...views });
 }
 
 export function resolvePlaybookViews(
   playbookId: string,
 ): PlaybookViewsSpec | undefined {
-  return playbookViewsRegistry.get(playbookId);
+  return playbookViews.get(playbookId);
 }
 
-export function registerPlaybookClient(ext: WorkspaceClientExtension): void {
-  if (ext.blocks) registerCustomBlocks(ext.blocks);
-  if (ext.inlineEmbeds) {
-    for (const [kind, fn] of Object.entries(ext.inlineEmbeds)) {
-      registerInlineEmbed(kind, fn);
-    }
+/** Atelier calls this for every Playbook and extension, with the id that the server uses too. */
+export function registerPlaybookClient(
+  from: {
+    readonly id: string;
+    /** The Playbook that it is, or that it adds something to. */
+    readonly playbookId?: string;
+  },
+  extension: WorkspaceClientExtension,
+): void {
+  const { blocks: own, placeholders: kinds, views } = extension;
+  if (own) registerBlocks(from.id, own);
+  if (kinds) registerPlaceholders(from.id, kinds);
+  if (extension.sidebarViews) registerSidebarViews(extension.sidebarViews);
+  if (!views) return;
+  const playbookId = from.playbookId ?? extension.playbookId;
+  if (!playbookId) {
+    throw new Error(
+      `The extension "${from.id}" has views but no Playbook. Set \`playbookId\` to the one that they are for.`,
+    );
   }
-  if (ext.sidebarViews) registerSidebarViews(ext.sidebarViews);
-  const targetPlaybookId = ext.playbookId ?? ext.id;
-  if (ext.views && targetPlaybookId) {
-    registerPlaybookViews(targetPlaybookId, ext.views);
-  }
+  registerPlaybookViews(playbookId, views);
 }

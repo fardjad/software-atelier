@@ -33,7 +33,7 @@ updatedAt: 2026-12-27T23:04:28.921Z
 
 The glossary has one word for each thing, but the code and the interfaces still use older ones. This proposal brings everything in line: code, stored files, CLI, HTTP interface, extension interface, browser, agent instructions, and documentation.
 
-[[block:phase-questions]]
+[[hyperagentic:block:phase-questions]]
 
 ## What does not match
 

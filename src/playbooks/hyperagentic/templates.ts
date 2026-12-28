@@ -3,7 +3,7 @@ import type { PageTemplate } from "../../model/index.ts";
 /**
  * Default opinionated Hyperagentic + Domain-Driven template set across the 5 Atelier phases.
  */
-export const DEFAULT_PAGE_TEMPLATES: readonly PageTemplate[] = [
+export const HYPERAGENTIC_PAGE_TEMPLATES: readonly PageTemplate[] = [
   {
     id: "problem-brief",
     label: "Problem Brief",
@@ -59,7 +59,6 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "solution-measures",
@@ -121,7 +120,6 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "decision-log",
@@ -187,7 +185,6 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "tree-grilling",
@@ -239,7 +236,6 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "c4-architecture",
@@ -253,7 +249,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     defaultSummary:
       "Zoomable system architecture across Context (C1), Containers (C2), and Components (C3) — create child views only for the levels you need.",
     guidance:
-      "Keep this page as the C4 index linking to child `c4-view` pages (C1 System Context, C2 Containers, C3 Components if needed). Use visual diagrams (`[[diagram:<id>]]` or inline ```mermaid```) instead of prose.",
+      "Keep this page as the C4 index linking to child `c4-view` pages (C1 System Context, C2 Containers, C3 Components if needed). Use visual diagrams (`[[hyperagentic:diagram:<id>]]` or inline ```mermaid```) instead of prose.",
     initialBody: `## C4 views
 
 Create only the levels that clarify boundaries for this initiative:
@@ -276,7 +272,6 @@ Create only the levels that clarify boundaries for this initiative:
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "c4-view",
@@ -291,7 +286,7 @@ Create only the levels that clarify boundaries for this initiative:
     defaultSummary:
       "Focused C4 view showing boundaries, actors/containers, and protocols.",
     guidance:
-      "Lead with a clean diagram (`[[diagram:<id>]]` or inline ```mermaid```). Follow only with boundary responsibilities and protocol constraints not already visible in the diagram.",
+      "Lead with a clean diagram (`[[hyperagentic:diagram:<id>]]` or inline ```mermaid```). Follow only with boundary responsibilities and protocol constraints not already visible in the diagram.",
     initialBody: `## Diagram
 
 \`\`\`mermaid
@@ -311,7 +306,6 @@ flowchart LR
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "domain-model",
@@ -325,10 +319,10 @@ flowchart LR
     defaultSummary:
       "Entities, aggregates, value objects, state transitions, and rules that must always hold.",
     guidance:
-      "Human review has highest leverage here. Keep this page as the domain index: show the aggregate map (`[[diagram:<id>]]` or ```mermaid```), compact data shapes in the repository's language or pseudocode, and `[Model Name](page:<slug>)` links to a dedicated `domain-entity` page per core model so each model's schema, invariants, and snippets are easy to review and edit.",
+      "Human review has highest leverage here. Keep this page as the domain index: show the aggregate map (`[[hyperagentic:diagram:<id>]]` or ```mermaid```), compact data shapes in the repository's language or pseudocode, and `[Model Name](page:<slug>)` links to a dedicated `domain-entity` page per core model so each model's schema, invariants, and snippets are easy to review and edit.",
     initialBody: `## Aggregate map
 
-Embed an overview diagram (\`[[diagram:<id>]]\` or \`\`\`mermaid\`\`\`) showing how core models relate.
+Embed an overview diagram (\`[[hyperagentic:diagram:<id>]]\` or \`\`\`mermaid\`\`\`) showing how core models relate.
 
 ## Core models
 
@@ -359,7 +353,6 @@ Link each core model to its own \`domain-entity\` page (e.g. \`[Model Name](page
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "domain-entity",
@@ -416,7 +409,6 @@ Use the repository's language and idioms (or pseudocode) for fields, value types
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "architecture-boundaries",
@@ -468,7 +460,6 @@ flowchart LR
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "cupid-architecture",
@@ -521,7 +512,6 @@ flowchart LR
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "ports-and-adapters",
@@ -579,7 +569,6 @@ Dependencies point strictly inward: adapters -> application/ports -> domain mode
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "layer-responsibility",
@@ -616,7 +605,6 @@ module/
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "adr-index",
@@ -653,7 +641,6 @@ Link each ADR child page (\`[ADR-001: Title](page:05d-adr-001)\`) below with sta
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "adr-record",
@@ -689,7 +676,6 @@ What forced this decision.
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "executable-plan",
@@ -754,7 +740,6 @@ After all verification checks pass and affected project docs are updated, submit
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
   {
     id: "note",
@@ -777,9 +762,5 @@ Capture context, notes, or spike findings here.`,
       editableMarkdown: true,
       sectionComments: true,
     },
-    source: "builtin",
   },
 ];
-
-export const HYPERAGENTIC_PAGE_TEMPLATES: readonly PageTemplate[] =
-  DEFAULT_PAGE_TEMPLATES;

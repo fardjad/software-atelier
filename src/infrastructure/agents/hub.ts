@@ -8,17 +8,14 @@ import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
 import type { KnownTools } from "../../application/agent-tools.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
+import { operationToolName } from "../../application/core-commands.ts";
 import { InitiativeNotFoundError } from "../../application/initiative-errors.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import type { InitiativeRef } from "../../application/ports/repository.ts";
 import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
 import { idInLocalName, type UserMessage } from "../../model/index.ts";
 import type { LoadedWorkspaceExtension } from "../extensions/workspace-extensions.ts";
-import {
-  ATELIER_TOOLS,
-  operationToolName,
-  runAtelierTool,
-} from "./atelier-tools.ts";
+import { ATELIER_TOOLS, runAtelierTool } from "./atelier-tools.ts";
 import { codeVersion, sourceFolder } from "./code-version.ts";
 import { getErrorMessage } from "./errors.ts";
 import { REFUSED } from "./hub-codes.ts";
@@ -411,11 +408,11 @@ export function createAgentHub(options: {
         ...(problem ? { dayProblem: problem } : {}),
         tools: [
           ...ATELIER_TOOLS,
-          ...operations.map(({ name, description, input }) => ({
-            name: operationToolName(name),
-            label: name,
-            description,
-            input,
+          ...operations.map((operation) => ({
+            name: operationToolName(operation),
+            label: operation.name,
+            description: operation.description,
+            input: operation.input,
           })),
         ],
       };
@@ -622,7 +619,7 @@ export function createAgentHub(options: {
       tool: async (input) => {
         const { name, input: own, claimId } = toolCallSchema.parse(input);
         const operation = (await service.listOperations()).find(
-          (o) => operationToolName(o.name) === name,
+          (o) => operationToolName(o) === name,
         );
         return operation
           ? service.runOperation(operation.name, own, claimId)

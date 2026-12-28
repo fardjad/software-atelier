@@ -462,7 +462,7 @@ export async function postComment(input: {
     ...(input.agent ? { agent: input.agent } : {}),
   });
   if (input.mode === "send-now" || input.immediate) {
-    await flushComments(
+    await sendQueuedComments(
       input.signalTarget ?? (input.context?.selfDev ? "self-dev" : "workspace"),
     );
   }
@@ -484,7 +484,7 @@ export async function replyToComment(
     },
   );
   const reply = (await response.json()) as Comment;
-  await flushComments(reply.context?.selfDev ? "self-dev" : "workspace");
+  await sendQueuedComments(reply.context?.selfDev ? "self-dev" : "workspace");
 }
 
 /** Withdraws work that no agent has started. */
@@ -604,7 +604,7 @@ export async function deleteComment(id: string): Promise<void> {
   });
 }
 
-export async function flushComments(
+export async function sendQueuedComments(
   signalTarget: "workspace" | "self-dev" = "workspace",
 ): Promise<void> {
   await requestJson(initiativeUrl("/comments/send"), {

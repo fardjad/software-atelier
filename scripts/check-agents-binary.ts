@@ -1,13 +1,14 @@
 /**
  * Builds the standalone program for this system and runs an agent with it. The model is simulated.
  * The agent calls a tool of an MCP server, reads a large image, and exports its session, which
- * need files that Pi brings. On Linux, the program cannot see the folder that it was built in.
+ * need files that Pi brings. The program also loads an extension with everything it can bring. On Linux, the program cannot see the folder that it was built in.
  */
 import { mkdir, mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
+import { showWithExtension, writeExtension } from "../src/testing/extension.ts";
 import {
   type Answer,
   finishCall,
@@ -182,6 +183,8 @@ try {
     throw new Error("The workspace could not be created.");
   }
 
+  await writeExtension(join(project, ".atelier"));
+
   // The program has to bring the instructions for an upgrade as well.
   const versions = join(project, ".atelier/workspace.json");
   const current = await Bun.file(versions).text();
@@ -215,6 +218,24 @@ try {
     });
     if (!res.ok) throw new Error(`${path}: ${await res.text()}`);
   };
+  const assets = await fetch(`${url}/assets/extensions.js`);
+  const shown = await showWithExtension(await assets.text(), work);
+  const help = start({ stderr: "pipe" }, "reviews", "--help");
+  const commands = await new Response(help.stdout as ReadableStream).text();
+  if (
+    !shown.page.includes("Reviewer sam") ||
+    !shown.page.includes("Status of page:review") ||
+    !shown.views.includes("All reviewers") ||
+    !commands.includes("approve-review")
+  ) {
+    throw new Error(
+      `The extension is not complete: ${JSON.stringify(shown)}\n${commands}`,
+    );
+  }
+  console.log(
+    "Passed: An extension has its command, its view, and its placeholders",
+  );
+
   await api("PUT", "roles/editor/settings", {
     shared: {
       active: true,

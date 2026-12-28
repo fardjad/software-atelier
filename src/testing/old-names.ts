@@ -316,7 +316,7 @@ export const OLD_NAMES: readonly OldName[] = [
 
 /** The instructions for an upgrade have to say what something was called before. */
 const NAMES_THE_PAST =
-  /^src\/application\/(core-upgrades|upgrade-gate)\.ts$|^src\/playbooks\/[^/]+\/upgrades\.ts$|^src\/upgrade-gate\.test\.ts$/;
+  /^src\/application\/(core-upgrades|upgrade-gate)\.ts$|^src\/playbooks\/[^/]+\/upgrades\.ts$|^src\/upgrade-gate\.test\.ts$|^src\/testing\/exports-0\.2\.0\.json$/;
 
 /** The part of the project that a file belongs to. */
 export function areaOf(file: string): string {

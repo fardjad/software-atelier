@@ -4,13 +4,15 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
-import type {
-  Comment,
-  CommentTarget,
-  TemplateBlockKind,
+import {
+  type Comment,
+  type CommentTarget,
+  type Placeholder,
+  parsePlaceholder,
+  placeholderText,
 } from "../../../../model/index.ts";
 import type { ClientSnapshot } from "../api.ts";
-import { resolveInlineEmbed } from "../block-registry.ts";
+import { resolvePlaceholder } from "../block-registry.ts";
 
 function isDarkModeActive(): boolean {
   const explicit = document.documentElement.dataset.theme;
@@ -336,47 +338,25 @@ interface MarkdownViewerProps {
   readonly comments?: readonly Comment[];
   readonly onSelectTarget?: (target: CommentTarget) => void;
   readonly onNavigatePage?: (slug: string) => void;
-  readonly renderEmbeddedBlock?: (block: TemplateBlockKind) => ReactNode;
+  /** Shows a block of a page. Archived pages have none. */
+  readonly renderBlock?: (name: string, playbook: string) => ReactNode;
 }
 
-const GENERIC_EMBED_RE = /^\[\[([a-zA-Z0-9_-]+):([a-zA-Z0-9._-]+)\]\]$/;
+interface Segment {
+  readonly key: string;
+  readonly content: string | Placeholder;
+}
 
-function splitEmbeds(content: string): readonly (
-  | { readonly kind: "md"; readonly key: string; readonly text: string }
-  | {
-      readonly kind: "block";
-      readonly key: string;
-      readonly id: TemplateBlockKind;
-    }
-  | {
-      readonly kind: "embed";
-      readonly key: string;
-      readonly embedKind: string;
-      readonly id: string;
-    }
-)[] {
-  const segments: (
-    | { readonly kind: "md"; readonly key: string; readonly text: string }
-    | {
-        readonly kind: "block";
-        readonly key: string;
-        readonly id: TemplateBlockKind;
-      }
-    | {
-        readonly kind: "embed";
-        readonly key: string;
-        readonly embedKind: string;
-        readonly id: string;
-      }
-  )[] = [];
-  const lines = content.split("\n");
+function splitPlaceholders(text: string): readonly Segment[] {
+  const segments: Segment[] = [];
+  const lines = text.split("\n");
   let buf: string[] = [];
   let inFence = false;
   let seq = 0;
 
   const flush = () => {
-    const text = buf.join("\n").trim();
-    if (text) segments.push({ kind: "md", key: `md-${++seq}`, text });
+    const content = buf.join("\n").trim();
+    if (content) segments.push({ key: `md-${++seq}`, content });
     buf = [];
   };
 
@@ -386,24 +366,13 @@ function splitEmbeds(content: string): readonly (
       buf.push(line);
       continue;
     }
-    const trimmed = line.trim();
-    const match = !inFence ? trimmed.match(GENERIC_EMBED_RE) : null;
-    if (match?.[1] && match[2]) {
+    const placeholder = inFence ? null : parsePlaceholder(line);
+    if (placeholder) {
       flush();
-      if (match[1] === "block") {
-        segments.push({
-          kind: "block",
-          key: `block-${match[2]}-${++seq}`,
-          id: match[2] as TemplateBlockKind,
-        });
-      } else {
-        segments.push({
-          kind: "embed",
-          key: `embed-${match[1]}-${match[2]}-${++seq}`,
-          embedKind: match[1],
-          id: match[2],
-        });
-      }
+      segments.push({
+        key: `${placeholderText(placeholder)}-${++seq}`,
+        content: placeholder,
+      });
       continue;
     }
     buf.push(line);
@@ -419,7 +388,7 @@ export function MarkdownViewer({
   comments = [],
   onSelectTarget,
   onNavigatePage,
-  renderEmbeddedBlock,
+  renderBlock,
 }: MarkdownViewerProps) {
   const components: Components = onNavigatePage
     ? {
@@ -530,43 +499,41 @@ export function MarkdownViewer({
     );
   }
 
-  const segments = splitEmbeds(content);
+  const segments = splitPlaceholders(content);
   return (
     <div className="at-markdown" data-atelier-component="markdown-viewer">
       {segments.map((seg) => {
-        if (seg.kind === "block") {
-          const rendered = renderEmbeddedBlock?.(seg.id);
-          return (
-            <div key={seg.key} className="my-3">
-              {rendered ?? (
-                <div className="at-subtle at-text-muted border px-3 py-2 font-mono text-xs">
-                  Block <code>{seg.id}</code> has no active items to render
-                  right now.
-                </div>
-              )}
-            </div>
-          );
-        }
-        if (seg.kind === "embed") {
-          const EmbedComponent = resolveInlineEmbed(seg.embedKind);
-          if (!EmbedComponent) {
+        if (typeof seg.content !== "string") {
+          const { playbook, kind, id } = seg.content;
+          if (kind === "block") {
+            return (
+              <div key={seg.key} className="my-3">
+                {renderBlock?.(id, playbook) ?? (
+                  <div className="at-subtle at-text-muted border px-3 py-2 font-mono text-xs">
+                    Block <code>{id}</code> has no active items to render right
+                    now.
+                  </div>
+                )}
+              </div>
+            );
+          }
+          const Shown = resolvePlaceholder(seg.content);
+          if (!Shown) {
             return (
               <div
                 key={seg.key}
                 className="at-subtle at-text-muted my-3 border px-3 py-2 font-mono text-xs"
               >
-                No inline embed renderer registered for{" "}
-                <code>
-                  [[{seg.embedKind}:{seg.id}]]
-                </code>
+                "{playbook}" shows nothing for{" "}
+                <code>{placeholderText(seg.content)}</code>
               </div>
             );
           }
           return (
             <div key={seg.key} className="my-3">
-              <EmbedComponent
-                kind={seg.embedKind}
-                id={seg.id}
+              <Shown
+                kind={kind}
+                id={id}
                 {...(snapshot ? { snapshot } : {})}
                 comments={comments}
                 {...(onSelectTarget ? { onSelectTarget } : {})}
@@ -587,7 +554,7 @@ export function MarkdownViewer({
             }
             components={components}
           >
-            {seg.text}
+            {seg.content}
           </ReactMarkdown>
         );
       })}

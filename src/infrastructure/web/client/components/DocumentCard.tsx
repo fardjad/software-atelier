@@ -16,13 +16,12 @@ import {
   awaitedRecords,
   type Comment,
   type CommentTarget,
+  type FoundIssue,
   type Page,
   type PageState,
   type PageTemplate,
   type RecordRef,
   type Signal,
-  type TemplateBlockKind,
-  type ValidationIssue,
 } from "../../../../model/index.ts";
 import {
   type ClientSnapshot,
@@ -56,14 +55,14 @@ interface DocumentCardProps {
   readonly snapshot?: ClientSnapshot;
   readonly comments: readonly Comment[];
   readonly driftNode?: ArtifactDriftNode;
-  readonly validationIssues?: readonly ValidationIssue[];
+  readonly validationIssues?: readonly FoundIssue[];
   readonly activeSignals?: readonly Signal[];
   readonly onSelectTarget: (target: CommentTarget) => void;
   readonly onFocusComment?: (commentId: string) => void;
   readonly onNavigatePage?: (slug: string) => void;
   readonly onDeleted?: () => void;
   readonly onReload?: () => void;
-  readonly renderEmbeddedBlock?: (block: TemplateBlockKind) => ReactNode;
+  readonly renderBlock?: (name: string, playbook?: string) => ReactNode;
   readonly onOpenView: (viewId: string, anchor: string) => void;
 }
 
@@ -132,7 +131,7 @@ function renderMarkdownSections(
   onSelectTarget: (target: CommentTarget) => void,
   onFocusComment?: (commentId: string) => void,
   onNavigatePage?: (slug: string) => void,
-  renderEmbeddedBlock?: (block: TemplateBlockKind) => ReactNode,
+  renderBlock?: (name: string, playbook?: string) => ReactNode,
 ) {
   const tocItems = blocks.filter(
     (
@@ -286,7 +285,7 @@ function renderMarkdownSections(
                 comments={comments}
                 onSelectTarget={onSelectTarget}
                 {...(onNavigatePage ? { onNavigatePage } : {})}
-                {...(renderEmbeddedBlock ? { renderEmbeddedBlock } : {})}
+                {...(renderBlock ? { renderBlock } : {})}
               />
             )}
           </div>
@@ -333,7 +332,7 @@ export function DocumentCard({
   onOpenView,
   onDeleted,
   onReload,
-  renderEmbeddedBlock,
+  renderBlock,
 }: DocumentCardProps) {
   const [draft, setDraft] = useDraft<PageDraft | null>(
     `edit-page:${page.slug}`,
@@ -683,8 +682,8 @@ export function DocumentCard({
                       key={`${issue.code}-${issue.location}-${issue.message}`}
                       className="font-mono text-[11px]"
                     >
-                      [{issue.severity.toUpperCase()} · {issue.code}]{" "}
-                      {issue.message}
+                      [{issue.severity.toUpperCase()} · {issue.foundBy} ·{" "}
+                      {issue.code}] {issue.message}
                     </li>
                   ))}
                 </ul>
@@ -793,7 +792,7 @@ export function DocumentCard({
         )}
 
         {!editing &&
-          renderEmbeddedBlock &&
+          renderBlock &&
           (() => {
             const mdIndex = template.blocks.indexOf("markdown-sections");
             const beforeBlocks =
@@ -806,7 +805,7 @@ export function DocumentCard({
                     )
                 : [];
             return beforeBlocks.map((block) => {
-              const node = renderEmbeddedBlock(block);
+              const node = renderBlock(block);
               return node ? (
                 <div key={block} className="mb-6">
                   {node}
@@ -892,13 +891,13 @@ export function DocumentCard({
               onSelectTarget,
               onFocusComment,
               onNavigatePage,
-              renderEmbeddedBlock,
+              renderBlock,
             )
           ))}
       </article>
 
       {/* Template-declared interactive blocks listed after markdown-sections render below the document card */}
-      {renderEmbeddedBlock &&
+      {renderBlock &&
         (() => {
           const mdIndex = template.blocks.indexOf("markdown-sections");
           const afterBlocks =
@@ -912,7 +911,7 @@ export function DocumentCard({
                   (b) => b !== "guidance-banner" && b !== "markdown-sections",
                 );
           return afterBlocks.map((block) => {
-            const node = renderEmbeddedBlock(block);
+            const node = renderBlock(block);
             return node ? <div key={block}>{node}</div> : null;
           });
         })()}

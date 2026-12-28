@@ -37,7 +37,6 @@ import {
   type PhaseId,
   resolvePageTemplate,
   type SearchHit,
-  type TemplateBlockKind,
   type ValidationReport,
 } from "../../../model/index.ts";
 import { AgentsView } from "./agents/AgentsView.tsx";
@@ -53,7 +52,6 @@ import {
   fetchInitiatives,
   fetchSnapshot,
   fetchValidation,
-  flushComments,
   isStaticReadOnlyMode,
   markInboxRead,
   movePage,
@@ -62,16 +60,18 @@ import {
   patchInitiative,
   postComment,
   savePage,
+  sendQueuedComments,
   VersionsDiffer,
 } from "./api.ts";
 import {
-  listRegisteredSidebarViews,
-  resolveCustomBlock,
+  listSidebarViews,
+  resolveBlock,
   resolvePlaybookViews,
   resolveSidebarView,
 } from "./block-registry.ts";
 import { AgentActivityBar } from "./components/AgentActivityBar.tsx";
 import { AgentChoice, WithAgentChoice } from "./components/AgentChoice.tsx";
+import { AtelierImpactView } from "./components/AtelierImpactView.tsx";
 import {
   CommentHighlightsLayer,
   resolveTargetElement,
@@ -83,7 +83,6 @@ import { DocsView } from "./components/DocsView.tsx";
 import { DocumentCard } from "./components/DocumentCard.tsx";
 import { DriftPreviewModal } from "./components/DriftPreviewModal.tsx";
 import { GlobalSearchModal } from "./components/GlobalSearchModal.tsx";
-import { ImpactReportView } from "./components/ImpactReportView.tsx";
 import { InboxItem } from "./components/InboxItem.tsx";
 import { IterationsHistoryView } from "./components/IterationsHistoryView.tsx";
 import {
@@ -818,7 +817,7 @@ export function App() {
       const [slug] = t.id.split("#");
       if (slug) navigate({ kind: "page", slug }, comment.phase);
     } else {
-      const matchingView = listRegisteredSidebarViews().find(
+      const matchingView = listSidebarViews().find(
         (v) =>
           t.kind === v.id ||
           (v.collection !== undefined &&
@@ -889,9 +888,14 @@ export function App() {
     }).then(() => load());
   };
 
-  const renderEmbeddedBlock = (block: TemplateBlockKind) => {
+  /** Without an id, it is a block of the template: its own, or one of the Playbook. */
+  const renderBlock = (block: string, from?: string) => {
     if (!activePage || !activePageTemplate) return null;
-    const BlockComponent = resolveCustomBlock(block);
+    const { playbook = snapshot.playbook.id } = activePageTemplate;
+    const BlockComponent = from
+      ? resolveBlock(from, block)
+      : (resolveBlock(playbook, block) ??
+        resolveBlock(snapshot.playbook.id, block));
     if (!BlockComponent) return null;
     return (
       <BlockComponent
@@ -1690,7 +1694,7 @@ export function App() {
                       navigate({ kind: "initiative-home" });
                       void load();
                     }}
-                    renderEmbeddedBlock={renderEmbeddedBlock}
+                    renderBlock={renderBlock}
                   />
                 </div>
               );
@@ -1758,7 +1762,7 @@ export function App() {
                 );
               }
               return (
-                <ImpactReportView
+                <AtelierImpactView
                   initiativeTitle={snapshot.initiative.title}
                   report={snapshot.impact}
                   playbook={snapshot.playbook}
@@ -2105,7 +2109,9 @@ export function App() {
                           <button
                             type="button"
                             onClick={() =>
-                              void flushComments("workspace").then(() => load())
+                              void sendQueuedComments("workspace").then(() =>
+                                load(),
+                              )
                             }
                             className="at-btn-primary inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold"
                           >
@@ -2537,8 +2543,8 @@ export function App() {
                                 : "var(--warn-text)",
                             }}
                           >
-                            [{issue.severity.toUpperCase()} · {issue.code}]{" "}
-                            {issue.location}
+                            [{issue.severity.toUpperCase()} · {issue.foundBy} ·{" "}
+                            {issue.code}] {issue.location}
                           </span>
                           {targetPage && (
                             <button

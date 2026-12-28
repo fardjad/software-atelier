@@ -24,9 +24,10 @@ import {
   openPoints,
   openQuestions,
 } from "./grilling-state.ts";
+import { PLAYBOOK_ID } from "./id.ts";
 import type { Grilling } from "./schemas.ts";
 
-const PLAYBOOK = { playbook: "hyperagentic" };
+const PLAYBOOK = { playbook: PLAYBOOK_ID };
 
 /** Returns what went wrong, or null. */
 async function post(path: string, body: object = {}): Promise<string | null> {

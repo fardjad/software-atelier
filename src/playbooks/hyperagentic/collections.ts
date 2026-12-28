@@ -4,7 +4,6 @@ import {
   type BuildReport,
   type Decision,
   type Diagram,
-  type DiscoverySource,
   decisionSchema,
   diagramSchema,
   type ExecutablePlan,
@@ -16,6 +15,7 @@ import {
   type Question,
   questionSchema,
   reportSchema,
+  type Source,
   sourceSchema,
 } from "./schemas.ts";
 
@@ -150,7 +150,7 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
     validate: (data) =>
       sourceSchema.parse(data) as unknown as Record<string, unknown>,
     summarize: (raw) => {
-      const s = raw as unknown as DiscoverySource;
+      const s = raw as unknown as Source;
       return {
         title: s.title ?? s.id,
         searchText: [s.title, s.content, s.url ?? ""]

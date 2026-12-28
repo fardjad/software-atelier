@@ -5,6 +5,7 @@ import type {
 } from "./collections.ts";
 import { recordArtifactId } from "./collections.ts";
 import type { Page, PageState, PhaseId } from "./initiative.ts";
+import { placeholdersIn, placeholderText } from "./placeholders.ts";
 import type { AlignmentPolicy, Playbook } from "./playbook.ts";
 import type { PageTemplate } from "./templates.ts";
 
@@ -191,23 +192,16 @@ function extractMarkdownReferences(
     }
   }
 
-  // [[<kind>:<id>]] inline embeds -> match registered collection records by ID
-  for (const m of body.matchAll(
-    /\[\[([a-zA-Z0-9_-]+):([a-zA-Z0-9._-]+)\]\]/g,
-  )) {
-    const embedKind = m[1];
-    const embedId = m[2];
-    if (!embedKind || !embedId || embedKind === "block") continue;
-    const pluralId = recordArtifactId(`${embedKind}s`, embedId);
-    const exactId = recordArtifactId(embedKind, embedId);
-    const matched = knownIds.has(exactId)
-      ? exactId
-      : knownIds.has(pluralId)
-        ? pluralId
-        : recordIdLookup.get(embedId);
-    if (matched) {
-      refs.set(matched, `Embeds [[${embedKind}:${embedId}]]`);
-    }
+  // Placeholders, such as [[hyperagentic:diagram:login]]. A block is not a record.
+  for (const placeholder of placeholdersIn(body)) {
+    const { kind, id } = placeholder;
+    if (kind === "block") continue;
+    const matched = [
+      recordArtifactId(kind, id),
+      recordArtifactId(`${kind}s`, id),
+    ].find((each) => knownIds.has(each));
+    const found = matched ?? recordIdLookup.get(id);
+    if (found) refs.set(found, `Embeds ${placeholderText(placeholder)}`);
   }
 
   // Exact record ID token mentions (e.g. `DEC-001` or `dec-foo`)

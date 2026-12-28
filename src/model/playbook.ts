@@ -150,7 +150,7 @@ export interface AlignmentPolicy {
   ) => Readonly<Record<string, PageState>>;
 }
 
-export interface ArchiveCloseContext {
+export interface IterationCloseContext {
   readonly pagesToArchive: readonly Page[];
   readonly records: CollectionRecordsMap;
   readonly collections: readonly CollectionSpec[];
@@ -163,7 +163,7 @@ export interface ArchiveCloseContext {
   readonly deleteRecord: (collection: string, id: string) => Promise<void>;
 }
 
-export interface ArchiveCloseResult {
+export interface IterationCloseResult {
   readonly collections?: Readonly<Record<string, readonly string[]>>;
   readonly artifacts?: Readonly<Record<string, unknown>>;
 }
@@ -172,8 +172,8 @@ export interface ArchivePolicy {
   readonly stageConnectors?: Readonly<Record<PhaseId, string>>;
   readonly snapshotCollections?: readonly string[];
   readonly onCloseIteration?: (
-    ctx: ArchiveCloseContext,
-  ) => Promise<ArchiveCloseResult> | ArchiveCloseResult;
+    ctx: IterationCloseContext,
+  ) => Promise<IterationCloseResult> | IterationCloseResult;
 }
 
 /** What a coding agent has to change in the stored data of the version before this one. */
@@ -189,6 +189,11 @@ export interface DataUpgrade {
 export type PlaybookValidator = (
   input: ValidationInput,
 ) => readonly ValidationIssue[];
+
+export interface OwnedValidator {
+  readonly playbook: string;
+  readonly validate: PlaybookValidator;
+}
 
 export interface PlaybookSidebarViewManifest {
   readonly id: string;
@@ -223,7 +228,6 @@ export interface Playbook {
   readonly alignment?: AlignmentPolicy;
   readonly archive?: ArchivePolicy;
   readonly skillFragment?: string;
-  readonly source: "builtin" | "custom";
 }
 
 /** Where a change was made. `agent` is a built-in agent, which never speaks for the user. */
@@ -299,6 +303,8 @@ export interface PlaybookBundle {
   readonly isRecordSettled?: (record: CollectionRecord) => boolean;
   /** How a built-in agent asks the user something. Without it, agents cannot wait for an answer. */
   readonly questions?: QuestionSupport;
+  /** The kinds of signals that it sends, besides those of Core. */
+  readonly signalActions?: readonly string[];
   /** Connects records of this Playbook, such as plan steps, to the tasks of agents. */
   readonly taskSources?: readonly TaskSourceHandler[];
   /**
@@ -309,8 +315,8 @@ export interface PlaybookBundle {
     ctx: RecordSaveContext,
   ) => Readonly<Record<string, unknown>>;
   /**
-   * Optional server route registration hook. Core mounts a scoped sub-router strictly at
-   * `/api/ext/<namespace>/` (never passing root `app` or workspace filesystem paths).
+   * Adds routes of its own. Core passes a router that it mounts below the initiative, at
+   * `playbooks/<id>/`, and never the app itself or a path in the workspace.
    */
   readonly registerServerRoutes?: (ctx: unknown) => void | Promise<void>;
 }
@@ -503,11 +509,13 @@ export function mergePlaybooks(
   > = {},
 ): readonly Playbook[] {
   const byId = new Map<string, Playbook>();
+  const own = ({ id, templates }: Playbook) =>
+    templates.map((t) => ({ ...t, playbook: id }));
   for (const pb of registeredPlaybooks) {
     const extra = extensionTemplatesByPlaybook[pb.id] ?? [];
     byId.set(pb.id, {
       ...pb,
-      templates: mergePageTemplates(pb.templates, extra),
+      templates: mergePageTemplates(own(pb), extra),
     });
   }
   for (const ext of extensionPlaybooks) {
@@ -517,15 +525,14 @@ export function mergePlaybooks(
     if (base) {
       byId.set(base.id, {
         ...base,
-        templates: mergePageTemplates(base.templates, ext.templates),
+        templates: mergePageTemplates(base.templates, own(ext)),
       });
       continue;
     }
     const extra = extensionTemplatesByPlaybook[ext.id] ?? [];
     byId.set(ext.id, {
       ...ext,
-      templates: mergePageTemplates(ext.templates, extra),
-      source: "custom",
+      templates: mergePageTemplates(own(ext), extra),
     });
   }
   return Array.from(byId.values());
@@ -557,27 +564,46 @@ export function toIterationPage(page: Page): IterationPage {
   };
 }
 
-/** The collections of a Playbook, and of the extensions of that Playbook. */
-export function collectionsOf(
+/** A Playbook, and then the extensions of that Playbook. */
+export const bundlesFor = (
   bundles: readonly PlaybookBundle[],
   playbookId: string,
-): readonly CollectionSpec[] {
-  return [
-    ...bundles.filter((b) => b.manifest.id === playbookId),
-    ...bundles.filter((b) => b.manifest.extendsPlaybookId === playbookId),
-  ].flatMap((b) => b.collections);
-}
+): readonly PlaybookBundle[] => [
+  ...bundles.filter((b) => b.manifest.id === playbookId),
+  ...bundles.filter((b) => b.manifest.extendsPlaybookId === playbookId),
+];
+
+/** The collections of a Playbook, and of the extensions of that Playbook. */
+export const collectionsOf = (
+  bundles: readonly PlaybookBundle[],
+  playbookId: string,
+): readonly CollectionSpec[] =>
+  bundlesFor(bundles, playbookId).flatMap((b) => b.collections);
+
+/** The rules of a Playbook and of its extensions, with the id of the one that each is from. */
+export const validatorsOf = (
+  bundles: readonly PlaybookBundle[],
+  playbookId: string,
+): readonly OwnedValidator[] =>
+  bundlesFor(bundles, playbookId).flatMap(({ manifest, validators = [] }) =>
+    validators.map((validate) => ({ playbook: manifest.id, validate })),
+  );
 
 /** The roles of Core, of a Playbook, and of the extensions of that Playbook, in this order. */
 export function roleCatalogOf(
   bundles: readonly PlaybookBundle[],
   playbookId: string,
 ): RoleCatalog {
-  return [
-    ...bundles.filter((b) => b.manifest.id === playbookId),
-    ...bundles.filter((b) => b.manifest.extendsPlaybookId === playbookId),
-  ].reduce(
-    (catalog, { roles }) => extendRoleCatalog(catalog, roles ?? {}),
+  const own = bundlesFor(bundles, playbookId);
+  const catalog = own.reduce(
+    (all, { roles }) => extendRoleCatalog(all, roles ?? {}),
     CORE_ROLES,
   );
+  return {
+    ...catalog,
+    roles: catalog.roles.map((role) => {
+      const from = own.find((b) => b.roles?.roles?.includes(role));
+      return from ? { ...role, playbook: from.manifest.id } : role;
+    }),
+  };
 }

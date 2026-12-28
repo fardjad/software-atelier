@@ -2,15 +2,24 @@ import {
   type CollectionSpec,
   collectionsOf,
   type Operation,
+  type OwnedOperation,
   type PlaybookBundle,
   type RoleCatalog,
   roleCatalogOf,
 } from "../model/index.ts";
 import { type Contributor, contributorOf } from "./contributors.ts";
-import { contributorIdProblem, operationNameProblem } from "./core-commands.ts";
+import {
+  contributorIdProblem,
+  operationNameProblem,
+  operationToolName,
+  toolNameProblem,
+} from "./core-commands.ts";
 import { applyChangeSet } from "./operations/apply-change-set.ts";
 
 const CORE = "";
+
+const ownedBy = (owner: string, operation: Operation): OwnedOperation =>
+  owner === CORE ? operation : { ...operation, playbook: owner };
 
 /**
  * Core PlaybookRegistry: treats the Embedded Playbook and external/project Extensions
@@ -76,19 +85,25 @@ export class PlaybookRegistry {
   }
 
   /** The operations for an initiative, or for all of them if no Playbook is given. */
-  operations(playbookId?: string): readonly Operation[] {
-    return Array.from(
-      new Set([
-        ...Array.from(this.#operations.values()).flat(),
-        ...this.list()
-          .filter(
-            ({ manifest }) =>
-              playbookId === undefined ||
-              manifest.id === playbookId ||
-              manifest.extendsPlaybookId === playbookId,
-          )
-          .flatMap((bundle) => bundle.operations ?? []),
-      ]),
+  operations(playbookId?: string): readonly OwnedOperation[] {
+    const owned = [
+      ...Array.from(this.#operations).flatMap(([owner, list]) =>
+        list.map((o) => ownedBy(owner, o)),
+      ),
+      ...this.list()
+        .filter(
+          ({ manifest }) =>
+            playbookId === undefined ||
+            manifest.id === playbookId ||
+            manifest.extendsPlaybookId === playbookId,
+        )
+        .flatMap((b) =>
+          (b.operations ?? []).map((o) => ownedBy(b.manifest.id, o)),
+        ),
+    ];
+    // Two Playbooks can share an operation. Then it belongs to the first one.
+    return owned.filter(
+      ({ name }, i) => owned.findIndex((o) => o.name === name) === i,
     );
   }
 
@@ -120,6 +135,12 @@ export class PlaybookRegistry {
           .flatMap((bundle) => bundle.operations ?? []),
       ].map((op) => [op.name, op]),
     );
+    const mine = new Set(operations.map((op) => op.name));
+    const tools = new Set(
+      this.operations()
+        .filter((op) => !mine.has(op.name))
+        .map(operationToolName),
+    );
     for (const operation of operations) {
       const { name } = operation;
       const problem = operationNameProblem(name);
@@ -129,6 +150,10 @@ export class PlaybookRegistry {
       if (other && other !== operation) {
         throw new Error(`There is already an operation named "${name}".`);
       }
+      const own = ownedBy(bundleId ?? owner ?? CORE, operation);
+      const toolProblem = toolNameProblem(own, tools);
+      if (toolProblem) throw new Error(toolProblem);
+      tools.add(operationToolName(own));
       taken.set(name, operation);
     }
   }

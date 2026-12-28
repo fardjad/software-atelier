@@ -2,13 +2,19 @@ import type { Task } from "./tasks.ts";
 
 export type SignalTarget = "workspace" | "self-dev";
 
-export type CoreSignalAction =
-  | "comment"
-  | "reconcile"
-  | "update-page"
-  | "check-measures"
-  | "self-dev-edit"
-  | "message";
+const CORE_ACTIONS = [
+  "comment",
+  "reconcile",
+  "update-page",
+  "check-measures",
+  "self-dev-edit",
+  "message",
+] as const;
+
+export type CoreSignalAction = (typeof CORE_ACTIONS)[number];
+
+export const isCoreAction = (action: string): action is CoreSignalAction =>
+  CORE_ACTIONS.some((a) => a === action);
 
 /** What the user typed in the console of an instance. */
 export const MESSAGE_ACTION = "message" satisfies CoreSignalAction;

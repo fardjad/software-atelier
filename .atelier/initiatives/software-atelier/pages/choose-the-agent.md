@@ -23,7 +23,7 @@ updatedAt: 2026-12-27T22:56:17.442Z
 
 Every agent that takes work says who it is and what it can do. You can then choose it for any task, no matter if Atelier runs it or you run it yourself, such as Claude Code. The choice looks the same everywhere, and **Auto** stays the default. This is built, and this page describes how it works.
 
-[[block:phase-questions]]
+[[hyperagentic:block:phase-questions]]
 
 ## What was missing
 

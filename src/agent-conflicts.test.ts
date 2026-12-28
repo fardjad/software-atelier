@@ -185,7 +185,7 @@ describe("a decision that changes", () => {
     slug: string,
     body: string,
   ) =>
-    tool<Result>(instance, "atelier_incorporate_decision", {
+    tool<Result>(instance, "hyperagentic_incorporate_decision", {
       decision: "dec-a",
       revision: (await web.user.getRecord("decisions", "dec-a"))?.revision,
       pages: [{ slug, revision: (await read(instance, slug)).revision, body }],
@@ -267,7 +267,7 @@ describe("a decision that changes", () => {
       instances.find((i) => i.taskIds()[0]),
     );
     const request = () =>
-      tool<Result>(architect, "atelier_request_decision_task", {
+      tool<Result>(architect, "hyperagentic_request_decision_task", {
         decision: "dec-a",
       });
     expect((await request()).conflicts[0]?.reason).toContain("not exist");

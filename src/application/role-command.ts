@@ -1,4 +1,5 @@
 /** `atelier role` and `atelier agent`: what roles there are, and what each one may use. */
+import type { RoleCatalog } from "../model/index.ts";
 import { changeTools, listTools } from "./agent-tools.ts";
 import type { AtelierService } from "./atelier-service.ts";
 
@@ -34,6 +35,19 @@ export async function listExternalAgentsText(
   );
 }
 
+/** The roles of Core first, and then those of each Playbook and extension. */
+const rolesText = ({ roles }: RoleCatalog): string =>
+  [...new Set(roles.map((r) => r.playbook))]
+    .map((from) =>
+      [
+        from ? `From ${from}:` : "From Core:",
+        ...roles
+          .filter((r) => r.playbook === from)
+          .map((r) => `  ${r.id}: ${r.work}`),
+      ].join("\n"),
+    )
+    .join("\n\n");
+
 export async function runRoleCommand(options: {
   readonly service: AtelierService;
   readonly action: string;
@@ -46,9 +60,7 @@ export async function runRoleCommand(options: {
   const [who, ...extra] = options.args;
   if (action === "list" && who === undefined) {
     const catalog = await service.listRoles();
-    return options.json
-      ? JSON.stringify(catalog, null, 2)
-      : catalog.roles.map((r) => `${r.id}: ${r.work}`).join("\n");
+    return options.json ? JSON.stringify(catalog, null, 2) : rolesText(catalog);
   }
   const enable = split(options.enable);
   const disable = split(options.disable);

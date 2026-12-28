@@ -3,6 +3,7 @@ import { checkApprovals } from "./approvals.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { decisionTasks } from "./decision-tasks.ts";
 import { GRILLING_OPERATIONS, grillingTasks } from "./grilling.ts";
+import { PLAYBOOK_ID } from "./id.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
 import { planReportTasks, planStepTasks } from "./plan-step-tasks.ts";
 import {
@@ -13,17 +14,17 @@ import { QUESTIONS } from "./questions.ts";
 import { requestDecisionTask } from "./request-decision-task.ts";
 import { HYPERAGENTIC_ROLES } from "./roles.ts";
 import { registerHyperagenticServerRoutes } from "./server.ts";
-import { DEFAULT_PAGE_TEMPLATES } from "./templates.ts";
+import { HYPERAGENTIC_PAGE_TEMPLATES } from "./templates.ts";
 import {
   HYPERAGENTIC_DATA_VERSION,
   HYPERAGENTIC_UPGRADES,
 } from "./upgrades.ts";
 import { HYPERAGENTIC_VALIDATORS } from "./validators.ts";
 
-export const EMBEDDED_PLAYBOOK_ID = "hyperagentic";
+export const EMBEDDED_PLAYBOOK_ID = PLAYBOOK_ID;
 
-export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
-  id: EMBEDDED_PLAYBOOK_ID,
+export const HYPERAGENTIC_PLAYBOOK: Playbook = {
+  id: PLAYBOOK_ID,
   earlierIds: ["hyperagentic-software"],
   name: "Hyperagentic Software Playbook",
   description:
@@ -281,7 +282,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       ],
     },
   ],
-  templates: DEFAULT_PAGE_TEMPLATES,
+  templates: HYPERAGENTIC_PAGE_TEMPLATES,
   skillFragment: `## Embedded Playbook: Hyperagentic Software (v2.0.0)
 
 Its command is \`atelier hyperagentic\`, and \`atelier hyperagentic --help\` lists everything in it. Its collections, which you reach with \`atelier hyperagentic record <list|get|upsert|delete> <collection>\`:
@@ -289,7 +290,7 @@ Its command is \`atelier hyperagentic\`, and \`atelier hyperagentic --help\` lis
 - \`questions\` — structured Open Questions (\`status: "open" | "answered"\`, \`options[]\`)
 - \`grillings\` — the last grilling of a page, with its rounds. Only change it with the operations for it
 - \`glossary\` — ubiquitous-language terms (\`area\`, \`term\`, \`definition\`)
-- \`diagrams\` — interactive \`svg-declarative\` or \`mermaid\` diagrams embedded via \`[[diagram:<id>]]\`
+- \`diagrams\` — interactive \`svg-declarative\` or \`mermaid\` diagrams embedded via \`[[hyperagentic:diagram:<id>]]\`
 - \`sources\` — discovery evidence notes, links, and attachments
 - \`plan\` (one record, so leave out its id) — executable steps (including affected project documentation updates), verification checks, and hypothesis measures
 - \`report\` (one record, so leave out its id) — post-build verification report
@@ -324,11 +325,10 @@ Only if you got the whole plan, you also see its end:
 - Submit the report when all steps have a result. Set \`notRun\` for a check that did not run, and never report it as passed.
 
 If built-in agents did some of the steps, Atelier sends a task with the source \`plan-report\` for the report instead.`,
-  source: "builtin",
 };
 
 export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
-  manifest: DEFAULT_HYPERAGENTIC_PLAYBOOK,
+  manifest: HYPERAGENTIC_PLAYBOOK,
   collections: HYPERAGENTIC_COLLECTIONS,
   alignment: HYPERAGENTIC_ALIGNMENT_POLICY,
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
@@ -341,6 +341,14 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
     ...GRILLING_OPERATIONS,
   ],
   roles: HYPERAGENTIC_ROLES,
+  signalActions: [
+    "answer-question",
+    "apply-decision",
+    "execute-plan",
+    "fetch-source",
+    "grill",
+    "report-plan",
+  ],
   questions: QUESTIONS,
   isRecordSettled: ({ collection, data }) => {
     if (collection === "questions") return data.status === "answered";
@@ -353,9 +361,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
     ),
 };
 
-export const EMBEDDED_PLAYBOOKS: readonly Playbook[] = [
-  DEFAULT_HYPERAGENTIC_PLAYBOOK,
-];
+export const EMBEDDED_PLAYBOOKS: readonly Playbook[] = [HYPERAGENTIC_PLAYBOOK];
 export const EMBEDDED_PLAYBOOK_BUNDLES: readonly PlaybookBundle[] = [
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 ];

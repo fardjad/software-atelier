@@ -1,6 +1,6 @@
 import type { RecordRef } from "../../../../model/index.ts";
 import type { ClientSnapshot } from "../api.ts";
-import { listRegisteredSidebarViews } from "../block-registry.ts";
+import { listSidebarViews } from "../block-registry.ts";
 
 /** The element id a view gives to a record, so that a link can scroll to it. */
 export function recordAnchor(id: string): string {
@@ -17,7 +17,7 @@ export function AwaitedRecordLink({
   readonly waitsFor: RecordRef;
   readonly onOpen: ((viewId: string, anchor: string) => void) | undefined;
 }) {
-  const view = listRegisteredSidebarViews().find(
+  const view = listSidebarViews().find(
     (v) => v.collection === waitsFor.collection,
   );
   const record = snapshot.records[waitsFor.collection]?.find(

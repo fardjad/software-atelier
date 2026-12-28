@@ -44,6 +44,7 @@ import {
   type Operation,
   type OperationConflict,
   type OperationResult,
+  type OwnedOperation,
   type Page,
   type PageTemplate,
   type PageType,
@@ -75,6 +76,7 @@ import {
   toIterationPage,
   type UserMessage,
   type ValidationReport,
+  validatorsOf,
   waitingFor,
 } from "../model/index.ts";
 import type { KnownTools } from "./agent-tools.ts";
@@ -428,7 +430,7 @@ export class AtelierService {
   }
 
   /** The operations an agent can run in this initiative. */
-  async listOperations(): Promise<readonly Operation[]> {
+  async listOperations(): Promise<readonly OwnedOperation[]> {
     const { playbookId } = await this.#repo.getInitiative();
     return this.#registry.operations(playbookId);
   }
@@ -656,15 +658,25 @@ export class AtelierService {
   }
 
   async getSnapshot(): Promise<InitiativeSnapshot> {
-    const [snapshot, taskHoldups, active, external] = await Promise.all([
-      this.#repo.getSnapshot(),
-      this.#tasks.holdups(),
-      this.#repo.getActiveAgents(),
-      this.listExternalAgents(),
-    ]);
+    const [snapshot, taskHoldups, active, external, playbookOf] =
+      await Promise.all([
+        this.#repo.getSnapshot(),
+        this.#tasks.holdups(),
+        this.#repo.getActiveAgents(),
+        this.listExternalAgents(),
+        this.#actionOwners(),
+      ]);
     const entry = active[snapshot.initiative.id];
     return {
       ...snapshot,
+      pages: snapshot.pages.map((page) => {
+        const type = snapshot.templates.find((t) => t.id === page.pageType);
+        return type?.playbook ? { ...page, playbook: type.playbook } : page;
+      }),
+      signals: snapshot.signals.map((signal) => ({
+        ...signal,
+        tasks: signal.tasks.map(playbookOf),
+      })),
       agents: {
         catalog: this.#registry.roles(snapshot.playbook.id),
         running:
@@ -676,6 +688,19 @@ export class AtelierService {
         ),
       },
       ...(Object.keys(taskHoldups).length > 0 ? { taskHoldups } : {}),
+    };
+  }
+
+  /** Adds the Playbook to a task if its action is from one. */
+  async #actionOwners(): Promise<
+    <T extends NewTask>(task: T) => T & { readonly playbook?: string }
+  > {
+    const contributors = await this.listContributors();
+    return (task) => {
+      const from = contributors.find((c) =>
+        c.signalActions.includes(task.action),
+      );
+      return from ? { ...task, playbook: from.id } : task;
     };
   }
 
@@ -697,6 +722,7 @@ export class AtelierService {
         slug: p.slug,
         phase: p.phase,
         pageType: p.pageType,
+        ...(p.playbook ? { playbook: p.playbook } : {}),
         title: p.title,
         summary: p.summary,
         state: snap.pageStates[p.slug] ?? "open",
@@ -1491,7 +1517,16 @@ export class AtelierService {
       work.signal.initiativeId,
       () => this.#buildWarmSignalContext(work.tasks[0]),
     );
-    return { ...work, together, ...(contextBundle ? { contextBundle } : {}) };
+    const playbookOf = await this.#actionOwners();
+    const named = (each: ClaimedWork): ClaimedWork => ({
+      ...each,
+      tasks: each.tasks.map(playbookOf),
+    });
+    return {
+      ...named(work),
+      together: together.map(named),
+      ...(contextBundle ? { contextBundle } : {}),
+    };
   }
 
   async #buildWarmSignalContext(
@@ -2184,7 +2219,7 @@ export class AtelierService {
 
   async validateInitiative(): Promise<ValidationReport> {
     const snap = await this.getSnapshot();
-    const bundle = this.#getActiveBundle(snap.playbook.id);
+    const _bundle = this.#getActiveBundle(snap.playbook.id);
     const mermaidBlocks = extractMermaidBlocks(snap.pages);
     const mermaidFailures =
       this.#diagramValidator && mermaidBlocks.length > 0
@@ -2201,7 +2236,7 @@ export class AtelierService {
       comments: snap.comments,
       iterations: snap.iterations,
       mermaidFailures,
-      ...(bundle?.validators ? { extraValidators: bundle.validators } : {}),
+      playbookValidators: validatorsOf(this.#registry.list(), snap.playbook.id),
       roles: this.#registry.roles(snap.playbook.id),
     });
   }

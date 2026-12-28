@@ -24,7 +24,7 @@ const phase = (id, order) => ({
 });
 export const playbookBundle = {
   manifest: {
-    id: "rfc", name: "RFC", description: "", version: "1.0.0", source: "custom",
+    id: "rfc", name: "RFC", description: "", version: "1.0.0",
     phases: [phase("draft", 1), phase("review", 2)], templates: [],
   },
   collections: [{

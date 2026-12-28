@@ -6,7 +6,7 @@ import type {
   Page,
   PhaseId,
 } from "./initiative.ts";
-import type { Playbook, PlaybookValidator } from "./playbook.ts";
+import type { OwnedValidator, Playbook } from "./playbook.ts";
 import type { RoleCatalog } from "./roles.ts";
 import type { PageTemplate } from "./templates.ts";
 
@@ -44,6 +44,12 @@ export interface ValidationIssue {
   readonly suggestion?: string;
 }
 
+/** An issue in a report, which also says whose rule found it. */
+export interface FoundIssue extends ValidationIssue {
+  /** `core`, or the id of a Playbook or an extension. */
+  readonly foundBy: string;
+}
+
 export interface ExtractedMermaidBlock {
   readonly sourceId: string;
   readonly artifactId: string;
@@ -79,7 +85,8 @@ export interface ValidationInput {
   /** Closed iterations, so that a validator can tell finished content from missing content. */
   readonly iterations?: readonly Iteration[];
   readonly mermaidFailures?: readonly MermaidParseFailure[];
-  readonly extraValidators?: readonly PlaybookValidator[];
+  /** The rules of the Playbook and of its extensions. */
+  readonly playbookValidators?: readonly OwnedValidator[];
   /** The agents of the initiative. */
   readonly roles?: RoleCatalog;
 }
@@ -96,7 +103,7 @@ export interface ValidationReport {
   readonly valid: boolean;
   readonly checkedAt: string;
   readonly summary: ValidationSummary;
-  readonly issues: readonly ValidationIssue[];
+  readonly issues: readonly FoundIssue[];
 }
 
 const VALID_SLUG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
@@ -282,6 +289,7 @@ export function evaluateValidation(
           severity: "error",
           category: "playbook",
           code: "playbook-not-loaded",
+          foundBy: "core",
           artifactId: "config",
           location: "config",
           message: `The Playbook "${input.missingPlaybookId}" is not loaded, so this initiative can only be read.`,
@@ -483,16 +491,19 @@ export function evaluateValidation(
   }
 
   // Playbook / Extension validators
-  for (const validator of input.extraValidators ?? []) {
-    issues.push(...validator(input));
-  }
+  const found: FoundIssue[] = [
+    ...issues.map((issue) => ({ ...issue, foundBy: "core" })),
+    ...(input.playbookValidators ?? []).flatMap(({ playbook, validate }) =>
+      validate(input).map((issue) => ({ ...issue, foundBy: playbook })),
+    ),
+  ];
 
   const recordCount = Object.values(input.records ?? {}).reduce(
     (sum, list) => sum + list.length,
     0,
   );
-  const errorCount = issues.filter((i) => i.severity === "error").length;
-  const warningCount = issues.filter((i) => i.severity === "warning").length;
+  const errorCount = found.filter((i) => i.severity === "error").length;
+  const warningCount = found.filter((i) => i.severity === "warning").length;
 
   return {
     valid: errorCount === 0,
@@ -504,6 +515,6 @@ export function evaluateValidation(
       errorCount,
       warningCount,
     },
-    issues,
+    issues: found,
   };
 }

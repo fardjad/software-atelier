@@ -77,6 +77,8 @@ export interface Page {
   readonly slug: string;
   readonly phase: PhaseId;
   readonly pageType: PageType;
+  /** Which Playbook or extension the page type is from. Only in results, and never saved. */
+  readonly playbook?: string;
   readonly order: number;
   readonly parentSlug?: string;
   readonly dependsOn?: readonly string[];

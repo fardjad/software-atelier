@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Hono } from "hono";
 import { z } from "zod";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
@@ -220,10 +219,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
             blocks: ["guidance-banner", "markdown-sections"],
             actions: [],
             capabilities: { editableMarkdown: true, sectionComments: true },
-            source: "custom",
           },
         ],
-        source: "custom",
       },
       collections: [
         {
