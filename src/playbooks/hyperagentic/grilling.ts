@@ -14,8 +14,11 @@ import {
   recordArtifactId,
   type TaskSourceHandler,
 } from "../../model/index.ts";
+import { roundChanges, startingRound } from "./grilling-changes.ts";
 import {
   allOpenQuestions,
+  changedCount,
+  changesOf,
   correctedPoints,
   count,
   DEFAULT_ROUNDS,
@@ -26,6 +29,7 @@ import {
   nextScope,
   openPoints,
   openQuestions,
+  PLAN,
   pointsAnchor,
 } from "./grilling-state.ts";
 import { STEP_SIZE_RULE } from "./plan-rules.ts";
@@ -38,7 +42,6 @@ import {
 } from "./schemas.ts";
 
 const GRILLING_SOURCE = "grilling";
-const PLAN = recordArtifactId("plan", "default");
 
 /** The start is a part of it, so a task of an earlier grilling cannot change a new one. */
 const sourceIdOf = ({ page, startedAt }: Grilling, round: number): string =>
@@ -181,7 +184,17 @@ function noticeOf(
     return { kind: "waiting", summary, awaits, link };
   }
   if (status === "clear") {
-    return { summary: `${subject} passed ${after} with no open points.`, link };
+    const changes = changesOf(grilling);
+    const what = grilling.dependsOn.includes(PLAN) ? "step" : "section";
+    const number = changes && changedCount(changes);
+    const changed =
+      number === undefined
+        ? ""
+        : ` ${number === 0 ? `No ${what}s` : count(number, what)} changed during the grilling.`;
+    return {
+      summary: `${subject} passed ${after} with no open points.${changed}`,
+      link,
+    };
   }
 
   const points = openPoints(grilling, records);
@@ -343,7 +356,8 @@ export const startGrilling = define(
   }),
   sentOutput,
   async ({ page: slug, repeat, maxRounds, note, agent, freshAgent }, ctx) => {
-    const { pages, records } = await ctx.read();
+    const snapshot = await ctx.read();
+    const { pages, records } = snapshot;
     const page = pages.find((p) => p.slug === slug);
     if (!page) return conflict(slug, "This page does not exist.");
     const before = grillingOf(records, slug);
@@ -352,22 +366,25 @@ export const startGrilling = define(
     }
     // The new record replaces the old one, and these questions still belong to the page.
     const earlierQuestions = before ? allOpenQuestions(before, records) : [];
-    const grilling: Grilling = {
-      id: grillingIdOf(slug),
-      page: slug,
-      title: page.title,
-      phase: page.phase,
-      dependsOn: dependenciesOf(page, records),
-      status: "running",
-      repeat,
-      maxRounds,
-      ...(note?.trim() ? { note: note.trim() } : {}),
-      ...(agent ? { agent } : {}),
-      ...(freshAgent ? { freshAgent } : {}),
-      startedAt: new Date().toISOString(),
-      ...(earlierQuestions.length > 0 ? { earlierQuestions } : {}),
-      rounds: [],
-    };
+    const grilling: Grilling = startingRound(
+      {
+        id: grillingIdOf(slug),
+        page: slug,
+        title: page.title,
+        phase: page.phase,
+        dependsOn: dependenciesOf(page, records),
+        status: "running",
+        repeat,
+        maxRounds,
+        ...(note?.trim() ? { note: note.trim() } : {}),
+        ...(agent ? { agent } : {}),
+        ...(freshAgent ? { freshAgent } : {}),
+        startedAt: new Date().toISOString(),
+        ...(earlierQuestions.length > 0 ? { earlierQuestions } : {}),
+        rounds: [],
+      },
+      snapshot,
+    );
     const conflicts = await save(ctx, grilling);
     if (conflicts.length > 0) return { checked: [], conflicts };
     const sent = await ctx.sendTask(roundTask(grilling, records));
@@ -424,7 +441,8 @@ export const saveGrillingRound = define(
     waitsFor: z.array(z.string()).describe("Questions without an answer"),
   }),
   async ({ page, summary, found, minor, questions }, ctx) => {
-    const { records } = await ctx.read();
+    const snapshot = await ctx.read();
+    const { records } = snapshot;
     const before = grillingOf(records, page);
     if (!before || (before.status !== "running" && before.reason !== "agent")) {
       return conflict(page, "This page is not being grilled.");
@@ -439,6 +457,7 @@ export const saveGrillingRound = define(
       return conflict(page, `There already is a question "${taken.id}".`);
     }
     const at = new Date().toISOString();
+    const changes = roundChanges(before, snapshot);
     const round: GrillingRound = {
       by: nextPart(before),
       summary,
@@ -446,12 +465,24 @@ export const saveGrillingRound = define(
       ...(minor.length > 0 ? { minor } : {}),
       questions: questions.map((q) => q.id),
       at,
+      ...(changes ? { changes } : {}),
     };
-    const { reason: _reason, finishedAt: _finishedAt, ...rest } = before;
+    const {
+      reason: _reason,
+      finishedAt: _finishedAt,
+      start: _start,
+      ...rest
+    } = before;
     const rounds = [...before.rounds, round];
     const next: Grilling = { ...rest, status: "running", rounds };
     const end = endOf(next);
-    const grilling = end ? { ...next, ...end, finishedAt: at } : next;
+    // With questions, the next round is sent after the answers, and starts from what is there then.
+    const goesOn = !end && questions.length === 0;
+    const grilling = end
+      ? { ...next, ...end, finishedAt: at }
+      : goesOn
+        ? startingRound(next, snapshot)
+        : next;
     const conflicts = await save(
       ctx,
       grilling,
@@ -464,10 +495,7 @@ export const saveGrillingRound = define(
       })) as unknown as readonly Question[],
     );
     if (conflicts.length > 0) return { checked: [], conflicts };
-    const sent =
-      !end &&
-      questions.length === 0 &&
-      (await ctx.sendTask(roundTask(grilling, records)));
+    const sent = goesOn && (await ctx.sendTask(roundTask(grilling, records)));
     return {
       checked: ["The page is being grilled"],
       conflicts: [],
@@ -482,14 +510,20 @@ export const continueGrilling = define(
   z.strictObject({ page: pageInput }),
   sentOutput,
   async ({ page }, ctx) => {
-    const { records } = await ctx.read();
-    const grilling = grillingOf(records, page);
-    if (grilling?.status !== "running") {
+    const snapshot = await ctx.read();
+    const { records } = snapshot;
+    const before = grillingOf(records, page);
+    if (before?.status !== "running") {
       return conflict(page, "This page is not being grilled.");
     }
-    const open = openQuestions(grilling, records);
+    const open = openQuestions(before, records);
     if (open.length > 0) {
       return conflict(page, `These have no answer yet: ${open.join(", ")}`);
+    }
+    const grilling = startingRound(before, snapshot);
+    if (grilling !== before) {
+      const conflicts = await save(ctx, grilling);
+      if (conflicts.length > 0) return { checked: [], conflicts };
     }
     const sent = await ctx.sendTask(roundTask(grilling, records));
     return {
@@ -511,8 +545,9 @@ export const stopGrilling = define(
     if (grilling?.status !== "running") {
       return conflict(page, "This page is not being grilled.");
     }
+    const { start: _start, ...rest } = grilling;
     const conflicts = await save(ctx, {
-      ...grilling,
+      ...rest,
       status: "stopped",
       reason: "user",
       finishedAt: new Date().toISOString(),

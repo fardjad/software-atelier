@@ -391,6 +391,62 @@ export interface ExecutablePlan {
   readonly updatedAt: string;
 }
 
+const planStepSchema = z.looseObject({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().default(""),
+  status: z
+    .enum(["pending", "in-progress", "on-hold", "waiting", "done", "blocked"])
+    .default("pending"),
+  completedAt: z.string().optional(),
+  note: z.string().optional(),
+  waitsFor: z.object({ collection: z.string(), id: z.string() }).optional(),
+  alsoWaitsFor: z
+    .array(z.object({ collection: z.string(), id: z.string() }))
+    .optional(),
+  role: z.string().min(1).optional(),
+  dependsOn: z.array(z.string().min(1)).optional(),
+  carriesOut: z.array(z.string().min(1)).optional(),
+  acceptance: z.array(z.string().min(1)).optional(),
+  result: z
+    .looseObject({
+      next: z.string().optional(),
+      changes: z
+        .looseObject({
+          files: z.array(z.string()),
+          fileCount: z.number(),
+          artifacts: z.array(z.string()),
+          size: z.number(),
+        })
+        .optional(),
+      checks: z
+        .array(
+          z.looseObject({
+            check: z.string(),
+            result: z.enum(["passed", "failed", "not-run"]),
+            note: z.string().optional(),
+          }),
+        )
+        .optional(),
+      about: z.array(z.string()).optional(),
+      taskId: z.string().optional(),
+    })
+    .optional(),
+  findings: z.looseObject({ from: z.string(), text: z.string() }).optional(),
+  rounds: z
+    .looseObject({
+      max: z.number().int().min(0),
+      sent: z.array(
+        z.looseObject({
+          at: z.string(),
+          text: z.string(),
+          about: z.array(z.string()),
+        }),
+      ),
+    })
+    .optional(),
+});
+
 /**
  * Keeps fields that it does not know. Every save rewrites the whole plan, so a process with an
  * older version would otherwise delete what a newer one added.
@@ -400,76 +456,7 @@ export const planSchema = z.looseObject({
   intent: z.string().default(""),
   constraints: z.array(z.string()).default([]),
   invariants: z.array(z.string()).default([]),
-  steps: z
-    .array(
-      z.looseObject({
-        id: z.string().min(1),
-        title: z.string().min(1),
-        description: z.string().default(""),
-        status: z
-          .enum([
-            "pending",
-            "in-progress",
-            "on-hold",
-            "waiting",
-            "done",
-            "blocked",
-          ])
-          .default("pending"),
-        completedAt: z.string().optional(),
-        note: z.string().optional(),
-        waitsFor: z
-          .object({ collection: z.string(), id: z.string() })
-          .optional(),
-        alsoWaitsFor: z
-          .array(z.object({ collection: z.string(), id: z.string() }))
-          .optional(),
-        role: z.string().min(1).optional(),
-        dependsOn: z.array(z.string().min(1)).optional(),
-        carriesOut: z.array(z.string().min(1)).optional(),
-        acceptance: z.array(z.string().min(1)).optional(),
-        result: z
-          .looseObject({
-            next: z.string().optional(),
-            changes: z
-              .looseObject({
-                files: z.array(z.string()),
-                fileCount: z.number(),
-                artifacts: z.array(z.string()),
-                size: z.number(),
-              })
-              .optional(),
-            checks: z
-              .array(
-                z.looseObject({
-                  check: z.string(),
-                  result: z.enum(["passed", "failed", "not-run"]),
-                  note: z.string().optional(),
-                }),
-              )
-              .optional(),
-            about: z.array(z.string()).optional(),
-            taskId: z.string().optional(),
-          })
-          .optional(),
-        findings: z
-          .looseObject({ from: z.string(), text: z.string() })
-          .optional(),
-        rounds: z
-          .looseObject({
-            max: z.number().int().min(0),
-            sent: z.array(
-              z.looseObject({
-                at: z.string(),
-                text: z.string(),
-                about: z.array(z.string()),
-              }),
-            ),
-          })
-          .optional(),
-      }),
-    )
-    .default([]),
+  steps: z.array(planStepSchema).default([]),
   archivedSteps: z.array(z.any()).optional(),
   checks: z
     .array(
@@ -499,6 +486,43 @@ export const planSchema = z.looseObject({
   reportInstruction: z.string().default(""),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
+
+/**
+ * Whether somebody writes a field, or whether it changes while the plan is executed. A grilling
+ * compares only what somebody writes. A new field has to be listed here.
+ */
+export const WRITTEN_STEP_FIELDS = {
+  // A step is found by its id, so a new one is another step.
+  id: false,
+  title: true,
+  description: true,
+  status: false,
+  completedAt: false,
+  note: false,
+  waitsFor: false,
+  alsoWaitsFor: false,
+  role: true,
+  dependsOn: true,
+  carriesOut: true,
+  acceptance: true,
+  result: false,
+  findings: false,
+  rounds: false,
+} as const satisfies Record<keyof typeof planStepSchema.shape, boolean>;
+
+/** The same for the plan itself. A grilling compares the steps one by one. */
+export const WRITTEN_PLAN_FIELDS = {
+  title: true,
+  intent: true,
+  constraints: true,
+  invariants: true,
+  steps: false,
+  archivedSteps: false,
+  checks: true,
+  measures: true,
+  reportInstruction: true,
+  updatedAt: false,
+} as const satisfies Record<keyof typeof planSchema.shape, boolean>;
 
 export interface BuildReport {
   readonly status: "pending" | "passed" | "partial" | "blocked";
@@ -548,6 +572,46 @@ export const reportSchema = z.object({
 // --- Grilling ---
 export type GrillingPart = "interview" | "fresh";
 
+/** A step of a plan, or a section of a page without one. A grilling keeps only a hash of it. */
+export interface GrillingItem {
+  /** The id of the step, or the heading of the section. */
+  readonly id: string;
+  readonly hash: string;
+  /** Only for steps. A removed one cannot be looked up later. */
+  readonly title?: string;
+}
+
+/** What a page and its plan looked like. */
+export interface GrillingState {
+  /** The steps in their order, or the sections. */
+  readonly items: readonly GrillingItem[];
+  /** For a plan: a hash of its other fields, and one of the text of its page. */
+  readonly plan?: string;
+  readonly text?: string;
+}
+
+/** Two hashes that differ. Without `before` it was added, and without `after` it was removed. */
+export interface HashChange {
+  readonly before?: string;
+  readonly after?: string;
+}
+
+/** What differed between the start and the end of a round. */
+export interface GrillingRoundChanges {
+  readonly items: readonly (HashChange & {
+    readonly id: string;
+    /** The title of a removed step. */
+    readonly title?: string;
+  })[];
+  /** The ids of the steps in their order. Only saved if the two lists differ. */
+  readonly order?: {
+    readonly before: readonly string[];
+    readonly after: readonly string[];
+  };
+  readonly plan?: HashChange;
+  readonly text?: HashChange;
+}
+
 export interface GrillingRound {
   /** `fresh` is a check by an agent that has not seen the page before. */
   readonly by: GrillingPart;
@@ -559,6 +623,8 @@ export interface GrillingRound {
   /** The ids of the questions that the round asked the user. */
   readonly questions: readonly string[];
   readonly at: string;
+  /** Missing in rounds from before Atelier compared. */
+  readonly changes?: GrillingRoundChanges;
 }
 
 /** The last grilling of a page. It depends on the page, so it drifts if the page changes. */
@@ -583,8 +649,15 @@ export interface Grilling {
   readonly finishedAt?: string;
   /** Questions of earlier grillings of this page that had no answer when this one started. */
   readonly earlierQuestions?: readonly string[];
+  /** What the page looked like when the round that runs now was sent. */
+  readonly start?: GrillingState & { readonly round: number };
   readonly rounds: readonly GrillingRound[];
 }
+
+const hashChange = z.object({
+  before: z.string().optional(),
+  after: z.string().optional(),
+});
 
 export const grillingSchema = z.object({
   id: z.string().min(1),
@@ -602,6 +675,20 @@ export const grillingSchema = z.object({
   startedAt: z.string(),
   finishedAt: z.string().optional(),
   earlierQuestions: z.array(z.string()).optional(),
+  start: z
+    .object({
+      round: z.number().int().min(1),
+      items: z.array(
+        z.object({
+          id: z.string(),
+          hash: z.string(),
+          title: z.string().optional(),
+        }),
+      ),
+      plan: z.string().optional(),
+      text: z.string().optional(),
+    })
+    .optional(),
   rounds: z
     .array(
       z.object({
@@ -611,6 +698,24 @@ export const grillingSchema = z.object({
         minor: z.array(z.string()).optional(),
         questions: z.array(z.string()),
         at: z.string(),
+        changes: z
+          .object({
+            items: z.array(
+              hashChange.extend({
+                id: z.string(),
+                title: z.string().optional(),
+              }),
+            ),
+            order: z
+              .object({
+                before: z.array(z.string()),
+                after: z.array(z.string()),
+              })
+              .optional(),
+            plan: hashChange.optional(),
+            text: hashChange.optional(),
+          })
+          .optional(),
       }),
     )
     .default([]),

@@ -15,7 +15,10 @@ import {
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import { inboxKindOf } from "./model/index.ts";
 import { HYPERAGENTIC_CLIENT } from "./playbooks/hyperagentic/client.tsx";
-import { pagesWithOpenQuestions } from "./playbooks/hyperagentic/grilling-state.ts";
+import {
+  changesOf,
+  pagesWithOpenQuestions,
+} from "./playbooks/hyperagentic/grilling-state.ts";
 import { PLAYBOOK_ID } from "./playbooks/hyperagentic/id.ts";
 import type { Grilling } from "./playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
@@ -264,6 +267,198 @@ test("a grilled plan only counts as changed if its text changes", async () => {
   expect(await isDrifted()).toBe(true);
 });
 
+/** A grilled plan, with a way to change its steps like an agent or the user would. */
+async function planSetup() {
+  const base = await setup("executable-plan");
+  const step = (id: string, more: object = {}) => ({
+    id,
+    title: `Step ${id}`,
+    description: `About ${id}`,
+    ...more,
+  });
+  const plan = (
+    steps: readonly (string | ReturnType<typeof step>)[],
+    more: object = {},
+  ) =>
+    base.service.upsertRecord("plan", {
+      title: "P",
+      steps: steps.map((s) => (typeof s === "string" ? step(s) : s)),
+      ...more,
+    });
+  const changes = async () => changesOf(await base.state());
+  return { ...base, step, plan, changes };
+}
+
+const nothing = {
+  changed: [],
+  added: [],
+  removed: [],
+  moved: [],
+  plan: false,
+  text: false,
+};
+
+test("a grilling finds the steps that its rounds changed, added, removed, and renamed", async () => {
+  const { post, round, step, plan, changes, state, service } =
+    await planSetup();
+  await plan(["a", "b", "c", "d"]);
+  await post("grillings", { page: "login" });
+  await plan([
+    step("a", { description: "Better" }),
+    step("b", { title: "Renamed" }),
+    "d",
+    "e",
+  ]);
+  await round({ found: ["A gap"] });
+  expect(await changes()).toEqual({
+    ...nothing,
+    changed: ["a", "b"],
+    added: ["e"],
+    removed: [{ id: "c", title: "Step c" }],
+  });
+  // No old text, and no old title of a step that is still there.
+  const saved = JSON.stringify(await state());
+  expect(saved).not.toContain("About");
+  expect(saved).not.toContain("Step b");
+
+  // The next round takes some of it back.
+  await plan(["a", step("b", { title: "Renamed" }), "d"]);
+  await round();
+  await round();
+  expect(await changes()).toEqual({
+    ...nothing,
+    changed: ["b"],
+    removed: [{ id: "c", title: "Step c" }],
+  });
+  expect((await inboxOf(service))[0]?.summary).toEndWith(
+    " 2 steps changed during the grilling.",
+  );
+  const { issues } = (await service.getSnapshot()).validation;
+  expect(issues.filter((i) => i.severity === "error")).toEqual([]);
+});
+
+test("a grilling ignores what execution writes, and sees checks and the text of a plan", async () => {
+  const { post, round, step, plan, changes, edit, service } = await planSetup();
+  await plan(["a"]);
+  await post("grillings", { page: "login" });
+  await plan([step("a", { status: "done", note: "Built" })], {
+    checks: [{ id: "tests", command: "bun test" }],
+  });
+  await round({ found: ["A missing check"] });
+  expect(await changes()).toEqual({ ...nothing, plan: true });
+
+  await edit("Better text");
+  await round();
+  expect(await changes()).toEqual({ ...nothing, plan: true, text: true });
+  await round();
+  expect((await inboxOf(service))[0]?.summary).toEndWith(
+    " No steps changed during the grilling.",
+  );
+});
+
+test("changes of the user while a question was open do not count", async () => {
+  const { service, post, round, step, plan, changes, edit } = await planSetup();
+  await plan(["a", "b", "c"]);
+  await post("grillings", { page: "login" });
+  await round({ questions: [question("q1")] });
+  await plan(["c", step("a", { description: "Mine" }), "b"]);
+  await edit("My text");
+  await post("questions/q1/answer", { freeText: "A" });
+  // The answer sent the round. Asking for it again keeps the state of the first time.
+  await plan([
+    "c",
+    step("a", { description: "Mine" }),
+    step("b", { role: "x" }),
+  ]);
+  await service.runOperation("continue-grilling", { page: "login" });
+  await round();
+  expect(await changes()).toEqual({ ...nothing, changed: ["b"] });
+});
+
+test("a moved step counts, an inserted one does not move others, and a move back cancels", async () => {
+  const { post, round, plan, changes } = await planSetup();
+  await plan(["a", "b", "c", "d"]);
+  await post("grillings", { page: "login" });
+  await plan(["x", "a", "b", "c", "d"]);
+  await round({ found: ["A step was missing"] });
+  expect(await changes()).toEqual({ ...nothing, added: ["x"] });
+
+  await plan(["x", "a", "c", "b", "d"]);
+  await round({ found: ["Wrong order"] });
+  expect(await changes()).toEqual({
+    ...nothing,
+    added: ["x"],
+    moved: ["b", "c"],
+  });
+
+  await plan(["x", "a", "b", "c", "d"]);
+  await round();
+  expect(await changes()).toEqual({ ...nothing, added: ["x"] });
+});
+
+test("a round that is sent again after a failure starts from its first state", async () => {
+  const { service, post, round, plan, step, changes } = await planSetup();
+  await plan(["a"]);
+  await post("grillings", { page: "login" });
+  const claimed = await service.claimNextSignal();
+  const taskIds = claimed?.tasks.map((t) => t.id) ?? [];
+  await plan([step("a", { title: "Half done" })]);
+  await service.finishTasks({
+    taskIds,
+    claimId: claimed?.claimId ?? "",
+    result: "failed",
+    summary: "Crashed",
+  });
+  const signal = (await service.getSnapshot()).signals.at(-1);
+  await service.sendTasksAgain(signal?.id ?? "", taskIds);
+  await round();
+  expect(await changes()).toEqual({ ...nothing, changed: ["a"] });
+});
+
+test("sections are told apart by their headings, also two with the same one", async () => {
+  const { post, round, edit, state, service } = await setup();
+  const page = (intro: string, first: string, second: string) =>
+    edit(
+      `${intro}\n\n## Example\n\n${first}\n\n\`\`\`\n# no heading\n\`\`\`\n\n## Example\n\n${second}`,
+    );
+  await page("Intro", "One", "Two");
+  await post("grillings", { page: "login" });
+  await page("New intro", "One", "Rewritten");
+  await round({ found: ["A gap"] });
+  expect(changesOf(await state())).toEqual({
+    ...nothing,
+    changed: ["", "Example\n2"],
+  });
+  expect(JSON.stringify(await state())).not.toContain("Rewritten");
+  await round();
+  expect((await inboxOf(service))[0]?.summary).toEndWith(
+    " 2 sections changed during the grilling.",
+  );
+
+  await edit("No headings");
+  await post("grillings", { page: "login" });
+  await edit("Still no headings");
+  await round({ found: ["A gap"] });
+  expect(changesOf(await state())).toEqual({ ...nothing, changed: [""] });
+});
+
+test("a grilling from before the comparison stays valid and says no number", async () => {
+  const { post, round, state, service } = await setup();
+  await post("grillings", { page: "login" });
+  const { start: _start, ...older } = await state();
+  await service.upsertRecord(
+    "grillings",
+    older as unknown as Record<string, unknown>,
+    older.id,
+  );
+  await round();
+  await round();
+  expect(changesOf(await state())).toBeUndefined();
+  expect((await inboxOf(service))[0]?.summary).toBe(
+    'The grilling of "Login" passed after 2 rounds with no open points.',
+  );
+});
+
 /** The inbox, newest first, as the browser gets it. */
 const inboxOf = async (service: AtelierService) =>
   (await service.getSnapshot()).inbox;
@@ -310,7 +505,7 @@ test("the inbox says what a round needs, and nothing if the next one starts", as
   await round();
   expect(await newest()).toMatchObject({
     summary:
-      'The grilling of "Login" passed after 4 rounds with no open points.',
+      'The grilling of "Login" passed after 4 rounds with no open points. No sections changed during the grilling.',
     link: { page: "login" },
   });
   expect((await newest()).shownKind).toBeUndefined();

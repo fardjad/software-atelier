@@ -97,7 +97,7 @@ With **Auto**, the architect does the rounds. It corrects what is clearly wrong 
 
 The page shows the state and what each round found, and it says if the text changed afterwards. A plan also says if it was never grilled. You can still execute it.
 
-You do not have to stay on the page. If a round asks you something, the inbox and the bar at the top say **Waiting for you** and link each question. The page also has a mark in the sidebar until you answer, even if you remove the message. When the grilling passes or stops, the inbox says after how many rounds, and how many points are open. A stopped grilling links to what the rounds found. A round after which the next one starts by itself sends no message.
+You do not have to stay on the page. If a round asks you something, the inbox and the bar at the top say **Waiting for you** and link each question. The page also has a mark in the sidebar until you answer, even if you remove the message. When the grilling passes or stops, the inbox says after how many rounds, and how many points are open. For a grilling that passed, it also says how many steps of a plan, or sections of another page, changed during the grilling. Atelier compares them itself. Edits that you make while a question is open do not count, but edits that anyone makes while a round runs do. A stopped grilling links to what the rounds found. A round after which the next one starts by itself sends no message.
 
 The limit never ends a grilling on a correction. If the last round corrected something, one more check looks only at that. If it finds a serious problem, the grilling stops, and the page says how many points are open.
 
