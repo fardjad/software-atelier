@@ -1,6 +1,7 @@
 /** The work that closes a gap in the chain of a problem, for an agent. */
 import type { NewTask, Page, TaskSourceHandler } from "../../model/index.ts";
 import { type ChainGapKind, chainPages, type ProblemChain } from "./chains.ts";
+import { chainIdOf } from "./schemas.ts";
 
 export const CHAIN_GAP_SOURCE = "chain-gap";
 
@@ -48,7 +49,7 @@ function messageOf(
 
   switch (gap?.kind) {
     case "no-discussion":
-      return `Start the discussion of ${about}. ${write("discuss")}, with the options, what speaks for and against each of them, and what you recommend. Its \`dependsOn\` has to contain \`${slug}\`, because this link makes it part of the chain of the problem. A link in the text is not enough. Save what the user has to decide as questions, and show each one on the page with its placeholder. Do not decide anything yourself.`;
+      return `Start the discussion of ${about}. ${write("discuss")}, with the options, what speaks for and against each of them, and what you recommend. Its \`dependsOn\` has to contain \`${slug}\`, because this link makes it part of the chain of the problem. A link in the text is not enough. Save what the user has to decide as questions, and show each one on the page with its placeholder, \`[[hyperagentic:question:<id>]]\`. Do not decide anything yourself. Then say if the problem needs a model, which means a page with its terms, its flow, or its structure before somebody can build it: save the record \`${chainIdOf(slug)}\` in \`chains\` with \`problem: "${slug}"\` and \`needsModel\`.`;
     case "no-decision":
       return `Prepare the decision about ${about}. It is discussed on ${talks}, but no decision about it is accepted. If something is still unclear, save it as a question with a recommendation, and show it on that page. Otherwise save a decision with the status \`proposed\` and \`problems: ["${slug}"]\`, because this field makes it part of the chain. Only the user accepts it. If the user already decided it, link to what they said with \`approval\`. If an accepted decision is about this problem and only lacks the field, add the problem to its \`problems\`. If they want no work for the problem, set \`noWork: true\` in the decision.`;
     case "no-model": {

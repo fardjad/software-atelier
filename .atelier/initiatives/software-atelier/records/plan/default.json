@@ -955,7 +955,9 @@
         "id": "chain-dialog",
         "title": "Close an iteration with chains in the browser",
         "description": "The dialog **Close iteration** lists the finished chains, each with its pages, and not single pages. All are selected at first. A page that stays for a chain that is not selected says that it stays and that the iteration gets a copy. Settled pages without a chain, such as the page of the plan, are listed below them. A folded list **Other pages** at the end has the pages that can be added. Nothing in it is selected.\n\nThe button **Close iteration** is there today only if a page is settled (`App.tsx` and `IterationsView.tsx`). It now also appears if there is a page that can be added. In the list of chains, a finished chain now says \"Archive it\" and opens the dialog as usual, with all finished chains selected. The dialog belongs to Core (`App.tsx`), and a view of a Playbook cannot open it today, so `SidebarViewRenderProps` gets a function for it.\n\nThe view of an iteration shows its chains from `artifacts.chains`, with the pages, decisions, and steps of each. The view belongs to Core, which does not know what a chain is. It therefore gets a place where the Playbook adds something for the whole iteration, because `iterationPhaseExtras` only works for one phase. A decision is shown as it was saved, and the view says if it was replaced or deleted since. A copy says that the page stayed in its phase, links to the current page if that exists, and shows the diagrams and questions from `artifacts`, where a question cannot be answered. A link in the text of an iteration to a page that this iteration only has as a copy goes where `findPage` says: to the current page, or else to the newest iteration that has it. Today, `IterationsView.tsx` opens its own pages first. Iterations without these fields look as before. The texts that say what closing moves, in `StartPage.tsx`, `IterationsView.tsx`, and `CloseIterationDialog.tsx`, say what it does now. A Playbook without groups shows the dialog of today.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T10:10:48.309Z",
+        "note": "The dialog lists finished chains as a whole, says which pages stay for another chain, and can add pages without a chain. An iteration shows its chains with the decisions and steps as they were, and marks copies. The list of chains has \"Archive it\" for a finished chain.",
         "role": "engineer",
         "dependsOn": [
           "chain-iteration",
@@ -978,7 +980,74 @@
           "In an iteration, a link to a page that it has as a copy opens the current page, and after that page was archived, the newest iteration that has it",
           "Core has no import and no word from the embedded Playbook",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        ],
+        "result": {
+          "next": "A Playbook can add iterationExtras and iterationRecords to its views, and SidebarViewRenderProps has onCloseIteration. The dialog is a native dialog element now, so the browser keeps the focus inside.",
+          "changes": {
+            "files": [
+              "src/chain-iteration.test.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/block-registry.ts",
+              "src/infrastructure/web/client/components/CloseIterationDialog.tsx",
+              "src/infrastructure/web/client/components/IterationsView.tsx",
+              "src/infrastructure/web/client/components/MarkdownViewer.tsx",
+              "src/playbooks/hyperagentic/StartPage.tsx",
+              "src/playbooks/hyperagentic/chain-list.tsx",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/iteration-chains.tsx"
+            ],
+            "fileCount": 10,
+            "artifacts": [],
+            "size": 43572
+          },
+          "checks": [
+            {
+              "check": "The browser and the CLI archive the same pages for the same choice",
+              "result": "passed"
+            },
+            {
+              "check": "You can add a page without a chain, also if nothing is settled",
+              "result": "passed"
+            },
+            {
+              "check": "The iterations from before this plan look as before",
+              "result": "passed"
+            },
+            {
+              "check": "The dialog can be used with the keyboard",
+              "result": "passed"
+            },
+            {
+              "check": "\"Archive it\" in the list opens the dialog",
+              "result": "passed"
+            },
+            {
+              "check": "An iteration still shows the titles of its steps after they were deleted from the plan",
+              "result": "passed"
+            },
+            {
+              "check": "An iteration still shows the decision of a chain after it was deleted",
+              "result": "passed"
+            },
+            {
+              "check": "The view of an iteration tells a copy apart from a page that moved, and shows its diagram and question as they were",
+              "result": "passed"
+            },
+            {
+              "check": "In an iteration, a link to a page that it has as a copy opens the current page, and after that page was archived, the newest iteration that has it",
+              "result": "passed"
+            },
+            {
+              "check": "Core has no import and no word from the embedded Playbook",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.11"
+        }
       },
       {
         "id": "chain-agents",
@@ -1136,7 +1205,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T10:07:38.890Z"
+    "updatedAt": "2026-12-28T10:10:48.309Z"
   },
-  "updatedAt": "2026-12-28T10:07:39.001Z"
+  "updatedAt": "2026-12-28T10:10:48.420Z"
 }

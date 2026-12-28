@@ -124,7 +124,7 @@ function roundTask(grilling: Grilling, records: CollectionRecordsMap): NewTask {
   }
   if (part === "interview" && answers.length > 0) {
     parts.push(
-      `The user answered the questions of the last round. Record each answer where it belongs, such as in a decision that links to the question, and apply it to the page. Then look at what follows from it.\n${answers.join("\n")}`,
+      `The user answered the questions of the last round. Record each answer where it belongs, such as in a decision that links to the question and names its problems in \`problems\`, and apply it to the page. Then look at what follows from it.\n${answers.join("\n")}`,
     );
   }
   const reported =

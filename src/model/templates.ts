@@ -48,6 +48,8 @@ export interface PageTemplate {
   readonly defaultOrder: number;
   /** Optional slug of a parent page, so child templates nest cleanly under a section parent in the sidebar tree. */
   readonly defaultParentSlug?: string;
+  /** The slugs of pages that a starting page of this template builds on, if they are there. */
+  readonly defaultDependsOn?: readonly string[];
   readonly defaultTitle: string;
   readonly defaultSummary: string;
   readonly guidance: string;
@@ -115,6 +117,27 @@ export function resolvePageTemplate(
     templates.find((t) => t.id === "note") ??
     FALLBACK_NOTE_TEMPLATE
   );
+}
+
+/** The page that a new initiative or a new phase starts with. */
+export function startingPage(
+  tpl: PageTemplate,
+  existing: ReadonlySet<string>,
+  updatedAt: string,
+): Page {
+  const dependsOn = tpl.defaultDependsOn?.filter((slug) => existing.has(slug));
+  return {
+    slug: tpl.defaultSlug,
+    phase: tpl.defaultPhase,
+    pageType: tpl.id,
+    order: tpl.defaultOrder,
+    ...(tpl.defaultParentSlug ? { parentSlug: tpl.defaultParentSlug } : {}),
+    ...(dependsOn?.length ? { dependsOn } : {}),
+    title: tpl.defaultTitle,
+    summary: tpl.defaultSummary,
+    body: tpl.initialBody,
+    updatedAt,
+  };
 }
 
 /** Whether nobody has written the page yet: it is empty, or still has the text of its template. */

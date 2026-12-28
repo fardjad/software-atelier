@@ -1,5 +1,5 @@
 import type { CollectionRecord, CollectionRecordsMap } from "./collections.ts";
-import type { CommentTarget, PhaseId } from "./initiative.ts";
+import type { CommentTarget, Page, PhaseId } from "./initiative.ts";
 import type { Signal, SignalAction, StoredSignal } from "./signals.ts";
 
 /**
@@ -235,6 +235,14 @@ export interface TaskSourceHandler {
     sourceId: string,
     records: CollectionRecordsMap,
   ) => TaskNeeds;
+  /** Where the work comes from, such as the problem that it solves. The agent gets it as context. */
+  readonly background?: (
+    sourceId: string,
+    state: {
+      readonly records: CollectionRecordsMap;
+      readonly pages: readonly Page[];
+    },
+  ) => string | null;
   /** Lets agents see each other's work: each source, with its result. */
   readonly overview?: (
     records: CollectionRecordsMap,

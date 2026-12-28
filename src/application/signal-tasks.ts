@@ -1338,11 +1338,12 @@ export class SignalTasks {
         await this.#repo.currentInitiativeId(),
       );
       const records = await this.#records();
+      const pages = await this.#repo.listPages();
       const tasks: TaskDelivery[] = [];
       for (const taken of work.tasks.map(withThread)) {
         const { source } = taken;
-        const needs =
-          source && (await this.#handler(source))?.needs?.(source.id, records);
+        const handler = await this.#handler(source);
+        const needs = source && handler?.needs?.(source.id, records);
         const task: TaskDelivery = {
           ...taken,
           ...(needs?.dependencies.length
@@ -1355,6 +1356,7 @@ export class SignalTasks {
           : [];
         const own = sources.find((s) => s.id === source?.id);
         const context = [
+          source && handler?.background?.(source.id, { records, pages }),
           own && contextText(own, sources),
           earlierOf(task),
           tasks.length === 0 ? left : undefined,

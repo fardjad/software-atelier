@@ -143,7 +143,7 @@ test("a grilling stops at its limit, after one round, or when the user says so",
   expect(await state()).toMatchObject({ reason: "one-round" });
   // The grilling is over, so the answer is work of its own again.
   await post("questions/q1/answer", { freeText: "A" });
-  expect(await round({}, false)).toBe("A");
+  expect(await round({}, false)).toStartWith("A\n");
 
   await post("grillings", { page: "login" });
   expect(await post("grillings/login/stop")).toBe(201);

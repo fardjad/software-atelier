@@ -1,12 +1,16 @@
 import {
   awaitedRecords,
   type NewTask,
+  type Page,
+  pageArtifactId,
+  recordArtifactId,
   type TaskResult,
   type TaskSourceHandler,
   waitingFor,
 } from "../../model/index.ts";
+import { discussionsOf, modelsOf } from "./chains.ts";
 import { isReview } from "./plan-review.ts";
-import type { ExecutablePlan, PlanStep } from "./schemas.ts";
+import type { Decision, ExecutablePlan, PlanStep } from "./schemas.ts";
 
 export const PLAN_STEP_SOURCE = "plan-step";
 export const PLAN_REPORT_SOURCE = "plan-report";
@@ -26,6 +30,47 @@ export const planStepTasks: TaskSourceHandler = {
       dependencies: dependenciesOf(plan, stepId),
       ...(step?.acceptance?.length ? { checks: step.acceptance } : {}),
     };
+  },
+
+  background: (stepId, { records, pages }) => {
+    const step = planOf(records.plan)?.steps.find((s) => s.id === stepId);
+    const named = pages.filter((p) => step?.carriesOut?.includes(p.slug));
+    if (named.length === 0) return null;
+    const problems = pages.filter(
+      (p) =>
+        p.pageType === "problem-brief" &&
+        (named.includes(p) ||
+          [...discussionsOf(p.slug, pages), ...modelsOf(p.slug, pages)].some(
+            (page) => named.includes(page),
+          )),
+    );
+    const slugs = new Set(problems.map((p) => p.slug));
+    const discussions = problems.flatMap((p) => discussionsOf(p.slug, pages));
+    const decisions = (records.decisions ?? [])
+      .map((r) => r.data as unknown as Decision)
+      .filter(
+        (d) => d.status === "accepted" && d.problems?.some((p) => slugs.has(p)),
+      );
+    const others = [...new Set([...named, ...discussions])].filter(
+      (p) => !problems.includes(p),
+    );
+    const pageLine = ({ slug, title }: Page) =>
+      `- "${title}" (${pageArtifactId(slug)})`;
+    const parts = [
+      ["The problem behind this step:", problems.map(pageLine)],
+      [
+        "The decisions about it:",
+        decisions.map(
+          ({ id, title }) =>
+            `- "${title}" (${recordArtifactId("decisions", id)})`,
+        ),
+      ],
+      ["Other pages about it:", others.map(pageLine)],
+    ] as const;
+    return parts
+      .filter(([, lines]) => lines.length > 0)
+      .map(([label, lines]) => [label, ...lines].join("\n"))
+      .join("\n");
   },
 
   overview: (records) => {

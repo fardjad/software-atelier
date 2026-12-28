@@ -1,4 +1,11 @@
 import type { PageTemplate } from "../../model/index.ts";
+import {
+  DECISION_RULE,
+  DISCUSSION_RULE,
+  MODEL_RULE,
+  PLAN_RULE,
+  QUESTION_RULE,
+} from "./chain-rules.ts";
 
 /**
  * The page templates of the four phases. Agents read the guidance and the prompts.
@@ -15,7 +22,7 @@ export const HYPERAGENTIC_PAGE_TEMPLATES: readonly PageTemplate[] = [
     defaultTitle: "Problem Brief & Current Reality",
     defaultSummary: "What is wrong today, and who it affects.",
     guidance:
-      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here. Use Split Out Solutions to move solution choices to Discuss linked back to this problem. Save questions for the user with `atelier hyperagentic record upsert questions`, so that the page shows them, and do not write them into the text.",
+      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here. Use Split Out Solutions to move solution choices to Discuss linked back to this problem. Save questions for the user with `atelier hyperagentic record upsert questions`, and show each one on this page with `[[hyperagentic:question:<id>]]`. Do not write them into the text.",
     initialBody: `## Problem Statement
 
 Describe the concrete pain, failure mode, or opportunity, without prescribing a fix or architecture.
@@ -51,7 +58,7 @@ Describe the concrete pain, failure mode, or opportunity, without prescribing a 
           "An agent moves solutions and decisions from this page to the phase Discuss, and links them to this problem.",
         signalAction: "update-page",
         prompt:
-          "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss (`solution-measures` or `decision-log` pages) with explicit `dependsOn` and `page:<problem-slug>` links back to the Discover problem page(s). Run `atelier validate` when done.",
+          "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss (`solution-measures` or `decision-log` pages) with the slugs of the problems in `dependsOn` of these pages and in `problems` of the decisions. Run `atelier validate` when done.",
       },
     ],
     capabilities: {
@@ -66,12 +73,14 @@ Describe the concrete pain, failure mode, or opportunity, without prescribing a 
       "The direction of the solution, its constraints, what it leaves out, and how to measure whether it worked.",
     defaultPhase: "discuss",
     defaultSlug: "02-solution-and-measures",
+    defaultDependsOn: ["01-problem-brief"],
     defaultOrder: 20,
     defaultTitle: "Solution Direction & Measures",
     defaultSummary:
       "What we want to do about the problem, and how we measure whether it worked.",
     guidance:
-      "Solution-side framing lives in Discuss (never mixed into Discover's Problem Brief). Explicitly link this page to the Discover problem(s) it solves via `dependsOn` or `[Problem Brief](page:01-problem-brief)` links, and define measures that the plan takes over.",
+      "Solution-side framing lives in Discuss (never mixed into Discover's Problem Brief). Define measures that the plan takes over. " +
+      [DISCUSSION_RULE, QUESTION_RULE].join(" "),
     initialBody: `## Problem(s) Solved
 
 - Addresses [Problem Brief](page:01-problem-brief). Say which failures this solution fixes.
@@ -105,7 +114,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
           "An agent checks whether each solution and decision here belongs to a problem in Discover.",
         signalAction: "grill",
         prompt:
-          "Verify that every solution bet, scope item, and measure on this page directly addresses a documented problem in Discover, with explicit `dependsOn` / `page:<slug>` links; flag any solution-in-search-of-a-problem.",
+          "Verify that every solution bet, scope item, and measure on this page directly addresses a documented problem in Discover, and that the page has the slugs of these problems in `dependsOn`; flag any solution-in-search-of-a-problem.",
       },
       {
         id: "add-measures-to-plan",
@@ -131,7 +140,8 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     defaultTitle: "Tradeoffs & Decisions",
     defaultSummary: "The decisions, and the tradeoffs behind them.",
     guidance:
-      "Sort decisions by what it costs to reverse them. Do not spend much time on cheap ones. Show one-way doors, such as schemas, external contracts, and access, to the user and let them decide. Use comparison tables for multi-option tradeoffs and ```mermaid``` dependency graphs for coupled decisions.",
+      "Sort decisions by what it costs to reverse them. Do not spend much time on cheap ones. Show one-way doors, such as schemas, external contracts, and access, to the user and let them decide. Use comparison tables for multi-option tradeoffs and ```mermaid``` dependency graphs for coupled decisions. " +
+      DECISION_RULE,
     initialBody: `## Problems Addressed
 
 - Link each decision/tradeoff back to the Discover problem(s) it solves (e.g. [Problem Brief](page:01-problem-brief)).
@@ -162,7 +172,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
           "An agent checks whether each decision solves a problem from Discover.",
         signalAction: "grill",
         prompt:
-          "Check every decision and solution option in Discuss against the Discover Problem Brief(s): ensure each links explicitly (`dependsOn` or `page:<slug>`) to a concrete problem it solves, and challenge any decision that does not address a real problem.",
+          "Check every decision and solution option in Discuss against the Discover Problem Brief(s): ensure that each decision names a concrete problem in `problems`, and each page in `dependsOn`, and challenge any decision that does not address a real problem.",
       },
       {
         id: "grill-decisions",
@@ -195,7 +205,8 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     defaultTitle: "Tree Grilling",
     defaultSummary: "The topics that are open, and those that are settled.",
     guidance:
-      "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]`. Never pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and save the questions for each active branch with `atelier hyperagentic record upsert questions`. Every question needs the problem and an example from before and after, so that the user can decide without asking back.",
+      "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]`. Never pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and save the questions for each active branch with `atelier hyperagentic record upsert questions`. Every question needs the problem and an example from before and after, so that the user can decide without asking back. " +
+      QUESTION_RULE,
     initialBody: `## Problem & Scope
 
 - [frontier] **Core user workflow**: What is the primary end-to-end flow we must get right first?
@@ -226,7 +237,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
           "An agent asks you about each branch that can be decided now.",
         signalAction: "grill",
         prompt:
-          "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, save questions with `atelier hyperagentic record upsert questions` for real decisions, and update the tags once they are decided.",
+          "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, save questions with `atelier hyperagentic record upsert questions` for real decisions, show each one on a page that it is about with `[[hyperagentic:question:<id>]]`, and update the tags once they are decided.",
       },
     ],
     capabilities: {
@@ -316,7 +327,8 @@ flowchart LR
     defaultSummary:
       "Entities, value objects, how they change, and what must always be true.",
     guidance:
-      "A review by the user helps most here. Keep this page as the domain index: show the aggregate map (`[[hyperagentic:diagram:<id>]]` or ```mermaid```), compact data shapes in the repository's language or pseudocode, and `[Model Name](page:<slug>)` links to a dedicated `domain-entity` page per core model so each model's schema, invariants, and snippets are easy to review and edit.",
+      "A review by the user helps most here. Keep this page as the domain index: show the aggregate map (`[[hyperagentic:diagram:<id>]]` or ```mermaid```), compact data shapes in the repository's language or pseudocode, and `[Model Name](page:<slug>)` links to a dedicated `domain-entity` page per core model so each model's schema, invariants, and snippets are easy to review and edit. " +
+      MODEL_RULE,
     initialBody: `## Aggregate map
 
 Embed an overview diagram (\`[[hyperagentic:diagram:<id>]]\` or \`\`\`mermaid\`\`\`) showing how core models relate.
@@ -418,7 +430,8 @@ Use the repository's language and idioms (or pseudocode) for fields, value types
     defaultSummary:
       "The parts of the code, what they are responsible for, and which may use which.",
     guidance:
-      "Adapt this page to the repository's chosen architecture style (vertical slices, modular monolith, CUPID, Ports & Adapters, component-based, functional core, or repo-native conventions). Describe each module/component's responsibility, contracts, and allowed dependencies without dumping implementation code. Optionally add specialized templates (`cupid-architecture`, `ports-and-adapters`, `c4-architecture`, or child `layer-responsibility` pages) when helpful.",
+      "Adapt this page to the repository's chosen architecture style (vertical slices, modular monolith, CUPID, Ports & Adapters, component-based, functional core, or repo-native conventions). Describe each module/component's responsibility, contracts, and allowed dependencies without dumping implementation code. Optionally add specialized templates (`cupid-architecture`, `ports-and-adapters`, `c4-architecture`, or child `layer-responsibility` pages) when helpful. " +
+      MODEL_RULE,
     initialBody: `## Architecture style & rationale
 
 State the architecture style that fits this codebase and language ecosystem (e.g. vertical slices, CUPID, modular components, Ports & Adapters, or existing repo conventions).
@@ -681,7 +694,8 @@ What forced this decision.
     defaultTitle: "Plan",
     defaultSummary: "What to build: intent, steps, constraints, and checks.",
     guidance:
-      "Keep the plan small: only steps that are not done yet, and the constraints and checks that still apply. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes. Set steps for later to `on-hold`, so that agents skip them. When all steps are done and checked, submit the build report with `atelier hyperagentic record upsert report`.",
+      "Keep the plan small: only steps that are not done yet, and the constraints and checks that still apply. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes. Set steps for later to `on-hold`, so that agents skip them. When all steps are done and checked, submit the build report with `atelier hyperagentic record upsert report`. " +
+      PLAN_RULE,
     initialBody: `## Intent & Scope
 
 State the exact outcome and why it matters.
@@ -724,7 +738,8 @@ When the checks ran and the documentation is up to date, submit the build report
         label: "Write the plan from the pages",
         signalAction: "update-page",
         prompt:
-          "Write or update the plan (intent, invariants, constraints, steps, checks, and measures) from the pages and decisions of Discover, Discuss, and Model. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes.",
+          "Write or update the plan (intent, invariants, constraints, steps, checks, and measures) from the pages and decisions of Discover, Discuss, and Model. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes. " +
+          PLAN_RULE,
         style: "primary",
       },
     ],

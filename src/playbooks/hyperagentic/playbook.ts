@@ -1,5 +1,6 @@
 import type { Playbook, PlaybookBundle } from "../../model/index.ts";
 import { checkRecord } from "./approvals.ts";
+import { CHAIN_RULES } from "./chain-rules.ts";
 import { chainGapTasks } from "./chain-tasks.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { decisionTasks } from "./decision-tasks.ts";
@@ -118,7 +119,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
       cover: {
         goal: "Choose the direction of the solution, grill the tradeoffs, and make the decisions that are hard to reverse.",
         instructions:
-          "Link each page about a solution or decision to its problem in Discover, with dependsOn or page:<slug>. Start with the one-way doors.",
+          "Name the problem in Discover in `dependsOn` of each page that discusses it, and in `problems` of each decision. A link in the text is not enough. Start with the one-way doors.",
         outcomes: [
           "The direction of the solution, its constraints, and its measures, linked to a problem from Discover",
           "A verdict and the reasons for each one-way door",
@@ -298,6 +299,9 @@ Its phases are Discover, Discuss, Model, and Plan. Its command is \`atelier hype
 - \`sources\`: evidence for the work, such as notes, links, and files
 - \`plan\` (one record, so leave out its id): its steps, constraints, checks, and measures
 - \`report\` (one record, so leave out its id): the build report, which says what came of the plan
+
+The chain of a problem: its discussion, a model if it needs one, and the steps of the plan. Atelier shows it, and \`atelier hyperagentic list-chains\` says what is missing first. These links make it:
+${CHAIN_RULES.map((rule) => `- ${rule}`).join("\n")}
 
 Making a plan: if the work changes how something behaves for users or maintainers, the plan also needs a step for the documentation that describes it, such as \`README.md\` and \`docs/\`. A plan with risky or larger code changes also needs a step with the role \`reviewer\` that depends on the steps it reviews. Nobody reviews the code otherwise. Leave it out for small changes. The plan page then says that there is no review, and the user decides.
 

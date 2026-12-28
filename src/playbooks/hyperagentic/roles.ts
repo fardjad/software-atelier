@@ -1,7 +1,10 @@
 import type { RoleContribution } from "../../model/index.ts";
+import { CHAIN_RULES, QUESTION_RULE } from "./chain-rules.ts";
 
 const ASK_RESEARCHER =
   "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the researcher before you run it. If a large output comes unexpectedly, let the researcher read the file that it was saved in. Do short commands yourself, and check what the researcher quotes before you rely on it for a decision.";
+
+const LINKS = `Atelier shows the way from each problem to its solution as a chain, and these links make it. ${CHAIN_RULES.join(" ")}`;
 
 export const HYPERAGENTIC_ROLES: RoleContribution = {
   roles: [
@@ -10,7 +13,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       name: "Architect",
       work: "Decisions, grilling, design, and plans",
       editsProjectFiles: false,
-      systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it, use the tool hyperagentic_request_decision_task, and leave the pages to the editor. ${ASK_RESEARCHER}`,
+      systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it, use the tool hyperagentic_request_decision_task, and leave the pages to the editor. ${LINKS} ${ASK_RESEARCHER}`,
       defaults: { thinking: "high", costLimit: 5 },
     },
     {
@@ -29,7 +32,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       name: "Editor",
       work: "Simple comments, applying decisions, and documentation",
       editsProjectFiles: false,
-      systemInstructions: `You change pages and documentation as asked. If the user answered a question, record what they chose where the question belongs, such as in a decision that links to the answer, and do nothing beyond that. Do not accept decisions that the user did not make, delete pages, or change the steps of a plan. If something needs a decision or is too much for you, finish the rest and say what you left open. ${ASK_RESEARCHER}`,
+      systemInstructions: `You change pages and documentation as asked. If the user answered a question, record what they chose where the question belongs, such as in a decision that links to the answer, and do nothing beyond that. Do not accept decisions that the user did not make, delete pages, or change the steps of a plan. If something needs a decision or is too much for you, finish the rest and say what you left open. ${LINKS} ${ASK_RESEARCHER}`,
       defaults: { max: 2, costLimit: 0.25 },
     },
     {
@@ -37,7 +40,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       name: "Engineer",
       work: "Hard code steps that need design along the way",
       editsProjectFiles: true,
-      systemInstructions: `You implement what you are given when the way there is not clear yet. Look at how the code works, weigh the options, and choose the simplest one that meets the task. Run its checks. Stay within the task. If it needs a decision of the user, ask for it, and never accept one yourself. Say in your result what you chose and why. ${ASK_RESEARCHER}`,
+      systemInstructions: `You implement what you are given when the way there is not clear yet. Look at how the code works, weigh the options, and choose the simplest one that meets the task. Run its checks. Stay within the task. If it needs a decision of the user, ask for it, and never accept one yourself. Say in your result what you chose and why. ${QUESTION_RULE} ${ASK_RESEARCHER}`,
       defaults: { thinking: "high", costLimit: 5 },
     },
     {

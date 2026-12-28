@@ -72,6 +72,7 @@ import {
   type Signal,
   type StoredImpact,
   type StoredSignal,
+  startingPage,
   storedSignal,
   timeInLocalName,
   validatorsOf,
@@ -721,19 +722,12 @@ export class FilesystemRepository implements Repository {
 
     // Auto-scaffold templates from active Playbook for enabled phases
     const enabledSet = new Set(enabledPhases);
-    for (const tpl of playbook.templates) {
-      if (!tpl.autoScaffold || !enabledSet.has(tpl.defaultPhase)) continue;
-      const page: Page = {
-        slug: tpl.defaultSlug,
-        phase: tpl.defaultPhase,
-        pageType: tpl.id,
-        order: tpl.defaultOrder,
-        ...(tpl.defaultParentSlug ? { parentSlug: tpl.defaultParentSlug } : {}),
-        title: tpl.defaultTitle,
-        summary: tpl.defaultSummary,
-        body: tpl.initialBody,
-        updatedAt: now,
-      };
+    const starting = playbook.templates.filter(
+      (tpl) => tpl.autoScaffold && enabledSet.has(tpl.defaultPhase),
+    );
+    const slugs = new Set(starting.map((tpl) => tpl.defaultSlug));
+    for (const tpl of starting) {
+      const page = startingPage(tpl, slugs, now);
       await Bun.write(
         join(this.#pagesDir(id), `${page.slug}.md`),
         formatMarkdownPage(page),

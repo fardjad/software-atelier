@@ -72,6 +72,7 @@ import {
   type SourceOverview,
   type StoredImpact,
   selectRelevantCollectionRecords,
+  startingPage,
   suggestIteration,
   type TaskSource,
   threadOf,
@@ -926,24 +927,20 @@ export class AtelierService {
       const created: Page[] = [];
       const now = nowIso();
 
-      for (const tpl of snap.templates) {
-        if (!tpl.autoScaffold) continue;
-        if (phaseFilter && tpl.defaultPhase !== phaseFilter) continue;
-        if (!phaseFilter && !enabled.has(tpl.defaultPhase)) continue;
-        if (existingSlugs.has(tpl.defaultSlug)) continue;
-        const page: Page = {
-          slug: tpl.defaultSlug,
-          phase: tpl.defaultPhase,
-          pageType: tpl.id,
-          order: tpl.defaultOrder,
-          ...(tpl.defaultParentSlug
-            ? { parentSlug: tpl.defaultParentSlug }
-            : {}),
-          title: tpl.defaultTitle,
-          summary: tpl.defaultSummary,
-          body: tpl.initialBody,
-          updatedAt: now,
-        };
+      const missing = snap.templates.filter(
+        (tpl) =>
+          tpl.autoScaffold &&
+          (phaseFilter
+            ? tpl.defaultPhase === phaseFilter
+            : enabled.has(tpl.defaultPhase)) &&
+          !existingSlugs.has(tpl.defaultSlug),
+      );
+      const slugs = new Set([
+        ...existingSlugs,
+        ...missing.map((tpl) => tpl.defaultSlug),
+      ]);
+      for (const tpl of missing) {
+        const page = startingPage(tpl, slugs, now);
         await this.#repo.savePage(page);
         created.push(page);
       }

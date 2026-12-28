@@ -6,6 +6,7 @@ import {
   type Signal,
   waitingFor,
 } from "../../model/index.ts";
+import { DECISION_RULE } from "./chain-rules.ts";
 import {
   CHAIN_GAP_SOURCE,
   gapPhase,
@@ -98,13 +99,15 @@ export function registerHyperagenticServerRoutes(
               ...(body.selectedOptionIds?.length && !body.freeText?.trim()
                 ? { autoRule: "record-choice" }
                 : {}),
-              message:
+              message: [
                 [
                   ...(body.selectedOptionIds?.length
                     ? [`Selected: ${body.selectedOptionIds.join(", ")}`]
                     : []),
                   ...(body.freeText?.trim() ? [body.freeText.trim()] : []),
                 ].join(" — ") || "Answered",
+                `If you record this as a decision, link to the question in \`approval\`. ${DECISION_RULE}`,
+              ].join("\n\n"),
               metadata: {
                 selectedOptionIds: body.selectedOptionIds ?? [],
                 freeText: body.freeText ?? "",
