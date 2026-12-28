@@ -411,7 +411,7 @@ export function createAgentHub(options: {
           ...operations.map((operation) => ({
             name: operationToolName(operation),
             label: operation.name,
-            description: operation.description,
+            description: `The operation \`${operation.name}\`. ${operation.description}`,
             input: operation.input,
           })),
         ],

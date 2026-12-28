@@ -21,10 +21,18 @@
         "description": "No cost. The step is then not done, because its last check did not run, and the review has to look at these texts without a trial."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "entered"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T03:52:52.269Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T03:08:27.402Z",
-    "updatedAt": "2026-12-28T03:08:27.400Z",
+    "updatedAt": "2026-12-28T03:52:52.269Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T03:08:27.400Z"
+  "updatedAt": "2026-12-28T03:52:52.419Z"
 }

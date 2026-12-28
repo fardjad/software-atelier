@@ -15,6 +15,7 @@ import {
   computePageRevision,
   computeRecordRevision,
   type JsonSchema,
+  type SearchHit,
   type SearchScopeFilter,
 } from "../../model/index.ts";
 import { scanDocsExplorer } from "../docs/filesystem-docs-scanner.ts";
@@ -79,6 +80,23 @@ const readOne = async (service: AtelierService, id: string) => {
   return { id, revision: computeRecordRevision(record), record };
 };
 
+/** A hit with the id that `atelier_read` takes, if it is a page or a record. */
+const foundItem = ({
+  id,
+  groupKey: _,
+  initiativeId,
+  score: __,
+  ...hit
+}: SearchHit) => ({
+  ...(hit.kind === "page" && hit.pageSlug
+    ? { id: `page:${hit.pageSlug}` }
+    : {}),
+  ...(hit.kind === "record"
+    ? { id: id.replace(`record:${initiativeId}:`, "record:") }
+    : {}),
+  ...hit,
+});
+
 const TOOLS: readonly Tool[] = [
   tool(
     "atelier_outline",
@@ -124,9 +142,12 @@ const TOOLS: readonly Tool[] = [
         ...(collection ? { collection } : {}),
         ...(page ? { pageSlug: page } : {}),
       };
-      return (
-        await service.search(query, filter, scanDocsExplorer(workspaceDir))
-      ).hits;
+      const { hits } = await service.search(
+        query,
+        filter,
+        scanDocsExplorer(workspaceDir),
+      );
+      return hits.map(foundItem);
     },
   ),
   tool(

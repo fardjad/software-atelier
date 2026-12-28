@@ -30,7 +30,7 @@ export function decisionTask(
     action: "apply-decision",
     phase: "discuss",
     target: { kind: "decision", id, label: title },
-    message: `The user accepted the decision "${title}". Update the pages that it affects, for example with the operation incorporate-decision. Do not change the decision.`,
+    message: `The user accepted the decision "${title}". Update the pages that it affects with the operation \`incorporate-decision\`, which also links them to the decision. Do not change the decision.`,
     source: { kind: DECISION_SOURCE, id: sourceIdOf(id, data) },
     ...(agent ? { chosenAgent: agent } : {}),
     metadata: { decisionId: id },

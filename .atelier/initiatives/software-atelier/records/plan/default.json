@@ -793,12 +793,9 @@
         "id": "names-agents",
         "title": "Change what agents read",
         "description": "Update the tools of the built-in agents, their system instructions, the instructions that the Playbook adds, and `SKILL.md`. Try it with a real agent on a copy of the workspace, with a port of its own. The copy is another folder, so it has no key. Start it, and ask the user with a question to enter a key there. Say that the trial costs money. At the end, delete the initiative in the copy and start the controller there once more with the same id, which removes the key from the password store and ends. Only then delete the copy.",
-        "status": "waiting",
-        "note": "The texts are rewritten. The trial needs a model key.",
-        "waitsFor": {
-          "collection": "questions",
-          "id": "q-trial-key-instructions"
-        },
+        "status": "done",
+        "completedAt": "2026-12-28T03:57:02.583Z",
+        "note": "The texts that agents read use the words of the glossary. In a trial with real models, a built-in agent handled a comment, a decision, a plan step, and the build report, for $0.03 in total. The editor changed the page for the decision correctly, but did not find the operation incorporate-decision, so the page was not linked to the decision. The texts are clearer now.",
         "role": "implementer",
         "dependsOn": [
           "names-cli",
@@ -809,7 +806,45 @@
           "In the copy, the built-in agent only worked on the tasks of the trial",
           "The instructions use the words of the glossary, and describe the grilling, the gate, external agents, and waiting for several questions as they work now",
           "A built-in agent handles a comment, a decision, and a plan step without calling an old command"
-        ]
+        ],
+        "result": {
+          "next": "After the trial, the tool of an operation says the name of the operation, the task for a decision names it without \"for example\", and a search gives agents ids that they can read. The last wording for the decision was not tried with a real model, so try it in the trial of the final review. Also, a step gets the changes of others if they work at the same time: the plan step of the trial listed the page that the editor changed.",
+          "changes": {
+            "files": [
+              "src/agent-conflicts.test.ts",
+              "src/infrastructure/agents/atelier-tools.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/instructions.ts",
+              "src/playbooks/hyperagentic/decision-tasks.ts",
+              "src/playbooks/hyperagentic/plan-step-tasks.ts"
+            ],
+            "fileCount": 6,
+            "artifacts": [],
+            "size": 8186
+          },
+          "checks": [
+            {
+              "check": "The key of the trial is not in the password store any more",
+              "result": "passed",
+              "note": "only its name was looked up, and it is gone"
+            },
+            {
+              "check": "In the copy, the built-in agent only worked on the tasks of the trial",
+              "result": "passed",
+              "note": "three tasks, the build report that follows a plan, and one repeated task"
+            },
+            {
+              "check": "The instructions use the words of the glossary, and describe the grilling, the gate, external agents, and waiting for several questions as they work now",
+              "result": "passed"
+            },
+            {
+              "check": "A built-in agent handles a comment, a decision, and a plan step without calling an old command",
+              "result": "passed",
+              "note": "no old command in any run. For the decision, the agent used the general operation for changes instead of incorporate-decision"
+            }
+          ],
+          "taskId": "sig-93a015c2.8"
+        }
       },
       {
         "id": "names-screens",
@@ -1134,7 +1169,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T03:36:43.709Z"
+    "updatedAt": "2026-12-28T03:57:02.583Z"
   },
-  "updatedAt": "2026-12-28T03:36:43.795Z"
+  "updatedAt": "2026-12-28T03:57:02.643Z"
 }

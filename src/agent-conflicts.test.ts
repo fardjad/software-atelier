@@ -178,6 +178,24 @@ describe("two requests about one page", () => {
   });
 });
 
+test("what an agent finds has the id that it needs to read it", async () => {
+  const web = await start();
+  await web.page("goals", "The price is 10.");
+  await web.decide("The price is 10", "proposed");
+  const { instance } = web.connect();
+  await web.comment("Look for the price");
+  const editor = await instance();
+  const found = await tool<{ id: string }[]>(editor, "atelier_search", {
+    query: "price",
+  });
+  const ids = found.flatMap(({ id }) => id ?? []);
+  expect(ids).toContain("page:goals");
+  expect(ids).toContain("record:decisions:dec-a");
+  expect(await tool<Read>(editor, "atelier_read", { ids })).toHaveLength(
+    ids.length,
+  );
+});
+
 describe("a decision that changes", () => {
   const incorporate = async (
     web: Awaited<ReturnType<typeof start>>,
