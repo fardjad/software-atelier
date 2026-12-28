@@ -5,6 +5,7 @@ import { decisionTasks } from "./decision-tasks.ts";
 import { GRILLING_OPERATIONS, grillingTasks } from "./grilling.ts";
 import { PLAYBOOK_ID } from "./id.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
+import { checkPlanDelete } from "./needed-steps.ts";
 import { planReportTasks, planStepTasks } from "./plan-step-tasks.ts";
 import {
   HYPERAGENTIC_ALIGNMENT_POLICY,
@@ -336,6 +337,9 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   validators: HYPERAGENTIC_VALIDATORS,
   taskSources: [planStepTasks, planReportTasks, decisionTasks, grillingTasks],
   checkRecordSave: checkRecord,
+  checkRecordDelete: (ctx) => {
+    if (ctx.collection === "plan") checkPlanDelete(ctx);
+  },
   operations: [
     incorporateDecision,
     requestDecisionTask,

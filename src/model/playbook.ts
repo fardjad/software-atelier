@@ -279,11 +279,19 @@ export interface RecordSaveContext {
   /** The data after the collection validated it. */
   readonly data: Readonly<Record<string, unknown>>;
   readonly previous: CollectionRecord | null;
+  readonly pages: readonly Page[];
   readonly records: CollectionRecordsMap;
   readonly comments: readonly Comment[];
   readonly origin: ChangeOrigin;
   /** What the user typed to the agent that saves this, with the oldest first. */
   readonly messages: readonly UserMessage[];
+}
+
+export interface RecordDeleteContext {
+  readonly collection: string;
+  readonly record: CollectionRecord;
+  readonly pages: readonly Page[];
+  readonly records: CollectionRecordsMap;
 }
 
 /** What an agent wants to know from the user. */
@@ -351,6 +359,11 @@ export interface PlaybookBundle {
   readonly checkRecordSave?: (
     ctx: RecordSaveContext,
   ) => Readonly<Record<string, unknown>>;
+  /**
+   * Runs before Core deletes a record, whichever way it is deleted. Throws an error that explains
+   * why the record cannot be deleted.
+   */
+  readonly checkRecordDelete?: (ctx: RecordDeleteContext) => void;
   /**
    * Adds routes of its own. Core passes a router that it mounts below the initiative, at
    * `playbooks/<id>/`, and never the app itself or a path in the workspace.

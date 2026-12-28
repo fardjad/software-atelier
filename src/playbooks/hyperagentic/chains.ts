@@ -160,7 +160,7 @@ export const chainPages = ({
 >): readonly Page[] => [problem, ...discussions, ...models];
 
 /** The steps that count for some pages, together with the reviews of these steps. */
-function stepsOf(
+export function stepsOf(
   all: readonly PlanStep[],
   carriesOne: (step: PlanStep) => boolean,
 ): readonly PlanStep[] {

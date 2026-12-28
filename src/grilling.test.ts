@@ -249,6 +249,6 @@ test("a grilled plan only counts as changed if its text changes", async () => {
 
   await plan({ status: "done", note: "Built" });
   expect(await isDrifted()).toBe(false);
-  await plan({ description: "Something else" });
+  await plan({ id: "b", description: "Something else" });
   expect(await isDrifted()).toBe(true);
 });

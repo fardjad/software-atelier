@@ -1147,7 +1147,10 @@ export class AtelierService {
 
   /** Validates a record and lets the Playbook check it, without saving it. */
   #prepareRecord(
-    snap: Pick<InitiativeSnapshot, "playbook" | "records" | "comments">,
+    snap: Pick<
+      InitiativeSnapshot,
+      "playbook" | "pages" | "records" | "comments"
+    >,
     collection: string,
     id: string,
     data: Readonly<Record<string, unknown>>,
@@ -1172,6 +1175,7 @@ export class AtelierService {
             data: validated,
             previous:
               snap.records[collection]?.find((r) => r.id === id) ?? null,
+            pages: snap.pages,
             records: snap.records,
             comments: snap.comments,
             origin: this.#originNow(),
@@ -1320,6 +1324,13 @@ export class AtelierService {
     return this.#changeSource(async () => {
       const existing = await this.#repo.getRecord(collection, id);
       if (!existing) return { deleted: false };
+      const { playbook, pages, records } = await this.getSnapshot();
+      this.#getActiveBundle(playbook.id)?.checkRecordDelete?.({
+        collection,
+        record: existing,
+        pages,
+        records,
+      });
       await this.#repo.deleteRecord(collection, id);
       this.#notify("workspace-updated");
       return { deleted: true };

@@ -1,4 +1,5 @@
 import type { RecordSaveContext } from "../../model/index.ts";
+import { checkPlan } from "./needed-steps.ts";
 import { answerText } from "./questions.ts";
 import {
   type Approval,
@@ -17,6 +18,7 @@ export function checkRecord(ctx: RecordSaveContext): Data {
     return checkNoWork(ctx, checkDecision(ctx));
   }
   if (ctx.collection === "chains") return checkChain(ctx);
+  if (ctx.collection === "plan") return checkPlan(ctx);
   if (ctx.collection === "questions") {
     return recordWhereAsked({ ...ctx, data: recordWhereAnswered(ctx) });
   }

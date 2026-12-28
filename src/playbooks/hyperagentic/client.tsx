@@ -88,6 +88,7 @@ import {
 } from "./grilling-status.tsx";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
 import { PLAYBOOK_ID } from "./id.ts";
+import { neededSteps } from "./needed-steps.ts";
 import { isReview, lacksReview } from "./plan-review.ts";
 import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import { StartPage } from "./StartPage.tsx";
@@ -1214,6 +1215,8 @@ function ExecutablePlanBlock({
   const grillingNotice =
     actionableSteps.length > 0 ? planGrillingNotice(snapshot, page.slug) : null;
   const archivedSteps = plan.archivedSteps ?? [];
+  const needed = neededSteps(plan, snapshot.pages);
+  const neededCount = archivedSteps.filter((s) => needed.has(s.id)).length;
   const pct =
     totalSteps === 0 ? 100 : Math.round((doneSteps / totalSteps) * 100);
 
@@ -1795,7 +1798,7 @@ function ExecutablePlanBlock({
             {!readOnly && (
               <button
                 type="button"
-                disabled={archiving}
+                disabled={archiving || neededCount === archivedSteps.length}
                 onClick={() => void handleClearArchive()}
                 className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
                 title="Delete the archived steps for good"
@@ -1805,6 +1808,15 @@ function ExecutablePlanBlock({
               </button>
             )}
           </div>
+          {!readOnly && neededCount > 0 && (
+            <p className="at-text-muted mt-2 text-[11px]">
+              {neededCount === 1
+                ? "1 step stays when you delete them, because it shows that the work for a page is done."
+                : `${neededCount} steps stay when you delete them, because they show that the work for a page is done.`}{" "}
+              You can delete {neededCount === 1 ? "it" : "them"} once an
+              iteration has the page.
+            </p>
+          )}
           {historyOpen && (
             <div className="at-border-subtle mt-3 divide-y">
               {archivedSteps.map((step) => (

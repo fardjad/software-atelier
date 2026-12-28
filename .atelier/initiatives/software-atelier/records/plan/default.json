@@ -398,7 +398,9 @@
         "id": "chain-groups",
         "title": "Give Core the groups of pages",
         "description": "Core has to know which pages belong together, but not the word chain. The `AlignmentPolicy` in `src/model/playbook.ts` gets two optional functions:\n\n- One returns named groups of pages, each with its state, the text of its first gap, and its other links, such as plan steps. The sidebar shows this text later. It also gives the name for this grouping, such as \"By problem\".\n- The other returns the pages that the user can archive although they are not settled. The embedded Playbook returns those that are in no chain and that no step names, without the page of a plan that has open steps. Core leaves out pages whose template says that they always stay.\n\nThe snapshot contains both, so that the server, the CLI, and the browser use the same. The embedded Playbook returns its chains as groups. Nothing is visible yet.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T09:51:14.796Z",
+        "note": "Atelier now knows which pages belong to the same problem, and which pages nothing needs any more. You do not see anything of it yet: the list, the sidebar, and closing an iteration use it later.",
         "role": "engineer",
         "dependsOn": [
           "chain-pages"
@@ -413,7 +415,50 @@
           "A test reads the groups and the pages that can be added from the snapshot",
           "A test reads the text of the first gap of a group from the snapshot",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        ],
+        "result": {
+          "next": "The snapshot has pageGrouping (label and groups with id, pages, state, gap, links) and addablePages. groupByProblem and pagesWithoutWork in page-states.ts fill them. gapText in chain-texts.ts gives the text of the first gap.",
+          "changes": {
+            "files": [
+              "src/application/ports/repository.ts",
+              "src/chains.test.ts",
+              "src/infrastructure/persistence/filesystem-repository.ts",
+              "src/model/index.ts",
+              "src/model/page-groups.ts",
+              "src/model/playbook.ts",
+              "src/model/templates.ts",
+              "src/playbooks/hyperagentic/chain-texts.ts",
+              "src/playbooks/hyperagentic/page-states.ts",
+              "src/playbooks/hyperagentic/policies.ts"
+            ],
+            "fileCount": 10,
+            "artifacts": [],
+            "size": 19272
+          },
+          "checks": [
+            {
+              "check": "Core has no import and no word from the embedded Playbook",
+              "result": "passed"
+            },
+            {
+              "check": "A Playbook without these functions works as today",
+              "result": "passed"
+            },
+            {
+              "check": "A test reads the groups and the pages that can be added from the snapshot",
+              "result": "passed"
+            },
+            {
+              "check": "A test reads the text of the first gap of a group from the snapshot",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.5"
+        }
       },
       {
         "id": "chain-steps",
@@ -735,7 +780,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T09:49:09.452Z"
+    "updatedAt": "2026-12-28T09:51:14.796Z"
   },
-  "updatedAt": "2026-12-28T09:49:09.532Z"
+  "updatedAt": "2026-12-28T09:51:14.910Z"
 }
