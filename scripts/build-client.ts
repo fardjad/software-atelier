@@ -1,5 +1,5 @@
 import { mkdir, realpath } from "node:fs/promises";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   clientRegistrations,
@@ -20,7 +20,7 @@ const atelierDepsFallbackPlugin: Bun.BunPlugin = {
   name: "atelier-workspace-extension-deps",
   setup(build) {
     build.onResolve({ filter: /^[^./]/ }, (args) => {
-      if (args.importer.startsWith(skillRoot)) return undefined;
+      if (args.importer.startsWith(skillRoot + sep)) return undefined;
       try {
         return { path: Bun.resolveSync(args.path, skillRoot) };
       } catch {
