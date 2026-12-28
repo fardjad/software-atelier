@@ -414,6 +414,10 @@ test(
       () => tab.state().mcpServers.filter((s) => s.status !== "connecting")[1],
     );
     await until("the skill", () => tab.state().skills.includes("fresh"));
+    await until(
+      "the saved tools",
+      async () => (await web.user.getKnownTools()).mcpTools.wiki,
+    );
     expect(await web.user.getKnownTools()).toEqual({
       skills: ["fresh"],
       mcpTools: { wiki: ["search", "delete_page"], login: [] },
