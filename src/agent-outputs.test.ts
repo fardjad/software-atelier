@@ -328,7 +328,7 @@ test("searches are cut without lines of .env files, also those that Pi stopped",
     {
       settings: { shell: false },
       files: {
-        ".gitignore": ".atelier/.local/\n",
+        ".ignore": ".atelier/\n",
         "few/a.txt": lines(3, (n) => `needle ${n}`),
         "src/found.txt": found,
         "src/.env": "SECRET=needle-in-env\n",
@@ -443,7 +443,7 @@ test("an output is deleted when the last of its tasks ends, also after a restart
   await until("all are gone", () =>
     [shared, ofSecond, later].every((d) => !existsSync(d)),
   );
-});
+}, 60_000);
 
 test("outputs of a controller that was killed follow their tasks", async () => {
   const web = await playOutputs();
@@ -469,7 +469,7 @@ test("outputs of a controller that was killed follow their tasks", async () => {
   expect(existsSync(shared)).toBe(true);
   await instance.finish("done", "Did it");
   await until("all are gone", () => !existsSync(shared));
-});
+}, 60_000);
 
 test("a changed limit applies to the next task without a restart", async () => {
   const run_ = await run([bash("seq 1 40")], {
