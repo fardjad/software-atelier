@@ -336,6 +336,8 @@ export interface PlanStep {
   /** The slugs of the pages that the step carries out, usually problems. */
   readonly carriesOut?: readonly string[];
   /** What has to be true when the step is done. Commands are in backticks. */
+  /** Optional explicit context group for bounded warm context reuse within an execution. */
+  readonly contextGroup?: string;
   readonly acceptance?: readonly string[];
   /** What the last agent left for others. Its summary is the note. */
   readonly result?: Omit<SourceResult, "summary">;
@@ -405,6 +407,7 @@ const planStepSchema = z.looseObject({
     .array(z.object({ collection: z.string(), id: z.string() }))
     .optional(),
   role: z.string().min(1).optional(),
+  contextGroup: z.string().min(1).optional(),
   dependsOn: z.array(z.string().min(1)).optional(),
   carriesOut: z.array(z.string().min(1)).optional(),
   acceptance: z.array(z.string().min(1)).optional(),
@@ -502,6 +505,7 @@ export const WRITTEN_STEP_FIELDS = {
   waitsFor: false,
   alsoWaitsFor: false,
   role: true,
+  contextGroup: true,
   dependsOn: true,
   carriesOut: true,
   acceptance: true,

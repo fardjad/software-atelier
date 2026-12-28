@@ -17,6 +17,13 @@ import {
 } from "../model/index.ts";
 import { threadOf } from "./threads.ts";
 
+/** Optional warm-context affinity filter for claiming compatible tasks in the same execution. */
+export interface TaskAffinity {
+  readonly execution: string;
+  readonly contextGroup?: string;
+  readonly afterStepId?: string;
+}
+
 /** An instance of a built-in agent that asks for work. */
 export interface InstanceClaimant {
   readonly agent: string;
@@ -26,6 +33,8 @@ export interface InstanceClaimant {
   readonly threads?: readonly string[];
   /** Another instance still has the context of these threads. */
   readonly notThreads?: readonly string[];
+  /** Only tasks compatible with an idle instance's warm context. */
+  readonly affinity?: TaskAffinity;
 }
 
 /** An agent of the user that asks for work with its listener. */

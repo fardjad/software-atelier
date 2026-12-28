@@ -122,10 +122,16 @@ const foundSchema = z.object({
   /** The tools of each server. Null if they are not known at the moment. */
   servers: z.record(z.string(), z.array(z.string()).nullable()).exactOptional(),
 });
+const affinitySchema = z.object({
+  execution: z.string().min(1),
+  contextGroup: z.string().min(1).exactOptional(),
+  afterStepId: z.string().min(1).exactOptional(),
+});
 const threadsSchema = z.object({
   /** Only replies in these threads. */
   threads: z.array(z.string()).exactOptional(),
   notThreads: z.array(z.string()).exactOptional(),
+  affinity: affinitySchema.exactOptional(),
 });
 const holdSchema = z.object({
   signalIds: z.array(z.string()),

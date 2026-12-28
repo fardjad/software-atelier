@@ -354,11 +354,17 @@ export class SignalTasks {
               message = `${message}\n\nNote: The quoted text is no longer on the page (the quote is from an earlier version). Work out from the page as it is now whether this comment still applies, and ask the user if you cannot tell.`;
             }
           }
+          const effectiveRole =
+            assignment.needs?.role ??
+            assignment.role ??
+            assignment.agent ??
+            undefined;
           taken.push({
             id: task.id,
             ...base,
             message,
             ...delivered(answers),
+            ...(effectiveRole ? { effectiveRole } : {}),
           });
         }
         const next = withTasks(
@@ -392,8 +398,22 @@ export class SignalTasks {
         const allowed = chosen.filter(
           (t) => !by.notThreads?.includes(threadAt(t)),
         );
+        const matchesAffinity = (t: Task): boolean => {
+          const aff = by.affinity;
+          if (!aff) return true;
+          if (t.execution !== aff.execution) return false;
+          const groupMatch =
+            aff.contextGroup !== undefined &&
+            t.contextGroup === aff.contextGroup;
+          const depMatch =
+            aff.afterStepId !== undefined &&
+            (t.dependsOn?.includes(aff.afterStepId) ?? false);
+          return groupMatch || depMatch;
+        };
         const first = allowed.find(
-          (t) => !by.threads || by.threads.includes(threadAt(t)),
+          (t) =>
+            (!by.threads || by.threads.includes(threadAt(t))) &&
+            matchesAffinity(t),
         );
         if (!first) return new Set();
         if (steps.has(first)) return new Set([first]);

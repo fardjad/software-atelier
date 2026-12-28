@@ -192,6 +192,8 @@ export function stepTask(
     phase: "plan",
     target: { kind: "plan-step", id: s.id, label: s.title },
     source: { kind: PLAN_STEP_SOURCE, id: s.id },
+    ...(s.contextGroup ? { contextGroup: s.contextGroup } : {}),
+    ...(s.dependsOn?.length ? { dependsOn: s.dependsOn } : {}),
     ...(agent ? { chosenAgent: agent } : {}),
     message: [
       `Execute this step of the plan "${plan.title}": ${s.title}`,

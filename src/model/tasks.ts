@@ -64,6 +64,10 @@ export interface NewTask {
   readonly chosenAgent?: string;
   /** What the work is for, such as a comment or a plan step. */
   readonly source?: TaskSource;
+  /** Optional explicit context group for bounded warm context reuse within an execution. */
+  readonly contextGroup?: string;
+  /** Direct dependency source IDs (e.g. plan step IDs) for warm affinity matching. */
+  readonly dependsOn?: readonly string[];
   /** Set for a reply: the first comment, and the built-in agent that handled the thread last. */
   readonly thread?: TaskThread;
   /** Tasks with the same value were sent to get one thing done, such as a whole plan. */
@@ -311,6 +315,8 @@ export interface TaskDelivery extends NewTask {
   readonly dependsOn?: readonly string[];
   /** What has to be true when it is done. The result names each one by its number, from 1. */
   readonly checks?: readonly string[];
+  /** Authoritative effective work role for this claimed task (e.g. `reviewer`), regardless of assigned agent. */
+  readonly effectiveRole?: string;
 }
 
 export function isTaskFinal(task: Task): boolean {
@@ -339,6 +345,8 @@ export function asNewTask(task: NewTask): NewTask {
     ...(task.metadata ? { metadata: task.metadata } : {}),
     ...(task.chosenAgent ? { chosenAgent: task.chosenAgent } : {}),
     ...(task.source ? { source: task.source } : {}),
+    ...(task.contextGroup ? { contextGroup: task.contextGroup } : {}),
+    ...(task.dependsOn?.length ? { dependsOn: task.dependsOn } : {}),
     ...(task.thread ? { thread: task.thread } : {}),
     ...(task.execution ? { execution: task.execution } : {}),
     ...(task.announces ? { announces: task.announces } : {}),
