@@ -1,7 +1,7 @@
 /** What a real Pi rarely does. The rest is in `agent-outputs.test.ts`. */
 import { afterAll, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -165,4 +165,77 @@ test("the settings change the limits, and turn them off", async () => {
   expect(note?.length).toBeLessThan(30_000);
   const off = { outputLines: 0, outputKb: 0 };
   expect(await cut(off, wide)).toBeUndefined();
+});
+
+test("moves Pi's /tmp spill file into the task folder even for scripts, off/high limits, and researcher", async () => {
+  const dir = folder;
+  for (const [label, opts] of [
+    ["script", { parentToolCallId: "script-1" }],
+    ["limits-off", { limits: { outputLines: 0, outputKb: 0 } }],
+    ["limits-high", { limits: { outputLines: 2000, outputKb: 50 } }],
+    ["researcher", { shorten: false }],
+  ] as const) {
+    const spill = join(dir, `pi-bash-${label}.log`);
+    const taskDir = join(dir, `task-${label}`);
+    await mkdir(taskDir, { recursive: true });
+    await writeFile(spill, "line\n".repeat(400));
+    const handlers = new Map<
+      string,
+      (event: unknown, ctx: unknown) => Promise<unknown>
+    >();
+    createShortOutputs({
+      keep: async () => ({ dir: taskDir }),
+      skillDirs: () => [],
+      ...("limits" in opts ? { limits: () => outputLimits(opts.limits) } : {}),
+      ...("shorten" in opts ? { shorten: opts.shorten } : {}),
+    })({
+      on: (
+        name: string,
+        fn: (event: unknown, ctx: unknown) => Promise<unknown>,
+      ) => handlers.set(name, fn),
+    } as never);
+    const onResult = handlers.get("tool_result")!;
+    const out = (await onResult(
+      {
+        toolName: "bash",
+        toolCallId: `c-${label}`,
+        ...("parentToolCallId" in opts
+          ? { parentToolCallId: opts.parentToolCallId }
+          : {}),
+        input: { command: "seq 1 400" },
+        content: [
+          {
+            type: "text",
+            text: `line\n\n[Showing lines 350-400 of 400. Full output: ${spill}]`,
+          },
+        ],
+        details: {
+          truncation: {
+            truncated: true,
+            content: "line",
+            totalLines: 400,
+            totalBytes: 2000,
+          },
+          fullOutputPath: spill,
+        },
+        isError: false,
+      },
+      { cwd: dir },
+    )) as
+      | {
+          content: Array<{ type: string; text: string }>;
+          details: { fullOutputPath: string };
+        }
+      | undefined;
+    expect(existsSync(spill)).toBe(false);
+    if ("parentToolCallId" in opts) {
+      expect(out).toBeUndefined();
+    } else {
+      expect(out).toBeDefined();
+      expect(out!.details.fullOutputPath.startsWith(taskDir)).toBe(true);
+      expect(existsSync(out!.details.fullOutputPath)).toBe(true);
+      expect(out!.content[0]!.text).toContain(out!.details.fullOutputPath);
+      expect(out!.content[0]!.text).not.toContain(spill);
+    }
+  }
 });

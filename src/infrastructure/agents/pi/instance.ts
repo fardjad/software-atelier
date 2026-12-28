@@ -776,20 +776,18 @@ const runtime = await createAgentSessionRuntime(
               },
             }),
           },
-          // Last, so that it works on what all others left. The researcher is sent to read it all.
-          ...(role.answersAgents
-            ? []
-            : [
-                {
-                  name: "atelier-outputs",
-                  factory: createShortOutputs({
-                    keep: async (save) =>
-                      (await controller.call("keep", { save })) as Kept,
-                    skillDirs: () => skillDirs,
-                    limits: () => outputLimits(settings),
-                  }),
-                },
-              ]),
+          // Last, so that it works on what all others left. The researcher reads full outputs,
+          // but Pi's /tmp spill files still move into the task folder for cleanup.
+          {
+            name: "atelier-outputs",
+            factory: createShortOutputs({
+              keep: async (save) =>
+                (await controller.call("keep", { save })) as Kept,
+              skillDirs: () => skillDirs,
+              limits: () => outputLimits(settings),
+              shorten: !role.answersAgents,
+            }),
+          },
         ],
       },
     });

@@ -30,6 +30,8 @@ export interface ShortOutputsHost {
   readonly skillDirs: () => readonly string[];
   /** Read for each output, so that a changed setting applies. */
   readonly limits?: () => OutputLimits;
+  /** False for roles that read full outputs (e.g. researcher); still moves Pi's /tmp spill files into the task folder. */
+  readonly shorten?: boolean;
 }
 
 interface Source {
@@ -379,14 +381,41 @@ export const createShortOutputs =
       return undefined;
     };
 
+    /** Moves Pi's /tmp spill file into the task folder so it is cleaned up when the task ends. */
+    const moveSpillOnly = async (
+      event: ToolResultEvent,
+      source: Source | undefined,
+    ) => {
+      if (!source?.move) return undefined;
+      const { dir } = await host.keep(true).catch((): Kept => ({}));
+      const path = await save(source, dir);
+      if (!path) return undefined;
+      // Codemode scripts read structuredContent; returning a patch would drop it.
+      if (event.parentToolCallId) return undefined;
+      const from = source.move;
+      return {
+        content: event.content.map((c) =>
+          c.type === "text" && c.text.includes(from)
+            ? { ...c, text: c.text.replaceAll(from, path) }
+            : c,
+        ),
+        details: {
+          ...(event.details as object | undefined),
+          fullOutputPath: path,
+        },
+      };
+    };
+
     // If this fails, the agent gets the result as Pi gave it.
     pi.on("tool_result", async (event, ctx) => {
-      // A script gets everything. Only what it prints for the agent is an output.
-      if (event.parentToolCallId) return undefined;
       const source = sourceOf(event, ctx.cwd);
+      // A script or researcher gets everything, but Pi's /tmp spill file must still move to the task folder.
+      if (event.parentToolCallId || host.shorten === false) {
+        return moveSpillOnly(event, source);
+      }
       const limits = host.limits?.() ?? outputLimits();
       if (!source || !(source.long || isTooLong(source.body, limits))) {
-        return undefined;
+        return moveSpillOnly(event, source);
       }
       const excerpt = await excerptOf(
         source.file
@@ -396,7 +425,9 @@ export const createShortOutputs =
         source.first,
       );
       // With a higher limit, what Pi cut of a file can still be within it.
-      if (source.long && !isOverLimit(excerpt, limits)) return undefined;
+      if (source.long && !isOverLimit(excerpt, limits)) {
+        return moveSpillOnly(event, source);
+      }
       // With a low limit for lines, the first and last ones can be all of them.
       const { leftOut } = excerpt;
       if (
@@ -405,7 +436,7 @@ export const createShortOutputs =
         !leftOut.lines &&
         !leftOut.bytes
       ) {
-        return undefined;
+        return moveSpillOnly(event, source);
       }
       const { researcher, dir } = await host
         .keep(!source.own)
