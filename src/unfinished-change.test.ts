@@ -284,6 +284,48 @@ describe("a killed process", () => {
     }
   }, 60_000);
 
+  test("keeps what a task remembers about pages together with the pages", async () => {
+    const prepare = async () => {
+      const dir = await workspace();
+      const { service } = open(dir);
+      await service.inInitiative("a", async () => {
+        await service.upsertRecord(
+          "decisions",
+          {
+            title: "Expiry",
+            verdict: "Expires after 15 minutes.",
+            status: "accepted",
+            approval: { kind: "quote", quote: "Fine" },
+          },
+          "dec-a",
+        );
+        await service.runOperation("request-decision-task", {
+          decision: "dec-a",
+        });
+      });
+      return dir;
+    };
+    const whole = await run("incorporate", await prepare());
+    expect([whole.code, whole.err]).toEqual([0, ""]);
+    for (let stop = 1; stop <= whole.replaced.length; stop++) {
+      const dir = await prepare();
+      expect((await run("incorporate", dir, stop)).signal).toBe("SIGKILL");
+      const journal = journalOf(dir);
+
+      expect((await bodiesOf(dir)).one).toBe("New.");
+      expectFinished(dir, journal);
+      const { service } = open(dir);
+      const { signals } = await service.inInitiative("a", () =>
+        service.getSnapshot(),
+      );
+      expect(signals.flatMap((s) => s.tasks).map((t) => t.changed)).toEqual([
+        ["page:one"],
+      ]);
+    }
+    // The page, the task, and what drifted.
+    expect(whole.replaced.length).toBeGreaterThan(1);
+  }, 60_000);
+
   test("while it writes the change down leaves the workspace as before", async () => {
     const dir = await workspace();
     const before = await contentOf(dir);

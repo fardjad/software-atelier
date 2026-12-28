@@ -34,11 +34,10 @@ const DECISION = {
 /** Two decisions, and a page for each entry that depends on what the entry lists. */
 async function open(pages: Readonly<Record<string, readonly string[]>>) {
   const dir = await workspace();
-  const service = new AtelierService(
-    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
-  );
+  const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
+  const service = new AtelierService(repo, new InMemoryEventBus(), {
+    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
+  });
   await service.createInitiative({ title: "A" });
   const decide = (id: string, data: object = {}) =>
     service.upsertRecord(
@@ -80,7 +79,7 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
       ]),
     );
   };
-  return { dir, service, decide, savePage, drifted };
+  return { dir, repo, service, decide, savePage, drifted };
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
@@ -443,6 +442,78 @@ test("incorporate-decision rejects a decision that is proposed or outdated", asy
   expect(outdatedPage.conflicts[0]?.on).toBe("page:roles");
   const missing = await incorporate(service, "dec-a", { unchanged: ["nope"] });
   expect(missing.conflicts).toMatchObject([{ on: "page:nope" }]);
+  expect((await service.getPage("roles"))?.body).toBe("15");
+});
+
+const changedByTasks = async (service: AtelierService) =>
+  (await service.getSnapshot()).signals.flatMap((s) =>
+    s.tasks.map((t) => t.changed ?? []),
+  );
+
+const THREE = { roles: ["dec-a"], login: ["dec-a"], invites: ["dec-a"] };
+
+test.each(["an external", "a built-in"])(
+  "the task of a decision lists each page that %s agent applied it to",
+  async (agent) => {
+    const { service } = await open(THREE);
+    await service.runOperation("request-decision-task", { decision: "dec-a" });
+    const work = await service.claimNextSignal();
+    // Only a built-in agent passes its claim.
+    const claimId = agent === "a built-in" ? work?.claimId : undefined;
+    const apply = async (slug: string, body: string) => {
+      const { decision, page } = await revisions(service);
+      const { conflicts } = await service.runOperation(
+        "incorporate-decision",
+        {
+          decision: "dec-a",
+          revision: decision("dec-a").revision,
+          pages: [{ ...page(slug), body }],
+        },
+        claimId,
+      );
+      expect(conflicts).toEqual([]);
+    };
+    await apply("roles", "10");
+    expect(await changedByTasks(service)).toEqual([["page:roles"]]);
+    await apply("roles", "10 minutes");
+    await apply("login", "10");
+    expect(await changedByTasks(service)).toEqual([
+      ["page:roles", "page:login"],
+    ]);
+  },
+);
+
+test("without an unfinished task, applying a decision records nothing", async () => {
+  const { service } = await open(THREE);
+  await service.runOperation("request-decision-task", { decision: "dec-a" });
+  const work = await service.claimNextSignal();
+  await service.finishTasks({
+    claimId: work?.claimId ?? "",
+    taskIds: work?.tasks.map((t) => t.id) ?? [],
+    result: "done",
+    summary: "Nothing to do",
+  });
+  const { page } = await revisions(service);
+  const { conflicts } = await incorporate(service, "dec-a", {
+    pages: [{ ...page("roles"), ...USE_TEN }],
+  });
+  expect(conflicts).toEqual([]);
+  expect((await service.getPage("roles"))?.body).toBe("10");
+  expect(await changedByTasks(service)).toEqual([[]]);
+});
+
+test("no page is edited if the task cannot remember it", async () => {
+  const { repo, service } = await open(THREE);
+  await service.runOperation("request-decision-task", { decision: "dec-a" });
+  const { page } = await revisions(service);
+  repo.saveSignals = async () => {
+    throw new Error("The disk is full.");
+  };
+  await expect(
+    incorporate(service, "dec-a", {
+      pages: [{ ...page("roles"), ...USE_TEN }],
+    }),
+  ).rejects.toThrow("The disk is full.");
   expect((await service.getPage("roles"))?.body).toBe("15");
 });
 

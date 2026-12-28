@@ -1406,23 +1406,48 @@ export class SignalTasks {
 
   /** Remembers what an operation saved, so that the next agent there hears about it. */
   async noteChanged(claimId: string, ids: readonly string[]): Promise<void> {
-    if (ids.length === 0) return;
-    const signals = (await this.#repo.listSignals()).map((signal) =>
-      signal.tasks.some((t) => t.claimId === claimId)
-        ? withTasks(
-            signal,
-            signal.tasks.map((t) =>
-              t.claimId === claimId && (t.status === "running" || t.keepsPlace)
-                ? {
-                    ...t,
-                    changed: [...new Set([...(t.changed ?? []), ...ids])],
-                  }
-                : t,
-            ),
-          )
-        : signal,
+    await this.#addChanged(
+      ids,
+      (t) =>
+        t.claimId === claimId && (t.status === "running" || !!t.keepsPlace),
     );
-    await this.#repo.saveSignals(signals);
+  }
+
+  /** The same for the unfinished task of a source, whoever ran the operation. */
+  async noteSaved(
+    { kind, id }: TaskSource,
+    ids: readonly string[],
+  ): Promise<void> {
+    const initiativeId = await this.#repo.currentInitiativeId();
+    await this.#addChanged(
+      ids,
+      (t, signal) =>
+        signal.initiativeId === initiativeId &&
+        t.source?.kind === kind &&
+        t.source.id === id &&
+        !isTaskFinal(t),
+    );
+  }
+
+  async #addChanged(
+    ids: readonly string[],
+    isFor: (task: Task, signal: Signal) => boolean,
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    let found = false;
+    const signals = (await this.#repo.listSignals()).map((signal) => {
+      if (!signal.tasks.some((t) => isFor(t, signal))) return signal;
+      found = true;
+      return withTasks(
+        signal,
+        signal.tasks.map((t) =>
+          isFor(t, signal)
+            ? { ...t, changed: [...new Set([...(t.changed ?? []), ...ids])] }
+            : t,
+        ),
+      );
+    });
+    if (found) await this.#repo.saveSignals(signals);
   }
 
   /** Stops an agent whose work was withdrawn, or given to another one, between two saves. */

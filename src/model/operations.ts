@@ -2,7 +2,7 @@ import type { CollectionRecordsMap } from "./collections.ts";
 import type { ArtifactId, InitiativeDriftReport } from "./dependencies.ts";
 import type { Initiative, Iteration, Page, PhaseId } from "./initiative.ts";
 import type { MarkdownPatchHunk } from "./markdown-patch.ts";
-import type { NewTask } from "./tasks.ts";
+import type { NewTask, TaskSource } from "./tasks.ts";
 import type { PageTemplate, PageType } from "./templates.ts";
 import type { ValidationReport } from "./validation.ts";
 
@@ -74,6 +74,14 @@ export interface OperationContext {
   ) => Promise<void>;
   /** Asks for more work. False if its source already has an unfinished task. */
   readonly sendTask: (task: NewTask) => Promise<boolean>;
+  /**
+   * Adds what the operation saved to `changed` of the unfinished task of this source, whoever
+   * runs the operation. Without such a task, nothing is recorded.
+   */
+  readonly noteSaved: (
+    source: TaskSource,
+    ids: readonly ArtifactId[],
+  ) => Promise<void>;
 }
 
 /** A reason why an operation changed nothing. */

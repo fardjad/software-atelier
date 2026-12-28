@@ -650,6 +650,7 @@ export class AtelierService {
           return result;
         },
         sendTask: (item) => this.#tasks.emitOnce(item),
+        noteSaved: (source, ids) => this.#tasks.noteSaved(source, ids),
         reconcile: async (alignments) => {
           const snap = await this.getSnapshot();
           await this.#repo.saveDependencyBaseline(

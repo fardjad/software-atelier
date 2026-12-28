@@ -86,6 +86,16 @@ if (action === "save") {
       }),
     );
   }
+} else if (action === "incorporate") {
+  await service.inInitiative("a", async () => {
+    const decision = await service.getRecord("decisions", "dec-a");
+    const one = await service.getPage("one");
+    await service.runOperation("incorporate-decision", {
+      decision: "dec-a",
+      revision: decision?.revision,
+      pages: [{ slug: "one", revision: one?.revision, body: "New." }],
+    });
+  });
 } else if (action === "delete-initiative") {
   await service.deleteInitiative("a");
 } else {

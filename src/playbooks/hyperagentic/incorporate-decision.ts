@@ -13,6 +13,7 @@ import {
   recordArtifactId,
 } from "../../model/index.ts";
 import { whyNotAccepted } from "./decision-checks.ts";
+import { decisionSource } from "./decision-tasks.ts";
 
 const inputSchema = z.strictObject({
   decision: z.string().min(1).describe("The id of an accepted decision"),
@@ -105,7 +106,7 @@ export const incorporateDecision: Operation = {
           : "It does not exist.";
       if (reason) conflicts.push({ on: pageArtifactId(slug), reason });
     }
-    if (conflicts.length > 0) return { checked, conflicts };
+    if (!record || conflicts.length > 0) return { checked, conflicts };
 
     // The short id is easier to read, unless something else has the same one.
     const taken =
@@ -143,6 +144,11 @@ export const incorporateDecision: Operation = {
     if (result.conflicts.length > 0) {
       return { checked, conflicts: result.conflicts };
     }
+    // If the decision changes, these are the pages that have its earlier version.
+    await ctx.noteSaved(
+      decisionSource(record),
+      result.saved.map((s) => s.id),
+    );
 
     // Accept the decision, and what this operation changed. Anything else that was drifted before
     // stays drifted.
