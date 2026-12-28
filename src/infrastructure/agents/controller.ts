@@ -40,6 +40,8 @@ import type {
   FromInstance,
   InstanceMessage,
   InstanceSetup,
+  KeepCall,
+  Kept,
   MayAsk,
   McpTokenCall,
   PlaceAnswer,
@@ -436,6 +438,7 @@ export function createController(options: {
       return raise(instance, (input as { readonly limit: number }).limit);
     }
     if (name === "ask") return ask(instance, input as AskCall);
+    if (name === "keep") return keep(instance, input as KeepCall);
     if (name === "send") return send(instance, input as SendCall);
     // The person chose or typed this in the console.
     if (name === "answer") return app.call("answer", input);
@@ -457,6 +460,34 @@ export function createController(options: {
       return result;
     }
     throw new Error(`The controller does not know "${name}".`);
+  };
+
+  // --- Large outputs ---
+
+  /** An output belongs to the tasks that the instance works on when it produces it. */
+  const keep = async (
+    { id, work }: Instance,
+    { save }: KeepCall,
+  ): Promise<Kept> => {
+    const found = roleProblems();
+    const researcher = setup?.roles.find(
+      (a) =>
+        a.answersAgents &&
+        setup?.settings[a.id]?.settings.active &&
+        !found[a.id],
+    );
+    const dir = save
+      ? await app
+          .call("keep", {
+            instance: id,
+            tasks: work ? [...openTasks(work), ...waitingTasks(work)] : [],
+          })
+          .catch(report)
+      : undefined;
+    return {
+      ...(researcher ? { researcher: researcher.name.toLowerCase() } : {}),
+      ...(typeof dir === "string" ? { dir } : {}),
+    };
   };
 
   // --- Cost ---
@@ -1242,7 +1273,12 @@ export function createController(options: {
       )
         .then((r) => r.answer)
         .catch(() => [...known.seen.keys()])) as readonly string[];
-      before = `${changedSince(changed)}\n\n`;
+      // Those of finished tasks are deleted.
+      const expired = setup?.roles.find((a) => a.id === instance.roleId)
+        ?.answersAgents
+        ? ""
+        : " Full outputs that Atelier saved for earlier tasks may be gone.";
+      before = `${changedSince(changed)}${expired}\n\n`;
       for (const id of changed) known.seen.delete(id);
       // The user can have stopped it meanwhile.
       if (instance.work !== work || work.stopping) return;

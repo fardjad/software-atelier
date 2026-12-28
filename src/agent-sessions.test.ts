@@ -159,6 +159,7 @@ describe("a reply", () => {
     );
     expect(again.fresh).toBe(false);
     expect(again.prompt).toContain("somebody changed page:goals. Read");
+    expect(again.prompt).toContain("saved for earlier tasks may be gone");
     expect(again.prompt).toContain("Even shorter");
     // It knows the thread already.
     expect(again.prompt).not.toContain("Shortened them");

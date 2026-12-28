@@ -66,6 +66,28 @@ Comments about the same page that you send together go to one instance, and each
 
 Agents can send the researcher with a question, for example which tests fail. The researcher runs the commands in its own context with its own model, so only a short answer reaches the agent that asked. Its cost counts toward the task of that agent. A sent researcher starts even if the maximum is reached. If it cannot work, the agent learns why and goes on without it. When you stop the agent, its researcher stops as well.
 
+## Large outputs
+
+An output with more than 350 lines or 10 KB is shortened before the agent gets it. This applies to commands, to what a script prints, to reading a file, and to searches. The agent gets the first and last 50 lines with their numbers, and the exit code of a command. Each of the two parts is also at most 2.5 KB, so that a few long lines get shorter as well. A line that says how another tool gives its full text, such as `[full output: rtk recall ...]`, stays. A note says how much is left out, where the full text is, and that the agent can search in it, read lines of it, or send the researcher.
+
+| Where the output is from | Full text                                                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A file                   | The file itself. Nothing is copied                                                                                                                           |
+| A command or a script    | A file in `.local/agents/outputs/` that only your user can read. If Pi saved it already, Atelier moves that file                                             |
+| A search                 | What the search returned, in the same folder. If Pi stopped the search at its own limit, there is nothing more to save, and the note says to search for less |
+
+If the file cannot be saved, the note says so. If a command was stopped and Pi only says in text that it cut the output, Atelier does not use the path in that text.
+
+These are never shortened:
+
+- what the researcher gets, because it is sent to read all of it
+- the files of skills, which are instructions
+- a file of which the agent asked for certain lines
+- what a script gets from the tools that it calls
+- pictures, the tools of Atelier, and the tools of MCP servers
+
+A saved file is deleted when its task is finished, failed, or withdrawn. It stays while the task waits for you. If an agent works on several tasks together, an output belongs to all of them that are still open, and is deleted when the last one ends. An output without a task is deleted when its agent ends. The web app deletes the files, so what ended while it did not run is deleted when it starts.
+
 ## Files, pages, and commits
 
 One task at a time changes the files of the project. If such a task ends early, nothing is reverted. The next agent that edits files learns which ones were changed. If two tasks are about the same page or record, the second one waits until the first is finished, and then starts with what the first one changed and why. If your tasks contradict each other, agents are told to ask you which one counts.
@@ -104,7 +126,7 @@ A review of several problems names all of them in its `carriesOut`.
 
 ## What stays on your machine
 
-What the agents did is saved in `.local/agents/runs/`, and Git ignores it. The web app shows it for the last 200 tasks of an initiative. It contains the output of commands, so it can also contain what those printed. Atelier only removes the key for the models from it.
+What the agents did is saved in `.local/agents/runs/`, and Git ignores it. The web app shows it for the last 200 tasks of an initiative. It contains the output of commands, so it can also contain what those printed. Atelier only removes the key for the models from it. A large output is there in its short form. The same is true for the full texts in `.local/agents/outputs/` while their tasks are open.
 
 ## If you start Atelier from its source
 

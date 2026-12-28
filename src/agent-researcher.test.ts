@@ -107,6 +107,9 @@ test(
     expect(JSON.stringify(own).length).toBeLessThan(25_000);
     // It starts with an empty context and its own model, and cannot send or edit.
     expect(researchers[0]?.messages).toHaveLength(1);
+    // It gets the output as Pi gives it.
+    expect(researchers[1]?.last).toContain("[Showing lines ");
+    expect(researchers[1]?.last).not.toContain("This output is too long");
     expect(researchers[0]?.model).toBe("b/model");
     expect(own[0]?.tools).toContain(ASK);
     expect(own[0]?.system).toContain("ask the researcher");

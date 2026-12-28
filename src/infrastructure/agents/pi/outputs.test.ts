@@ -1,0 +1,139 @@
+/** What a real Pi rarely does. The rest is in `agent-outputs.test.ts`. */
+import { afterAll, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { Kept } from "../protocol.ts";
+import { createShortOutputs } from "./outputs.ts";
+
+const folder = await mkdtemp(join(tmpdir(), "atelier-outputs-"));
+afterAll(() => rm(folder, { recursive: true, force: true }));
+
+const many = Array.from({ length: 500 }, (_, i) => `row ${i + 1}`).join("\n");
+
+/** Runs the hook on one result, as Pi does. */
+async function shorten(
+  event: {
+    readonly toolName?: string;
+    readonly text: string;
+    readonly details?: unknown;
+    readonly structuredContent?: unknown;
+    readonly isError?: boolean;
+    readonly parentToolCallId?: string;
+  },
+  kept: Kept = { researcher: "researcher", dir: folder },
+) {
+  const handlers: Record<string, (event: unknown, ctx: unknown) => unknown> =
+    {};
+  createShortOutputs({ keep: async () => kept, skillDirs: () => [] })({
+    on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
+      handlers[name] = handler;
+    },
+  } as unknown as ExtensionAPI);
+  const { text, toolName = "bash", ...rest } = event;
+  const result = (await handlers.tool_result?.(
+    {
+      toolName,
+      toolCallId: "call",
+      input: {},
+      content: [{ type: "text", text }],
+      isError: false,
+      ...rest,
+    },
+    { cwd: folder },
+  )) as { readonly content: readonly { text: string }[] } | undefined;
+  return result?.content[0]?.text;
+}
+
+const piCut = (path: string) =>
+  `${many}\n\n[Showing lines 4501-5000 of 5000. Full output: ${path}]`;
+
+test("a path in text is neither shown nor moved", async () => {
+  const other = join(folder, "other.log");
+  await writeFile(other, "not of this command");
+  const note = await shorten({
+    text: `${piCut(other)}\n\nCommand timed out after 5 seconds`,
+    details: {},
+    isError: true,
+  });
+  expect(note).toContain("(5,000 lines)");
+  expect(note).toContain("[Lines 4501-4550]\nrow 1\n");
+  expect(note).toContain("[Lines 4951-5000]\n");
+  expect(note).toContain("Atelier has no verified copy of what Pi left out");
+  expect(note).toContain("Its line 1 is line 4501 here.");
+  expect(note).not.toContain(other);
+  expect(note).toEndWith("Command timed out after 5 seconds");
+  expect(existsSync(other)).toBe(true);
+});
+
+test("a note says that the full text could not be saved", async () => {
+  const gone = { dir: join(folder, "missing") };
+  for (const kept of [{}, gone]) {
+    const note = await shorten({ text: many }, kept);
+    expect(note).toContain("(500 lines, 3.8 KB)");
+    expect(note).toContain("The full text could not be saved");
+    expect(note).not.toContain("search in this file");
+    expect(note).not.toContain("send the researcher");
+  }
+
+  // Pi could not save it either, and still returns the end.
+  const note = await shorten(
+    {
+      text: `${many}\n\n[Showing lines 4501-5000 of 5000. Could not save the full output: full disk]`,
+      details: {
+        truncation: {
+          truncated: true,
+          content: many,
+          totalLines: 5000,
+          totalBytes: 48_000,
+          outputLines: 500,
+        },
+        fullOutputError: "full disk",
+      },
+      structuredContent: { exit_code: 0 },
+    },
+    {},
+  );
+  expect(note).toContain("(5,000 lines, 46.9 KB)");
+  expect(note).toContain("[Lines 4501-4550]");
+  expect(note).toContain("The full text could not be saved");
+
+  // The file of Pi stays where it is if it cannot be moved.
+  const file = join(folder, "pi.log");
+  await writeFile(file, many);
+  const unmoved = await shorten(
+    {
+      text: piCut(file),
+      details: {
+        truncation: { truncated: true, content: many },
+        fullOutputPath: file,
+      },
+    },
+    gone,
+  );
+  expect(unmoved).toContain("The full text could not be saved");
+  expect(existsSync(file)).toBe(true);
+});
+
+test("leaves alone what is short, not an output, or for a script", async () => {
+  for (const event of [
+    { text: "row\n".repeat(350) },
+    { toolName: "atelier_read", text: many },
+    { toolName: "mcp__wiki__search", text: many },
+    { toolName: "edit", text: many },
+    { text: many, parentToolCallId: "script" },
+    // Another tool made short what Pi had cut.
+    {
+      text: "2 failed\n[full output: rtk recall 36365b69]",
+      details: {
+        truncation: { truncated: true, content: many },
+        fullOutputPath: "/tmp/none",
+      },
+    },
+    { toolName: "grep", text: "a.txt:1: needle\n\n[1 matches limit reached]" },
+  ]) {
+    expect(await shorten(event)).toBeUndefined();
+  }
+});

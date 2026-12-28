@@ -43,6 +43,7 @@ import {
 import { createPeer, type Peer } from "./peer.ts";
 import type { ControllerSetup } from "./protocol.ts";
 import { createRunHistory, MAX_KEPT } from "./run-history.ts";
+import { createSavedOutputs } from "./saved-outputs.ts";
 import { createUsageLog, type UsageEntry } from "./usage-log.ts";
 
 /** `/controller`, `/agents/state`, `/agents/console/<instance>`, or `/agents/record/<group>`. */
@@ -207,6 +208,10 @@ const toolCallSchema = z.object({
 const continueSchema = claimSchema.extend({
   taskIds: z.array(z.string()).min(1),
 });
+const keepSchema = z.object({
+  instance: z.string(),
+  tasks: z.array(z.string()),
+});
 const activeSchema = z.object({
   roles: z.array(z.object({ id: z.string(), problem: z.string().optional() })),
   instances: z.array(z.string()),
@@ -246,6 +251,7 @@ export function createAgentHub(options: {
   const mayWrite = (localName: string) => service.checkLocalData(localName);
   const history = createRunHistory(workspaceDir, mayWrite);
   const usageLog = createUsageLog(workspaceDir, mayWrite);
+  const outputs = createSavedOutputs(workspaceDir, mayWrite);
   // Read once, because this process keeps the code that it started with.
   const code = codeVersion();
   const sourceDir = sourceFolder();
@@ -267,6 +273,36 @@ export function createAgentHub(options: {
     if (now !== room.setup?.dayProblem) await refresh(localName);
     else publish();
   };
+
+  /** Deletes the full outputs whose tasks have ended, and those of instances that are gone. */
+  const deleteOldOutputs = async () => {
+    // Listed first, so that a task cannot start in between and lose its new output.
+    const saved = await outputs.list();
+    if (saved.length === 0) return;
+    const unfinished = await service.listUnfinishedTasks();
+    for (const output of saved) {
+      const { controller, instance, tasks } = output.owner;
+      if (tasks.some((id) => unfinished.has(id))) continue;
+      if (tasks.length === 0) {
+        const active = await service.getActiveAgentsOf(output.initiative);
+        const runs =
+          active &&
+          Date.parse(active.expiresAt) > Date.now() &&
+          // Without one, its controller may come back.
+          (active.controllerId ?? controller) === controller &&
+          active.instances.includes(instance);
+        if (runs) continue;
+      }
+      // One that cannot be deleted does not keep the others.
+      await outputs.remove(output).catch(report);
+    }
+  };
+  let sweeping = Promise.resolve();
+  const sweep = () => {
+    sweeping = sweeping.then(deleteOldOutputs).catch(report);
+  };
+  // What a controller that stopped has left, and what ended while the web app did not run.
+  sweep();
 
   /** Without its controller, a task cannot go on. It is back in line for another agent. */
   const given = (group: TaskGroup): TaskGroup => ({
@@ -462,6 +498,7 @@ export function createAgentHub(options: {
     refreshing ??= setTimeout(async () => {
       refreshing = undefined;
       await closeGoneRooms().catch(report);
+      sweep();
       for (const [id, room] of rooms) {
         if (!room.controller && room.tabs.size === 0) continue;
         refresh(id)
@@ -627,9 +664,17 @@ export function createAgentHub(options: {
         const data = await service.runOperation(operation.name, own, claimId);
         return { text: operationText(data), data };
       },
+      /** A folder for the full text of an output. The instance writes it there itself. */
+      keep: async (input) =>
+        outputs.add(localName, {
+          controller: controllerId,
+          ...keepSchema.parse(input),
+        }),
       active: async (input) => {
         // A new day can have started.
         checkDay(localName).catch(report);
+        // Also for what no change in the workspace says, such as an instance that is gone.
+        sweep();
         const { ttlMs, roles, instances } = activeSchema.parse(input);
         // It has stopped in the meantime. This would block the next controller.
         if (connection.gone) return;

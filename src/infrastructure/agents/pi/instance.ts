@@ -40,6 +40,7 @@ import type {
   FromInstance,
   InstanceMessage,
   InstanceStart,
+  Kept,
   MayAsk,
   McpTokenCall,
   PlaceAnswer,
@@ -49,6 +50,7 @@ import type {
 import { createBrowserTerminal } from "./browser-terminal.ts";
 import { allowedServers, readServers } from "./mcp.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
+import { createShortOutputs } from "./outputs.ts";
 import { createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
 import { protectSecrets } from "./secrets.ts";
 import {
@@ -540,6 +542,9 @@ function explain(message: string): Partial<FromInstance["settled"]> {
   };
 }
 
+/** Where the skills are that Pi found, also those that are off for this agent. */
+let skillDirs: readonly string[] = [];
+
 /** Done when nothing loads its skills and servers again. */
 let loading: Promise<unknown> = Promise.resolve();
 
@@ -680,6 +685,7 @@ const runtime = await createAgentSessionRuntime(
         noExtensions: true,
         additionalSkillPaths: [join(setup.piDir, "skills")].filter(existsSync),
         skillsOverride: ({ skills, diagnostics }) => {
+          skillDirs = skills.map((s) => s.baseDir);
           tell("skills", {
             names: skills.map((s) => s.name),
             problems: diagnostics.map(({ message, path }) =>
@@ -749,6 +755,19 @@ const runtime = await createAgentSessionRuntime(
               },
             }),
           },
+          // Last, so that it works on what all others left. The researcher is sent to read it all.
+          ...(role.answersAgents
+            ? []
+            : [
+                {
+                  name: "atelier-outputs",
+                  factory: createShortOutputs({
+                    keep: async (save) =>
+                      (await controller.call("keep", { save })) as Kept,
+                    skillDirs: () => skillDirs,
+                  }),
+                },
+              ]),
         ],
       },
     });

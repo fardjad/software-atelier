@@ -16,6 +16,9 @@ export const usagePlace = (workspaceDir: string): LocalPlace => ({
   dir: join(workspaceDir, ".local", "agents", "usage"),
   suffix: ".jsonl",
 });
+export const outputsPlace = (workspaceDir: string): LocalPlace => ({
+  dir: join(workspaceDir, ".local", "agents", "outputs"),
+});
 export const changesPlace = (workspaceDir: string): LocalPlace => ({
   dir: join(workspaceDir, ".local", "agents", "changes"),
   prefix: "initiative-",
@@ -26,9 +29,13 @@ export const localInitiativesPlace = (workspaceDir: string): LocalPlace => ({
 });
 
 const places = (workspaceDir: string): readonly LocalPlace[] =>
-  [runsPlace, usagePlace, changesPlace, localInitiativesPlace].map((place) =>
-    place(workspaceDir),
-  );
+  [
+    runsPlace,
+    usagePlace,
+    outputsPlace,
+    changesPlace,
+    localInitiativesPlace,
+  ].map((place) => place(workspaceDir));
 
 const pathIn = ({ dir, prefix = "", suffix = "" }: LocalPlace, name: string) =>
   join(dir, `${prefix}${name}${suffix}`);

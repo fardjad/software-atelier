@@ -122,7 +122,8 @@ describe("instances", () => {
   test(
     "summarizes a long context before the model is full",
     async () => {
-      const long = bash("head -c 45000 /dev/zero | tr '\\0' x");
+      // Lines that an agent asks for stay as they are.
+      const long = { tool: "read", input: { path: "long.txt", limit: 1 } };
       const isSummary = (r: { readonly last: string }) =>
         r.last.startsWith("# Conversation");
       let turn = 0;
@@ -137,7 +138,9 @@ describe("instances", () => {
         }
         return finishCall(task);
       });
-      const { user, comment, connect, taskOf, watch } = await setUpAgents();
+      const { project, user, comment, connect, taskOf, watch } =
+        await setUpAgents();
+      await Bun.write(join(project, "long.txt"), "x".repeat(45_000));
       await user.changeSharedSettings(["editor"], () => ({
         model: "large/model",
         costLimit: null,

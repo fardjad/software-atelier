@@ -64,6 +64,18 @@ export interface InstanceMessage {
   readonly idle?: true;
 }
 
+/** Asks what to say about a shortened output, and with `save` for a folder for its full text. */
+export interface KeepCall {
+  readonly save: boolean;
+}
+
+export interface Kept {
+  /** The name of the role that the agent can send with a question about it, if one can run. */
+  readonly researcher?: string;
+  /** A new folder. Missing if there is none. */
+  readonly dir?: string;
+}
+
 /** A question for another role, such as the researcher. */
 export interface SendCall {
   readonly roleId: string;

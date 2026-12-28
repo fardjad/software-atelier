@@ -3,7 +3,7 @@ import { CHAIN_RULES, QUESTION_RULE } from "./chain-rules.ts";
 import { STEP_SIZE_RULE } from "./plan-rules.ts";
 
 const ASK_RESEARCHER =
-  "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the researcher before you run it. If a large output comes unexpectedly, let the researcher read the file that it was saved in. Do short commands yourself, and check what the researcher quotes before you rely on it for a decision.";
+  "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the researcher before you run it. Do short commands yourself, and check what the researcher quotes before you rely on it for a decision.";
 
 const LINKS = `Atelier shows the way from each problem to its solution as a chain, and these links make it. ${CHAIN_RULES.join(" ")}`;
 

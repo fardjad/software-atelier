@@ -38,6 +38,7 @@ import {
   type Iteration,
   type IterationPage,
   isSignalClaimExpired,
+  isTaskFinal,
   type MarkdownPatchHunk,
   missingPlaybook,
   type NewTask,
@@ -1990,6 +1991,16 @@ export class AtelierService {
         id,
       );
     });
+  }
+
+  /** The ids of the tasks of all initiatives that are not finished, failed, or withdrawn. */
+  async listUnfinishedTasks(): Promise<ReadonlySet<string>> {
+    const signals = await this.#repo.listSignals();
+    return new Set(
+      signals.flatMap((s) =>
+        s.tasks.filter((t) => !isTaskFinal(t)).map((t) => t.id),
+      ),
+    );
   }
 
   /** See `SignalTasks.whyGone`. */
