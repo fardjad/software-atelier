@@ -5,6 +5,7 @@
 import {
   type CollectionRecord,
   type Comment,
+  commentAnchorStatus,
   computePageRevision,
   computeRecordRevision,
   type EvaluatedImpact,
@@ -191,15 +192,28 @@ export function artifactContextText(
   const drifted: Drifted = new Map(
     drift?.drifted ? [[id, drift.driftReasons.map((r) => r.upstreamId)]] : [],
   );
+  const isPage = !id.startsWith("record:");
+  const page = isPage ? (artifact as Page) : null;
+  const pagesBySlug = page ? new Map([[page.slug, page]]) : null;
+  const textCache = page ? new Map<string, string>() : undefined;
   return [
-    id.startsWith("record:")
-      ? completeRecord(artifact as CollectionRecord, drifted)
-      : completePage(artifact as Page, drifted),
+    isPage
+      ? completePage(artifact as Page, drifted)
+      : completeRecord(artifact as CollectionRecord, drifted),
     "",
     `builds on: ${idsText(directUpstreams, view)}`,
     `used by: ${idsText(directDownstreams, view)}`,
     cliList(view, {
-      entries: relatedComments.map(commentText),
+      entries: relatedComments.map((c) => {
+        const line = commentText(c);
+        if (
+          pagesBySlug &&
+          commentAnchorStatus(c, pagesBySlug, textCache) === "lost"
+        ) {
+          return `${line} [Unanchored: quoted text is no longer on the page]`;
+        }
+        return line;
+      }),
       what: "Open comments",
       empty: "Open comments: none.",
     }),

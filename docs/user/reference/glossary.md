@@ -117,6 +117,7 @@ The right of one agent to work on a task for a limited time. The agent renews it
 Feedback, a question, or an instruction about a page, a part of it, a record, or a place on the screen. An agent gets it once you send it.
 
 - A comment is active until its task is done or you resolve it.
+- If the quoted text of a comment is no longer on the saved page, the comment shows the **Unanchored** badge, `atelier validate` reports a warning (unless its task is running), and the next agent that receives it is told that the quote is from an earlier version.
 
 #### Inbox
 

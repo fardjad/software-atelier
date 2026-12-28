@@ -449,7 +449,7 @@ test("overlapping correction and full tasks keep their own aligned pages", async
   expect(fullClaim).toBeDefined();
 });
 
-test("Accept rejects a stale correction preview when the affected pages changed", async () => {
+test("Accept rejects an outdated correction preview when the affected pages changed", async () => {
   const { service, app, press, change, claim, incorporate } = await setup();
   await press(true);
   await claim();

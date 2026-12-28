@@ -8,6 +8,8 @@ import {
   type Comment,
   createTasks,
   DEFAULT_CLAIM_MS,
+  extractSavedPageText,
+  findQuote,
   type InboxEntry,
   isTaskClaimable,
   isTaskFinal,
@@ -338,9 +340,24 @@ export class SignalTasks {
           const answers = await this.#in(signal, () =>
             this.#recordsOf(awaitedRecords(task)),
           );
+          const base = asNewTask(task);
+          let message = base.message;
+          const sel = task.target?.textSelection;
+          if (
+            task.target?.kind === "text-selection" &&
+            sel?.pageSlug &&
+            sel.savedAnchor === true
+          ) {
+            const pages = await this.#in(signal, () => this.#repo.listPages());
+            const page = pages.find((p) => p.slug === sel.pageSlug);
+            if (page && !findQuote(extractSavedPageText(page), sel)) {
+              message = `${message}\n\nNote: The quoted text is no longer on the page (the quote is from an earlier version). Work out from the page as it is now whether this comment still applies, and ask the user if you cannot tell.`;
+            }
+          }
           taken.push({
             id: task.id,
-            ...asNewTask(task),
+            ...base,
+            message,
             ...delivered(answers),
           });
         }

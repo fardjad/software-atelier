@@ -1,4 +1,11 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AtelierService } from "./application/atelier-service.ts";
+import { artifactContextText, NO_LIMIT } from "./application/cli-text.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import {
   anchorInSavedPage,
   type Comment,
@@ -6,6 +13,14 @@ import {
   extractSavedPageText,
   findQuote,
 } from "./model/index.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 const makePage = (
   body: string,
@@ -161,4 +176,74 @@ test("quotes longer than 400 characters are found when clipped", () => {
       inSavedContent: true,
     }),
   ).toBe(true);
+});
+
+test("lost-show: validate warns (unless running), artifact get marks Unanchored, and claimed task includes lost-text note", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-lost-"));
+  dirs.push(dir);
+  const service = new AtelierService(
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new InMemoryEventBus(),
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
+  );
+  await service.createInitiative({ title: "Lost Test" });
+  await service.upsertPage({
+    slug: "claims",
+    phase: "discuss",
+    pageType: "note",
+    title: "Claims",
+    summary: "How claims work",
+    body: "A claim ends after **30 minutes** by default.",
+  });
+
+  const comment = await service.addComment({
+    phase: "discuss",
+    target: {
+      kind: "text-selection",
+      id: "claims",
+      textSelection: {
+        pageSlug: "claims",
+        quote: "A claim ends after 30 minutes",
+        inSavedContent: true,
+      },
+    },
+    body: "Change to 60 minutes",
+  });
+  expect(comment.target.textSelection?.savedAnchor).toBe(true);
+
+  // Send comment to queue, then rewrite the page before an agent claims it
+  await service.sendQueuedComments("workspace");
+  await service.upsertPage({
+    slug: "claims",
+    phase: "discuss",
+    pageType: "note",
+    title: "Claims",
+    summary: "How claims work",
+    body: "Timeouts are configured per role.",
+  });
+
+  // 1. Validate warns about lost text
+  const beforeClaim = await service.validateInitiative();
+  expect(
+    beforeClaim.issues.some(
+      (i) => i.code === "comment-lost-text" && i.message.includes("claims"),
+    ),
+  ).toBe(true);
+
+  // 2. artifact get shows Unanchored
+  const ctx = await service.getContextFor("page:claims");
+  const rendered = artifactContextText("page:claims", ctx, { limit: NO_LIMIT });
+  expect(rendered).toContain(
+    "[Unanchored: quoted text is no longer on the page]",
+  );
+
+  // 3. Claiming the task delivers the lost-text note, and while running, validate suppresses the warning
+  const claimed = await service.claimNextSignal();
+  expect(claimed?.tasks[0]?.message).toContain(
+    "The quoted text is no longer on the page",
+  );
+  const whileRunning = await service.validateInitiative();
+  expect(whileRunning.issues.some((i) => i.code === "comment-lost-text")).toBe(
+    false,
+  );
 });

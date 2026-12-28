@@ -32,6 +32,7 @@ import {
 import {
   type ArtifactDriftNode,
   type CommentTarget,
+  commentAnchorStatus,
   type DocsExplorerReport,
   localNameOf,
   type PhaseId,
@@ -2101,7 +2102,15 @@ export function App() {
                                   key={c.id}
                                   comment={c}
                                   active={activeCommentId === c.id}
-                                  unanchored={unanchoredComments.includes(c.id)}
+                                  unanchored={
+                                    unanchoredComments.includes(c.id) ||
+                                    commentAnchorStatus(
+                                      c,
+                                      new Map(
+                                        snapshot.pages.map((p) => [p.slug, p]),
+                                      ),
+                                    ) === "lost"
+                                  }
                                   onHover={setHoveredCommentId}
                                   onLocate={locateCommentOnPage}
                                   readOnly={readOnly}

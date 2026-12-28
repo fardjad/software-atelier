@@ -8,6 +8,7 @@ import type {
   PhaseId,
 } from "./initiative.ts";
 import { listIterationPages } from "./initiative.ts";
+import { commentAnchorStatus } from "./page-text.ts";
 import type { OwnedValidator, Playbook } from "./playbook.ts";
 import type { RoleCatalog } from "./roles.ts";
 import type { PageTemplate } from "./templates.ts";
@@ -20,6 +21,7 @@ export type ValidationCategory =
 export type CoreValidationCode =
   | "page-invalid-slug"
   | "comment-orphaned-target"
+  | "comment-lost-text"
   | "page-duplicate-slug"
   | "page-empty-title"
   | "page-empty-body"
@@ -87,6 +89,8 @@ export interface ValidationInput {
   readonly records?: CollectionRecordsMap;
   readonly collections?: readonly CollectionSpec[];
   readonly comments?: readonly Comment[];
+  /** Comment IDs whose task is currently running (excluded from lost-text warnings). */
+  readonly runningCommentIds?: ReadonlySet<string>;
   /** Closed iterations, so that a validator can tell finished content from missing content. */
   readonly iterations?: readonly Iteration[];
   readonly mermaidFailures?: readonly MermaidParseFailure[];
@@ -502,7 +506,9 @@ export function evaluateValidation(
     });
   }
 
-  // Orphaned open comments on deleted pages and records
+  // Orphaned open comments on deleted pages and records, and comments whose quoted text is gone
+  let pagesBySlug: ReadonlyMap<string, Page> | undefined;
+  let savedTextCache: Map<string, string> | undefined;
   for (const comment of input.comments ?? []) {
     if (comment.status === "resolved" || comment.context?.selfDev) continue;
     const missing = missingTarget(comment.target, {
@@ -519,6 +525,31 @@ export function evaluateValidation(
         location: `comment:${comment.id}`,
         message: `Open comment "${comment.id}" targets missing ${missing}.`,
       });
+      continue;
+    }
+    if (input.runningCommentIds?.has(comment.id)) continue;
+    const sel = comment.target.textSelection;
+    if (
+      comment.target.kind === "text-selection" &&
+      sel?.pageSlug &&
+      sel.savedAnchor === true
+    ) {
+      pagesBySlug ??= new Map(input.pages.map((p) => [p.slug, p]));
+      savedTextCache ??= new Map();
+      if (
+        commentAnchorStatus(comment, pagesBySlug, savedTextCache) === "lost"
+      ) {
+        const preview =
+          sel.quote.length > 60 ? `${sel.quote.slice(0, 60)}…` : sel.quote;
+        issues.push({
+          severity: "warning",
+          category: "comment",
+          code: "comment-lost-text",
+          artifactId: `comment:${comment.id}`,
+          location: `comment:${comment.id}`,
+          message: `Open comment "${comment.id}" on page "${sel.pageSlug}" quotes text that is no longer on the page: "${preview}".`,
+        });
+      }
     }
   }
 

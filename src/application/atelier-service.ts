@@ -2430,6 +2430,19 @@ export class AtelierService {
       records: snap.records,
       collections: this.#collections(snap.playbook.id),
       comments: snap.comments,
+      runningCommentIds: new Set(
+        snap.signals
+          .flatMap((s) => s.tasks)
+          .filter((t) => t.status === "running")
+          .flatMap((t) => {
+            const ids: string[] = [];
+            if (t.source?.kind === "comment") ids.push(t.source.id);
+            if (typeof t.metadata?.commentId === "string") {
+              ids.push(t.metadata.commentId);
+            }
+            return ids;
+          }),
+      ),
       iterations: snap.iterations,
       mermaidFailures,
       playbookValidators: validatorsOf(this.#registry.list(), snap.playbook.id),
