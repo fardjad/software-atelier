@@ -501,6 +501,11 @@ function finish(
       `Write this into \`.local/versions.json\`. ${oldNames.length > 0 ? `${oldNames.join(" ")} ` : ""}If initiatives of other branches have data in \`.local/\` but are not in this list, do not add them, because their data is still old:\n\n${json(after)}`,
     );
   }
+  if (initiatives.some((i) => i.hasOldFile)) {
+    steps.push(
+      "From here on, use the new id of each initiative wherever a command needs one.",
+    );
+  }
   steps.push(
     `Run \`atelier validate --strict --workspace ${stored.dir}\`. ${stored.initiatives.length > 1 ? "It checks the open initiative, so run it once more for each other one, with `--initiative <id>`. " : ""}If it shows a text like this one again, follow it for what is left. If it shows other problems, such as a diagram that does not exist, they can be from before the upgrade. Compare them with the copy, correct only what the upgrade broke, and tell the user about the rest.`,
   );

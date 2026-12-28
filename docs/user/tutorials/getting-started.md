@@ -1,73 +1,85 @@
 # Getting started
 
-This tutorial walks through installing Software Atelier, starting a local workspace, and completing one human-agent signal round trip.
+In this tutorial, you install Atelier, create an initiative, and send a comment to your coding agent. At the end, the agent has changed a page for you.
 
-## 1. Install the CLI
+You need a project in a Git repository, and a coding agent that can run commands, such as Claude Code or Codex.
 
-Pick one installation method (see the [CLI and installation reference](../reference/cli.md#installation) for all platforms, mise, and library installs):
+## 1. Install Atelier
 
 ```bash
-# mise (standalone binary, no Bun required)
+# mise (standalone program, no Bun required)
 mise use -g github:fardjad/software-atelier
 
-# or Bun / npm
+# or Bun
 bun add -g software-atelier
 ```
 
-Verify the install:
+The [reference](../reference/cli.md#installation) lists more ways. Check that it works:
 
 ```bash
 atelier --version
 ```
 
-## 2. Start a workspace
+## 2. Create an initiative
 
-From the root of any git repository, start the local web server:
-
-```bash
-atelier serve --workspace .atelier --port 4173
-```
-
-Open `http://localhost:4173`. The workspace is empty, so Atelier asks for your first initiative, which is one piece of work such as a feature. Enter a title, for example "Payment retries", and press **Create initiative**.
-
-The id `payment-retries` comes from the title. It is the name of the folder in `.atelier/initiatives/`, and commands use it. You can change it in the dialog, but not later. Then the first page opens.
-
-You can also do this in a terminal:
+Start the web app in the folder of your project, and leave it running:
 
 ```bash
-atelier init --title "Payment retries"
+atelier serve
 ```
 
-## 3. Connect an agent listener
+Open `http://localhost:4173`. The workspace is empty, so Atelier asks for your first initiative, which is one larger effort such as a new product or feature. Enter a title, for example "Payment retries", and press **Create initiative**.
 
-Open **Agents** in the browser, and copy the prompt under **Connect an agent**. Give it to your coding agent in the folder of the repository. It then starts a listener like this one, with the id of your initiative:
+Atelier makes the id `payment-retries` from the title. It is the name of the folder in `.atelier/initiatives/`, and commands use it. You can change it in the dialog, but not later.
+
+You see the overview of the initiative. The Playbook that comes with Atelier has four phases: Discover, Discuss, Model, and Plan. A new initiative starts with Discover and Plan, each with a page to fill in. The sidebar lists the others, and a click adds one.
+
+## 3. Connect your agent
+
+Open **Agents**, and copy the prompt under **Connect an agent**. Give it to your coding agent in the folder of your project. The agent reads the instructions of Atelier and starts a listener like this one:
 
 ```bash
-atelier listen --agent claude-code --initiative payment-retries --workspace .atelier --once
+atelier listen --agent claude-code --initiative payment-retries --once
 ```
 
-`--agent` is the name of your agent, which you can choose in the browser. The command blocks until a signal arrives from there.
+`--agent` is the name of your agent, which you can choose in the browser. The command waits until you send something. Under **Agents**, the browser shows that the agent is listening.
 
-## 4. Send a signal from the browser
+## 4. Send a comment
 
-1. Open any page in the browser UI.
-2. Highlight a sentence or open the comment box, write a short note, and submit it to the agent.
-3. Watch the listener terminal print a JSON payload containing the signal `id`, `claimId`, `signalTarget`, and `tasks[]`.
+1. Open the page **Problem Brief & Current Reality** in the phase Discover.
+2. Select a sentence. A field for a comment opens.
+3. Write what you want, for example "Add that customers are charged twice if a payment is retried", and press **Send now**.
 
-## 5. Update the workspace and finish the task
+The listener prints a signal as JSON, which your agent reads. This is the part that matters:
 
-Agents update workspace state through CLI subcommands rather than editing `.atelier/` files by hand. After making the change, finish the task and start the listener again:
+```json
+{
+  "id": "sig-9f2c41d7",
+  "claimId": "clm-7b1e13b1",
+  "tasks": [
+    {
+      "id": "sig-9f2c41d7.1",
+      "action": "comment",
+      "message": "Add that customers are charged twice if a payment is retried"
+    }
+  ]
+}
+```
+
+## 5. See the result
+
+Your agent changes the page with a command such as `atelier page patch`, finishes the task with a summary, and listens again:
 
 ```bash
-atelier finish <task-id> --claim <claim-id> --as done --summary "Updated the problem brief" --workspace .atelier
-atelier listen --agent claude-code --initiative <id> --workspace .atelier --once
+atelier finish sig-9f2c41d7.1 --claim clm-7b1e13b1 --as done --summary "Added that retries can charge a customer twice"
+atelier listen --agent claude-code --initiative payment-retries --once
 ```
 
-The browser updates over Server-Sent Events (SSE) without a manual refresh.
+The browser shows the new text without a reload, and the summary at your comment. If the result is not right, reply to the comment, and the agent gets it again.
 
-## Next steps
+## What next
 
-- Print the embedded agent rules with `atelier --skill`.
-- Read [Workspace and signal architecture](../explanation/architecture.md) to understand progressive phases and dependency drift.
+- Fill in the problem brief with your agent, and answer the questions that it saves for you.
+- Read [How Atelier works](../explanation/architecture.md), or look up a word in the [glossary](../reference/glossary.md).
 - Let Atelier's own agents do the work: [Run built-in agents](../how-to/run-agents.md).
-- Publish a read-only snapshot with [Export a static site](../how-to/export-static-site.md).
+- Share an initiative as a website: [Export a static site](../how-to/export-static-site.md).

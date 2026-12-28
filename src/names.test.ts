@@ -2,21 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
-import {
-  areaOf,
-  OLD_NAMES,
-  oldNamesIn,
-  type Place,
-} from "./testing/old-names.ts";
-
-/**
- * How many old names are left, for each area, new word, and file. It may only go down. After you
- * removed some, run `LOWER_NAMES=1 bun test src/names.test.ts`.
- */
-type Left = Record<string, Record<string, Record<string, number>>>;
+import { OLD_NAMES, oldNamesIn, type Place } from "./testing/old-names.ts";
 
 const ROOT = join(import.meta.dir, "..");
-const LEFT = join(import.meta.dir, "testing", "old-names-left.json");
 const READ = /\.(tsx?|md|ya?ml|json|html|css)$/;
 /** The workspace, instructions from others, and the list itself. */
 const SKIPPED =
@@ -40,100 +28,26 @@ async function findOldNames(): Promise<Place[]> {
   return places.flat();
 }
 
-function count(places: readonly Place[]): Left {
-  const left: Left = {};
-  for (const { file, use } of places) {
-    left[areaOf(file)] ??= {};
-    const area = left[areaOf(file)] ?? {};
-    area[use] ??= {};
-    const files = area[use] ?? {};
-    files[file] = (files[file] ?? 0) + 1;
-  }
-  return left;
-}
-
-const total = (files: Record<string, number> = {}) =>
-  Object.values(files).reduce((sum, n) => sum + n, 0);
-
-const sorted = <T>(of: Record<string, T>): [string, T][] =>
-  Object.entries(of).sort(([a], [b]) => (a < b ? -1 : 1));
-
-/** Says what is wrong for each word and file whose number changed. */
-function compare(places: readonly Place[], known: Left): string[] {
-  const now = count(places);
-  const problems: string[] = [];
-  const keys = new Set(
-    [now, known].flatMap((left) =>
-      Object.entries(left).flatMap(([area, words]) =>
-        Object.entries(words).flatMap(([use, files]) =>
-          Object.keys(files).map((file) => JSON.stringify([area, use, file])),
-        ),
-      ),
-    ),
+/** What to write instead of each old name. */
+const problemsOf = (places: readonly Place[]): string[] =>
+  places.map(
+    ({ file, line, old, use }) =>
+      `${file}, ${line ? `line ${line}` : "its name"}: "${old}". Use ${use}.`,
   );
-  for (const key of [...keys].sort()) {
-    const [area, use, file] = JSON.parse(key) as [string, string, string];
-    const found = now[area]?.[use]?.[file] ?? 0;
-    const allowed = known[area]?.[use]?.[file] ?? 0;
-    if (found > allowed) {
-      const where = places
-        .filter((p) => p.file === file && p.use === use)
-        .map((p) => `    ${p.line ? `line ${p.line}` : "its name"}: ${p.old}`);
-      problems.push(
-        `${file} has ${found} old names, and ${allowed} are known. Use ${use}.`,
-        ...where,
-      );
-    } else if (found < allowed) {
-      problems.push(
-        `${file} has only ${found} of ${allowed} old names for: ${use}. Run LOWER_NAMES=1 bun test src/names.test.ts`,
-      );
-    }
-  }
-  return problems;
-}
 
-test("no new use of an old name", async () => {
-  const places = await findOldNames();
-  const known: Left = await Bun.file(LEFT).json();
-  if (process.env.LOWER_NAMES) {
-    const now = count(places);
-    for (const [area, words] of Object.entries(now)) {
-      for (const [use, files] of Object.entries(words)) {
-        // A file can have a new name, so only the area counts.
-        const before = total(known[area]?.[use]);
-        if (total(files) > before) {
-          throw new Error(
-            `${area} has ${total(files)} old names instead of ${before}. Use ${use}.\n${compare(places, known).join("\n")}`,
-          );
-        }
-      }
-    }
-    const tidy = Object.fromEntries(
-      sorted(now).map(([area, words]) => [
-        area,
-        Object.fromEntries(
-          sorted(words).map(([use, files]) => [
-            use,
-            Object.fromEntries(sorted(files)),
-          ]),
-        ),
-      ]),
-    );
-    await Bun.write(LEFT, `${JSON.stringify(tidy, null, 2)}\n`);
-    return;
-  }
-  expect(compare(places, known).join("\n")).toBe("");
+// If a word means something else in a place, add the place to `keep` in `old-names.ts`.
+test("no old name is used", async () => {
+  expect(problemsOf(await findOldNames())).toEqual([]);
 });
 
 describe("the list of old names", () => {
   const found = (text: string, file = "src/model/example.ts") =>
     oldNamesIn(file, text).map((p) => p.use.split(" ")[0]?.replace(",", ""));
 
-  test("a new use fails, and the message names the right word", () => {
+  test("a new use is found, and the message names the right word", () => {
     const places = oldNamesIn("src/model/new.ts", "let unalignedPages = 1;");
-    expect(compare(places, {})).toEqual([
-      "src/model/new.ts has 1 old names, and 0 are known. Use drifted, or up to date.",
-      "    line 1: unaligned",
+    expect(problemsOf(places)).toEqual([
+      'src/model/new.ts, line 1: "unaligned". Use drifted, or up to date.',
     ]);
   });
 

@@ -196,20 +196,20 @@ test("a Playbook offers its operations only to initiatives that use it", () => {
   expect(names("copy").filter((name) => name === "op-one")).toHaveLength(1);
 });
 
-test("saving a page keeps it drifted, and aligning clears it", async () => {
+test("saving a page keeps it drifted, and reconciling clears it", async () => {
   const { service, decide, savePage, drifted } = await open({
     roles: ["dec-a"],
   });
-  const stale = { roles: ["record:decisions:dec-a"] };
+  const expected = { roles: ["record:decisions:dec-a"] };
   expect(await drifted()).toEqual({ roles: [] });
   await decide("dec-a", { verdict: "Expires after 10 minutes." });
-  expect(await drifted()).toEqual(stale);
+  expect(await drifted()).toEqual(expected);
 
   await service.patchPage("roles", [{ find: "15", replace: "10" }]);
   await savePage("roles", ["dec-a"], "Only a typo was fixed");
   // Adding another link does not accept the change either.
   await savePage("roles", ["dec-a", "dec-b"]);
-  expect(await drifted()).toEqual(stale);
+  expect(await drifted()).toEqual(expected);
 
   await service.markArtifactsReconciled(["page:roles"]);
   expect(await drifted()).toEqual({ roles: [] });

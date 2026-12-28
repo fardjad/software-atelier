@@ -1,42 +1,47 @@
 # Software Atelier
 
-Software Atelier is a local HTML workspace and signaling CLI for human-agent software planning, review, and post-build reporting. Workspace state lives in a repo-local `.atelier/` directory while your repository stays the source of truth.
+Atelier is a workspace in the browser where you and your coding agents plan software, decide, and review what was built. You comment on pages, answer questions, and execute plans. Agents get this as signals through a CLI, and their results appear where you asked for them. Everything is saved as files in the `.atelier/` folder of your project, so it can be shared through Git. Your code stays the source of truth.
 
-Browse a live, read-only static export of this repository's own workspace on [GitHub Pages](https://fardjad.github.io/software-atelier/).
+You can look at [the workspace of Atelier itself](https://fardjad.github.io/software-atelier/), as a website that cannot be changed.
 
 ## Install
 
 ```bash
-# mise (standalone binary from GitHub Releases)
+# mise (standalone program from GitHub Releases)
 mise use -g github:fardjad/software-atelier
 
-# Bun / npm (supports workspace extensions and library use)
+# or Bun, which also lets you use Atelier as a library
 bun add -g software-atelier
 ```
 
-Precompiled archives for macOS, Linux, and Windows (`arm64` and `x64`) are also attached to [GitHub Releases](https://github.com/fardjad/software-atelier/releases).
+[GitHub Releases](https://github.com/fardjad/software-atelier/releases) also has the programs for macOS, Linux, and Windows (`arm64` and `x64`).
 
 ## Quick start
 
-```bash
-atelier serve --workspace .atelier --port 4173
-```
+1. Start the web app in your project:
 
-Open `http://localhost:4173` and create your first initiative, which is one piece of work such as a feature. Then copy the prompt for your coding agent from the page **Agents**. The agent connects with `atelier listen --agent claude-code --initiative <id> --workspace .atelier --once` (print agent instructions with `atelier --skill`). Atelier also has [agents of its own](docs/user/how-to/run-agents.md), which you use with a key for a model service.
+   ```bash
+   atelier serve
+   ```
 
-Atelier is for local use only and has no login. Read [the known limitations](https://github.com/fardjad/software-atelier/blob/main/SECURITY.md#local-use-only) before you run it on a shared machine or behind a proxy.
+2. Open `http://localhost:4173` and create your first initiative, which is one larger effort such as a new product or feature.
+3. Open **Agents**, copy the prompt under **Connect an agent**, and give it to your coding agent, such as Claude Code. Atelier also has [agents of its own](docs/user/how-to/run-agents.md), which you use with a key for a model service.
+4. Select a sentence on a page, write a comment, and send it.
+
+The [tutorial](docs/user/tutorials/getting-started.md) explains these steps.
+
+Atelier is for local use only and has no login. Read [the known limitations](SECURITY.md#local-use-only) before you run it on a shared machine or behind a proxy.
 
 ## Documentation
 
-Full documentation lives in [`docs/`](docs/README.md):
-
-- [Getting started tutorial](docs/user/tutorials/getting-started.md)
-- [CLI and installation reference](docs/user/reference/cli.md)
-- [Export a static site](docs/user/how-to/export-static-site.md)
+- [Getting started](docs/user/tutorials/getting-started.md)
 - [Run built-in agents](docs/user/how-to/run-agents.md)
-- [Extend Atelier (workspace extensions & npm library)](docs/user/how-to/extend-atelier.md)
-- [Workspace and signal architecture](docs/user/explanation/architecture.md)
-- [Releasing Atelier (maintainers)](docs/maintainers/how-to/releasing.md)
+- [Upgrade a workspace](docs/user/how-to/upgrade-a-workspace.md) after an update of Atelier
+- [Extend Atelier](docs/user/how-to/extend-atelier.md) with a Playbook, a view, or an operation of your own
+- [All commands](docs/user/reference/cli.md)
+- [Glossary](docs/user/reference/glossary.md)
+
+The [index](docs/README.md) lists everything, also for maintainers.
 
 ## License
 

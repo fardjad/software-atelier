@@ -1,20 +1,24 @@
 # Extend Atelier
 
-Atelier supports two equal-privilege extension paths built on the same `PlaybookBundle` and client registry contracts used by the Embedded Hyperagentic Playbook:
+An extension adds something to Atelier: a Playbook with its own phases and records, a view, an operation, routes, or a source of keys for models. The Playbook that comes with Atelier uses the same interface, so yours can do everything that it does.
 
-1. Project-local extensions under `.atelier/extensions/<id>/`
-2. Packaged npm Playbooks or Extensions depending on `software-atelier`
+There are two ways to write one:
 
-## Unified project-local layout
+- A folder in `.atelier/extensions/` of a project. Atelier loads it when it starts. The next sections are about this.
+- An npm package, if you want to use it in several projects. See [Share an extension as a package](#share-an-extension-as-a-package).
 
-Templates always belong to a Playbook or Extension. Standalone `.atelier/templates/` and `.atelier/playbooks/` folders are not used.
+An extension runs with your rights, on the server and in the browser. Only use one that you trust.
+
+## The folder of an extension
+
+Every file is optional, but there has to be a `playbook.yaml`, a `server.ts`, or a `client.tsx`.
 
 ```text
-.atelier/extensions/<id>/
-├── playbook.yaml        # Optional: defines a new Playbook or extends an existing playbookId
-├── templates/*.yaml     # Optional: split template definitions owned by this Playbook or Extension
-├── server.ts            # Optional: operations, and scoped Hono routes below the one of the initiative
-└── client.tsx           # Optional: UI blocks, placeholders, sidebar views, and top-level views
+.atelier/extensions/<folder>/
+├── playbook.yaml        # a Playbook of its own, or something for another one
+├── templates/*.yaml     # page templates, if you do not want them in playbook.yaml
+├── server.ts            # operations, routes, and keys for models
+└── client.tsx           # screens, views in the sidebar, blocks, and placeholders
 ```
 
 ## One id for everything
@@ -43,7 +47,7 @@ Results name the Playbook or the extension as well. Roles, page templates, pages
 
 ## Routes of your own (`server.ts`)
 
-Core never passes its Hono app or the paths of files in the workspace to an extension. It creates a router for each one and mounts it at the address in the table above, so a route always belongs to one initiative.
+Core gives an extension neither its own [Hono](https://hono.dev/) app nor the paths of files in the workspace. It creates a router for each one and mounts it at the address in the table above, so a route always belongs to one initiative.
 
 `registerRoutes` gets `{ router, id, basePath, service, events }`. `service` reads and changes the initiative in the address:
 
@@ -124,7 +128,67 @@ If the id of the extension is `reviews`, agents find it with `atelier reviews --
 - `applyChangeSet` checks every edit before it saves the first one. Use one call for everything that belongs together.
 - A name can be used only once across Core, Playbooks, and extensions. It cannot be `record`, `template`, or `phase`, because the command has these already.
 
-A packaged Playbook lists its operations in `PlaybookBundle.operations`.
+A Playbook can also list its operations in `operations` of its `playbookBundle`.
+
+## A Playbook with records (`server.ts`)
+
+`playbook.yaml` is enough for phases and page templates. A Playbook that has records, operations, rules, or roles exports a `playbookBundle` from `server.ts` instead. `manifest` has the same fields as the YAML file. This one has a list of actions to take after an incident:
+
+```ts
+import type { PlaybookBundle } from "software-atelier/model";
+
+export const playbookBundle: PlaybookBundle = {
+  manifest: {
+    id: "incidents",
+    name: "Incident review",
+    description: "Find out what happened, and what to change.",
+    version: "1.0.0",
+    phases: [
+      {
+        id: "follow-up",
+        label: "Follow up",
+        shortLabel: "Follow up",
+        order: 1,
+        defaultEnabled: true,
+        cover: { goal: "It does not happen again.", instructions: "", outcomes: [] },
+        completionCriteria: [],
+      },
+    ],
+    templates: [],
+  },
+  collections: [
+    {
+      id: "actions",
+      label: "Actions",
+      cardinality: "list",
+      phase: "follow-up",
+      // A new record without an id gets one from this field.
+      idFrom: "title",
+      validate: (data) => {
+        const { title, owner } = data as Record<string, unknown>;
+        if (typeof title !== "string" || typeof owner !== "string") {
+          throw new Error("An action needs a title and an owner.");
+        }
+        return { title, owner };
+      },
+      summarize: ({ title, owner }) => ({
+        title: String(title),
+        searchText: `${title} ${owner}`,
+      }),
+    },
+  ],
+};
+```
+
+Core does the rest. It saves each record in a file of its own, and adds commands, routes, search, and drift:
+
+```bash
+atelier initiative create --title "Outage in May" --playbook incidents
+atelier incidents record upsert actions --initiative outage-in-may --json '{"title": "Add an alert", "owner": "Sam"}'
+atelier incidents record get actions add-an-alert --initiative outage-in-may
+```
+
+`validate` gets what somebody wants to save, and returns what Atelier saves. If it throws an error, nothing is saved, and the user or the agent sees the text. The type `PlaybookBundle` describes everything else that a Playbook can define, such as `alignment` and `archive` for the states of pages and for iterations, `validators`, `roles`, and `checkRecordSave`. The embedded Playbook in [`src/playbooks/hyperagentic/`](https://github.com/fardjad/software-atelier/tree/main/src/playbooks/hyperagentic) uses all of it.
 
 ## Keys for models (`server.ts`)
 
@@ -335,7 +399,10 @@ Atelier registers what you export, with the same id as on the server. If `views`
 
 Use `useDraft(id, empty)` instead of `useState` for text the user types, so that it survives a reload. It is kept for each browser tab and initiative until you set it back to `empty`.
 
-Use `contributorUrl({ extension: "<id>" }, path)` for the address of one of your routes, or `{ playbook: "<id>" }` if you bring a Playbook. `listRecords`, `upsertRecord`, and `deleteRecord` take the same first argument. Attach `data-atelier-target="<kind>:<id>"` on custom rendered cards or SVG elements so Core's comment spotlight highlights them automatically.
+Use `contributorUrl({ extension: "<id>" }, path)` for the address of one of your routes, or `{ playbook: "<id>" }` if you bring a Playbook. `listRecords`, `upsertRecord`, and `deleteRecord` take the same first argument. So that the user can comment on something that you show, give its element one of these attributes:
+
+- `data-atelier-target="<kind>:<id>"` for a thing of your own. A comment about it says which one it was, and the browser highlights it.
+- `data-atelier-artifact="record:<collection>:<id>"` for a card that shows a record. A comment about a text in it then belongs to this record, and `atelier validate` finds the comment if the record is deleted.
 
 ```tsx
 import {
@@ -375,13 +442,42 @@ Your code can import `react`, `react/jsx-runtime`, `software-atelier/client`, an
 
 While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`. A running `atelier listen` does not need a restart if it is holding back work because a Playbook failed to load. It starts again by itself when a file in `extensions/` changes.
 
-## Package entrypoints
+## Share an extension as a package
 
-| Import path                  | Purpose                                                                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, repositories, and `PlaybookServerContext` |
-| `software-atelier/client`    | `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `MeasureList`, `HoverTip`, `useDraft`, and API helpers          |
-| `software-atelier/model`     | Methodology-agnostic Core domain types, `PlaybookBundle` contract, and drift, search, validation, and Markdown patch engines                      |
-| `software-atelier/playbooks` | Embedded `HYPERAGENTIC_PLAYBOOK_BUNDLE` and templates                                                                                             |
-| `software-atelier/cli`       | `runCli(argv, { playbooks })` Core CLI entrypoint (the default executable composition root lives in `src/bin.ts`)                                 |
-| `software-atelier/skill`     | Raw `SKILL.md` file                                                                                                                               |
+To use the same extension in several projects, put its code in an npm package. Each project then has a small folder in `.atelier/extensions/` that takes over what the package exports. For a package `@acme/atelier-incidents`, `server.ts` is:
+
+```ts
+export * from "@acme/atelier-incidents/server";
+```
+
+and `client.tsx` is:
+
+```tsx
+export { default } from "@acme/atelier-incidents/client";
+```
+
+The package has to be installed in the project, for example with `bun add -d @acme/atelier-incidents`. This works with every way to install Atelier.
+
+## Use Atelier as a library
+
+`software-atelier` is also an npm package that you can start from your own program. This one works like `atelier`, and you can pass it more Playbooks. They still need a `client.tsx` in the workspace for their screens:
+
+```ts
+import { startCli } from "software-atelier/cli";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "software-atelier/playbooks";
+
+await startCli(process.argv.slice(2), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES });
+```
+
+`runCli` does the same, but throws an error if a command fails, instead of showing it and ending the program.
+
+You can import these:
+
+| Import path                  | What it has                                                                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, `FilesystemRepository`, and `PlaybookServerContext`                                       |
+| `software-atelier/client`    | What the code for the browser needs: `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `MeasureList`, `HoverTip`, `useDraft`, and functions that call the web app |
+| `software-atelier/model`     | The types of Core, such as `PlaybookBundle`, `Operation`, and `Page`, and its rules for drift, search, validation, and changes of Markdown                                                        |
+| `software-atelier/playbooks` | The embedded Playbook: `EMBEDDED_PLAYBOOK_BUNDLES`, `HYPERAGENTIC_PLAYBOOK_BUNDLE`, and its page templates                                                                                        |
+| `software-atelier/cli`       | `startCli(argv, { playbooks })` and `runCli`, the program without any Playbook                                                                                                                    |
+| `software-atelier/skill`     | The file `SKILL.md`                                                                                                                                                                               |

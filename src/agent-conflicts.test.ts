@@ -245,8 +245,8 @@ describe("a decision that changes", () => {
       expect((await web.body(slug))?.trim()).toBe("5 minutes");
     }
     const { drift } = await web.user.getSnapshot();
-    const stale = drift.nodes.filter((n) => n.driftReasons.length > 0);
-    expect(stale.map((n) => n.id)).toEqual([]);
+    const drifted = drift.nodes.filter((n) => n.driftReasons.length > 0);
+    expect(drifted.map((n) => n.id)).toEqual([]);
   });
 
   test("sends one task if the user changes it and applies it with the button", async () => {

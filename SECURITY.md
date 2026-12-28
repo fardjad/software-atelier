@@ -2,9 +2,9 @@
 
 ## Supported versions
 
-Security fixes are applied to the latest release on the `main` branch.
+Only the latest release gets security fixes. They are made on the `main` branch.
 
-## Exposure tiers
+## Which problems are fixed first
 
 | Tier   | Scope                                                                                                                       | Boundary                                                                    | Triage threshold                                                                |
 | ------ | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -14,9 +14,9 @@ Security fixes are applied to the latest release on the `main` branch.
 
 ## Local use only
 
-`atelier serve` is designed for one person who opens it from the same machine it runs on. It has no login. Authentication is deferred until Atelier supports other setups.
+`atelier serve` is designed for one person who opens it from the same machine it runs on. It has no login. A login comes when Atelier supports other setups.
 
-As a stopgap, the server:
+Until then, the server:
 
 - Listens only on `127.0.0.1`, so other devices cannot connect directly
 - Rejects requests that are not addressed to `localhost`, `127.0.0.1`, or `[::1]`, which blocks DNS rebinding
@@ -25,7 +25,7 @@ As a stopgap, the server:
 These checks do not replace authentication. Known limitations:
 
 - Any program or other user account on the same machine can read and change the workspace.
-- Workspace extensions run with full access to the server and the page.
+- Extensions of a workspace run with your rights, in the web app, in commands, and in the browser. If you start Atelier in a project from somebody else, its extensions run as well.
 - Port forwarding, tunnels, and reverse proxies can make the server available to others, and it cannot tell them apart from you.
 
 A forged comment or signal reaches your coding agent as if you wrote it, so the effect can go beyond the workspace. Do not run the server on a shared machine or make it available through a tunnel or proxy. To share a workspace, [export a static site](docs/user/how-to/export-static-site.md), which is read-only.

@@ -12,6 +12,7 @@ import {
   describeOperation,
 } from "./application/contributors.ts";
 import { actionsOf, isCoreCommand } from "./application/core-commands.ts";
+import { parseImpact } from "./application/impact-input.ts";
 import {
   InitiativeIdError,
   InitiativeNotFoundError,
@@ -396,6 +397,19 @@ Options:
 
 export interface RunCliOptions {
   readonly playbooks?: readonly PlaybookBundle[];
+}
+
+/** Runs a command as a program. If it fails, only the message is shown, and the exit code is 1. */
+export async function startCli(
+  argv: readonly string[],
+  options: RunCliOptions = {},
+): Promise<void> {
+  try {
+    await runCli(argv, options);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
 }
 
 export async function runCli(
@@ -1230,9 +1244,7 @@ export async function runCli(
 
       case "impact save": {
         if (!values.json) throw new Error("Required: --json <path-or-json>");
-        const data = (await readJsonArg(values.json)) as Parameters<
-          typeof service.saveImpact
-        >[0];
+        const data = parseImpact(await readJsonArg(values.json));
         const saved = await service.saveImpact(data);
         const snap = await service.getSnapshot();
         if (verbose) {

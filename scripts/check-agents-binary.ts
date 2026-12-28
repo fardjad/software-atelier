@@ -199,7 +199,12 @@ try {
     new Response(refused.stderr as ReadableStream).text(),
     refused.exited,
   ]);
-  if (code !== 1 || !refusal.includes("## Core: data in Git")) {
+  // Nothing comes before the message, such as the code that threw the error.
+  if (
+    code !== 1 ||
+    !refusal.startsWith("This workspace was saved by an older version") ||
+    !refusal.includes("## Core: data in Git")
+  ) {
     throw new Error(`An old workspace was not refused: ${refusal}`);
   }
   console.log("Passed: An old workspace is refused with the prompt");

@@ -68,6 +68,18 @@ export const OLD_NAMES: readonly OldName[] = [
       /\bworkspace (config|snapshot)\b|\b(snapshot|snap|get|update|save) config\b/g,
     exact:
       /\/api\/(config|snapshot)\b|(?<!\.atelier\/)\bworkspace\.json\b(?! +# version)/g,
+    keep: [
+      {
+        files: /\/filesystem-repository\.ts$/,
+        text: /"workspace\.json"/g,
+        why: "The file with the version of the data, and what the one of an initiative was called",
+      },
+      {
+        files: /\/pi\/instance\.ts$/,
+        text: /\bupdate config\b/g,
+        why: "A function that Pi expects",
+      },
+    ],
   },
   {
     use: "open initiative",
@@ -95,7 +107,6 @@ export const OLD_NAMES: readonly OldName[] = [
         text: /\boutdated\b/g,
         why: "Somebody else saved in between, or a program is older. That is not drift",
       },
-      { text: /\boutdated revision\b/g, why: "Somebody else saved in between" },
       {
         files: /^src\/infrastructure\/(agents|web\/client\/agents)\//,
         text: /\boutdated\b/g,
@@ -135,7 +146,7 @@ export const OLD_NAMES: readonly OldName[] = [
     keep: [
       {
         files:
-          /^src\/infrastructure\/(agents|web\/(server|local|client\/(agents\/|api|drafts|main|shown-initiative)))|^src\/testing\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|cli)\.md$/,
+          /^src\/infrastructure\/(agents|web\/(server|local|client\/(agents\/|api|drafts|main|shown-initiative)))|^src\/testing\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents)\.md$/,
         why: "A request to a web server or a model",
       },
       {
@@ -181,7 +192,8 @@ export const OLD_NAMES: readonly OldName[] = [
     words: /\bconversations?\b/g,
     keep: [
       {
-        files: /^src\/infrastructure\/agents\//,
+        files:
+          /^src\/infrastructure\/agents\/|^src\/agent-instances\.test\.ts$/,
         why: "What an instance and its model said to each other",
       },
       {
@@ -301,7 +313,7 @@ export const OLD_NAMES: readonly OldName[] = [
   {
     use: "the new commands, as `atelier --help` lists them",
     exact:
-      /\b(list-pages|get-page|upsert-page|patch-page|delete-page|scaffold-docs|list-initiatives|new-initiative|use-initiative|update-config|list-iterations|list-playbooks|list-templates|impact-report|save-impact-report|(?<!\/)export-static)\b|\bagents set-tools\b|\bcontext --for\b|\batelier (ack|renew|release|overview|context|snapshot|record|agents)\b|\batelier result(?! (list|get)\b)|--lease\b|\brecord\b[^`]* --collection\b/g,
+      /\b(list-pages|get-page|upsert-page|patch-page|delete-page|scaffold-docs|list-initiatives|new-initiative|use-initiative|update-config|list-iterations|list-playbooks|list-templates|impact-report|save-impact-report|export-static(?!-site))\b|\bagents set-tools\b|\bcontext --for\b|\batelier (ack|renew|release|overview|context|snapshot|record|agents)\b|\batelier result(?! (list|get)\b)|--lease\b|\brecord\b[^`]* --collection\b/g,
     keep: [
       {
         files: /^src\/commands\.test\.ts$/,
@@ -324,25 +336,9 @@ export const OLD_NAMES: readonly OldName[] = [
   },
 ];
 
-/** The instructions for an upgrade have to say what something was called before. */
+/** Files about the past: the instructions for an upgrade, and the results of measurements. */
 const NAMES_THE_PAST =
-  /^src\/application\/(core-upgrades|upgrade-gate)\.ts$|^src\/playbooks\/[^/]+\/upgrades\.ts$|^src\/upgrade-gate\.test\.ts$|^src\/testing\/exports-0\.2\.0\.json$/;
-
-/** The part of the project that a file belongs to. */
-export function areaOf(file: string): string {
-  const areas: readonly (readonly [RegExp, string])[] = [
-    [/\.test\.tsx?$|^src\/testing\//, "Tests"],
-    [/^src\/model\//, "Model"],
-    [/^src\/application\//, "Application"],
-    [/^src\/playbooks\//, "Playbook"],
-    [/^src\/(infrastructure\/web\/client\/|client\.ts)/, "Browser"],
-    [/^src\/(cli|bin)\.ts$/, "Command line"],
-    [/^src\//, "Infrastructure"],
-    [/^(SKILL|AGENTS)\.md$|^references\//, "Instructions"],
-    [/\.md$/, "Documentation"],
-  ];
-  return areas.find(([path]) => path.test(file))?.[1] ?? "Scripts";
-}
+  /^src\/application\/(core-upgrades|upgrade-gate)\.ts$|^src\/playbooks\/[^/]+\/upgrades\.ts$|^src\/upgrade-gate\.test\.ts$|^src\/testing\/exports-0\.2\.0\.json$|^scripts\/measurements\/[^/]+\.json$/;
 
 export interface Place {
   readonly file: string;

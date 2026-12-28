@@ -1,0 +1,91 @@
+# How built-in agents behave
+
+Atelier has agents of its own. Core runs them, and the Playbook of the initiative defines most of their roles. [Run built-in agents](../how-to/run-agents.md) shows how to start and use them. This page has the details.
+
+## The controller and its instances
+
+The controller runs the agents of one initiative. It connects to the web app, which has to run on the same machine. Each initiative can have one controller. If the web app restarts, the controller connects again. If the web app stays away, the agents pause before somebody else could get their tasks. When the controller stops, its unfinished tasks are available again.
+
+Each instance of a role is a process of its own, which runs [Pi](https://github.com/earendil-works/pi). It works in the folder of your project, and its commands run with your rights. Everything that it starts ends with its task, also servers in the background. On Windows, a command that the agent left running in the background is not found and keeps running.
+
+Each role has a minimum and a maximum number of instances in its settings. When a task arrives and all instances are in use, another one starts, up to the maximum. Further tasks wait in line, and the Agents screen says why. An instance above the minimum stops when it was idle for the time in the settings. You can also start one or shut one down. An instance that waits for your answer counts toward the maximum.
+
+## Settings of a role
+
+The settings of each role are saved in `initiatives/<id>/roles/<role>.json` in the workspace, which you can share through Git. Your own model and thinking level stay on your machine, in `.local/agents/personal.json`, and take priority. You change all of them in the browser, under **Agents > Settings**. A change applies from the next task on, except for a higher cost limit, which applies right away.
+
+A reload makes an instance load skills, MCP servers, and instructions again, and its context stays. A restart replaces its process, with the current settings and an empty context. You can do both for one instance, for all instances of a role, or for all of them. A working instance does it after its task, or you choose to restart it now, which stops the task. Changed settings of a role reload its instances by themselves. If you turn its shell on or off, they restart.
+
+## Skills, MCP servers, and trust
+
+Agents get the instructions of the project, such as its `AGENTS.md`, and the skills and MCP servers from your setup of Pi: `~/.agents/skills/`, `~/.pi/agent/skills/`, and `~/.pi/agent/mcp.json`. They do not load your other settings, extensions, or logins of Pi.
+
+A project can bring its own in `.agents/skills/`, `.pi/skills/`, and `.pi/mcp.json`. They can run programs, so the controller asks once whether you trust the project, in the browser and in its terminal. Your answer is saved in `~/.config/atelier/trusted-projects.json`, outside the project.
+
+MCP servers from your own setup start in the folder of the project, as in Pi, so a server that runs with `bun` or `npx` reads the configuration of the project.
+
+You sign in to MCP servers under **Agents > Connections**, once for all agents of the initiative. The page also shows which servers work and which tools they have. The logins are kept in the password store of your system. An instance gets the current token of a server and never what renews it. Atelier registers itself with each service as "Atelier". If a service does not allow that, set `oauth.clientId` for the server in `mcp.json`.
+
+`atelier role set-tools` and the settings turn skills, servers, and single tools off for a role. A server without a choice of tools offers all of them, including ones that it adds later.
+
+## Access to models
+
+You enter a key and its address under **Agents > Connections**. The controller keeps them in the password store of your system, separately for each initiative, and for each role that has its own key. A key is only sent to the address that you entered it for, so you have to enter it again if you change the address.
+
+On a machine without a password store, set `ATELIER_MODEL_KEY` before you start the controller. It contains the key, or an address and a key with a space between them. It applies to the initiative that you start the controller for. What you enter in the browser is then forgotten when the controller stops.
+
+Atelier does not use other keys that are set in your terminal, such as `OPENROUTER_API_KEY`, or logins from Pi. An extension can [supply the key](../how-to/extend-atelier.md#keys-for-models-serverts) instead.
+
+## Costs and limits
+
+Atelier records the tokens and the cost of every request to a model, and shows them for each role, each task, and the initiative under **Costs**. These numbers stay on your machine, in `.local/agents/usage/`. If the service does not say what a request cost, the cost comes from its price list, so it can differ from your invoice. Without a price, the cost is unknown.
+
+Each role has a limit for what one task may cost. The agent stops there and asks you, and it continues when you allow more in its console or in the settings. You can also set a limit for each day under **Costs**, which is off until you enter an amount. When it is reached, running tasks finish, and no new task starts until you allow more or the next day begins on the clock of your machine. This includes messages in a console. Atelier checks limits between requests, so one large request can go over a limit, and unknown costs do not count.
+
+## Consoles
+
+You can type to an agent in its console in the browser. What you type while it works changes its current tasks, and with Alt+Enter it waits until they are done. If the agent has nothing to do, your message is a new task that knows what was said before, until you type `/clear` or the agent gets another task. Esc stops it.
+
+If an agent needs something from you, it asks a question. You can answer in its console or on the page with the open questions, and the agent then continues. Until then, it keeps the project files and the page that it is changing, and other tasks that need them say what they wait for. Pages that it cannot finish yet show the question. If the instance ends in the meantime, both become free, and another instance continues once you answer.
+
+## Replies to a comment
+
+With **Auto**, a reply goes to the role or agent that handled the thread last. If one of its instances still has the thread in its context, it continues there and learns which pages and records changed since then. An instance keeps its context for the idle time in the settings of its role, unless another task needs the instance. Otherwise the task starts with an empty context and gets the earlier comments with their results. Changing the model or the instructions of a role also empties the context.
+
+Comments about the same page that you send together go to one instance, and each gets its own result.
+
+## The researcher
+
+Agents can send the researcher with a question, for example which tests fail. The researcher runs the commands in its own context with its own model, so only a short answer reaches the agent that asked. Its cost counts toward the task of that agent. A sent researcher starts even if the maximum is reached. If it cannot work, the agent learns why and goes on without it. When you stop the agent, its researcher stops as well.
+
+## Files, pages, and commits
+
+One task at a time changes the files of the project. If such a task ends early, nothing is reverted. The next agent that edits files learns which ones were changed. If two tasks are about the same page or record, the second one waits until the first is finished, and then starts with what the first one changed and why. If your tasks contradict each other, agents are told to ask you which one counts.
+
+Agents commit only if the project or you tell them to. They are told to add only the files of their task, by name, and only one agent commits at a time. A `git add` or `git commit` that you run yourself is not coordinated with them.
+
+The file tools of agents refuse to open `.env` files, except templates such as `.env.example`, and the instructions tell agents not to read them. An agent with a shell can still do it.
+
+## Work of the embedded Playbook
+
+**Decisions.** An agent can accept a decision if you tell it to, and the decision then shows your message. If a decision changes while an agent applies it, Atelier refuses the next save of that agent, closes the task, and sends a new one for the new version. The new task also names the pages that were already changed.
+
+**Plans.** An agent checks the acceptance criteria of a step before it finishes the step, and reports each result. A step with a failed check cannot be finished as done, and a criterion that nobody reported is shown as not run. Before an agent runs checks, it takes the project files, so that nobody changes them in the meantime.
+
+**Reviews.** If a review finds a problem in an earlier step, the review fails, and the steps after it do not start. A button on the plan page then sends the findings to that step. Afterwards the review runs again, and the rest of the plan follows.
+
+**Build report.** When agents share the steps of a plan, Atelier sends one more task to the editor once no step is unfinished. The editor has the checks of the plan run and submits the report, which also says what is left. A single step that you run creates no report. If you try a step again, it still belongs to its execution, so a new report follows. If your own agent does the whole plan, it submits the report itself.
+
+**Self-Dev.** A comment about Atelier itself goes to the implementer, which changes its source. If the web app does not come back after such a change, the controller lists the changed files in its terminal, so that you can repair them. The controller and its instances keep the code that they started with, and the browser tells you when to restart them.
+
+## What stays on your machine
+
+What the agents did is saved in `.local/agents/runs/`, and Git ignores it. The web app shows it for the last 200 tasks of an initiative. It contains the output of commands, so it can also contain what those printed. Atelier only removes the key for the models from it.
+
+## If you start Atelier from its source
+
+Bun loads the `.env` files and the `bunfig.toml` of the folder where it starts, and a `bunfig.toml` can run code. The installed `atelier` program turns that off. If you start `src/bin.ts` with `bun` yourself, add the options, because the controller refuses to start without them:
+
+```sh
+bun --no-env-file --config=/dev/null src/bin.ts controller --initiative <id>
+```

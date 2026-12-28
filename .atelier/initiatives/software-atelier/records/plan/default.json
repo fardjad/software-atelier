@@ -995,7 +995,9 @@
         "id": "names-docs",
         "title": "Rewrite the documentation",
         "description": "Read and rewrite the README, everything in `docs`, `SKILL.md`, the references, and `SECURITY.md`. Describe Atelier as it is now, with the words of the glossary, and fix what is stale or missing on the way. Describe Core and each Playbook in separate parts. Add a glossary page for readers who do not have this workspace, and explain what happens when Atelier asks for an upgrade, for users and for authors of Playbooks. Check that the instructions for upgrading from 0.2.0 are complete, because an agent has to follow them without this workspace. Update the user guide for extensions with working examples. At the end, remove the counts from the check for names, so that it allows nothing that is not on the list of exceptions.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T04:43:24.380Z",
+        "note": "Rewrote the README and the documentation with the words of the glossary. Core, the embedded Playbook, and extensions have separate parts.\n\n**New pages:** a glossary with all 60 terms, how to upgrade a workspace, and how built-in agents behave. The last one has the details that made the command reference hard to read.\n\n**Upgrade from 0.2.0:** a fresh agent followed only the printed text on trial data with an extension. The result was valid except for one broken link that was there before, and the extension works in the browser. I corrected what it found unclear.\n\n**Found while running the examples, and fixed:** `impact save` saved half of its input before it failed. The standalone program printed its own minified code before each error, also before the text for an upgrade. The tutorial named phases and a page that a new initiative does not have.\n\n**Names check:** it has no counts any more. A place that may keep an old word is on the list of exceptions with its reason.",
         "role": "implementer",
         "dependsOn": [
           "names-decisions"
@@ -1005,7 +1007,100 @@
           "Every command and example in the documentation was run",
           "The glossary page matches the glossary of this initiative. A test compares them",
           "`bun run check` and `bun test src/names.test.ts` pass"
-        ]
+        ],
+        "result": {
+          "next": "For the final review: the corrections to the upgrade text after the trial were not tried again by an agent. They are in core-upgrades.ts (id of an extension, namespace, contributorUrl, done tasks) and upgrade-gate.ts (new ids at the end). startCli in cli.ts is new, and src/docs.test.ts checks links, glossary, and one example.",
+          "changes": {
+            "files": [
+              "README.md",
+              "SECURITY.md",
+              "SKILL.md",
+              "docs/README.md",
+              "docs/maintainers/how-to/releasing.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/export-static-site.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/how-to/run-agents.md",
+              "docs/user/how-to/upgrade-a-workspace.md",
+              "docs/user/reference/built-in-agents.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/glossary.md",
+              "docs/user/tutorials/getting-started.md",
+              "references/plan-report-contract.md",
+              "scripts/check-agents-binary.ts",
+              "scripts/standalone-entries.ts",
+              "src/agent-conflicts.test.ts",
+              "src/agent-tools.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/core-upgrades.ts",
+              "src/application/impact-input.ts",
+              "src/application/task-routing.ts",
+              "src/application/upgrade-gate.ts",
+              "src/bin.ts",
+              "src/cli.test.ts",
+              "src/cli.ts",
+              "src/commands.test.ts",
+              "src/comments.test.ts",
+              "src/docs.test.ts"
+            ],
+            "fileCount": 49,
+            "artifacts": [
+              "page:choose-the-agent",
+              "page:grilling-loop",
+              "page:models-for-capabilities",
+              "page:open-problems",
+              "page:problem-no-permissions",
+              "record:decisions:a-failed-review-stops-the-plan",
+              "record:decisions:a-signal-brings-the-context-it-needs",
+              "record:decisions:addresses-contain-the-initiative",
+              "record:decisions:agents-bring-their-own-integrations",
+              "record:decisions:agents-cite-the-project-for-each-fact",
+              "record:decisions:agents-only-use-access-from-atelier",
+              "record:decisions:an-agent-can-have-its-own-model-access",
+              "record:decisions:atelier-is-for-local-use-only",
+              "record:decisions:atelier-manages-the-access-to-models",
+              "record:decisions:built-in-agents-are-optional-and-use-pi",
+              "record:decisions:built-in-agents-embed-the-pi-sdk",
+              "record:decisions:claims-expire-after-thirty-minutes",
+              "record:decisions:comments-stay-with-the-text-they-quote",
+              "record:decisions:core-and-playbooks-register-operations",
+              "record:decisions:core-runs-agents-and-playbooks-define-them",
+              "record:decisions:decisions-and-plans-belong-to-the-playbook",
+              "record:decisions:each-agent-has-its-own-skills-and-tools",
+              "record:decisions:each-extension-has-its-own-routes",
+              "record:decisions:each-plan-step-has-one-capability",
+              "record:decisions:extensions-share-one-folder-layout",
+              "record:decisions:extensions-without-a-playbook-have-their-own-place",
+              "record:decisions:findings-go-back-up-to-a-limit",
+              "record:decisions:generated-ids-are-random",
+              "record:decisions:keys-stay-in-the-password-store-of-the-system",
+              "record:decisions:manage-running-agents-in-the-browser"
+            ],
+            "size": 354471
+          },
+          "checks": [
+            {
+              "check": "Every page was read in full",
+              "result": "passed"
+            },
+            {
+              "check": "Every command and example in the documentation was run",
+              "result": "not-run",
+              "note": "almost all were run in trial workspaces or by tests. Not run: page delete and record delete with a real page or record, because a safety check refused deletions, the commands that install Atelier from the internet, and publishing a release"
+            },
+            {
+              "check": "The glossary page matches the glossary of this initiative. A test compares them",
+              "result": "passed",
+              "note": "src/docs.test.ts"
+            },
+            {
+              "check": "`bun run check` and `bun test src/names.test.ts` pass",
+              "result": "passed",
+              "note": "also typecheck, 440 tests, and check:binary"
+            }
+          ],
+          "taskId": "sig-944d606d.5"
+        }
       },
       {
         "id": "names-review-final",
@@ -1092,7 +1187,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T04:32:44.583Z"
+    "updatedAt": "2026-12-28T04:43:24.380Z"
   },
-  "updatedAt": "2026-12-28T04:32:44.663Z"
+  "updatedAt": "2026-12-28T04:43:24.463Z"
 }

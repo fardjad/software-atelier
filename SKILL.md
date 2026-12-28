@@ -117,9 +117,12 @@ atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 
 ## Documentation and references
 
-- `docs/user/reference/cli.md` (all commands, those of Playbooks and extensions, and install methods)
+- `docs/user/reference/cli.md` (all commands with their options, and how to install Atelier)
+- `docs/user/reference/glossary.md` (what the words mean)
+- `docs/user/reference/built-in-agents.md` (settings, limits, and special cases of built-in agents)
+- `docs/user/how-to/upgrade-a-workspace.md` (what the user does when Atelier asks for an upgrade)
 - `docs/user/explanation/architecture.md` (what Core, the embedded Playbook, and extensions each do)
 - `docs/user/how-to/extend-atelier.md` (the layout of `.atelier/extensions/<id>/`, its command and routes, and what it can add to the browser)
-- `docs/user/how-to/run-agents.md` (built-in agents, their settings, and what their instructions cannot prevent)
+- `docs/user/how-to/run-agents.md` (how the user starts and uses built-in agents, and what instructions cannot prevent)
 - `docs/user/how-to/export-static-site.md` (a website that shows an initiative and cannot change it, with `atelier export`)
 - `references/grilling.md`, `references/domain-modeling.md`, `references/architecture-lens.md`, `references/plan-report-contract.md`, `references/unslop.md`

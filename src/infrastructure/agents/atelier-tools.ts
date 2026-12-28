@@ -128,7 +128,7 @@ const TOOLS: readonly Tool[] = [
   tool(
     "atelier_search",
     "Search",
-    "Searches the pages, records, comments, and documents of the workspace.",
+    "Searches the pages, records, and comments of the workspace, and the documentation of the project.",
     z.object({
       query: z.string().min(1),
       collection: z.string().optional(),

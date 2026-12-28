@@ -1,6 +1,6 @@
 # Releasing Atelier
 
-Releases publish to npm (with OIDC provenance), compile standalone binaries, and create a GitHub Release automatically whenever `"version"` in `package.json` is bumped on `main`.
+A new `"version"` in `package.json` on `main` starts a release. A workflow then publishes to npm, builds the standalone programs, and creates a GitHub Release.
 
 ## One-time repository setup
 
@@ -13,12 +13,13 @@ Releases publish to npm (with OIDC provenance), compile standalone binaries, and
 
 ## Cutting a release
 
-1. Update `"version"` in `package.json` (for example `0.2.0`).
+1. Update `"version"` in `package.json` (for example `0.3.0`). If the data of Core or of the embedded Playbook changed, check that its data version is higher as well, and that the instructions for the upgrade are complete. They are in `src/application/core-upgrades.ts` and `src/playbooks/hyperagentic/upgrades.ts`.
 2. Verify locally:
    ```bash
    bun run check
    bun run typecheck
    bun test
+   bun run check:binary
    npm pack --dry-run
    ```
 3. Commit and push to `main`.

@@ -25,7 +25,7 @@ const KNOWN = {
   },
 };
 
-describe("atelier agents", () => {
+describe("tools of a role", () => {
   let workspaceDir = "";
   let service: AtelierService;
   beforeEach(async () => {

@@ -7,6 +7,7 @@ import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
+import { parseImpact } from "../../application/impact-input.ts";
 import {
   InitiativeIdError,
   InitiativeNotFoundError,
@@ -22,7 +23,6 @@ import {
   type NewTask,
   type PageType,
   type PhaseId,
-  type RecordedMeasure,
   RevisionConflictError,
   type SearchRecordKind,
   type SearchScopeFilter,
@@ -160,31 +160,6 @@ const signalEmitSchema = z.object({
       target: commentTargetSchema.optional(),
       message: z.string().min(1),
       metadata: z.record(z.string(), z.unknown()).optional(),
-    }),
-  ),
-});
-
-const impactSaveSchema = z.object({
-  summary: z.string().default(""),
-  outcome: z
-    .enum(["validated", "partial", "not-validated", "insufficient-data"])
-    .nullable()
-    .optional(),
-  recordedMeasures: z.array(
-    z.object({
-      id: z.string().min(1),
-      name: z.string().min(1),
-      target: z.string().default(""),
-      baseline: z.string().optional(),
-      timeframe: z.string().optional(),
-      dataSource: z.string().optional(),
-      extractionTool: z.string().optional(),
-      observed: z.string().default(""),
-      status: z.enum(["met", "at-risk", "missed", "pending"]),
-      evidence: z.string().optional(),
-      numericValue: z.number().optional(),
-      numericTarget: z.number().optional(),
-      unit: z.string().optional(),
     }),
   ),
 });
@@ -688,16 +663,9 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(await service.closeIteration(body.summary));
   });
 
-  own.post("/impact", async (c) => {
-    const parsed = impactSaveSchema.parse(await c.req.json());
-    return c.json(
-      await service.saveImpact({
-        summary: parsed.summary,
-        ...(parsed.outcome ? { outcome: parsed.outcome } : {}),
-        recordedMeasures: parsed.recordedMeasures as readonly RecordedMeasure[],
-      }),
-    );
-  });
+  own.post("/impact", async (c) =>
+    c.json(await service.saveImpact(parseImpact(await c.req.json()))),
+  );
 
   app.route(INITIATIVE_ROUTE, own);
 

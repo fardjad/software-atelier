@@ -146,8 +146,8 @@ describe("commands in texts", () => {
         ? null
         : words.join(" ");
     }
-    // The command of any Playbook or extension, or of the one in the guide.
-    if (command === "<id>" || command === "reviews") return null;
+    // The command of any Playbook or extension, or of one in the guide.
+    if (["<id>", "reviews", "incidents"].includes(command)) return null;
     if (!isCoreCommand(command)) return words.join(" ");
     return isKnown(actionsOf(command), rest) ? null : words.join(" ");
   }

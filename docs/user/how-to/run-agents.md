@@ -1,6 +1,6 @@
 # Run built-in agents
 
-Atelier has agents of its own that work on your comments, decisions, and plans. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service. If you turn off shell commands for a role, it needs [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd) on your computer to search files.
+Atelier has agents of its own that work on your comments, decisions, and plans. Each one runs a role, such as the editor. You need a key for a model service, such as [OpenRouter](https://openrouter.ai/). Using models costs money, which you pay to that service. If you turn off shell commands for a role, it needs [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd) on your computer to search files.
 
 You can still use your own coding agent, also together with the built-in ones. See [Use your own agents](#use-your-own-agents).
 
@@ -15,7 +15,7 @@ Then write a comment on a page and send it. Under **Agents**, you see who works 
 
 ## Choose a role or an agent
 
-A role is the setup for one kind of work, with its own instructions, model, tools, and limits. Each instance runs one role.
+A role is the setup for one kind of work, with its own instructions, model, tools, and limits. Core has the assistant, and the embedded Playbook adds the others. Another Playbook can have other roles.
 
 | Role        | Work                                                          |
 | ----------- | ------------------------------------------------------------- |
@@ -63,7 +63,7 @@ With **Auto**, Atelier uses a role that runs first, and your own agents get the 
 
 - Open an instance to see its console, and type to it. A message changes what it is doing, and Alt+Enter sends one for afterwards. Esc stops it.
 - An agent asks you if it needs a decision. Answer in its console or on the page with the open questions.
-- Reply to a comment to continue the conversation.
+- Reply to a comment to continue its thread.
 - Set a limit for each task in the settings of a role, and one for each day under **Costs**.
 
 ## Add instructions, skills, and MCP servers
@@ -97,7 +97,7 @@ To do a single round without a check, turn off **Repeat until nothing important 
 
 ## Execute a plan
 
-Each step of a plan names a role, such as `implementer` or `reviewer`. It can name the steps that come first and what has to be true when it is done. **Execute Actionable** sends all open steps. Afterwards, the editor has the checks of the plan run and submits a build report.
+Each step of a plan names a role, such as `implementer` or `reviewer`. It can name the steps that come first and what has to be true when it is done. The button **Execute** at the top of the plan sends all open steps, and says how many there are. Afterwards, the editor has the checks of the plan run and submits a build report.
 
 A review fails if the plan is not met, or if it finds a problem that can happen in realistic use or that an attacker could cause. Smaller problems are only mentioned in its result. If a review fails, a button on the plan page sends its findings to the step that has to be fixed, and the review runs again.
 
@@ -113,6 +113,7 @@ Every role has a shell until you turn it off in its settings. Use agents only on
 
 ## Look things up
 
-- [Commands and behavior of agents](../reference/cli.md#agent-commands)
+- [How built-in agents behave](../reference/built-in-agents.md), with all limits and special cases
+- [Commands for agents](../reference/cli.md#agents)
 - [Supply a key with an extension](extend-atelier.md#keys-for-models-serverts)
 - [How the controller and the web app work together](../explanation/architecture.md#built-in-agents)
