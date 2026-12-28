@@ -4,8 +4,8 @@
   "target": "100% passing (0 Core file edits)",
   "observed": "100% passing: custom rfcs collection, declarative alignment settlement, archive snapshot, /api/ext/rfc-workflow/ping isolation, and duplicate-namespace rejection",
   "status": "met",
+  "evidence": "bun test m-second-playbook-proof passed",
   "numericValue": 100,
   "numericTarget": 100,
-  "unit": "%",
-  "evidence": "bun test m-second-playbook-proof passed"
+  "unit": "%"
 }

@@ -1099,7 +1099,9 @@
         "id": "chain-docs",
         "title": "Document chains",
         "description": "The documentation explains chains, with one example from a problem to the iteration, and the tutorial follows it. It says when a page is settled, what drifts, how to archive a page without a chain, and that an iteration gets a copy of a page that another chain still needs. The CLI reference (`docs/user/reference/cli.md`) explains `--keep` and `--add` of `iteration close`, and `list-chains`. The guide for extensions explains the groups, the first place for a view, the function that opens the dialog, the place for a whole iteration, the check before a record is deleted, and the new field of templates.\n\nThe glossary gets the term Chain, in the workspace and in the documentation. The terms Page state and Iteration say what is settled and archived now.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T11:22:18.640Z",
+        "note": "The glossary and the explanation say what keeps a chain open after you decided on no work, and which problems a model counts for.",
         "role": "engineer",
         "dependsOn": [
           "chain-agents"
@@ -1116,31 +1118,36 @@
           "The checks under **Before you finish** pass, and the step is committed locally"
         ],
         "result": {
-          "next": "The section \"The chain of a problem\" is in docs/user/explanation/architecture.md. The glossary page is made from the records of the workspace.",
+          "next": "Only texts changed.",
           "changes": {
-            "files": [
-              "docs/README.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/cli.md",
-              "docs/user/reference/glossary.md",
-              "docs/user/tutorials/getting-started.md",
-              "src/docs.test.ts"
-            ],
-            "fileCount": 7,
-            "artifacts": [
-              "record:glossary:term-chain",
-              "record:glossary:term-iteration",
-              "record:glossary:term-page-state",
-              "record:glossary:term-plan-step"
-            ],
-            "size": 34939
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
           },
-          "taskId": "sig-81737c3c.13"
-        },
-        "findings": {
-          "from": "chain-review",
-          "text": "The whole scenario works: all ten gaps are the same in the browser and the CLI, only the finished chain moves into the iteration, and it keeps the earlier text. Four defects have to be corrected.\n1. Chains list: \"Answer the question\" can scroll the whole app, so the header leaves the window and does not come back. \"Open the plan\" opens the top of the plan and not the open step.\n2. Iteration: if a page without a chain is archived and it shows an open question, the question then belongs to other chains and reopens finished ones. The default title also counts no copies, but the header does.\n3. State of a chain: an archived step that was saved without a status counts as not done, and nothing in the browser corrects it.\n4. Documentation: the glossary and the explanation say that a chain ends as soon as you decide on no work. It also needs its open steps and questions to be done."
+          "checks": [
+            {
+              "check": "`bun test src/names.test.ts src/docs.test.ts` passes",
+              "result": "passed"
+            },
+            {
+              "check": "The documentation shows the same names as the browser",
+              "result": "passed"
+            },
+            {
+              "check": "Somebody who follows the tutorial in an empty folder ends with an archived chain",
+              "result": "passed"
+            },
+            {
+              "check": "The CLI reference describes `--keep`, `--add`, and `list-chains` as `atelier --help` and the operation do",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-9280011d.4"
         }
       },
       {
@@ -1213,7 +1220,9 @@
         "id": "chain-review",
         "title": "Review the whole chain",
         "description": "On a copy, create a problem and a discussion that names it. Propose and accept a decision that names the problem and requires work. Mark a model as needed and write one that names the discussion. Add a step that carries out the problem, finish it, and select only this chain in Close iteration.\n\nOn the way, reach each of the ten gaps of the step \"Work out the state of each chain\". This includes an open question on the problem, one from a grilling of the discussion, and a page of the chain that is drifted. At each gap, compare the browser and the CLI, and follow **Next**. Also end a second chain without work, which shares the discussion. After closing, change the discussion and look at its copy in the iteration.\n\nRead the code and documentation. Change nothing in the project. If something is wrong, name the step that has to correct it.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T11:28:52.720Z",
+        "note": "All four corrections work, and nothing that was checked broke. All ten gaps are the same in the browser and the CLI, and only the finished chain moves into the iteration, with the earlier text of the shared discussion. Two small points are in Small jobs. Not checked: the static export, an extension that replaces a template, use by keyboard only, and built-in agents.",
         "role": "reviewer",
         "dependsOn": [
           "chain-ours",
@@ -1232,49 +1241,30 @@
           "All tests pass"
         ],
         "result": {
-          "next": "Correct these, and add a test for each where the code can be tested. Then the review looks at the corrections only and runs all checks.",
+          "next": "The first chains that can go into an iteration are the two of this plan and \"Every agent can do everything\".",
           "changes": {
             "files": [],
             "fileCount": 0,
             "artifacts": [
-              "page:discussions",
-              "page:find-your-way",
-              "page:open-problems",
-              "page:problem-grilling-visibility",
-              "page:problem-half-saved",
-              "page:problem-large-outputs",
-              "page:problem-long-task-context",
-              "page:problem-no-permissions",
-              "page:problem-notice-without-help",
-              "page:problem-old-decision",
-              "page:problem-old-release",
-              "page:problem-reload-misses-skill",
-              "page:problem-settled-too-early",
-              "page:problem-two-reviews",
-              "page:problem-unanchored-only-in-page",
-              "page:problem-visible-chain",
-              "page:problem-windows-commands",
-              "page:small-jobs",
-              "record:chains:chain-problem-half-saved",
-              "record:chains:chain-problem-large-outputs",
-              "record:chains:chain-problem-long-task-context",
-              "record:chains:chain-problem-no-permissions",
-              "record:chains:chain-problem-notice-without-help",
-              "record:chains:chain-problem-old-decision",
-              "record:chains:chain-problem-old-release",
-              "record:chains:chain-problem-reload-misses-skill",
-              "record:chains:chain-problem-settled-too-early",
-              "record:chains:chain-problem-two-reviews",
-              "record:chains:chain-problem-unanchored-only-in-page",
-              "record:chains:chain-problem-visible-chain"
+              "page:small-jobs"
             ],
-            "size": 58271
+            "size": 1530
           },
-          "taskId": "sig-81737c3c.15"
-        },
-        "findings": {
-          "from": "chain-review",
-          "text": "The whole scenario works: all ten gaps are the same in the browser and the CLI, only the finished chain moves into the iteration, and it keeps the earlier text. Four defects have to be corrected.\n1. Chains list: \"Answer the question\" can scroll the whole app, so the header leaves the window and does not come back. \"Open the plan\" opens the top of the plan and not the open step.\n2. Iteration: if a page without a chain is archived and it shows an open question, the question then belongs to other chains and reopens finished ones. The default title also counts no copies, but the header does.\n3. State of a chain: an archived step that was saved without a status counts as not done, and nothing in the browser corrects it.\n4. Documentation: the glossary and the explanation say that a chain ends as soon as you decide on no work. It also needs its open steps and questions to be done."
+          "checks": [
+            {
+              "check": "At each of the ten gaps, the list, the line on the page, the sidebar, and `list-chains` name the same one, and **Next** opens the place where it can be closed. Without a page for a line, the other three agree",
+              "result": "passed"
+            },
+            {
+              "check": "Only the finished chain moves into the iteration, and the iteration keeps the earlier text of the shared discussion",
+              "result": "passed"
+            },
+            {
+              "check": "All tests pass",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-9280011d.5"
         },
         "rounds": {
           "max": 3,
@@ -1362,7 +1352,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T11:22:18.283Z"
+    "updatedAt": "2026-12-28T11:28:52.720Z"
   },
-  "updatedAt": "2026-12-28T11:22:18.363Z"
+  "updatedAt": "2026-12-28T11:28:52.805Z"
 }

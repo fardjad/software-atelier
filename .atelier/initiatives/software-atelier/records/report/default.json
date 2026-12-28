@@ -3,73 +3,64 @@
   "collection": "report",
   "data": {
     "status": "passed",
-    "summary": "Code, browser, commands, routes, instructions, and documentation now use the words of the glossary. All 14 steps are done, all 7 checks pass, and Codex passed the final review. The number of old words without a written reason was 2,333 at the start and is 0 now. Whether the words are clear to you is measured by your comments in the two weeks after this plan.",
+    "summary": "Atelier shows the chain of each problem: its discussion, its model, its steps in the plan, and what is missing first. All 15 steps are done, and all 6 checks pass. A separate agent reviewed the work twice. The first review found four defects, which are corrected. All 14 open problems of this workspace have chains, and three of them are finished.",
     "builtItems": [
-      "A test finds old names in code, labels, help texts, instructions, documentation, and names of files. A place may only keep one if the list in `src/testing/old-names.ts` gives the reason.",
-      "The upgrade gate replaces migrations. If the data of a workspace is older, Atelier stops, changes nothing, and prints instructions for a coding agent. This was tried from version 0.2.0 with fresh agents that only had this text.",
-      "Roles replace capabilities. A plan step names one role, and there is a new one, the engineer, for hard code steps.",
-      "Initiatives and decisions have ids that people can read, such as `software-atelier`. Every address in the browser and every route names its initiative.",
-      "The commands have groups, such as `atelier page get`. Everything that a Playbook or an extension registers is in a command of its own, such as `atelier hyperagentic record get plan`.",
-      "Each Playbook brings its own overview, cover of a phase, and Atelier Impact. Exports contain the code of extensions.",
-      "All 142 accepted decisions were compared with the code. Four differences were fixed in the code, and 32 explanations or links were corrected. Five verdicts got new names, with your approval.",
-      "The documentation is rewritten, with separate parts for Core, the embedded Playbook, and extensions. New are a glossary, a guide for upgrades, and a reference for built-in agents."
+      "Decisions name their problems, steps name the pages that they carry out, and a record says if a problem needs a model. Chains follow from these links, and nobody has to maintain a list.",
+      "The view Chains lists all problems with their first gap and with the action that closes it. The line above the text of a page and By problem in the sidebar show the same.",
+      "A page depends only on the pages that it names, so a change to one problem no longer marks the discussions of the others as drifted.",
+      "A page is settled when its own chain is finished, and no longer when the last plan is finished.",
+      "Close iteration takes whole chains. A page that another chain still needs stays, and the iteration gets a copy that keeps its text, diagrams, and questions. Pages without a chain can be added by hand.",
+      "Core only knows groups of pages. Another Playbook can use the same switch in the sidebar and the same dialog with groups of its own.",
+      "All agents get the same rules for these links, and an agent with a step sees its problem and decisions. The tutorial follows one problem to the archive, and a test runs its commands."
     ],
     "checkResults": [
       {
         "checkId": "check-names",
         "passed": true,
-        "details": "76 tests pass. No old word is left without a reason."
-      },
-      {
-        "checkId": "check-gate",
-        "passed": true,
-        "details": "18 tests pass."
+        "details": "76 pass, 0 fail"
       },
       {
         "checkId": "check-tests",
         "passed": true,
-        "details": "440 tests pass, 0 fail."
+        "details": "569 pass, 0 fail, in 50 files"
       },
       {
         "checkId": "check-types",
         "passed": true,
-        "details": "No errors."
+        "details": "No errors"
       },
       {
         "checkId": "check-format",
         "passed": true,
-        "details": "261 files checked, no problems."
+        "details": "289 files, nothing to correct"
       },
       {
         "checkId": "check-workspace",
         "passed": true,
-        "details": "10 pages and 364 records, 0 errors and 0 warnings."
+        "details": "34 pages and 425 records, 0 errors and 0 warnings"
       },
       {
         "checkId": "check-binary",
         "passed": true,
-        "details": "All 7 parts pass, on Linux."
+        "details": "The Linux program builds and runs agents"
       }
     ],
     "blockers": [],
     "deviations": [
-      "The final review failed once. The upgrade text could give the engineer the personal model of the architect, although it had a shared one. This was corrected, and the second review passed.",
-      "The first review also sent findings back several times before it passed.",
-      "Bugs outside of the names were fixed on the way: `impact save` could save half of its input, the standalone program printed its own code before each error, and comments on deleted records were not reported.",
-      "Not every documented command was run. Missing are `page delete` and the deletion of a record with real content, the commands that install Atelier from the internet, and publishing a release.",
-      "You did not run the controller, so Claude Code wrote this report instead of the editor."
+      "The review did not try four things: the static export of the list, an extension that replaces a page template, use by keyboard only, and built-in agents with the new rules."
     ],
     "remainingWork": [
-      "The decision that findings of a review go back by themselves, up to a limit, is accepted but not built. It was planned for after this plan.",
-      "The page What is left lists what was found and not changed: a crash can save half a change, pages can keep an old decision, commands keep running on Windows, a reload sometimes misses a new skill, closing an iteration breaks links, and an unanchored comment is only marked while its page is open.",
-      "Nothing is pushed or published. All commits are only on this machine.",
-      "These old words stay, each with its reason in `src/testing/old-names.ts`: `document` for the document of a browser or any text, `docs` for the documentation of a project, `fresh` for an agent or a context that starts anew, `outdated` for a newer save by somebody else or an older program, `align` for layout, `sync` for functions of Bun, Node.js, and React, `request` for web servers, models, and GitHub, `batch` for several selected pages, `flush` for the end of a paragraph, `conversation` and `history` for what an instance did, `history` also for browsers, Git, and finished steps, `hypothesis` for a kind of source, `capability` for what a server, a template, or a part of a program can do, and `workspace.json` for the file with the version. The instructions for upgrades and the results of old measurements keep old names, because they are about the past."
+      "Two measures are due later. Pages that you clear by hand is due at the next iteration. Comments about a confusing word is due on 2027-01-11, two weeks after this plan.",
+      "Three chains can go into an iteration: the two of this plan, and \"Every agent can do everything\", which ends without work.",
+      "Of the other 11 problems, 9 need steps in the plan, \"Large outputs fill the context\" needs a model, and \"Grilling results are easy to miss\" needs a discussion.",
+      "Three small points are on the page Small jobs: an empty list of dependencies is ignored by `page upsert`, the dialog and the iteration count copies differently, and the id of an archived question can be used again.",
+      "If a problem is deleted and not archived, a new page with the same slug gets its old decision and steps. `atelier validate` warns while the page is missing.",
+      "Nothing is pushed. All commits are only on this machine."
     ],
     "machineryImprovements": [
-      "If nobody has the role that a task needs, the notice should say what to do, for example choose another agent. You asked about this notice twice.",
-      "The checks of a plan that change nothing could run once for the review and the report, instead of twice."
+      "The findings of the review went back to the four right steps by themselves, and the review came again after them."
     ],
-    "updatedAt": "2026-12-28T05:03:06.482Z"
+    "updatedAt": "2026-12-28T11:29:44.303Z"
   },
-  "updatedAt": "2026-12-28T05:03:06.482Z"
+  "updatedAt": "2026-12-28T11:29:44.303Z"
 }

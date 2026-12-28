@@ -4,7 +4,7 @@
   "target": "0 occurrences",
   "observed": "0 occurrences across src/model/, src/application/, src/cli.ts, server.ts, App.tsx, DocumentCard.tsx, MarkdownViewer.tsx",
   "status": "met",
+  "evidence": "bun test m-core-zero-hyperagentic-refs passed",
   "numericValue": 0,
-  "numericTarget": 0,
-  "evidence": "bun test m-core-zero-hyperagentic-refs passed"
+  "numericTarget": 0
 }

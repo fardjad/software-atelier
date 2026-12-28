@@ -4,7 +4,7 @@
   "target": "7/7 collections (100%) + outline <3 KB",
   "observed": "7/7 collections (decisions, diagrams, glossary, plan, questions, report, sources) verified; live outline 3193 bytes",
   "status": "met",
+  "evidence": "bun test m-uniform-record-cli-parity passed",
   "numericValue": 7,
-  "numericTarget": 7,
-  "evidence": "bun test m-uniform-record-cli-parity passed"
+  "numericTarget": 7
 }
