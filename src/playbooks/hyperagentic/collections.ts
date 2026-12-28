@@ -34,7 +34,14 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
       const d = raw as unknown as Decision;
       return {
         title: `${d.title ?? d.id}${d.status === "replaced" ? " (replaced)" : ""}`,
-        searchText: [d.title, d.verdict, d.rationale, d.reversalCost, d.status]
+        searchText: [
+          d.title,
+          d.topic,
+          d.verdict,
+          d.rationale,
+          d.reversalCost,
+          d.status,
+        ]
           .filter(Boolean)
           .join("\n"),
         phase: d.linkedPhases?.[0] ?? "discuss",

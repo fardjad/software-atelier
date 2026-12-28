@@ -63,6 +63,8 @@ export interface Decision {
   readonly replacement?: Replacement;
   /** Set if no page has to mention this decision. The rationale says why. */
   readonly affectsNoPage?: boolean;
+  /** What it is about, such as "Signals and tasks". The list of decisions is grouped by it. */
+  readonly topic?: string;
   readonly dependsOn: readonly string[];
   readonly linkedPhases: readonly PhaseId[];
   readonly updatedAt: string;
@@ -78,6 +80,7 @@ export const decisionSchema = z.object({
   approval: approvalSchema.optional(),
   replacement: replacementSchema.optional(),
   affectsNoPage: z.boolean().optional(),
+  topic: z.string().trim().min(1).optional(),
   dependsOn: z.array(z.string()).default([]),
   linkedPhases: z.array(z.string()).default(["discuss"]),
   updatedAt: z.string().default(() => new Date().toISOString()),

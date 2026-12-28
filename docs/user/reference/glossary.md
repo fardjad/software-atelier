@@ -367,3 +367,9 @@ Something that only you can answer, saved as a record with options and usually a
 #### Source
 
 Material that you or an agent added as evidence for the work, such as a note, a link, or a file.
+
+#### Topic
+
+What a decision is about, such as Signals and tasks. The list of decisions is grouped by topic.
+
+- A decision has at most one topic.

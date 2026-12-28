@@ -77,6 +77,7 @@ import {
   type DecisionCheck,
   doubtAbout,
 } from "./decision-checks.ts";
+import { groupByTopic, topicOf } from "./decision-topics.ts";
 import {
   GrillDialog,
   GrillingStatus,
@@ -2389,6 +2390,11 @@ function DecisionsView({
   const readOnly = isStaticReadOnlyMode();
   const revisions = new Map(records.map((r) => [r.id, r.revision]));
   const [search, setSearch] = useState("");
+  const [topic, setTopic] = useState<string | null>(null);
+  /** The decision that the user opened from another one. */
+  const [shown, setShown] = useState<string | null>(null);
+  /** The headings that the user folded or unfolded in the current selection. */
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const all = records
     .map((r) => r.data as unknown as Decision)
     .sort((a, b) =>
@@ -2423,7 +2429,9 @@ function DecisionsView({
   const showDecision = (id: string) => {
     setCheck(null);
     setCost(null);
+    setTopic(null);
     setSearch("");
+    setShown(id);
     requestAnimationFrame(() =>
       document.getElementById(recordAnchor(id))?.scrollIntoView(),
     );
@@ -2434,6 +2442,7 @@ function DecisionsView({
   const q = search.trim().toLowerCase();
   const filtered = all.filter((dec) => {
     if (!needs(dec, check) || !costs(dec, cost)) return false;
+    if (topic !== null && topicOf(dec) !== topic) return false;
     if (q) {
       const hay =
         `${dec.id} ${dec.title} ${dec.verdict} ${dec.rationale ?? ""}`.toLowerCase();
@@ -2441,6 +2450,25 @@ function DecisionsView({
     }
     return true;
   });
+  const groups = groupByTopic(filtered);
+  const selected = Boolean(check || cost || topic || q);
+  const selection = [check, cost, topic, q, shown, linkedTo].join("|");
+  /** Everything is folded at first, unless the user searches or follows a link. */
+  const isOpen = (group: (typeof groups)[number]) => {
+    const opensByItself =
+      selected ||
+      groups.length === 1 ||
+      group.decisions.some(
+        (d) => d.id === shown || recordAnchor(d.id) === linkedTo,
+      );
+    return opensByItself !== toggled.has(`${selection}|${group.topic}`);
+  };
+  const toggle = (name: string) => {
+    const next = new Set(toggled);
+    const key = `${selection}|${name}`;
+    if (!next.delete(key)) next.add(key);
+    setToggled(next);
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-3 pb-8">
@@ -2483,13 +2511,28 @@ function DecisionsView({
       )}
 
       {all.length > 0 && (
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search decisions…"
-          className="at-input w-full px-3 py-1.5 text-xs"
-        />
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search decisions…"
+            className="at-input min-w-48 flex-1 px-3 py-1.5 text-xs"
+          />
+          <select
+            aria-label="Topic"
+            value={topic ?? ""}
+            onChange={(e) => setTopic(e.target.value || null)}
+            className="at-input px-2 py-1.5 text-xs"
+          >
+            <option value="">All topics</option>
+            {groupByTopic(all).map((g) => (
+              <option key={g.topic} value={g.topic}>
+                {g.topic}
+              </option>
+            ))}
+          </select>
+        </div>
       )}
 
       {filtered.length === 0 ? (
@@ -2500,175 +2543,208 @@ function DecisionsView({
         </p>
       ) : (
         <div className="space-y-3">
-          {filtered.map((dec) => (
-            <div
-              key={dec.id}
-              id={recordAnchor(dec.id)}
-              data-atelier-target={`decision:${dec.id}`}
-              data-atelier-artifact={recordArtifactId("decisions", dec.id)}
-              className="at-surface scroll-mt-20 border p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold">{dec.title}</span>
-                <div className="flex items-center gap-1.5">
-                  {dec.status === "proposed" && (
-                    <span
-                      className="border px-2 py-0.5 text-[11px] font-semibold"
-                      style={{
-                        backgroundColor: "var(--warn-subtle)",
-                        borderColor: "var(--warn-border)",
-                        color: "var(--warn-text)",
-                      }}
-                    >
-                      To accept
-                    </span>
-                  )}
-                  {dec.status === "replaced" && (
-                    <span className="at-text-muted border px-2 py-0.5 text-[11px] font-semibold">
-                      Replaced
-                    </span>
-                  )}
-                  {changedFor(dec.id) && (
-                    <span
-                      className="inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold"
-                      style={{
-                        backgroundColor: "var(--warn-subtle)",
-                        borderColor: "var(--warn-border)",
-                        color: "var(--warn-text)",
-                      }}
-                    >
-                      <AlertTriangle className="h-3 w-3" />
-                      Drifted
-                    </span>
-                  )}
-                  <span
-                    className="border px-2 py-0.5 text-[11px] font-medium"
-                    style={
-                      dec.reversalCost === "one-way"
-                        ? {
-                            backgroundColor: "var(--danger-subtle)",
-                            borderColor: "var(--danger-border)",
-                            color: "var(--danger-text)",
-                          }
-                        : {
-                            backgroundColor: "var(--bg-subtle)",
-                            borderColor: "var(--border-default)",
-                            color: "var(--text-support)",
-                          }
-                    }
-                  >
-                    {dec.reversalCost === "one-way"
-                      ? "One-way door"
-                      : "Cheap to reverse"}
-                  </span>
-                </div>
-              </div>
-              <div className="mt-2 text-sm font-medium leading-relaxed">
-                <MarkdownViewer
-                  content={dec.verdict}
-                  inline
-                  onNavigatePage={onNavigatePage}
-                />
-              </div>
-              {dec.rationale && (
-                <div className="at-text-support mt-1 text-xs leading-relaxed [&_li]:text-xs [&_p]:my-1.5 [&_p]:text-xs">
-                  <MarkdownViewer
-                    content={dec.rationale}
-                    onNavigatePage={onNavigatePage}
-                  />
-                </div>
-              )}
-              {dec.affectsNoPage ? (
-                <p className="at-text-muted mt-2 text-[11px]">
-                  Affects no page.
-                </p>
-              ) : (
-                <DecisionPages
-                  id={dec.id}
-                  snapshot={snapshot}
-                  onNavigatePage={onNavigatePage}
-                />
-              )}
-              {dec.replacement && (
-                <div className="at-border-subtle mt-2 border p-2 text-xs">
-                  {dec.replacement.by && (
-                    <p>
-                      Replaced by{" "}
-                      {dec.replacement.by.map((id, i) => (
-                        <span key={id}>
-                          {i > 0 && ", "}
-                          <button
-                            type="button"
-                            onClick={() => showDecision(id)}
-                            className="underline"
-                            style={{ color: "var(--accent-text)" }}
-                          >
-                            {titles.get(id) ?? id}
-                          </button>
-                        </span>
-                      ))}
-                    </p>
-                  )}
-                  {dec.replacement.reason && <p>{dec.replacement.reason}</p>}
-                  <DecisionApproval
-                    approval={dec.replacement.approval}
-                    action="replaced"
-                  />
-                </div>
-              )}
-              {dec.approval && <DecisionApproval approval={dec.approval} />}
-              {!dec.approval && dec.status === "accepted" && (
-                <p
-                  className="mt-2 text-[11px]"
-                  style={{ color: "var(--warn-text)" }}
+          {groups.map((group) => (
+            <section key={group.topic} className="space-y-3">
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={isOpen(group)}
+                  onClick={() => toggle(group.topic)}
+                  className="at-subtle flex w-full items-center gap-2 border px-3 py-2 text-left text-sm font-bold"
                 >
-                  Nothing shows that you approved this.
-                </p>
-              )}
-              {!readOnly &&
-                ["reported", "missing"].includes(checkNeededFor(dec) ?? "") && (
-                  <ConfirmDecisionButton
-                    label="Confirm"
-                    onConfirm={() =>
-                      confirmDecision(dec.id, revisions.get(dec.id))
-                    }
-                    onConfirmed={onReload}
-                  />
-                )}
-              {changedFor(dec.id) && (
-                <div className="mt-2 text-[11px]">
-                  <p style={{ color: "var(--warn-text)" }}>
-                    Changed since this was last checked:{" "}
-                    {changedFor(dec.id)
-                      ?.map(
-                        (r) =>
-                          titles.get(r.upstreamId.split(":").at(-1) ?? "") ??
-                          r.upstreamLabel,
-                      )
-                      .join(", ")}
-                  </p>
-                  {!readOnly && (
-                    <ConfirmDecisionButton
-                      label="Still right"
-                      onConfirm={() =>
-                        reconcileArtifacts([
-                          recordArtifactId("decisions", dec.id),
-                        ])
-                      }
-                      onConfirmed={onReload}
-                    />
+                  {isOpen(group) ? (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                   )}
-                </div>
-              )}
-              {dec.status === "proposed" && !readOnly && (
-                <AcceptDecisionButton
-                  id={dec.id}
-                  revision={revisions.get(dec.id)}
-                  snapshot={snapshot}
-                  onAccepted={onReload}
-                />
-              )}
-            </div>
+                  <span className="flex-1">{group.topic}</span>
+                  <span className="at-text-muted font-mono text-xs">
+                    {group.decisions.length}
+                  </span>
+                </button>
+              </h3>
+              {isOpen(group) &&
+                group.decisions.map((dec) => (
+                  <div
+                    key={dec.id}
+                    id={recordAnchor(dec.id)}
+                    data-atelier-target={`decision:${dec.id}`}
+                    data-atelier-artifact={recordArtifactId(
+                      "decisions",
+                      dec.id,
+                    )}
+                    className="at-surface scroll-mt-20 border p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-semibold">{dec.title}</span>
+                      <div className="flex items-center gap-1.5">
+                        {dec.status === "proposed" && (
+                          <span
+                            className="border px-2 py-0.5 text-[11px] font-semibold"
+                            style={{
+                              backgroundColor: "var(--warn-subtle)",
+                              borderColor: "var(--warn-border)",
+                              color: "var(--warn-text)",
+                            }}
+                          >
+                            To accept
+                          </span>
+                        )}
+                        {dec.status === "replaced" && (
+                          <span className="at-text-muted border px-2 py-0.5 text-[11px] font-semibold">
+                            Replaced
+                          </span>
+                        )}
+                        {changedFor(dec.id) && (
+                          <span
+                            className="inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold"
+                            style={{
+                              backgroundColor: "var(--warn-subtle)",
+                              borderColor: "var(--warn-border)",
+                              color: "var(--warn-text)",
+                            }}
+                          >
+                            <AlertTriangle className="h-3 w-3" />
+                            Drifted
+                          </span>
+                        )}
+                        <span
+                          className="border px-2 py-0.5 text-[11px] font-medium"
+                          style={
+                            dec.reversalCost === "one-way"
+                              ? {
+                                  backgroundColor: "var(--danger-subtle)",
+                                  borderColor: "var(--danger-border)",
+                                  color: "var(--danger-text)",
+                                }
+                              : {
+                                  backgroundColor: "var(--bg-subtle)",
+                                  borderColor: "var(--border-default)",
+                                  color: "var(--text-support)",
+                                }
+                          }
+                        >
+                          {dec.reversalCost === "one-way"
+                            ? "One-way door"
+                            : "Cheap to reverse"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-2 text-sm font-medium leading-relaxed">
+                      <MarkdownViewer
+                        content={dec.verdict}
+                        inline
+                        onNavigatePage={onNavigatePage}
+                      />
+                    </div>
+                    {dec.rationale && (
+                      <div className="at-text-support mt-1 text-xs leading-relaxed [&_li]:text-xs [&_p]:my-1.5 [&_p]:text-xs">
+                        <MarkdownViewer
+                          content={dec.rationale}
+                          onNavigatePage={onNavigatePage}
+                        />
+                      </div>
+                    )}
+                    {dec.affectsNoPage ? (
+                      <p className="at-text-muted mt-2 text-[11px]">
+                        Affects no page.
+                      </p>
+                    ) : (
+                      <DecisionPages
+                        id={dec.id}
+                        snapshot={snapshot}
+                        onNavigatePage={onNavigatePage}
+                      />
+                    )}
+                    {dec.replacement && (
+                      <div className="at-border-subtle mt-2 border p-2 text-xs">
+                        {dec.replacement.by && (
+                          <p>
+                            Replaced by{" "}
+                            {dec.replacement.by.map((id, i) => (
+                              <span key={id}>
+                                {i > 0 && ", "}
+                                <button
+                                  type="button"
+                                  onClick={() => showDecision(id)}
+                                  className="underline"
+                                  style={{ color: "var(--accent-text)" }}
+                                >
+                                  {titles.get(id) ?? id}
+                                </button>
+                              </span>
+                            ))}
+                          </p>
+                        )}
+                        {dec.replacement.reason && (
+                          <p>{dec.replacement.reason}</p>
+                        )}
+                        <DecisionApproval
+                          approval={dec.replacement.approval}
+                          action="replaced"
+                        />
+                      </div>
+                    )}
+                    {dec.approval && (
+                      <DecisionApproval approval={dec.approval} />
+                    )}
+                    {!dec.approval && dec.status === "accepted" && (
+                      <p
+                        className="mt-2 text-[11px]"
+                        style={{ color: "var(--warn-text)" }}
+                      >
+                        Nothing shows that you approved this.
+                      </p>
+                    )}
+                    {!readOnly &&
+                      ["reported", "missing"].includes(
+                        checkNeededFor(dec) ?? "",
+                      ) && (
+                        <ConfirmDecisionButton
+                          label="Confirm"
+                          onConfirm={() =>
+                            confirmDecision(dec.id, revisions.get(dec.id))
+                          }
+                          onConfirmed={onReload}
+                        />
+                      )}
+                    {changedFor(dec.id) && (
+                      <div className="mt-2 text-[11px]">
+                        <p style={{ color: "var(--warn-text)" }}>
+                          Changed since this was last checked:{" "}
+                          {changedFor(dec.id)
+                            ?.map(
+                              (r) =>
+                                titles.get(
+                                  r.upstreamId.split(":").at(-1) ?? "",
+                                ) ?? r.upstreamLabel,
+                            )
+                            .join(", ")}
+                        </p>
+                        {!readOnly && (
+                          <ConfirmDecisionButton
+                            label="Still right"
+                            onConfirm={() =>
+                              reconcileArtifacts([
+                                recordArtifactId("decisions", dec.id),
+                              ])
+                            }
+                            onConfirmed={onReload}
+                          />
+                        )}
+                      </div>
+                    )}
+                    {dec.status === "proposed" && !readOnly && (
+                      <AcceptDecisionButton
+                        id={dec.id}
+                        revision={revisions.get(dec.id)}
+                        snapshot={snapshot}
+                        onAccepted={onReload}
+                      />
+                    )}
+                  </div>
+                ))}
+            </section>
           ))}
         </div>
       )}
