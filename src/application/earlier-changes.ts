@@ -18,14 +18,14 @@ export function earlierChanges(
   signal: Signal,
   index: number,
 ): string | undefined {
-  const own = signal.tasks?.[index];
+  const own = signal.tasks[index];
   const artifact = artifactOf(signal.items[index]);
   if (!own || !artifact) return undefined;
 
   const found: { task: Task; name: string; text: string }[] = [];
   for (const other of signals) {
     if (other.initiativeId !== signal.initiativeId) continue;
-    for (const [i, task] of (other.tasks ?? []).entries()) {
+    for (const [i, task] of other.tasks.entries()) {
       const item = other.items[i];
       if (task.id === own.id || !item || !isTaskFinal(task)) continue;
       // Nobody started it, so nothing happened.

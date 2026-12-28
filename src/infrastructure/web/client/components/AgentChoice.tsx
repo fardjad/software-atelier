@@ -180,9 +180,9 @@ export function TaskAgentChoice({
 }) {
   const [error, setError] = useState<string | null>(null);
   const signal = snapshot.signals.find((s) =>
-    s.tasks?.some((t) => t.id === task.id),
+    s.tasks.some((t) => t.id === task.id),
   );
-  const item = signal?.items[signal.tasks?.indexOf(task) ?? -1];
+  const item = signal?.items[signal.tasks.indexOf(task) ?? -1];
   if (!signal || !item || !isTaskClaimable(task, Date.now())) return null;
   return (
     <>
@@ -210,7 +210,7 @@ export function handledBy(
 ): string | undefined {
   const task = snapshot?.signals
     .filter((s) => s.initiativeId === snapshot.activeInitiativeId)
-    .flatMap((s) => s.tasks ?? [])
+    .flatMap((s) => s.tasks)
     .filter((t) => t.source?.kind === kind && t.source.id === id)
     .filter((t) => t.agent && t.finishedAt)
     .sort((a, b) => (a.finishedAt ?? "").localeCompare(b.finishedAt ?? ""))

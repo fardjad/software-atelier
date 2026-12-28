@@ -4,7 +4,6 @@ import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { decisionTasks } from "./decision-tasks.ts";
 import { GRILLING_OPERATIONS, grillingTasks } from "./grilling.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
-import { HYPERAGENTIC_MIGRATIONS } from "./migrations.ts";
 import { planReportTasks, planStepTasks } from "./plan-step-tasks.ts";
 import {
   HYPERAGENTIC_ALIGNMENT_POLICY,
@@ -15,6 +14,10 @@ import { requestDecisionTask } from "./request-decision-task.ts";
 import { HYPERAGENTIC_ROLES } from "./roles.ts";
 import { registerHyperagenticServerRoutes } from "./server.ts";
 import { DEFAULT_DOCUMENT_TEMPLATES } from "./templates.ts";
+import {
+  HYPERAGENTIC_DATA_VERSION,
+  HYPERAGENTIC_UPGRADES,
+} from "./upgrades.ts";
 import { HYPERAGENTIC_VALIDATORS } from "./validators.ts";
 
 export const DEFAULT_PLAYBOOK_ID = "hyperagentic-software";
@@ -25,6 +28,8 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
   description:
     "Opinionated 4-phase engineering playbook combining problem grounding, reversal-cost decision triage, domain modeling, and constraint-first executable plans.",
   version: "2.0.0",
+  dataVersion: HYPERAGENTIC_DATA_VERSION,
+  upgrades: HYPERAGENTIC_UPGRADES,
   requiredPhases: ["discover", "plan"],
   highLeveragePhases: ["discuss", "model", "plan"],
   templateDependencies: [
@@ -326,7 +331,6 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   collections: HYPERAGENTIC_COLLECTIONS,
   alignment: HYPERAGENTIC_ALIGNMENT_POLICY,
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
-  migrations: HYPERAGENTIC_MIGRATIONS,
   validators: HYPERAGENTIC_VALIDATORS,
   taskSources: [planStepTasks, planReportTasks, decisionTasks, grillingTasks],
   checkRecordSave: checkApprovals,

@@ -121,6 +121,7 @@ export function touches(
 
 export class TaskRouting {
   readonly #signals: readonly Signal[];
+  readonly #initiatives: ReadonlySet<string>;
   readonly #active: Readonly<Record<string, ActiveAgents>>;
   readonly #external: readonly ExternalAgent[];
   readonly #now: number;
@@ -129,12 +130,15 @@ export class TaskRouting {
 
   constructor(input: {
     readonly signals: readonly Signal[];
+    /** The ids of those on the current branch. */
+    readonly initiatives: readonly string[];
     readonly active: Readonly<Record<string, ActiveAgents>>;
     readonly external?: readonly ExternalAgent[];
     readonly load: (signal: Signal) => Promise<InitiativeRules | null>;
     readonly now?: number;
   }) {
     this.#signals = input.signals;
+    this.#initiatives = new Set(input.initiatives);
     this.#now = input.now ?? Date.now();
     this.#load = input.load;
     this.#external = input.external ?? [];
@@ -173,7 +177,7 @@ export class TaskRouting {
 
     // The agent that asked still knows what the answer is for.
     const asked = this.askerOf(signal, index);
-    if (asked && !signal.tasks?.[index]?.instance) {
+    if (asked && !signal.tasks[index]?.instance) {
       return { ...none, needs, external: asked };
     }
 
@@ -227,7 +231,7 @@ export class TaskRouting {
 
   /** The agent that asked the question of an answered task, as long as it is there. */
   askerOf(signal: Signal, index: number): string | undefined {
-    const task = signal.tasks?.[index];
+    const task = signal.tasks[index];
     if (!task?.answerPending || !task.agent) return undefined;
     const isThere = task.instance
       ? this.activeIn(signal)?.instances.includes(task.instance)
@@ -266,11 +270,16 @@ export class TaskRouting {
   *#tasksIn({ initiativeId }: Signal, thread: string) {
     for (const signal of this.#signals) {
       if (signal.initiativeId !== initiativeId) continue;
-      for (const [i, task] of (signal.tasks ?? []).entries()) {
+      for (const [i, task] of signal.tasks.entries()) {
         const item = signal.items[i];
         if (threadOfItem(item) === thread) yield { signal, item, task };
       }
     }
+  }
+
+  /** Whether the initiative is only on another branch. Its work stays as it is until it is back. */
+  #isElsewhere({ initiativeId }: Signal): boolean {
+    return initiativeId !== undefined && !this.#initiatives.has(initiativeId);
   }
 
   /** Whether this claimant gets the task now. */
@@ -281,8 +290,9 @@ export class TaskRouting {
     by: Claimant | undefined,
     visited: ReadonlySet<string> = new Set(),
   ): Promise<boolean> {
-    const task = signal.tasks?.[index];
+    const task = signal.tasks[index];
     if (!task || !isTaskClaimable(task, this.#now)) return false;
+    if (this.#isElsewhere(signal)) return false;
     const external = by && "external" in by ? by : undefined;
     const instance = by && !("external" in by) ? by : undefined;
     if (by && signal.initiativeId !== by.initiativeId) return false;
@@ -358,7 +368,7 @@ export class TaskRouting {
         ? await this.editsAsExternal(signal, assignment, by)
         : !assignment.active || assignment.editsProjectFiles;
     for (const other of this.#signals) {
-      for (const [i, task] of (other.tasks ?? []).entries()) {
+      for (const [i, task] of other.tasks.entries()) {
         if (!this.#holds(other, task)) continue;
         // Another initiative can have an agent of the same name.
         const here = other.initiativeId === signal.initiativeId;
@@ -407,11 +417,11 @@ export class TaskRouting {
     by: Holder | Claimant,
     visited: ReadonlySet<string>,
   ): Promise<boolean> {
-    const kind = signal.tasks?.[index]?.source?.kind;
+    const kind = signal.tasks[index]?.source?.kind;
     // Nobody is going to do it. `unreachable` closes the task.
     const next = kind && this.#unfinished(signal, { kind, id: step });
     if (!next || visited.has(step)) return true;
-    const task = next.signal.tasks?.[next.index];
+    const task = next.signal.tasks[next.index];
     if (!task || isSame(by, task)) return true;
     return this.mayTake(
       next.signal,
@@ -427,7 +437,7 @@ export class TaskRouting {
    */
   async reasonToWait(signal: Signal, index: number): Promise<string | null> {
     const assignment = await this.assign(signal, index);
-    const task = signal.tasks?.[index];
+    const task = signal.tasks[index];
     if (assignment.active || assignment.away) {
       const holdup = await this.holdup(signal, index, assignment, {
         instance: task?.instance,
@@ -474,8 +484,9 @@ export class TaskRouting {
     index: number,
     visited: ReadonlySet<string> = new Set(),
   ): Promise<string | null> {
-    const task = signal.tasks?.[index];
+    const task = signal.tasks[index];
     if (!task?.source || !isTaskClaimable(task, this.#now)) return null;
+    if (this.#isElsewhere(signal)) return null;
     const rules = await this.#rulesOf(signal);
     for (const { id, title, done } of rules?.needsOf(task.source)
       ?.dependencies ?? []) {
@@ -496,7 +507,7 @@ export class TaskRouting {
   #unfinished(signal: Signal, source: TaskSource) {
     for (const other of this.#signals) {
       if (other.initiativeId !== signal.initiativeId) continue;
-      const index = (other.tasks ?? []).findIndex(
+      const index = other.tasks.findIndex(
         (t) =>
           !isTaskFinal(t) &&
           t.source?.kind === source.kind &&

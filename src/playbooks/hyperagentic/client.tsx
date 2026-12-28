@@ -653,7 +653,7 @@ function QuestionCard({
   // Work that waits for this answer goes on with the agent that asked.
   const isAwaited =
     snapshot.signals.some((s) =>
-      s.tasks?.some(
+      s.tasks.some(
         (t) =>
           t.status === "waiting" &&
           awaitedRecords(t).some(
@@ -1113,7 +1113,7 @@ function ExecutablePlanBlock({
   const stepTasks = new Map(
     snapshot.signals
       .filter((s) => s.initiativeId === snapshot.activeInitiativeId)
-      .flatMap((s) => s.tasks ?? [])
+      .flatMap((s) => s.tasks)
       .filter((t) => t.source?.kind === PLAN_STEP_SOURCE && !isTaskFinal(t))
       .map((t) => [t.source?.id, t] as const),
   );
@@ -3757,7 +3757,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
 
   formatSignalLabel: (sig) => {
     // Name what is being worked on now, not what is already finished.
-    const current = sig.tasks?.findIndex((t) => t.status === "running") ?? -1;
+    const current = sig.tasks.findIndex((t) => t.status === "running") ?? -1;
     const first = sig.items[Math.max(0, current)];
     if (!first) return null;
     const targetLabel = first.target?.label ? ` · ${first.target.label}` : "";

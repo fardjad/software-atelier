@@ -1141,7 +1141,7 @@ export function createController(options: {
 
   const claimEnd = ({ signal, claimId }: ClaimedWork) =>
     Date.parse(
-      signal.tasks?.find((t) => t.claimId === claimId)?.claimExpiresAt ?? "",
+      signal.tasks.find((t) => t.claimId === claimId)?.claimExpiresAt ?? "",
     ) || Date.now() + times.leaseMs;
 
   const newWork = (instance: Instance, claimed: Claimed): Work => {

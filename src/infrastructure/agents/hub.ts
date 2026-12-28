@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { KnownTools } from "../../application/agent-tools.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
+import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
 import type { UserMessage } from "../../model/index.ts";
 import type { LoadedWorkspaceExtension } from "../extensions/workspace-extensions.ts";
 import {
@@ -60,7 +61,7 @@ interface ControllerConnection {
   /** The connection has ended. */
   gone?: boolean;
   /** Its last sign of life, while that is being saved. The end of the connection waits for it. */
-  saving?: Promise<void>;
+  saving?: Promise<unknown>;
 }
 
 export interface AgentHub {
@@ -72,6 +73,8 @@ export interface AgentHub {
   readonly websocket: WebSocketHandler<AgentsSocketData> & {
     readonly maxPayloadLength: number;
   };
+  /** Ends them, because the workspace needs an upgrade. */
+  readonly stopControllers: () => void;
   readonly close: () => void;
 }
 
@@ -214,11 +217,13 @@ export function createAgentHub(options: {
   let closing = false;
   const report = (err: unknown) => {
     // What is still running when the web app stops cannot finish.
-    if (!closing) console.error(`[atelier] ${getErrorMessage(err)}`);
+    // The web app already said that the workspace needs an upgrade.
+    if (!closing && !(err instanceof WorkspaceVersionError))
+      console.error(`[atelier] ${getErrorMessage(err)}`);
   };
 
-  const history = createRunHistory(workspaceDir);
-  const usageLog = createUsageLog(workspaceDir);
+  const history = createRunHistory(workspaceDir, () => service.checkVersions());
+  const usageLog = createUsageLog(workspaceDir, () => service.checkVersions());
   // Read once, because this process keeps the code that it started with.
   const code = codeVersion();
   const sourceDir = sourceFolder();
@@ -466,7 +471,7 @@ export function createAgentHub(options: {
         for (const id of signalIds) {
           try {
             const signal = await service.renewSignalClaim(id, claimId, leaseMs);
-            const until = signal.tasks?.find(
+            const until = signal.tasks.find(
               (t) => t.claimId === claimId && t.claimExpiresAt,
             )?.claimExpiresAt;
             return { tasks, until };
@@ -588,7 +593,7 @@ export function createAgentHub(options: {
         const { ttlMs, roles, instances } = activeSchema.parse(input);
         // It has stopped in the meantime. This would block the next controller.
         if (connection.gone) return;
-        connection.saving = service.setActiveAgents(
+        const saved = service.setActiveAgents(
           initiativeId,
           {
             roles: roles.map(({ id, problem }) => ({
@@ -600,7 +605,9 @@ export function createAgentHub(options: {
           },
           ttlMs,
         );
-        await connection.saving;
+        // The one before can still wait for the lock, and could then be saved after this one.
+        connection.saving = Promise.allSettled([connection.saving, saved]);
+        await saved;
       },
     };
     return async (name: string, input: unknown) => {
@@ -666,6 +673,13 @@ export function createAgentHub(options: {
     const { data } = ws;
     if (data.kind !== "controller") return;
     const { initiativeId, controllerId } = data;
+    try {
+      await service.checkVersions();
+    } catch (err) {
+      if (!(err instanceof WorkspaceVersionError)) throw err;
+      ws.close(REFUSED, VERSIONS_DIFFER);
+      return;
+    }
     const known = (await service.listInitiatives()).some(
       (i) => i.id === initiativeId,
     );
@@ -727,7 +741,7 @@ export function createAgentHub(options: {
       history.save(data.initiativeId, over).catch(report);
     }
     publish();
-    await data.saving?.catch(() => {});
+    await data.saving;
     const active = (await service.getActiveAgents())[data.initiativeId];
     if (active?.controllerId !== data.controllerId) return;
     if (data.done) {
@@ -884,6 +898,11 @@ export function createAgentHub(options: {
         }
       },
     },
+    stopControllers: () => {
+      for (const { controller } of rooms.values()) {
+        controller?.close(REFUSED, VERSIONS_DIFFER);
+      }
+    },
     close: () => {
       closing = true;
       unsubscribe();
@@ -893,6 +912,8 @@ export function createAgentHub(options: {
   };
 }
 
+const VERSIONS_DIFFER =
+  "The workspace was saved by another version of Atelier.";
 const CONTROLLER_GONE =
   "The controller stopped before this was done. The tasks are in line again.";
 const NOT_RUNNING = "This instance is not running";

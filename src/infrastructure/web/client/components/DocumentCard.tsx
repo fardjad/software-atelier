@@ -306,7 +306,7 @@ function awaitedFor(
   const found = new Map<string, RecordRef>();
   for (const signal of signals) {
     if (signal.initiativeId !== activeInitiativeId) continue;
-    for (const [i, task] of (signal.tasks ?? []).entries()) {
+    for (const [i, task] of signal.tasks.entries()) {
       if (task.status !== "waiting") continue;
       const target = signal.items[i]?.target;
       const isAbout =

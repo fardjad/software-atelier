@@ -4,9 +4,6 @@
       "src/application/atelier-service.ts": 14,
       "src/application/ports/workspace-repository.ts": 8
     },
-    "archive": {
-      "src/application/atelier-service.ts": 1
-    },
     "claim": {
       "src/application/atelier-service.ts": 16,
       "src/application/signal-tasks.ts": 23
@@ -16,7 +13,7 @@
     },
     "initiative": {
       "src/application/agents-command.ts": 1,
-      "src/application/atelier-service.ts": 46,
+      "src/application/atelier-service.ts": 32,
       "src/application/ports/workspace-repository.ts": 10
     },
     "iteration": {
@@ -75,10 +72,6 @@
       "src/application/earlier-changes.ts": 1,
       "src/application/signal-tasks.ts": 9,
       "src/application/task-routing.ts": 1
-    },
-    "upgrade": {
-      "src/application/atelier-service.ts": 36,
-      "src/application/signal-tasks.ts": 1
     }
   },
   "Browser": {
@@ -206,9 +199,6 @@
       "src/infrastructure/web/client/App.tsx": 2,
       "src/infrastructure/web/client/components/ImpactReportView.tsx": 3,
       "src/infrastructure/web/client/components/PhaseOutline.tsx": 1
-    },
-    "upgrade": {
-      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 2
     }
   },
   "Command line": {
@@ -241,9 +231,6 @@
     },
     "the new commands, as `atelier --help` lists them": {
       "src/cli.ts": 60
-    },
-    "upgrade": {
-      "src/cli.ts": 4
     }
   },
   "Documentation": {
@@ -308,24 +295,19 @@
     "thread": {
       "docs/user/how-to/run-agents.md": 1,
       "docs/user/reference/cli.md": 2
-    },
-    "upgrade": {
-      "docs/user/explanation/architecture.md": 7,
-      "docs/user/how-to/extend-atelier.md": 1,
-      "docs/user/reference/cli.md": 2
     }
   },
   "Infrastructure": {
     "Atelier Impact, with an outcome": {
       "src/infrastructure/extensions/standalone-extension-builder.ts": 3,
-      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 27,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 23,
       "src/infrastructure/web/server.ts": 5
     },
     "a route that names the initiative, below /api/initiatives/": {
       "src/infrastructure/agents/app-link.ts": 1,
       "src/infrastructure/agents/hub.ts": 1,
       "src/infrastructure/extensions/workspace-extensions.ts": 5,
-      "src/infrastructure/web/server.ts": 28
+      "src/infrastructure/web/server.ts": 27
     },
     "claim": {
       "src/infrastructure/agents/controller.ts": 17,
@@ -335,7 +317,7 @@
       "src/index.ts": 1,
       "src/infrastructure/agents/hub.ts": 1,
       "src/infrastructure/agents/pi/instance.ts": 1,
-      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 22,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 21,
       "src/infrastructure/web/server.ts": 4
     },
     "iteration": {
@@ -343,17 +325,17 @@
       "src/infrastructure/persistence/filesystem-workspace-repository.ts": 4
     },
     "measure": {
-      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 4,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 3,
       "src/infrastructure/web/server.ts": 3
     },
     "open initiative": {
-      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 39,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 36,
       "src/infrastructure/web/server.ts": 1
     },
     "page": {
       "src/infrastructure/agents/atelier-tools.ts": 1,
       "src/infrastructure/extensions/standalone-extension-builder.ts": 1,
-      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 32,
+      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 29,
       "src/infrastructure/web/server.ts": 6
     },
     "page state": {
@@ -374,14 +356,6 @@
       "src/infrastructure/agents/controller.ts": 6,
       "src/infrastructure/agents/hub.ts": 1,
       "src/infrastructure/web/server.ts": 2
-    },
-    "the new commands, as `atelier --help` lists them": {
-      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 2
-    },
-    "upgrade": {
-      "src/infrastructure/extensions/standalone-extension-builder.ts": 1,
-      "src/infrastructure/persistence/filesystem-workspace-repository.ts": 3,
-      "src/infrastructure/web/server.ts": 3
     }
   },
   "Instructions": {
@@ -429,9 +403,6 @@
       "references/grilling.md": 2,
       "references/plan-report-contract.md": 14,
       "references/unslop.md": 1
-    },
-    "upgrade": {
-      "SKILL.md": 4
     }
   },
   "Model": {
@@ -446,8 +417,8 @@
     },
     "claim": {
       "src/model/impact-report.ts": 23,
-      "src/model/signals.ts": 7,
-      "src/model/tasks.ts": 8
+      "src/model/signals.ts": 4,
+      "src/model/tasks.ts": 4
     },
     "completion criterion": {
       "src/model/playbook.ts": 3
@@ -460,17 +431,14 @@
       "src/model/impact-report.ts": 14
     },
     "initiative": {
-      "src/model/migration.ts": 9,
       "src/model/operations.ts": 2,
-      "src/model/playbook.ts": 6,
       "src/model/search.ts": 2,
       "src/model/validation.ts": 2,
       "src/model/workspace.ts": 1
     },
     "iteration": {
-      "src/model/migration.ts": 2,
       "src/model/operations.ts": 2,
-      "src/model/playbook.ts": 8,
+      "src/model/playbook.ts": 3,
       "src/model/search.ts": 5,
       "src/model/validation.ts": 2,
       "src/model/workspace.ts": 7
@@ -482,9 +450,8 @@
       "src/model/dependencies.ts": 12,
       "src/model/docs.ts": 1,
       "src/model/impact-report.ts": 3,
-      "src/model/migration.ts": 4,
       "src/model/operations.ts": 5,
-      "src/model/playbook.ts": 44,
+      "src/model/playbook.ts": 40,
       "src/model/revisions.ts": 3,
       "src/model/search.ts": 20,
       "src/model/templates.ts": 21,
@@ -514,7 +481,7 @@
     "task": {
       "src/model/operations.ts": 2,
       "src/model/signals.ts": 2,
-      "src/model/tasks.ts": 7
+      "src/model/tasks.ts": 6
     },
     "the new actions: comment, reconcile, update-page, or check-measures": {
       "src/model/signals.ts": 2
@@ -522,18 +489,10 @@
     "the new commands, as `atelier --help` lists them": {
       "src/model/impact-report.ts": 1,
       "src/model/index.ts": 1,
-      "src/model/migration.ts": 2,
       "src/model/validation.ts": 1
     },
     "thread": {
       "src/model/tasks.ts": 1
-    },
-    "upgrade": {
-      "src/model/index.ts": 1,
-      "src/model/migration.ts": 30,
-      "src/model/playbook.ts": 7,
-      "src/model/signals.ts": 1,
-      "src/model/workspace.ts": 1
     }
   },
   "Playbook": {
@@ -585,12 +544,8 @@
     "initiative": {
       "src/playbooks/hyperagentic/client.tsx": 5
     },
-    "iteration": {
-      "src/playbooks/hyperagentic/migrations.ts": 10
-    },
     "measure": {
       "src/playbooks/hyperagentic/client.tsx": 3,
-      "src/playbooks/hyperagentic/migrations.ts": 1,
       "src/playbooks/hyperagentic/playbook.ts": 4,
       "src/playbooks/hyperagentic/policies.ts": 1,
       "src/playbooks/hyperagentic/schemas.ts": 6,
@@ -611,7 +566,6 @@
       "src/playbooks/hyperagentic/grilling-status.tsx": 2,
       "src/playbooks/hyperagentic/grilling-tree.tsx": 2,
       "src/playbooks/hyperagentic/grilling.ts": 4,
-      "src/playbooks/hyperagentic/migrations.ts": 9,
       "src/playbooks/hyperagentic/playbook.ts": 21,
       "src/playbooks/hyperagentic/policies.ts": 4,
       "src/playbooks/hyperagentic/templates.ts": 9,
@@ -664,10 +618,6 @@
     },
     "thread": {
       "src/playbooks/hyperagentic/client.tsx": 1
-    },
-    "upgrade": {
-      "src/playbooks/hyperagentic/migrations.ts": 6,
-      "src/playbooks/hyperagentic/playbook.ts": 4
     }
   },
   "Scripts": {
@@ -737,11 +687,11 @@
       "src/agent-conflicts.test.ts": 1,
       "src/agent-instances.test.ts": 1,
       "src/agent-routing.test.ts": 8,
-      "src/concurrency.test.ts": 10,
+      "src/concurrency.test.ts": 8,
       "src/initiatives.test.ts": 2,
       "src/live-updates.test.ts": 1,
       "src/plan-step-tasks.test.ts": 2,
-      "src/tasks.test.ts": 15,
+      "src/tasks.test.ts": 12,
       "src/testing/agent-harness.ts": 1,
       "src/testing/agent-setup.ts": 1
     },
@@ -776,7 +726,6 @@
       "src/agent-chat.test.ts": 1,
       "src/agent-conflicts.test.ts": 1,
       "src/agent-routing.test.ts": 1,
-      "src/atelier.test.ts": 1,
       "src/decision-approval.test.ts": 4,
       "src/grilling.test.ts": 1,
       "src/initiatives.test.ts": 1,
@@ -785,7 +734,6 @@
     },
     "initiative": {
       "src/agent-chat.test.ts": 1,
-      "src/atelier.test.ts": 3,
       "src/concurrency.test.ts": 1,
       "src/extensions.test.ts": 4,
       "src/initiatives.test.ts": 1,
@@ -797,12 +745,11 @@
       "src/atelier.test.ts": 2
     },
     "one-way": {
-      "src/atelier.test.ts": 2,
+      "src/atelier.test.ts": 1,
       "src/operations.test.ts": 1
     },
     "open initiative": {
       "src/agent-routing.test.ts": 1,
-      "src/atelier.test.ts": 1,
       "src/initiatives.test.ts": 1
     },
     "page": {
@@ -834,14 +781,14 @@
       "src/agent-instances.test.ts": 1,
       "src/agent-routing.test.ts": 3,
       "src/agent-sessions.test.ts": 1,
-      "src/concurrency.test.ts": 7,
+      "src/concurrency.test.ts": 6,
       "src/controller.test.ts": 3,
       "src/grilling.test.ts": 1,
       "src/initiatives.test.ts": 2,
       "src/live-updates.test.ts": 1,
       "src/plan-overview.test.ts": 1,
       "src/plan-step-tasks.test.ts": 1,
-      "src/tasks.test.ts": 11
+      "src/tasks.test.ts": 9
     },
     "reconcile": {
       "src/operations.test.ts": 1
@@ -866,10 +813,6 @@
     "thread": {
       "src/agent-instances.test.ts": 1,
       "src/agent-sessions.test.ts": 1
-    },
-    "upgrade": {
-      "src/atelier.test.ts": 7,
-      "src/tasks.test.ts": 2
     }
   }
 }

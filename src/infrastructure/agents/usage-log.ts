@@ -50,7 +50,11 @@ const plus = (totals: Totals | undefined, entry: UsageEntry): Totals => ({
   output: (totals?.output ?? 0) + entry.output,
 });
 
-export function createUsageLog(workspaceDir: string): UsageLog {
+export function createUsageLog(
+  workspaceDir: string,
+  /** Throws if this program must not write into the workspace. */
+  checkVersions: () => Promise<void> = async () => {},
+): UsageLog {
   const dir = join(workspaceDir, ".local", "agents", "usage");
   const pathOf = (id: string) => join(dir, `${encodeURIComponent(id)}.jsonl`);
   const known = new Map<string, Promise<AgentsUsage>>();
@@ -106,6 +110,7 @@ export function createUsageLog(workspaceDir: string): UsageLog {
     writing = writing
       .catch(() => {})
       .then(async () => {
+        await checkVersions();
         await mkdir(dir, { recursive: true });
         // Starts with a new line, because the last one can be incomplete.
         await appendFile(pathOf(id), `\n${JSON.stringify(line)}`);

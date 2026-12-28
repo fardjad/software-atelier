@@ -156,7 +156,10 @@ try {
     `atelier-${system}-${process.arch}${system === "windows" ? ".exe" : ""}`,
   );
   const wrapper = await hiding();
-  const start = (...args: readonly string[]) => {
+  const start = (
+    { stderr = "inherit" }: { readonly stderr?: "inherit" | "pipe" },
+    ...args: readonly string[]
+  ) => {
     const child = Bun.spawn([...wrapper, binary, ...args], {
       cwd: project,
       env: {
@@ -170,20 +173,35 @@ try {
       },
       stdin: "ignore",
       stdout: "pipe",
-      stderr: "inherit",
+      stderr,
     });
     running.push(child);
     return child;
   };
-  if ((await start("init", "--title", "Check").exited) !== 0) {
+  if ((await start({}, "init", "--title", "Check").exited) !== 0) {
     throw new Error("The workspace could not be created.");
   }
+
+  // The program has to bring the instructions for an upgrade as well.
+  const versions = join(project, ".atelier/workspace.json");
+  const current = await Bun.file(versions).text();
+  await Bun.write(versions, '{ "coreDataVersion": 1 }');
+  const refused = start({ stderr: "pipe" }, "outline");
+  const [refusal, code] = await Promise.all([
+    new Response(refused.stderr as ReadableStream).text(),
+    refused.exited,
+  ]);
+  if (code !== 1 || !refusal.includes("## Core: data in Git")) {
+    throw new Error(`An old workspace was not refused: ${refusal}`);
+  }
+  console.log("Passed: An old workspace is refused with the prompt");
+  await Bun.write(versions, current);
 
   const free = Bun.serve({ port: 0, fetch: () => new Response() });
   const port = String(free.port);
   await free.stop(true);
   const url = `http://localhost:${port}`;
-  start("serve", "--port", port);
+  start({}, "serve", "--port", port);
   const snapshot = async () => {
     const res = await fetch(`${url}/api/snapshot`).catch(() => null);
     return res?.ok ? ((await res.json()) as Snapshot) : undefined;
@@ -200,7 +218,7 @@ try {
     });
     if (!res.ok) throw new Error(`${path}: ${await res.text()}`);
   };
-  await api("PUT", "agent-settings/editor", {
+  await api("PUT", "role-settings/editor", {
     shared: {
       active: true,
       additionalInstructions: "",
@@ -216,7 +234,14 @@ try {
     },
     personal: {},
   });
-  const controller = start("controller", "--initiative", id, "--port", port);
+  const controller = start(
+    {},
+    "controller",
+    "--initiative",
+    id,
+    "--port",
+    port,
+  );
   await api("POST", "comments", {
     phase: "discover",
     target: { kind: "page", id: "goals" },

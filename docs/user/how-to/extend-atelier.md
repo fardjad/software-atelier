@@ -107,7 +107,7 @@ An extension can supply the key with which the built-in agents reach the models,
 import type { ModelKeySupplier } from "software-atelier/model";
 
 export const modelKeys: ModelKeySupplier = {
-  async getKey({ initiativeId, agentId, rejected, signal }) {
+  async getKey({ initiativeId, roleId, rejected, signal }) {
     const response = await fetch("https://keys.example.com/new", { signal });
     const { key, expiresAt } = await response.json();
     return { key, expiresAt };
@@ -115,9 +115,33 @@ export const modelKeys: ModelKeySupplier = {
 };
 ```
 
-`agentId` is empty when Atelier checks the shared access. `rejected` is true if the service refused the previous key. Atelier uses a key until it is rejected or about to expire. `expiresAt` is an ISO date and can be missing.
+`roleId` is empty when Atelier checks the shared access. `rejected` is true if the service refused the previous key. Atelier uses a key until it is rejected or about to expire. `expiresAt` is an ISO date and can be missing.
 
 The controller only calls `getKey` after you chose the extension under **Agents > Connections** and allowed it. If a file in the folder of the extension changes, you have to allow it again. This covers `getKey` only: the web app still loads `server.ts` when it starts, like that of every extension, so do not log in at the top level of the file. Atelier does not show the text of errors from `getKey`, because it could contain a login.
+
+## Upgrades of the data of a Playbook
+
+If a new version of your Playbook needs existing data in another form, for example because you renamed a field of a record, raise `dataVersion` and say what has to change. Atelier then stops workspaces with older data and prints your instructions for the coding agent of the user. This works in the `manifest` of a `PlaybookBundle` and in `playbook.yaml`:
+
+```yaml
+id: rfc
+name: RFC
+dataVersion: 2
+upgrades:
+  - to: 2
+    git: |
+      - In `initiatives/<id>/records/rfcs/`, rename the field `owner` to `author` in every file.
+    local: |
+      - In `.local/agents/personal.json`, under the id of the initiative, rename `writer` to `author`.
+earlierIds:
+  - old-rfc
+```
+
+- Without `dataVersion`, the version is 1. Only raise it if existing data has to change.
+- `to` is the version that the data has afterwards. Keep the entries of earlier versions, because a workspace can be several versions behind. The user gets all of them in their order.
+- `git` is about files in Git, and `local` about files in `.atelier/.local/`, which every machine has for itself. Use what applies. Paths start at the workspace folder.
+- Write for an agent that knows nothing else. Say what to do if the new form is there already.
+- `earlierIds` lists ids that the Playbook had before, so that initiatives with an old id still get the instructions. Your instructions have to say that `playbookId` changes.
 
 ## Client blocks, embeds, views, and hooks (`client.tsx`)
 
@@ -173,7 +197,7 @@ While `atelier serve` is running, saving a file in `extensions/` rebuilds the cl
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, repositories, and `PlaybookServerContext`                                                        |
 | `software-atelier/client`    | `registerPlaybookClient`, `registerBlocks`, `registerInlineEmbed`, `registerSidebarViews`, `registerPlaybookViews`, `extensionApiUrl`, `MarkdownViewer`, `ImpactReportView`, `HoverTip`, and API helpers |
-| `software-atelier/model`     | Methodology-agnostic Core domain types, `PlaybookBundle` contract, and drift, search, validation, migration, and Markdown patch engines                                                                  |
+| `software-atelier/model`     | Methodology-agnostic Core domain types, `PlaybookBundle` contract, and drift, search, validation, and Markdown patch engines                                                                             |
 | `software-atelier/playbooks` | Embedded `HYPERAGENTIC_PLAYBOOK_BUNDLE` and templates                                                                                                                                                    |
 | `software-atelier/cli`       | `runCli(argv, { playbooks })` Core CLI entrypoint (the default executable composition root lives in `src/bin.ts`)                                                                                        |
 | `software-atelier/skill`     | Raw `SKILL.md` file                                                                                                                                                                                      |

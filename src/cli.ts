@@ -308,7 +308,6 @@ Archive, Impact, Alignment & Search (Core):
   drift [--all] [--workspace <dir>]
   reconcile [--id id1,id2] [--verbose] [--workspace <dir>]
   validate [--strict] [--format json] [--workspace <dir>]
-  migrate [--apply] [--emit-signal] [--format json] [--workspace <dir>]
   search <query> [--scope all|docs|workspace] [--path <prefix>] [--phase <p>] [--page <slug>] [--tree <slug>] [--collection <name>] [--kind <csv>] [--limit <n>] [--format json|text]
   snapshot [--workspace <dir>]
   export-static --out <dir> [--workspace <dir>]
@@ -331,8 +330,6 @@ Options:
       port: { type: "string", short: "p" },
       "self-dev": { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
-      apply: { type: "boolean", default: false },
-      "emit-signal": { type: "boolean", default: false },
       all: { type: "boolean", default: false },
       verbose: { type: "boolean", default: false },
       "no-guidance": { type: "boolean", default: false },
@@ -410,10 +407,12 @@ Options:
     diagramValidator: new MermaidDiagramValidator(),
     playbooks,
     origin: command === "serve" ? "browser" : "cli",
-    changes: new GitChangeTracker(workspaceDir),
+    changes: new GitChangeTracker(workspaceDir, () => repo.checkVersions()),
   });
+
   const extensions = await loadWorkspaceExtensions(workspaceDir);
   registerExtensionPlaybooks(service, extensions);
+  await service.checkVersions();
 
   if (values.initiative === undefined) return execute();
   if (command && WORKSPACE_COMMANDS.has(command)) {
@@ -480,6 +479,7 @@ Options:
             await restartProcess();
           }
           heldBack = false;
+          await service.checkVersions();
           if (Date.now() - announcedAt > LISTENING_TTL_MS / 3) {
             await service.announceExternalAgent(agent);
             announcedAt = Date.now();
@@ -1196,20 +1196,6 @@ Options:
           );
         }
         if (failed) process.exit(1);
-        break;
-      }
-
-      case "migrate": {
-        if (values.apply || values["emit-signal"]) {
-          const res = await service.runPlaybookMigration({
-            applyDeterministic: Boolean(values.apply),
-            emitSignal: Boolean(values["emit-signal"]),
-          });
-          console.log(JSON.stringify(res, null, 2));
-        } else {
-          const plan = await service.planMigration();
-          console.log(JSON.stringify(plan, null, 2));
-        }
         break;
       }
 

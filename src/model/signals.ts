@@ -9,7 +9,6 @@ export type CoreSignalAction =
   | "comment"
   | "batch-comments"
   | "update-downstream"
-  | "migrate"
   | "self-dev-edit"
   | "message";
 
@@ -51,7 +50,7 @@ export interface Signal {
   readonly initiativeId?: string;
   readonly items: readonly SignalItem[];
   /** The work for each item. The status and the fields below are derived from it. */
-  readonly tasks?: readonly Task[];
+  readonly tasks: readonly Task[];
   /** `waiting` means that everything that is left waits for the user. */
   readonly status: "pending" | "acknowledged" | "waiting" | "completed";
   readonly createdAt: string;
@@ -71,10 +70,5 @@ export const DEFAULT_CLAIM_LEASE_MS = 30 * 60 * 1000;
 /** True when an agent claimed the signal but its claim has lapsed. */
 export function isSignalClaimExpired(signal: Signal, nowMs: number): boolean {
   if (signal.status !== "acknowledged") return false;
-  // Signals claimed before claims had an expiry fall back to their pickup time.
-  const expiresAt = signal.claimExpiresAt
-    ? Date.parse(signal.claimExpiresAt)
-    : Date.parse(signal.acknowledgedAt ?? signal.createdAt) +
-      DEFAULT_CLAIM_LEASE_MS;
-  return !(expiresAt > nowMs);
+  return !(Date.parse(signal.claimExpiresAt ?? "") > nowMs);
 }

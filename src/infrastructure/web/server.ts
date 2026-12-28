@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import { saveRoleSettingsSchema } from "../../application/role-settings.ts";
+import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
 import { getEmbeddedAssets } from "../../embedded-assets.ts";
 import {
   type CommentTarget,
@@ -207,6 +208,12 @@ export function createAtelierApp(options: ServerOptions): Hono {
     await next();
   });
 
+  // The branch can change while the web app runs, so every request compares the versions.
+  app.use("/api/*", async (_c, next) => {
+    await service.checkVersions();
+    await next();
+  });
+
   // A browser tab names the initiative it shows, so it never changes another one.
   app.use("/api/*", async (c, next) => {
     const initiativeId = c.req.header(INITIATIVE_HEADER);
@@ -221,6 +228,10 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   app.onError((err, c) => {
     const msg = err instanceof Error ? err.message : String(err);
+    if (err instanceof WorkspaceVersionError) {
+      const { headline, prompt } = err;
+      return c.json({ error: headline, versionsDiffer: true, prompt }, 503);
+    }
     if (err instanceof RevisionConflictError) {
       return c.json({ error: msg, currentRevision: err.currentRevision }, 409);
     }
@@ -666,7 +677,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({ ok: true });
   });
 
-  // Drift, Archive, Impact & Migration (Core)
+  // Drift, Archive & Impact (Core)
   app.post("/api/reconcile", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as {
       ids?: readonly string[];
@@ -689,19 +700,6 @@ export function createAtelierApp(options: ServerOptions): Hono {
           : {}),
         recordedMeasures:
           parsed.recordedMeasures as readonly RecordedImpactMeasure[],
-      }),
-    );
-  });
-
-  app.post("/api/migrate", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as {
-      applyDeterministic?: boolean;
-      emitSignal?: boolean;
-    };
-    return c.json(
-      await service.runPlaybookMigration({
-        applyDeterministic: body.applyDeterministic ?? true,
-        emitSignal: body.emitSignal ?? true,
       }),
     );
   });
@@ -769,6 +767,7 @@ function watchWorkspace(
   workspaceDir: string,
   events: EventBus,
   onExtensionChange: (file: string) => void,
+  onChange: () => Promise<void>,
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const watcher = watch(workspaceDir, { recursive: true }, (_event, file) => {
@@ -784,7 +783,8 @@ function watchWorkspace(
       return;
     }
     clearTimeout(timer);
-    timer = setTimeout(() => {
+    timer = setTimeout(async () => {
+      await onChange();
       events.publish({
         type: "workspace-updated",
         at: new Date().toISOString(),
@@ -798,6 +798,27 @@ function watchWorkspace(
   return () => {
     clearTimeout(timer);
     watcher.close();
+  };
+}
+
+/** Says it once in the terminal, and ends the controllers, if the workspace needs an upgrade. */
+function watchVersions(
+  service: AtelierService,
+  stopControllers: () => void,
+): () => Promise<void> {
+  let shown: string | undefined;
+  return async () => {
+    try {
+      await service.checkVersions();
+      if (shown) console.log("[atelier] The workspace can be used again.");
+      shown = undefined;
+    } catch (err) {
+      // Something else, such as a file that Git is writing right now, is not about versions.
+      if (!(err instanceof WorkspaceVersionError)) return;
+      if (err.message !== shown) console.error(err.message);
+      shown = err.message;
+      stopControllers();
+    }
   };
 }
 
@@ -903,6 +924,7 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     options.workspaceDir,
     options.events,
     client.rebuild,
+    watchVersions(options.service, agents.stopControllers),
   );
   const stopAgentWatch = watchExternalAgents(options.service, options.events);
   return {

@@ -1,9 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, readdir, rename, rm, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import YAML from "yaml";
 import type { KnownTools } from "../../application/agent-tools.ts";
+import { CORE_DATA_VERSION } from "../../application/core-upgrades.ts";
 import type {
   WorkspaceRepository,
   WorkspaceSnapshot,
@@ -12,6 +13,15 @@ import {
   readPersonalSettings,
   readSharedSettings,
 } from "../../application/role-settings.ts";
+import {
+  assertCurrentVersions,
+  completeLocalVersions,
+  type GatePlaybook,
+  type LocalVersions,
+  OLDEST_DATA_VERSION,
+  type StoredInitiativeVersion,
+  type StoredVersions,
+} from "../../application/upgrade-gate.ts";
 import {
   type ActiveAgents,
   type ArchivedIteration,
@@ -44,7 +54,6 @@ import {
   roleCatalogOf,
   type Signal,
   type WorkspaceConfig,
-  withTasks,
 } from "../../model/index.ts";
 import { WorkspaceLock } from "./workspace-lock.ts";
 
@@ -58,6 +67,18 @@ async function writeFileAtomic(path: string, content: string): Promise<void> {
     await unlink(tmp).catch(() => {});
     throw err;
   }
+}
+
+async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFileAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/** Whether everything has a version. */
+function isComplete({ stored }: { readonly stored: StoredVersions }): boolean {
+  const { versions } = stored.local;
+  if (stored.coreDataVersion === undefined || !versions) return false;
+  return stored.initiatives.every((i) => versions.initiatives[i.id]);
 }
 
 function formatMarkdownPage(page: PageDocument): string {
@@ -126,22 +147,9 @@ function safeRecordFilename(id: string): string {
 
 const VALID_COLLECTION_RE = /^[a-z0-9][a-z0-9_-]*$/;
 
-/**
- * Legacy v1 per-initiative directories/files that this Filesystem adapter transparently
- * upgrades into `records/<collection>/<id>.json` (adapter-private physical storage upgrade).
- */
-const LEGACY_V1_LIST_COLLECTIONS = [
-  "decisions",
-  "questions",
-  "glossary",
-  "diagrams",
-  "sources",
-] as const;
-
 export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   readonly #dir: string;
   #bundles: readonly PlaybookBundle[];
-  #storageUpgraded = false;
   #lock: WorkspaceLock | undefined;
   readonly #namedInitiative = new AsyncLocalStorage<string>();
 
@@ -175,10 +183,6 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
 
   #localStatePath(): string {
     return join(this.#localDir(), "state.json");
-  }
-
-  #legacyIndexPath(): string {
-    return join(this.#dir, "index.json");
   }
 
   #localInitiativeDir(id: string): string {
@@ -223,9 +227,153 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    await this.checkVersions();
+    return this.#locked(async () => {
+      await this.#beforeWrite();
+      return fn();
+    });
+  }
+
+  async #locked<T>(fn: () => Promise<T>): Promise<T> {
     await this.#ensureLocalGitignore();
     this.#lock ??= new WorkspaceLock(join(this.#localDir(), "write.lock"));
     return this.#lock.run(fn);
+  }
+
+  // --- Versions of the stored data ---
+
+  #versionPath(): string {
+    return join(this.#dir, "workspace.json");
+  }
+
+  #localVersionsPath(): string {
+    return join(this.#localDir(), "versions.json");
+  }
+
+  async checkVersions(): Promise<void> {
+    await this.#readVersions();
+  }
+
+  /** Throws a `WorkspaceVersionError` if this program does not fit the data. */
+  async #readVersions(): Promise<{
+    readonly stored: StoredVersions;
+    readonly playbooks: readonly GatePlaybook[];
+  }> {
+    const [stored, playbooks] = await Promise.all([
+      this.#storedVersions(),
+      this.#gatePlaybooks(),
+    ]);
+    assertCurrentVersions(stored, playbooks);
+    return { stored, playbooks };
+  }
+
+  /**
+   * A program can run while somebody switches to another branch, so this compares the versions
+   * again, and gives new data its version before anything else is saved.
+   */
+  async #beforeWrite(): Promise<void> {
+    if (isComplete(await this.#readVersions())) return;
+    await this.#locked(async () => {
+      const read = await this.#readVersions();
+      if (isComplete(read)) return;
+      const { stored, playbooks } = read;
+      if (stored.coreDataVersion === undefined) {
+        await writeJsonAtomic(this.#versionPath(), {
+          coreDataVersion: CORE_DATA_VERSION,
+        });
+      }
+      await writeJsonAtomic(
+        this.#localVersionsPath(),
+        completeLocalVersions(stored, playbooks),
+      );
+    });
+  }
+
+  async #storedVersions(): Promise<StoredVersions> {
+    const shared = await this.#readJson<{
+      readonly coreDataVersion?: unknown;
+    } | null>(this.#versionPath(), null);
+    const local = await this.#readJson<LocalVersions | null>(
+      this.#localVersionsPath(),
+      null,
+    );
+    const ids = await readdir(this.#initiativesDir()).catch(
+      () => [] as string[],
+    );
+    const configs = await Promise.all(
+      ids.map(async (folder) => {
+        const name = "workspace.json";
+        const config = await this.#readJson<WorkspaceConfig | null>(
+          join(this.#initiativeDir(folder), name),
+          null,
+        );
+        return config && { config, file: `initiatives/${folder}/${name}` };
+      }),
+    );
+    const found = configs.filter((c) => c !== null);
+    // Usually everything has a version, so the rest of the data does not have to be read.
+    const isKnown =
+      local !== null && found.every((c) => local.initiatives[c.config.id]);
+    const withData = isKnown
+      ? new Set<string>()
+      : await this.#initiativesWithLocalData();
+    const initiatives = found.map(
+      ({ config, file }): StoredInitiativeVersion => ({
+        id: config.id,
+        title: config.title,
+        file,
+        playbookId: config.playbookId,
+        ...(typeof config.playbookDataVersion === "number"
+          ? { playbookDataVersion: config.playbookDataVersion }
+          : {}),
+        hasLocalData:
+          withData.has(config.id) ||
+          local?.initiatives[config.id] !== undefined,
+      }),
+    );
+    return {
+      dir: this.#dir,
+      ...(typeof shared?.coreDataVersion === "number"
+        ? { coreDataVersion: shared.coreDataVersion }
+        : {}),
+      isNew: shared === null && initiatives.length === 0,
+      initiatives,
+      local: {
+        ...(local ? { versions: local } : {}),
+        isNew: withData.size === 0,
+      },
+    };
+  }
+
+  /**
+   * The initiatives that `.local/` has anything about, and an empty id for data that does not say
+   * where it belongs. Files that Atelier creates by itself do not count.
+   */
+  async #initiativesWithLocalData(): Promise<ReadonlySet<string>> {
+    const names = (dir: string) => readdir(dir).catch(() => [] as string[]);
+    const inFile = <T>(path: string, fallback: T) =>
+      this.#readJson(path, fallback).catch(() => fallback);
+    const [folders, runs, usage, personal, signals, inbox] = await Promise.all([
+      names(join(this.#localDir(), "initiatives")),
+      names(this.#agentsPath("runs")),
+      names(this.#agentsPath("usage")),
+      inFile<Record<string, unknown>>(this.#agentsPath("personal.json"), {}),
+      inFile<Signal[]>(join(this.#localDir(), "signals.json"), []),
+      inFile<InboxEntry[]>(join(this.#localDir(), "inbox.json"), []),
+    ]);
+    return new Set([
+      ...folders,
+      ...runs,
+      ...usage.map((name) => decodeURIComponent(name.replace(/\.jsonl$/, ""))),
+      ...Object.keys(personal),
+      ...[...signals, ...inbox].map((e) => e.initiativeId ?? ""),
+    ]);
+  }
+
+  /** The gate has to work even if an extension is broken, so this skips what it cannot read. */
+  async #gatePlaybooks(): Promise<readonly GatePlaybook[]> {
+    const declared = await this.listExtensionPlaybooks().catch(() => []);
+    return [...this.#bundles.map((b) => b.manifest), ...declared];
   }
 
   async #readJson<T>(path: string, fallback: T): Promise<T> {
@@ -237,9 +385,8 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async #writeJson(path: string, value: unknown): Promise<void> {
-    const parent = join(path, "..");
-    await mkdir(parent, { recursive: true });
-    await writeFileAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
+    await this.#beforeWrite();
+    await writeJsonAtomic(path, value);
   }
 
   async #ensureLocalGitignore(): Promise<void> {
@@ -281,329 +428,6 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return out;
   }
 
-  /**
-   * Storage-adapter-private v1 -> v2 physical upgrade:
-   * - Moves legacy workspace-root `playbooks/*.yaml` and `templates/*.yaml` into `extensions/legacy-overrides/`
-   * - Moves legacy per-initiative `decisions/`, `questions/`, `glossary/`, `diagrams/`, `sources/`, `plan/`, `report.json`
-   *   (and even older monolithic `*.json` arrays) into `records/<collection>/<id>.json`
-   * - Moves legacy `index.json` activeInitiativeId into `.local/state.json`
-   * - Moves legacy per-initiative `dependencies.json` into `.local/initiatives/<id>/dependencies.json`
-   * Playbooks never see this physical upgrade.
-   */
-  async #ensurePhysicalStorageUpgraded(): Promise<void> {
-    if (this.#storageUpgraded) return;
-    this.#storageUpgraded = true;
-
-    if (!existsSync(this.#dir)) return;
-
-    // 1. Fold legacy `.atelier/playbooks/*.yaml` and `.atelier/templates/*.yaml` into `.atelier/extensions/`
-    const legacyPlaybooksDir = join(this.#dir, "playbooks");
-    if (
-      existsSync(legacyPlaybooksDir) &&
-      statSync(legacyPlaybooksDir).isDirectory()
-    ) {
-      const files = (
-        await readdir(legacyPlaybooksDir).catch(() => [] as string[])
-      ).filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"));
-      for (const f of files) {
-        const slug = f
-          .replace(/\.(yaml|yml)$/i, "")
-          .replace(/[^a-z0-9-]/gi, "-")
-          .toLowerCase();
-        const targetDir = join(this.#extensionsDir(), slug);
-        await mkdir(targetDir, { recursive: true });
-        const raw = await Bun.file(join(legacyPlaybooksDir, f)).text();
-        await Bun.write(join(targetDir, "playbook.yaml"), raw);
-        await unlink(join(legacyPlaybooksDir, f)).catch(() => {});
-      }
-      await rm(legacyPlaybooksDir, { recursive: true, force: true }).catch(
-        () => {},
-      );
-    }
-
-    const legacyTemplatesDir = join(this.#dir, "templates");
-    if (
-      existsSync(legacyTemplatesDir) &&
-      statSync(legacyTemplatesDir).isDirectory()
-    ) {
-      const files = (
-        await readdir(legacyTemplatesDir).catch(() => [] as string[])
-      ).filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"));
-      if (files.length > 0) {
-        const defaultPbId = this.#bundles[0]?.manifest.id ?? "default";
-        const extDir = join(this.#extensionsDir(), "workspace-templates");
-        const tplDir = join(extDir, "templates");
-        await mkdir(tplDir, { recursive: true });
-        const pbFile = join(extDir, "playbook.yaml");
-        if (!(await Bun.file(pbFile).exists())) {
-          await Bun.write(
-            pbFile,
-            YAML.stringify({
-              id: "workspace-templates",
-              extendsPlaybookId: defaultPbId,
-              name: "Workspace Templates",
-              description: "Migrated from legacy .atelier/templates/",
-              version: "1.0.0",
-              phases: [],
-              templates: [],
-            }),
-          );
-        }
-        for (const f of files) {
-          const raw = await Bun.file(join(legacyTemplatesDir, f)).text();
-          await Bun.write(join(tplDir, f), raw);
-          await unlink(join(legacyTemplatesDir, f)).catch(() => {});
-        }
-      }
-      await rm(legacyTemplatesDir, { recursive: true, force: true }).catch(
-        () => {},
-      );
-    }
-
-    // 2. Migrate legacy index.json -> .local/state.json
-    if (await Bun.file(this.#legacyIndexPath()).exists()) {
-      const legacyIdx = await this.#readJson<WorkspaceIndexFile | null>(
-        this.#legacyIndexPath(),
-        null,
-      );
-      if (
-        legacyIdx?.activeInitiativeId &&
-        !(await Bun.file(this.#localStatePath()).exists())
-      ) {
-        await this.#ensureLocalGitignore();
-        await this.#writeJson(this.#localStatePath(), legacyIdx);
-      }
-      await unlink(this.#legacyIndexPath()).catch(() => {});
-    }
-
-    // 3. Upgrade each initiative directory
-    const initIds = await readdir(this.#initiativesDir()).catch(
-      () => [] as string[],
-    );
-    for (const initId of initIds) {
-      const initDir = this.#initiativeDir(initId);
-      if (!existsSync(initDir) || !statSync(initDir).isDirectory()) continue;
-
-      // 3a. Legacy monolithic comments.json -> comments/<id>.json
-      const legacyCommentsFile = join(initDir, "comments.json");
-      if (await Bun.file(legacyCommentsFile).exists()) {
-        const items = await this.#readJson<Comment[]>(legacyCommentsFile, []);
-        if (items.length > 0) {
-          await this.#writeRecordDir(this.#commentsDir(initId), items);
-        }
-        await unlink(legacyCommentsFile).catch(() => {});
-      }
-
-      // 3b. Legacy monolithic impact-report.json -> impact/meta.json + impact/measures/*.json
-      const legacyImpactFile = join(initDir, "impact-report.json");
-      if (await Bun.file(legacyImpactFile).exists()) {
-        const doc = await this.#readJson<ImpactReportDocument | null>(
-          legacyImpactFile,
-          null,
-        );
-        if (doc) {
-          await this.#saveImpactReportFor(initId, doc);
-        }
-        await unlink(legacyImpactFile).catch(() => {});
-      }
-
-      // 3c. Legacy dependencies.json -> .local/initiatives/<id>/dependencies.json
-      const legacyDepFile = join(initDir, "dependencies.json");
-      if (await Bun.file(legacyDepFile).exists()) {
-        const localDepFile = join(
-          this.#localInitiativeDir(initId),
-          "dependencies.json",
-        );
-        if (!(await Bun.file(localDepFile).exists())) {
-          const base = await this.#readJson<DependencyBaseline>(
-            legacyDepFile,
-            emptyDependencyBaseline(),
-          );
-          await this.#writeJson(localDepFile, base);
-        }
-        await unlink(legacyDepFile).catch(() => {});
-      }
-
-      // 3d. Legacy v1 list collections (both `<col>/` per-record dir and `<col>.json` monolithic array) -> `records/<col>/<id>.json`
-      for (const col of LEGACY_V1_LIST_COLLECTIONS) {
-        const legacyColDir = join(initDir, col);
-        const legacyColFile = join(initDir, `${col}.json`);
-        const targetDir = this.#collectionDir(initId, col);
-
-        if (existsSync(legacyColDir) && statSync(legacyColDir).isDirectory()) {
-          const files = (
-            await readdir(legacyColDir).catch(() => [] as string[])
-          ).filter((f) => f.endsWith(".json"));
-          await mkdir(targetDir, { recursive: true });
-          for (const f of files) {
-            const rawObj = await this.#readJson<Record<string, unknown> | null>(
-              join(legacyColDir, f),
-              null,
-            );
-            if (!rawObj) continue;
-            const recId =
-              typeof rawObj.id === "string" && rawObj.id
-                ? rawObj.id
-                : f.replace(/\.json$/, "");
-            const updatedAt =
-              typeof rawObj.updatedAt === "string"
-                ? rawObj.updatedAt
-                : typeof rawObj.createdAt === "string"
-                  ? rawObj.createdAt
-                  : typeof rawObj.addedAt === "string"
-                    ? rawObj.addedAt
-                    : new Date().toISOString();
-            const wrapped: CollectionRecord = {
-              id: recId,
-              collection: col,
-              data: rawObj,
-              updatedAt,
-            };
-            await this.#writeJson(
-              join(targetDir, safeRecordFilename(recId)),
-              wrapped,
-            );
-          }
-          await rm(legacyColDir, { recursive: true, force: true }).catch(
-            () => {},
-          );
-        } else if (await Bun.file(legacyColFile).exists()) {
-          const arr = await this.#readJson<Record<string, unknown>[]>(
-            legacyColFile,
-            [],
-          );
-          if (arr.length > 0) {
-            await mkdir(targetDir, { recursive: true });
-            for (const rawObj of arr) {
-              const recId =
-                typeof rawObj.id === "string" && rawObj.id
-                  ? rawObj.id
-                  : `rec-${crypto.randomUUID().slice(0, 8)}`;
-              const updatedAt =
-                typeof rawObj.updatedAt === "string"
-                  ? rawObj.updatedAt
-                  : typeof rawObj.createdAt === "string"
-                    ? rawObj.createdAt
-                    : typeof rawObj.addedAt === "string"
-                      ? rawObj.addedAt
-                      : new Date().toISOString();
-              const wrapped: CollectionRecord = {
-                id: recId,
-                collection: col,
-                data: rawObj,
-                updatedAt,
-              };
-              await this.#writeJson(
-                join(targetDir, safeRecordFilename(recId)),
-                wrapped,
-              );
-            }
-          }
-          await unlink(legacyColFile).catch(() => {});
-        }
-      }
-
-      // 3e. Legacy v1 split `plan/` or monolithic `plan.json` -> `records/plan/default.json`
-      const legacyPlanDir = join(initDir, "plan");
-      const legacyPlanFile = join(initDir, "plan.json");
-      if (existsSync(legacyPlanDir) && statSync(legacyPlanDir).isDirectory()) {
-        const meta = await this.#readJson<Record<string, unknown> | null>(
-          join(legacyPlanDir, "meta.json"),
-          null,
-        );
-        if (meta) {
-          const steps = await this.#readRecordDir<Record<string, unknown>>(
-            join(legacyPlanDir, "steps"),
-          );
-          const checks = await this.#readRecordDir<Record<string, unknown>>(
-            join(legacyPlanDir, "checks"),
-          );
-          const measures = await this.#readRecordDir<Record<string, unknown>>(
-            join(legacyPlanDir, "measures"),
-          );
-          const stepOrder = Array.isArray(meta.stepOrder)
-            ? (meta.stepOrder as string[])
-            : [];
-          const rankMap = new Map(stepOrder.map((s, idx) => [s, idx]));
-          const orderedSteps = [...steps].sort(
-            (a, b) =>
-              (rankMap.get(String(a.id)) ?? 999) -
-              (rankMap.get(String(b.id)) ?? 999),
-          );
-          const planData: Record<string, unknown> = {
-            ...meta,
-            steps: orderedSteps,
-            checks,
-            measures,
-          };
-          delete planData.stepOrder;
-          const wrapped: CollectionRecord = {
-            id: "default",
-            collection: "plan",
-            data: planData,
-            updatedAt:
-              typeof meta.updatedAt === "string"
-                ? meta.updatedAt
-                : new Date().toISOString(),
-          };
-          await this.#writeJson(
-            join(this.#collectionDir(initId, "plan"), "default.json"),
-            wrapped,
-          );
-        }
-        await rm(legacyPlanDir, { recursive: true, force: true }).catch(
-          () => {},
-        );
-      } else if (await Bun.file(legacyPlanFile).exists()) {
-        const planData = await this.#readJson<Record<string, unknown> | null>(
-          legacyPlanFile,
-          null,
-        );
-        if (planData) {
-          const wrapped: CollectionRecord = {
-            id: "default",
-            collection: "plan",
-            data: planData,
-            updatedAt:
-              typeof planData.updatedAt === "string"
-                ? planData.updatedAt
-                : new Date().toISOString(),
-          };
-          await this.#writeJson(
-            join(this.#collectionDir(initId, "plan"), "default.json"),
-            wrapped,
-          );
-        }
-        await unlink(legacyPlanFile).catch(() => {});
-      }
-
-      // 3f. Legacy v1 `report.json` -> `records/report/default.json`
-      const legacyReportFile = join(initDir, "report.json");
-      if (await Bun.file(legacyReportFile).exists()) {
-        const reportData = await this.#readJson<Record<string, unknown> | null>(
-          legacyReportFile,
-          null,
-        );
-        if (reportData) {
-          const wrapped: CollectionRecord = {
-            id: "default",
-            collection: "report",
-            data: reportData,
-            updatedAt:
-              typeof reportData.updatedAt === "string"
-                ? reportData.updatedAt
-                : new Date().toISOString(),
-          };
-          await this.#writeJson(
-            join(this.#collectionDir(initId, "report"), "default.json"),
-            wrapped,
-          );
-        }
-        await unlink(legacyReportFile).catch(() => {});
-      }
-    }
-  }
-
   async #listAllPlaybooks(): Promise<readonly Playbook[]> {
     const extPlaybooks = await this.listExtensionPlaybooks();
     const extTemplates = await this.listExtensionTemplatesByPlaybook();
@@ -619,30 +443,8 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     goal = "Explore the problem, make explicit decisions, model the domain, and build an executable plan.",
     playbookId?: string,
   ): Promise<WorkspaceConfig> {
+    await this.#beforeWrite();
     await mkdir(this.#initiativesDir(), { recursive: true });
-    await this.#ensureLocalGitignore();
-    await this.#ensurePhysicalStorageUpgraded();
-
-    // Migrate legacy single-initiative root layout if workspace.json exists at root
-    const legacyRootWs = join(this.#dir, "workspace.json");
-    if (await Bun.file(legacyRootWs).exists()) {
-      const legacyConfig = await this.#readJson<WorkspaceConfig | null>(
-        legacyRootWs,
-        null,
-      );
-      if (legacyConfig) {
-        const initDir = this.#initiativeDir(legacyConfig.id);
-        await mkdir(initDir, { recursive: true });
-        await rename(legacyRootWs, join(initDir, "workspace.json")).catch(
-          () => {},
-        );
-        await this.#writeJson(this.#localStatePath(), {
-          activeInitiativeId: legacyConfig.id,
-        });
-        this.#storageUpgraded = false;
-        await this.#ensurePhysicalStorageUpgraded();
-      }
-    }
 
     const existing = await this.listInitiatives();
     if (existing.length > 0) {
@@ -672,8 +474,8 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     readonly goal: string;
     readonly playbookId: string;
   }): Promise<WorkspaceConfig> {
+    await this.#beforeWrite();
     await mkdir(this.#initiativesDir(), { recursive: true });
-    await this.#ensureLocalGitignore();
     const now = new Date().toISOString();
     const id = `ws-${crypto.randomUUID().slice(0, 8)}`;
     const playbooks = await this.#listAllPlaybooks();
@@ -695,7 +497,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       title: input.title,
       goal: input.goal,
       playbookId: playbook.id,
-      playbookVersion: playbook.version,
+      playbookDataVersion: playbook.dataVersion ?? OLDEST_DATA_VERSION,
       enabledPhases,
       createdAt: now,
       updatedAt: now,
@@ -733,6 +535,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async deleteInitiative(id: string): Promise<void> {
+    await this.#beforeWrite();
     await rm(this.#initiativeDir(id), { recursive: true, force: true });
     await rm(this.#localInitiativeDir(id), { recursive: true, force: true });
     const inbox = await this.#allInboxes();
@@ -740,6 +543,8 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       join(this.#localDir(), "inbox.json"),
       inbox.filter((e) => e.initiativeId !== id),
     );
+    const signals = await this.listSignals();
+    await this.saveSignals(signals.filter((s) => s.initiativeId !== id));
     const agents = await this.getExternalAgents();
     if (agents.some((a) => a.initiativeId === id)) {
       await this.saveExternalAgents(
@@ -769,9 +574,6 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
           title: cfg.title,
           goal: cfg.goal,
           playbookId: cfg.playbookId,
-          ...(cfg.playbookVersion
-            ? { playbookVersion: cfg.playbookVersion }
-            : {}),
           createdAt: cfg.createdAt,
           updatedAt: cfg.updatedAt,
         });
@@ -861,6 +663,9 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
         name: parsed.name ?? entry,
         description: parsed.description ?? "",
         version: parsed.version ?? "1.0.0",
+        ...(parsed.dataVersion ? { dataVersion: parsed.dataVersion } : {}),
+        ...(parsed.upgrades ? { upgrades: parsed.upgrades } : {}),
+        ...(parsed.earlierIds ? { earlierIds: parsed.earlierIds } : {}),
         ...(parsed.extendsPlaybookId
           ? { extendsPlaybookId: parsed.extendsPlaybookId }
           : {}),
@@ -938,6 +743,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async savePage(page: PageDocument): Promise<void> {
+    await this.#beforeWrite();
     const activeId = await this.getActiveInitiativeId();
     await mkdir(this.#pagesDir(activeId), { recursive: true });
     await writeFileAtomic(
@@ -947,6 +753,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async deletePage(slug: string): Promise<void> {
+    await this.#beforeWrite();
     const activeId = await this.getActiveInitiativeId();
     await unlink(join(this.#pagesDir(activeId), `${slug}.md`)).catch(() => {});
   }
@@ -970,35 +777,11 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       .sort();
     const out: CollectionRecord[] = [];
     for (const f of files) {
-      const parsed = await this.#readJson<
-        CollectionRecord | Record<string, unknown> | null
-      >(join(dir, f), null);
-      if (!parsed || typeof parsed !== "object") continue;
-      if (
-        "collection" in parsed &&
-        "data" in parsed &&
-        typeof parsed.id === "string" &&
-        typeof parsed.data === "object" &&
-        parsed.data !== null
-      ) {
-        const rec = parsed as CollectionRecord;
-        out.push({ ...rec, revision: computeRecordRevision(rec) });
-      } else {
-        const recId =
-          typeof parsed.id === "string" && parsed.id
-            ? parsed.id
-            : f.replace(/\.json$/, "");
-        const rec: CollectionRecord = {
-          id: recId,
-          collection,
-          data: parsed as Record<string, unknown>,
-          updatedAt:
-            typeof parsed.updatedAt === "string"
-              ? parsed.updatedAt
-              : new Date().toISOString(),
-        };
-        out.push({ ...rec, revision: computeRecordRevision(rec) });
-      }
+      const rec = await this.#readJson<CollectionRecord | null>(
+        join(dir, f),
+        null,
+      );
+      if (rec) out.push({ ...rec, revision: computeRecordRevision(rec) });
     }
     return out;
   }
@@ -1033,6 +816,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async deleteRecord(collection: string, id: string): Promise<void> {
+    await this.#beforeWrite();
     const activeId = await this.getActiveInitiativeId();
     const path = join(
       this.#collectionDir(activeId, collection),
@@ -1066,6 +850,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async deleteComment(id: string): Promise<void> {
+    await this.#beforeWrite();
     const activeId = await this.getActiveInitiativeId();
     await unlink(
       join(this.#commentsDir(activeId), safeRecordFilename(id)),
@@ -1102,11 +887,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
 
   async listSignals(): Promise<readonly Signal[]> {
     await this.#ensureLocalGitignore();
-    const stored = await this.#readJson<Signal[]>(
-      join(this.#localDir(), "signals.json"),
-      [],
-    );
-    return stored.map(withTasks);
+    return this.#readJson<Signal[]>(join(this.#localDir(), "signals.json"), []);
   }
 
   async saveSignals(signals: readonly Signal[]): Promise<void> {
@@ -1293,7 +1074,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async getSnapshot(): Promise<WorkspaceSnapshot> {
-    await this.#ensurePhysicalStorageUpgraded();
+    await this.checkVersions();
     const activeInitiativeId = await this.getActiveInitiativeId();
     const openInitiativeId = await this.getOpenInitiativeId();
     const [

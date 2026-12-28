@@ -61,7 +61,8 @@ export const OLD_NAMES: readonly OldName[] = [
     term: "Initiative",
     words:
       /\bworkspace (config|snapshot)\b|\b(snapshot|snap|get|update|save) config\b/g,
-    exact: /\/api\/(config|snapshot)\b|\bworkspace\.json\b/g,
+    exact:
+      /\/api\/(config|snapshot)\b|(?<!\.atelier\/)\bworkspace\.json\b(?! +# version)/g,
   },
   {
     use: "open initiative",
@@ -294,6 +295,10 @@ export const OLD_NAMES: readonly OldName[] = [
   },
 ];
 
+/** The instructions for an upgrade have to say what something was called before. */
+const NAMES_THE_PAST =
+  /^src\/application\/(core-upgrades|upgrade-gate)\.ts$|^src\/playbooks\/[^/]+\/upgrades\.ts$|^src\/upgrade-gate\.test\.ts$/;
+
 /** The part of the project that a file belongs to. */
 export function areaOf(file: string): string {
   const areas: readonly (readonly [RegExp, string])[] = [
@@ -322,6 +327,7 @@ export function oldNamesIn(file: string, text: string): Place[] {
   const name = file.slice(file.lastIndexOf("/") + 1);
   return [name, ...text.split("\n")].flatMap((line, i) => {
     const words = plainWords(line);
+    if (NAMES_THE_PAST.test(file)) return [];
     return OLD_NAMES.flatMap(({ use, words: old, exact, keep = [] }) => {
       let rest = words;
       for (const kept of keep) {

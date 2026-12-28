@@ -60,6 +60,7 @@ import {
   patchConfig,
   postComment,
   savePage,
+  VersionsDiffer,
 } from "./api.ts";
 import {
   listRegisteredSidebarViews,
@@ -87,6 +88,7 @@ import { PhaseOutline } from "./components/PhaseOutline.tsx";
 import { RegionCommentOverlay } from "./components/RegionCommentOverlay.tsx";
 import { SelfDevInspector } from "./components/SelfDevInspector.tsx";
 import { TextSelectionCommenter } from "./components/TextSelectionCommenter.tsx";
+import { UpgradeScreen } from "./components/UpgradeScreen.tsx";
 import { useDraft, useWarnBeforeLeaving } from "./drafts.ts";
 import {
   formatNavigationUrl,
@@ -216,6 +218,9 @@ function phaseLabelOf(snapshot: ClientSnapshot, phaseId: PhaseId): string {
 export function App() {
   const [snapshot, setSnapshot] = useState<ClientSnapshot | null>(null);
   const [commentAgent, setCommentAgent] = useState("");
+  const [versionsDiffer, setVersionsDiffer] = useState<VersionsDiffer | null>(
+    null,
+  );
   const [docsReport, setDocsReport] = useState<DocsExplorerReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nav, setNav] = useState<NavigationState>(() => ({
@@ -412,7 +417,12 @@ export function App() {
         return resolveNavigationState(requested, snap);
       });
       setError(null);
+      setVersionsDiffer(null);
     } catch (err) {
+      if (err instanceof VersionsDiffer) {
+        setVersionsDiffer(err);
+        return;
+      }
       setError(err instanceof Error ? err.message : String(err));
     }
   }, []);
@@ -598,6 +608,10 @@ export function App() {
     if (!snapshot || !activePage) return null;
     return resolveDocumentTemplate(activePage.docType, snapshot.templates);
   }, [snapshot, activePage]);
+
+  if (versionsDiffer && !snapshot) {
+    return <UpgradeScreen problem={versionsDiffer} />;
+  }
 
   if (error) {
     return (
@@ -926,6 +940,8 @@ export function App() {
       className="at-page flex h-dvh flex-col overflow-hidden"
       data-atelier-component="app-shell"
     >
+      {/* On top of the rest, so that text that was not sent yet is still there afterwards. */}
+      {versionsDiffer && <UpgradeScreen problem={versionsDiffer} />}
       {/* biome-ignore lint/a11y/useValidAnchor: Navigate to the main landmark without changing the workspace route hash. */}
       <a
         href="#atelier-main-content"

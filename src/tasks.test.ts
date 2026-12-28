@@ -354,23 +354,30 @@ test("deleting a waiting comment closes its task, and deleting its question cont
   expect(items[0]?.answer).toBeUndefined();
 });
 
-test("deleting an initiative closes its tasks", async () => {
+test("deleting an initiative removes its signals", async () => {
   const { service, initiative } = await setup();
-  const { id } = await sendComments(service, "a");
-  await service.createInitiative({ title: "B" });
+  await sendComments(service, "a");
+  const { claimId, ids } = await claim(service);
+  const { id: b } = await service.createInitiative({ title: "B" });
+  await service.inInitiative(b, () => sendComments(service, "in B"));
   await service.deleteInitiative(initiative);
-  expect((await signalById(service, id)).tasks?.[0]).toMatchObject({
-    status: "closed",
-    summary: "The initiative was deleted.",
-  });
-  expect(await service.claimNextPendingSignal()).toBeNull();
+  const { signals } = await service.getSnapshot();
+  expect(signals.map((s) => s.items[0]?.message)).toEqual(["in B"]);
+  await expect(
+    service.finishTasks({
+      taskIds: ids,
+      claimId,
+      result: "done",
+      summary: "Did a",
+    }),
+  ).rejects.toThrow("because its initiative was deleted");
 });
 
 test("failed work without a comment or step can be sent again once", async () => {
   const { service } = await setup();
   const { id } = await service.emitSignal({
     mode: "single",
-    items: [{ action: "migrate", message: "Migrate" }],
+    items: [{ action: "tidy", message: "Tidy up" }],
   });
   const { claimId, ids } = await claim(service);
   await expect(
@@ -407,29 +414,6 @@ test("a failed comment is sent again, also without its old task", async () => {
   });
   expect((await commentsByBody(service)).a?.unfinished).toBeUndefined();
   expect((await claim(service)).items[0]?.message).toBe("a");
-});
-
-test("a signal claimed by the old version can be finished", async () => {
-  const { dir, service } = await setup();
-  const { id } = await sendComments(service, "a", "b");
-  const path = join(dir, ".local", "signals.json");
-  const [stored] = await Bun.file(path).json();
-  const { tasks: _tasks, initiativeId: _initiative, ...old } = stored;
-  await Bun.write(
-    path,
-    JSON.stringify([
-      {
-        ...old,
-        status: "acknowledged",
-        acknowledgedAt: new Date().toISOString(),
-        claimId: "clm-old",
-        claimExpiresAt: new Date(Date.now() + 60_000).toISOString(),
-      },
-    ]),
-  );
-  expect(await service.claimNextPendingSignal()).toBeNull();
-  await service.acknowledgeSignal(id, "Done", "clm-old");
-  expect((await commentsByBody(service)).b?.status).toBe("resolved");
 });
 
 async function cli(dir: string, ...args: readonly string[]) {

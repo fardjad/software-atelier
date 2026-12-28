@@ -1,9 +1,5 @@
 import type { CollectionRecord, CollectionRecordsMap } from "./collections.ts";
-import {
-  DEFAULT_CLAIM_LEASE_MS,
-  type Signal,
-  type SignalItem,
-} from "./signals.ts";
+import type { Signal, SignalItem } from "./signals.ts";
 
 /**
  * A task is ready until an agent claims it, and ready again when the claim expires or is
@@ -280,38 +276,11 @@ export function createTasks(
   });
 }
 
-/** Returns the signal with its tasks. Signals from before tasks existed get them here. */
-export function withTasks(
-  signal: Signal,
-): Signal & { readonly tasks: readonly Task[] } {
-  if (signal.tasks) return { ...signal, tasks: signal.tasks };
-  const pickedUpAt = Date.parse(signal.acknowledgedAt ?? signal.createdAt);
-  const tasks = createTasks(signal.id, signal.items).map((task): Task => {
-    if (signal.status === "acknowledged") {
-      return {
-        ...task,
-        status: "running",
-        ...(signal.claimId ? { claimId: signal.claimId } : {}),
-        claimExpiresAt:
-          signal.claimExpiresAt ??
-          new Date(pickedUpAt + DEFAULT_CLAIM_LEASE_MS).toISOString(),
-      };
-    }
-    if (signal.status === "completed") {
-      return {
-        ...task,
-        status: "done",
-        ...(signal.agentSummary ? { summary: signal.agentSummary } : {}),
-        ...(signal.completedAt ? { finishedAt: signal.completedAt } : {}),
-      };
-    }
-    return task;
-  });
-  return { ...signal, tasks };
-}
-
 /** Stores new tasks in a signal and derives everything the signal says about its progress. */
-export function updateTasks(signal: Signal, tasks: readonly Task[]): Signal {
+export function updateTasks(
+  signal: Omit<Signal, "tasks">,
+  tasks: readonly Task[],
+): Signal {
   const {
     claimId: _claimId,
     claimExpiresAt: _claimExpiresAt,

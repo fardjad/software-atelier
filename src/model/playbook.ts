@@ -19,13 +19,11 @@ import type {
   WorkspaceValidationInput,
 } from "./validation.ts";
 import type {
-  ArchivedIteration,
   ArchivedIterationPage,
   Comment,
   IterationState,
   PageDocument,
   PhaseId,
-  WorkspaceConfig,
 } from "./workspace.ts";
 
 export type PhaseCompletionRule =
@@ -181,54 +179,14 @@ export interface ArchivePolicy {
   ) => Promise<ArchiveCloseResult> | ArchiveCloseResult;
 }
 
-/**
- * Storage-agnostic logical migration context passed to Playbook migration steps.
- * Playbooks never receive filesystem paths or database handles.
- */
-export interface LogicalMigrationContext {
-  readonly config: WorkspaceConfig;
-  readonly pages: readonly PageDocument[];
-  readonly iterations: readonly ArchivedIteration[];
-  readonly listRecords: (
-    collection: string,
-  ) => Promise<readonly CollectionRecord[]>;
-  readonly upsertRecord: (
-    collection: string,
-    id: string,
-    data: Readonly<Record<string, unknown>>,
-  ) => Promise<void>;
-  readonly deleteRecord: (collection: string, id: string) => Promise<void>;
-  readonly savePage: (page: PageDocument) => Promise<void>;
-  readonly saveIteration: (iteration: ArchivedIteration) => Promise<void>;
-  readonly updateConfig: (
-    patch: Partial<
-      Pick<
-        WorkspaceConfig,
-        "enabledPhases" | "playbookVersion" | "title" | "goal"
-      >
-    >,
-  ) => Promise<void>;
-}
-
-export interface PlaybookMigrationStep {
-  readonly id: string;
-  readonly fromVersion: string;
-  readonly toVersion: string;
-  readonly kind: "deterministic" | "llm-assisted";
-  readonly summary: string;
-  readonly applies?: (ctx: {
-    readonly config: WorkspaceConfig;
-    readonly pages: readonly PageDocument[];
-    readonly iterations: readonly ArchivedIteration[];
-    readonly records: CollectionRecordsMap;
-  }) => boolean;
-  readonly apply?: (ctx: LogicalMigrationContext) => Promise<void> | void;
-  readonly llmPrompt?: (ctx: {
-    readonly config: WorkspaceConfig;
-    readonly pages: readonly PageDocument[];
-    readonly iterations: readonly ArchivedIteration[];
-    readonly records: CollectionRecordsMap;
-  }) => string | null;
+/** What a coding agent has to change in the stored data of the version before this one. */
+export interface DataUpgrade {
+  /** The version that the data has afterwards. */
+  readonly to: number;
+  /** Instructions in Markdown for the data in Git, with paths from the workspace folder. */
+  readonly git?: string;
+  /** The same for the data in `.local/`, which every machine has for itself. */
+  readonly local?: string;
 }
 
 export type PlaybookValidator = (
@@ -248,6 +206,12 @@ export interface Playbook {
   readonly name: string;
   readonly description: string;
   readonly version: string;
+  /** The version of the data that it stores. It only changes when existing data has to change. */
+  readonly dataVersion?: number;
+  /** What changed in each version of the data, for the agent that upgrades a workspace. */
+  readonly upgrades?: readonly DataUpgrade[];
+  /** Ids that it had before, so that initiatives with one of them still find the instructions. */
+  readonly earlierIds?: readonly string[];
   /** Optional target playbook ID when an Extension extends an existing Playbook. */
   readonly extendsPlaybookId?: string;
   /** Phases that remain enabled on every initiative instantiated from this Playbook. */
@@ -327,7 +291,6 @@ export interface PlaybookBundle {
   readonly collections: readonly CollectionSpec[];
   readonly alignment?: AlignmentPolicy;
   readonly archive?: ArchivePolicy;
-  readonly migrations?: readonly PlaybookMigrationStep[];
   readonly validators?: readonly PlaybookValidator[];
   /** What agents can do in one call in an initiative that uses this Playbook. */
   readonly operations?: readonly Operation[];

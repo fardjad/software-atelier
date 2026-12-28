@@ -76,6 +76,9 @@ export interface WorkspaceRepository {
   /** Injects registered PlaybookBundles (Embedded + Extensions) so the repository stays Playbook-agnostic. */
   setPlaybookBundles?(bundles: readonly PlaybookBundle[]): void;
 
+  /** Throws a `WorkspaceVersionError` if the stored data is older or newer than this program. */
+  checkVersions(): Promise<void>;
+
   ensureInitialized(
     title?: string,
     goal?: string,

@@ -141,7 +141,7 @@ const isLostMessage = (item: SignalItem | undefined, task: Task) =>
 /** Tasks that had the project files when their agent disappeared. */
 const expiredEdits = (signals: readonly Signal[], now: number) =>
   signals.flatMap((s) =>
-    (s.tasks ?? []).flatMap((t) =>
+    s.tasks.flatMap((t) =>
       t.status === "running" &&
       t.editsProjectFiles &&
       t.claimId &&
@@ -190,6 +190,9 @@ export interface FinishOutcome {
   readonly remaining: readonly string[];
 }
 
+const signalGone = (what: string): string =>
+  `${what} is not there any more, for example because its initiative was deleted. Nothing was saved. Stop here.`;
+
 /** Hands out the work in signals and saves what came of it. Every method takes the write lock. */
 export class SignalTasks {
   readonly #host: TaskHost;
@@ -230,7 +233,7 @@ export class SignalTasks {
     return (await this.#repo.listSignals()).some(
       (s) =>
         s.initiativeId === initiativeId &&
-        s.tasks?.some(
+        s.tasks.some(
           (t) =>
             isAwaitedBy(t, ref) && (t.status === "waiting" || t.answerPending),
         ),
@@ -242,11 +245,11 @@ export class SignalTasks {
     const initiativeId = await this.#repo.getActiveInitiativeId();
     for (const signal of (await this.#repo.listSignals()).toReversed()) {
       if (signal.initiativeId !== initiativeId) continue;
-      const index = (signal.tasks ?? []).findIndex(
+      const index = signal.tasks.findIndex(
         (t) => t.source?.kind === kind && t.source.id === id,
       );
       if (index < 0) continue;
-      return signal.tasks?.[index]?.status === "done"
+      return signal.tasks[index]?.status === "done"
         ? undefined
         : signal.items[index]?.execution;
     }
@@ -258,7 +261,7 @@ export class SignalTasks {
     const initiativeId = await this.#repo.getActiveInitiativeId();
     return (await this.#repo.listSignals()).flatMap((s) =>
       s.initiativeId === initiativeId
-        ? (s.tasks ?? []).flatMap((t) =>
+        ? s.tasks.flatMap((t) =>
             t.source?.kind === kind && !isTaskFinal(t) ? [t.source.id] : [],
           )
         : [],
@@ -286,7 +289,7 @@ export class SignalTasks {
     if (!(await this.#hasWork(stored, target, by))) return null;
 
     const claimed = await this.#repo.runExclusive(async () => {
-      const before = await this.#load();
+      const before = await this.#repo.listSignals();
       const signals = await this.#refresh(before);
       const now = Date.now();
       const routing = await this.#routing(signals, now);
@@ -302,7 +305,7 @@ export class SignalTasks {
         const items: TaskDelivery[] = [];
         const tasks: Task[] = [];
         const expired = expiredEdits(signals, now);
-        for (const [i, task] of (signal.tasks ?? []).entries()) {
+        for (const [i, task] of signal.tasks.entries()) {
           const item = signal.items[i];
           if (!item || !wanted.has(i)) {
             tasks.push(task);
@@ -355,7 +358,7 @@ export class SignalTasks {
         waitsForAnswer?: (task: Task) => boolean,
       ): Promise<ReadonlySet<number>> => {
         const chosen: number[] = [];
-        for (const [i, task] of (signal.tasks ?? []).entries()) {
+        for (const [i, task] of signal.tasks.entries()) {
           if (only && !only.includes(task.id)) continue;
           if (waitsForAnswer && !waitsForAnswer(task)) continue;
           if (!(await routing.mayTake(signal, i, by))) continue;
@@ -393,7 +396,7 @@ export class SignalTasks {
 
       for (const [idx, signal] of signals.entries()) {
         if (target && signal.signalTarget !== target) continue;
-        if (!signal.tasks?.some((t) => isTaskClaimable(t, now))) continue;
+        if (!signal.tasks.some((t) => isTaskClaimable(t, now))) continue;
         const chosen = await choose(signal);
         if (chosen.size === 0) continue;
         if (!(await this.#in(signal, this.#host.currentPlaybook))) {
@@ -468,7 +471,7 @@ export class SignalTasks {
         claimId,
         items: items.map((item, i) => ({
           ...item,
-          taskId: signal.tasks?.[i]?.id ?? "",
+          taskId: signal.tasks[i]?.id ?? "",
         })),
       };
     });
@@ -477,7 +480,7 @@ export class SignalTasks {
   /** Why nobody waits for an answer for these tasks any longer, or null if they still wait. */
   async whyGone(taskIds: readonly string[]): Promise<string | null> {
     const tasks = (await this.#repo.listSignals())
-      .flatMap((s) => s.tasks ?? [])
+      .flatMap((s) => s.tasks)
       .filter((t) => taskIds.includes(t.id));
     if (tasks.some((t) => t.status === "waiting" || t.status === "ready")) {
       return null;
@@ -510,9 +513,7 @@ export class SignalTasks {
     claimId: string,
     taskIds: readonly string[],
   ): Promise<readonly HeldTask[]> {
-    const tasks = (await this.#repo.listSignals()).flatMap(
-      (s) => s.tasks ?? [],
-    );
+    const tasks = (await this.#repo.listSignals()).flatMap((s) => s.tasks);
     return taskIds.map((id) => {
       const task = tasks.find((t) => t.id === id);
       const held = task?.status === "running" && task.claimId === claimId;
@@ -545,7 +546,7 @@ export class SignalTasks {
       }
       const released = updateTasks(
         signal,
-        (signal.tasks ?? []).map((task, i): Task => {
+        signal.tasks.map((task, i): Task => {
           if (task.status !== "running") return task;
           if (
             claimId === undefined ? task.instance : task.claimId !== claimId
@@ -583,9 +584,9 @@ export class SignalTasks {
    */
   async cancel(signalId: string, taskId?: string): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
-      const signals = await this.#refresh(await this.#load());
+      const signals = await this.#refresh(await this.#repo.listSignals());
       const signal = this.#find(signals, signalId);
-      const ready = (signal.tasks ?? []).filter(
+      const ready = signal.tasks.filter(
         (t) => t.status === "ready" && (!taskId || t.id === taskId),
       );
       if (ready.length === 0 || (!taskId && signal.status !== "pending")) {
@@ -623,15 +624,17 @@ export class SignalTasks {
     }
     const detected = await this.#detect(input);
     return this.#repo.runExclusive(async () => {
-      const signals = await this.#refresh(await this.#load());
+      const signals = await this.#refresh(await this.#repo.listSignals());
       const withdrawn: { taskId: string; reason: string }[] = [];
       const open: { signal: Signal; task: Task }[] = [];
       for (const taskId of new Set(input.taskIds)) {
         const signal = signals.find((s) =>
-          s.tasks?.some((t) => t.id === taskId),
+          s.tasks.some((t) => t.id === taskId),
         );
         const task = signal?.tasks?.find((t) => t.id === taskId);
-        if (!signal || !task) throw new Error(`Task "${taskId}" not found`);
+        if (!signal || !task) {
+          throw new Error(signalGone(`The signal with the task "${taskId}"`));
+        }
         if (task.claimId !== claimId) {
           throw new Error(
             `Claim "${claimId}" does not hold task "${taskId}" (task is ${task.status}). Another agent may have it. Nothing was changed.`,
@@ -709,7 +712,7 @@ export class SignalTasks {
         withdrawn,
         ...(isAnswered ? delivered(settled) : {}),
         remaining: signals.flatMap((s) =>
-          (s.tasks ?? [])
+          s.tasks
             .filter((t) => t.status === "running" && t.claimId === claimId)
             .map((t) => t.id),
         ),
@@ -727,9 +730,9 @@ export class SignalTasks {
     claimId?: string,
   ): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
-      const signals = await this.#refresh(await this.#load());
+      const signals = await this.#refresh(await this.#repo.listSignals());
       const signal = this.#find(signals, signalId);
-      const tasks = signal.tasks ?? [];
+      const tasks = signal.tasks;
       const routing = await this.#routing(signals);
       const rest: Task[] = [];
       for (const [i, t] of tasks.entries()) {
@@ -785,8 +788,8 @@ export class SignalTasks {
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
       const signal = this.#find(signals, signalId);
-      const index = signal.tasks?.findIndex((t) => t.id === taskId) ?? -1;
-      const task = signal.tasks?.[index];
+      const index = signal.tasks.findIndex((t) => t.id === taskId) ?? -1;
+      const task = signal.tasks[index];
       if (!task || !isTaskClaimable(task, Date.now())) {
         throw new Error(
           "An agent already started this, or it is finished, so you cannot choose another one.",
@@ -829,7 +832,7 @@ export class SignalTasks {
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
       const signal = this.#find(signals, signalId);
-      const again = (signal.tasks ?? []).filter(
+      const again = signal.tasks.filter(
         (t) =>
           (t.status === "failed" || t.skipped) &&
           !t.sentAgainAs &&
@@ -844,7 +847,7 @@ export class SignalTasks {
         const sent: Task[] = [];
         let missing: string | undefined;
         for (const task of again) {
-          const item = signal.items[signal.tasks?.indexOf(task) ?? -1];
+          const item = signal.items[signal.tasks.indexOf(task) ?? -1];
           if (!item || (await this.#withdrawnReason(task.source))) continue;
           if (task.source) {
             const busy = await this.unfinishedSources(task.source.kind);
@@ -899,7 +902,7 @@ export class SignalTasks {
         const idx = latest.findIndex((s) => s.id === signalId);
         latest[idx] = updateTasks(
           signal,
-          (signal.tasks ?? []).map((t) =>
+          signal.tasks.map((t) =>
             sent.includes(t) ? { ...t, sentAgainAs: next.id } : t,
           ),
         );
@@ -919,7 +922,7 @@ export class SignalTasks {
         throw new Error("An agent can still finish this comment.");
       }
       for (const signal of await this.#repo.listSignals()) {
-        const task = signal.tasks?.find(
+        const task = signal.tasks.find(
           (t) =>
             t.source?.kind === "comment" &&
             t.source.id === commentId &&
@@ -977,7 +980,7 @@ export class SignalTasks {
    */
   async initiativeOf(signal: Signal): Promise<string> {
     if (signal.initiativeId) return signal.initiativeId;
-    const commentIds = (signal.tasks ?? []).flatMap((t) =>
+    const commentIds = signal.tasks.flatMap((t) =>
       t.source?.kind === "comment" ? [t.source.id] : [],
     );
     for (const { id } of await this.#repo.listInitiatives()) {
@@ -995,36 +998,14 @@ export class SignalTasks {
     return this.#host.inInitiative(await this.initiativeOf(signal), fn);
   }
 
-  /**
-   * Reads the signals after opening every initiative that has unfinished work. Opening one can
-   * migrate it, which can send a signal that a later save must not overwrite.
-   */
-  async #load(): Promise<readonly Signal[]> {
-    const known = new Set(
-      (await this.#repo.listInitiatives()).map((i) => i.id),
-    );
-    const opened = new Set<string>();
-    for (const signal of await this.#repo.listSignals()) {
-      if (signal.tasks?.every(isTaskFinal)) continue;
-      const id = await this.initiativeOf(signal);
-      if (opened.has(id) || !known.has(id)) continue;
-      opened.add(id);
-      await this.#host.inInitiative(id, async () => {
-        if (await this.#host.currentPlaybook())
-          await this.#host.assertWritable();
-      });
-    }
-    return this.#repo.listSignals();
-  }
-
   #find(signals: readonly Signal[], id: string): Signal {
     const signal = signals.find((s) => s.id === id);
-    if (!signal) throw new Error(`Signal "${id}" not found`);
+    if (!signal) throw new Error(signalGone(`Signal "${id}"`));
     return signal;
   }
 
   #holds(signal: Signal, claimId: string): boolean {
-    return (signal.tasks ?? []).some(
+    return signal.tasks.some(
       (t) => t.status === "running" && t.claimId === claimId,
     );
   }
@@ -1036,7 +1017,7 @@ export class SignalTasks {
       if (!this.#holds(signal, claimId)) continue;
       signals[i] = updateTasks(
         signal,
-        (signal.tasks ?? []).map((t) =>
+        signal.tasks.map((t) =>
           t.status === "running" &&
           t.claimId === claimId &&
           (t.claimExpiresAt ?? "") < until
@@ -1070,14 +1051,14 @@ export class SignalTasks {
     const routing = await this.#routing(signals, now);
     for (const signal of signals) {
       if (target && signal.signalTarget !== target) continue;
-      for (const [i, task] of (signal.tasks ?? []).entries()) {
+      for (const [i, task] of signal.tasks.entries()) {
         if (await routing.mayTake(signal, i, by)) return true;
         // Nobody can start this, so somebody has to close it.
         if (await routing.unreachable(signal, i)) return true;
         if (task.status !== "waiting") continue;
         const continues = await this.#in(signal, () =>
           this.#canContinue(task),
-        ).catch(() => true); // Its initiative is gone, so refreshing closes it.
+        ).catch(() => false); // Its initiative is on another branch.
         if (continues) return true;
       }
     }
@@ -1186,7 +1167,7 @@ export class SignalTasks {
     if (result === "waiting") return null;
     const { changes } = this.#host;
     const signal = (await this.#repo.listSignals()).find((s) =>
-      s.tasks?.some((t) => t.id === taskIds[0] && t.claimId === claimId),
+      s.tasks.some((t) => t.id === taskIds[0] && t.claimId === claimId),
     );
     const task = signal?.tasks?.find((t) => t.id === taskIds[0]);
     if (!changes || !signal) return null;
@@ -1208,7 +1189,7 @@ export class SignalTasks {
   ): Promise<readonly string[]> {
     const signals = await this.#repo.listSignals();
     const own = signals.find((s) =>
-      s.tasks?.some((t) => t.claimId === claimId && t.editsProjectFiles),
+      s.tasks.some((t) => t.claimId === claimId && t.editsProjectFiles),
     );
     const id = initiativeId ?? own?.initiativeId;
     if (!id) return [];
@@ -1224,7 +1205,7 @@ export class SignalTasks {
   ): void {
     if (files.length === 0) return;
     for (const [i, signal] of signals.entries()) {
-      if (!signal.tasks?.some((t) => taskIds.includes(t.id))) continue;
+      if (!signal.tasks.some((t) => taskIds.includes(t.id))) continue;
       signals[i] = {
         ...signal,
         tasks: signal.tasks.map((t) =>
@@ -1249,7 +1230,7 @@ export class SignalTasks {
       const signals = [...(await this.#repo.listSignals())];
       let found = false;
       for (const [i, signal] of signals.entries()) {
-        const tasks = signal.tasks?.map((task): Task => {
+        const tasks = signal.tasks.map((task): Task => {
           const { leftFiles, ...rest } = task;
           if (!leftFiles) return task;
           const again =
@@ -1283,7 +1264,7 @@ export class SignalTasks {
     const running = new Set(
       (await this.#repo.listSignals())
         .filter((s) => s.initiativeId === initiativeId)
-        .flatMap((s) => s.tasks ?? [])
+        .flatMap((s) => s.tasks)
         .filter((t) => t.status === "running" && t.source)
         .map((t) => `${t.source?.kind} ${t.source?.id}`),
     );
@@ -1330,7 +1311,7 @@ export class SignalTasks {
       };
       const ids = work.items.map((i) => i.taskId);
       let edits = false;
-      for (const [i, task] of (work.signal.tasks ?? []).entries()) {
+      for (const [i, task] of work.signal.tasks.entries()) {
         if (!ids.includes(task.id)) continue;
         edits ||= (await routing.assign(work.signal, i)).editsProjectFiles;
       }
@@ -1406,7 +1387,7 @@ export class SignalTasks {
   async noteChanged(claimId: string, ids: readonly string[]): Promise<void> {
     if (ids.length === 0) return;
     const signals = (await this.#repo.listSignals()).map((signal) =>
-      signal.tasks?.some((t) => t.claimId === claimId)
+      signal.tasks.some((t) => t.claimId === claimId)
         ? updateTasks(
             signal,
             signal.tasks.map((t) =>
@@ -1428,7 +1409,7 @@ export class SignalTasks {
     const signals = await this.#repo.listSignals();
     if (signals.some((s) => this.#holds(s, claimId))) return;
     const task = signals
-      .flatMap((s) => s.tasks ?? [])
+      .flatMap((s) => s.tasks)
       .find((t) => t.claimId === claimId);
     if (!task) {
       throw new Error("You have no task, so you can read but not change this.");
@@ -1456,7 +1437,7 @@ export class SignalTasks {
     const out: Signal[] = [];
     const replacements: Signal[] = [];
     for (const signal of signals) {
-      const tasks = signal.tasks ?? [];
+      const tasks = signal.tasks;
       if (tasks.every(isTaskFinal)) {
         out.push(signal);
         continue;
@@ -1484,9 +1465,8 @@ export class SignalTasks {
             }
             return refreshed;
           })
-        : tasks.map((t) =>
-            isTaskFinal(t) ? t : closeTask(t, "The initiative was deleted."),
-          );
+        : // It can be on another branch, and its work goes on when it is back.
+          tasks;
       const changed =
         signal.initiativeId !== initiativeId ||
         next.some((t, i) => t !== tasks[i]);
@@ -1514,7 +1494,7 @@ export class SignalTasks {
       { signal: Signal; tasks: Task[]; kind: string }
     >();
     for (const signal of signals) {
-      for (const [i, task] of (signal.tasks ?? []).entries()) {
+      for (const [i, task] of signal.tasks.entries()) {
         const id = signal.items[i]?.execution;
         if (!id || !task.source) continue;
         const known = executions.get(id);
@@ -1533,10 +1513,10 @@ export class SignalTasks {
       );
       if (agents.size < 2 && !tasks.some((t) => t.instance)) continue;
       const earlier = signals.filter((s) =>
-        s.tasks?.some((t) => t.source?.id === id),
+        s.tasks.some((t) => t.source?.id === id),
       );
       // One that nobody started yet will see everything.
-      if (earlier.some((s) => s.tasks?.some((t) => t.status === "ready"))) {
+      if (earlier.some((s) => s.tasks.some((t) => t.status === "ready"))) {
         continue;
       }
       const last = earlier.at(-1)?.createdAt ?? "";
@@ -1561,7 +1541,7 @@ export class SignalTasks {
     const routing = await this.#routing(signals);
     const found: { signal: Signal; task: Task; reason: string }[] = [];
     for (const signal of signals) {
-      for (const [i, task] of (signal.tasks ?? []).entries()) {
+      for (const [i, task] of signal.tasks.entries()) {
         const title = await routing.unreachable(signal, i);
         if (title) found.push({ signal, task, reason: title });
       }
@@ -1589,6 +1569,7 @@ export class SignalTasks {
   ): Promise<TaskRouting> {
     return new TaskRouting({
       signals,
+      initiatives: (await this.#repo.listInitiatives()).map((i) => i.id),
       now,
       active: await this.#repo.getActiveAgents(),
       external: await this.#repo.getExternalAgents(),
@@ -1605,7 +1586,7 @@ export class SignalTasks {
                 .find((h) => h.kind === source.kind)
                 ?.needs?.(source.id, records) ?? null,
           };
-        }).catch(() => null), // The initiative is gone, so refreshing closes its tasks.
+        }).catch(() => null), // The initiative is on another branch.
     });
   }
 
@@ -1617,7 +1598,7 @@ export class SignalTasks {
     const found: WaitingTask[] = [];
     for (const signal of signals) {
       if (signal.initiativeId !== initiativeId) continue;
-      for (const [i, task] of (signal.tasks ?? []).entries()) {
+      for (const [i, task] of signal.tasks.entries()) {
         const item = signal.items[i];
         if (!item || (task.status !== "ready" && task.status !== "waiting")) {
           continue;
@@ -1650,7 +1631,7 @@ export class SignalTasks {
     const reasons: Record<string, string> = {};
     for (const signal of signals) {
       if (signal.initiativeId !== initiativeId) continue;
-      for (const [i, task] of (signal.tasks ?? []).entries()) {
+      for (const [i, task] of signal.tasks.entries()) {
         if (!isTaskClaimable(task, Date.now())) continue;
         const reason = await routing.reasonToWait(signal, i);
         if (reason) reasons[task.id] = reason;
@@ -1694,7 +1675,7 @@ export class SignalTasks {
       }
       for (const [i, signal] of signals.entries()) {
         if (!this.#holds(signal, claimId)) continue;
-        const tasks = (signal.tasks ?? []).map((task): Task => {
+        const tasks = signal.tasks.map((task): Task => {
           if (task.claimId !== claimId || task.status !== "running")
             return task;
           const { editsProjectFiles: _editsProjectFiles, ...rest } = task;
@@ -1732,7 +1713,7 @@ export class SignalTasks {
         claimId,
         expired,
         items: signal.items.flatMap((item, i) => {
-          const task = signal.tasks?.[i];
+          const task = signal.tasks[i];
           return task?.claimId === claimId
             ? [{ ...item, taskId: task.id }]
             : [];
@@ -1750,7 +1731,7 @@ export class SignalTasks {
   /** Call this when an instance has stopped working on tasks that no longer run. */
   async freePlaces(taskIds: readonly string[]): Promise<void> {
     const withdrawn = (await this.#repo.listSignals())
-      .flatMap((s) => s.tasks ?? [])
+      .flatMap((s) => s.tasks)
       .find((t) => taskIds.includes(t.id) && t.keepsPlace && !t.leftFiles);
     const left =
       withdrawn?.editsProjectFiles && withdrawn.claimId
@@ -1776,7 +1757,7 @@ export class SignalTasks {
       (t.keepsPlace || t.answerPending || t.status === "waiting");
     await this.#repo.runExclusive(async () => {
       const signals = await this.#repo.listSignals();
-      if (!signals.some((s) => s.tasks?.some((t) => isOld(s, t)))) return;
+      if (!signals.some((s) => s.tasks.some((t) => isOld(s, t)))) return;
       await this.#repo.saveSignals(
         signals.map((s) => ({
           ...s,
@@ -1797,7 +1778,7 @@ export class SignalTasks {
 
   #freePlaces(signals: Signal[], which: (task: Task) => boolean): void {
     for (const [i, signal] of signals.entries()) {
-      if (!signal.tasks?.some((t) => t.keepsPlace && which(t))) continue;
+      if (!signal.tasks.some((t) => t.keepsPlace && which(t))) continue;
       signals[i] = {
         ...signal,
         tasks: signal.tasks.map((task) => {
@@ -1869,13 +1850,13 @@ export class SignalTasks {
       if (!settled) continue;
       for (const [i, other] of signals.entries()) {
         if (other.initiativeId !== signal.initiativeId) continue;
-        const tasks = (other.tasks ?? []).map((task, n) => {
+        const tasks = other.tasks.map((task, n) => {
           const announced = other.items[n]?.announces;
           return task.status === "ready" && sameRecord(announced, ref)
             ? closeTask(task, "Delivered with the work that waited for it.")
             : task;
         });
-        if (tasks.some((t, n) => t !== other.tasks?.[n])) {
+        if (tasks.some((t, n) => t !== other.tasks[n])) {
           signals[i] = updateTasks(other, tasks);
         }
       }
@@ -1909,14 +1890,14 @@ export class SignalTasks {
           await this.#saveToSource(task.source, own, task.agent ?? "");
         }
       });
-      const tasks = (signal.tasks ?? []).map((task) => {
+      const tasks = signal.tasks.map((task) => {
         const own = results.get(task.id);
         return own ? applyResult(task, own) : task;
       });
       signals[signals.indexOf(signal)] = updateTasks(signal, tasks);
 
       const first =
-        signal.items[signal.tasks?.indexOf(finished[0] as Task) ?? 0];
+        signal.items[signal.tasks.indexOf(finished[0] as Task) ?? 0];
       const entry: InboxEntry = {
         id: makeId("inb"),
         summary: result.summary ?? "Your answer is needed to continue.",
@@ -1998,11 +1979,11 @@ function newSignal(
 
 /** Whether somebody already does, or is going to do, what this signal asks for. */
 function isRequested(signals: readonly Signal[], signal: Signal): boolean {
-  const source = signal.tasks?.[0]?.source;
+  const source = signal.tasks[0]?.source;
   return signals.some(
     (s) =>
       s.initiativeId === signal.initiativeId &&
-      s.tasks?.some(
+      s.tasks.some(
         (t) =>
           !isTaskFinal(t) &&
           t.source?.kind === source?.kind &&

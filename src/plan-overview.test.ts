@@ -90,7 +90,7 @@ async function setup({ inGit = true } = {}) {
     const finish = (index: number, summary: string, next?: string) =>
       service.finishTasks({
         taskIds: [work.items[index]?.taskId ?? ""],
-        claimId: work.signal.tasks?.[index]?.claimId ?? "",
+        claimId: work.signal.tasks[index]?.claimId ?? "",
         result: "done",
         summary,
         ...(next ? { next } : {}),
@@ -311,7 +311,7 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
     until(`an agent for ${id}`, async () => {
       const { signals } = await user.getSnapshot();
       const task = signals
-        .flatMap((s) => s.tasks ?? [])
+        .flatMap((s) => s.tasks)
         .findLast((t) => t.source?.id === id && t.status === "running");
       return instances.find(
         (i) => !i.stopped && task && i.taskIds().includes(task.id),

@@ -43,11 +43,17 @@ interface Changed {
 export class GitChangeTracker implements ChangeTracker {
   readonly #workspaceDir: string;
   readonly #dir: string;
+  readonly #checkVersions: () => Promise<void>;
   #project:
     | Promise<{ root: string; objects: string; index: string } | null>
     | undefined;
 
-  constructor(workspaceDir: string) {
+  constructor(
+    workspaceDir: string,
+    /** Throws if this program must not write into the workspace. */
+    checkVersions: () => Promise<void> = async () => {},
+  ) {
+    this.#checkVersions = checkVersions;
     this.#workspaceDir = workspaceDir;
     this.#dir = join(workspaceDir, ".local", "agents", "changes");
   }
@@ -277,6 +283,7 @@ export class GitChangeTracker implements ChangeTracker {
   }
 
   async #ensureRepository(): Promise<void> {
+    await this.#checkVersions();
     const repository = join(this.#dir, "git");
     const project = await this.#findProject();
     if (!existsSync(join(repository, "HEAD"))) {
@@ -340,6 +347,7 @@ export class GitChangeTracker implements ChangeTracker {
   }
 
   async #write(kind: "claims" | "tasks", id: string, data: object) {
+    await this.#checkVersions();
     await Bun.write(this.#file(kind, id), JSON.stringify(data));
   }
 

@@ -44,7 +44,7 @@ export function externalAgentStatus(
   const works = signals.some(
     (s) =>
       s.initiativeId === agent.initiativeId &&
-      s.tasks?.some(
+      s.tasks.some(
         (t) =>
           t.status === "running" &&
           !t.instance &&

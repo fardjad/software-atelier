@@ -37,7 +37,11 @@ export interface RunHistory {
 /** Ids come from other processes and become the names of files. */
 const isId = (id: string) => /^[\w-]+$/.test(id);
 
-export function createRunHistory(workspaceDir: string): RunHistory {
+export function createRunHistory(
+  workspaceDir: string,
+  /** Throws if this program must not write into the workspace. */
+  checkVersions: () => Promise<void> = async () => {},
+): RunHistory {
   const root = join(workspaceDir, ".local", "agents", "runs");
   /** Everything about a group happens in order. */
   const queues = new Map<string, Promise<unknown>>();
@@ -93,6 +97,7 @@ export function createRunHistory(workspaceDir: string): RunHistory {
 
     save: (initiativeId, group) =>
       inOrder(initiativeId, group.id, async (path) => {
+        await checkVersions();
         await mkdir(join(root, initiativeId), { recursive: true });
         // Nobody may read half of it.
         await writeFile(`${path}.tmp`, JSON.stringify(group));
@@ -101,6 +106,7 @@ export function createRunHistory(workspaceDir: string): RunHistory {
 
     add: (initiativeId, groupId, entries) =>
       inOrder(initiativeId, groupId, async (path) => {
+        await checkVersions();
         await mkdir(join(root, initiativeId), { recursive: true });
         await appendFile(
           `${path}.jsonl`,

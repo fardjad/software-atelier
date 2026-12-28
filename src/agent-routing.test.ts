@@ -416,7 +416,7 @@ describe("agents that the user runs", () => {
     expect(await holdups()).toEqual(waits);
     expect(await claimAs("other")).toBeNull();
 
-    const task = signal.tasks?.[0]?.id ?? "";
+    const task = signal.tasks[0]?.id ?? "";
     await service.chooseTaskAgent(signal.id, task, "other");
     expect(await holdups()).toEqual([]);
     expect(await claimAs("other")).not.toBeNull();
@@ -568,7 +568,7 @@ describe("agents that the user runs", () => {
     expect(await holdups()).toEqual([
       "Waits for claude, which is not listening",
     ]);
-    const task = signal.tasks?.[0]?.id ?? "";
+    const task = signal.tasks[0]?.id ?? "";
     await service.chooseTaskAgent(signal.id, task, "other");
     expect(await claimAs("other")).not.toBeNull();
   });

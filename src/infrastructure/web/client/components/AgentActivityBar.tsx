@@ -29,8 +29,6 @@ function formatSignalSummary(
   switch (first.action) {
     case "update-downstream":
       return `Aligning downstream${targetLabel}`;
-    case "migrate":
-      return `Migrating workspace${targetLabel}`;
     case "self-dev-edit":
       return `Self-Dev UI edit${targetLabel}${extra}`;
     case "batch-comments":
@@ -42,7 +40,7 @@ function formatSignalSummary(
 
 /** For example "3 of 4", if there is more than one task. */
 function progressOf(signal: Signal): string | null {
-  const tasks = signal.tasks ?? [];
+  const tasks = signal.tasks;
   if (tasks.length < 2) return null;
   const waiting = tasks.filter((t) => t.status === "waiting").length;
   return `${tasks.filter(isTaskFinal).length} of ${tasks.length}${waiting > 0 ? `, ${waiting} waiting for you` : ""}`;
@@ -50,7 +48,7 @@ function progressOf(signal: Signal): string | null {
 
 /** Says so if an agent finished without doing everything. */
 function finishedLabel(signal: Signal): string {
-  const tasks = signal.tasks ?? [];
+  const tasks = signal.tasks;
   if (tasks.length > 0 && tasks.every((t) => t.skipped && !t.claimId)) {
     return "Cancelled";
   }

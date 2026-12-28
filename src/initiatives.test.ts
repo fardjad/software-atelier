@@ -134,10 +134,16 @@ test("a signal without an initiative finds it through its comment", async () => 
   const {
     initiativeId: _initiative,
     claimId: _claim,
-    tasks: _tasks,
-    ...legacy
+    tasks,
+    ...rest
   } = stored ?? {};
-  await Bun.write(path, JSON.stringify([{ ...legacy, status: "pending" }]));
+  const ready = (tasks as { id: string; source: unknown }[]).map(
+    ({ id, source }) => ({ id, source, status: "ready" }),
+  );
+  await Bun.write(
+    path,
+    JSON.stringify([{ ...rest, tasks: ready, status: "pending" }]),
+  );
 
   const claimed = await service.claimNextPendingSignal();
   expect(claimed?.signal.initiativeId).toBe(a);

@@ -94,7 +94,7 @@ export function CommentItem({
     handledBy(snapshot, "comment", comment.id) ??
     (comment.agent && agentNameOf(snapshot, comment.agent));
   const task = snapshot?.signals
-    .flatMap((s) => s.tasks ?? [])
+    .flatMap((s) => s.tasks)
     .find(
       (t) =>
         t.source?.kind === "comment" &&

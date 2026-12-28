@@ -108,19 +108,6 @@ describe("signal claims", () => {
     await expect(service.releaseSignal(id)).rejects.toThrow("completed");
   });
 
-  test("signals stuck from before claims expired are recovered", async () => {
-    const { repo, service } = await makeWorkspace();
-    const { id } = await service.emitSignal(signalInput);
-    const [signal] = await repo.listSignals();
-    const stuck: Signal = {
-      ...(signal as Signal),
-      status: "acknowledged",
-      acknowledgedAt: "2020-01-01T00:00:00.000Z",
-    };
-    await repo.saveSignals([stuck]);
-    expect((await service.claimNextPendingSignal())?.signal.id).toBe(id);
-  });
-
   test("listeners in separate processes never claim the same signal", async () => {
     const { dir, service } = await makeWorkspace();
     const { id } = await service.getConfig();

@@ -45,7 +45,7 @@ export function InboxItem({
     ...new Set(tasks.flatMap((t) => agentNameOf(snapshot, t.agent) ?? [])),
   ];
   const sentItem = signal?.items.find(
-    (_, i) => signal.tasks?.[i]?.id === again[0]?.id,
+    (_, i) => signal.tasks[i]?.id === again[0]?.id,
   );
   const [agent, setAgent] = useState<string | null>(null);
 

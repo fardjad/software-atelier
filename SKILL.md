@@ -11,7 +11,7 @@ Atelier is a Bun + TypeScript application organized into three layers: Core, the
 
 1. Keep the repository as the source of truth for code and architecture. Atelier is the planning, review, and reporting surface.
 2. Read and update workspace state strictly through `atelier` CLI subcommands (never hand-edit `.atelier/` files) so persistence stays portable across adapters.
-3. Use uniform Core CLI primitives: page commands (`outline`, `context --for`, `get-page`, `list-pages`, `upsert-page`, `patch-page`, `delete-page`), uniform structured collection commands (`atelier record <list|get|upsert|delete> --collection <name>`), and lifecycle commands (`drift`, `reconcile`, `validate`, `archive close`, `save-impact-report`, `migrate`, `search`, `operation <list|describe|run>`, `listen`, `finish`, `overview`, `result`, `ack`, `renew`, `release`).
+3. Use uniform Core CLI primitives: page commands (`outline`, `context --for`, `get-page`, `list-pages`, `upsert-page`, `patch-page`, `delete-page`), uniform structured collection commands (`atelier record <list|get|upsert|delete> --collection <name>`), and lifecycle commands (`drift`, `reconcile`, `validate`, `archive close`, `save-impact-report`, `search`, `operation <list|describe|run>`, `listen`, `finish`, `overview`, `result`, `ack`, `renew`, `release`).
 4. Prefer visual authoring. Replace prose with Markdown tables, inline ` ```mermaid ` fences, or interactive SVG diagrams (`atelier record upsert --collection diagrams --id <id> --json '...'`, embedded via `[[diagram:<id>]]`) when explaining flows, lifecycles, hierarchies, or tradeoffs.
 5. Follow `references/unslop.md` for every document, decision, question, and plan. Avoid em dashes and inline-header bullet slop (`**Label:**`), use sentence-case headings, plain words, and concrete specifics.
 6. Publish open questions strictly as structured records via `atelier record upsert --collection questions --json '...'`. Never write `## Open Questions` sections or plain-text question bullets inside page Markdown.
@@ -101,11 +101,11 @@ atelier agents set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 
 `get-page`, `record get`, and every write acknowledgment return a `revision`. When you replace a page or record you read earlier, pass that value as `--if-revision <revision>` to `upsert-page`, `patch-page`, or `record upsert`. If someone changed it in the meantime, the command fails and saves nothing. Read it again, merge your change, and retry. Never retry by dropping the flag.
 
-## Validation, auto-migration, and extensions
+## Validation, upgrades, and extensions
 
 - Search repo `docs/`, pages, archived iterations, and all registered Playbook collections with `atelier search <query>`.
 - Validate links, cycles, Mermaid syntax, and registered Playbook validators (such as SVG geometry, decision cycles, plans without a page, and accepted decisions without a page) with `atelier validate --workspace <dir> --strict`.
-- Opening a workspace whose `playbookVersion` lags the installed Playbook automatically runs Core adapter upgrades and deterministic Playbook logical migrations, emitting a `migrate` signal for any LLM-assisted step.
+- If a command stops and prints instructions for an upgrade, the data of the workspace is older than Atelier. Nothing was changed. Tell the user, and follow the instructions if they agree. If it says that the workspace is newer, ask the user to update Atelier. Never change the versions in `.atelier/workspace.json`, in an initiative, or in `.atelier/.local/versions.json` just to get past this.
 - Place project-local Playbooks, templates, operations, UI blocks/views, and scoped backend routes (`/api/ext/<namespace>/*`) under `.atelier/extensions/<namespace>/`.
 
 ## Canonical documentation and references

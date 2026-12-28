@@ -19,7 +19,6 @@ import {
   type Comment,
   type CommentContext,
   type CommentTarget,
-  compareVersions,
   computePageRevision,
   computeRecordRevision,
   DEFAULT_CLAIM_LEASE_MS,
@@ -41,9 +40,7 @@ import {
   type ImpactVerdict,
   type InitiativeSummary,
   isSignalClaimExpired,
-  type LogicalMigrationContext,
   type MarkdownPatchHunk,
-  type MigrationPlan,
   missingPlaybook,
   normalizeEnabledPhases,
   type Operation,
@@ -55,7 +52,6 @@ import {
   type Playbook,
   type PlaybookBundle,
   pageArtifactId,
-  planWorkspaceMigration,
   type QuestionSupport,
   type RecordedImpactMeasure,
   type RoleCatalog,
@@ -117,7 +113,6 @@ export interface CompactOutline {
     readonly title: string;
     readonly goal: string;
     readonly playbookId: string;
-    readonly playbookVersion?: string;
     readonly enabledPhases: readonly PhaseId[];
   };
   readonly pages: readonly {
@@ -143,14 +138,6 @@ export interface SignalContextBundle {
   readonly targetHeadings?: readonly string[];
   readonly directUpstreams?: readonly string[];
   readonly directDownstreams?: readonly string[];
-}
-
-export interface AutoMigrationResult {
-  readonly ran: boolean;
-  readonly fromVersion: string;
-  readonly toVersion: string;
-  readonly appliedDeterministic: readonly string[];
-  readonly emittedMigrateSignalId?: string;
 }
 
 /** A slug or an id becomes a file name, so it is checked before anything is saved. */
@@ -235,7 +222,6 @@ export class AtelierService {
   readonly #events: EventBus;
   readonly #diagramValidator: DiagramSyntaxValidator | undefined;
   readonly #registry: PlaybookRegistry;
-  readonly #autoMigratedInitiatives = new Set<string>();
   readonly #origin: ChangeOrigin;
   readonly #tasks: SignalTasks;
   readonly #changes: ChangeTracker | undefined;
@@ -611,6 +597,14 @@ export class AtelierService {
     );
   }
 
+  /**
+   * Throws a `WorkspaceVersionError` if the stored data is older or newer than this program. A
+   * program that keeps running has to ask again, because the branch can change.
+   */
+  checkVersions(): Promise<void> {
+    return this.#repo.checkVersions();
+  }
+
   async ensureInitialized(
     title?: string,
     goal?: string,
@@ -618,32 +612,7 @@ export class AtelierService {
   ): Promise<WorkspaceConfig> {
     const defaultPbId =
       playbookId ?? this.#registry.defaultBundle()?.manifest.id;
-    const cfg = await this.#repo.ensureInitialized(title, goal, defaultPbId);
-    await this.#maybeAutoMigrateOnOpen(cfg);
-    return this.#repo.getConfig();
-  }
-
-  /**
-   * Automatic seamless Playbook migration on workspace open (`playbooks-own-their-migrations`):
-   * - Detects `config.playbookVersion < bundle.manifest.version`
-   * - Runs deterministic logical migrations via storage-agnostic `LogicalMigrationContext`
-   * - Emits a `migrate` signal immediately if any `llm-assisted` step applies
-   */
-  async #maybeAutoMigrateOnOpen(
-    cfg: WorkspaceConfig,
-  ): Promise<AutoMigrationResult | null> {
-    const bundle = this.#registry.get(cfg.playbookId);
-    if (!bundle) return null;
-    if (this.#autoMigratedInitiatives.has(cfg.id)) return null;
-    if (compareVersions(cfg.playbookVersion, bundle.manifest.version) >= 0) {
-      this.#autoMigratedInitiatives.add(cfg.id);
-      return null;
-    }
-    this.#autoMigratedInitiatives.add(cfg.id);
-    return this.runPlaybookMigration({
-      applyDeterministic: true,
-      emitSignal: true,
-    });
+    return this.#repo.ensureInitialized(title, goal, defaultPbId);
   }
 
   async getSnapshot(): Promise<WorkspaceSnapshot> {
@@ -683,9 +652,6 @@ export class AtelierService {
         title: snap.config.title,
         goal: snap.config.goal,
         playbookId: snap.config.playbookId,
-        ...(snap.config.playbookVersion
-          ? { playbookVersion: snap.config.playbookVersion }
-          : {}),
         enabledPhases: snap.config.enabledPhases,
       },
       pages: snap.pages.map((p) => ({
@@ -796,8 +762,6 @@ export class AtelierService {
     return this.runExclusive(async () => {
       await this.ensureInitialized();
       await this.#repo.setActiveInitiativeId(id);
-      const cfg = await this.#repo.getConfig();
-      await this.#maybeAutoMigrateOnOpen(cfg);
       this.#notify("workspace-updated");
       return this.#repo.getConfig();
     });
@@ -1737,7 +1701,7 @@ export class AtelierService {
       signals.some(
         (s) =>
           s.initiativeId === a.initiativeId &&
-          s.tasks?.some(
+          s.tasks.some(
             (t) => t.claimId === claimId && !t.instance && t.agent === a.id,
           ),
       ),
@@ -1989,7 +1953,7 @@ export class AtelierService {
     });
   }
 
-  // --- Core Archive Lifecycle Contract (Replaces legacy Absorb & Remove) ---
+  // --- Core Archive Lifecycle Contract ---
 
   async closeIteration(summary?: string): Promise<ArchivedIteration> {
     return this.#changeSource(async () => {
@@ -2187,138 +2151,5 @@ export class AtelierService {
       hits: index.search(query, filter),
       groups: index.searchGrouped(query, filter),
     };
-  }
-
-  // --- Storage-Agnostic Playbook Migrations ---
-
-  async planMigration(): Promise<MigrationPlan> {
-    const snap = await this.#repo.getSnapshot();
-    const bundle = this.#getActiveBundle(snap.playbook.id);
-    return planWorkspaceMigration(
-      {
-        config: snap.config,
-        pages: snap.pages,
-        templates: snap.templates,
-        iterations: snap.iterations,
-        records: snap.records,
-      },
-      snap.validation,
-      snap.playbook,
-      bundle?.migrations ?? [],
-    );
-  }
-
-  async runPlaybookMigration(
-    options: {
-      readonly applyDeterministic?: boolean;
-      readonly emitSignal?: boolean;
-    } = {},
-  ): Promise<AutoMigrationResult> {
-    return this.runExclusive(async () => {
-      const snap = await this.#repo.getSnapshot();
-      const bundle = this.#registry.get(snap.playbook.id);
-      const plan = await this.planMigration();
-      const appliedDeterministic: string[] = [];
-
-      if (options.applyDeterministic) {
-        // 1. Core container deterministic fixes
-        for (const item of plan.deterministic) {
-          if (item.action?.op === "prune-invalid-phases") {
-            const cfg = await this.#repo.getConfig();
-            await this.#repo.saveConfig({
-              ...cfg,
-              enabledPhases: item.action.nextEnabledPhases,
-              updatedAt: nowIso(),
-            });
-            appliedDeterministic.push(item.id);
-          }
-        }
-
-        // 2. Playbook storage-agnostic logical migrations
-        const migCtx: LogicalMigrationContext = {
-          config: await this.#repo.getConfig(),
-          pages: await this.#repo.listPages(),
-          iterations: await this.#repo.listIterations(),
-          listRecords: (col) => this.#repo.listRecords(col),
-          upsertRecord: async (col, id, data) => {
-            await this.#repo.saveRecord(col, {
-              id,
-              collection: col,
-              data,
-              updatedAt: nowIso(),
-            });
-          },
-          deleteRecord: (col, id) => this.#repo.deleteRecord(col, id),
-          savePage: (page) => this.#repo.savePage(page),
-          saveIteration: (iter) => this.#repo.saveIteration(iter),
-          updateConfig: async (patch) => {
-            const cur = await this.#repo.getConfig();
-            await this.#repo.saveConfig({
-              ...cur,
-              ...patch,
-              updatedAt: nowIso(),
-            });
-          },
-        };
-
-        for (const item of plan.deterministic) {
-          if (!item.playbookStepId) continue;
-          const step = bundle?.migrations?.find(
-            (s) => s.id === item.playbookStepId,
-          );
-          if (step?.apply) {
-            await step.apply(migCtx);
-            appliedDeterministic.push(item.id);
-          }
-        }
-
-        // Stamp Playbook version once deterministic steps complete
-        if (bundle) {
-          const cur = await this.#repo.getConfig();
-          if (
-            compareVersions(cur.playbookVersion, bundle.manifest.version) < 0
-          ) {
-            await this.#repo.saveConfig({
-              ...cur,
-              playbookVersion: bundle.manifest.version,
-              updatedAt: nowIso(),
-            });
-          }
-        }
-      }
-
-      let emittedMigrateSignalId: string | undefined;
-      if (options.emitSignal && plan.llmPrompt) {
-        const sig = await this.emitSignal({
-          mode: "single",
-          signalTarget: "workspace",
-          items: [
-            {
-              action: "migrate",
-              message: plan.llmPrompt,
-              metadata: {
-                playbookId: plan.playbookId,
-                fromVersion: plan.fromVersion,
-                toVersion: plan.toVersion,
-                itemCount: plan.llmAssisted.length,
-              },
-            },
-          ],
-        });
-        emittedMigrateSignalId = sig.id;
-      }
-
-      if (appliedDeterministic.length > 0) {
-        this.#notify("workspace-updated");
-      }
-
-      return {
-        ran: appliedDeterministic.length > 0 || Boolean(emittedMigrateSignalId),
-        fromVersion: plan.fromVersion,
-        toVersion: plan.toVersion,
-        appliedDeterministic,
-        ...(emittedMigrateSignalId ? { emittedMigrateSignalId } : {}),
-      };
-    });
   }
 }

@@ -246,13 +246,10 @@ test("the glossary and the list of old names do not contradict each other", asyn
   const names = new Set(terms.map((t) => t.term));
   expect(OLD_NAMES.filter((o) => o.term && !names.has(o.term))).toEqual([]);
 
-  const wrong = terms
-    // The step for the upgrade gate replaces it.
-    .filter((t) => t.term !== "Migration policy")
-    .flatMap((t) =>
-      [t.term, t.definition, ...(t.aliases ?? []), ...(t.invariants ?? [])]
-        .flatMap((text) => oldNamesIn("glossary", text))
-        .map((p) => `${t.term}: ${p.old}, instead of ${p.use}`),
-    );
+  const wrong = terms.flatMap((t) =>
+    [t.term, t.definition, ...(t.aliases ?? []), ...(t.invariants ?? [])]
+      .flatMap((text) => oldNamesIn("glossary", text))
+      .map((p) => `${t.term}: ${p.old}, instead of ${p.use}`),
+  );
   expect(wrong).toEqual([]);
 });

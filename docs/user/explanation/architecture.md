@@ -4,11 +4,11 @@ Software Atelier separates the source of truth (your repository) from the collab
 
 ## Three-layer architecture
 
-| Layer                                       | Location                                                                               | Owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Must not own                                                                                                                     |
-| ------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Core                                        | `src/model/`, `src/application/`, `src/infrastructure/`, `src/cli.ts`, `src/client.ts` | Persistence ports and adapters, uniform CLI primitives (`pages`, `record`, `search`, `validate`, `drift`, `reconcile`, `archive`, `listen`, `finish`, `ack`, `operation`), tracked tasks, the `apply-change-set` operation, generic containers (`Playbook`, `Initiative`, open `PhaseId`, `PageDocument`, `CollectionRecord`), commenting (text selection, region capture, UI element, open target kinds), Inbox, Self-Dev inspector, resizable 3-pane shell, 2 document blocks (`guidance-banner`, `markdown-sections`), client registries, repo `docs/` browser, raw Impact telemetry, Iteration History container, and version-skew migration dispatcher | Imports from `src/playbooks/`, hardcoded phase unions, methodology-specific entity types, or custom per-playbook CLI subcommands |
-| Embedded Playbook (`hyperagentic-software`) | `src/playbooks/hyperagentic/`                                                          | 4 phases (`discover`, `discuss`, `model`, `plan`), cover views, 16 templates, 8 typed collections (`decisions`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `plan`, `report`), UI blocks and phase-nested sidebar views, `[[diagram:...]]` inline embed, horizontal Grilling Tree canvas, right-click Grill actions, custom activity bar labels, Alignment/Archive/Migration policies, validators, approvals for decisions, the `incorporate-decision` operation, the grilling of pages in rounds, and scoped `/api/ext/hyperagentic-software/*` routes                                                                                    | Direct filesystem access or imports from internal `src/application/` or `src/infrastructure/` modules                            |
-| Extensions                                  | `.atelier/extensions/<namespace>/` or npm packages                                     | Project-local or packaged Playbooks, template overrides, UI blocks, inline embeds, sidebar views, top-level views, operations, and scoped `/api/ext/<namespace>/*` backend routes                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Direct filesystem access to `.atelier/` internals or un-namespaced root Hono routes                                              |
+| Layer                                       | Location                                                                               | Owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Must not own                                                                                                                     |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Core                                        | `src/model/`, `src/application/`, `src/infrastructure/`, `src/cli.ts`, `src/client.ts` | Persistence ports and adapters, uniform CLI primitives (`pages`, `record`, `search`, `validate`, `drift`, `reconcile`, `archive`, `listen`, `finish`, `ack`, `operation`), tracked tasks, the `apply-change-set` operation, generic containers (`Playbook`, `Initiative`, open `PhaseId`, `PageDocument`, `CollectionRecord`), commenting (text selection, region capture, UI element, open target kinds), Inbox, Self-Dev inspector, resizable 3-pane shell, 2 document blocks (`guidance-banner`, `markdown-sections`), client registries, repo `docs/` browser, raw Impact telemetry, Iteration History container, and the upgrade gate | Imports from `src/playbooks/`, hardcoded phase unions, methodology-specific entity types, or custom per-playbook CLI subcommands |
+| Embedded Playbook (`hyperagentic-software`) | `src/playbooks/hyperagentic/`                                                          | 4 phases (`discover`, `discuss`, `model`, `plan`), cover views, 16 templates, 8 typed collections (`decisions`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `plan`, `report`), UI blocks and phase-nested sidebar views, `[[diagram:...]]` inline embed, horizontal Grilling Tree canvas, right-click Grill actions, custom activity bar labels, Alignment and Archive policies, the instructions for upgrades, validators, approvals for decisions, the `incorporate-decision` operation, the grilling of pages in rounds, and scoped `/api/ext/hyperagentic-software/*` routes                                          | Direct filesystem access or imports from internal `src/application/` or `src/infrastructure/` modules                            |
+| Extensions                                  | `.atelier/extensions/<namespace>/` or npm packages                                     | Project-local or packaged Playbooks, template overrides, UI blocks, inline embeds, sidebar views, top-level views, operations, and scoped `/api/ext/<namespace>/*` backend routes                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Direct filesystem access to `.atelier/` internals or un-namespaced root Hono routes                                              |
 
 Two automated fitness tests in `src/atelier.test.ts` enforce these boundaries on every run: `m-core-zero-hyperagentic-refs` scans all Core files for imports or literals from the Embedded Playbook, and `m-playbook-zero-privilege-parity` scans all Playbook files for internal Core imports or direct filesystem calls. The thin CLI executable composition root lives in `src/bin.ts` so `src/cli.ts` stays Core-only.
 
@@ -20,6 +20,7 @@ The default `FilesystemWorkspaceRepository` adapter stores shareable initiative 
 
 ```text
 .atelier/
+├── workspace.json          # version of the stored data
 ├── initiatives/<id>/
 │   ├── config.json
 │   ├── pages/<slug>.md
@@ -30,16 +31,15 @@ The default `FilesystemWorkspaceRepository` adapter stores shareable initiative 
 ├── extensions/<namespace>/
 └── .local/                 # gitignored developer-local runtime state
     ├── state.json
+    ├── versions.json
     ├── signals.json
     ├── inbox.json
     └── initiatives/<id>/dependencies.json
 ```
 
-Opening a legacy v1 workspace automatically upgrades its on-disk layout to `records/<collection>/` and runs deterministic Playbook logical migrations.
+## Alignment, archive, and upgrades
 
-## Alignment, archive, and migration policies
-
-Core owns the mechanics for drift, archiving, and version-skew upgrades, while each Playbook supplies the methodology rules.
+Core owns the mechanics for drift, archiving, and upgrades, while each Playbook supplies the methodology rules.
 
 ### Alignment policy
 
@@ -49,9 +49,21 @@ Core computes content-hash baselines, tracks explicit dependency edges, and runs
 
 Core snapshots settled pages into generic `pagesByPhase` iteration records and clears archived pages from active phases. Templates declare `archivePolicy` (`archive-on-close` or `keep-living`). Playbooks supply stage connectors, collection snapshots, cleanup hooks, and `archiveStageExtras` renderers (for example, highlighting linked decisions on hover in Iteration History).
 
-### Migration policy
+### Upgrades
 
-When `config.playbookVersion` lags behind the installed `playbook.version` on workspace open, Core runs deterministic Playbook logical migrations automatically and emits a `migrate` signal immediately if any LLM-assisted step applies.
+Core and each Playbook have a version for the data that they store. It only changes when existing data has to change, so most releases need no upgrade. Atelier contains no code that converts old data. Instead, an agent does it with written instructions.
+
+| What                                      | Where its version is                                      |
+| ----------------------------------------- | --------------------------------------------------------- |
+| Data of Core in Git                       | `coreDataVersion` in `.atelier/workspace.json`            |
+| Data of a Playbook in an initiative       | `playbookDataVersion` in the file of the initiative       |
+| Data on this machine, which is not in Git | `.atelier/.local/versions.json`, also for each initiative |
+
+Everything that opens a workspace compares these versions first: the web app, the listener, and all other commands. If the data is older, Atelier stops, changes nothing, and prints a prompt. It has the complete instructions of Core and of the Playbooks, for all versions in between. You give it to your coding agent. If the data is newer, Atelier asks you to update it.
+
+The data in Git and on your machine are compared separately. If a colleague upgraded the workspace and you pull it, your prompt only covers your own data. The local data of an initiative that is only on another branch waits until you switch to that branch, and its open tasks stay as they are.
+
+Programs that run already compare the versions again before each write, because you can switch to a branch that is not upgraded. The web app then shows the prompt, and the listener and the controller end with it.
 
 ## Human-agent signal loop
 

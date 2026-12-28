@@ -206,10 +206,11 @@ Atelier does not use other keys that are set in your terminal, such as `OPENROUT
 | `drift`              | List drifted pages and records (`--all` for full graph, `--workspace`)                                                                                                                                          |
 | `reconcile`          | Mark verified artifacts as reconciled (`--id id1,id2`, `--verbose`, `--workspace`)                                                                                                                              |
 | `validate`           | Validate links, embeds, cycles, Mermaid syntax, and Playbook validators (`--strict`, `--format json`, `--workspace`)                                                                                            |
-| `migrate`            | Inspect or apply Playbook logical migrations (`--apply`, `--emit-signal`, `--format json`, `--workspace`)                                                                                                       |
 | `search <query>`     | Search repo `docs/`, pages, archived iterations, and Playbook collections (`--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit`, `--format json\|text`) |
 | `snapshot`           | Print the full workspace snapshot as JSON (`--workspace`)                                                                                                                                                       |
 | `export-static`      | Build a read-only static HTML bundle (`--out <dir>`, `--workspace`)                                                                                                                                             |
+
+If the data of the workspace is older than Atelier, every command that opens it stops with exit code 1 and prints instructions for your coding agent. See [Upgrades](../explanation/architecture.md#upgrades).
 
 Saving a page or record does not clear its drifted mark. Run `reconcile` after you checked it, or use an operation that does this.
 

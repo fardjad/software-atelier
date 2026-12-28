@@ -1,5 +1,6 @@
 /** `atelier controller`: runs the agents of one initiative in this terminal. */
 import { createInterface, type Interface } from "node:readline";
+import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
 import { linkToApp } from "./app-link.ts";
 import { bunOptionsProblem } from "./bun-options.ts";
 import { codeVersion } from "./code-version.ts";
@@ -15,6 +16,26 @@ import { systemSecretStore } from "./secret-store.ts";
 const SAME_PRESS_MS = 300;
 
 const say = (text: string) => console.log(`[atelier] ${text}`);
+
+/** The web app stops controllers if its workspace needs an upgrade, and has the text about it. */
+async function versionProblem(
+  url: string,
+): Promise<WorkspaceVersionError | null> {
+  try {
+    const { versionsDiffer, error, prompt } = (await (
+      await fetch(new URL("/api/initiatives", url))
+    ).json()) as {
+      readonly versionsDiffer?: boolean;
+      readonly error?: string;
+      readonly prompt?: string;
+    };
+    return versionsDiffer
+      ? new WorkspaceVersionError(error ?? "", prompt)
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Returns when the controller has stopped. */
 export async function runController(options: {
@@ -128,5 +149,5 @@ export async function runController(options: {
   // Let the last message leave.
   await Bun.sleep(20);
   app.close();
-  if (refused) throw new Error(refused);
+  if (refused) throw (await versionProblem(url)) ?? new Error(refused);
 }

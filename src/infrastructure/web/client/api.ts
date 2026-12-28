@@ -68,6 +68,33 @@ export class RevisionConflict extends Error {
   }
 }
 
+/** The data of the workspace is older or newer than what this version of Atelier works with. */
+export class VersionsDiffer extends Error {
+  /** For a coding agent. Missing if Atelier itself has to be updated. */
+  readonly prompt: string | undefined;
+
+  constructor(headline: string, prompt?: string) {
+    super(headline);
+    this.name = "VersionsDiffer";
+    this.prompt = prompt;
+  }
+}
+
+function versionsDifferIn(detail: string): VersionsDiffer | null {
+  try {
+    const body = JSON.parse(detail) as {
+      readonly error?: string;
+      readonly versionsDiffer?: boolean;
+      readonly prompt?: string;
+    };
+    return body.versionsDiffer
+      ? new VersionsDiffer(body.error ?? "", body.prompt)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 async function requestJson(url: string, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
   if (isStaticReadOnlyMode() && method !== "GET") {
@@ -77,6 +104,8 @@ async function requestJson(url: string, init?: RequestInit): Promise<Response> {
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     if (res.status === 409) throw new RevisionConflict(detail);
+    const differ = versionsDifferIn(detail);
+    if (differ) throw differ;
     throw new Error(
       `Request failed (${res.status}): ${detail || res.statusText}`,
     );

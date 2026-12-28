@@ -4,7 +4,6 @@ export * from "./docs.ts";
 export * from "./external-agents.ts";
 export * from "./impact-report.ts";
 export * from "./markdown-patch.ts";
-export * from "./migration.ts";
 export * from "./operations.ts";
 export * from "./playbook.ts";
 export * from "./revisions.ts";

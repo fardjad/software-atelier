@@ -19,8 +19,8 @@ export interface WorkspaceConfig {
   readonly title: string;
   readonly goal: string;
   readonly playbookId: string;
-  /** Semantic version of the Playbook that last initialized or migrated this initiative. */
-  readonly playbookVersion?: string;
+  /** The version of the data that the Playbook stores here. The upgrade gate compares it. */
+  readonly playbookDataVersion?: number;
   readonly enabledPhases: readonly PhaseId[];
   /** What the built-in agents may cost each day, in dollars. Without it, there is no limit. */
   readonly agentLimitPerDay?: number;
@@ -33,7 +33,6 @@ export interface InitiativeSummary {
   readonly title: string;
   readonly goal: string;
   readonly playbookId: string;
-  readonly playbookVersion?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

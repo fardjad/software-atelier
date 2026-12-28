@@ -209,7 +209,7 @@ describe("a decision that changes", () => {
       "The decision changed",
     );
     expect(await web.body("two")).toContain("Unknown");
-    expect((await web.signals()).map((s) => s.tasks?.[0]?.status)).toEqual([
+    expect((await web.signals()).map((s) => s.tasks[0]?.status)).toEqual([
       "closed",
       "ready",
     ]);
@@ -242,7 +242,7 @@ describe("a decision that changes", () => {
     expect((await web.signals())[0]?.tasks?.[0]?.status).toBe("closed");
     expect(await web.signals()).toHaveLength(1);
     await web.accept();
-    expect((await web.signals()).map((s) => s.tasks?.[0]?.status)).toEqual([
+    expect((await web.signals()).map((s) => s.tasks[0]?.status)).toEqual([
       "closed",
       "ready",
     ]);

@@ -70,7 +70,9 @@
         "id": "names-gate",
         "title": "Replace migrations with an upgrade gate",
         "description": "First copy the whole `.atelier` folder, with `.atelier/.local/`, to a folder outside of this repository that survives a restart, and write its path into the result of this step. The last step tries the upgrade with it. Core and every Playbook have a version for their stored data, which only changes when existing data has to change. The workspace stores the version of Core, and each initiative the version of its Playbook. Everything that opens a workspace compares them first. If one is older, Atelier stops and prints a prompt for a coding agent, with the complete instructions of Core and of the Playbooks. It writes no file and changes nothing. If the workspace is newer, the message says to update Atelier instead. A workspace without a version counts as the oldest. Drift is calculated in a new way since 0.2.0, so after the upgrade everything can look drifted once. The instructions therefore say to list what is drifted first, with the version of Atelier that ran there last, and to reconcile only the rest afterwards. The agent asks the user if it is unclear which version that was. It can be newer than 0.2.0, as for this repository, where it is the commit before this step. A very long list is a sign of the wrong version. Remove the command and the route for migrations, the signal for it, the migration steps of Playbooks, and all code that converts old layouts and old data. The guess to which initiative a signal without one belongs stays until the step for signals has written it into them. Start the instructions of Core for workspaces from version 0.2.0. They begin with a check for older ones: if the last version was before 0.2.0, open the workspace with 0.2.0 first. That version converts the layout, but it only converts signals when it saves one. So the instructions also say what to do with a signal without tasks, as `withTasks` in version 0.2.0 does it: each item gets a task, and those of a completed signal are done. They also cover the change to roles, which came after 0.2.0 without code that converts old data. Each of these changes only applies if the old form is there, and a file that has the new name already stays as it is. In plans, `capability` becomes `role`: `general` is `assistant`, `reason` is `architect`, `implement-hard` is `engineer`, `implement` is `implementer`, `author` is `editor`, `research` is `researcher`, and `review` is `reviewer`. In each initiative, the folder `agents` becomes `roles`, `scout.json` becomes `researcher.json`, and `engineer.json` starts as a copy of `architect.json`. On the machine, the same names change in `agents/personal.json`, where the engineer also gets the values of the architect, in the signals, and in the costs, where `agentId` becomes `roleId`. In `agents/runs/`, the same change applies to `agentId` in every `run-*.json`, and entries of the kind `scout` in the conversations become `helper` with a `name`. In comments, `agent` and `handledBy` change from `scout` to `researcher`. Names of instances, such as `scout-1`, stay as they are, because they are history. The file `agents/active.json` says which agents run right now. Delete it, because nothing runs during the upgrade and its field `agents` is now `roles`. This workspace has the current data already, so give it, its initiative, and its local data the new versions in this step. Otherwise the gate stops the agent that executes this plan. Each later step that changes stored data converts this workspace, raises the versions here, and adds to the instructions. The prompt for a workspace from 0.2.0 has the instructions of all versions in their order. Replace Migration policy in the glossary with Upgrade. The decision about this word has the definition. Also remove the upgrade of the workspace from the sources in the term Task, because an upgrade is no longer a task. Tests: `src/upgrade-gate.test.ts`. The version of Core is in a new file, `.atelier/workspace.json`, which is in Git. It has no field called `id`, because 0.2.0 would otherwise take it for an initiative and open the workspace. The data in `.atelier/.local/` is not in Git, so it has a version of its own in a file there, for Core and for each initiative. If only this data is old, for example because the workspace was upgraded on another machine, the prompt covers only this data. The instructions therefore say for each change if it affects Git, the local data, or both. They begin with stopping the web app, the controllers, and the listeners, because a program that runs already does not notice the gate, and 0.2.0 creates an empty initiative if it finds a renamed folder. Then the agent lists what is drifted, because the old version of Atelier cannot open the workspace later. After that, it writes the file with the version, still the old one, because 0.2.0 cannot open a workspace with this file. The new version comes last. On another machine, the agent lists what was drifted there with the version that ran there last, on a separate copy of the commit before the upgrade together with the old local data. Local data without a version counts as the oldest. An initiative without local data and without a local version counts as current, and gets its version when it is first opened, because it may have just arrived through Git. The gate decides for Git and for the local data separately, so it can also be that only the data in Git is old, for example on a branch that was not upgraded. The prompt then leaves the local data alone, except that of an initiative that was missing until now. Local data of an initiative that is not on the current branch keeps its old version, and does not trigger the gate. Its open tasks stay as they are, and no agent gets them until it is back. Today, Atelier closes them (`#refresh` in `src/application/signal-tasks.ts`). This changes in this step: a missing initiative is never a reason to close a task. Only deleting an initiative in the browser removes its signals, which it does not do today. An agent that then finishes such a task gets the message that the signal is not there any more, for example because its initiative was deleted. Only shared files, such as `signals.json`, get the new format for all initiatives. When the initiative appears, the prompt covers its content in Git and its local data together. A program that runs already also has to notice the gate from now on, for example when you switch to a branch that is not upgraded. So the versions are compared again before each write, and when the files with the versions or the list of initiatives change. The web app then shows the prompt instead of the dialog for a new initiative, and the listener and the controller end with it. This does not help with 0.2.0, which is why the instructions still begin with stopping everything. The folder `.atelier/.local/` counts as new if it has no signals, no inbox, and no data of an initiative. It is never quite empty, because Atelier creates `.gitignore` and `write.lock` there, and a listener writes the list of external agents (`agents/external.json`), which does not count either. A folder that is empty or has no initiatives is new and not old. A Playbook can name its earlier ids. Only the gate uses them, so that it finds the instructions for a workspace that still has an old id. A Playbook in `playbook.yaml` has fields for the version of its data and for its instructions. If the versions match but an extension is broken, nothing changes: its initiative can still be read, and its work waits.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T00:12:43.095Z",
+        "note": "Atelier compares the versions of the stored data before it opens a workspace, and before each write. Old data stops it with one prompt that has all instructions for an agent. The code that converted old data and the command `migrate` are gone. This workspace has the new versions, with the same 10 pages, 360 records, 81 comments, and 4 iterations, and nothing is drifted. The backup from before the plan is in `/home/far/.local/share/software-atelier/workspace-before-one-language/.atelier`, with `.local/` and the commit in `commit.txt`. An agent that knew nothing else upgraded a workspace of 0.2.0 with the prompt, and models, costs, and drift were the same afterwards. I also fixed an older bug: a controller that had just stopped could still count as running, so the next one was refused. One limit: the version of Core in Git is for the whole workspace. If a branch with older data is merged, Atelier only notices its initiative by the version of its Playbook.",
         "role": "engineer",
         "dependsOn": [
           "names-check"
@@ -95,7 +97,129 @@
           "A Playbook that only has a `playbook.yaml` can ask for an upgrade",
           "The standalone program prints the same prompt for an old workspace. `bun run check:binary` tries it",
           "If the workspace is upgraded and pulled on a machine with old local data, the prompt there covers only the local data. Afterwards the costs, conversations, and inbox of that machine are still there, and what was drifted there before is still drifted"
-        ]
+        ],
+        "result": {
+          "next": "Versions are in `src/application/core-upgrades.ts` and `src/playbooks/hyperagentic/upgrades.ts`. A step that changes stored data raises them and adds an entry there. Stop the web app and the listener before the conversion.",
+          "changes": {
+            "files": [
+              "SKILL.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "scripts/check-agents-binary.ts",
+              "src/agent-conflicts.test.ts",
+              "src/agent-routing.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/core-upgrades.ts",
+              "src/application/earlier-changes.ts",
+              "src/application/ports/workspace-repository.ts",
+              "src/application/signal-tasks.ts",
+              "src/application/task-routing.ts",
+              "src/application/upgrade-gate.ts",
+              "src/atelier.test.ts",
+              "src/cli.ts",
+              "src/concurrency.test.ts",
+              "src/infrastructure/agents/controller-command.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/agents/run-history.ts",
+              "src/infrastructure/agents/usage-log.ts",
+              "src/infrastructure/changes/git-change-tracker.ts",
+              "src/infrastructure/extensions/standalone-extension-builder.ts",
+              "src/infrastructure/persistence/filesystem-workspace-repository.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/agents/ExternalAgents.tsx",
+              "src/infrastructure/web/client/api.ts",
+              "src/infrastructure/web/client/components/AgentActivityBar.tsx",
+              "src/infrastructure/web/client/components/AgentChoice.tsx"
+            ],
+            "fileCount": 54,
+            "artifacts": [
+              "record:glossary:term-5ed6df92",
+              "record:glossary:term-agents-task"
+            ],
+            "size": 228352
+          },
+          "checks": [
+            {
+              "check": "`bun test` and `bun run typecheck` pass",
+              "result": "passed"
+            },
+            {
+              "check": "An older workspace stops the web app, the listener, and the other commands that open it, with the same prompt",
+              "result": "passed"
+            },
+            {
+              "check": "One prompt covers Core and all initiatives, also with different Playbooks, and with a Playbook from an extension",
+              "result": "passed"
+            },
+            {
+              "check": "If a Playbook cannot be loaded, for example because its extension still uses old names, the prompt still appears. It has the instructions of Core, which also say how to change an extension",
+              "result": "passed"
+            },
+            {
+              "check": "A refused workspace is unchanged, and the prompt can be copied without other output in between",
+              "result": "passed"
+            },
+            {
+              "check": "After an agent converted the data and set the versions, Atelier starts",
+              "result": "passed"
+            },
+            {
+              "check": "An initiative that arrives through Git opens on a machine that has local data for others",
+              "result": "passed"
+            },
+            {
+              "check": "If only the data in Git is old, the prompt covers only that, and the local data stays as it is",
+              "result": "passed"
+            },
+            {
+              "check": "If you switch to a branch that is not upgraded while the web app and a listener run, both show the prompt and write nothing. A test checks this",
+              "result": "passed"
+            },
+            {
+              "check": "An initiative that only exists on another branch keeps its costs, conversations, inbox, and open tasks when that branch is upgraded later. A test checks this",
+              "result": "passed"
+            },
+            {
+              "check": "If the source of a task changes while its initiative is on another branch and a listener runs, the task is still open when you are back. A test checks this",
+              "result": "passed"
+            },
+            {
+              "check": "A workspace from version 0.2.0 with a plan, settings, costs, earlier tasks of a scout, and a queued comment for the scout has the same models and totals after the upgrade. The page of each role lists its earlier tasks, and the comment goes to the researcher",
+              "result": "passed"
+            },
+            {
+              "check": "A newer workspace is refused without a prompt",
+              "result": "passed"
+            },
+            {
+              "check": "If a web app of 0.2.0 still runs during an upgrade, it cannot add or change an initiative once the version file exists. This was tried",
+              "result": "passed"
+            },
+            {
+              "check": "No code converts data from an older version, except the guess for signals without an initiative, which the step for signals removes",
+              "result": "passed"
+            },
+            {
+              "check": "A fresh clone without `.atelier/.local/` opens, and `bun run export:pages` works there",
+              "result": "passed"
+            },
+            {
+              "check": "A Playbook that only has a `playbook.yaml` can ask for an upgrade",
+              "result": "passed"
+            },
+            {
+              "check": "The standalone program prints the same prompt for an old workspace. `bun run check:binary` tries it",
+              "result": "passed"
+            },
+            {
+              "check": "If the workspace is upgraded and pulled on a machine with old local data, the prompt there covers only the local data. Afterwards the costs, conversations, and inbox of that machine are still there, and what was drifted there before is still drifted",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-93a015c2.2"
+        }
       },
       {
         "id": "names-model",
@@ -395,7 +519,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-27T23:54:27.928Z"
+    "updatedAt": "2026-12-28T00:12:43.095Z"
   },
-  "updatedAt": "2026-12-27T23:54:27.985Z"
+  "updatedAt": "2026-12-28T00:12:43.156Z"
 }
