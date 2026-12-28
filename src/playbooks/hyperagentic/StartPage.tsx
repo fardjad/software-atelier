@@ -1,6 +1,7 @@
 import { ArrowRight, BarChart3, FileText, Folder } from "lucide-react";
 import { InitiativeLink, type PlaybookViewsSpec } from "../../client.ts";
 import { evaluatePhaseCompletion } from "../../model/index.ts";
+import { chainsOf } from "./chains.ts";
 import {
   lastIteration,
   pagesByPhase,
@@ -22,6 +23,8 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
   const waiting = whatWaits(snapshot);
   const plan = planInProgress(snapshot);
   const phases = pagesByPhase(snapshot);
+  const chains = chainsOf(snapshot);
+  const withGap = chains.filter((c) => c.gap).length;
   const iteration = lastIteration(snapshot);
   const iterationPages = iteration
     ? Object.values(iteration.pagesByPhase).flat().length
@@ -124,6 +127,23 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
           </ul>
         )}
       </section>
+
+      {chains.length > 0 && (
+        <section data-atelier-component="start-chains">
+          <h2 className={HEADING}>Chains ({chains.length})</h2>
+          <InitiativeLink
+            path="/views/chains"
+            className="at-surface flex items-center justify-between gap-3 border px-4 py-3 text-sm hover:opacity-80"
+          >
+            <span>
+              {withGap === 0
+                ? "All chains are finished."
+                : `${withGap} of ${chains.length} ${chains.length === 1 ? "has" : "have"} a gap.`}
+            </span>
+            <ArrowRight className="at-text-muted h-3.5 w-3.5 shrink-0" />
+          </InitiativeLink>
+        </section>
+      )}
 
       <section data-atelier-component="start-pages">
         <h2 className={HEADING}>Current pages ({snapshot.pages.length})</h2>

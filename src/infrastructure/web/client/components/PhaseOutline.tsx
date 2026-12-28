@@ -114,12 +114,13 @@ interface SidebarContextMenuItem {
   readonly onSelect: () => void;
 }
 
-function buildPhaseChildren(
+export function buildPhaseChildren(
   snapshot: ClientSnapshot,
   phase: PhaseId,
   phaseViews: readonly SidebarViewSpec[],
 ): readonly OutlineNode[] {
   const children: OutlineNode[] = [];
+  const firstViews: OutlineNode[] = [];
   const pages = snapshot.pages.filter((p) => p.phase === phase);
   const pageBySlug = new Map(pages.map((p) => [p.slug, p]));
   const childrenByParent = new Map<string, Page[]>();
@@ -178,7 +179,7 @@ function buildPhaseChildren(
           : view.collection
             ? (snapshot.records[view.collection]?.length ?? 0)
             : undefined;
-    children.push({
+    (view.first ? firstViews : children).push({
       id: `view-${phase}-${view.id}`,
       phase,
       label: view.label,
@@ -188,7 +189,7 @@ function buildPhaseChildren(
     });
   }
 
-  return children;
+  return [...firstViews, ...children];
 }
 
 function isNodeActive(node: OutlineNode, activeView: PhaseViewTarget): boolean {

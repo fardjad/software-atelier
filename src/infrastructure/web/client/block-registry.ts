@@ -64,6 +64,8 @@ export interface SidebarViewSpec {
     phase: PhaseId,
     snapshot: ClientSnapshot,
   ) => number | null;
+  /** Shows the view above the pages of its phase, and not below them. */
+  readonly first?: boolean;
   readonly collection?: string;
   readonly order?: number;
   readonly badgeCount?: (snapshot: ClientSnapshot) => number;

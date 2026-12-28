@@ -6,6 +6,13 @@ import {
   type Signal,
   waitingFor,
 } from "../../model/index.ts";
+import {
+  CHAIN_GAP_SOURCE,
+  gapPhase,
+  gapSourceId,
+  gapTask,
+} from "./chain-tasks.ts";
+import { chainsOf } from "./chains.ts";
 import { decisionTask } from "./decision-tasks.ts";
 import { openQuestions } from "./grilling-state.ts";
 import { withoutArchivedSteps } from "./needed-steps.ts";
@@ -239,6 +246,39 @@ export function registerHyperagenticServerRoutes(
         "default",
       );
       return c.json(saved);
+    });
+  });
+
+  // Send the task that closes the first gap of a chain
+  router.post("/chains/:problem/close-gap", async (c) => {
+    const { gap, chosenAgent } = (await c.req.json()) as {
+      /** The gap that the user saw. */
+      gap?: string;
+      chosenAgent?: string;
+    };
+    return service.runExclusive(async () => {
+      const snap = await service.getSnapshot();
+      const chains = chainsOf(snap);
+      const chain = chains.find(
+        (x) => x.problem.slug === c.req.param("problem"),
+      );
+      if (!chain) return c.json({ error: "There is no such problem" }, 404);
+      const task = gapTask(chain, chains, snap.pages, chosenAgent);
+      if (!task || chain.gap?.kind !== gap) {
+        return c.json({ error: "The chain changed. Look at it again." }, 409);
+      }
+      const busy = await service.listUnfinishedSources(CHAIN_GAP_SOURCE);
+      if (busy.includes(gapSourceId(chain))) return c.json({ sent: false });
+      // The sidebar would not show a page in a phase that is turned off.
+      const { enabledPhases } = snap.initiative;
+      const phase = gapPhase(chain);
+      if (!enabledPhases.includes(phase)) {
+        await service.updateInitiative({
+          enabledPhases: [...enabledPhases, phase],
+        });
+      }
+      await service.emitSignal({ signalTarget: "workspace", tasks: [task] });
+      return c.json({ sent: true }, 201);
     });
   });
 

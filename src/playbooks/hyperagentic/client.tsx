@@ -72,7 +72,8 @@ import {
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
 import { AtelierImpactView } from "./AtelierImpactView.tsx";
-import { openQuestionsOn } from "./chains.ts";
+import { ChainList } from "./chain-list.tsx";
+import { chainsOf, openQuestionsOn } from "./chains.ts";
 import {
   checkNeededFor,
   type DecisionCheck,
@@ -1972,6 +1973,15 @@ function CollectionLinkStrip({
 // --- 6. Sidebar Artifact Views ---
 
 const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
+  {
+    id: "chains",
+    label: "Chains",
+    phase: "discover",
+    first: true,
+    order: 0,
+    badgeCount: (snap) => chainsOf(snap).filter((c) => c.gap).length,
+    render: ChainList,
+  },
   {
     id: "questions",
     label: "Questions",

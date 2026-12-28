@@ -65,6 +65,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
     "apply-decision": "editor",
     "self-dev-edit": "implementer",
     grill: "architect",
+    "close-gap": "architect",
     "answer-question": "architect",
     // An answer that only selects what the question offered.
     "record-choice": "editor",

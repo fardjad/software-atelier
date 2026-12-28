@@ -464,7 +464,9 @@
         "id": "chain-steps",
         "title": "Keep the steps of a chain",
         "description": "A chain knows from its steps that the work is done. Today, three actions can delete them, and a finished chain would then show \"No steps\" again.\n\nA finished step is needed if it carries out a page that is still in its phase, or is a review that belongs to the chain of such a page, also if it names no page. A step with `inIteration` is not needed for this reason.\n\n- **Delete archived steps** keeps the needed steps, and says so. It deletes the others, as today, and takes only the deleted ones out of the `dependsOn` of the steps that stay.\n- A new plan replaces the record of the old one. If a saved plan leaves out a needed step, Atelier keeps it as archived. It also keeps each finished step that a saved step names in `dependsOn`, also one with `inIteration`, because the saved step could otherwise never start. The same is true for steps that were archived before, whether the new plan leaves out `archivedSteps` or sends a list without them. If a saved step has the id of a finished one but is other work, saving fails and says that the step needs a new id. It is other work if its title, description, role, or acceptance differs, or if its `carriesOut` lacks a page that the finished step names and that is still in its phase. Otherwise a new step \"Update the documentation\" for problem B could replace a finished one with the same text for problem A, and chain A would lose its step. Pages can be added to `carriesOut`, and `dependsOn` can change, because **Delete archived steps** changes it on finished steps too.\n\nIf a saved step has the id of a finished one, is the same work, and leaves out `status`, `inIteration`, or `planInIteration`, it keeps the stored value. Today, a step without `status` becomes `pending` when it is read (`planSchema`), so this has to look at `input` in `RecordSaveContext`, which has the data as it was sent, and not at the parsed `data`. A status that is sent counts, because a review can open a finished step again. This happens in the Playbook when a plan is saved, so that no agent has to remember it. `RecordSaveContext` in Core gets the pages for this, because it does not have them today.\n- The record of the plan can be deleted with `atelier hyperagentic record delete plan` or over HTTP. This is refused while it holds needed steps, and the message says to save a new plan instead. A Playbook can only check a save today, so the `PlaybookBundle` in Core gets `checkRecordDelete`.\n\nRemoving a step that is not done works as today.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T09:54:07.010Z",
+        "note": "Finished steps no longer get lost while a page still needs them to show that its work is done. A new plan keeps them as archived, Delete archived steps leaves them and says so, and the plan cannot be deleted until then.",
         "role": "engineer",
         "dependsOn": [
           "chain-state"
@@ -485,7 +487,74 @@
           "A new plan with a step that has the id, title, description, role, and acceptance of a finished one, but names another problem, is refused, and chain A keeps its step",
           "Saving a finished step again without `status` leaves it done, and a review can still open it again",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        ],
+        "result": {
+          "next": "neededSteps(plan, pages) in needed-steps.ts says which finished steps stay, and checkPlan runs on every save of the plan. RecordSaveContext has pages now; chain-iteration adds the iterations. A finished step that is sent again without status keeps it, and other work under its id is refused.",
+          "changes": {
+            "files": [
+              "src/application/atelier-service.ts",
+              "src/grilling.test.ts",
+              "src/model/playbook.ts",
+              "src/needed-steps.test.ts",
+              "src/playbooks/hyperagentic/approvals.ts",
+              "src/playbooks/hyperagentic/chains.ts",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/needed-steps.ts",
+              "src/playbooks/hyperagentic/playbook.ts",
+              "src/playbooks/hyperagentic/server.ts"
+            ],
+            "fileCount": 10,
+            "artifacts": [],
+            "size": 27774
+          },
+          "checks": [
+            {
+              "check": "A test deletes archived steps, and a finished chain that is not in an iteration stays finished",
+              "result": "passed"
+            },
+            {
+              "check": "A test saves a new plan without the finished steps, and they are archived",
+              "result": "passed"
+            },
+            {
+              "check": "Once the chain is in an iteration, its steps can be deleted",
+              "result": "passed"
+            },
+            {
+              "check": "Tests cover a new plan without `archivedSteps`, one with an empty list, and one that uses the id of a finished step again",
+              "result": "passed"
+            },
+            {
+              "check": "Deleting the record of the plan is refused in the CLI and over HTTP while a finished chain needs its steps",
+              "result": "passed"
+            },
+            {
+              "check": "A finished review that names no page survives both **Delete archived steps** and a new plan while its chain is not in an iteration",
+              "result": "passed"
+            },
+            {
+              "check": "B1 needs A1, and the chain of A1 is in an iteration: B1 can still start after a new plan and after **Delete archived steps**",
+              "result": "passed"
+            },
+            {
+              "check": "A finished step that depends on an archived one does not stop **Delete archived steps**, and `carriesOut` can be added to a finished step",
+              "result": "passed"
+            },
+            {
+              "check": "A new plan with a step that has the id, title, description, role, and acceptance of a finished one, but names another problem, is refused, and chain A keeps its step",
+              "result": "passed"
+            },
+            {
+              "check": "Saving a finished step again without `status` leaves it done, and a review can still open it again",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.6"
+        }
       },
       {
         "id": "chain-list",
@@ -780,7 +849,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T09:51:14.796Z"
+    "updatedAt": "2026-12-28T09:54:07.010Z"
   },
-  "updatedAt": "2026-12-28T09:51:14.910Z"
+  "updatedAt": "2026-12-28T09:54:07.123Z"
 }

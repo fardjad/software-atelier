@@ -52,7 +52,8 @@ export async function runContributorCommand(
 
   if (operation) {
     if (args.length > 1) return null;
-    const data = await input.readJson();
+    const takesInput = Object.keys(operation.input.properties ?? {}).length > 0;
+    const data = (await input.readJson()) ?? (takesInput ? undefined : {});
     if (data === undefined) {
       throw new Error(
         `Usage: atelier ${contributor.id} ${first} --json <path-or-json>. Add --help to see its input.`,

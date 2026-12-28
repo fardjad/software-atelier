@@ -31,6 +31,15 @@ function planOf(snapshot: StartPageData): ExecutablePlan | undefined {
   return recordsOf<ExecutablePlan>(snapshot, "plan")[0];
 }
 
+const showsQuestion = (page: Page, id: string): boolean =>
+  placeholdersIn(page.body).some((h) => h.kind === "question" && h.id === id);
+
+/** Where to answer a question: on the page that shows it, or else in the list of all questions. */
+export function questionPath(id: string, pages: readonly Page[]): string {
+  const page = pages.find((p) => showsQuestion(p, id));
+  return `${page ? `/pages/${page.slug}` : "/views/questions"}#${recordAnchor(id)}`;
+}
+
 export function whatWaits(snapshot: StartPageData): readonly WaitingItem[] {
   const decisions = recordsOf<Decision>(snapshot, "decisions");
   const toCheck = decisions.filter((d) =>
@@ -38,21 +47,18 @@ export function whatWaits(snapshot: StartPageData): readonly WaitingItem[] {
   ).length;
   /** The page that shows a question, in the order of the pages. */
   const pages = pagesByPhase(snapshot).flatMap((g) => g.pages);
-  const placeOf = (id: string) =>
-    pages.findIndex((p) =>
-      placeholdersIn(p.body).some((h) => h.kind === "question" && h.id === id),
-    );
+  const placeOf = (id: string) => pages.findIndex((p) => showsQuestion(p, id));
   const planPage = snapshot.pages.find((p) => p.pageType === "executable-plan");
   return [
     ...recordsOf<Question>(snapshot, "questions")
       .filter((q) => q.status === "open")
       .map((q) => ({ q, place: placeOf(q.id) }))
       .sort((a, b) => a.place - b.place)
-      .map(({ q, place }) => ({
+      .map(({ q }) => ({
         id: `question:${q.id}`,
         kind: "Question",
         title: q.title,
-        path: `${pages[place] ? `/pages/${pages[place].slug}` : "/views/questions"}#${recordAnchor(q.id)}`,
+        path: questionPath(q.id, pages),
       })),
     ...(planOf(snapshot)?.steps ?? [])
       .filter((s) => s.status === "blocked")

@@ -98,7 +98,8 @@ export const artifactsOf = ({ artifacts }: Iteration): IterationArtifacts =>
 
 // --- The state of each chain ---
 
-export type ChainPart = "problem" | "discuss" | "model" | "plan";
+export const CHAIN_PARTS = ["problem", "discuss", "model", "plan"] as const;
+export type ChainPart = (typeof CHAIN_PARTS)[number];
 
 /** What is missing in a chain. They are in the order in which somebody closes them. */
 export const CHAIN_GAPS = {
@@ -141,6 +142,8 @@ export interface ProblemChain {
   /** Whether an accepted decision ends the chain without work. */
   readonly noWork: boolean;
   readonly parts: Readonly<Record<ChainPart, ChainPartState>>;
+  /** Everything that is missing, in the order in which somebody closes it. */
+  readonly gaps: readonly ChainGap[];
   /** What is missing first. Null if the chain is finished. */
   readonly gap: ChainGap | null;
 }
@@ -351,6 +354,7 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
         model: stateOf("model", models.length > 0),
         plan: stateOf("plan", chainSteps.length > 0),
       },
+      gaps,
       gap: gaps[0] ?? null,
     };
   });

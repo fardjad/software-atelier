@@ -3,7 +3,7 @@ import type { ArtifactId, InitiativeDriftReport } from "./dependencies.ts";
 import type { Initiative, Iteration, Page, PhaseId } from "./initiative.ts";
 import type { MarkdownPatchHunk } from "./markdown-patch.ts";
 import type { NewTask } from "./tasks.ts";
-import type { PageType } from "./templates.ts";
+import type { PageTemplate, PageType } from "./templates.ts";
 import type { ValidationReport } from "./validation.ts";
 
 /** A JSON Schema that describes the input or the result of an operation. */
@@ -17,6 +17,8 @@ export interface OperationState {
   readonly drift: InitiativeDriftReport;
   readonly validation: ValidationReport;
   readonly iterations: readonly Iteration[];
+  /** The types of pages, also those that an extension added or replaced. */
+  readonly templates: readonly PageTemplate[];
 }
 
 /** A page to change or add. Fields that are left out keep their value. */

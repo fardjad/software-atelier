@@ -1,10 +1,12 @@
 import type { Playbook, PlaybookBundle } from "../../model/index.ts";
 import { checkRecord } from "./approvals.ts";
+import { chainGapTasks } from "./chain-tasks.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { decisionTasks } from "./decision-tasks.ts";
 import { GRILLING_OPERATIONS, grillingTasks } from "./grilling.ts";
 import { PLAYBOOK_ID } from "./id.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
+import { listChains } from "./list-chains.ts";
 import { checkPlanDelete } from "./needed-steps.ts";
 import { planReportTasks, planStepTasks } from "./plan-step-tasks.ts";
 import {
@@ -335,13 +337,20 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   alignment: HYPERAGENTIC_ALIGNMENT_POLICY,
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
   validators: HYPERAGENTIC_VALIDATORS,
-  taskSources: [planStepTasks, planReportTasks, decisionTasks, grillingTasks],
+  taskSources: [
+    planStepTasks,
+    planReportTasks,
+    decisionTasks,
+    grillingTasks,
+    chainGapTasks,
+  ],
   checkRecordSave: checkRecord,
   checkRecordDelete: (ctx) => {
     if (ctx.collection === "plan") checkPlanDelete(ctx);
   },
   operations: [
     incorporateDecision,
+    listChains,
     requestDecisionTask,
     ...GRILLING_OPERATIONS,
   ],
@@ -349,6 +358,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   signalActions: [
     "answer-question",
     "apply-decision",
+    "close-gap",
     "execute-plan",
     "fetch-source",
     "grill",

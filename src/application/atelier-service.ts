@@ -577,6 +577,7 @@ export class AtelierService {
             drift: snap.drift,
             validation: snap.validation,
             iterations: snap.iterations,
+            templates: snap.templates,
           };
         },
         applyChangeSet: async (changes) => {
