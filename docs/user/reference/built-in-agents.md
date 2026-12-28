@@ -82,6 +82,16 @@ You set how many of these rounds are allowed when you execute the plan. The limi
 - The review names no step to correct.
 - A step to correct cannot start: it is on hold, an agent already has it, or it needs another step that is not done.
 
+The findings of two reviews are not collected. If both look at the same step and run at the same time, the second findings can wait for you. `atelier validate` warns about each such pair, unless one review depends on the other, directly or through other steps:
+
+| Question                     | Rule                                                                                   |
+| ---------------------------- | -------------------------------------------------------------------------------------- |
+| Which steps a review reaches | Those that it depends on, also through other steps, up to an earlier review            |
+| Which of them it looks at    | If it has `carriesOut`, those that carry out one of these pages. Otherwise all of them |
+| What does not count          | Finished, archived, and on-hold steps, both as reviews and as steps that they look at  |
+
+A review of several problems names all of them in its `carriesOut`.
+
 **Build report.** When agents share the steps of a plan, Atelier sends one more task to the editor once no step is unfinished. The editor has the checks of the plan run and submits the report, which also says what is left. A single step that you run creates no report. If you try a step again, it still belongs to its execution, so a new report follows. If your own agent does the whole plan, it submits the report itself.
 
 **Self-Dev.** A comment about Atelier itself goes to the implementer, which changes its source. If the web app does not come back after such a change, the controller lists the changed files in its terminal, so that you can repair them. The controller and its instances keep the code that they started with, and the browser tells you when to restart them.

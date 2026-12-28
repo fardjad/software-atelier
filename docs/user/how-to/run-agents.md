@@ -103,6 +103,10 @@ A review fails if the plan is not met, or if it finds a problem that can happen 
 
 You choose how often this can happen with **Rounds after a failed review**, next to **Execute**. Three is suggested, and with **None** the plan always stops after a failed review. Each round can cost money. After the last round, the plan stops, and a button on the plan page sends the findings back once more if you want that. The review step lists all rounds with their findings.
 
+If a plan has two reviews of the same step, let the second one depend on the first. For example, "Review the code" and "Review the documentation" both check "Rename the commands". The second review then starts after the first has passed, and also sees the corrections. If they run at the same time and both find something, only the findings of the first go back by themselves. You send the second findings with the button.
+
+`atelier validate` warns about two such reviews. A review looks at the steps that it depends on, also through other steps, up to an earlier review. If the review names pages in `carriesOut`, only the steps for these pages count. So reviews of different problems can run at the same time, even if both wait for the same step.
+
 ## Know what instructions cannot prevent
 
 Instructions tell an agent what to do. They do not stop it from doing something else, and Atelier does not isolate agents from your system.

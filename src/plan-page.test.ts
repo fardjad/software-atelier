@@ -152,3 +152,134 @@ test("a page cannot show a question that does not exist", () => {
   expect(codes("q-crash")).not.toContain("page-broken-question-embed");
   expect(codes("q-gone")).toContain("page-broken-question-embed");
 });
+
+/** An id, the ids of the steps that come first, and other fields. */
+type Row = readonly [string, (readonly string[])?, object?];
+
+/** The overlap warnings for a plan with these steps. */
+function overlaps(steps: readonly Row[], archived: readonly object[] = []) {
+  return issuesOf(
+    "executable-plan",
+    steps.map(([id, dependsOn = [], more = {}]) => ({
+      id,
+      title: id,
+      status: "pending",
+      dependsOn,
+      ...more,
+    })),
+    archived,
+  ).filter((i) => i.code === "plan-reviews-overlap");
+}
+
+const review = (...carriesOut: string[]) => ({ role: "reviewer", carriesOut });
+const forPage = (...carriesOut: string[]) => ({ carriesOut });
+
+test("two reviews of the same step that do not wait for each other get a warning", () => {
+  expect(
+    overlaps([
+      ["rename"],
+      ["code", ["rename"], review()],
+      ["docs", ["rename"], review()],
+    ]),
+  ).toMatchObject([
+    {
+      severity: "warning",
+      message:
+        'The reviews "code" and "docs" can run at the same time, and both look at "rename". The findings of the second one would then wait for a click.',
+      suggestion:
+        'Let "docs" depend on "code": add `code` to the `dependsOn` of `docs`.',
+    },
+  ]);
+  // They also look at it through other steps.
+  expect(
+    overlaps([
+      ["rename"],
+      ["help", ["rename"]],
+      ["code", ["rename"], review()],
+      ["docs", ["help"], review()],
+    ]),
+  ).toHaveLength(1);
+});
+
+test("reviews that wait for each other can look at the same step", () => {
+  expect(
+    overlaps([
+      ["rename"],
+      ["code", ["rename"], review()],
+      ["docs", ["rename", "code"], review()],
+    ]),
+  ).toEqual([]);
+  // Also through other steps, and one that is archived by now.
+  for (const archived of [false, true]) {
+    const between = { id: "fix", title: "fix", dependsOn: ["code"] };
+    expect(
+      overlaps(
+        [
+          ["rename"],
+          ["code", ["rename"], review()],
+          ...(archived ? [] : [["fix", ["code"]] satisfies Row]),
+          ["docs", ["rename", "fix"], review()],
+        ],
+        archived ? [between] : [],
+      ),
+    ).toEqual([]);
+  }
+});
+
+test("a review does not look past an earlier review", () => {
+  expect(
+    overlaps([
+      ["rename"],
+      ["first", ["rename"], review()],
+      ["help", ["first"]],
+      ["second", ["help"], review()],
+      // It does not wait for the second one, which only looks at the help.
+      ["other", ["rename"], review()],
+    ]).map((i) => i.location),
+  ).toEqual(["record:plan:default:other"]);
+});
+
+test("a review that names its pages only looks at their steps", () => {
+  const steps = [
+    ["cli", [], forPage("output")],
+    ["save", ["cli"], forPage("crash")],
+    ["output-review", ["cli"], review("output")],
+    ["crash-review", ["save"], review("crash")],
+  ] satisfies Row[];
+  expect(overlaps(steps)).toEqual([]);
+  expect(
+    overlaps([...steps, ["both", ["save"], review("output", "crash")]]),
+  ).toHaveLength(2);
+  // A review of an older plan names no pages, so all that it waits for counts.
+  expect(
+    overlaps([...steps, ["old", ["save"], review()]]).map((i) => i.location),
+  ).toEqual(["record:plan:default:old", "record:plan:default:old"]);
+});
+
+test("reviews and steps that are over or on hold do not count", () => {
+  for (const status of ["done", "on-hold"]) {
+    expect(
+      overlaps([
+        ["rename"],
+        ["code", ["rename"], review()],
+        ["docs", ["rename"], { ...review(), status }],
+      ]),
+    ).toEqual([]);
+    expect(
+      overlaps([
+        ["rename", [], { status }],
+        ["code", ["rename"], review()],
+        ["docs", ["rename"], review()],
+      ]),
+    ).toEqual([]);
+  }
+  expect(
+    overlaps(
+      [
+        ["code", ["rename"], review()],
+        ["docs", ["rename"], review()],
+      ],
+      [{ id: "rename", title: "rename" }],
+    ),
+  ).toEqual([]);
+});

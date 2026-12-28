@@ -11,6 +11,7 @@ import {
 } from "../../model/index.ts";
 import { artifactsOf } from "./chains.ts";
 import { PLAYBOOK_ID } from "./id.ts";
+import { overlappingReviews } from "./plan-review.ts";
 import type {
   Chain,
   Decision,
@@ -463,7 +464,24 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
       ),
     ),
 
-  // 6. Warn when a plan reuses a measure of an archived plan, because the old result counts for it
+  // 6. Warn when two reviews of the same step can run at the same time
+  (input) =>
+    (input.records?.plan ?? []).flatMap((rec): ValidationIssue[] => {
+      const artifactId = recordArtifactId("plan", rec.id);
+      return overlappingReviews(rec.data as unknown as ExecutablePlan).map(
+        ({ first, second, step }) => ({
+          severity: "warning",
+          category: "plan",
+          code: "plan-reviews-overlap",
+          artifactId,
+          location: `${artifactId}:${second.id}`,
+          message: `The reviews "${first.title}" and "${second.title}" can run at the same time, and both look at "${step.title}". The findings of the second one would then wait for a click.`,
+          suggestion: `Let "${second.title}" depend on "${first.title}": add \`${first.id}\` to the \`dependsOn\` of \`${second.id}\`.`,
+        }),
+      );
+    }),
+
+  // 7. Warn when a plan reuses a measure of an archived plan, because the old result counts for it
   (input) => {
     const archived = new Set(
       (input.iterations ?? []).flatMap((it) => artifactsOf(it).measures ?? []),
