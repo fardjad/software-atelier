@@ -628,21 +628,29 @@ function HyperagenticDiagramView({
 
 // --- 2. Open Questions Block ---
 
-/** The text of a question or a plan step. It is Markdown, smaller than on a page. */
+const RECORD_TEXT_SIZES = {
+  text: "[&_li]:text-[14px] [&_li]:leading-relaxed [&_ol]:my-2 [&_ol]:text-[14px] [&_p]:my-2 [&_p]:text-[14px] [&_p]:leading-relaxed [&_ul]:my-2 [&_ul]:text-[14px]",
+  detail:
+    "[&_li]:text-[13px] [&_li]:leading-relaxed [&_ol]:my-2 [&_ol]:text-[13px] [&_p]:my-2 [&_p]:text-[13px] [&_p]:leading-relaxed [&_ul]:my-2 [&_ul]:text-[13px]",
+  xs: "[&_li]:text-xs [&_li]:leading-relaxed [&_ol]:my-1.5 [&_ol]:text-xs [&_p]:my-1.5 [&_p]:text-xs [&_p]:leading-relaxed [&_ul]:my-1.5 [&_ul]:text-xs",
+  note: "[&_li]:text-[11px] [&_li]:leading-relaxed [&_ol]:my-1 [&_ol]:text-[11px] [&_p]:my-1 [&_p]:text-[11px] [&_p]:leading-relaxed [&_ul]:my-1 [&_ul]:text-[11px]",
+} as const;
+
+/** The text of a record field (question, plan, step, or report). It is Markdown, smaller than on a page. */
 function RecordText({
   text,
   size = "text",
+  muted = false,
 }: {
   readonly text: string;
-  readonly size?: "text" | "detail";
+  readonly size?: keyof typeof RECORD_TEXT_SIZES;
+  readonly muted?: boolean;
 }) {
-  const sizes =
-    size === "text"
-      ? "[&_li]:text-[14px] [&_ol]:text-[14px] [&_p]:text-[14px] [&_ul]:text-[14px]"
-      : "[&_li]:text-[13px] [&_ol]:text-[13px] [&_p]:text-[13px] [&_ul]:text-[13px]";
   return (
     <div
-      className={`${sizes} [&_li]:leading-relaxed [&_ol]:my-2 [&_p]:my-2 [&_p]:leading-relaxed [&_ul]:my-2 [&_.at-markdown>:first-child]:mt-0 [&_.at-markdown>:last-child]:mb-0`}
+      className={`${RECORD_TEXT_SIZES[size]} ${
+        muted ? "at-text-muted [&_.at-text-support]:text-inherit" : ""
+      } [&_.at-markdown>:first-child]:mt-0 [&_.at-markdown>:last-child]:mb-0`}
     >
       <MarkdownViewer content={text} />
     </div>
@@ -975,18 +983,6 @@ const PLAN_STEP_BADGE: Record<
   },
 };
 
-/** Shows what is in backticks as code. */
-const withCode = (text: string) =>
-  text
-    .split(/(`[^`]+`)/)
-    .map((part) =>
-      part.startsWith("`") && part.endsWith("`") ? (
-        <code key={part}>{part.slice(1, -1)}</code>
-      ) : (
-        part
-      ),
-    );
-
 /** What kind of work a step is, what has to come first, and when it is done. */
 function StepRequirements({
   step,
@@ -1026,7 +1022,9 @@ function StepRequirements({
         !step.result?.checks && (
           <ul className="list-disc space-y-0.5 pl-4">
             {step.acceptance.map((text) => (
-              <li key={text}>{withCode(text)}</li>
+              <li key={text}>
+                <MarkdownViewer content={text} inline />
+              </li>
             ))}
           </ul>
         )}
@@ -1086,9 +1084,9 @@ function BuildReportBlock({
       <p className="at-text-muted mt-0.5 text-[11px]">
         {new Date(report.updatedAt).toLocaleString()}
       </p>
-      <p className="at-text-support mt-2 whitespace-pre-wrap leading-relaxed">
-        {report.summary}
-      </p>
+      <div className="mt-2">
+        <RecordText text={report.summary} size="xs" />
+      </div>
       {(report.checkResults ?? []).length > 0 && (
         <ul className="mt-3 space-y-1">
           {report.checkResults.map(({ checkId, passed, notRun, details }) => {
@@ -1098,8 +1096,12 @@ function BuildReportBlock({
                 <CheckLabel
                   result={notRun ? "not-run" : passed ? "passed" : "failed"}
                 />{" "}
-                {check?.label ?? checkId}
-                {details && <span className="at-text-muted">: {details}</span>}
+                <MarkdownViewer content={check?.label ?? checkId} inline />
+                {details && (
+                  <span className="at-text-muted">
+                    : <MarkdownViewer content={details} inline />
+                  </span>
+                )}
               </li>
             );
           })}
@@ -1110,7 +1112,9 @@ function BuildReportBlock({
           <h5 className="font-semibold">{title}</h5>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             {items.map((item) => (
-              <li key={item}>{item}</li>
+              <li key={item}>
+                <MarkdownViewer content={item} inline />
+              </li>
             ))}
           </ul>
         </div>
@@ -1159,7 +1163,7 @@ function RoundsOfReview({
                   Round {i + 1}, to{" "}
                   {about.map((id) => `“${titleOf(id)}”`).join(", ")}
                 </span>
-                <p className="whitespace-pre-line">{text}</p>
+                <RecordText text={text} size="note" muted />
               </li>
             ))}
           </ol>
@@ -1186,13 +1190,22 @@ function StepResult({
         <ul className="space-y-0.5">
           {checks.map(({ check, result, note }) => (
             <li key={check}>
-              <CheckLabel result={result} /> {withCode(check)}
-              {note && ` (${note})`}
+              <CheckLabel result={result} />{" "}
+              <MarkdownViewer content={check} inline />
+              {note && (
+                <>
+                  {" ("}
+                  <MarkdownViewer content={note} inline />
+                  {")"}
+                </>
+              )}
             </li>
           ))}
         </ul>
       )}
-      {next && <p>For the next agent: {next}</p>}
+      {next && (
+        <RecordText text={`For the next agent: ${next}`} size="note" muted />
+      )}
       {total > 0 && (
         <details>
           <summary className="cursor-pointer">
@@ -1372,11 +1385,13 @@ function ExecutablePlanBlock({
               Plan
             </div>
             <h3 className="mt-1 text-base font-bold tracking-tight">
-              {plan.title}
+              <MarkdownViewer content={plan.title} inline />
             </h3>
-            <p className="at-text-support mt-1.5 text-sm leading-relaxed">
-              {plan.intent}
-            </p>
+            {plan.intent && (
+              <div className="mt-1.5">
+                <RecordText text={plan.intent} size="text" />
+              </div>
+            )}
           </div>
 
           <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
@@ -1627,7 +1642,7 @@ function ExecutablePlanBlock({
                           }`}
                           style={{ color: "var(--text-default)" }}
                         >
-                          {step.title}
+                          <MarkdownViewer content={step.title} inline />
                         </span>
                         <span
                           className="border px-1.5 py-0.5 text-[10px] font-semibold"
@@ -1797,17 +1812,22 @@ function ExecutablePlanBlock({
                     )}
                     <StepRequirements step={step} plan={plan} />
                     {step.note && (
-                      <p className="at-text-muted mt-1 text-[11px]">
-                        {status === "blocked" ? "Reason" : "Note"}: {step.note}
-                      </p>
+                      <div className="mt-1">
+                        <RecordText
+                          text={`${status === "blocked" ? "Reason" : "Note"}: ${step.note}`}
+                          size="note"
+                          muted
+                        />
+                      </div>
                     )}
                     {step.findings && status === "pending" && (
-                      <p className="at-text-muted mt-1 whitespace-pre-line text-[11px]">
-                        {step.findings.from === step.id
-                          ? "To check again:"
-                          : "To fix:"}{" "}
-                        {step.findings.text}
-                      </p>
+                      <div className="mt-1">
+                        <RecordText
+                          text={`${step.findings.from === step.id ? "To check again:" : "To fix:"} ${step.findings.text}`}
+                          size="note"
+                          muted
+                        />
+                      </div>
                     )}
                     <RoundsOfReview
                       step={step}
@@ -1886,7 +1906,7 @@ function ExecutablePlanBlock({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="font-medium line-through opacity-75">
-                      {step.title}
+                      <MarkdownViewer content={step.title} inline />
                     </div>
                     <CarriesOut step={step} snapshot={snapshot} />
                     {step.description && (
@@ -1895,9 +1915,13 @@ function ExecutablePlanBlock({
                       </div>
                     )}
                     {step.note && (
-                      <p className="at-text-muted mt-0.5 text-[11px]">
-                        Note: {step.note}
-                      </p>
+                      <div className="mt-0.5">
+                        <RecordText
+                          text={`Note: ${step.note}`}
+                          size="note"
+                          muted
+                        />
+                      </div>
                     )}
                   </div>
                   {step.completedAt && (
@@ -1937,12 +1961,9 @@ function ExecutablePlanBlock({
                 <span className="at-subtle at-text-muted mt-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center border px-1 font-mono text-[10px] font-semibold">
                   {idx + 1}
                 </span>
-                <p
-                  className="text-[13.5px] leading-relaxed"
-                  style={{ color: "var(--text-default)" }}
-                >
-                  {inv}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <RecordText text={inv} size="detail" />
+                </div>
               </li>
             ))}
           </ol>
@@ -1976,12 +1997,12 @@ function ExecutablePlanBlock({
                   >
                     {chk.kind}
                   </span>
-                  <p
-                    className="mt-1.5 text-[13.5px] leading-relaxed"
-                    style={{ color: "var(--text-default)" }}
-                  >
-                    {chk.description ?? chk.label ?? chk.id}
-                  </p>
+                  <div className="mt-1.5">
+                    <RecordText
+                      text={chk.description ?? chk.label ?? chk.id}
+                      size="detail"
+                    />
+                  </div>
                 </div>
                 {chk.command && (
                   <code className="at-subtle shrink-0 border px-2.5 py-1 font-mono text-xs">
@@ -2080,7 +2101,9 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
               className="at-surface scroll-mt-20 border p-4 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{q.title}</span>
+                <span className="font-semibold">
+                  <MarkdownViewer content={q.title} inline />
+                </span>
                 <div className="flex items-center gap-1.5">
                   <span
                     className="border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
@@ -2122,7 +2145,9 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
               {q.answer && (
                 <p className="mt-2 font-medium">
                   Answer: {q.answer.selectedOptionIds.join(", ")}{" "}
-                  {q.answer.freeText}
+                  {q.answer.freeText && (
+                    <MarkdownViewer content={q.answer.freeText} inline />
+                  )}
                 </p>
               )}
             </div>

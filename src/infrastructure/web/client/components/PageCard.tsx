@@ -551,7 +551,7 @@ export function PageCard({
                 data-atelier-saved-content="true"
                 className="at-text-support mt-1.5 text-sm leading-relaxed"
               >
-                {page.summary}
+                <MarkdownViewer content={page.summary} inline />
               </p>
             )}
           </div>

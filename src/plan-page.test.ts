@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { BlockRenderProps, ClientSnapshot } from "./client.ts";
 import { type Page, roleCatalogOf } from "./model/index.ts";
+import { HYPERAGENTIC_CLIENT } from "./playbooks/hyperagentic/client.tsx";
 import { lacksReview } from "./playbooks/hyperagentic/plan-review.ts";
 import { EMBEDDED_PLAYBOOK_ID } from "./playbooks/hyperagentic/playbook.ts";
 import { planSchema } from "./playbooks/hyperagentic/schemas.ts";
@@ -282,4 +286,149 @@ test("reviews and steps that are over or on hold do not count", () => {
       [{ id: "rename", title: "rename" }],
     ),
   ).toEqual([]);
+});
+
+test("executable-plan renders Markdown in plan, step, review, and report fields", () => {
+  const PlanBlock = HYPERAGENTIC_CLIENT.blocks?.["executable-plan-spec"];
+  expect(PlanBlock).toBeDefined();
+  if (!PlanBlock) return;
+
+  const page: Page = {
+    slug: "release-0-3-0",
+    phase: "plan",
+    pageType: "executable-plan",
+    order: 1,
+    title: "Release plan",
+    summary: "",
+    body: "",
+    updatedAt: "",
+  };
+  const plan = {
+    id: "default",
+    title: "Plan `v0.3.0`",
+    intent: "Set `version` and follow [Release](page:solution-old-release).",
+    constraints: [],
+    invariants: ["Run `bun test` once."],
+    checks: [
+      {
+        id: "chk-1",
+        label: "Check `lint`",
+        description: "Run `bun run check` before pushing.",
+        kind: "invariant",
+      },
+    ],
+    steps: [
+      {
+        id: "step-1",
+        title: "Step `one`",
+        description: "Inspect `package.json`.",
+        status: "pending",
+        role: "implementer",
+        dependsOn: [],
+        acceptance: [
+          "Meets [Decision](/initiatives/software-atelier/views/decisions#record-d1) and `checks`.",
+        ],
+        note: "Checked `package.json` and **CHANGELOG**.",
+        findings: {
+          from: "step-2",
+          text: "Fix `src/foo.ts` first.",
+        },
+      },
+      {
+        id: "step-2",
+        title: "Review",
+        description: "",
+        status: "done",
+        role: "reviewer",
+        dependsOn: ["step-1"],
+        rounds: {
+          max: 3,
+          sent: [
+            {
+              at: "2026-12-28T21:09:32.335Z",
+              text: "Fails at `scripts/check.ts:10`.",
+              about: ["step-1"],
+            },
+          ],
+        },
+        result: {
+          next: "Commit `CHANGELOG.md` next.",
+          checks: [
+            {
+              check:
+                "Meets [Plan](/initiatives/software-atelier/views/decisions#record-p1).",
+              result: "passed",
+              note: "via `bun test`",
+            },
+          ],
+        },
+      },
+    ],
+    archivedSteps: [
+      {
+        id: "old-1",
+        title: "Old `step`",
+        description: "",
+        status: "done",
+        note: "Updated `docs/readme.md`.",
+      },
+    ],
+  };
+  const report = {
+    status: "partial",
+    summary: "Summary with `code`.",
+    checkResults: [
+      {
+        checkId: "chk-1",
+        passed: true,
+        details: "Passed `biome`.",
+      },
+    ],
+    updatedAt: "2026-12-28T22:05:00.000Z",
+  };
+  const snapshot = {
+    initiative: { id: "software-atelier" },
+    pages: [page],
+    records: {
+      plan: [{ id: "default", collection: "plan", data: plan, updatedAt: "" }],
+      report: [
+        { id: "default", collection: "report", data: report, updatedAt: "" },
+      ],
+    },
+    signals: [],
+    iterations: [],
+    agents: { catalog: { roles: [] }, running: [], external: [] },
+    drift: { edges: [] },
+  } as unknown as ClientSnapshot;
+
+  const html = renderToStaticMarkup(
+    createElement(PlanBlock, {
+      page,
+      snapshot,
+      onReload: () => {},
+    } as unknown as BlockRenderProps),
+  );
+
+  // Plan title, intent, invariants, checks
+  expect(html).toContain(">v0.3.0</code>");
+  expect(html).toContain(">version</code>");
+  expect(html).toContain(">Release</a>");
+  expect(html).toContain(">bun test</code>");
+  expect(html).toContain(">bun run check</code>");
+  // Step title, acceptance link, note, findings
+  expect(html).toContain(">one</code>");
+  expect(html).toContain(">Decision</a>");
+  expect(html).toContain(">checks</code>");
+  expect(html).toContain(">package.json</code>");
+  expect(html).toContain(">CHANGELOG</strong>");
+  expect(html).toContain(">src/foo.ts</code>");
+  // Review rounds and step result checks/note/next
+  expect(html).toContain(">scripts/check.ts:10</code>");
+  expect(html).toContain(">CHANGELOG.md</code>");
+  expect(html).toContain(">Plan</a>");
+  expect(html).toContain(">bun test</code>");
+  // Build report
+  expect(html).toContain(">code</code>");
+  expect(html).toContain(">lint</code>");
+  expect(html).toContain(">biome</code>");
 });

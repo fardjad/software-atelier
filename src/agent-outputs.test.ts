@@ -328,6 +328,7 @@ test("searches are cut without lines of .env files, also those that Pi stopped",
     {
       settings: { shell: false },
       files: {
+        ".gitignore": ".atelier/.local/\n",
         "few/a.txt": lines(3, (n) => `needle ${n}`),
         "src/found.txt": found,
         "src/.env": "SECRET=needle-in-env\n",
