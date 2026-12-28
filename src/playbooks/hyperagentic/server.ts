@@ -8,11 +8,13 @@ import {
 } from "../../model/index.ts";
 import { decisionTask } from "./decision-tasks.ts";
 import { openQuestions } from "./grilling-state.ts";
+import { isReview } from "./plan-review.ts";
 import {
   dependenciesOf,
   leftBehind,
   openAgain,
   PLAN_STEP_SOURCE,
+  stepTask,
 } from "./plan-step-tasks.ts";
 import { withAnswer } from "./questions.ts";
 import type {
@@ -304,7 +306,13 @@ export function registerHyperagenticServerRoutes(
       stepIds?: readonly string[];
       /** The agents that the user chose, by step. The plan does not keep them. */
       agents?: Readonly<Record<string, string>>;
+      /** How often the findings of each review go back by themselves. */
+      maxRounds?: number;
     };
+    const { maxRounds = 0 } = body;
+    if (!Number.isInteger(maxRounds) || maxRounds < 0) {
+      return c.json({ error: "The number of rounds has to be 0 or more" }, 400);
+    }
     return service.runExclusive(async () => {
       const rec = await service.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
@@ -318,6 +326,7 @@ export function registerHyperagenticServerRoutes(
           body.stepIds
             ? service.findOpenExecution({ kind: PLAN_STEP_SOURCE, id })
             : whole,
+        maxRounds,
       });
       return "error" in sent ? c.json(sent, 400) : c.json(sent, 201);
     });
@@ -375,6 +384,8 @@ async function sendSteps(
     readonly stepIds?: readonly string[];
     readonly agents: Readonly<Record<string, string>>;
     readonly executionOf: (id: string) => Promise<string | undefined>;
+    /** For reviews that are not tried again. Those keep their limit and their rounds. */
+    readonly maxRounds?: number;
     /** Whether the plan was changed and has to be saved. */
     readonly changed?: boolean;
   },
@@ -424,8 +435,27 @@ async function sendSteps(
     };
   }
   const ids = new Set(steps.map((s) => s.id));
+  const executions = new Map<string, string | undefined>();
+  for (const { id } of steps) {
+    executions.set(id, await options.executionOf(id));
+  }
+  const { maxRounds } = options;
+  const startsRounds = new Set<string>();
+  if (maxRounds !== undefined) {
+    for (const s of steps) {
+      if (!isReview(s)) continue;
+      const before = await service.findOpenExecution({
+        kind: PLAN_STEP_SOURCE,
+        id: s.id,
+      });
+      if (!s.rounds || !before || before !== executions.get(s.id)) {
+        startsRounds.add(s.id);
+      }
+    }
+  }
   if (
     options.changed ||
+    startsRounds.size > 0 ||
     steps.some((s) => s.status === "blocked" || s.status === "waiting")
   ) {
     await service.upsertRecord(
@@ -440,7 +470,13 @@ async function sendSteps(
             alsoWaitsFor: _alsoWaitsFor,
             ...rest
           } = s;
-          return { ...rest, status: "pending" };
+          return {
+            ...rest,
+            status: "pending",
+            ...(startsRounds.has(s.id)
+              ? { rounds: { max: maxRounds ?? 0, sent: [] } }
+              : {}),
+          };
         }),
         updatedAt: new Date().toISOString(),
       },
@@ -449,26 +485,10 @@ async function sendSteps(
   }
   const tasks: NewTask[] = [];
   for (const s of steps) {
-    const execution = await options.executionOf(s.id);
-    const reviewed = plan.steps.find((r) => r.id === s.findings?.from);
+    const execution = executions.get(s.id);
     tasks.push({
-      action: "execute-plan",
-      phase: "plan",
-      target: { kind: "plan-step", id: s.id, label: s.title },
-      source: { kind: PLAN_STEP_SOURCE, id: s.id },
+      ...stepTask(plan, s, agents[s.id]),
       ...(execution ? { execution } : {}),
-      ...(agents[s.id] ? { chosenAgent: agents[s.id] as string } : {}),
-      message: [
-        `Execute this step of the plan "${plan.title}": ${s.title}`,
-        ...(s.description ? [s.description] : []),
-        ...(s.findings
-          ? [
-              s.findings.from === s.id
-                ? `You did this before, and it failed with these findings. See whether they are fixed, and check the rest again:\n${s.findings.text}`
-                : `This step was done before. "${reviewed?.title ?? s.findings.from}" found something that has to be fixed, so keep the rest and fix this:\n${s.findings.text}`,
-            ]
-          : []),
-      ].join("\n"),
     });
   }
   const signal = await service.emitSignal({

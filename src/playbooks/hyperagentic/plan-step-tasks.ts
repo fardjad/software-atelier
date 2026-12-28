@@ -5,6 +5,7 @@ import {
   type TaskSourceHandler,
   waitingFor,
 } from "../../model/index.ts";
+import { isReview } from "./plan-review.ts";
 import type { ExecutablePlan, PlanStep } from "./schemas.ts";
 
 export const PLAN_STEP_SOURCE = "plan-step";
@@ -59,6 +60,35 @@ export const planStepTasks: TaskSourceHandler = {
     });
   },
 
+  afterFailure: async (stepId, { records, upsertRecord, agentOf, isBusy }) => {
+    const before = planOf(records.plan);
+    const step = before?.steps.find((s) => s.id === stepId);
+    if (!before || !step || !isReview(step)) return [];
+    const { max, sent } = step.rounds ?? { max: 0, sent: [] };
+    if (sent.length >= max) return [];
+    const opened = openAgain(before, stepId);
+    if (!opened) return [];
+    const { plan, about } = opened;
+    const again = [...about, stepId];
+    // Somebody has to decide if a step cannot start, or if the user put it on hold.
+    const canStart = about.every(
+      (id) =>
+        !isBusy(id) &&
+        before.steps.find((s) => s.id === id)?.status !== "on-hold" &&
+        dependenciesOf(plan, id).every(
+          (d) => d.done || again.includes(d.id) || isBusy(d.id),
+        ),
+    );
+    if (!canStart) return [];
+    await upsertRecord("plan", "default", {
+      ...plan,
+      updatedAt: new Date().toISOString(),
+    });
+    return plan.steps
+      .filter((s) => again.includes(s.id))
+      .map((s) => stepTask(plan, s, agentOf(s.id)));
+  },
+
   afterExecution: (_execution, records) => {
     const plan = planOf(records.plan);
     return plan ? reportTask(plan) : null;
@@ -74,6 +104,33 @@ export const planReportTasks: TaskSourceHandler = {
   // The agent saves the report itself.
   saveResult: async () => {},
 };
+
+/** The task for a step, with the findings that it has to fix. */
+export function stepTask(
+  plan: ExecutablePlan,
+  s: PlanStep,
+  agent?: string,
+): NewTask {
+  const reviewed = plan.steps.find((r) => r.id === s.findings?.from);
+  return {
+    action: "execute-plan",
+    phase: "plan",
+    target: { kind: "plan-step", id: s.id, label: s.title },
+    source: { kind: PLAN_STEP_SOURCE, id: s.id },
+    ...(agent ? { chosenAgent: agent } : {}),
+    message: [
+      `Execute this step of the plan "${plan.title}": ${s.title}`,
+      ...(s.description ? [s.description] : []),
+      ...(s.findings
+        ? [
+            s.findings.from === s.id
+              ? `You did this before, and it failed with these findings. See whether they are fixed, and check the rest again:\n${s.findings.text}`
+              : `This step was done before. "${reviewed?.title ?? s.findings.from}" found something that has to be fixed, so keep the rest and fix this:\n${s.findings.text}`,
+          ]
+        : []),
+    ].join("\n"),
+  };
+}
 
 function reportTask(plan: ExecutablePlan): NewTask {
   const checks = plan.checks.map(({ id, description, label, command }) =>
@@ -168,7 +225,17 @@ export function openAgain(
     if (s.id !== id) return s;
     // Without this, it would start again at once if a step in between is still done.
     const dependsOn = [...new Set([...(s.dependsOn ?? []), ...about])];
-    return { ...withoutChecks(s), dependsOn, findings };
+    const round = { at: new Date().toISOString(), text: findings.text, about };
+    const { max = 0, sent = [] } = s.rounds ?? {};
+    // The findings of this round are in the list now.
+    const { note: _note, ...rest } = withoutChecks(s);
+    return {
+      ...rest,
+      status: "pending",
+      dependsOn,
+      findings,
+      rounds: { max, sent: [...sent, round] },
+    };
   });
   const known = about.filter((step) => steps.some((s) => s.id === step));
   if (known.length === 0) return null;

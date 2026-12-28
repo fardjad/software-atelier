@@ -240,6 +240,25 @@ export interface TaskSourceHandler {
     records: CollectionRecordsMap,
   ) => readonly SourceOverview[];
   /**
+   * What has to happen by itself after an agent finished a task as failed, such as sending its
+   * findings back. The tasks belong to the same execution. Those that wait for them stay open.
+   */
+  readonly afterFailure?: (
+    sourceId: string,
+    ctx: {
+      readonly records: CollectionRecordsMap;
+      readonly upsertRecord: (
+        collection: string,
+        id: string,
+        data: Readonly<Record<string, unknown>>,
+      ) => Promise<void>;
+      /** Who had the last task of a source of this kind. */
+      readonly agentOf: (sourceId: string) => string | undefined;
+      /** Whether a source of this kind has an unfinished task. */
+      readonly isBusy: (sourceId: string) => boolean;
+    },
+  ) => Promise<readonly NewTask[]>;
+  /**
    * The last task of an execution, once none of its tasks is unfinished. No agent sees that end if
    * several of them shared the work. Core sets the id of its source to the execution.
    */

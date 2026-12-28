@@ -682,6 +682,12 @@ export class SignalTasks {
             detected?.changes.files ?? [],
           );
         }
+        // This comes before the tasks that wait for these are closed.
+        if (result === "failed") {
+          for (const { signal, task } of open) {
+            await this.#followFailure(signals, signal, task);
+          }
+        }
       }
       // The agent knows now that this work was withdrawn, so it no longer works on it.
       this.#freePlaces(signals, (t) =>
@@ -1522,6 +1528,40 @@ export class SignalTasks {
       signals.push(newSignal({ tasks: [last] }, signal.initiativeId));
       this.#host.notify("signal-emitted");
     }
+  }
+
+  /** Sends the tasks that a failed one leads to by itself. */
+  async #followFailure(
+    signals: Signal[],
+    { initiativeId, signalTarget }: Signal,
+    { source, execution }: Task,
+  ): Promise<void> {
+    if (!source) return;
+    const related = signals
+      .filter((s) => s.initiativeId === initiativeId)
+      .flatMap((s) => s.tasks)
+      .filter((t) => t.source?.kind === source.kind);
+    let next: readonly NewTask[] = [];
+    await this.#host.inInitiative(initiativeId, async () => {
+      const handler = await this.#handler(source);
+      if (!handler?.afterFailure) return;
+      const records = await this.#records();
+      await this.#save(async () => {
+        next =
+          (await handler.afterFailure?.(source.id, {
+            records,
+            upsertRecord: this.#host.upsertRecord,
+            agentOf: (id) =>
+              related.findLast((t) => t.source?.id === id && t.agent)?.agent,
+            isBusy: (id) =>
+              related.some((t) => t.source?.id === id && !isTaskFinal(t)),
+          })) ?? [];
+      });
+    });
+    if (next.length === 0) return;
+    const tasks = next.map((t) => (execution ? { ...t, execution } : t));
+    signals.push(newSignal({ signalTarget, tasks }, initiativeId));
+    this.#host.notify("signal-emitted");
   }
 
   #withdrawLast(signals: Signal[], execution: string): void {

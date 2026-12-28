@@ -306,6 +306,20 @@ export interface PlanStep {
   readonly result?: Omit<SourceResult, "summary">;
   /** Set while the step is open again because of what a later step, such as a review, found. */
   readonly findings?: { readonly from: string; readonly text: string };
+  /** For a review: how often its findings go back by themselves, and each time that they did. */
+  readonly rounds?: ReviewRounds;
+}
+
+export interface ReviewRounds {
+  /** How many are allowed in one execution. After that, the user decides. */
+  readonly max: number;
+  /** Also those that the user sent back. */
+  readonly sent: readonly {
+    readonly at: string;
+    readonly text: string;
+    /** The ids of the steps that had to be corrected. */
+    readonly about: readonly string[];
+  }[];
 }
 
 export interface PlanCheck {
@@ -400,6 +414,18 @@ export const planSchema = z.looseObject({
           .optional(),
         findings: z
           .looseObject({ from: z.string(), text: z.string() })
+          .optional(),
+        rounds: z
+          .looseObject({
+            max: z.number().int().min(0),
+            sent: z.array(
+              z.looseObject({
+                at: z.string(),
+                text: z.string(),
+                about: z.array(z.string()),
+              }),
+            ),
+          })
           .optional(),
       }),
     )

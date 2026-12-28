@@ -21,12 +21,12 @@ Say in a plan what it is for, what must hold, and how to check it, before you sa
 
 Every step in an `execute-plan` signal has its own task. Finishing the task with `atelier finish` saves the result in the plan, so you do not have to change the step yourself:
 
-| Result                       | The step becomes                                                                                                            |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `--as done`                  | `done`, with your summary as its note                                                                                       |
-| `--as failed`                | `blocked`, with the reason. The user can try it again                                                                       |
-| `--as skipped`               | `pending`, with the reason                                                                                                  |
-| `--waits-for questions/<id>` | `waiting`, with a link to the question. Repeat it for several questions. It becomes `pending` once all of them are answered |
+| Result                       | The step becomes                                                                                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--as done`                  | `done`, with your summary as its note                                                                                                                                                                   |
+| `--as failed`                | `blocked`, with the reason. The user can try it again. If a review names the steps to correct with `--about <step-id>`, its findings go back to their agents by themselves, up to the limit of the user |
+| `--as skipped`               | `pending`, with the reason                                                                                                                                                                              |
+| `--waits-for questions/<id>` | `waiting`, with a link to the question. Repeat it for several questions. It becomes `pending` once all of them are answered                                                                             |
 
 If you hold a whole plan, you decide the order yourself, and `dependsOn` of each task lists what comes first. Once no agent holds a step any more, Atelier closes its task as skipped if a step it depends on is not done and nobody is going to do it. This also covers steps that the user put on hold, cancelled, or removed. The browser refuses to send such a step and says which one is missing.
 

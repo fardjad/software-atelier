@@ -72,7 +72,13 @@ The file tools of agents refuse to open `.env` files, except templates such as `
 
 **Plans.** An agent checks the acceptance criteria of a step before it finishes the step, and reports each result. A step with a failed check cannot be finished as done, and a criterion that nobody reported is shown as not run. Before an agent runs checks, it takes the project files, so that nobody changes them in the meantime.
 
-**Reviews.** If a review finds a problem in an earlier step, the review fails, and the steps after it do not start. A button on the plan page then sends the findings to that step. Afterwards the review runs again, and the rest of the plan follows.
+**Reviews.** If a review finds a problem in an earlier step, the review fails, and the steps after it do not start. The findings go to the agent that had that step, also if it is an external one. Afterwards the review runs again, and the rest of the plan follows once it passes.
+
+You set how many of these rounds are allowed when you execute the plan. The limit applies to each review step. A review that you try again in the same execution keeps its limit and its rounds, and a new execution starts to count again. The plan stops, and you decide with the buttons on the plan page, in these cases:
+
+- The rounds are used up. A round that you start with the button counts as well.
+- The review names no step to correct.
+- A step to correct cannot start: it is on hold, an agent already has it, or it needs another step that is not done.
 
 **Build report.** When agents share the steps of a plan, Atelier sends one more task to the editor once no step is unfinished. The editor has the checks of the plan run and submits the report, which also says what is left. A single step that you run creates no report. If you try a step again, it still belongs to its execution, so a new report follows. If your own agent does the whole plan, it submits the report itself.
 

@@ -87,7 +87,7 @@ import {
 } from "./grilling-status.tsx";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
 import { PLAYBOOK_ID } from "./id.ts";
-import { lacksReview } from "./plan-review.ts";
+import { isReview, lacksReview } from "./plan-review.ts";
 import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
 import type {
   Approval,
@@ -1029,6 +1029,56 @@ function BuildReportBlock({
 }
 
 /** What an agent left behind for others, next to its summary. */
+/** How often the findings of a review went back, and why it stopped. */
+function RoundsOfReview({
+  step: { rounds, status, result },
+  steps,
+}: {
+  readonly step: PlanStep;
+  readonly steps: readonly PlanStep[];
+}) {
+  if (!rounds) return null;
+  const { max, sent } = rounds;
+  const titleOf = (id: string) => steps.find((s) => s.id === id)?.title ?? id;
+  const stopped =
+    status !== "blocked" || max === 0
+      ? null
+      : !result?.about?.length
+        ? "The review names no step to correct, so the plan stopped and you decide."
+        : sent.length >= max
+          ? `${max === 1 ? "The only round is" : `All ${max} rounds are`} used, so the plan stopped and you decide.`
+          : "A step to correct cannot start now, so the plan stopped and you decide.";
+  if (sent.length === 0 && !stopped) return null;
+  return (
+    <div
+      data-atelier-component="review-rounds-done"
+      className="at-text-muted mt-1 space-y-1 text-[11px]"
+    >
+      {sent.length > 0 && (
+        <details>
+          <summary className="cursor-pointer">
+            Findings sent back: {sent.length}
+            {sent.length <= max ? ` of ${max}` : ""}{" "}
+            {Math.max(sent.length, max) === 1 ? "round" : "rounds"}
+          </summary>
+          <ol className="mt-1 space-y-2 pl-4">
+            {sent.map(({ at, text, about }, i) => (
+              <li key={at}>
+                <span className="font-semibold">
+                  Round {i + 1}, to{" "}
+                  {about.map((id) => `“${titleOf(id)}”`).join(", ")}
+                </span>
+                <p className="whitespace-pre-line">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {stopped && <p>{stopped}</p>}
+    </div>
+  );
+}
+
 function StepResult({
   result: { next, changes, checks = [] },
 }: {
@@ -1090,6 +1140,7 @@ function ExecutablePlanBlock({
   const [notice, setNotice] = useState<string | null>(null);
   const [planAgent, setPlanAgent] = useState("");
   const [stepAgents, setStepAgents] = useState<Record<string, string>>({});
+  const [maxRounds, setMaxRounds] = useState(3);
   const readOnly = isStaticReadOnlyMode();
 
   if (!plan) {
@@ -1158,7 +1209,7 @@ function ExecutablePlanBlock({
   };
 
   const runSteps = (stepIds?: readonly string[]) =>
-    send("plan/execute", stepIds ? { stepIds } : {});
+    send("plan/execute", { maxRounds, ...(stepIds ? { stepIds } : {}) });
   const sendBack = (stepId: string) =>
     send(`plan/steps/${encodeURIComponent(stepId)}/send-back`, {});
 
@@ -1243,7 +1294,7 @@ function ExecutablePlanBlock({
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
             {!readOnly && doneSteps > 0 && (
               <button
                 type="button"
@@ -1267,6 +1318,26 @@ function ExecutablePlanBlock({
                   setStepAgents({});
                 }}
               />
+            )}
+            {!readOnly && actionableSteps.some(isReview) && (
+              <label
+                className="at-text-support inline-flex items-center gap-1.5 text-xs"
+                title="If a review fails and names the steps to correct, its findings go back to their agents, and the review runs again. After this many rounds, the plan stops and you decide. Each round can cost money."
+              >
+                Rounds after a failed review
+                <select
+                  value={maxRounds}
+                  onChange={(e) => setMaxRounds(Number(e.target.value))}
+                  data-atelier-component="review-rounds"
+                  className="at-input border px-2 py-1.5 text-xs"
+                >
+                  {[0, 1, 2, 3, 4, 5, 10].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 0 ? "None" : n}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
             {actionableSteps.length > 0 ? (
               <button
@@ -1630,10 +1701,17 @@ function ExecutablePlanBlock({
                       </p>
                     )}
                     {step.findings && status === "pending" && (
-                      <p className="at-text-muted mt-1 text-[11px]">
-                        To fix: {step.findings.text}
+                      <p className="at-text-muted mt-1 whitespace-pre-line text-[11px]">
+                        {step.findings.from === step.id
+                          ? "To check again:"
+                          : "To fix:"}{" "}
+                        {step.findings.text}
                       </p>
                     )}
+                    <RoundsOfReview
+                      step={step}
+                      steps={[...plan.steps, ...archivedSteps]}
+                    />
                     {step.result && <StepResult result={step.result} />}
                     {status === "waiting" &&
                       awaitedRecords(step).map((ref) => (

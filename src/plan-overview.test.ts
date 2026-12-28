@@ -522,6 +522,136 @@ describe("a plan that several agents share", () => {
     expect(after.a?.findings).toBeUndefined();
   });
 
+  test("findings go back by themselves until the limit, then the plan stops", async () => {
+    const plan = await share();
+    expect(await plan.post("plan/execute", { maxRounds: -1 })).toBe(400);
+    expect(await plan.post("plan/execute", { maxRounds: 2 })).toBe(201);
+    await plan.end("a");
+    await plan.end("b");
+    const about = { about: ["a"] };
+    for (const round of [1, 2]) {
+      await plan.end("r", "failed", { ...about, summary: `Wrong ${round}.` });
+      const again = await plan.doing("a");
+      expect(again.prompt()).toContain(`Wrong ${round}.`);
+      // The step after the review still waits, and no report came too early.
+      const { r, b } = await plan.steps();
+      expect([r?.status, b?.status, r?.note]).toEqual([
+        "pending",
+        "done",
+        undefined,
+      ]);
+      expect(r?.rounds).toMatchObject({ max: 2, sent: { length: round } });
+      expect(await plan.reports()).toHaveLength(0);
+      await plan.end("a");
+    }
+    await plan.end("r", "failed", { ...about, summary: "Wrong 3." });
+    const editor = await plan.reporting();
+    await editor.finish("done", "Reported");
+    editor.settle();
+    const { r, a } = await plan.steps();
+    expect([a?.status, r?.status, r?.note]).toEqual([
+      "done",
+      "blocked",
+      "Wrong 3.",
+    ]);
+    expect(r?.rounds?.sent.map((s) => s.text)).toEqual([
+      "Wrong 1.",
+      "Wrong 2.",
+    ]);
+
+    // The user allows one more round, and the limit is still used up afterwards.
+    expect(await plan.post("plan/steps/r/send-back")).toBe(201);
+    await plan.end("a");
+    await plan.end("r", "failed", about);
+    await until("r stops", async () => (await plan.steps()).r?.note);
+    expect((await plan.steps()).r).toMatchObject({
+      status: "blocked",
+      rounds: { max: 2, sent: { length: 3 } },
+    });
+  });
+
+  test("findings that nobody can correct now wait for the user", async () => {
+    const plan = await share();
+    const stops = async (more: object) => {
+      await plan.end("r", "failed", more);
+      await until("r stops", async () => (await plan.steps()).r?.note);
+      expect((await plan.steps()).r?.rounds?.sent).toEqual([]);
+    };
+    await plan.post("plan/execute", { maxRounds: 2 });
+    await plan.end("a");
+    await plan.end("b");
+    // It names no step.
+    await stops({});
+    // The user put the step on hold. A review that is tried again keeps its limit.
+    const { user } = plan;
+    const saved = (await user.getRecord("plan", "default"))
+      ?.data as unknown as ExecutablePlan;
+    await user.upsertRecord("plan", {
+      ...saved,
+      steps: saved.steps.map((s) =>
+        s.id === "a"
+          ? { ...s, status: "on-hold" }
+          : s.id === "r"
+            ? { ...s, dependsOn: ["b"] }
+            : s,
+      ),
+    });
+    expect(await plan.post("plan/execute", { stepIds: ["r"] })).toBe(201);
+    await stops({ about: ["a"] });
+    expect((await plan.steps()).a?.status).toBe("on-hold");
+    expect((await plan.steps()).r?.rounds?.max).toBe(2);
+  });
+
+  test("external agents get their own steps back", async () => {
+    const plan = await share();
+    const { user, initiativeId } = plan;
+    const as = async (agent: string) => {
+      const work = await user.claimNextSignal(undefined, undefined, undefined, {
+        external: true,
+        initiativeId,
+        agent,
+      });
+      const ids = work?.tasks?.map((t) => t.source?.id) ?? [];
+      const finish = (id: string, more: object = {}) =>
+        user.finishTasks({
+          taskIds: (work?.tasks ?? [])
+            .filter((t) => t.source?.id === id)
+            .map((t) => t.id),
+          claimId: work?.claimId ?? "",
+          result: "done",
+          summary: `${id} by ${agent}`,
+          ...more,
+        });
+      return { ids, finish, work };
+    };
+    for (const id of ["claude", "other", "codex"]) {
+      await user.announceExternalAgent({ id, initiativeId, name: id });
+    }
+    await plan.post("plan/execute", {
+      maxRounds: 1,
+      agents: { a: "claude", b: "other", r: "codex", d: "claude" },
+    });
+    const first = await as("claude");
+    await first.finish("a");
+    await (await as("other")).finish("b");
+    const review = await as("codex");
+    expect(review.ids).toContain("r");
+    await review.finish("r", {
+      result: "failed",
+      summary: "Both are wrong.",
+      about: ["a", "b"],
+    });
+    const again = await as("claude");
+    expect(again.ids).toContain("a");
+    expect(again.work?.tasks[0]?.message).toContain("Both are wrong.");
+    await again.finish("a");
+    const second = await as("other");
+    expect(second.ids).toEqual(["b"]);
+    await second.finish("b");
+    expect((await as("claude")).ids).not.toContain("r");
+    expect((await as("codex")).ids).toEqual(["r"]);
+  });
+
   test("a step from the archive comes back if a review is about it", async () => {
     const plan = await share();
     await plan.post("plan/execute", { stepIds: ["a", "b"] });

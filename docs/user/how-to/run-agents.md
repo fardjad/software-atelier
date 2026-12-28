@@ -99,7 +99,9 @@ To do a single round without a check, turn off **Repeat until nothing important 
 
 Each step of a plan names a role, such as `implementer` or `reviewer`. It can name the steps that come first and what has to be true when it is done. The button **Execute** at the top of the plan sends all open steps, and says how many there are. Afterwards, the editor has the checks of the plan run and submits a build report.
 
-A review fails if the plan is not met, or if it finds a problem that can happen in realistic use or that an attacker could cause. Smaller problems are only mentioned in its result. If a review fails, a button on the plan page sends its findings to the step that has to be fixed, and the review runs again.
+A review fails if the plan is not met, or if it finds a problem that can happen in realistic use or that an attacker could cause. Smaller problems are only mentioned in its result. If a review fails and names the steps to correct, its findings go back to the agents that had these steps, and the review runs again.
+
+You choose how often this can happen with **Rounds after a failed review**, next to **Execute**. Three is suggested, and with **None** the plan always stops after a failed review. Each round can cost money. After the last round, the plan stops, and a button on the plan page sends the findings back once more if you want that. The review step lists all rounds with their findings.
 
 ## Know what instructions cannot prevent
 
