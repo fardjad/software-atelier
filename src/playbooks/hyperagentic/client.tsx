@@ -73,8 +73,8 @@ import {
 } from "../../model/index.ts";
 import { AtelierImpactView } from "./AtelierImpactView.tsx";
 import { ChainList } from "./chain-list.tsx";
-import { CarriesOut, ChainStrip, stepAnchor } from "./chain-strip.tsx";
-import { chainsOf, openQuestionsOn } from "./chains.ts";
+import { CarriesOut, ChainStrip } from "./chain-strip.tsx";
+import { chainsOf, openQuestionsOn, stepAnchor } from "./chains.ts";
 import {
   checkNeededFor,
   type DecisionCheck,

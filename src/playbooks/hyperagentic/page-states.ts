@@ -13,6 +13,7 @@ import {
   chainPages,
   chainsOf,
   type ProblemChain,
+  stepAnchor,
   stepsForPage,
 } from "./chains.ts";
 import type { ExecutablePlan, PlanStep } from "./schemas.ts";
@@ -60,7 +61,7 @@ export function groupByProblem(ctx: AlignmentEvalContext): PageGrouping {
           id,
           title,
           done: status === "done",
-          ...(planPage ? { page: planPage.slug } : {}),
+          ...(planPage ? { page: planPage.slug, anchor: stepAnchor(id) } : {}),
         })),
       };
     }),

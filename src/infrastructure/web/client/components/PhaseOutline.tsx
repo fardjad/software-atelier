@@ -3,11 +3,13 @@ import {
   BarChart3,
   BookOpen,
   Briefcase,
+  Check,
   CheckSquare,
   ChevronDown,
   ChevronRight,
   Circle,
   CircleCheck,
+  CircleDashed,
   CircleDot,
   FileText,
   Folder,
@@ -35,6 +37,8 @@ import {
   listIterationPages,
   localNameOf,
   type Page,
+  type PageGrouping,
+  type PageGroupLink,
   type PageState,
   type PhaseId,
   type PlaybookPhase,
@@ -46,6 +50,7 @@ import {
   type PlaybookContextAction,
   type SidebarViewSpec,
 } from "../block-registry.ts";
+import { addressInInitiative, openAddress } from "../browser-address.ts";
 import type { PhaseViewTarget } from "../navigation.ts";
 import { readUiState, usePersistedState, writeUiState } from "../ui-storage.ts";
 import { PAGE_STATE_HELP } from "./HoverTip.tsx";
@@ -96,7 +101,11 @@ interface OutlineNode {
   readonly badge?: string;
   readonly badgePositive?: boolean;
   readonly badgeWarning?: boolean;
-  readonly kind: "phase" | "page" | "view";
+  /** A `group` is a folder of the grouping, and a `link` is something in it that is no page. */
+  readonly kind: "phase" | "page" | "view" | "group" | "link";
+  /** A line below the label, such as what is missing first in a group. */
+  readonly note?: string;
+  readonly link?: PageGroupLink;
   readonly children?: readonly OutlineNode[];
 }
 
@@ -192,6 +201,123 @@ export function buildPhaseChildren(
   return [...firstViews, ...children];
 }
 
+const groupNodeId = (id: string) => `group-${id}`;
+const OTHER_PAGES = groupNodeId("");
+
+/**
+ * The pages by the groups of the Playbook, and the pages without a group last. The views of the
+ * phases are around them, so that they can still be reached.
+ */
+export function buildGroupNodes(
+  { groups }: PageGrouping,
+  snapshot: Pick<ClientSnapshot, "pages" | "pageStates">,
+  phaseNodes: readonly OutlineNode[],
+  firstViewIds: ReadonlySet<string>,
+): readonly OutlineNode[] {
+  const bySlug = new Map(snapshot.pages.map((p) => [p.slug, p]));
+  const pageNode = (slug: string, parent: string): readonly OutlineNode[] => {
+    const page = bySlug.get(slug);
+    if (!page) return [];
+    return [
+      {
+        // A page can be in several groups.
+        id: `${parent}-page-${slug}`,
+        phase: page.phase,
+        label: page.title,
+        target: { kind: "page", slug },
+        badge: snapshot.pageStates[slug] ?? "open",
+        kind: "page",
+      },
+    ];
+  };
+
+  const groupNodes = groups.flatMap((group): readonly OutlineNode[] => {
+    const id = groupNodeId(group.id);
+    const [main, ...others] = group.pages;
+    const [node] = main === undefined ? [] : pageNode(main, id);
+    if (!node) return [];
+    const children = [
+      ...others.flatMap((slug) => pageNode(slug, id)),
+      ...group.links.map(
+        (link): OutlineNode => ({
+          id: `${id}-link-${link.id}`,
+          phase: node.phase,
+          label: link.title,
+          kind: "link",
+          link,
+        }),
+      ),
+    ];
+    return [
+      {
+        ...node,
+        id,
+        badge: group.state,
+        ...(group.gap ? { note: group.gap } : {}),
+        ...(children.length > 0 ? { children } : {}),
+      },
+    ];
+  });
+
+  const grouped = new Set(groups.flatMap((g) => g.pages));
+  const others = phaseNodes.flatMap(({ phase }) =>
+    snapshot.pages
+      .filter((p) => p.phase === phase && !grouped.has(p.slug))
+      .sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug))
+      .flatMap((p) => pageNode(p.slug, OTHER_PAGES)),
+  );
+
+  // Some views are in several phases, each time with the number for that phase.
+  const views = new Map<string, OutlineNode>();
+  for (const node of phaseNodes.flatMap((n) => n.children ?? [])) {
+    if (node.target?.kind !== "sidebar-view") continue;
+    const { viewId } = node.target;
+    const known = views.get(viewId);
+    views.set(
+      viewId,
+      known
+        ? { ...known, badge: String(Number(known.badge) + Number(node.badge)) }
+        : node,
+    );
+  }
+  const viewNodes = (first: boolean) =>
+    [...views]
+      .filter(([id]) => firstViewIds.has(id) === first)
+      .map(([, n]) => n);
+
+  return [
+    ...viewNodes(true),
+    ...groupNodes,
+    ...(others.length > 0
+      ? [
+          {
+            id: OTHER_PAGES,
+            phase: others[0]?.phase ?? "",
+            label: "Other pages",
+            kind: "group" as const,
+            children: others,
+          },
+        ]
+      : []),
+    ...viewNodes(false),
+  ];
+}
+
+/** The part of a list between two entries. An entry can be there twice, so the closest ones count. */
+export function rangeBetween(
+  keys: readonly string[],
+  from: string,
+  to: string,
+): readonly string[] | null {
+  const placesOf = (key: string) =>
+    keys.flatMap((k, i) => (k === key ? [i] : []));
+  const pairs = placesOf(from).flatMap((a) =>
+    placesOf(to).map((b) => [Math.min(a, b), Math.max(a, b)] as const),
+  );
+  const [closest] = pairs.sort((x, y) => x[1] - x[0] - (y[1] - y[0]));
+  return closest ? keys.slice(closest[0], closest[1] + 1) : null;
+}
+
 function isNodeActive(node: OutlineNode, activeView: PhaseViewTarget): boolean {
   if (!node.target) return false;
   if (node.target.kind === "phase-cover" && activeView.kind === "phase-cover") {
@@ -224,6 +350,7 @@ function OutlineRow({
   onRemovePhase,
   onDeletePage,
   onContextMenuNode,
+  canDrag,
   draggingSlug,
   dropHint,
   canDropOnNode,
@@ -249,6 +376,7 @@ function OutlineRow({
   readonly onRemovePhase: (phase: PhaseId) => void;
   readonly onDeletePage: (slug: string) => void;
   readonly onContextMenuNode: (e: MouseEvent, node: OutlineNode) => void;
+  readonly canDrag: boolean;
   readonly draggingSlug: string | null;
   readonly dropHint: DropHint | null;
   readonly canDropOnNode: (node: OutlineNode) => boolean;
@@ -291,7 +419,7 @@ function OutlineRow({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: draggable outline tree row with click & context menu */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner buttons handle keyboard activation */}
       <div
-        draggable={isPage}
+        draggable={isPage && canDrag}
         onDragStart={(e) => {
           if (!pageSlug) return;
           e.dataTransfer.effectAllowed = "move";
@@ -326,8 +454,15 @@ function OutlineRow({
             });
             return;
           }
-          if (node.target) {
+          if (node.link?.page) {
+            const anchor = node.link.anchor ? `#${node.link.anchor}` : "";
+            openAddress(
+              addressInInitiative(`/pages/${node.link.page}${anchor}`),
+            );
+          } else if (node.target) {
             onSelect(node.target, node.phase);
+          } else if (hasChildren) {
+            onToggle(node.id);
           }
         }}
         style={{
@@ -397,13 +532,13 @@ function OutlineRow({
             </button>
           ) : (
             <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
-              {isPage && (
+              {isPage && canDrag && (
                 <GripVertical className="at-text-muted h-3 w-3 opacity-0 transition group-hover:opacity-60" />
               )}
             </span>
           )}
 
-          {node.kind === "phase" ? (
+          {node.kind === "phase" || node.kind === "group" ? (
             isCollapsed ? (
               <Folder className="h-3.5 w-3.5 shrink-0 opacity-80" />
             ) : (
@@ -414,11 +549,30 @@ function OutlineRow({
               className="h-3.5 w-3.5 shrink-0"
               style={{ color: "var(--accent-text)" }}
             />
+          ) : node.link ? (
+            <span
+              role="img"
+              aria-label={node.link.done ? "Done" : "Not done"}
+              className="shrink-0"
+            >
+              {node.link.done ? (
+                <Check className="h-3.5 w-3.5 opacity-70" />
+              ) : (
+                <CircleDashed className="h-3.5 w-3.5 opacity-70" />
+              )}
+            </span>
           ) : (
             <FileText className="h-3.5 w-3.5 shrink-0 opacity-70" />
           )}
 
-          <span className="truncate">{node.label}</span>
+          <span className="min-w-0">
+            <span className="block truncate">{node.label}</span>
+            {node.note && (
+              <span className="at-text-muted block truncate text-[10px] font-normal">
+                {node.note}
+              </span>
+            )}
+          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -512,6 +666,7 @@ function OutlineRow({
               onRemovePhase={onRemovePhase}
               onDeletePage={onDeletePage}
               onContextMenuNode={onContextMenuNode}
+              canDrag={canDrag}
               draggingSlug={draggingSlug}
               dropHint={dropHint}
               canDropOnNode={canDropOnNode}
@@ -541,6 +696,39 @@ function PageStateIcon({ state }: { readonly state: PageState }) {
     <span role="img" aria-label={heading} title={`${heading}: ${body}`}>
       <Icon className="h-3.5 w-3.5" style={{ color }} />
     </span>
+  );
+}
+
+/** Shows the pages by phase or by the groups of the Playbook, which also names them. */
+function GroupingSwitch({
+  label,
+  isGrouped,
+  onChange,
+}: {
+  readonly label: string;
+  readonly isGrouped: boolean;
+  readonly onChange: (isGrouped: boolean) => void;
+}) {
+  return (
+    <fieldset
+      aria-label="How the sidebar groups pages"
+      data-atelier-component="outline-grouping"
+      className="flex gap-1 px-2 pb-1"
+    >
+      {[false, true].map((value) => (
+        <button
+          key={String(value)}
+          type="button"
+          aria-pressed={isGrouped === value}
+          onClick={() => onChange(value)}
+          className={`px-1.5 py-0.5 text-[10px] font-semibold ${
+            isGrouped === value ? "at-btn-primary" : "at-btn-secondary"
+          }`}
+        >
+          {value ? label : "By phase"}
+        </button>
+      ))}
+    </fieldset>
   );
 }
 
@@ -614,6 +802,16 @@ export function PhaseOutline({
       ancestors.push(`page-${cur.parentSlug}`);
       cur = bySlug.get(cur.parentSlug);
     }
+    if (cur || bySlug.has(activeView.slug)) {
+      const groups = snapshot.pageGrouping?.groups.filter((g) =>
+        g.pages.includes(activeView.slug),
+      );
+      ancestors.push(
+        ...(groups?.length
+          ? groups.map((g) => groupNodeId(g.id))
+          : [OTHER_PAGES]),
+      );
+    }
     if (ancestors.length === 0) return;
     setCollapsedNodes((prev) => {
       if (!ancestors.some((id) => prev.has(id))) return prev;
@@ -621,7 +819,7 @@ export function PhaseOutline({
       for (const id of ancestors) next.delete(id);
       return next;
     });
-  }, [activeView, snapshot.pages]);
+  }, [activeView, snapshot.pages, snapshot.pageGrouping]);
 
   const shownIteration =
     activeView.kind === "iterations" ? activeView.iterationId : undefined;
@@ -647,6 +845,12 @@ export function PhaseOutline({
     true,
     (v): v is boolean => typeof v === "boolean",
   );
+  const [isGrouped, setIsGrouped] = usePersistedState<boolean>(
+    `outline-grouped:${localNameOf(snapshot.initiative)}`,
+    false,
+    (v): v is boolean => typeof v === "boolean",
+  );
+  const grouping = isGrouped ? snapshot.pageGrouping : null;
   const [collapsedDocDirs, setCollapsedDocDirs] = useState<
     Record<string, boolean>
   >({});
@@ -739,6 +943,15 @@ export function PhaseOutline({
     });
   }
 
+  const shownNodes = grouping
+    ? buildGroupNodes(
+        grouping,
+        snapshot,
+        enabledPhaseNodes,
+        new Set(registeredViews.filter((v) => v.first).map((v) => v.id)),
+      )
+    : enabledPhaseNodes;
+
   const visibleSelectableKeys: string[] = [];
   const collectVisibleSelectable = (nodes: readonly OutlineNode[]) => {
     for (const n of nodes) {
@@ -752,7 +965,7 @@ export function PhaseOutline({
       }
     }
   };
-  collectVisibleSelectable(enabledPhaseNodes);
+  collectVisibleSelectable(shownNodes);
 
   const toggleSelection = (
     key: string,
@@ -764,12 +977,8 @@ export function PhaseOutline({
 
     if (modifiers?.shiftKey) {
       const anchor = lastAnchorKeyRef.current ?? activePageKey ?? key;
-      const startIdx = visibleSelectableKeys.indexOf(anchor);
-      const endIdx = visibleSelectableKeys.indexOf(key);
-      if (startIdx >= 0 && endIdx >= 0) {
-        const [lo, hi] =
-          startIdx <= endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
-        const range = visibleSelectableKeys.slice(lo, hi + 1);
+      const range = rangeBetween(visibleSelectableKeys, anchor, key);
+      if (range) {
         setSelectedKeys((prev) => {
           const next = modifiers.multiKey ? new Set(prev) : new Set<string>();
           for (const k of range) next.add(k);
@@ -1336,8 +1545,15 @@ export function PhaseOutline({
                   >
                     {snapshot.playbook.name}
                   </div>
-                  {/* Enabled Playbook Phases */}
-                  {enabledPhaseNodes.map((node) => (
+                  {snapshot.pageGrouping && (
+                    <GroupingSwitch
+                      label={snapshot.pageGrouping.label}
+                      isGrouped={isGrouped}
+                      onChange={setIsGrouped}
+                    />
+                  )}
+                  {/* The enabled phases, or the groups of the Playbook */}
+                  {shownNodes.map((node) => (
                     <OutlineRow
                       key={node.id}
                       node={node}
@@ -1354,6 +1570,7 @@ export function PhaseOutline({
                       onRemovePhase={onRemovePhase}
                       onDeletePage={onDeletePage}
                       onContextMenuNode={handleNodeContextMenu}
+                      canDrag={!grouping}
                       draggingSlug={draggingSlug}
                       dropHint={dropHint}
                       canDropOnNode={canDropOnNode}
@@ -1374,7 +1591,7 @@ export function PhaseOutline({
                   ))}
 
                   {/* Optional Disabled Playbook Phases */}
-                  {disabledPhases.length > 0 && (
+                  {!grouping && disabledPhases.length > 0 && (
                     <div className="mt-1 space-y-1 px-2 pb-1">
                       {disabledPhases.map((pbPhase) => (
                         <button

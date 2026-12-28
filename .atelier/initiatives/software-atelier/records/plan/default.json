@@ -663,7 +663,9 @@
         "id": "chain-strip",
         "title": "Show the chain on each page",
         "description": "A line at the top of each page that belongs to a chain, with the parts Problem, Discuss, Model, and Plan. The current part stands out, a gap is marked, and each part is a link. A page in several chains shows one line for each. A plan step shows the pages that it carries out, as links.\n\nUse `pageStatus` of the Playbook, which already puts something above the text of each page. The line about the grilling stays below it. A page in an iteration shows no line, because the iteration shows its chain.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T10:00:24.786Z",
+        "note": "Each page that belongs to a problem now has a line at the top with Problem, Discuss, Model, and Plan. The part you are on stands out, each part is a link, and the end of the line says what is missing first. A page for two problems has two lines, and a plan step links to the pages that it carries out.",
         "role": "engineer",
         "dependsOn": [
           "chain-list"
@@ -676,7 +678,41 @@
           "A page without a chain shows no line",
           "The line fits on a narrow window",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        ],
+        "result": {
+          "next": "ChainStrip and CarriesOut are in chain-strip.tsx, and pageStatus shows the strip above the line about the grilling. A step has the element id from stepAnchor(id), so the sidebar can link to it.",
+          "changes": {
+            "files": [
+              "src/chain-list.test.ts",
+              "src/playbooks/hyperagentic/chain-list.tsx",
+              "src/playbooks/hyperagentic/chain-strip.tsx",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/tasks.test.ts"
+            ],
+            "fileCount": 5,
+            "artifacts": [],
+            "size": 14851
+          },
+          "checks": [
+            {
+              "check": "A problem, a discussion, a model, and a step of the plan each lead to the other parts of their chain",
+              "result": "passed"
+            },
+            {
+              "check": "A page without a chain shows no line",
+              "result": "passed"
+            },
+            {
+              "check": "The line fits on a narrow window",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.8"
+        }
       },
       {
         "id": "chain-sidebar",
@@ -925,7 +961,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T09:57:54.770Z"
+    "updatedAt": "2026-12-28T10:00:24.786Z"
   },
-  "updatedAt": "2026-12-28T09:57:54.853Z"
+  "updatedAt": "2026-12-28T10:00:24.917Z"
 }

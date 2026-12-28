@@ -148,6 +148,8 @@ export interface PageGroupLink {
   readonly title: string;
   /** The slug of the page that shows it, if there is one. */
   readonly page?: string;
+  /** The element on this page to scroll to. */
+  readonly anchor?: string;
   readonly done: boolean;
 }
 

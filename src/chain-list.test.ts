@@ -9,7 +9,13 @@ import { AtelierService } from "./application/atelier-service.ts";
 import type { ClientSnapshot, SidebarViewRenderProps } from "./client.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
-import { buildPhaseChildren } from "./infrastructure/web/client/components/PhaseOutline.tsx";
+import {
+  buildGroupNodes,
+  buildPhaseChildren,
+  PhaseOutline,
+  type PhaseOutlineProps,
+  rangeBetween,
+} from "./infrastructure/web/client/components/PhaseOutline.tsx";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import type { PlaybookBundle, Task } from "./model/index.ts";
 import { ChainList, gapPath } from "./playbooks/hyperagentic/chain-list.tsx";
@@ -364,4 +370,84 @@ test("the sidebar shows the list above the pages of Discover", async () => {
   );
   expect(first).toMatchObject({ label: "Chains", badge: "1" });
   expect(second?.kind).toBe("page");
+});
+
+describe("the sidebar by problem", () => {
+  const phaseNode = (phase: string, children: readonly object[] = []) =>
+    ({ id: phase, phase, label: phase, kind: "phase", children }) as never;
+
+  test("each problem has its pages, its steps, and its first gap", async () => {
+    const { service, page, decide, needsModel, snapshot } = await setup();
+    await page("loud", "problem-brief", "discover");
+    await page("talk", "note", "discuss", ["slow", "loud"]);
+    await page("idea", "note", "discuss");
+    await page("the-plan", "executable-plan", "plan");
+    await decide();
+    await needsModel(false);
+    const step = { id: "a", title: "Build it", carriesOut: ["slow"] };
+    await service.upsertRecord("plan", { title: "P", steps: [step] });
+    await service.markArtifactsReconciled();
+    const snap = await snapshot();
+    const view = (viewId: string, badge: string) => ({
+      ...{ id: viewId, label: viewId, kind: "view", badge },
+      target: { kind: "sidebar-view", viewId },
+    });
+    if (!snap.pageGrouping) throw new Error("There are no groups");
+    const nodes = buildGroupNodes(
+      snap.pageGrouping,
+      snap,
+      [
+        phaseNode("discover", [view("list", "2"), view("questions", "1")]),
+        phaseNode("discuss", [view("questions", "2")]),
+        phaseNode("plan"),
+      ],
+      new Set(["list"]),
+    );
+    const outline = nodes.map((n) => [
+      n.label,
+      n.note ?? n.badge ?? "",
+      (n.children ?? []).map((c) => c.label),
+    ]);
+    expect(outline[0]).toEqual(["list", "2", []]);
+    expect(outline.slice(1, 3).sort()).toEqual([
+      ["The page loud", "No accepted decision yet", ["The page talk"]],
+      ["The page slow", "0 of 1 step done", ["The page talk", "Build it"]],
+    ]);
+    expect(outline.slice(3)).toEqual([
+      ["Other pages", "", ["The page idea", "The page the-plan"]],
+      ["questions", "3", []],
+    ]);
+    const ids = nodes
+      .flatMap((n) => [n, ...(n.children ?? [])])
+      .map((n) => n.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const slow = nodes.find((n) => n.label === "The page slow");
+    expect(slow?.children?.at(-1)?.link).toMatchObject({
+      page: "the-plan",
+      anchor: "plan-step-a",
+      done: false,
+    });
+  });
+
+  test("the switch has the name from the Playbook, and is missing without groups", async () => {
+    const { snapshot } = await setup();
+    const snap = await snapshot();
+    const show = (changed: ClientSnapshot) =>
+      renderToStaticMarkup(
+        createElement(PhaseOutline, {
+          snapshot: changed,
+          activePhase: "discover",
+          activeView: { kind: "initiative-home" },
+        } as unknown as PhaseOutlineProps),
+      );
+    expect(show(snap)).toContain("By problem");
+    expect(show({ ...snap, pageGrouping: null })).not.toContain("By phase");
+  });
+
+  test("a range between two pages uses the closest places", () => {
+    const keys = ["a", "both", "b", "c", "both", "d"];
+    expect(rangeBetween(keys, "c", "both")).toEqual(["c", "both"]);
+    expect(rangeBetween(keys, "both", "a")).toEqual(["a", "both"]);
+    expect(rangeBetween(keys, "a", "gone")).toBeNull();
+  });
 });

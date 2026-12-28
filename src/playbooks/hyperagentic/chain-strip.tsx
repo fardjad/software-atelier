@@ -10,14 +10,12 @@ import {
   chainPages,
   chainsOf,
   type ProblemChain,
+  stepAnchor,
 } from "./chains.ts";
 import type { PlanStep } from "./schemas.ts";
 
 const LIST_PATH = "/views/chains";
 const LINK = "underline-offset-2 hover:underline";
-
-/** The element id of a step on the page of the plan. */
-export const stepAnchor = (id: string): string => `plan-step-${id}`;
 
 interface PartLink {
   readonly path: string;

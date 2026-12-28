@@ -153,6 +153,9 @@ export interface ChainState extends QuestionState {
   readonly iterations: readonly Iteration[];
 }
 
+/** The element id of a step on the page of the plan. */
+export const stepAnchor = (id: string): string => `plan-step-${id}`;
+
 export const chainPages = ({
   problem,
   discussions,

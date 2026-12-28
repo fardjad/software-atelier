@@ -1202,6 +1202,8 @@ export function App() {
           className="at-surface relative flex min-h-0 shrink-0 flex-col overflow-hidden border-r select-none"
         >
           <PhaseOutline
+            // What it saves on this machine belongs to one initiative.
+            key={snapshot.initiative.id}
             snapshot={snapshot}
             activePhase={activePhase}
             activeView={nav.view}
