@@ -1,0 +1,43 @@
+{
+  "id": "q-sent-agent-project-files",
+  "collection": "questions",
+  "data": {
+    "id": "q-sent-agent-project-files",
+    "phase": "discuss",
+    "title": "What a sent agent gets when it takes the project files",
+    "prompt": "A sent agent has no task of its own, so taking the project files fails.\n\n**Example:** a reviewer sends the researcher to run the checks, but did not take the project files first. The researcher takes them.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "sender",
+        "label": "It takes them for the sender's task",
+        "description": "The checks are protected, also if the sender forgot. This needs more code and tests.",
+        "recommended": true
+      },
+      {
+        "id": "leave",
+        "label": "It learns that the sender takes care of them",
+        "description": "A very small change. If the sender forgot, others can change files during the checks."
+      },
+      {
+        "id": "remove",
+        "label": "Sent agents do not get the tool",
+        "description": "The tools of an instance would have to change between sent work and its own tasks. The same gap remains."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "leave"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T21:21:20.969Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T21:19:10.000Z",
+    "updatedAt": "2026-12-28T21:21:20.969Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-28T21:21:21.026Z"
+}

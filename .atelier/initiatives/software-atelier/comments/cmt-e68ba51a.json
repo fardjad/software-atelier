@@ -1,0 +1,33 @@
+{
+  "id": "cmt-e68ba51a",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my7nf73e",
+    "label": "\"Fresh-context reviewer Keep\" (Keep, cut, and change)",
+    "selector": "#page-solution-bundled-context",
+    "textSelection": {
+      "quote": "Fresh-context reviewer Keep",
+      "containerComponent": "markdown-viewer",
+      "heading": "Keep, cut, and change",
+      "pageSlug": "solution-bundled-context",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "Let's lock this in",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-bundled-context",
+    "targetExcerpt": "Fresh-context reviewer Keep"
+  },
+  "createdAt": "2026-12-28T19:06:53.200Z",
+  "signalId": "sig-9d0167ef",
+  "resolutionNote": "Locked in three accepted decisions (scoped-tests-and-integration-gates, fresh-reviews-at-risk-boundaries, bounded-context-reuse-and-coherent-steps) and cleaned up page:solution-bundled-context to keep only the locked-in decisions, coherent-step authoring rule, bounded warm-context dispatch policy, and decisions to reconcile.",
+  "resolvedAt": "2026-12-28T19:14:15.873Z",
+  "handledBy": "omp"
+}

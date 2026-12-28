@@ -1,0 +1,34 @@
+{
+  "id": "cmt-86526cf3",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my7o9re5",
+    "label": "\"Context still economical and valid?\" (Per-task decision flow)",
+    "selector": "#page-solution-bundled-context",
+    "textSelection": {
+      "quote": "Context still economical and valid?",
+      "suffix": "Live context occupancy budget: use Pi's",
+      "containerComponent": "markdown-viewer",
+      "heading": "Per-task decision flow",
+      "pageSlug": "solution-bundled-context",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "I have a hard time connecting this with context being economical",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-bundled-context",
+    "targetExcerpt": "Context still economical and valid?"
+  },
+  "createdAt": "2026-12-28T19:30:39.138Z",
+  "signalId": "sig-b3aa078c",
+  "resolutionNote": "Split item 4 in page:solution-bundled-context into two separate checks — Context still economical? (token budget to avoid bloated per-turn cached reads + recency to keep provider cache hits) and Context still valid? (runtime contextKey + Git baseline) — so the economic rationale is explicit.",
+  "resolvedAt": "2026-12-28T19:31:08.867Z",
+  "handledBy": "omp"
+}

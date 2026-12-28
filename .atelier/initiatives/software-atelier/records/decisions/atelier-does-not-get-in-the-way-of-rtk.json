@@ -20,10 +20,11 @@
     ],
     "updatedAt": "2026-12-28T12:14:33.013Z",
     "approval": {
+      "confirmedAt": "2026-12-28T12:34:19.137Z",
       "kind": "quote",
       "quote": "whatever we're building should be compatible with using a tool like RTK (https://github.com/rtk-ai/rtk) but rtk itself is out of scope and the user can choose to install and use it. Our doings should not get in the way of that",
       "at": "2026-12-28T12:14:33.016Z"
     }
   },
-  "updatedAt": "2026-12-28T12:20:03.458Z"
+  "updatedAt": "2026-12-28T12:34:19.137Z"
 }

@@ -1,0 +1,31 @@
+{
+  "id": "cmt-97272d16",
+  "phase": "plan",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my7r2zep",
+    "label": "\"Check for sensitive data\"",
+    "selector": "[data-atelier-component=\"plan-execution-panel\"]",
+    "textSelection": {
+      "quote": "Check for sensitive data",
+      "prefix": "#1",
+      "suffix": "DoneImplementer",
+      "containerComponent": "plan-execution-panel"
+    }
+  },
+  "author": "human",
+  "body": "let's redo this",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/release-0-3-0",
+    "targetExcerpt": "Check for sensitive data"
+  },
+  "createdAt": "2026-12-28T20:49:21.645Z",
+  "signalId": "sig-5d2a9e96",
+  "resolutionNote": "Redid the sensitive data check on the current tree and reported it as a comment on the release plan: no secrets, no `.env` files, and no real personal paths in the tracked files, the unpushed commits, or the 248-file npm package set (limits and the benign placeholder-path note are in the comment).",
+  "resolvedAt": "2026-12-28T20:50:10.101Z",
+  "handledBy": "editor"
+}

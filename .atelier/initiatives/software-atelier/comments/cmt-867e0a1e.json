@@ -1,0 +1,15 @@
+{
+  "id": "cmt-867e0a1e",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-old-release",
+    "label": "When to release version 0.3.0"
+  },
+  "author": "agent",
+  "body": "New request (2026-12-28): publish the changes now. The earlier decision, \"Commits are pushed and the release waits\", was for the first 57 commits only; this needs its own decision, plus checks before pushing: sensitive data, upgrade of a 0.2.0 workspace, release notes.",
+  "status": "resolved",
+  "createdAt": "2026-12-28T20:07:07.371Z",
+  "updatedAt": "2026-12-28T20:14:42.256Z",
+  "resolvedAt": "2026-12-28T20:14:42.256Z"
+}

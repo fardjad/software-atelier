@@ -7,66 +7,203 @@
     "title": "Plan: show the chain of each problem",
     "phase": "plan",
     "dependsOn": [
-      "page:visible-chain-plan",
-      "record:plan:default"
+      "page:visible-chain-plan"
     ],
     "status": "clear",
     "repeat": true,
-    "maxRounds": 5,
-    "note": "The last grilling stopped at its limit. Look closely at its last corrections: reused step ids and saved values in chain-steps, and open questions on a Tree Grilling page in chain-state. Do not execute, commit or push.",
-    "agent": "claude-code",
-    "freshAgent": "claude-code",
-    "startedAt": "2026-12-28T09:13:56.572Z",
-    "finishedAt": "2026-12-28T09:19:01.725Z",
+    "maxRounds": 10,
+    "startedAt": "2026-12-28T12:33:33.563Z",
+    "finishedAt": "2026-12-28T18:17:45.797Z",
+    "executedAt": "2026-12-28T18:17:45.797Z",
     "rounds": [
       {
         "by": "interview",
-        "summary": "I corrected the five points that were open when the last grilling stopped. There are no questions for you.",
+        "summary": "I checked the 25 open steps against the code. Twelve points were wrong or missing, most of them in the steps about large outputs. Each had only one right answer, so I corrected them, and I have no question.",
         "found": [
-          "A step with the id of a finished one is now also refused if it no longer names a page of the finished one that is still in its phase. A finished chain can therefore not lose its step. A finished step that is saved without its status stays done.",
-          "A Tree Grilling page now shows each question whose placeholder is in its text, whatever the phase of the question."
-        ],
-        "minor": [
-          "The list below the tree also appears on a page without any branch.",
-          "The check for list-chains now names the gap that both have to show.",
-          "The function that works out the chains now gets the templates from the start."
+          "**Skills would have been cut.** Pi tells an agent to open a skill with the tool for reading files, and many skills are longer than 10 KB. An agent would have got its own instructions without the middle. They are never cut now.",
+          "**Scripts would have got half of the data.** An agent can call tools from code, and the hook sees these calls too. They are never cut now.",
+          "**Lines of `.env` files could have ended up in a saved output.** The hook that cuts has to run after the one that removes such lines from a search. The step did not name it.",
+          "**Files without an owner.** You can talk to an agent that has no task. Its saved outputs would never have been deleted. They now go when the agent ends.",
+          "**A record as short text cannot be changed.** An agent changes a record as JSON and sends it back. So the tools and the CLI still give the data of one record as JSON.",
+          "**The agent that executes the plan uses the CLI itself.** After step 5, its own scripts would have broken. The step says it now.",
+          "**The recorded outputs cannot be measured.** They are cut at 20,000 characters. The step now runs the same calls again, before and after.",
+          "**\"Each step starts with an empty context\" is only true for built-in agents.** Your own agent gets all steps at once and does them in one conversation. The step now tells it to use a helper for each step, and the documentation says it.",
+          "**Saving against a power cut was incomplete.** A rename is an entry in a folder, so the folder has to be written to the disk as well. On Windows, this is not possible.",
+          "**Changes to the checks or the text of a plan were invisible.** Only the steps were compared. This round changed both, so the box would have hidden it.",
+          "**The bar at the top says \"Agent finished\" although a round asks you something.** The step only corrected the inbox and the sidebar.",
+          "**Parts of the page and one rule were about finished work.** For example, you were told to expect a question about all problems, and not to close an iteration. They are gone."
         ],
         "questions": [],
-        "at": "2026-12-28T09:14:00.348Z"
+        "at": "2026-12-28T12:36:07.849Z"
       },
       {
         "by": "fresh",
-        "summary": "A fresh agent read all fifteen steps against the code, the interface, the documentation, and the data of this workspace. It found nothing that would give a wrong result, and seven smaller points. It read the code but ran no tests and built nothing.",
-        "found": [],
+        "summary": "A sub-agent without earlier context compared all 25 open steps with the code, the Pi packages, and the accepted decisions. The order holds, and no accepted decision is without a step. Eleven points would lead to a wrong result.",
+        "found": [
+          "**Step 10, the browser hears about a change too early.** Atelier reports a change (`#notify`) while the function of the change still runs. After this step, the files are only replaced at its end, so a browser that reloads at once can read the old state. The reports have to wait until the files are replaced.",
+          "**Step 10, deleting an initiative would run in the wrong order.** Today, Atelier first writes down which keys to remove from the password store, and then deletes the folders. If writes wait until the end and deleting does not, the folders go first. After a crash in between, nobody knows about the keys any more.",
+          "**Steps 10 and 14, a reader can still see half a change.** Files are replaced one after the other, and a reader takes no lock. The step promises the opposite, and the review looks for exactly this. A reader could check for the file of the unfinished change before and after it reads, and read again if it is there.",
+          "**Step 4, a second limit cuts a complete record.** `src/infrastructure/agents/pi/tools.ts` cuts every result of an Atelier tool at 60,000 characters. This plan has 63,734 already, so a built-in agent that reads it gets broken JSON.",
+          "**Step 4, scripts of an agent would get the short text.** A script only gets the complete data if the tool declares its output (`outputSchema`). The tools of Atelier do not. A script that counts all decisions would get a wrong number and no error.",
+          "**Step 6, the first and last 50 lines do not help if there are few long lines.** `docs/user/reference/built-in-agents.md` has 98 lines and 11 KB, so nothing would be left out. Both parts need a limit in KB as well.",
+          "**Step 6, the full output of a command that ran out of time gets lost.** Pi then reports an error, and names the file with the full output only in its text. Atelier would save the part that Pi already cut and call it complete.",
+          "**Step 6, a folder for each task does not fit tasks that are done together.** An agent can work on several comments in one context. When the first one ends, its files are deleted, although the notes still point to them.",
+          "**Step 8, turning off an extension does not reach an agent that is running.** Pi takes the list of extensions when the agent starts. An extension that causes trouble would go on running.",
+          "**Step 23, a comment could wrongly be called lost.** If you comment on a word in a diagram, and the same word is also in the text, Atelier thinks that it found your quote. If that text changes later, the comment counts as lost.",
+          "**Step 16, an approval that an agent records is missing.** If you accept in the chat and the agent saves it with the CLI, no button is used, and nothing corrects the pages with the old version. You decided already that no page keeps such a version, and that an agent requests this work itself. So the CLI has to tell it."
+        ],
         "minor": [
-          "The sidebar shows the views of a phase below its pages, so the list of chains can't be at the top of Discover without a change in Core.",
-          "Views of a Playbook can't turn on a phase or open the dialog Close iteration today. The list of chains needs both.",
-          "The view of an iteration belongs to Core and has no place where the Playbook can show its chains.",
-          "Help texts in the browser and in the CLI about settled pages and closing an iteration become wrong, and no step names them.",
-          "The CLI reference is not named in the step about the documentation.",
-          "The groups of pages need the text of the first gap, because the sidebar shows it.",
-          "Closing an iteration cleans up what a page depends on, but not its parent page."
+          "Steps 1 and 2: `playbook.ts` (\"Making a plan\") and `references/plan-report-contract.md` also explain how to plan, and are not named.",
+          "Step 5: `record get` prints an envelope with the revision today. The step has to say whether it stays, because `--if-revision` needs it.",
+          "Step 5: `drift --all` already means all artifacts, so the option for a complete list needs another name there. Operations of an extension can return anything, so they need a general text.",
+          "Step 4: the tool for records only takes the name of a collection. It needs a way to ask for the rest.",
+          "Step 9: the recorded calls keep only 160 characters of their input, so some of them (28 of 194) cannot be repeated.",
+          "Step 6: nobody can promise that no saved output has lines of a `.env` file if a shell command prints one. The condition can only cover the tools for files and searches.",
+          "Step 8: a test has to keep the order in which extensions run before the check for `.env` files. Loading an extension from the standalone program belongs to the acceptance.",
+          "Steps 10 and 11: a controller or listener that already runs does not know the new file, so it has to be restarted. Nearly every save writes a second file, so step 11 also has to measure the time.",
+          "Step 16: a failed task can have changed pages as well, not only a closed one.",
+          "Step 20: more fields than status and result change without an edit, for example `note` and `rounds`. A list of the fields that count is safer. Continuing after an answer does not save the grilling today.",
+          "Step 23: `unified` is also only an indirect dependency today."
         ],
         "questions": [],
-        "at": "2026-12-28T09:18:37.364Z"
+        "at": "2026-12-28T12:42:59.034Z"
       },
       {
         "by": "interview",
-        "summary": "I corrected the seven smaller points in the steps, after checking them against the code. The plan is ready.",
-        "found": [],
-        "minor": [
-          "The list of chains comes first in Discover, and the plan says what Core needs for this.",
-          "The plan says how a view turns on a phase and opens the dialog Close iteration.",
-          "The view of an iteration gets a place where the Playbook adds its chains.",
-          "The help texts about page states and closing an iteration now belong to a step.",
-          "The step about the documentation names the CLI reference.",
-          "The groups of pages contain the text of the first gap.",
-          "Closing an iteration also removes an archived page as the parent of a page that stays."
+        "summary": "All points of the fresh check are corrected in the steps, also the small ones. Three more points came up while I did it, and they are corrected as well. I have no question.",
+        "found": [
+          "**Step 23, long quotes would never match.** Atelier cuts a quote after 400 characters, so the text that it saved from behind the quote is not next to it any more. For these, only the text before the quote counts now.",
+          "**Step 6, a command could make Atelier move a wrong file.** The path of the full output is only in the text if a command runs out of time, and a command can print such a line itself. Now only the line that Pi adds at the end counts, and only a file with the name and place that Pi uses.",
+          "**Step 17, an agent can forget to request the correction.** If you accept in the chat, the agent has to request it. The card of the decision now also says it after you accepted, with a button, as long as a page has the earlier version."
         ],
         "questions": [],
-        "at": "2026-12-28T09:19:01.725Z"
+        "at": "2026-12-28T12:44:28.468Z"
+      },
+      {
+        "by": "fresh",
+        "summary": "I checked all 25 open steps in order against the code, the solution pages, and the decisions they carry out. The plan needs corrections to its execution order, crash recovery, decision tracking, grilling results, comment matching, and output handling.",
+        "found": [
+          "The plan promises to finish each group and its review before starting the next, but several groups start with no dependency. Execute queues all selected steps, and the project-files lock only prevents simultaneous edits. A review does not take that lock by default. For example, Save changes completely can start while the shorter-output review is active or waiting for corrections. Decide from the existing dependency rule which boundaries need a dependency and which work may continue after a failure, and make the page describe what Execute actually does.",
+          "Remember which pages got a decision has no dependency on the save changes work, although the page explicitly says it builds on it. The operation must save the edited pages and the unfinished task's affected-page list together. A failure between those writes would leave the next Accept without the page it needs to correct. The step also does not test that the tracking write and the page edits succeed or fail together.",
+          "Collect the files of a change only tests an error while the writes are being collected. If a replacement fails after the first real rename, the step has no rollback or recovery yet. Then its promise that an error saves nothing is false. The next step adds crash recovery, but still needs to say what an ordinary replacement failure means to the caller and what the next reader sees.",
+          "Initiative deletion is still a split change. The step commits the collected files before it removes folders. The repository currently removes signals, inbox entries, agents and keys as part of the same deletion. A crash before the initiative directory is removed can leave it visible after its associated work was removed, and a crash inside recursive removal can leave part of the initiative. The check about the list of keys can pass in either case. Cover deletion in the save and recovery design, or state its scope explicitly.",
+          "The recovery step can let a reader see a mix of old and new files even when its generation checks agree. A reader can see no journal at the start, then a writer can start and replace some files, and the reader can finish while the writer is still running. A number incremented only at completion has not changed yet. The rule must also detect a writer that started during the read and is still in progress. Test a reader on that exact boundary.",
+          "The plan switches the listener and controller to journal-aware code only when no work is in them, but it does not prevent an old process from claiming new work or writing during the switch. The old repository takes the same lock without looking for a journal. If the new web app crashes during a replacement, an old process may take the lock next and work against partial state. The upgrade step needs an order that accounts for the running processes before the first journal-backed write.",
+          "The correction step assumes that going back to the old verdict means the page is no longer drifted. The decision's content fingerprint also includes its title, rationale, problems and no-work setting. For example, returning from 60 minutes to 30 while retaining a revised rationale can leave the page drifted even though its 30-minute text is right. Test the return with another decision field changed and explain what identifies the version that the page actually got.",
+          "An inbox entry marked Waiting for you is not enough to link grilling questions. InboxItem gets its links only from a task whose status is waiting, and a grilling round stays done. It also has no Stopped kind today. The step must cover how the entry carries the question and points links and how its waiting state updates after an answer. Its checks should open those links from another page.",
+          "The grilling comparison only considers fields inside each step and has no separate rule for order. Moving a step without changing the step or its dependencies is a real plan edit, but all step hashes stay the same. Even if the plan-level hash changes, the box cannot name the moved step. Add an order-only case with a clear result in the box.",
+          "The lost-comment step says to reject comments with a container component, but regular Markdown and page titles are already inside the page-card component. The selection code records the closest component, so a literal implementation would treat ordinary page quotes as unknown. Context is also optional when the quote starts or ends a block, which includes common selections such as the entire paragraph. Check these real selection shapes and keep the distinction between editable page text and a rendered card.",
+          "The accepted output decision requires exact lines with their numbers. The step specifies head and tail excerpts and counts of what was left out, but never requires numbers or checks how they refer to the full file when Pi has already cut the result. A test can pass with an excerpt that an agent cannot locate in the full output.",
+          "The output-retention step keeps one folder until all tasks in a context finish. The decision says that the full output of a finished task is deleted even though a task that waits keeps its outputs. The current two-task test can therefore pass while the only copy of one finished task's output remains on disk because another task is waiting. Specify what counts as an output shared by the tasks and check the lifetime of an output produced for only one of them."
+        ],
+        "minor": [
+          "The short-output measurement uses 42 percent in the first step and 44 percent in the review. The solution and model say 44 percent for tools and commands together. Name the population for each figure so the review compares like with like."
+        ],
+        "questions": [],
+        "at": "2026-12-28T12:47:18.880Z"
+      },
+      {
+        "by": "interview",
+        "summary": "I corrected the 25-step plan where round 4 found a clear fix and made the old execution checklist point to the current plan. One choice remains about when an independent group can start while another group is under review.",
+        "found": [
+          "The page now distinguishes suggested order from real dependencies. The choice below settles whether reviews should also block independent groups.",
+          "Recording a page that got a decision now depends on crash recovery and saves the task tracking with the page edits. The step checks failure and recovery of both writes.",
+          "The collection step stays inactive until recovery is ready. The recovery step covers a failure in the middle of replacement, initiative deletion, and readers that start before a writer.",
+          "The recovery cutover now requires the old workspace writers to stop before the new write path opens.",
+          "Decision correction now distinguishes the full decision fingerprint from the verdict alone. A page that already says the right thing can be checked and reconciled without rewriting it.",
+          "Grilling inbox entries now have explicit question and points links and use the current answer state. The change list covers order-only edits, and its label fits what Atelier can observe.",
+          "Normal page text now uses its own selection boundaries. The tests cover the title, whole paragraphs, selections across blocks and selections that run into an embedded record.",
+          "The output checks now cover original line numbers, how long exclusive and shared output files stay, and a like-for-like replay of the built-in tools.",
+          "The older checklist said the plan was ready to execute. It now identifies the 15 completed steps and links to the current 25."
+        ],
+        "questions": [
+          "q-visible-chain-review-order"
+        ],
+        "at": "2026-12-28T12:50:01.942Z"
+      },
+      {
+        "by": "interview",
+        "summary": "I recorded your answer and applied it to the plan. Independent groups can continue, and steps that share files or need an earlier result have explicit dependencies.",
+        "found": [
+          "Some steps that change the same files did not wait for each other. I added dependencies for the agent instructions, CLI and architecture documentation, and views that display task notices.",
+          "The plan’s purpose and reporting instructions still centered on the first 15 steps. They now cover the eight open problems and their checks, reviews and measurements."
+        ],
+        "questions": [],
+        "at": "2026-12-28T12:54:24.839Z"
+      },
+      {
+        "by": "fresh",
+        "summary": "A fresh reviewer checked the current steps against the code and approved decisions. Three points need changes before the plan is clear.",
+        "found": [
+          "The correction step can restart work that was already completed. Suppose the first decision version changes a page and is stopped. The second version fully corrects and reconciles that page, and the third version is then proposed. The first task still lists the page, and the third version makes it drift again. The planned filter therefore sends a correction on Accept, even though the earlier work was finished. Track which pages still need correction from an interrupted application and test all three versions.",
+          "The output step treats a path in Pi’s timeout or abort text as proof that Pi saved the full output there. Pi drops the verified file details on this error path, and the same text can be part of a command’s output. Moving a file based on it can move unrelated data. Only use a path verified by the tool’s own metadata or output collector, and handle errors where this information is unavailable.",
+          "The inbox and change tracking steps both edit the grilling code but have no dependency between them. The solution also calls for the passed inbox entry to name how many steps changed, and neither step provides that result. Give the steps an order and add the count once change tracking is available."
+        ],
+        "minor": [
+          "The new grilling box lists its available actions and omits the existing Stop control. Keep the control while a grilling runs, including when it waits for an answer."
+        ],
+        "questions": [],
+        "at": "2026-12-28T12:58:27.193Z"
+      },
+      {
+        "by": "interview",
+        "summary": "I corrected the three findings from the fresh review and kept the existing Stop action in the proposed grilling box.",
+        "found": [
+          "The decision correction now tracks unresolved interrupted work. Its acceptance checks that an interrupted first version and a completed second version do not trigger a correction when a third version is accepted.",
+          "The output guard now requires verified tool metadata for a saved command output. If Pi only returns an error as text, the step says how to report that the omitted output is unavailable.",
+          "Change tracking now follows the inbox change because both modify the grilling code. The passed inbox result adds its changed-step or changed-section count once the data exists."
+        ],
+        "minor": [
+          "The grilling box retains Stop while a round runs or waits for your answer."
+        ],
+        "questions": [],
+        "at": "2026-12-28T12:58:56.881Z"
+      },
+      {
+        "by": "fresh",
+        "summary": "A fresh reviewer checked the current plan and found four cases where following the steps could give the wrong result.",
+        "found": [
+          "The warning for overlapping reviews would make the plan fail its own strict validation. The shorter-output, crash-recovery and decision-correction reviews have common prerequisites but review different work. The proposed warning counts all transitive prerequisites as reviewed work, even though several of them only control when the step starts. Distinguish the scope of a review from its execution dependencies so the independent reviews can proceed.",
+          "Recovery can become active before the old workspace processes stop, and the step can terminate its own agent during the cutover. The self-dev web app automatically reloads code changes, and stopping a controller quits its workers and releases their claims. Make live activation independent of automatic reload and hand the cutover to a process that can finish it without the old controller.",
+          "Saving a chat-approved decision can already send a full application before the agent asks for a correction. Saving an accepted version while the earlier application runs withdraws the old task. The current replacement callback immediately creates a full application for the new version. This can send two tasks and let an editor change pages outside the approved scope. Cover the automatic replacement callback and test a direct CLI save while the old task is active.",
+          "The lost-comment badge can disappear when you open the page. A quote known to come from saved Markdown can disappear from that Markdown while the same word remains in a toolbar button. The browser searches all page text, so opening the page can make the badge vanish while the CLI and task say it is lost. For known saved selections, use the same content boundaries for the browser’s search."
+        ],
+        "questions": [],
+        "at": "2026-12-28T13:03:00.912Z"
+      },
+      {
+        "by": "interview",
+        "summary": "I corrected the four findings from round 9 and checked the revised plan in a copy of the workspace. The next round can check these corrections.",
+        "found": [
+          "The warning now distinguishes work a reviewer examines from steps that only set its execution order. The acceptance checks all three independent review branches in this workspace as well as a genuinely overlapping pair.",
+          "Recovery now has a handoff outside the controller worker lifecycle. Automatic reload does not activate recovery on the live workspace. The step checks that the original task can finish and that a dependent task can continue with recovery active after restart.",
+          "Saving an approved decision now explicitly covers the hook that withdraws and replaces old work. The accepted-to-accepted CLI case checks that saving withdraws stale work and that requesting a correction sends exactly one narrowly scoped task.",
+          "The browser re-anchors known saved-content comments within the same boundaries used by the CLI. The check opens the page after the quoted Markdown was removed and the toolbar still contains the same word."
+        ],
+        "questions": [],
+        "at": "2026-12-28T13:03:29.116Z"
+      },
+      {
+        "by": "fresh",
+        "summary": "The final independent check confirmed the review-scope and comment fixes and the recovery handoff. It found two open points about when a changed decision restarts work, plus one small wording correction.",
+        "found": [
+          "The older decision about restarting work still promises a new application when an in-flight decision changes. The newer decisions reserve full application for the explicit choice to apply and limit Accept to correcting already-written pages. The plan changes the callback and help but does not reconcile the older linked decision. Record how its automatic restart rule is narrowed so the person implementing it can follow both decisions.",
+          "The correction step says a later change withdraws stale work, but the preceding step still identifies a task version by the approval time and the new regression only exercises a new approval. Editing only the rationale can keep that time while changing the decision content used for drift. Define which decision changes invalidate a task, use the same definition in tracking and withdrawal, and test a change that keeps the approval time."
+        ],
+        "minor": [
+          "The recovery step says finding a journal after taking the lock proves the writer crashed. It also correctly preserves a journal after an ordinary replacement error. Describe both cases as an unfinished change."
+        ],
+        "questions": [],
+        "at": "2026-12-28T13:05:10.382Z"
+      },
+      {
+        "by": "fresh",
+        "summary": "All 25 steps of the plan were implemented, reviewed with fresh eyes, and verified.",
+        "found": [],
+        "questions": [],
+        "at": "2026-12-28T18:17:45.797Z"
       }
     ]
   },
-  "updatedAt": "2026-12-28T09:19:01.817Z"
+  "updatedAt": "2026-12-28T20:59:46.022Z"
 }

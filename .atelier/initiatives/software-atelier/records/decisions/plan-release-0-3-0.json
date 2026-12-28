@@ -1,0 +1,32 @@
+{
+  "id": "plan-release-0-3-0",
+  "collection": "decisions",
+  "data": {
+    "id": "plan-release-0-3-0",
+    "title": "Plan the release of 0.3.0",
+    "verdict": "Releasing version 0.3.0 is planned. Checks run and the release preparation is written, but nothing is pushed and nothing is published to npm until the user gives a separate go-ahead after the checks.",
+    "rationale": "The user wrote on 2026-12-28 that the decision \"Commits are pushed and the release waits\" is no longer valid and that they want to plan and release. Asked to replace it, they chose \"plan only\": the push and the npm publish wait for a separate go-ahead from them after the checks.\n\nThe release starts by itself when a new version in `package.json` reaches `main` on GitHub (`.github/workflows/publish.yml`). The plan therefore covers: checking for sensitive data, trying the upgrade on a workspace from 0.2.0, writing release notes about the new names, setting `version` to 0.3.0, pushing and letting the workflow publish to npm and create the GitHub Release `v0.3.0`.\n\nThis decision also covers the check for sensitive data, the upgrade trial, and the release notes, because they belong to the same release.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-old-release"
+    ],
+    "affectsNoPage": false,
+    "topic": "Commands and upgrades",
+    "dependsOn": [
+      "old-names-are-removed-at-once"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T20:11:53.307Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-7cb61360",
+      "quote": "Replace it: plan only",
+      "at": "2026-12-28T20:10:17.063Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T20:11:53.307Z"
+}

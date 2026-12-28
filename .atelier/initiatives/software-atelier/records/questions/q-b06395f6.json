@@ -1,0 +1,43 @@
+{
+  "id": "q-b06395f6",
+  "collection": "questions",
+  "data": {
+    "id": "q-b06395f6",
+    "phase": "discuss",
+    "title": "Where should the release plan go?",
+    "prompt": "An initiative has one plan record. It holds the finished work of the last plan (`Coherent steps, scoped checks, and bounded warm context reuse`, kept as archived steps) and can hold only one set of steps. The release plan needs that place.\n\nNote also that archiving finished steps throws them away if a page's work still depends on them (`checkPlanDelete`), so a step whose page has no result recorded would block the change.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Start the release plan and archive the finished steps",
+        "description": "I set the plan record to the release plan and list the existing finished steps as archived. The plan page shows the release plan. If results of the old steps do not carry over, I say so and you can still recover the old plan from Git.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Keep the current plan and add the release as its own plan",
+        "description": "I prepare the release as a separate plan, for example with the id `release-0.3.0`. The current plan stays untouched; you choose which plan to execute."
+      },
+      {
+        "id": "option-3",
+        "label": "Wait until you have replaced the decision",
+        "description": "You deal with replacing the old decision in the browser first, and I stop here."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T20:11:28.807Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T20:11:05.642Z",
+    "updatedAt": "2026-12-28T20:11:28.807Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-28T20:11:28.845Z"
+}

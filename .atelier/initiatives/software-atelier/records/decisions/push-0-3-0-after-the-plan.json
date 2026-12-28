@@ -1,0 +1,32 @@
+{
+  "id": "push-0-3-0-after-the-plan",
+  "collection": "decisions",
+  "data": {
+    "id": "push-0-3-0-after-the-plan",
+    "title": "Push 0.3.0 after the plan without asking again",
+    "verdict": "Set `version` in `package.json` to 0.3.0, run the steps of [Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0). When its checks pass, step `release-push-and-publish` pushes to `main` without another question and waits until CI is green, the GitHub Release `v0.3.0` has its binaries, npm has 0.3.0, and the run logs no error or warning. This is the separate go-ahead that decision asks for.",
+    "rationale": "You wrote on [When to release version 0.3.0](page:solution-old-release) that there is no need for another gate after the checks. Asked whether that counts as the go-ahead, you chose \"Yes, push after the plan without asking again\".\n\n**Example:** when the checks pass, the commits go to `main` with version 0.3.0 and the workflow publishes to npm. If CI fails, nothing is published and you are told what failed.\n\nThe branch on GitHub is `main`, not `master`. The steps of the plan and their checks stay as they are.",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "problem-old-release"
+    ],
+    "affectsNoPage": false,
+    "topic": "Commands and upgrades",
+    "dependsOn": [
+      "plan-release-0-3-0"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T20:16:29.596Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-1b95f6ce",
+      "quote": "Yes, push after the plan without asking again",
+      "at": "2026-12-28T20:16:22.795Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T20:16:29.596Z"
+}

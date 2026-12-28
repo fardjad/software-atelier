@@ -19,7 +19,7 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-28T06:06:54.608Z",
+    "updatedAt": "2026-12-28T20:11:53.308Z",
     "approval": {
       "kind": "question",
       "id": "q-old-release",
@@ -28,5 +28,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T10:17:46.834Z"
+  "updatedAt": "2026-12-28T20:11:53.308Z"
 }

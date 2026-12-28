@@ -10,7 +10,7 @@ dependsOn:
   - upgrades-are-a-gate-with-a-prompt
 title: When to release version 0.3.0
 summary: Release now, or solve the data problems first.
-updatedAt: 2026-12-28T06:06:55.208Z
+updatedAt: 2026-12-28T20:16:34.173Z
 ---
 
 Solves [The published version is old](page:problem-old-release).
@@ -19,9 +19,19 @@ Solves [The published version is old](page:problem-old-release).
 
 ## Decision
 
-[Commits are pushed and the release waits](/initiatives/software-atelier/views/decisions#record-commits-are-pushed-and-the-release-waits). The first 57 commits went to GitHub on 2026-12-28.
+The earlier decision, [Commits are pushed and the release waits](/initiatives/software-atelier/views/decisions#record-commits-are-pushed-and-the-release-waits), was about the first 57 commits only. On 2026-12-28 you wrote that it is no longer valid and that you want to plan and release, and you chose to plan the release:
 
-The problem is only half solved: npm still has the old names. When you want to release, comment here.
+[[hyperagentic:question:q-7cb61360]]
+
+[It is replaced by Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0). The release is planned and checked, but nothing is pushed and nothing is published to npm until you give a separate go-ahead after the checks.
+
+On 2026-12-28 you wrote on this page that there is no need for another gate after the checks: bump the version to 0.3.0, run the steps of [the plan](page:release-0-3-0), then push and keep watching until CI is green, the binaries are released, npm has 0.3.0, and the run logs no error or warning. Asked whether that is already the separate go-ahead that Plan the release of 0.3.0 asks for, you chose "Yes, push after the plan without asking again":
+
+[[hyperagentic:question:q-1b95f6ce]]
+
+That is [Push 0.3.0 after the plan without asking again](/initiatives/software-atelier/views/decisions#record-push-0-3-0-after-the-plan).
+
+The problem is still open: npm has the old names until 0.3.0 is published.
 
 ## What is already decided
 
@@ -37,3 +47,5 @@ The problem is only half solved: npm still has the old names. When you want to r
 | Push without a release | The work is safe, and the version can wait | npm keeps the old names |
 
 Before a release, I would check for sensitive data, try the upgrade on a workspace from 0.2.0, and write release notes about the new names.
+
+The plan for the release is in [the plan section of this line](page:release-0-3-0).

@@ -33,11 +33,12 @@
       ],
       "reason": "We would have to maintain a parser for each program. Only the outputs of Atelier are worth it.",
       "approval": {
+        "confirmedAt": "2026-12-28T12:34:41.587Z",
         "kind": "quote",
         "quote": "I think we should only support/maintain atelier outputs in terms of parsing (so the cli should output llm efficient text, and if needed we can have special parsers for atelier related things). Anything outside of that should be sent to the model.",
         "at": "2026-12-28T12:14:33.275Z"
       }
     }
   },
-  "updatedAt": "2026-12-28T12:14:33.273Z"
+  "updatedAt": "2026-12-28T12:34:41.587Z"
 }

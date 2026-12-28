@@ -1,0 +1,22 @@
+{
+  "id": "cmt-1a2fe669",
+  "phase": "plan",
+  "target": {
+    "kind": "page",
+    "id": "visible-chain-plan",
+    "label": "Plan: show the chain of each problem"
+  },
+  "author": "human",
+  "body": "Optimize the order of tasks in this plan",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/visible-chain-plan"
+  },
+  "createdAt": "2026-12-28T12:25:40.834Z",
+  "signalId": "sig-e7207c42",
+  "resolutionNote": "The 25 open steps have a new order: three small ones first, then large outputs, saving changes completely, old decisions, results of a grilling, and lost comments. Each review comes right after the work of its problem. The plan page has a table at the top with the reason for each place. I added no dependencies, so a failed step only stops the steps of its own problem.",
+  "resolvedAt": "2026-12-28T12:27:20.536Z",
+  "handledBy": "claude-code"
+}

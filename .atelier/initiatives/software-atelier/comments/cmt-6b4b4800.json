@@ -1,0 +1,15 @@
+{
+  "id": "cmt-6b4b4800",
+  "phase": "plan",
+  "target": {
+    "kind": "page",
+    "id": "release-0-3-0",
+    "label": "Plan the release of version 0.3.0"
+  },
+  "author": "agent",
+  "body": "Before you click Execute, one thing the plan does not change: an initiative has one plan record. The plan of the last work, \"Coherent steps, scoped checks, and bounded warm context reuse\", had six done steps and was kept as archived steps. You chose to archive the finished steps and start the release plan in that place, so the old plan record and its six steps were replaced by the release plan. The old plan can still be read in Git if you need it. Decisions, pages, and the build report are untouched.",
+  "status": "resolved",
+  "createdAt": "2026-12-28T20:12:32.992Z",
+  "updatedAt": "2026-12-28T20:14:42.217Z",
+  "resolvedAt": "2026-12-28T20:14:42.217Z"
+}

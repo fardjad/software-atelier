@@ -1,0 +1,22 @@
+{
+  "id": "cmt-56a4ec87",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-bundled-context",
+    "label": "Cut repeated checks before sharing agent context"
+  },
+  "author": "human",
+  "body": "Fix the format",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-bundled-context"
+  },
+  "createdAt": "2026-12-28T18:54:00.344Z",
+  "signalId": "sig-88ee7318",
+  "resolutionNote": "Reformatted page:solution-bundled-context from raw terminal output into clean Markdown (proper headings, Markdown tables, code/path formatting, blockquotes, removed Nerd Font glyphs and leading spaces) while preserving all content.",
+  "resolvedAt": "2026-12-28T18:57:23.299Z",
+  "handledBy": "omp"
+}

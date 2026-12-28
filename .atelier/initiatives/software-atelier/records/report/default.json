@@ -2,65 +2,48 @@
   "id": "default",
   "collection": "report",
   "data": {
-    "status": "passed",
-    "summary": "Atelier shows the chain of each problem: its discussion, its model, its steps in the plan, and what is missing first. All 15 steps are done, and all 6 checks pass. A separate agent reviewed the work twice. The first review found four defects, which are corrected. All 14 open problems of this workspace have chains, and three of them are finished.",
+    "status": "partial",
+    "summary": "The release plan \"Plan the release of version 0.3.0\" is in progress. The sensitive data check (`release-checks`) is done; `release-upgrade-trial` was stopped with changes kept; the other four steps are pending. The plan's checks have not run yet, so there is no final build report for 0.3.0.",
     "builtItems": [
-      "Decisions name their problems, steps name the pages that they carry out, and a record says if a problem needs a model. Chains follow from these links, and nobody has to maintain a list.",
-      "The view Chains lists all problems with their first gap and with the action that closes it. The line above the text of a page and By problem in the sidebar show the same.",
-      "A page depends only on the pages that it names, so a change to one problem no longer marks the discussions of the others as drifted.",
-      "A page is settled when its own chain is finished, and no longer when the last plan is finished.",
-      "Close iteration takes whole chains. A page that another chain still needs stays, and the iteration gets a copy that keeps its text, diagrams, and questions. Pages without a chain can be added by hand.",
-      "Core only knows groups of pages. Another Playbook can use the same switch in the sidebar and the same dialog with groups of its own.",
-      "All agents get the same rules for these links, and an agent with a step sees its problem and decisions. The tutorial follows one problem to the archive, and a test runs its commands."
+      "`release-checks`: checked tracked files, unpushed snapshots, the existing npm package file set, and `.atelier` for sensitive data; reported candidate credentials and personal paths on the release plan without exposing values."
     ],
     "checkResults": [
       {
-        "checkId": "check-names",
-        "passed": true,
-        "details": "76 pass, 0 fail"
+        "checkId": "chk-release-full-suite-20261228",
+        "passed": false,
+        "notRun": true,
+        "details": "Not run yet. Runs once after all steps and the review pass, with a command timeout of at least 600s."
       },
       {
-        "checkId": "check-tests",
-        "passed": true,
-        "details": "569 pass, 0 fail, in 50 files"
+        "checkId": "chk-release-typecheck-20261228",
+        "passed": false,
+        "notRun": true,
+        "details": "Not run yet. Runs once after all steps and the review pass."
       },
       {
-        "checkId": "check-types",
-        "passed": true,
-        "details": "No errors"
+        "checkId": "chk-release-lint-20261228",
+        "passed": false,
+        "notRun": true,
+        "details": "Not run yet. Runs once after all steps and the review pass."
       },
       {
-        "checkId": "check-format",
-        "passed": true,
-        "details": "289 files, nothing to correct"
-      },
-      {
-        "checkId": "check-workspace",
-        "passed": true,
-        "details": "34 pages and 425 records, 0 errors and 0 warnings"
-      },
-      {
-        "checkId": "check-binary",
-        "passed": true,
-        "details": "The Linux program builds and runs agents"
+        "checkId": "chk-release-validate-20261228",
+        "passed": false,
+        "notRun": true,
+        "details": "Not run yet. Runs once after all steps and the review pass."
       }
     ],
     "blockers": [],
-    "deviations": [
-      "The review did not try four things: the static export of the list, an extension that replaces a page template, use by keyboard only, and built-in agents with the new rules."
-    ],
+    "deviations": [],
     "remainingWork": [
-      "Two measures are due later. Pages that you clear by hand is due at the next iteration. Comments about a confusing word is due on 2027-01-11, two weeks after this plan.",
-      "Three chains can go into an iteration: the two of this plan, and \"Every agent can do everything\", which ends without work.",
-      "Of the other 11 problems, 9 need steps in the plan, \"Large outputs fill the context\" needs a model, and \"Grilling results are easy to miss\" needs a discussion.",
-      "Three small points are on the page Small jobs: an empty list of dependencies is ignored by `page upsert`, the dialog and the iteration count copies differently, and the id of an archived question can be used again.",
-      "If a problem is deleted and not archived, a new page with the same slug gets its old decision and steps. `atelier validate` warns while the page is missing.",
-      "Nothing is pushed. All commits are only on this machine."
+      "`release-upgrade-trial`: Try the upgrade on a workspace from 0.2.0 (stopped; changes made so far stay).",
+      "`release-notes`: Write the release notes about the new names.",
+      "`release-version`: Prepare the 0.3.0 version without pushing.",
+      "`release-review`: Review the release preparation.",
+      "`release-push-and-publish`: Push and publish 0.3.0 after the checks (the decision `push-0-3-0-after-the-plan` is the user's go-ahead)."
     ],
-    "machineryImprovements": [
-      "The findings of the review went back to the four right steps by themselves, and the review came again after them."
-    ],
-    "updatedAt": "2026-12-28T11:29:44.303Z"
+    "machineryImprovements": [],
+    "updatedAt": "2026-12-28T20:57:02.663Z"
   },
-  "updatedAt": "2026-12-28T11:29:44.303Z"
+  "updatedAt": "2026-12-28T20:57:02.663Z"
 }

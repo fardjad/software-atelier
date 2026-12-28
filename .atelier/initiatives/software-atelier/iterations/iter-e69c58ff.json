@@ -1,0 +1,136 @@
+{
+  "id": "iter-e69c58ff",
+  "number": 8,
+  "closedAt": "2026-12-28T20:01:22.657Z",
+  "summary": "Iteration #8 (3 pages)",
+  "pagesByPhase": {
+    "discover": [
+      {
+        "slug": "problem-cold-start-and-cache-loss",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "Repeated checks and large contexts make plan execution expensive",
+        "summary": "The engineer spent $30.52 despite a 96.2% cache hit rate. Three long waits in one step followed test runs that started with a two-minute timeout.",
+        "body": "The built-in agents left 12 of the 25 steps of [the chain plan](/initiatives/software-atelier/iterations/iter-f8069e0a/pages/visible-chain-plan) open. On 28 December 2026 the agents cost **$43.85**. Of that, **$32.54** went to executing the plan. The rest came earlier in the day.\n\nFinishing the remaining work in one conversation with `google/gemini-4-neon` and a separate final review cost a reported $6. The model, work, reviews and retries differed. The comparison cannot tell us how much sharing a context would save.\n\n## Where the money went\n\n| Work | Requests | Cost |\n| --- | ---: | ---: |\n| Earlier grilling, editing and research | 516 | $11.31 |\n| Execution: engineer | 609 | $30.52 |\n| Execution: reviewer | 101 | $1.99 |\n| Execution: researcher | 81 | $0.04 |\n| Total before rounding | 1,307 | $43.85 |\n\nThe local usage log has 53 distinct run IDs, including failed runs. The earlier counts of 51 runs for cost and 62 for tool use need a common definition before we compare them. A request to the model can contain several tool calls.\n\n## A new conversation can still hit the cache\n\nThe controller gives each plan step a new conversation. The engineer then has to find its way around the code again. But 13 of its 15 runs already had a cache hit on the first request. Those 15 requests together cost $0.26. We have not isolated the cost of finding and rereading the same code in later turns.\n\nThe engineer used `anthropic/claude-sonnet-5.6`. The provider served 96.2% of its input tokens from the cache. Even at that rate, reading cached history cost about a third of the engineer's bill.\n\n| Engineer cost reconstructed from the logged tokens and prices | Cost |\n| --- | ---: |\n| Reading cached input | $10.57 |\n| Writing input to the cache | $10.39 |\n| Generating output | $9.47 |\n| Other input | $0.08 |\n\nSeven runs passed 200,000 input tokens in a single request. The five consecutive steps for shorter outputs cost $12.17. Even with a fresh start each time, their peak inputs ranged from 172,000 to 363,000 tokens. Keeping all that history could cost more than looking up the relevant parts again.\n\n## A three-minute test run took over five minutes\n\nSeveral step descriptions explicitly required `bun test`, type checking, linting and strict workspace validation before finishing. The plan also required all tests to pass at each step and another full check for the build report.\n\nDuring **Finish a change after a crash**, the engineer sent the researcher to run the suite three times. The researcher first allowed 120 seconds, then tried again with 600. The completed runs took 172 to 182 seconds each. The wait between engineer requests exceeded five minutes each time.\n\n| Next request | Gap | Input tokens | Cached tokens | Cost |\n| --- | ---: | ---: | ---: | ---: |\n| Engineer, first wait | 318 s | 273,427 | 0 | $0.76 |\n| Engineer, second wait | 319 s | 329,960 | 0 | $0.91 |\n| Engineer, third wait | 324 s | 347,836 | 0 | $0.97 |\n| Reviewer | 342 s | 119,181 | 0 | $0.33 |\n\nThese misses fit a five-minute cache expiry. The four requests cost $2.96 before rounding, about $2.81 more than if the preceding input had stayed cached. The reviewer lost its connection twice when asking for the project files and ran the suite itself in a temporary clone. Changing who starts the command would not prevent every long wait.\n\n## Why the agents used the shell\n\nThe earlier tool count found 1,240 `bash` calls, including 632 reads and 169 edits, against 391 `read` and 7 `edit` calls. With the shell on, Atelier selects `bash` instead of `grep`, `find` and `ls` by default. Pi then tells the agent to search with the shell. A broad `read` can fill the context just as easily as `sed`.\n\nThe agents built the shorter-output feature during this run. Its completion note called for a controller restart. These counts do not measure how well the new limits work after a restart.\n\n## Which grilling cost money?\n\nThe earlier charges cover 06:26 to 08:40 UTC. The saved grilling with `maxRounds: 10` started at 12:33 UTC. The built-in usage log has no requests during its first eleven rounds. We cannot attribute $11.25 to those rounds. Late checks still found mistakes in crash recovery, decision updates and review coverage.\n\nThe local evidence is in `.atelier/.local/agents/usage/software-atelier-20261219T185606388Z.jsonl` and the corresponding `runs` directory. The engineer run was `run-efa2ee96`, the reviewer `run-9477f114`. The saved grilling is `record:grillings:grill-visible-chain-plan`.\n\n## Continue\n\n[Recommended fix: cut repeated checks before sharing agent context](page:solution-bundled-context)"
+      }
+    ],
+    "discuss": [
+      {
+        "slug": "solution-bundled-context",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Coherent steps, scoped checks, and bounded warm context reuse",
+        "summary": "Merge fragmented steps at planning time, run scoped tests on intermediate steps with fresh risk-based reviews, and reuse one warm instance when its context is still economical and valid.",
+        "body": "Solves [Repeated checks and large contexts make plan execution expensive](page:problem-cold-start-and-cache-loss).\n\n## Accepted decisions\n\n- **Scoped tests & integration gates — planner rule** ([decision](/initiatives/software-atelier/views/decisions#record-scoped-tests-and-integration-gates)): when authoring a plan, the planner (`architect`) writes step descriptions and acceptance criteria at three verification levels instead of requiring `bun test` on every step:\n  - **Implementation step:** run only the relevant tests and step-specific acceptance checks.\n  - **Risky integration boundary:** run broader checks covering affected subsystems.\n  - **Completed plan:** run the full test suite and all plan-level checks once in the final report.\n- **Risk-based fresh reviews — planner & runtime rule** ([decision](/initiatives/software-atelier/views/decisions#record-fresh-reviews-at-risk-boundaries)):\n  - When authoring a plan, the planner (`architect`) places `reviewer` steps at **risk-based boundaries** (not automatically after every problem).\n  - At runtime, independent reviews **always start with a fresh context**.\n- **Coherent steps & bounded warm context reuse** ([decision](/initiatives/software-atelier/views/decisions#record-bounded-context-reuse-and-coherent-steps)):\n  - At planning time, merge unnecessarily fragmented steps that change the same subsystem, share the same working set, and cannot be meaningfully accepted independently into **one step with multiple acceptance conditions**.\n  - At runtime, keep **one warm instance** reusing its context across compatible tasks of the same execution whenever the context is still economical and valid, falling back cleanly to a fresh context otherwise.\n  - **Per-agent context/compaction threshold (`maxContextTokens` in `RoleSettings`):** expose one per-agent token threshold (replacing the hardcoded `LARGEST_CONTEXT = 400_000` in `src/infrastructure/agents/pi/instance.ts:646`, yielding an effective ceiling of `min(maxContextTokens, modelWindow - nativePiReserve)`) that governs both Pi's mid-task compaction ceiling and the controller's warm-reuse cutoff at step boundaries.\n\n## Runtime dispatch policy\n\nEvery task remains completely executable from a fresh context. Context reuse is an optional affinity optimization via a separate `contextGroup` field (never overloading `task.thread`, so `task-routing.ts` never applies comment-thread ordering or ownership rules that could deadlock reopened review loops).\n\n### Carrying affinity metadata through the full claim path\n\n- Authors may set an optional `contextGroup` string on a `PlanStep` in the plan schema.\n- `stepTask()` in `src/playbooks/hyperagentic/plan-step-tasks.ts` (which `afterFailure()` already delegates to when reopening steps) emits `contextGroup` onto `NewTask` alongside the step's direct dependency IDs (from `planStepTasks.needs`).\n- Preserve these fields through `asNewTask()` (`src/model/tasks.ts:332–358`) and claim delivery (`src/application/signal-tasks.ts:343`) so task projection does not drop them. Also deliver an authoritative effective work role (or freshness flag) on every claimed task (including bundled claims), deriving it from `needs.role` or preserving it in `task-routing.ts`'s external return paths (which currently return `role: null`).\n- Extend the hub RPC claim schema (`src/infrastructure/agents/hub.ts:125–129, 525–534`) and server-side claim selection (`src/application/signal-tasks.ts:377–412`) with an optional affinity filter (`execution`, `contextGroup`, `afterStepId`) while preserving `notThreads` so an affinity match never steals a comment thread owned by another instance.\n\n### Claim-time affinity and review freshness enforcement\n\nIn `src/infrastructure/agents/controller.ts:1528–1569`, the scheduler chooses an instance before calling `claim` (and `nextInstance` at `controller.ts:1439–1451` prefers an empty instance):\n\n1. **Comment-thread replies first:** existing `claimReply()` runs unchanged for `task.thread` ownership (except that independent review tasks never continue a warm context).\n2. **Warm affinity pass (`claimWarm()`):** for each idle instance with a valid, economical warm context, request an eligible non-review task whose `Task.execution` matches the instance's last `Task.execution` (not `signalId`, because `signal-tasks.ts:1625–1626` preserves `Task.execution` across reopened review-loop signals when the original task had an execution ID) AND where either:\n   - the incoming task has the same explicit `contextGroup` as the instance's previous task, OR\n   - the incoming step **depends directly on** the instance's previous step.\n   - Affinity never blocks eligibility: if no warm match exists, `claimNext()` claims any eligible task as usual on an empty/idle instance with a fresh context.\n3. **Review freshness at assignment:** identify independent reviews by the task's **effective work role** (not the assigned agent's role, because `src/application/task-routing.ts:183–215` allows a `reviewer` step to be assigned to another agent while keeping its review role). In `assign()` (`controller.ts:1272–1283`), force `fresh: true` for independent review tasks ahead of any thread or affinity continuation. For external agents, require a fresh helper/session rather than assuming Atelier can clear their context.\n\n### Per-task decision flow\n\n1. **Eligible task** arrives.\n2. **Independent review (by effective work role)?**\n   - **Yes** → **Fresh context** (forced in `assign()`, or fresh helper/session for external agents) → Execute and save independent result.\n   - **No** → check for a **matching idle instance** via `claimWarm()`.\n3. **Matching idle instance?**\n   - **No** → **Fresh context** → Execute and save independent result.\n   - **Yes** → **same `Task.execution` and compatible work** (matching explicit `contextGroup` or incoming step depends directly on the previous step).\n4. **Context still economical?** *(i.e. cheaper to keep reusing than to start fresh)*\n   - **Small enough not to bloat every future turn:** every request resends the whole conversation history, and even cached input tokens add up (they were ~$10.57 of the last run's bill). Use Pi's live session context occupancy reported on `agent_settled` (`src/infrastructure/agents/pi/instance.ts:498–515`) — not the last usage event (`input`/`output` at `pi/instance.ts:233–250`, which can come from failed requests or compaction summaries) — plus estimated incoming prompt overhead, and require it to stay below the agent's model-tuned effective ceiling `min(maxContextTokens, modelWindow - nativePiReserve)` (`pi/instance.ts:673–680`). **Fail closed when occupancy is unknown:** report or invalidate occupancy on every `agent_settled` (not only when truthy at `pi/instance.ts:513–514`, so `controller.ts:411–414` never retains a stale count) and require a known current measurement before reusing context.\n   - **Recent enough to still benefit from the provider cache:** within the agent's `idleMinutes` window. After a long idle gap, the provider's prompt cache has likely expired, so reusing old history would pay full cache-write price instead of a cheap cache read.\n5. **Context still valid?** *(i.e. safe to rely on what the agent remembers)*\n   - **Runtime `contextKey` unchanged:** matches `systemInstructions`, `additionalInstructions`, `model`, `shell`, `extensionsOn`, and `skillsOff` (plus resolved enabled skills if skill files changed on reload).\n   - **Project-file Git baseline known and on the same ref:** when a task finishes, record the checked-out ref (or detached `HEAD` state), `HEAD` commit SHA, `git status --porcelain` with index blob hashes (`git ls-files --stage` / `git diff --cached --name-status`) and working-tree mtime/hash for modified/untracked files, checking Git's exit status. Do **not** rely on `filesChangedSince` (`changed-files.ts:12–31`). On continuation:\n     - If Git fails or the checked-out ref changed (even at the same commit SHA) → treat as **unknown / branch changed** → fall back to **Fresh context**.\n     - If `HEAD` SHA changed on the same ref (advance, reset, or rebase) → collect changed paths by comparing commit trees via `git diff --name-only <prevHead> HEAD` (or fall back to **Fresh context** if the comparison fails) plus current staged/unstaged/untracked diffs against the baseline.\n     - Otherwise → diff staged and working-tree entries against the baseline to distinguish **\"no changes\"** from **\"changed files\"** (including `MM` staged-only index edits).\n6. **Decision:**\n   - **Any check fails or baseline is unknown / ref changed** → **Fresh context** → Execute and save independent result.\n   - **All checks pass** → **Continue with change notice and new task boundary** (changed Atelier artifacts via `changedSince`, changed project files from the baseline diff, and the new task's acceptance criteria) → Execute and save independent result.\n\n## Additional fixes required from the problem evidence\n\n- **Test timeout handling:** ensure long-running verification commands (such as the ~3-minute full `bun test` suite in the final report, or broader subsystem suites at integration gates) use a timeout appropriate for their known duration instead of failing at 120s and retrying — avoiding the observed timeout-and-retry delay (where waits >5 minutes coincided with cache misses).\n- **Planner & external-agent guidance:** update `STEP_SIZE_RULE` in `src/playbooks/hyperagentic/plan-rules.ts` (shared by the built-in `architect` and planning paths) and align the external-agent execution guidance in `src/playbooks/hyperagentic/playbook.ts:327` (which notes Atelier cannot clear an external agent's own context and recommends helper contexts) with the coherent-step and three-level verification policy.\n\n## Replaced decisions\n\n- [The architect writes small steps](/initiatives/software-atelier/views/decisions#record-the-architect-writes-small-steps) — marked `replaced` by [Author coherent steps and reuse one warm instance when economical and valid](/initiatives/software-atelier/views/decisions#record-bounded-context-reuse-and-coherent-steps).\n- [Related tasks share a context](/initiatives/software-atelier/views/decisions#record-related-tasks-share-a-context) — marked `replaced` by [Author coherent steps and reuse one warm instance when economical and valid](/initiatives/software-atelier/views/decisions#record-bounded-context-reuse-and-coherent-steps)."
+      }
+    ],
+    "plan": [
+      {
+        "slug": "plan-efficient-execution",
+        "phase": "plan",
+        "pageType": "executable-plan",
+        "title": "Plan: coherent steps, scoped checks, and bounded warm context reuse",
+        "summary": "Six steps to cut repeated full-suite checks, expose per-agent context thresholds, and enable bounded warm context reuse with fresh risk-based reviews.",
+        "body": "Carries out [Coherent steps, scoped checks, and bounded warm context reuse](page:solution-bundled-context) for [Repeated checks and large contexts make plan execution expensive](page:problem-cold-start-and-cache-loss).\n\n## Order of work\n\n| # | Step | Role | What it changes |\n| --- | --- | --- | --- |\n| 1 | `planner-guidance-and-timeouts` | `implementer` | Updates `STEP_SIZE_RULE` (`plan-rules.ts`), external-agent guidance (`playbook.ts:327`), and long-command timeout / researcher delegation (`roles.ts`, `pi/tools.ts`). |\n| 2 | `role-context-threshold-and-occupancy` | `engineer` | Adds per-agent `maxContextTokens` to `RoleSettings` (replacing hardcoded `LARGEST_CONTEXT = 400_000` at `pi/instance.ts:646`) and fails closed on unknown occupancy on `agent_settled`. |\n| 3 | `task-affinity-and-review-role-delivery` | `engineer` | Carries `PlanStep.contextGroup`, direct dependency IDs, and authoritative effective work role through `stepTask()`, `asNewTask()`, `hub.ts` RPC, and `signal-tasks.ts` claim selection while preserving `notThreads`. |\n| 4 | `controller-warm-dispatch-and-git-baseline` | `engineer` | Adds `claimWarm()` before `claimNext()`, forces `fresh: true` for independent reviews by effective work role in `assign()`, expands `contextKey()`, and replaces `filesChangedSince` with a Git baseline diff. |\n| 5 | `docs-efficient-execution` | `editor` | Updates user docs for `maxContextTokens`, `contextGroup`, three-level verification, and bounded warm context reuse. |\n| 6 | `review-efficient-execution` | `reviewer` | Fresh-context review of all implementation and documentation steps. |\n\n## Verification policy\n\nThis plan follows its own three-level verification rule:\n\n- **Steps 1–3:** run only the relevant test files, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` (no full `bun test`).\n- **Step 4 (integration gate):** runs the broader affected-subsystem test suite (claim-routing, Hub RPC, Pi occupancy, and controller tests together) plus `typecheck`, `check`, and `validate --strict` before review.\n- **Step 5 (docs):** runs `src/docs.test.ts`, `check`, and `validate --strict`.\n- **Final report:** runs the full `bun test` suite (with a timeout of at least 600s) and all plan-level checks once after the review passes.\n- **Controller restart:** steps 2–4 change `controller.ts` and `pi/instance.ts`, so a running controller must be restarted after execution for the new warm-dispatch and `maxContextTokens` behavior to take effect."
+      }
+    ]
+  },
+  "phaseSnapshots": [
+    {
+      "id": "discover",
+      "label": "1. Discover",
+      "order": 10
+    },
+    {
+      "id": "discuss",
+      "label": "2. Discuss",
+      "order": 20,
+      "connectorLabel": "leads to decisions"
+    },
+    {
+      "id": "model",
+      "label": "3. Model",
+      "order": 30,
+      "connectorLabel": "leads to a model"
+    },
+    {
+      "id": "plan",
+      "label": "4. Plan",
+      "order": 40,
+      "connectorLabel": "leads to a plan"
+    }
+  ],
+  "collections": {
+    "decisions": [
+      "bounded-context-reuse-and-coherent-steps",
+      "fresh-reviews-at-risk-boundaries",
+      "scoped-tests-and-integration-gates"
+    ],
+    "diagrams": []
+  },
+  "artifacts": {
+    "executedStepTitles": [
+      "Update planner rules, external-agent guidance, and test timeout defaults",
+      "Add per-agent maxContextTokens and fail-closed occupancy reporting",
+      "Carry contextGroup, direct dependencies, and effective work role through the claim path",
+      "Implement claimWarm, review freshness in assign, expanded contextKey, and Git baseline diff",
+      "Document per-agent context threshold, contextGroup, and bounded warm reuse",
+      "Fresh-context review of coherent steps, scoped checks, and bounded warm reuse"
+    ],
+    "chains": [
+      {
+        "problem": "problem-cold-start-and-cache-loss",
+        "pages": [
+          "problem-cold-start-and-cache-loss",
+          "solution-bundled-context"
+        ],
+        "decisions": [
+          {
+            "id": "bounded-context-reuse-and-coherent-steps",
+            "title": "Author coherent steps and reuse one warm instance when economical and valid",
+            "verdict": "At planning time, merge unnecessarily fragmented steps that touch the same subsystem and working set into one independently verifiable step. At runtime, reuse a matching idle instance's context across compatible tasks of the same execution when the context is still economical and valid (below a per-agent configurable context/compaction threshold tuned for the selected model, sending a change notice and new task boundary), and fall back to a fresh context otherwise; independent reviews always start fresh."
+          },
+          {
+            "id": "fresh-reviews-at-risk-boundaries",
+            "title": "Fresh-context reviewers run at risk-based boundaries",
+            "verdict": "When authoring a plan, the planner (architect) places reviewer steps at risk-based boundaries rather than automatically after every problem. At runtime, independent reviews always start with a fresh context."
+          },
+          {
+            "id": "scoped-tests-and-integration-gates",
+            "title": "Intermediate steps run scoped tests; broader checks at integration gates; full suite in final report",
+            "verdict": "When authoring a plan, the planner (architect) assigns verification at three levels instead of requiring the full test suite on every step: implementation steps run only their relevant tests and step-specific acceptance checks; risky integration boundaries run broader checks covering affected subsystems; and the full test suite and plan-level checks run once on the completed plan in the final report."
+          }
+        ],
+        "steps": [
+          {
+            "id": "planner-guidance-and-timeouts",
+            "title": "Update planner rules, external-agent guidance, and test timeout defaults"
+          },
+          {
+            "id": "role-context-threshold-and-occupancy",
+            "title": "Add per-agent maxContextTokens and fail-closed occupancy reporting"
+          },
+          {
+            "id": "task-affinity-and-review-role-delivery",
+            "title": "Carry contextGroup, direct dependencies, and effective work role through the claim path"
+          },
+          {
+            "id": "controller-warm-dispatch-and-git-baseline",
+            "title": "Implement claimWarm, review freshness in assign, expanded contextKey, and Git baseline diff"
+          },
+          {
+            "id": "docs-efficient-execution",
+            "title": "Document per-agent context threshold, contextGroup, and bounded warm reuse"
+          },
+          {
+            "id": "review-efficient-execution",
+            "title": "Fresh-context review of coherent steps, scoped checks, and bounded warm reuse"
+          }
+        ]
+      }
+    ],
+    "reportStatus": "partial",
+    "reportSummary": "All 6 steps of \"Coherent steps, scoped checks, and bounded warm context reuse\" are implemented, committed locally (7 commits), and reviewed by a fresh-context reviewer subagent (all 4 P2 findings fixed and verified). Typecheck, lint/format, strict workspace validation, and 687/688 full-suite tests pass; 1 unrelated test (src/agent-setup.test.ts:166 MCP server PID ESRCH) failed."
+  },
+  "impactSummary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+}

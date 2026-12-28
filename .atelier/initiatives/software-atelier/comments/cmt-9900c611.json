@@ -1,0 +1,22 @@
+{
+  "id": "cmt-9900c611",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-old-release",
+    "label": "When to release version 0.3.0"
+  },
+  "author": "human",
+  "body": "so this decision about when to release is not longer valid. I want to plan and release",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-old-release"
+  },
+  "createdAt": "2026-12-28T20:08:49.045Z",
+  "signalId": "sig-ecb2fb98",
+  "handledBy": "editor",
+  "resolutionNote": "Replaced \"Commits are pushed and the release waits\" with the new decision \"Plan the release of 0.3.0\" (plan only: nothing is pushed or published until you give a go-ahead after the checks), updated the discussion page, wrote the six-step release plan with its plan record and plan page, and reconciled the workspace (0 drifted, validate --strict clean).",
+  "resolvedAt": "2026-12-28T20:12:34.551Z"
+}

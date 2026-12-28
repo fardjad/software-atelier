@@ -1,0 +1,22 @@
+{
+  "id": "cmt-32d21135",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-old-release",
+    "label": "When to release version 0.3.0"
+  },
+  "author": "human",
+  "body": "so this is very simple and I want to keep this simple. We have some changes so far, I want to bump the version to 0.3.0 and then after executing the plan push to master and wait until CI is green, the binaries are released, and npm is published and no error or warning is logged.",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-old-release"
+  },
+  "createdAt": "2026-12-28T20:15:45.617Z",
+  "signalId": "sig-c2b8bb97",
+  "handledBy": "editor",
+  "resolutionNote": "Recorded your request on When to release version 0.3.0 and the plan, and asked whether the push after the plan counts as the separate go-ahead. You chose \"Yes, push after the plan without asking again\", so I recorded the decision Push 0.3.0 after the plan without asking again and linked it from both pages. The plan's steps are unchanged.",
+  "resolvedAt": "2026-12-28T20:16:35.526Z"
+}

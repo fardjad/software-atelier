@@ -7,7 +7,7 @@
     "verdict": "Tasks that you send together about the same page go to one instance as a group. A follow-up in the same thread goes to the instance that still has the context, if that was recent. Every other task starts with an empty context. Fixed rules decide this, not a model.",
     "rationale": "The page is read once, and a recent session is probably still in the cache of the provider. An older or unrelated session would resend a long history and may rely on old content. An earlier proposal, which was never accepted, wanted to wait for measurements.",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "topic": "Signals and tasks",
     "dependsOn": [
       "built-in-agents-are-optional-and-use-pi"
@@ -15,13 +15,24 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-26T22:18:48.206Z",
+    "updatedAt": "2026-12-28T19:25:12.672Z",
     "approval": {
       "confirmedAt": "2026-12-27T18:19:55.502Z",
       "kind": "quote",
       "quote": "so now we using terms like task and work and job etc. we should use a teminology that makes sense and fits our model [...] and make it consistent and maintain a glossary",
       "at": "2026-12-26T22:18:48.207Z"
+    },
+    "replacement": {
+      "by": [
+        "bounded-context-reuse-and-coherent-steps"
+      ],
+      "reason": "Replaced by bounded warm context reuse across compatible plan tasks of the same execution via contextGroup.",
+      "approval": {
+        "kind": "quote",
+        "quote": "yeah do it",
+        "at": "2026-12-28T19:25:12.672Z"
+      }
     }
   },
-  "updatedAt": "2026-12-28T05:29:56.704Z"
+  "updatedAt": "2026-12-28T19:25:12.672Z"
 }

@@ -216,3 +216,32 @@ test(
   },
   LIMIT,
 );
+
+test(
+  "a sent researcher leaves the project files to the agent that sent it",
+  async () => {
+    let step = 0;
+    const answers: string[] = [];
+    const web = await start(({ last }) => {
+      step++;
+      if (step === 1) {
+        return { tool: "atelier_project_files", input: { take: true } };
+      }
+      answers.push(last);
+      if (step === 2) {
+        return { tool: "atelier_project_files", input: { take: false } };
+      }
+      return "Checked without taking files.";
+    });
+    expect((await web.task()).summary).toBe("Checked without taking files.");
+    const researchers = web.service.requests.filter(isResearcher);
+    expect(researchers[0]?.last).toContain(
+      "Do not take the project files, because the agent that sent you takes care of them.",
+    );
+    expect(answers).toEqual([
+      "The agent that sent you takes care of the project files.",
+      "The agent that sent you takes care of the project files.",
+    ]);
+  },
+  LIMIT,
+);

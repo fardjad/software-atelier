@@ -1,0 +1,33 @@
+{
+  "id": "cmt-c61bd62d",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my7npqs4",
+    "label": "\"Scoped tests & integration gates (decision): Imp…\" (Accepted decisions)",
+    "selector": "#page-solution-bundled-context",
+    "textSelection": {
+      "quote": "Scoped tests & integration gates (decision): Implementation step: run only the relevant tests and step-specific acceptance checks. Risky integration boundary: run broader checks covering affected subsystems. Completed plan: run the full test suite and all plan-level checks once in the final report.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Accepted decisions",
+      "pageSlug": "solution-bundled-context",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "So this is how planner should work",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-bundled-context",
+    "targetExcerpt": "Scoped tests & integration gates (decision): Implementation step: run only the relevant tests and step-specific acceptance checks. Risky integration boundary: run broader checks covering affected subsystems. Completed plan: run the full test suite and all plan-level checks once in the final report."
+  },
+  "createdAt": "2026-12-28T19:15:05.221Z",
+  "signalId": "sig-9487bf60",
+  "resolutionNote": "Clarified in page:solution-bundled-context and record:decisions:scoped-tests-and-integration-gates that the three-level verification structure is how the planner (architect) authors step descriptions and acceptance criteria.",
+  "resolvedAt": "2026-12-28T19:15:25.770Z",
+  "handledBy": "omp"
+}

@@ -13,10 +13,12 @@ dependsOn:
 title: Before executing the chain plan
 summary: What to do before you execute the plan, your answers about it, and why
   the GitHub run failed.
-updatedAt: 2026-12-28T09:19:18.896Z
+updatedAt: 2026-12-28T12:49:43.085Z
 ---
 
-## Before Execute
+## Before the first 15 steps
+
+This checklist and the verification below are for the completed chain work. For the 25 steps that followed and their completed build report, see [the plan](page:visible-chain-plan).
 
 1. **Done:** the grilling of [the chain plan](page:visible-chain-plan) ended clear. A fresh agent read all fifteen steps and found only smaller points, which are corrected.
 2. **Done:** the reviewed changes in `.atelier/` are in a local commit of their own, without the fixes for the tests and extensions.

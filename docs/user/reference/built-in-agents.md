@@ -98,7 +98,7 @@ Comments about the same page that you send together go to one instance, and each
 
 ## The researcher
 
-Agents can send the researcher with a question, for example which tests fail. The researcher runs the commands in its own context with its own model, so only a short answer reaches the agent that asked. Its cost counts toward the task of that agent. A sent researcher starts even if the maximum is reached. If it cannot work, the agent learns why and goes on without it. When you stop the agent, its researcher stops as well.
+Agents can send the researcher with a question, for example which tests fail. The researcher runs the commands in its own context with its own model, so only a short answer reaches the agent that asked. Its cost counts toward the task of that agent. A sent researcher starts even if the maximum is reached. If it cannot work, the agent learns why and goes on without it. When you stop the agent, its researcher stops as well. A sent researcher leaves the project files to the agent that sent it.
 
 ## Large outputs
 

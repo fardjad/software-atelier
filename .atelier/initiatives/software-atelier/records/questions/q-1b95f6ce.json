@@ -1,0 +1,43 @@
+{
+  "id": "q-1b95f6ce",
+  "collection": "questions",
+  "data": {
+    "id": "q-1b95f6ce",
+    "phase": "discuss",
+    "title": "Is the push after the plan already approved?",
+    "prompt": "You wrote on When to release version 0.3.0 that you want to bump the version to 0.3.0, run the plan, then push and wait until CI is green, the binaries are released, npm has 0.3.0, and the run logs no error or warning. Plan the release of 0.3.0 says nothing is pushed or published until you give a separate go-ahead after the checks. Does your comment already count as that go-ahead?\n\n**Example:** after the push, an install of Atelier gets 0.3.0 with the new names, and npm keeps 0.3.0 for good. CI has not run the full suite green on GitHub yet, so the first push may show failures.\n\nThe branch on GitHub is `main`, not `master`.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Yes, push after the plan without asking again",
+        "description": "When the checks in the plan pass, push to `main` without another question and watch the release until it is green.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "No, ask me once more after the checks",
+        "description": "Step 6 of the plan waits for a separate go-ahead, as the decision says."
+      },
+      {
+        "id": "option-3",
+        "label": "Push now without a release",
+        "description": "The commits go to `main` with the version still on 0.2.0. The version bump and the release wait."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T20:16:22.795Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T20:16:07.576Z",
+    "updatedAt": "2026-12-28T20:16:22.795Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-28T20:16:34.173Z"
+}

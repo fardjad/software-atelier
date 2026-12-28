@@ -1,0 +1,31 @@
+{
+  "id": "cmt-3c0357c6",
+  "phase": "plan",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my7rcl7a",
+    "label": "\"Check for sensitive data\"",
+    "selector": "[data-atelier-component=\"plan-execution-panel\"]",
+    "textSelection": {
+      "quote": "Check for sensitive data",
+      "prefix": "#1",
+      "suffix": "DoneImplementer",
+      "containerComponent": "plan-execution-panel"
+    }
+  },
+  "author": "human",
+  "body": "So change the state of this to not done, so we can do it again",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/release-0-3-0",
+    "targetExcerpt": "Check for sensitive data"
+  },
+  "createdAt": "2026-12-28T20:56:49.793Z",
+  "signalId": "sig-59bfe228",
+  "resolutionNote": "Set the plan step `release-checks` (Check for sensitive data) back to `pending` and removed its `completedAt`, so it can be executed again. Workspace validation passes (`0 errors, 0 warnings`). Note: the step's previous `note`/`result` stay as history, and the partial build report still mentions that check as done.",
+  "resolvedAt": "2026-12-28T20:57:52.580Z",
+  "handledBy": "editor"
+}

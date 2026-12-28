@@ -1,0 +1,33 @@
+{
+  "id": "cmt-95a9bc0d",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my7nqk2r",
+    "label": "\"Risk-based fresh reviews (decision): Place revie…\" (Accepted decisions)",
+    "selector": "#page-solution-bundled-context",
+    "textSelection": {
+      "quote": "Risk-based fresh reviews (decision): Place reviewer steps at risk-based boundaries (not automatically after every problem). Independent reviews always start with a fresh context.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Accepted decisions",
+      "pageSlug": "solution-bundled-context",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "This is also how planner should work",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-bundled-context",
+    "targetExcerpt": "Risk-based fresh reviews (decision): Place reviewer steps at risk-based boundaries (not automatically after every problem). Independent reviews always start with a fresh context."
+  },
+  "createdAt": "2026-12-28T19:15:43.118Z",
+  "signalId": "sig-7a4570d3",
+  "resolutionNote": "Clarified in page:solution-bundled-context and record:decisions:fresh-reviews-at-risk-boundaries that placing reviewer steps at risk-based boundaries is a planner (architect) rule, while fresh-context execution is enforced at runtime.",
+  "resolvedAt": "2026-12-28T19:16:02.023Z",
+  "handledBy": "omp"
+}

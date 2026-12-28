@@ -1,0 +1,29 @@
+{
+  "id": "cmt-a52a86ea",
+  "phase": "plan",
+  "target": {
+    "kind": "ui-element",
+    "id": "[data-atelier-component=\"grilling-status\"]",
+    "label": "grilling-status",
+    "selector": "[data-atelier-component=\"grilling-status\"]"
+  },
+  "author": "human",
+  "body": "btw, the markdown here is not rendered correctly",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": true,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/visible-chain-plan",
+    "targetExcerpt": "Being grilled. Round 2 of at most 10: an agent checks the page with fresh eyes.StopWhat the rounds foundI checked the 25 open steps against ",
+    "viewport": {
+      "width": 3056,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-28T12:37:14.027Z",
+  "signalId": "sig-7cf71075",
+  "resolutionNote": "Fixed. The summaries and points in the grilling box are rendered as Markdown now, also the small points. Reload the page if you still see the asterisks.",
+  "resolvedAt": "2026-12-28T12:37:50.123Z",
+  "handledBy": "claude-code"
+}

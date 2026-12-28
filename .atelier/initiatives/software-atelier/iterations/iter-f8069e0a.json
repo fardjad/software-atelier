@@ -1,0 +1,541 @@
+{
+  "id": "iter-f8069e0a",
+  "number": 7,
+  "closedAt": "2026-12-28T18:14:21.628Z",
+  "summary": "Iteration #7 (18 pages)",
+  "pagesByPhase": {
+    "discover": [
+      {
+        "slug": "problem-half-saved",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "A crash can save half a change",
+        "summary": "Changes that belong together are saved one file after the other.",
+        "body": "An agent often changes several pages and records together. Atelier checks all of them first, so a conflict saves nothing. But then it replaces the files one after the other. If it crashes in between, only a part is saved.\n\n## Example\n\nAn agent accepts a decision and changes three pages with it. The power goes out after the second file. The decision is accepted and one page is new, but the other two still have the old text. Nothing says that they belong together.\n\n## What we know\n\n- Each single file is safe: Atelier writes a temporary file and then renames it (`writeFileAtomic` in `src/infrastructure/persistence/filesystem-repository.ts`).\n- Nobody has reported this so far. It needs a crash within a few milliseconds.\n- Git can show what is half done, if the state before was committed.\n\n## Continue\n\nThe options and the decision are in [Save changes completely or not at all](page:solution-half-saved)."
+      },
+      {
+        "slug": "problem-old-decision",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "Pages can keep an old decision",
+        "summary": "If a decision changes while it is applied, some pages can keep the earlier version.",
+        "body": "If you change a decision while an agent applies it, the agent stops at the next safe point. If you then choose **Accept and apply**, a new task corrects the pages that were already changed. If you only choose **Accept**, nobody corrects them.\n\n## Example\n\nA decision says that a claim ends after 30 minutes. An agent has already written that into one page when you change it to 60 minutes and choose **Accept**. The page still says 30. It is marked as drifted, but nothing says that it contains an earlier version of the decision.\n\n## What we know\n\n- The mark Drifted is right, but it looks the same as for any other change.\n- Atelier knows which pages the stopped task changed, because each task records that.\n\n## Continue\n\nThe options and the decision are in [Correct pages after a decision changed](page:solution-old-decision)."
+      },
+      {
+        "slug": "problem-notice-without-help",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "A notice does not say what to do",
+        "summary": "\"No agent with the role editor is there\" leaves you alone.",
+        "body": "If no agent has the role that a task needs, the task waits, and Atelier says: \"No agent with the role editor is there\". You asked about this notice twice, because it does not say what you can do.\n\n## Example\n\nYou comment on a page. The controller is stopped. Claude Code is connected, but only as engineer. The comment waits for an editor, and nothing says that you can start the controller or give Claude Code that role.\n\n## What we know\n\n- The text comes from `reasonToWait` in `src/application/task-routing.ts`.\n- There are three ways out: choose another agent for the task, give a connected agent the role, or start the controller.\n\n## Continue\n\nThe options and the decision are in [Say what you can do when a task waits](page:solution-notice-without-help)."
+      },
+      {
+        "slug": "problem-two-reviews",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "Two reviews at the same time",
+        "summary": "Only the findings of the first review go back by themselves.",
+        "body": "The findings of a review go back to the agents that did the steps. If two reviews find something in the same step at the same time, only the findings of the first go back. The second waits for your click.\n\n## Example\n\nOne review checks the code, and another one the documentation. Both find a problem in the step \"Rename the commands\". The implementer gets the findings about the code. The plan then stops until you send the findings about the documentation.\n\n## What we know\n\n- It only happens if a plan has two reviews that do not depend on each other. Our last plan had one after the other.\n- Nothing is lost. The plan only stops.\n\n## Continue\n\nThe options and the decision are in [Send the findings of several reviews](page:solution-two-reviews)."
+      },
+      {
+        "slug": "problem-unanchored-only-in-page",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "Lost comments are only visible on their page",
+        "summary": "The badge Unanchored needs the page to be open.",
+        "body": "A comment belongs to the text that it quotes. If somebody rewrites that text, the comment gets the badge **Unanchored**. But you only see this while the page or record is open. The CLI and `atelier validate` do not say it.\n\n## Example\n\nYou comment on a sentence. Before an agent reads the comment, another one rewrites the paragraph. The agent gets a comment about a sentence that is not there any more, and nothing tells it so.\n\n## What we know\n\n- Only the browser looks for the text (`CommentHighlightsLayer.tsx`), and only in what it currently shows.\n- Each comment has the quote and the text around it, so Atelier could search the saved page as well.\n\n## Continue\n\nThe options and the decision are in [Find lost comments everywhere](page:solution-unanchored-only-in-page)."
+      },
+      {
+        "slug": "problem-large-outputs",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "Large outputs fill the context",
+        "summary": "Up to 50 KB of each command output stay in the context of an agent.",
+        "body": "A long command output stays in the context of the agent. Each further turn sends it to the model again, so it costs money and leaves less room for the work.\n\n## Example\n\nA test run prints 40,000 lines with three failures. The agent needs three names and a few lines, but gets the last 2,000 lines.\n\n## What we know\n\n- This is only about the built-in agents.\n- Pi shortens a long output to the last 2,000 lines or 50 KB, saves the full text in a file, and tells the agent where it is.\n- The other roles can send the researcher, and get a short answer with exact quotes.\n\n## Continue\n\nThe options and the decision are in [Shorter outputs for agents](page:solution-output-guards)."
+      },
+      {
+        "slug": "problem-long-task-context",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "A long task gets slow and expensive",
+        "summary": "The context of an agent grows during a long task.",
+        "body": "Each turn of an agent sends its whole context to the model. In a long task, most of it is about work that is already done.\n\n## Example\n\nA plan step renames a word in 80 files. For the last file, the agent still sends everything that it read for the first 79.\n\n## What we know\n\n- When the context is full, Pi summarizes it. That costs a call as well, and details can get lost.\n- Each task starts with an empty context, so this is only about long tasks.\n- Caching makes repeated context cheaper, but not free. How much this costs in practice was not measured.\n\n## Continue\n\nThe options and the decision are in [A fresh context during a long task](page:solution-long-task-context)."
+      },
+      {
+        "slug": "problem-grilling-visibility",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "Grilling results are easy to miss",
+        "summary": "The agents look finished even when the grilling needs your answer.",
+        "body": "When the agents stop working, you should be able to tell what they found, what they changed, and whether they need you. Today you can miss all three.\n\n## Example\n\nThe built-in agents finished three rounds on the plan about chains. The architect changed the steps and asked what an iteration should keep of a shared page. Nothing looked different: all fifteen steps still said \"To do\". You had to ask in the chat what happened.\n\n## What we know\n\n- **From another page:** a round is a task of its own. When it ends, the inbox reports finished work, even if the round asked you something. Nothing there leads to the question.\n- **On the plan:** one small line above the text has the state. What the rounds found is folded below it, and the question is a link between the two.\n- **What changed:** the agent writes down what was wrong, but not which steps it changed. You have to compare the text yourself.\n- **How it ended:** a grilling that found nothing and one that stopped at its limit with open points look almost the same. Only the words in the line differ.\n\n## How to tell it is solved\n\nAfter a grilling, you can answer these questions without asking an agent and without reading its log:\n\n- Does it need something from me, and what?\n- What did it find, and what is different now?\n- Is it still running, did it pass, or did it stop with something open?\n\n## Continue\n\nThe proposal and the questions are in [Show what a grilling found and needs](page:solution-grilling-visibility)."
+      }
+    ],
+    "discuss": [
+      {
+        "slug": "solution-half-saved",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Save changes completely or not at all",
+        "summary": "How Atelier can finish a change after a crash.",
+        "body": "Solves [A crash can save half a change](page:problem-half-saved).\n\n[[hyperagentic:question:q-half-saved]]\n\n## Decision\n\n[Atelier finishes a change after a crash](/initiatives/software-atelier/views/decisions#record-atelier-finishes-a-change-after-a-crash). Its steps are in [the plan](page:visible-chain-plan).\n\nWhoever plans it has to cover one more case: somebody changes a file, for example with Git, after the crash and before the next start. Atelier must not overwrite that. It can compare the file with its state from before the change, and report it if it is different.\n\n## What is already decided\n\n- [One command can make several edits](/initiatives/software-atelier/views/decisions#record-one-command-can-make-several-edits)\n- [Changes to an old revision are rejected](/initiatives/software-atelier/views/decisions#record-changes-to-an-old-revision-are-rejected)\n\n## Options\n\n| Option | How it works | Cost |\n| --- | --- | --- |\n| Finish it after the crash | Atelier first writes all new contents into one file in `.atelier/.local/`, then replaces the real files, and deletes that file. If the file is still there at the next start, Atelier finishes the change | A small change in one place. Each large change writes its data twice |\n| Only report it | Atelier saves which files belong together, and `atelier validate` says that a change is incomplete | Smaller, but you or an agent has to repair it |\n| Leave it | Nothing changes | None, but a half-saved change stays unnoticed |\n\nThe files are only replaced in one place, so the first option covers all callers.\n\n## What is built\n\nRecovery is active in this workspace. Before Atelier replaces several files, it saves the whole change in one file. When an interrupted save is safe to finish, the next command or the web app finishes it.\n\nIf somebody changed a file in between, Atelier keeps the prepared save in `.atelier/.local/unfinished/` and leaves the workspace files as they are. Validation names which files were saved, which are still pending, and which changed. Compare them with the saved contents and remove the saved change file after you resolve it. A saved change from a format Atelier cannot read is kept in the same folder."
+      },
+      {
+        "slug": "solution-old-decision",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Correct pages after a decision changed",
+        "summary": "What Atelier does if you only accept a changed decision.",
+        "body": "Solves [Pages can keep an old decision](page:problem-old-decision).\n\n[[hyperagentic:question:q-old-decision]]\n\n## Decision\n\n[Accepting a change corrects the pages with the old text](/initiatives/software-atelier/views/decisions#record-accepting-a-change-corrects-the-pages-with-the-old-text). Its steps are in [the plan](page:visible-chain-plan).\n\nTwo things belong to it: the text next to **Accept** says that one page will be corrected, so that the work does not surprise you, and the correction is a normal task that you can see and stop.\n\n## What is already decided\n\n- [Work restarts when its decision changes](/initiatives/software-atelier/views/decisions#record-work-restarts-when-its-decision-changes)\n- [Accept and apply is a second button](/initiatives/software-atelier/views/decisions#record-accept-and-apply-is-a-second-button)\n\n## Options\n\n| Option | What you see | Cost |\n| --- | --- | --- |\n| Say it when you accept | Next to the buttons: \"One page already has the earlier version.\" You decide if you apply the decision | Small. It uses what the task recorded |\n| Always send a correction | After **Accept**, an agent corrects the pages that were already changed | Work starts although you only wanted to save |\n| Leave it | The page is marked as drifted | None |"
+      },
+      {
+        "slug": "solution-notice-without-help",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Say what you can do when a task waits",
+        "summary": "A better notice for tasks without an agent.",
+        "body": "Solves [A notice does not say what to do](page:problem-notice-without-help).\n\n[[hyperagentic:question:q-notice-without-help]]\n\n## Decision\n\n[A notice offers what you can do](/initiatives/software-atelier/views/decisions#record-a-notice-offers-what-you-can-do). Its steps are in [the plan](page:visible-chain-plan).\n\n## What is already decided\n\n- [Tasks wait for the agent that you chose](/initiatives/software-atelier/views/decisions#record-tasks-wait-for-the-agent-you-chose)\n- [You can change a connected agent](/initiatives/software-atelier/views/decisions#record-you-can-change-a-connected-agent)\n- [You can choose the agent for a task](/initiatives/software-atelier/views/decisions#record-you-can-choose-the-agent-for-a-task)\n\n## Options\n\n| Option | What you see | Cost |\n| --- | --- | --- |\n| Buttons in the notice | \"This needs an editor, and none is connected.\" Below it: choose another agent, and open Agents | Small. Both places exist already |\n| Only a better text | The same text with the three ways out, but without buttons | Very small, but you have to find the places yourself |\n| Give it to somebody else | After a while, any connected agent gets the task | It ignores the roles that you chose |"
+      },
+      {
+        "slug": "solution-two-reviews",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Send the findings of several reviews",
+        "summary": "What happens if two reviews find something in one step.",
+        "body": "Solves [Two reviews at the same time](page:problem-two-reviews).\n\n[[hyperagentic:question:q-two-reviews]]\n\n## Decision\n\n[Reviews of a plan run one after the other](/initiatives/software-atelier/views/decisions#record-reviews-of-a-plan-run-one-after-the-other). It came from your comment, and replaces the earlier decision to send the findings together. Its step is in [the plan](page:visible-chain-plan).\n\n| | Today | With the earlier decision | With this decision |\n| --- | --- | --- | --- |\n| Two reviews of the same step | Run at the same time, if the plan allows it | Run at the same time | The second waits until the first has passed |\n| Both find something | You send the second findings with a click | Atelier collects them | Cannot happen in a plan that follows the rule |\n| What has to be built | Nothing | New code for collecting, and for a review that never finishes | One sentence in the instructions, and a warning in `atelier validate` |\n\n\"One after the other\" in the options below means something else: there, both reviews run at the same time, and only their findings go back in turn.\n\n## What is already decided\n\n- [Findings of a review go back up to a limit](/initiatives/software-atelier/views/decisions#record-findings-go-back-up-to-a-limit)\n\n## Options\n\n| Option | What happens | Cost |\n| --- | --- | --- |\n| Wait for the other review | When all running reviews are done, their findings go back together, as one round | The first findings wait a little |\n| One after the other | The second findings go back when the first are corrected | The same step runs twice, and uses two rounds |\n| Leave it | You click once | None |"
+      },
+      {
+        "slug": "solution-unanchored-only-in-page",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Find lost comments everywhere",
+        "summary": "Where Atelier looks for the text of a comment.",
+        "body": "Solves [Lost comments are only visible on their page](page:problem-unanchored-only-in-page).\n\n[[hyperagentic:question:q-unanchored-only-in-page]]\n\n## Decision\n\n[Everybody sees that a comment lost its text](/initiatives/software-atelier/views/decisions#record-everybody-sees-that-a-comment-lost-its-text). Its steps are in [the plan](page:visible-chain-plan).\n\nThe hard part is the search: the saved text has Markdown signs, such as `**`, that the quote does not have. A wrong \"gone\" would be worse than none, so the check needs tests with formatted text, links, and tables.\n\n## What is already decided\n\n- [Comments stay with the text they quote](/initiatives/software-atelier/views/decisions#record-comments-stay-with-the-text-they-quote)\n\n## Options\n\n| Option | What it does | Cost |\n| --- | --- | --- |\n| Search in the saved pages | Atelier looks for the quote of each open comment. The list of comments, the CLI, and the agent that gets the comment all know the result | Medium. The saved text has Markdown signs that the quote does not have |\n| Only tell the agent | The search runs when an agent gets the comment | Smaller, but you still see nothing in the list |\n| Leave it | The badge appears on the open page | None |"
+      },
+      {
+        "slug": "solution-output-guards",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Shorter outputs for agents",
+        "summary": "Keep the full output, and give the agent only the relevant lines.",
+        "body": "Solves [Large outputs fill the context](page:problem-large-outputs).\n\n[[hyperagentic:question:q-large-outputs]]\n\n## Decision\n\n- [Atelier shortens large outputs of commands, files, and searches](/initiatives/software-atelier/views/decisions#record-atelier-shortens-commands-files-and-searches). First, we left this to Pi, and then it was only for commands.\n- [Outputs are shortened from 350 lines or 10 KB](/initiatives/software-atelier/views/decisions#record-outputs-are-shortened-from-350-lines-or-10-kb)\n- [You choose which Pi extensions an agent loads](/initiatives/software-atelier/views/decisions#record-you-choose-which-pi-extensions-an-agent-loads)\n- [The full output is kept until the task is finished](/initiatives/software-atelier/views/decisions#record-the-full-output-is-kept-until-the-task-is-finished)\n- [Atelier writes short text for agents](/initiatives/software-atelier/views/decisions#record-atelier-writes-short-text-for-agents)\n- [A model reads a large output only when the agent asks](/initiatives/software-atelier/views/decisions#record-a-model-reads-a-large-output-only-when-the-agent-asks)\n- [A shortened output says how to get the rest](/initiatives/software-atelier/views/decisions#record-a-shortened-output-says-how-to-get-the-rest)\n- [Atelier does not get in the way of tools such as RTK](/initiatives/software-atelier/views/decisions#record-atelier-does-not-get-in-the-way-of-rtk)\n- [The researcher gets outputs as Pi gives them](/initiatives/software-atelier/views/decisions#record-the-researcher-gets-outputs-as-pi-gives-them)\n\n## What is already decided\n\n- [Agents send the researcher for large outputs](/initiatives/software-atelier/views/decisions#record-agents-send-the-researcher-for-large-outputs)\n\n## How it works\n\nWhen an output exceeds a size limit, Atelier stores the full text and gives the agent a short version. It has the first and last lines, the exit code of a command, and a note that says how to get the rest. [The model](page:model-large-outputs) shows this with diagrams.\n\n- Atelier writes its own outputs short from the start.\n- In the example of the test run, the agent sees the end of the output with the number of failed tests. It searches for the failures in the full text, or asks the researcher for them.\n\nThis idea comes from [Fardjad's fork of jcode](https://github.com/fardjad/jcode). We would copy the approach and not depend on that project.\n\n### Tradeoffs\n\n- An extract can miss the line that matters, so the full output must stay available.\n- An output can contain secrets, but that is not a new problem. See below.\n- After the task, the full text is gone. If you want to know later why an agent did something, you only have the short version.\n\n### What the article of Spotify changes\n\nYou asked what I think of [Portal by Spotify cut my Claude Code token usage by 90%](https://engineering.atspotify.com/2026/9/portal-by-spotify-cut-my-claude-code-token-usage-by-90). I read the article, but not the code of its plugin. **In short:** you are right that we can do it in a simpler way. The most useful idea in it is not the hook, though. It is that reading files costs the most, and our decision left that out at that time.\n\n**How it works there.** They did have hooks, but use only the kind that runs before a tool. It cannot see the output, so it can only forbid the call:\n\n1. Claude wants to read a file with more than 350 lines. The hook blocks it and names a skill.\n2. The skill runs a script, which sends the whole file and a question to a cheap model (Gemini 2.5 Flash in the article).\n3. Claude only gets the answer. If it wants to edit, it reads the exact lines itself, and the hook lets that pass.\n\n**How it would work here.** Pi has a hook that runs after the tool and can replace the result (`tool_result`). Atelier uses it already to remove lines of `.env` files from searches.\n\n| | Spotify | Atelier |\n| --- | --- | --- |\n| Large output | The call is blocked, and Claude has to try again in another way | The call runs, and the agent gets a short version at once |\n| `cat`, `sed`, or a script that prints a file | The hook knows `cat`, `head`, `tail`, `less`, and `more` | It does not matter which command it was, because we look at the output |\n| A question about a large file | Skill, script, and a cheap model | The researcher, who exists already |\n| Parts to build | Hooks, scripts, skills, and a service | One hook |\n\n**What the hook cannot do.** It does not know why the agent reads something. The cheap model at Spotify gets a question, and that is why its answer is useful. So a small model inside of our hook would have to guess. That is why you decided that no model runs by itself: the agent gets the first and last lines and a note, and sends the researcher if it has a question.\n\n**Our own numbers.** I measured the 851 tool results in the 33 recorded runs of our built-in agents:\n\n| What the agent got | Share of the text |\n| --- | --- |\n| Files, with the tool for reading | 44% |\n| Files, with commands such as `cat` and `sed` | 22% |\n| Searches and pages or records of the workspace | 30% |\n| Other commands | 3% |\n| Tests and checks | Less than 1% |\n\nRead these numbers with care. The record cuts each output at 20,000 characters, so large ones count too little. Only 8 of the calls were tests or checks, because external agents did most of the building, and their work is not recorded.\n\nI had recommended to start with parsers for tests. For our agents, that would have saved almost nothing. At that time, I recommended to start with files. A closer look then showed that 44% of all text comes from the tools and commands of Atelier itself, so these come first now.\n\n**The limit of Spotify** is 350 lines, and it is only for reading files. You asked if we can use it. Yes, but not alone, because many of our large outputs have few but long lines. The pages of a workspace are an example, where a paragraph is one line:\n\n| Limit | Outputs that are shortened | Their share of the text |\n| --- | --- | --- |\n| 350 lines | 5% | 16% |\n| 350 lines or 10 KB | 16% | 50% |\n| 200 lines or 10 KB, my first idea | 24% | 62% |\n\nYou chose the second one. It gets half of the text, and interrupts the agent a third less often than my first idea.\n\n**What I would not copy:**\n\n- **The 90%.** It compares only what Claude reads, in four scenarios of one project. The tokens of the cheap model are not counted, and the quality of the answers was not measured. We should compare the cost of whole tasks, with the researcher included.\n- **A cheap model that writes code** which the main agent never sees. That is a different topic, and nobody checks the result.\n- **Trust in summaries.** The article says itself that they have no reliable line numbers, and that the cheap model missed a bug with threads. Our short version therefore has exact lines with their numbers, and never a retelling.\n\nOne detail for the plan: Pi cuts an output before the hook sees it. For commands, it names the file with the full text, so the note has to name this file.\n\n### Secrets in an output\n\nYou asked if the output is sent to a model anyway. Yes. This page made it sound like a risk of this change, and that was wrong. **Example:** a test prints a token in line 20,000 of 40,000.\n\n| | Today | With this change |\n| --- | --- | --- |\n| What the model of the agent gets | The last 2,000 lines or 50 KB, with every secret in them | Fewer lines, so usually fewer secrets |\n| What is on your disk | Pi saves the full output in a temporary file | Atelier saves it instead, or uses the file of Pi |\n| A small model that finds the relevant lines | Does not exist | Reads the full output, also the token in line 20,000 that no model gets today |\n\nThe last row does not come: no model reads the output by itself. The researcher reads it only if the agent asks, and up to the limit of Pi at once.\n\n**What you decided:** a command that an agent runs must not print secrets, and whoever writes the command makes sure of that. So Atelier does not look for them. Two things still limit the damage if it happens anyway: only your user can read the saved file, and it is deleted when the task is finished.\n\n## Your answers\n\nAll questions have an answer, and the steps are in [the plan](page:visible-chain-plan). You answered the one about parsers with a comment on [the model](page:model-large-outputs).\n\n[[hyperagentic:question:q-output-when-model]]\n\n[[hyperagentic:question:q-output-rtk]]\n\n[[hyperagentic:question:q-output-parsers]]\n\n[[hyperagentic:question:q-output-scope]]\n\n[[hyperagentic:question:q-output-limit]]\n\n[[hyperagentic:question:q-output-kept]]\n\n[[hyperagentic:question:q-output-extract]]\n\n[[hyperagentic:question:q-output-researcher]]\n\nThe outputs of Atelier come first. They are 44% of the text, and need no model."
+      },
+      {
+        "slug": "solution-long-task-context",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "A fresh context during a long task",
+        "summary": "The architect writes small steps, and each one starts with an empty context.",
+        "body": "Solves [A long task gets slow and expensive](page:problem-long-task-context).\n\n[[hyperagentic:question:q-long-task-context]]\n\n## Decision\n\n[The architect writes small steps](/initiatives/software-atelier/views/decisions#record-the-architect-writes-small-steps). Its step is in [the plan](page:visible-chain-plan):\n\n- The instructions of the architect and the prompt of **Write the plan from the pages** say when to split a step. They say nothing about it today (`src/playbooks/hyperagentic/roles.ts` and `templates.ts`).\n- A step has to be small enough to finish in one go, but it must still end with a project that works. In the example of the 80 files, the check for old names is only complete after the last of the four steps.\n- Steps that change the same files depend on each other, so that two agents do not edit them at the same time.\n\nEach step of a built-in agent already starts with an empty context. Your own agents get all steps at once if no controller runs, and do them in one conversation. Atelier cannot empty that, so it tells them to give each step to a helper with a context of its own, if they have one.\n\n## What is already decided\n\n- [Related tasks share a context](/initiatives/software-atelier/views/decisions#record-related-tasks-share-a-context)\n- [Track agent cost and use caching](/initiatives/software-atelier/views/decisions#record-track-agent-cost-and-use-caching)\n\n## Options\n\n| Option | How it works | Risk |\n| --- | --- | --- |\n| The agent starts over | It writes down what is done and what is left, clears its context, and continues with the original task | It can forget something that it did not write down |\n| Smaller steps | The architect splits long steps when it writes the plan | More steps to review, and more handovers |\n| Leave it to Pi | Pi summarizes when the context is full | The agent works with a large context until then |"
+      },
+      {
+        "slug": "solution-grilling-visibility",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Show what a grilling found and needs",
+        "summary": "A message when it needs you, and a clear result above the page.",
+        "body": "Solves [Grilling results are easy to miss](page:problem-grilling-visibility).\n\n## Decision\n\n- [The inbox and the sidebar say that a grilling needs you](/initiatives/software-atelier/views/decisions#record-the-inbox-and-the-sidebar-say-that-a-grilling-needs-you)\n- [A grilling shows which steps it changed](/initiatives/software-atelier/views/decisions#record-a-grilling-shows-which-steps-it-changed)\n\nThe steps are in [the plan](page:visible-chain-plan). How the box on the page looks is my proposal. Comment on it before you execute the plan if you want it differently.\n\n## Proposal\n\nThere are two moments, and each needs something else. The first is when you are somewhere else in Atelier, and the second is when you open the page.\n\n### 1. You are somewhere else\n\nThe page has a mark in the sidebar until you answer. For the inbox, most of it exists already. If a step of a plan needs your answer, the inbox says **Waiting for you** and links the question. A round of a grilling does not do this, because its task counts as finished. It should use the same way:\n\n| What happened | What the inbox says |\n| --- | --- |\n| A round asked you something | **Waiting for you:** the grilling of \"Show the chain of each problem\" asks one question. The question is a link |\n| It passed | The grilling passed after 3 rounds. 4 steps changed |\n| It stopped with something open | **Stopped:** 2 points are open after 5 rounds. The points are a link |\n| A round ended, and the next one started | Nothing. Today, each round is a message, and the important one gets lost between them |\n\n### 2. You open the page\n\nThe small line becomes a box above the text, which is never folded. It always has the same three parts. For the example of the problem:\n\n> **Waiting for your answer** · round 3 of at most 5\n>\n> **Found:** five points, all corrected. *Show them*\n>\n> **Changed:** steps 4, 7, and 12\n>\n> **Next:** answer \"What does an iteration keep of a shared page?\" An agent then checks the plan again.\n\nThe four states differ in color and icon, not only in words:\n\n| State | Next |\n| --- | --- |\n| **Being grilled** | Nothing to do. It says what the agent looks at now |\n| **Waiting for your answer** | The questions, as links |\n| **Stopped with open points** | The points, and **Grill again**. For a plan, also that you can execute it anyway |\n| **Passed** | For a plan, **Execute** |\n\n### What changed\n\nAtelier compares the plan before and after each round, and saves which steps are different. The agent does not have to report it, so it cannot forget one. The numbers in the box lead to the steps, and these have the mark **Changed during the grilling** until you execute the plan or grill it again. For a page without steps, it is the sections, by their headings.\n\nIt does not show the old text next to the new one. The points say why something changed, and Git has the exact lines.\n\n## Your answers\n\n[[hyperagentic:question:q-grilling-elsewhere]]\n\n[[hyperagentic:question:q-grilling-changes]]\n\n## What this leaves out\n\n- Grilling a whole phase. This is a single task without rounds, so it has no state that could be shown.\n- Notifications outside of Atelier, for example from your desktop."
+      }
+    ],
+    "model": [
+      {
+        "slug": "model-large-outputs",
+        "phase": "model",
+        "pageType": "note",
+        "title": "How a large output gets shorter",
+        "summary": "What happens to an output, how an agent gets the rest, and how it works with RTK.",
+        "body": "This page shows what happens to a large output, how an agent still gets everything it needs, and what a parser is. It carries out the decisions in [Shorter outputs for agents](page:solution-output-guards). Nothing of this is built yet.\n\nThe outputs in the examples are real and come from this project, unless it says otherwise.\n\n## What happens to an output\n\n[[hyperagentic:diagram:diag-output-path]]\n\nTwo things are never cut: a skill, because it is an instruction for the agent, and what a script of the agent reads, because it would work with half of the data.\n\nThere are two kinds of output, and each gets short in its own way:\n\n| Where it comes from | Share in our recorded runs | Who makes it short |\n| --- | --- | --- |\n| Tools and commands of Atelier | 44% | Atelier writes less from the start |\n| Files, and all other commands | 56% | Atelier cuts it if it is over the limit, and says how to get the rest |\n\n## How an agent gets what it wants\n\nThe agent gets the first and the last lines and a note. It knows why it called the tool, so it decides what to do next. **Example:** an agent wants to change how Atelier explains why a task waits.\n\n[[hyperagentic:diagram:diag-output-get-more]]\n\nIn numbers, if the agent searches:\n\n| | What the agent gets | Size |\n| --- | --- | --- |\n| Without this | The first 2,000 lines or 50 KB of the file, because Pi cuts there | 50 KB |\n| Short version | The first and last 50 lines, and the note | 3 KB |\n| The search and the function | Line 1674, and then lines 1665 to 1684 | 1 KB |\n\nThe agent needs two turns more, and carries 4 KB instead of 50 KB through all turns after them. 50 lines is my suggestion, and a setting. If the lines are long, each part has at most a quarter of the limit in KB, so 2.5 KB. Otherwise, a file with 98 long lines would not get any shorter.\n\n| The agent wants | What it does | Example | Cost |\n| --- | --- | --- | --- |\n| Something that it knows a word for | Searches in the full text | `reasonToWait` | No model |\n| A certain place | Reads these lines. This is never shortened | Lines 1665 to 1684 | No model |\n| An answer about the whole text | Sends the researcher with the question | \"Which of these warnings are new?\" | A few calls to a cheap model |\n| Everything | Reads it part by part | Lines 1 to 300, then 301 to 600 | All of it ends up in its context |\n\nThe last way is the weak spot: an agent can read everything in parts, and then nothing is saved. The note says to ask or to search, but it cannot force the agent.\n\nThe full text of a command is a normal file on your disk, so the agent uses the tools for reading and searching that it has already. A file of your project is its own full text, and Atelier does not copy it.\n\n### The note for the agent\n\nEach shortened output ends with a note, so that the agent does not take the short version for everything, and does not run the command again. For example:\n\n```text\nThis output is too long (5,000 lines, 310 KB), and you see only a part of it.\nThe full text is in <path>.\n- If you know what you are looking for, search in this file, or read certain lines of it.\n- If you have a question about it, send the researcher with the question and this path.\nDo not run the command again to see the rest.\n```\n\nThe idea comes from the output guard in [Fardjad's fork of jcode](https://github.com/fardjad/jcode). Two details of it are worth taking over:\n\n- The note only names what the agent may use. If the researcher is off, that line is missing.\n- If the full text could not be saved, the note says so. The agent then does not look for a file that does not exist.\n\nAs in jcode, no model runs until the agent asks a question. The difference is that jcode holds back the whole output, and here the agent also sees the first and last lines. The error of a failed command is often at the end.\n\n## What Atelier writes itself\n\nAtelier knows its own data, so it does not have to parse anything. It can leave out what an agent does not need. **Example:** a search for \"grilling\" finds 40 places. Today, each result looks like this, and all of them are 31 KB:\n\n```json\n{\n  \"id\": \"page:software-atelier:solution-grilling-visibility:1\",\n  \"kind\": \"page\",\n  \"groupKey\": \"page:software-atelier:solution-grilling-visibility\",\n  \"title\": \"Show what a grilling found and needs\",\n  \"sectionTitle\": \"Decision\",\n  \"path\": \"discuss/solution-grilling-visibility\",\n  \"snippet\": \"- [The inbox and the sidebar say that a grilling needs you](/initiatives/...\",\n  \"score\": 33.50417965398489,\n  \"initiativeId\": \"software-atelier\",\n  \"phase\": \"discuss\",\n  \"pageSlug\": \"solution-grilling-visibility\",\n  \"anchorId\": \"solution-grilling-visibility-sec-1\"\n}\n```\n\nAs text for a model, it is one line, and all 40 are 5 KB:\n\n```text\npage:software-atelier:solution-grilling-visibility:1  Show what a grilling found and needs > Decision\n```\n\nThe largest ones today are `atelier drift --all` with 373 KB and the list of all decisions with 260 KB. Programs that read the JSON can still ask for it with an option.\n\n## Together with RTK\n\n[RTK](https://github.com/rtk-ai/rtk) is a tool that you can install yourself. It has filters for many commands, and works before the command runs, while Atelier works after it. So the two do not meet:\n\n| Step | Example |\n| --- | --- |\n| 1. The agent wants to run a command | `cargo test` |\n| 2. RTK changes it | `rtk cargo test` |\n| 3. The command runs, and RTK shortens the output | `FAILED: 2/15 tests [full output: rtk recall 36365b69eda6c4f1]` |\n| 4. Atelier looks at the size | Under the limit, so nothing happens |\n\nThree rules keep it that way:\n\n- Atelier never changes a command, and never decides something from its name. `cargo test` and `rtk cargo test` are the same for it.\n- If an output is still over the limit after RTK, Atelier shortens it, but always keeps the line with `rtk recall`. The agent can then get the full text from RTK.\n- RTK does not change the tools of Pi for reading and searching files. Atelier covers these.\n\n**What you do:** you install RTK for Pi, and turn it on in the settings of an agent. They list the extensions of your Pi setup, and all are off at first. This has to be built as well, because the built-in agents load no extensions of Pi today. It was decided in [You choose which Pi extensions an agent loads](/initiatives/software-atelier/views/decisions#record-you-choose-which-pi-extensions-an-agent-loads).\n\n## What parsing means\n\nYou asked for examples, so here is one. We do not build this parser. It shows what we would have to maintain for each program.\n\nA parser is a small program that knows how one kind of text is built. It looks for fixed patterns, and does not understand the meaning. That is why it is fast, costs nothing, and always gives the same result. It is also why it stops working when the format changes.\n\nThis is a test run with 401 tests. It has 424 lines, and only the last few help:\n\n```text\nbun test v1.5.0 (9749a871a)\n\nsum.test.ts:\n(pass) adds 0 numbers [0.05ms]\n(pass) adds 1 numbers\n(pass) adds 2 numbers\n... 397 more lines like this ...\n5 |   expect(total([2, 3])).toBe(5);\n                            ^\nerror: expect(received).toBe(expected)\n\nExpected: 5\nReceived: 6\n\n      at <anonymous> (demo/sum.test.ts:5:25)\n(fail) adds the prices of an order [0.22ms]\n\n 400 pass\n 1 fail\n```\n\nThe parser has rules like these:\n\n| Pattern | What the parser does |\n| --- | --- |\n| The line starts with `(pass)` | Counts it and leaves it out |\n| The line starts with `(fail)` | Keeps the name, and the lines since the last `(pass)` or `(fail)`, because they belong to it |\n| A number and `pass` or `fail` | Keeps it as the result |\n\nThe agent gets this:\n\n```text\nbun test: exit code 1, 400 passed, 1 failed\n\nline 416: (fail) adds the prices of an order\n  error: expect(received).toBe(expected)\n  Expected: 5\n  Received: 6\n  at demo/sum.test.ts:5:25\n\nShortened from 424 lines. Full text: <path>\n```\n\nIf the next version of Bun writes something else than `(fail)`, this parser finds nothing until somebody changes it. The first and last lines, a search, and the researcher do not have this problem.\n\n## What it does not do\n\n- It does not write a summary in its own words. Everything the agent gets without asking is a line of the full text or a part of the note.\n- It does not decide what the agent may see. The full text is there until the task is finished.\n- It does not shorten outputs of other programs for your own agents, such as Claude Code. They run their tools themselves, and Atelier does not see the results. They do get the shorter text of the CLI."
+      }
+    ],
+    "plan": [
+      {
+        "slug": "visible-chain-plan",
+        "phase": "plan",
+        "pageType": "executable-plan",
+        "title": "Plan: show the chain of each problem",
+        "summary": "Completed plan covering eight problems, all 25 steps done and reviewed.",
+        "body": "All 25 steps of this plan are done and reviewed, covering eight problems:\n\n- **A crash can save half a change** — atomic multi-file saves, crash recovery, and conflict preservation.\n- **Pages can keep an old decision** — correcting pages with an earlier decision version after Accept, scoped tracking for overlapping tasks, and verifying the Accept preview.\n- **A notice does not say what to do** — clear missing-role notices with **Open Agents**.\n- **Lost comments are only visible on their page** — finding quotes in saved Markdown pages, **Unanchored** badge without opening the page, `atelier validate` warnings, `atelier artifact get` annotations, and lost-text notes on task claim.\n- **Two reviews at the same time** — sequential review ordering and validation warnings.\n- **A long task gets slow and expensive** — small-step planning guidance.\n- **Large outputs fill the context** — shorter outputs for built-in agents and CLI, configurable limits, Pi extension loading, `.env` protection for `file://` URLs and symlinks, and `/tmp` spill cleanup.\n- **Grilling results are easy to miss** — four-state grilling result box, reordered step links, section marks, static export, and clearing marks on execution.\n\n## What it leaves out\n\nThree problems have no steps yet: the published version, the reload that misses a skill, and commands on Windows."
+      }
+    ]
+  },
+  "phaseSnapshots": [
+    {
+      "id": "discover",
+      "label": "1. Discover",
+      "order": 10
+    },
+    {
+      "id": "discuss",
+      "label": "2. Discuss",
+      "order": 20,
+      "connectorLabel": "leads to decisions"
+    },
+    {
+      "id": "model",
+      "label": "3. Model",
+      "order": 30,
+      "connectorLabel": "leads to a model"
+    },
+    {
+      "id": "plan",
+      "label": "4. Plan",
+      "order": 40,
+      "connectorLabel": "leads to a plan"
+    }
+  ],
+  "collections": {
+    "decisions": [
+      "a-grilling-shows-which-steps-it-changed",
+      "a-model-reads-a-large-output-only-when-the-agent-asks",
+      "a-shortened-output-says-how-to-get-the-rest",
+      "accept-and-apply-is-a-second-button",
+      "agents-send-the-researcher-for-large-outputs",
+      "atelier-does-not-get-in-the-way-of-rtk",
+      "atelier-shortens-commands-files-and-searches",
+      "atelier-writes-short-text-for-agents",
+      "changes-to-an-old-revision-are-rejected",
+      "comments-stay-with-the-text-they-quote",
+      "findings-go-back-up-to-a-limit",
+      "one-command-can-make-several-edits",
+      "outputs-are-shortened-from-350-lines-or-10-kb",
+      "related-tasks-share-a-context",
+      "reviews-of-a-plan-run-one-after-the-other",
+      "tasks-wait-for-the-agent-you-chose",
+      "the-architect-writes-small-steps",
+      "the-full-output-is-kept-until-the-task-is-finished",
+      "the-inbox-and-the-sidebar-say-that-a-grilling-needs-you",
+      "the-researcher-gets-outputs-as-pi-gives-them",
+      "track-agent-cost-and-use-caching",
+      "work-restarts-when-its-decision-changes",
+      "you-can-change-a-connected-agent",
+      "you-can-choose-the-agent-for-a-task",
+      "you-choose-which-pi-extensions-an-agent-loads",
+      "atelier-finishes-a-change-after-a-crash",
+      "accepting-a-change-corrects-the-pages-with-the-old-text",
+      "a-notice-offers-what-you-can-do",
+      "independent-plan-groups-can-continue",
+      "everybody-sees-that-a-comment-lost-its-text"
+    ],
+    "diagrams": [
+      "diag-output-get-more",
+      "diag-output-path"
+    ]
+  },
+  "artifacts": {
+    "executedStepTitles": [
+      "Let reviews of the same steps run one after the other",
+      "Tell whoever writes a plan to write small steps",
+      "Offer the ways out in the notice",
+      "Let the tools of Atelier write short text",
+      "Let the CLI write short text",
+      "Cut large outputs and say how to get the rest",
+      "Make the limit a setting",
+      "Choose which Pi extensions an agent loads",
+      "Review the shorter outputs",
+      "Collect the files of a change before saving them",
+      "Finish a change after a crash",
+      "Leave files alone that somebody changed after the crash",
+      "Document how a change is saved",
+      "Review how changes are saved",
+      "Remember which pages got a decision",
+      "Correct pages with the earlier version after Accept",
+      "Say it before you accept",
+      "Review the correction of old decisions",
+      "Say in the inbox and the sidebar that a grilling needs you",
+      "Find out which steps a grilling changed",
+      "Show the result of a grilling in a box",
+      "Review how a grilling is shown",
+      "Find the text of a comment in the saved page",
+      "Say everywhere that a comment lost its text",
+      "Review lost comments"
+    ],
+    "chains": [
+      {
+        "problem": "problem-half-saved",
+        "pages": [
+          "problem-half-saved",
+          "solution-half-saved"
+        ],
+        "decisions": [
+          {
+            "id": "atelier-finishes-a-change-after-a-crash",
+            "title": "Atelier finishes a change after a crash",
+            "verdict": "Before Atelier changes several files together, it writes the whole change into one file in `.atelier/.local/`. It deletes that file when all files are replaced. If the file is still there at the next start, Atelier finishes the change."
+          }
+        ],
+        "steps": [
+          {
+            "id": "save-together",
+            "title": "Collect the files of a change before saving them"
+          },
+          {
+            "id": "save-recover",
+            "title": "Finish a change after a crash"
+          },
+          {
+            "id": "save-changed-since",
+            "title": "Leave files alone that somebody changed after the crash"
+          },
+          {
+            "id": "save-docs",
+            "title": "Document how a change is saved"
+          },
+          {
+            "id": "save-review",
+            "title": "Review how changes are saved"
+          }
+        ]
+      },
+      {
+        "problem": "problem-old-decision",
+        "pages": [
+          "problem-old-decision",
+          "solution-old-decision"
+        ],
+        "decisions": [
+          {
+            "id": "accept-and-apply-is-a-second-button",
+            "title": "Accept and apply is a second button",
+            "verdict": "Accept only saves a decision. Accept and apply also sends a task to the editor, which updates the affected pages. There is one exception: if an agent already wrote an earlier version of the decision into some pages, Accept has these pages corrected. An agent that records a decision you approved requests this task itself."
+          },
+          {
+            "id": "accepting-a-change-corrects-the-pages-with-the-old-text",
+            "title": "Accepting a change corrects the pages with the old text",
+            "verdict": "If you change a decision while an agent applies it, and then choose Accept, an agent corrects the pages that already have the earlier version. It changes no other page. For all other pages, you still choose Accept and apply."
+          }
+        ],
+        "steps": [
+          {
+            "id": "correct-record",
+            "title": "Remember which pages got a decision"
+          },
+          {
+            "id": "correct-accept",
+            "title": "Correct pages with the earlier version after Accept"
+          },
+          {
+            "id": "correct-show",
+            "title": "Say it before you accept"
+          },
+          {
+            "id": "correct-review",
+            "title": "Review the correction of old decisions"
+          }
+        ]
+      },
+      {
+        "problem": "problem-notice-without-help",
+        "pages": [
+          "problem-notice-without-help",
+          "solution-notice-without-help"
+        ],
+        "decisions": [
+          {
+            "id": "a-notice-offers-what-you-can-do",
+            "title": "A notice offers what you can do",
+            "verdict": "If a task waits because no agent has its role, the notice says so and has buttons for the ways out: choose another agent for this task, or open Agents to give an agent the role or to start the controller."
+          }
+        ],
+        "steps": [
+          {
+            "id": "notice-ways-out",
+            "title": "Offer the ways out in the notice"
+          }
+        ]
+      },
+      {
+        "problem": "problem-two-reviews",
+        "pages": [
+          "problem-two-reviews",
+          "solution-two-reviews"
+        ],
+        "decisions": [
+          {
+            "id": "independent-plan-groups-can-continue",
+            "title": "Independent plan groups can continue",
+            "verdict": "In this plan, a group that has no dependency on another group can continue while the other group is under review or its review is waiting or failed. Steps still wait for earlier work that they need or that changes the same files."
+          },
+          {
+            "id": "reviews-of-a-plan-run-one-after-the-other",
+            "title": "Reviews of a plan run one after the other",
+            "verdict": "If two reviews of a plan look at the same steps, the second one depends on the first. The instructions for whoever writes a plan say so, and `atelier validate` warns about a plan that does it differently. If two reviews still run at the same time, the second findings wait for your click, as today."
+          }
+        ],
+        "steps": [
+          {
+            "id": "reviews-in-order",
+            "title": "Let reviews of the same steps run one after the other"
+          }
+        ]
+      },
+      {
+        "problem": "problem-unanchored-only-in-page",
+        "pages": [
+          "problem-unanchored-only-in-page",
+          "solution-unanchored-only-in-page"
+        ],
+        "decisions": [
+          {
+            "id": "everybody-sees-that-a-comment-lost-its-text",
+            "title": "Everybody sees that a comment lost its text",
+            "verdict": "Atelier looks for the quote of each open comment in the saved page. If the text is gone, the list of comments, `atelier validate`, and the task of the agent all say so."
+          }
+        ],
+        "steps": [
+          {
+            "id": "lost-find",
+            "title": "Find the text of a comment in the saved page"
+          },
+          {
+            "id": "lost-show",
+            "title": "Say everywhere that a comment lost its text"
+          },
+          {
+            "id": "lost-review",
+            "title": "Review lost comments"
+          }
+        ]
+      },
+      {
+        "problem": "problem-large-outputs",
+        "pages": [
+          "problem-large-outputs",
+          "solution-output-guards",
+          "model-large-outputs"
+        ],
+        "decisions": [
+          {
+            "id": "a-model-reads-a-large-output-only-when-the-agent-asks",
+            "title": "A model reads a large output only when the agent asks",
+            "verdict": "If an output over the limit does not come from Atelier, the agent gets its first and last lines and a note. No model reads it by itself. If the agent has a question about it, it sends the researcher, and otherwise it searches or reads in the full text. We do not maintain parsers for other programs. Atelier does not look for secrets in an output: a command that an agent runs must not print them, and whoever writes the command makes sure of that."
+          },
+          {
+            "id": "a-shortened-output-says-how-to-get-the-rest",
+            "title": "A shortened output says how to get the rest",
+            "verdict": "Each shortened output ends with a note for the agent. It says that the output is too long, in which file the full text is, and what the agent can do: send the researcher with a question, or search and read in the file. The note only names what this agent may use."
+          },
+          {
+            "id": "atelier-does-not-get-in-the-way-of-rtk",
+            "title": "Atelier does not get in the way of tools such as RTK",
+            "verdict": "You can use a tool that shortens the output of commands, such as RTK, together with Atelier. You install it yourself, and Atelier does not include it. Atelier never changes a command, does not touch an output that such a tool made short enough, and keeps the line that leads to its full text."
+          },
+          {
+            "id": "atelier-shortens-commands-files-and-searches",
+            "title": "Atelier shortens large outputs of commands, files, and searches",
+            "verdict": "When the output of a command, a file, or a search is over the limit, a built-in agent gets a short version with exact lines and their numbers, and a reference to the full text. For a command, it also has the exit code. The agent can ask for parts of the full text. If it asks for certain lines of a file from the start, it gets exactly these."
+          },
+          {
+            "id": "atelier-writes-short-text-for-agents",
+            "title": "Atelier writes short text for agents",
+            "verdict": "The CLI and the tools of Atelier write text that is short and easy to read for a model. If this is not enough, Atelier gets a parser for its own outputs, and only for these."
+          },
+          {
+            "id": "outputs-are-shortened-from-350-lines-or-10-kb",
+            "title": "Outputs are shortened from 350 lines or 10 KB",
+            "verdict": "Atelier shortens an output that has more than 350 lines or more than 10 KB. Both numbers are a setting."
+          },
+          {
+            "id": "the-full-output-is-kept-until-the-task-is-finished",
+            "title": "The full output is kept until the task is finished",
+            "verdict": "Atelier deletes the full text of a shortened output when the task that produced it is finished. A task that waits for you is not finished, so its outputs stay."
+          },
+          {
+            "id": "the-researcher-gets-outputs-as-pi-gives-them",
+            "title": "The researcher gets outputs as Pi gives them",
+            "verdict": "Atelier does not shorten outputs for the researcher. It gets up to 2,000 lines or 50 KB, which is the limit of Pi. All other roles get the short version."
+          },
+          {
+            "id": "you-choose-which-pi-extensions-an-agent-loads",
+            "title": "You choose which Pi extensions an agent loads",
+            "verdict": "The settings of a built-in agent list the extensions of your Pi setup, like its skills. All are off at first, and only the ones that you turn on run."
+          }
+        ],
+        "steps": [
+          {
+            "id": "outputs-tools",
+            "title": "Let the tools of Atelier write short text"
+          },
+          {
+            "id": "outputs-cli",
+            "title": "Let the CLI write short text"
+          },
+          {
+            "id": "outputs-cut",
+            "title": "Cut large outputs and say how to get the rest"
+          },
+          {
+            "id": "outputs-settings",
+            "title": "Make the limit a setting"
+          },
+          {
+            "id": "outputs-extensions",
+            "title": "Choose which Pi extensions an agent loads"
+          },
+          {
+            "id": "outputs-review",
+            "title": "Review the shorter outputs"
+          }
+        ]
+      },
+      {
+        "problem": "problem-long-task-context",
+        "pages": [
+          "problem-long-task-context",
+          "solution-long-task-context"
+        ],
+        "decisions": [
+          {
+            "id": "the-architect-writes-small-steps",
+            "title": "The architect writes small steps",
+            "verdict": "The architect splits long work into several plan steps. Each step starts with an empty context. Agents do not start over in the middle of a step."
+          }
+        ],
+        "steps": [
+          {
+            "id": "small-steps",
+            "title": "Tell whoever writes a plan to write small steps"
+          }
+        ]
+      },
+      {
+        "problem": "problem-grilling-visibility",
+        "pages": [
+          "problem-grilling-visibility",
+          "solution-grilling-visibility"
+        ],
+        "decisions": [
+          {
+            "id": "a-grilling-shows-which-steps-it-changed",
+            "title": "A grilling shows which steps it changed",
+            "verdict": "The result of a grilling names the steps that changed, with links, and these steps have a mark. Atelier finds them by comparing the plan before and after each round."
+          },
+          {
+            "id": "the-inbox-and-the-sidebar-say-that-a-grilling-needs-you",
+            "title": "The inbox and the sidebar say that a grilling needs you",
+            "verdict": "If a grilling asks you something, the inbox says \"Waiting for you\" with a link to the question. The page also has a mark in the sidebar on the left until you answer, even if you clear the inbox."
+          }
+        ],
+        "steps": [
+          {
+            "id": "grill-notice",
+            "title": "Say in the inbox and the sidebar that a grilling needs you"
+          },
+          {
+            "id": "grill-changes",
+            "title": "Find out which steps a grilling changed"
+          },
+          {
+            "id": "grill-box",
+            "title": "Show the result of a grilling in a box"
+          },
+          {
+            "id": "grill-review",
+            "title": "Review how a grilling is shown"
+          }
+        ]
+      }
+    ],
+    "reportStatus": "passed",
+    "reportSummary": "Atelier shows the chain of each problem: its discussion, its model, its steps in the plan, and what is missing first. All 15 steps are done, and all 6 checks pass. A separate agent reviewed the work twice. The first review found four defects, which are corrected. All 14 open problems of this workspace have chains, and three of them are finished."
+  },
+  "impactSummary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+}

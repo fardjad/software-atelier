@@ -1,0 +1,37 @@
+{
+  "id": "q-release-now",
+  "collection": "questions",
+  "data": {
+    "id": "q-release-030",
+    "phase": "discuss",
+    "title": "Publish version 0.3.0 now?",
+    "prompt": "You asked to publish the changes now. Publishing sets `package.json` to 0.3.0, pushes all 59 local commits to `main`, and the workflow publishes to npm and creates the GitHub Release `v0.3.0`. It cannot be undone: npm keeps 0.3.0 and the tag stays.\n\n**Example:** somebody who installs Atelier after this gets 0.3.0 with the new names, and their 0.2.0 workspace stops at the upgrade prompt.\n\nBefore pushing I will check for sensitive data, try an upgrade on a workspace from 0.2.0, and write release notes about the new names.",
+    "kind": "single-choice",
+    "reversalCost": "one-way",
+    "options": [
+      {
+        "id": "release-0.3.0",
+        "label": "Publish 0.3.0 now",
+        "description": "Push and let the workflow publish 0.3.0 to npm and GitHub."
+      },
+      {
+        "id": "wait",
+        "label": "Wait",
+        "description": "The release waits for another decision."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "wait"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T20:07:31.437Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T12:00:00.000Z",
+    "updatedAt": "2026-12-28T20:07:31.437Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-28T20:07:31.649Z"
+}

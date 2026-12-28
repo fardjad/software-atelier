@@ -29,7 +29,10 @@ const { values: options } = parseArgs({
     implementer: { type: "string", default: "openai/gpt-6.1-terra" },
     assistant: { type: "string", default: "google/gemini-4-hydrogen" },
     editor: { type: "string", default: "deepseek/deepseek-v4.1-flash-1214" },
-    researcher: { type: "string", default: "mistralai/mistral-5-nano" },
+    researcher: {
+      type: "string",
+      default: "deepseek/deepseek-v4.1-flash-1214",
+    },
     simulated: { type: "boolean", default: false },
   },
 });

@@ -1,0 +1,31 @@
+{
+  "id": "a-sent-agent-leaves-project-files-to-its-sender",
+  "collection": "decisions",
+  "data": {
+    "id": "a-sent-agent-leaves-project-files-to-its-sender",
+    "title": "A sent agent leaves project files to its sender",
+    "verdict": "A sent agent does not take the project files itself. It learns that the agent that sent it takes care of them, and the instructions for sent agents say so.",
+    "rationale": "This is a very small change in one place and matches what agents are told now. If the sender forgot to take the files, another agent can change files while the sent agent runs checks.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-sent-agent-project-files"
+    ],
+    "topic": "Signals and tasks",
+    "dependsOn": [
+      "one-task-edits-project-files-at-a-time"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T21:21:47.000Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-sent-agent-project-files",
+      "quote": "It learns that the sender takes care of them",
+      "at": "2026-12-28T21:21:20.969Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T21:21:51.863Z"
+}

@@ -664,6 +664,7 @@ test("the grilling box renders all four states, tracks reordered steps, hides bu
     const snapshot = await targetService.getSnapshot();
     const page = snapshot.pages.find((p) => p.slug === "login");
     expect(page).toBeDefined();
+    if (!page) throw new Error("missing login page");
     const prev = (globalThis as Record<string, unknown>).__ATELIER_STATIC__;
     if (readOnly)
       (globalThis as Record<string, unknown>).__ATELIER_STATIC__ = {
@@ -672,7 +673,7 @@ test("the grilling box renders all four states, tracks reordered steps, hides bu
     try {
       return renderToStaticMarkup(
         createElement(GrillingStatus, {
-          page: page!,
+          page,
           snapshot: snapshot as never,
           onReload: () => {},
           onOpenView: () => {},
@@ -754,7 +755,8 @@ test("the grilling box renders all four states, tracks reordered steps, hides bu
   expect(stoppedHtml).toContain('data-state="stopped"');
   expect(stoppedHtml).toContain("Stopped");
   const snap = await note.service.getSnapshot();
-  const page = snap.pages.find((p) => p.slug === "login")!;
+  const page = snap.pages.find((p) => p.slug === "login");
+  if (!page) throw new Error("missing login page");
   const marks = grillingSectionMarks(page, snap as never);
   expect(Object.values(marks)).toContain(GRILLING_MARK);
 });

@@ -2,375 +2,367 @@
   "id": "default",
   "collection": "plan",
   "data": {
-    "title": "Show the chain of each problem",
-    "intent": "You see for each problem what belongs to it, from the discussion to the steps of the plan, and which part is missing. When all its steps are done, you archive the whole chain.",
+    "title": "Plan the release of version 0.3.0",
+    "intent": "Release version 0.3.0: push the commits on this machine, set `version` in `package.json` to 0.3.0, and let `.github/workflows/publish.yml` publish to npm and create the GitHub Release `v0.3.0`. The user already gave the separate go-ahead in the accepted decision `push-0-3-0-after-the-plan`: when the checks of this plan pass, `release-push-and-publish` pushes to `main` and watches the release without another question.",
     "constraints": [
-      "Atelier works out the state of a chain. Nobody sets it. Only whether it needs a model and whether it ends without work is said by somebody.",
-      "The new fields are optional, so a workspace does not need an upgrade.",
-      "Core does not know what a chain is. It belongs to the embedded Playbook.",
-      "Try changes to this workspace on a copy first.",
-      "If a step edits a page or a record, it then checks what drifted because of that, and reconciles it.",
-      "Commit each step separately. Do not push, and do not publish a version.",
-      "Do not close an iteration of this workspace before the step \"Archive whole chains\" is done. Until then, Atelier would let you archive a part of a chain."
+      "No push, npm publish, or tag until the checks of this plan pass; the accepted decision `push-0-3-0-after-the-plan` is the user's separate go-ahead to push then without another question.",
+      "Before pushing: check for sensitive data, try the upgrade on a workspace from version 0.2.0, and write release notes about the new names.",
+      "Never read or print real `.env` files or other secrets.",
+      "Keep the verdict of a replaced decision; the replacement is `plan-release-0-3-0`.",
+      "Do not change the steps of other problems."
     ],
     "invariants": [
-      "Every step ends with all tests passing and a workspace that opens.",
-      "Each chain has at most one next action, and every place that shows the chain names the same one.",
-      "A page about open work is never settled."
+      "Intermediate implementation steps run scoped tests, typecheck, check, and strict workspace validation; the full `bun test` suite runs once in the final report, with a command timeout of at least 600s (never 120s).",
+      "A workspace from version 0.2.0 opens in 0.3.0 only through the upgrade prompt and the instructions in it.",
+      "Files that are pushed and files that are published contain no secrets and no local `.env` files."
     ],
     "steps": [
       {
-        "id": "save-together",
-        "title": "Collect the files of a change before saving them",
-        "description": "Today, each method of `FilesystemRepository` replaces its file at once. The files of one change therefore change one after the other. This step collects them first and replaces them at the end. The next step makes the end safe against a crash.\n\n- The outermost `runExclusive` is one change. Inside it, writes and deletions of single files stay in memory, as path and new content, or as deleted. When its function returns, all files are replaced. A nested `runExclusive` joins the outer one, as the lock does today.\n- Reads inside the change see what it already wrote, also when they list a folder. For example, `applyChangeSet` saves pages, and `#recordSaved` then reads them again to work out what is drifted. Send all reads and writes of the repository through one small class in `src/infrastructure/persistence/`, so that no method can go around it.\n- Everybody else reads the files as they are on disk, also in the same process. The web app can answer a request while a change runs, and must not show half of it. `AsyncLocalStorage` separates them, as in `WorkspaceLock`.\n- If the function throws an error, nothing is saved. Today, the files written before the error stay. Look for callers that save something and then throw on purpose, and give them a change of their own.\n- `createInitiative` is covered as well. `deleteInitiative` removes whole folders and stays as it is. It must not run in the middle of a collected change that writes into the same folder.\n- `src/infrastructure/changes/git-change-tracker.ts` works out what an agent changed. Check whether it reads files from the disk while a change is still collected, and correct the order if it does.\n\nThis covers every kind of change, and not only `applyChangeSet`. Closing an iteration is the largest one: it writes the iteration, the plan, and the pages that stay, and deletes the pages that move.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
-        "dependsOn": [],
-        "carriesOut": [
-          "problem-half-saved"
-        ],
-        "acceptance": [
-          "Closing an iteration, a change set, and creating an initiative replace no file before all of their files are known. A test makes the last write fail and finds the workspace unchanged, byte by byte",
-          "Inside a change, a page or record that was just saved, changed, or deleted is read that way, also in lists. A reader outside of the change sees the old state until it ends",
-          "A change that throws an error saves nothing, and no caller depends on the old behavior",
-          "All existing tests pass without weaker expectations, and saving one page is not noticeably slower. Write the times before and after into the result",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
-      },
-      {
-        "id": "save-recover",
-        "title": "Finish a change after a crash",
-        "description": "If a change replaces or deletes more than one file, Atelier first writes the whole change into one file, `.atelier/.local/unfinished-change.json`. It then replaces the files and deletes that file at the end. A change of one file does not need this, because a rename is safe on its own.\n\n- The file has its own format version, the time, and for each path the new content, or that it is deleted, and a hash of the content before, or that there was none. Paths are relative to the workspace. Refuse a path that leads out of it.\n- The example of the decision is a power cut, and not only a crash of the program. So call `sync` on this file before the first replacement, and on the replaced files before it is deleted. Without that, the system can lose data that it reported as written.\n- If the file is there when a program gets the lock, whoever wrote it has crashed, because the system releases the lock only when the process ends. So every program finishes the change right after it gets the lock and before anything else. An `atelier` command that only reads takes no lock, so `checkVersions` looks for the file first and takes the lock if it is there. That way a web app that keeps running also repairs what a command left.\n- Finish the change before the versions of the data are compared, because the version can be part of the change. The new contents are complete files, so nothing has to know what is in them.\n- For each path: if the content is already the new one, there is nothing to do. If it is still the one from before, replace it. Anything else is the next step. Until then, change nothing and stop with an error that names the file.\n- Finishing it twice gives the same result, because the program can crash again while it does this.\n- The file watcher of the web app does not need to react to this file.\n\n**Example:** an agent accepts a decision and changes three pages. The process is killed after the second file. The next `atelier page list` shows all of them with the new text.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
-        "dependsOn": [
-          "save-together"
-        ],
-        "carriesOut": [
-          "problem-half-saved"
-        ],
-        "acceptance": [
-          "A test kills a real process with SIGKILL after each single replacement of a change with several files, including a deletion. The next command finds the complete change each time",
-          "If the process is killed while it writes the file with the change, the workspace is as before and no half file stays in the way",
-          "A second crash during the repair does no harm, and two programs that start at the same time repair it once",
-          "A running web app shows the repaired state without a restart, and a command that only reads repairs it as well",
-          "A change of one file writes no extra file, and both kinds of `sync` are in the code",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
-      },
-      {
-        "id": "save-changed-since",
-        "title": "Leave files alone that somebody changed after the crash",
-        "description": "Between the crash and the next start, somebody can change the files, for example by switching to another branch in Git. Atelier must not overwrite that.\n\n- If at least one file has neither the content from before nor the new one, Atelier replaces none of the files that are left. Finishing only the others could put half of a change on the wrong branch.\n- It moves the file with the change to `.atelier/.local/unfinished/<time>.json`, so that work can continue, and nothing in it is lost.\n- `atelier validate` then has a warning from Core for each such file. It says when the change was made, which files already have the new content, which ones do not, and which one somebody changed. It also says what to do: compare them with the saved contents, for example with the help of an agent, and delete the file. The browser shows it under the button for validation without more work. It is a warning and not an error, because the workspace itself can be used.\n- The warning belongs to the workspace and not to one initiative, so it is there whichever one is open. It does not go into the static export.\n- Files with an unknown format version are treated in the same way and are never deleted.\n\n**Example:** a change of three pages stops after the first one. You switch to a branch on which the second page is different. The next start changes nothing, and `atelier validate` names all three.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
-        "dependsOn": [
-          "save-recover"
-        ],
-        "carriesOut": [
-          "problem-half-saved"
-        ],
-        "acceptance": [
-          "Tests cover a file that was edited, one that was deleted, and a switch to another branch in a real Git repository. No file is overwritten, and the new contents are still in `unfinished/`",
-          "`atelier validate` and the browser name the files and what to do, and the warning is gone once the file is deleted",
-          "New changes can be saved while such a file is there, and a second one does not replace the first",
-          "The words fit the glossary, and `src/names.test.ts` passes",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
-      },
-      {
-        "id": "save-docs",
-        "title": "Document how a change is saved",
-        "description": "- `docs/user/explanation/architecture.md` says today that a crash can leave only a part of the files saved. Replace this under \"Operations\", and explain under \"Changes at the same time\" how a change is saved and repaired. Add the new files to the list of what `.local/` contains.\n- `docs/user/reference/cli.md` explains the new warning of `validate` and what to do with it.\n- `docs/user/how-to/extend-atelier.md` says that an operation that throws an error saves nothing, also after `applyChangeSet`.\n- The page \"Save changes completely or not at all\" describes what was built, if something is different from its text.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
-        "dependsOn": [
-          "save-changed-since"
-        ],
-        "carriesOut": [
-          "problem-half-saved"
-        ],
-        "acceptance": [
-          "No page says any more that a change can be half saved",
-          "The documentation describes the files and the warning with the same words as the program",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
-      },
-      {
-        "id": "save-review",
-        "title": "Review how changes are saved",
-        "description": "Review the steps before this one in a temporary workspace. Change nothing in the project.\n\n- Kill real processes while they save: accept a decision with three pages, close an iteration, create an initiative. Choose the moments yourself and do not only repeat the tests.\n- Look for a write or a read that goes around the collected change, for a caller that needs what it saved before an error, and for a reader that can see half a change.\n- Change files between the crash and the next start, also by switching branches, and follow what the warning says.\n- Run the web app, a listener, and commands at the same time while one of them is killed.\n\nIf something is wrong, name the step that has to correct it.",
-        "status": "pending",
-        "role": "reviewer",
-        "dependsOn": [
-          "save-docs"
-        ],
-        "carriesOut": [
-          "problem-half-saved"
-        ],
-        "acceptance": [
-          "After each crash, the workspace has all of the change or nothing of it, and `atelier validate` finds nothing",
-          "A file that somebody changed after the crash is never overwritten, and the warning is enough to solve it",
-          "All tests pass"
-        ]
-      },
-      {
-        "id": "correct-record",
-        "title": "Remember which pages got a decision",
-        "description": "Atelier can only correct the pages that already have an earlier version of a decision if it knows them. A task has a list for this (`changed` in `src/model/tasks.ts`), but Atelier only fills it for built-in agents, because their tools pass the claim (`src/infrastructure/agents/hub.ts`). An external agent runs `atelier hyperagentic incorporate-decision`, and the command does not say for which task (`src/application/contributor-command.ts`).\n\n- When `incorporate-decision` saves pages, add them to `changed` of the unfinished task that applies this version of the decision, whoever runs it. The source of the task has the id of the decision and the time of its approval (`sourceIdOf` in `decision-tasks.ts`). Without such a task, nothing is recorded, because no work can be stopped.\n- An operation belongs to the Playbook, and tasks belong to Core. So the context of an operation gets a function that notes saved pages for the source of a task. Core does not learn what a decision is. If a built-in agent runs the operation, each page is still listed once.\n- An agent that was stopped and calls the operation again gets the error that it gets today. The operation checks that the decision has the revision that the agent read, so nothing of the old version is saved.\n- Pages that an agent edits directly with `page patch` are not recorded. The message of the task already asks for the operation.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
-        "dependsOn": [],
-        "carriesOut": [
-          "problem-old-decision"
-        ],
-        "acceptance": [
-          "After an external agent applied a decision to one of three pages, its task lists this page. The same is true for a built-in agent, without duplicates",
-          "A run without a task saves the pages as before and records nothing",
-          "Core has no word of the Playbook, and `docs/user/how-to/extend-atelier.md` describes the new function",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
-      },
-      {
-        "id": "correct-accept",
-        "title": "Correct pages with the earlier version after Accept",
-        "description": "If a decision changes while an agent applies it, it is proposed again, and its task is closed. **Accept** then only saves it, so the pages that already have the earlier version stay wrong.\n\n- Work out the pages with the earlier version: take `changed` of all closed tasks that applied another version of this decision, and keep each page that still exists and is drifted because of this decision. A page that somebody reconciled with it since then is right. If you go back to the old verdict, nothing is drifted, and nothing has to be corrected. Several stopped tasks in a row count together.\n- **Accept** sends one task if there are such pages. It names them, says that each one can contain an earlier version, and asks the agent to correct only these with `incorporate-decision`. It must not change the other pages that the operation lists in `notListed`.\n- **Accept and apply** sends the normal task, whose message also names these pages, and not a second one.\n- The task has a source of its own, so that a later request to apply the decision is not taken for the same work. If the decision changes again, the task is withdrawn like the normal one, and its pages count at the next **Accept**.\n- It goes to the editor, like other work on decisions, and it is a normal task: you see it, and you can stop it.\n- The decision is only about work that was stopped. If an agent finished applying the earlier version, the pages are drifted as today, and you choose **Accept and apply**.\n\n**Example:** one page says that a claim ends after 30 minutes. You change the decision to 60 and choose **Accept**. An agent corrects this page. Two others that the decision affects stay as they are.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
-        "dependsOn": [
-          "correct-record"
-        ],
-        "carriesOut": [
-          "problem-old-decision"
-        ],
-        "acceptance": [
-          "Tests cover the example, a decision that changes twice, one that goes back to the old verdict, a page that was deleted or archived, and a page that was already corrected",
-          "Accept without such pages sends nothing. Accept and apply sends exactly one task",
-          "If the decision changes during the correction, the agent stops, and the next Accept has all pages",
-          "A decision that was completely applied before it changed starts no correction",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
-      },
-      {
-        "id": "correct-show",
-        "title": "Say it before you accept",
-        "description": "The work must not surprise you, so the card of a proposed decision says it next to **Accept**. For example: \"One page already has the earlier version: How a claim works. An agent corrects it after you accept.\" The names of the pages are links. With no such page, nothing is there.\n\n- The browser and the route for **Accept** use the same function to find the pages, so that the text and the task always agree.\n- The text is also there in the list of decisions and in the card inside of a page, if both have the button. The static export does not show it.\n- Describe the exception in `docs/user/explanation/architecture.md` under \"Approvals\", and in the instructions of the Playbook (`playbook.ts`), which say today that a new task is always sent after a change.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
-        "dependsOn": [
-          "correct-accept"
-        ],
-        "carriesOut": [
-          "problem-old-decision"
-        ],
-        "acceptance": [
-          "The text is right for no page, one page, and several, and it is gone after Accept",
-          "The text, the task, and the documentation use the same words, and they fit the glossary",
-          "You looked at it in the browser in both themes and in a narrow window",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
-      },
-      {
-        "id": "correct-review",
-        "title": "Review the correction of old decisions",
-        "description": "Go through the example of the problem in a temporary workspace: an agent applies a decision to one of three pages, you change the decision, and choose **Accept**. Do it once as an external agent through the CLI and once through the tools of a built-in agent. Then try **Accept and apply**, two changes in a row, and a change during the correction. Compare what the card says with the task that is sent.\n\nChange nothing in the project. If something is wrong, name the step that has to correct it.",
-        "status": "pending",
-        "role": "reviewer",
-        "dependsOn": [
-          "correct-show"
-        ],
-        "carriesOut": [
-          "problem-old-decision"
-        ],
-        "acceptance": [
-          "Only the pages with the earlier version are corrected, and none is left out",
-          "What the card says before Accept is what happens",
-          "All tests pass"
-        ]
-      },
-      {
-        "id": "notice-ways-out",
-        "title": "Offer the ways out in the notice",
-        "description": "If no agent has the role that a task needs, Atelier says \"No agent with the role editor is there\". Next to it is a field to choose another agent, but nothing explains it, and the way to **Agents** is missing.\n\n- The reason in `taskHoldups` is only a text today (`reasonToWait` in `src/application/task-routing.ts`). Add which role is missing, so that the browser does not have to read the text. All other reasons, such as \"After ...\", keep their text and get no buttons.\n- The notice says it in one sentence with the name of the role: \"This needs an editor, and no agent with this role is there.\" Below or next to it are the two ways out: **Choose another agent**, with the field that exists already, and **Open Agents**. The second one opens the view in which you connect an agent, change its roles, and see how to start the controller.\n- Atelier shows this in three places: in the bar at the top (`AgentActivityBar.tsx`), at a comment (`CommentItem.tsx`), and at a step of the plan (`client.tsx` of the embedded Playbook). Use one component of Core for all of them, and offer it to extensions in `client.ts`.\n- If nobody listens at all, the bar says \"Waiting for agent listener\". It gets **Open Agents** as well, because you have the same question there.\n- **Open Agents** must not lose a text that you are typing. Atelier does not give the task to anybody else by itself, because you chose the roles.\n\n**Example:** you comment on a page, and only Claude Code is connected, as engineer. You choose Claude Code for this comment, or you open Agents and give it the role editor. The comment starts in both cases, without sending it again.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
+        "id": "release-checks",
+        "title": "Check for sensitive data",
+        "description": "Check the files that would be pushed and published for sensitive data: tracked `.env` files, keys, tokens, and personal paths. Report what was found without printing any secret. No push and no publish in this step.",
+        "status": "done",
+        "completedAt": "2026-12-28T21:03:10.819Z",
+        "note": "Checked 1179 git-tracked files, 248 files in `package.json` `files` (`npm pack --dry-run`), and `.atelier/` (1050 non-object files): no tracked `.env` files, no real keys or tokens (only test fixtures, placeholders, and code identifiers), and no real personal paths in tracked or published files (only generic `/home/me` and `/home/you` examples; `/home/far` appears only in gitignored `.atelier/.local/`).",
         "role": "implementer",
         "dependsOn": [],
         "carriesOut": [
-          "problem-notice-without-help"
+          "problem-old-release"
         ],
         "acceptance": [
-          "The notice with both ways out is in all three places. The other reasons to wait look as before",
-          "Choosing another agent starts the task. Giving a connected agent the role also starts it, without sending it again",
-          "The static export shows no buttons, and the notice works with the keyboard and in a narrow window",
-          "The words fit the glossary, and the documentation of the three places is right",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
-      },
-      {
-        "id": "lost-find",
-        "title": "Find the text of a comment in the saved page",
-        "description": "Today, only the browser looks for the text that a comment quotes, in what is on the screen (`comment-places.ts`). Atelier has to find it in the saved page as well.\n\n- The rules stay the same, so move `findQuote` from `src/infrastructure/web/client/quote-match.ts` to `src/model/`, and let the browser use it from there. If the quote is gone, but the text before and after it is still there, the comment belongs to what is between them now. That is not a lost comment.\n- The saved text has signs that the quote does not have, such as `**`, links, tables, and lists. Work out the text that a reader sees with the same parser that shows the page (`remark-parse` and `remark-gfm`). `remark-parse` then has to be a dependency of its own in `package.json`. The title and the summary belong to the text, because you can select them too.\n- **A wrong \"gone\" is worse than none.** Many quotes are from something that is not in the saved text, such as a card of a decision, a question, a diagram, or a label. So when a comment is saved, Atelier looks for its quote once and saves whether it found it. Only such a comment can be lost later. For all others, only the browser can say it, as today.\n- The answer has three values: it is there, it is gone, or nobody can say. The last one covers comments from before this step, comments on a record or a place on the screen, and comments for Self-Dev. A reply is about the same place as the first comment.\n- A page that was deleted or archived is not part of this. `atelier validate` has its own message for a deleted page.\n\n**Example:** you comment on \"a claim ends after **30 minutes**\". The quote has no asterisks, and Atelier still finds it. Somebody rewrites the whole paragraph, and the text is gone.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
-        "dependsOn": [],
-        "carriesOut": [
-          "problem-unanchored-only-in-page"
+          "The check covers the tracked files, the files in `package.json` `files`, and `.atelier/`.",
+          "The result names what was found, or says none was found, without printing any secret."
         ],
-        "acceptance": [
-          "Tests cover bold text, `code`, links, tables, lists, quotes across several paragraphs, special characters, and a quote that is on the page twice",
-          "If only the formatting changes, the text is still there. If the paragraph is rewritten, it is gone",
-          "A quote from a card, a diagram, or a label is never called gone",
-          "For the same page, the browser and the new function agree. A test compares them on pages of this workspace",
-          "The comment keeps its format for older programs, and a workspace needs no upgrade",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        "result": {
+          "changes": {
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
+          },
+          "checks": [
+            {
+              "check": "The check covers the tracked files, the files in `package.json` `files`, and `.atelier/`.",
+              "result": "passed"
+            },
+            {
+              "check": "The result names what was found, or says none was found, without printing any secret.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-e6c5d16f.1"
+        }
       },
       {
-        "id": "lost-show",
-        "title": "Say everywhere that a comment lost its text",
-        "description": "- **List of comments:** the badge **Unanchored** is there without opening the page. If the page is open, what the browser finds on the screen decides, because it also knows cards and diagrams.\n- **`atelier validate`:** a warning from Core for each open comment whose text is gone. It names the page and the start of the quote. A comment whose task is running does not count, because its agent often rewrites exactly this text. The browser shows the warning under the button for validation.\n- **The task of the agent:** when an agent gets the comment, the task says that the text is no longer on the page, and that the quote is from an earlier version. It asks the agent to work out from the page as it is now whether the comment still applies, and to ask you if it cannot tell. Look at the moment when the agent gets the task, not when you send it, because the page can change in between.\n- **`atelier artifact get`** says the same at the comments of a page.\n- Work out the text of a page only once for all of its comments, and only if it has open ones. The snapshot is made often.\n- Explain the badge and the warning in the documentation, and add it to the term Comment in the glossary, in the workspace and in `docs/user/reference/glossary.md`.\n\n**Example:** you comment on a sentence. Before an agent gets it, another one rewrites the paragraph. The list shows the badge, and the next agent does not search for a sentence that is gone.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
+        "id": "release-upgrade-trial",
+        "title": "Try the upgrade on a workspace from 0.2.0",
+        "description": "Create a workspace from version 0.2.0 (from the `v0.2.0` tag or an existing copy) in a temporary folder, open it with this version of Atelier, and follow the upgrade prompt as a coding agent would. Report every gap in the prompt or the instructions.",
+        "status": "done",
+        "completedAt": "2026-12-28T21:04:43.300Z",
+        "note": "Extracted `.atelier/` from tag `v0.2.0` into a temporary folder, triggered the upgrade prompt, and followed all Core (v2–v7) and Hyperagentic (v2–v5) instructions; `validate --strict` passed (22 pages, 241 records, 4 inline Mermaid blocks, 0 errors, 0 warnings) and `role list` / `impact get` succeeded, leaving the repo and `.atelier/` unchanged. The prompt and instructions were sufficient with no blocking gaps; one minor clarity gap is that Core v7 names `urlPath`, `selector`, and `containerComponent` in `comments/*.json` without noting they are nested under `context.urlPath`, `target.selector`, and `target.containerComponent`.",
+        "role": "implementer",
         "dependsOn": [
-          "lost-find"
+          "release-checks"
         ],
         "carriesOut": [
-          "problem-unanchored-only-in-page"
+          "problem-old-release"
         ],
         "acceptance": [
-          "The example works from the browser to the JSON that the listener prints, and for a built-in agent",
-          "An agent that rewrites the quoted text itself causes no warning while it works, and none after it finishes",
-          "The badge is right without opening the page, and it does not flicker when you open it",
-          "A snapshot of this workspace is not noticeably slower. Write the times before and after into the result",
-          "The words fit the glossary, and `src/names.test.ts` passes",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+          "The trial runs in a temporary folder and leaves the repository and `.atelier/` unchanged.",
+          "The result says whether the upgrade prompt and its instructions were enough, and names every gap."
+        ],
+        "result": {
+          "changes": {
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
+          },
+          "checks": [
+            {
+              "check": "The trial runs in a temporary folder and leaves the repository and `.atelier/` unchanged.",
+              "result": "passed"
+            },
+            {
+              "check": "The result says whether the upgrade prompt and its instructions were enough, and names every gap.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-e6c5d16f.2"
+        }
       },
       {
-        "id": "lost-review",
-        "title": "Review lost comments",
-        "description": "Work in a temporary workspace. Select text on many kinds of pages in the browser and comment on it: formatted text, tables, lists, headings, the title, cards of decisions and questions, diagrams, and several paragraphs at once. Then change the pages, with and without touching the quote. Compare the badge, `atelier validate`, `atelier artifact get`, and the task of an agent.\n\nLook above all for a wrong \"gone\", because it makes an agent ignore where you pointed. Change nothing in the project. If something is wrong, name the step that has to correct it.",
-        "status": "pending",
+        "id": "release-notes",
+        "title": "Write the release notes about the new names",
+        "description": "Write the release notes for 0.3.0: the new names and commands, the upgrade gate, and what changed since 0.2.0. Save them in the repository where the release uses them, or say where they are.",
+        "status": "done",
+        "completedAt": "2026-12-28T21:05:55.399Z",
+        "note": "Wrote the 0.3.0 release notes in CHANGELOG.md covering the new names and commands, text output default, the upgrade gate with links to docs/user/how-to/upgrade-a-workspace.md, and major changes since 0.2.0. Verified with bun run check and bun test src/names.test.ts (76/76 passed).",
+        "role": "implementer",
+        "dependsOn": [
+          "release-checks"
+        ],
+        "carriesOut": [
+          "problem-old-release"
+        ],
+        "acceptance": [
+          "The notes name the new names and commands, the upgrade gate, and where to find the upgrade instructions.",
+          "`bun run check` passes for the changed files."
+        ],
+        "result": {
+          "next": "The 0.3.0 release notes are in CHANGELOG.md at the repository root. Note that .github/workflows/publish.yml still uses --generate-notes for the GitHub Release.",
+          "changes": {
+            "files": [
+              "CHANGELOG.md"
+            ],
+            "fileCount": 1,
+            "artifacts": [],
+            "size": 5195
+          },
+          "checks": [
+            {
+              "check": "The notes name the new names and commands, the upgrade gate, and where to find the upgrade instructions.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run check` passes for the changed files.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-e6c5d16f.3"
+        }
+      },
+      {
+        "id": "release-version",
+        "title": "Prepare the 0.3.0 version without pushing",
+        "description": "Set `version` in `package.json` to 0.3.0. Check that the data versions of Core and of the embedded Playbook are higher and that the upgrade instructions are complete in `src/application/core-upgrades.ts` and `src/playbooks/hyperagentic/upgrades.ts`. Run the local checks from `docs/maintainers/how-to/releasing.md`: `bun run check`, `bun run typecheck`, the scoped tests of the changed files, and `npm pack --dry-run`. Do not push and do not publish.",
+        "status": "done",
+        "completedAt": "2026-12-28T21:21:38.005Z",
+        "note": "Fixed `src/infrastructure/agents/controller.ts` so an instance's initial `\"skills\"` report updates its `context.key` (when `instance.context` was already created before startup skills loaded) instead of invalidating its context after its first task. Verified `package.json` is at `0.3.0`, `bun test src/agent-setup.test.ts` (9/9), full `bun test` (688/688), `bun run check`, `bun run typecheck`, and `npm pack --dry-run` all pass with nothing pushed or published.",
+        "role": "implementer",
+        "dependsOn": [
+          "release-upgrade-trial",
+          "release-notes"
+        ],
+        "carriesOut": [
+          "problem-old-release"
+        ],
+        "acceptance": [
+          "`package.json` has `version` 0.3.0.",
+          "`bun run check`, `bun run typecheck`, and `npm pack --dry-run` pass.",
+          "Nothing was pushed and nothing was published."
+        ],
+        "result": {
+          "changes": {
+            "files": [
+              "src/infrastructure/agents/controller.ts"
+            ],
+            "fileCount": 1,
+            "artifacts": [
+              "page:problem-sent-agent-project-files",
+              "page:solution-sent-agent-project-files",
+              "record:chains:chain-problem-sent-agent-project-files",
+              "record:questions:q-sent-agent-project-files"
+            ],
+            "size": 8685
+          },
+          "checks": [
+            {
+              "check": "`package.json` has `version` 0.3.0.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run check`, `bun run typecheck`, and `npm pack --dry-run` pass.",
+              "result": "passed"
+            },
+            {
+              "check": "Nothing was pushed and nothing was published.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-e2e19151.1"
+        }
+      },
+      {
+        "id": "release-review",
+        "title": "Review the release preparation",
+        "description": "A fresh reviewer checks the steps before: the sensitive data check, the upgrade trial, the release notes, and the version change. Find problems that would break 0.3.0 for a user or that are not met by the decision.",
+        "status": "done",
+        "completedAt": "2026-12-28T21:26:18.883Z",
+        "note": "The release preparation meets Plan the release of 0.3.0 (and Push 0.3.0 after the plan without asking again): the earlier blocking `bun test` failure in `release-version` is fixed in `src/infrastructure/agents/controller.ts` (initial `\"skills\"` report updates `instance.context.key` via `reportedSkills`), and `bun run check`, `bun run typecheck`, full `bun test` (688/688 pass, including `src/agent-setup.test.ts`), `npm pack --dry-run` (`software-atelier-0.3.0.tgz`, 248 files, no `.env`/`.atelier`), and `bun run check:binary` (8/8 pass) all succeed with nothing pushed or published. All four prior steps (`release-checks`, `release-upgrade-trial`, `release-notes`, `release-version`) have no blocking problems. Minor items that can stay: Core v7 instructions in `src/application/core-upgrades.ts` do not note that `urlPath`, `selector`, and `containerComponent` are nested under `context`/`target` in `comments/*.json` (`release-upgrade-trial`), and `.github/workflows/publish.yml` still uses `--generate-notes` for the GitHub Release (`release-notes`).",
         "role": "reviewer",
         "dependsOn": [
-          "lost-show"
+          "release-checks",
+          "release-upgrade-trial",
+          "release-notes",
+          "release-version"
         ],
         "carriesOut": [
-          "problem-unanchored-only-in-page"
+          "problem-old-release"
         ],
         "acceptance": [
-          "No comment whose text is still there is called lost",
-          "All four places agree about each comment",
-          "All tests pass"
+          "The review says whether the preparation meets [Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0).",
+          "Every problem found is named with the step it is about."
+        ],
+        "result": {
+          "next": "The working tree has uncommitted release-preparation changes (`package.json`, `CHANGELOG.md`, `src/infrastructure/agents/controller.ts`, `scripts/check-agents-binary.ts`, `scripts/compare-agent-models.ts`, `src/grilling.test.ts`, `src/infrastructure/agents/pi/outputs.test.ts`, plus `.atelier/` updates) that must be committed before pushing `main` in `release-push-and-publish`.",
+          "changes": {
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [
+              "page:solution-sent-agent-project-files"
+            ],
+            "size": 4924
+          },
+          "checks": [
+            {
+              "check": "The review says whether the preparation meets [Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0).",
+              "result": "passed"
+            },
+            {
+              "check": "Every problem found is named with the step it is about.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-e2e19151.2"
+        },
+        "rounds": {
+          "max": 3,
+          "sent": [
+            {
+              "at": "2026-12-28T21:09:32.335Z",
+              "text": "The preparation does not yet meet Plan the release of 0.3.0 (and Push 0.3.0 after the plan without asking again): while release-checks, release-upgrade-trial, and release-notes meet the decision and nothing was pushed or published, release-version has two blocking issues. In release-version, `bun run check:binary` (required by `docs/maintainers/how-to/releasing.md` and `.github/workflows/ci.yml`) fails at `scripts/check-agents-binary.ts:280` because `PUT roles/editor/settings` omits `maxContextTokens: null`, and `bun run check` emits 10 Biome warnings in `src/grilling.test.ts` and `src/infrastructure/agents/pi/outputs.test.ts` that would appear in CI and release logs.",
+              "about": [
+                "release-version"
+              ]
+            },
+            {
+              "at": "2026-12-28T21:17:08.673Z",
+              "text": "The preparation does not yet meet Plan the release of 0.3.0 (and Push 0.3.0 after the plan without asking again): the two earlier findings in release-version are fixed (`bun run check` has 0 warnings, `bun run check:binary` passes all 8 checks, plus `bun run typecheck`, `bun run export:pages`, and `npm pack --dry-run` pass), and release-checks, release-upgrade-trial, and release-notes meet the decision with nothing pushed or published, but release-version has one blocking failure in `bun test`. Full `bun test` fails deterministically (687 pass, 1 fail) at `src/agent-setup.test.ts:166` (`ESRCH` on `process.kill(first, 0)`) because `src/infrastructure/agents/controller.ts` includes `knownSkills` (initially `[]`) in `contextKey(roleId)` before the first instance sends `case \"skills\"`, causing the controller to treat the instance's context as stale and shut down the instance and its MCP server right after its first task—which will fail CI and `.github/workflows/publish.yml` and breaks first-task warm reuse in realistic use. Minor items that can stay: Core v7 upgrade instructions in `src/application/core-upgrades.ts` do not note that `urlPath`, `selector`, and `containerComponent` are nested under `context`/`target` in `comments/*.json` (release-upgrade-trial), and `.github/workflows/publish.yml` still uses `--generate-notes` for the GitHub Release (release-notes).",
+              "about": [
+                "release-version"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "release-push-and-publish",
+        "title": "Push and publish 0.3.0 after the user's go-ahead",
+        "description": "Only after the user gives the go-ahead following the review: commit the release preparation, push to `main`, and let `.github/workflows/publish.yml` publish to npm and create the GitHub Release `v0.3.0`. Report the run and its result. If the user has not given the go-ahead, finish this step as waiting for the answer.",
+        "status": "pending",
+        "role": "implementer",
+        "dependsOn": [
+          "release-review"
+        ],
+        "carriesOut": [
+          "problem-old-release"
+        ],
+        "acceptance": [
+          "The push happened only after the user's go-ahead.",
+          "The workflow run and its result are reported."
         ]
       },
       {
-        "id": "reviews-in-order",
-        "title": "Let reviews of the same steps run one after the other",
-        "description": "Two reviews of a plan overlap if neither waits for the other, and both look at the same step. Both can then find something in it at the same time, and the second findings wait for a click.\n\n- **The rule.** A review looks at the steps before it, directly or through other steps, up to an earlier review. Put it into one function next to `isReview` in `src/playbooks/hyperagentic/plan-review.ts`. `chains.ts` already works out which steps a review covers, so use one function for both if they mean the same.\n- **The warning.** `atelier validate` gets a warning in `validators.ts` for each pair of reviews that overlap. It names both reviews and a step that both look at, and suggests to let one depend on the other. Finished, archived, and skipped steps do not count.\n- **The instructions.** Whoever writes a plan learns the rule from the Plan template and the task that writes a plan (`templates.ts`), next to the sentence about adding a reviewer. The task that adds steps for a problem (`chain-tasks.ts`) says it as well.\n- Nothing changes in how findings go back. If two reviews still overlap, the second findings wait for your click, as today.\n- Describe the rule where the documentation explains the rounds of a review.\n\n**Example:** \"Review the code\" and \"Review the documentation\" both depend on \"Rename the commands\". The warning asks to let the second one depend on the first. Two reviews of two different problems, which share no step, cause no warning.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
+        "id": "sent-agent-leaves-project-files",
+        "title": "Tell a sent agent that its sender takes care of the project files",
+        "description": "Carry out [A sent agent leaves project files to its sender](/initiatives/software-atelier/views/decisions#record-a-sent-agent-leaves-project-files-to-its-sender). A sent agent has no claim (`claimId: \"\"` in `send()`), so in `src/infrastructure/agents/controller.ts` `place()` must answer a `work.sentBy` agent without calling the service, both for taking and for giving back: the agent that sent it takes care of the project files. `atelier_project_files` in `src/infrastructure/agents/pi/tools.ts` has to show that answer also when giving back, instead of its own two texts. Say the same in the instructions for sent agents (`sentPrompt`), because `TASK_INSTRUCTIONS` tells every agent to take the files. An agent with its own task, also a researcher, keeps the behaviour it has. Add a test with a sent researcher in `src/agent-researcher.test.ts`, and say it in `docs/user/reference/built-in-agents.md` under \"The researcher\".",
+        "status": "done",
+        "completedAt": "2026-12-28T21:26:51.866Z",
+        "note": "Updated `place()` and `sentPrompt` in `src/infrastructure/agents/controller.ts` and `atelier_project_files` in `src/infrastructure/agents/pi/tools.ts` so sent agents are told their sender takes care of the project files without calling the service. Added a test in `src/agent-researcher.test.ts`, documented the behavior in `docs/user/reference/built-in-agents.md`, and verified that `bun test src/agent-researcher.test.ts`, `bun run typecheck`, and `bun run check` pass.",
+        "role": "implementer",
         "dependsOn": [],
         "carriesOut": [
-          "problem-two-reviews"
+          "problem-sent-agent-project-files"
         ],
         "acceptance": [
-          "Tests cover the example, reviews that wait for each other through other steps, reviews of different steps, and steps that an earlier review already covers",
-          "The plan of this workspace causes no warning, or the warning is right and the plan is corrected",
-          "The template, the task for a problem, and the documentation say the same",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
-      },
-      {
-        "id": "small-steps",
-        "title": "Tell whoever writes a plan to write small steps",
-        "description": "Each turn of an agent sends its whole context to the model, so a long step gets slower and more expensive toward its end. A new step starts with an empty context. Nothing tells the architect to use this today.\n\n- Add the rule to the instructions of the architect (`src/playbooks/hyperagentic/roles.ts`), to the Plan template and the prompt of **Write the plan from the pages** (`templates.ts`), and to the task that adds steps for a problem (`chain-tasks.ts`). It is one text, so write it once and use it in these places. The step before this one changes the same sentences.\n- **When to split:** the work repeats for many files, or it has parts that somebody can check on their own. **When not to:** the parts only work together, or an agent would have to read the same files again for each part.\n- **What each step needs:** it ends with a project that works, and its acceptance can be checked without the later steps. If a check is only right after the last step, only the last step has it.\n- Steps that change the same files depend on each other, so that two agents do not edit them at the same time.\n- A grilling of a plan also looks for steps that are too large.\n- Check that a step really starts with an empty context if the same agent did the step before it. If it does not, stop and write down what you found, because the decision builds on it.\n- Describe it in the documentation where the steps of a plan are explained.\n\n**Example:** a word has to change in 80 files. The architect writes four steps with 20 files each, and each one depends on the one before. The check that the old word is gone belongs to the fourth.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. Try crashes only in temporary workspaces, never in this one.",
-        "status": "pending",
-        "role": "engineer",
-        "dependsOn": [
-          "reviews-in-order"
+          "A sent researcher that calls `atelier_project_files`, with `take` true and with `take` false, gets no error but the answer that the agent that sent it takes care of the project files, and the files are not taken or given back for it.",
+          "The instructions that a sent agent gets with its question say not to take the project files, because the agent that sent it takes care of them.",
+          "An agent with its own task takes and gives back the project files as before.",
+          "A test in `src/agent-researcher.test.ts` covers both calls and the instructions.",
+          "`docs/user/reference/built-in-agents.md` says that a sent researcher leaves the project files to the agent that sent it.",
+          "`bun test src/agent-researcher.test.ts`, `bun run typecheck`, and `bun run check` pass."
         ],
-        "carriesOut": [
-          "problem-long-task-context"
-        ],
-        "acceptance": [
-          "The architect, the template, the prompt, and the task for a problem use the same text, and a test keeps it that way",
-          "The text has the example, says when to split and when not to, and is short, because agents get it with each plan",
-          "A test shows that a step starts with an empty context after another step of the same agent",
-          "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        "result": {
+          "changes": {
+            "files": [
+              "docs/user/reference/built-in-agents.md",
+              "src/agent-researcher.test.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/pi/tools.ts"
+            ],
+            "fileCount": 4,
+            "artifacts": [],
+            "size": 4954
+          },
+          "checks": [
+            {
+              "check": "A sent researcher that calls `atelier_project_files`, with `take` true and with `take` false, gets no error but the answer that the agent that sent it takes care of the project files, and the files are not taken or given back for it.",
+              "result": "passed"
+            },
+            {
+              "check": "The instructions that a sent agent gets with its question say not to take the project files, because the agent that sent it takes care of them.",
+              "result": "passed"
+            },
+            {
+              "check": "An agent with its own task takes and gives back the project files as before.",
+              "result": "passed"
+            },
+            {
+              "check": "A test in `src/agent-researcher.test.ts` covers both calls and the instructions.",
+              "result": "passed"
+            },
+            {
+              "check": "`docs/user/reference/built-in-agents.md` says that a sent researcher leaves the project files to the agent that sent it.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun test src/agent-researcher.test.ts`, `bun run typecheck`, and `bun run check` pass.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-94ad77f9.1"
+        }
       }
     ],
     "archivedSteps": [],
     "checks": [
       {
-        "id": "check-names",
-        "label": "No old names",
-        "description": "The check for names finds no old word in code, labels, help texts, instructions, and documentation, except where a reason is written down.",
-        "command": "bun test src/names.test.ts",
-        "kind": "fitness-function"
-      },
-      {
-        "id": "check-tests",
-        "label": "All tests",
-        "description": "Everything that worked before still works.",
+        "id": "chk-release-full-suite-20261228",
+        "label": "Full test suite (timeout >= 600s)",
+        "description": "Run with a command timeout of at least 600s (never 120s) so the suite completes without timing out and retrying.",
         "command": "bun test",
         "kind": "acceptance"
       },
       {
-        "id": "check-types",
-        "label": "Types",
-        "description": "The code compiles, including the embedded Playbook and the extension from the tests.",
+        "id": "chk-release-typecheck-20261228",
+        "label": "Typecheck",
         "command": "bun run typecheck",
         "kind": "invariant"
       },
       {
-        "id": "check-format",
-        "label": "Format and lint",
-        "description": "Code and documentation follow the rules of the project.",
+        "id": "chk-release-lint-20261228",
+        "label": "Lint and format",
         "command": "bun run check",
-        "kind": "acceptance"
+        "kind": "invariant"
       },
       {
-        "id": "check-workspace",
-        "label": "This workspace",
-        "description": "The workspace is valid, without errors and warnings.",
+        "id": "chk-release-validate-20261228",
+        "label": "Strict workspace validation",
         "command": "bun run src/bin.ts validate --strict --workspace .atelier",
-        "kind": "acceptance"
-      },
-      {
-        "id": "check-binary",
-        "label": "Linux program",
-        "description": "The program for one file still builds and runs agents.",
-        "command": "bun run check:binary",
-        "kind": "acceptance"
+        "kind": "invariant"
       }
     ],
     "measures": [
       {
-        "id": "m-chain-gaps",
-        "name": "Open problems whose next action is wrong or missing in the list",
-        "target": "0",
-        "timeframe": "At the end of this plan",
-        "dataSource": "The final review compares the list with the pages"
-      },
-      {
-        "id": "m-chain-keep",
-        "name": "Pages that you clear by hand when you close an iteration",
-        "target": "0",
-        "timeframe": "At the next iteration",
-        "dataSource": "The dialog Close iteration"
-      },
-      {
-        "id": "m-chain-words",
-        "name": "Comments from you about a confusing or wrong word",
-        "target": "At most 2",
-        "timeframe": "In the two weeks after this plan",
-        "dataSource": "Comments in this workspace"
+        "id": "meas-release-0-3-0-20261228",
+        "name": "Version 0.3.0 is published and works for a workspace from 0.2.0",
+        "target": "npm has 0.3.0, the GitHub Release v0.3.0 exists, and a workspace from 0.2.0 reaches the upgrade prompt",
+        "timeframe": "After the final report"
       }
     ],
-    "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T11:31:33.504Z"
+    "reportInstruction": "Run the full `bun test` suite (with a command timeout of at least 600s, never 120s), `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` once after all steps and the review pass, and submit the build report. Report whether the push happened and what the workflow run and its result were; if CI failed, say what failed.",
+    "updatedAt": "2026-12-28T21:26:51.866Z"
   },
-  "updatedAt": "2026-12-28T12:03:16.323Z"
+  "updatedAt": "2026-12-28T21:26:51.951Z"
 }

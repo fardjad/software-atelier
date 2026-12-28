@@ -1,0 +1,29 @@
+{
+  "id": "fresh-reviews-at-risk-boundaries",
+  "collection": "decisions",
+  "data": {
+    "id": "fresh-reviews-at-risk-boundaries",
+    "title": "Fresh-context reviewers run at risk-based boundaries",
+    "verdict": "When authoring a plan, the planner (architect) places reviewer steps at risk-based boundaries rather than automatically after every problem. At runtime, independent reviews always start with a fresh context.",
+    "rationale": "Fresh eyes catch defects that a warm implementation session overlooks, while placing reviews by risk avoids fixed review overhead on small, low-risk changes.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
+    "problems": [
+      "problem-cold-start-and-cache-loss"
+    ],
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "plan"
+    ],
+    "updatedAt": "2026-12-28T19:15:00.000Z",
+    "approval": {
+      "kind": "comment",
+      "commentId": "cmt-a821516b",
+      "quote": "Let's lock this in too",
+      "at": "2026-12-28T19:13:23.860Z"
+    }
+  },
+  "updatedAt": "2026-12-28T19:15:00.000Z"
+}

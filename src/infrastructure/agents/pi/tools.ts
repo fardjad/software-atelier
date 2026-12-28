@@ -293,11 +293,15 @@ export function addAtelierTools(
       const note = await takeFiles(signal);
       return { text: note ?? "Nobody else changes project files now." };
     }
-    const { kept } = (await call("place", { release: true })) as PlaceAnswer;
+    const { kept, note } = (await call("place", {
+      release: true,
+    })) as PlaceAnswer;
     return {
-      text: kept
-        ? "You keep them until your task is done, because the task changes project files."
-        : "Others can change project files again.",
+      text:
+        note ??
+        (kept
+          ? "You keep them until your task is done, because the task changes project files."
+          : "Others can change project files again."),
     };
   });
   add(

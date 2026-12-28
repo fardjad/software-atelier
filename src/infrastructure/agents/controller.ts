@@ -165,7 +165,7 @@ type Instance = Mutable<AgentInstance> & {
   context?: {
     readonly threads: Set<string>;
     /** The model, instructions, and tool settings that it was made with. */
-    readonly key: string;
+    key: string;
     /** What it read, with the revisions. */
     readonly seen: Map<string, string>;
     execution?: string;
@@ -173,6 +173,8 @@ type Instance = Mutable<AgentInstance> & {
     lastStepId?: string;
     gitBaseline?: GitBaseline | null;
   };
+  /** Set once the instance has reported the skills it loaded at startup. */
+  reportedSkills?: true;
   /** Live session context occupancy from `agent_settled`, or `null` if unknown (fail-closed). */
   liveContextTokens: number | null;
   /** The settings that it works with, as far as a reload can change them. */
@@ -416,6 +418,12 @@ export function createController(options: {
         const skills = data as FromInstance["skills"];
         knownSkills = skills.names.toSorted();
         skillProblems = skills.problems;
+        if (!instance.reportedSkills) {
+          instance.reportedSkills = true;
+          if (instance.context) {
+            instance.context.key = contextKey(instance.roleId);
+          }
+        }
         saveFound({ skills: skills.names });
         break;
       }
@@ -447,6 +455,11 @@ export function createController(options: {
     work: Work,
     { release, checks }: PlaceCall,
   ): Promise<PlaceAnswer> => {
+    if (work.sentBy) {
+      return {
+        note: "The agent that sent you takes care of the project files.",
+      };
+    }
     const { claimId } = work;
     if (release) {
       if (work.place !== "checks") return { kept: true };
@@ -2047,7 +2060,7 @@ const sentPrompt = (question: string) =>
 
 ${question.trim()}
 
-Your last message is the answer, and nothing else that you write reaches the agent. Keep it short, quote the exact words that matter, and say where the full text is, with the path of the file. If only a command printed it, save its output in a file in ${tmpdir()} first. Say so if you did not find something.`;
+Your last message is the answer, and nothing else that you write reaches the agent. Keep it short, quote the exact words that matter, and say where the full text is, with the path of the file. If only a command printed it, save its output in a file in ${tmpdir()} first. Say so if you did not find something. Do not take the project files, because the agent that sent you takes care of them.`;
 
 /** The whole answer to a message is in the record. */
 const MAX_ANSWER = 2_000;

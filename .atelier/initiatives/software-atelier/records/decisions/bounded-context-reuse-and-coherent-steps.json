@@ -1,0 +1,29 @@
+{
+  "id": "bounded-context-reuse-and-coherent-steps",
+  "collection": "decisions",
+  "data": {
+    "id": "bounded-context-reuse-and-coherent-steps",
+    "title": "Author coherent steps and reuse one warm instance when economical and valid",
+    "verdict": "At planning time, merge unnecessarily fragmented steps that touch the same subsystem and working set into one independently verifiable step. At runtime, reuse a matching idle instance's context across compatible tasks of the same execution when the context is still economical and valid (below a per-agent configurable context/compaction threshold tuned for the selected model, sending a change notice and new task boundary), and fall back to a fresh context otherwise; independent reviews always start fresh.",
+    "rationale": "Running a plan end-to-end with one warm model is significantly cheaper than cold-starting fragmented steps, while keeping warm reuse optional, bounded, and separate from comment thread ordering preserves correctness and avoids deadlocks.",
+    "reversalCost": "moderate",
+    "status": "accepted",
+    "topic": "Signals and tasks",
+    "problems": [
+      "problem-cold-start-and-cache-loss"
+    ],
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "plan"
+    ],
+    "updatedAt": "2026-12-28T19:15:00.000Z",
+    "approval": {
+      "kind": "comment",
+      "commentId": "cmt-bbf49b57",
+      "quote": "We optimize the plan as explained in other comments (tests and reviews) and do Alternative A (Merge unnecessarily fragmented steps at planning time) when authoring a plan. Then we'll have one instance do bounded warm reuse.",
+      "at": "2026-12-28T19:13:23.860Z"
+    }
+  },
+  "updatedAt": "2026-12-28T19:15:00.000Z"
+}

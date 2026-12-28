@@ -1,0 +1,43 @@
+{
+  "id": "q-release-goahead",
+  "collection": "questions",
+  "data": {
+    "id": "q-release-goahead",
+    "phase": "discuss",
+    "title": "Is the push after the plan already approved?",
+    "prompt": "You wrote on [When to release version 0.3.0](page:solution-old-release): \"I want to bump the version to 0.3.0 and then after executing the plan push to master and wait until CI is green, the binaries are released, and npm is published and no error or warning is logged.\"\n\n[Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0) says nothing is pushed and nothing is published to npm until you give a separate go-ahead after the checks.\n\n**Example:** you install Atelier after the push and get 0.3.0 with the new names, and npm has 0.3.0 for good. The first push may also reveal failures that CI has not shown yet, because the full suite never ran green on GitHub.\n\nThe branch on GitHub is `main`, not `master`.",
+    "kind": "single-choice",
+    "reversalCost": "one-way",
+    "options": [
+      {
+        "id": "go-ahead",
+        "label": "Yes, push after the plan without asking again",
+        "description": "When the checks in the plan pass, push to `main` without another question and watch the release.",
+        "recommended": true
+      },
+      {
+        "id": "ask",
+        "label": "No, ask me once more after the checks",
+        "description": "The plan's step 6 waits for a separate go-ahead, as the decision says."
+      },
+      {
+        "id": "push-before-release",
+        "label": "Push now without a release",
+        "description": "The commits go to `main` with the version still on 0.2.0. The version bump and step 6 wait."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "go-ahead"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T20:57:08.695Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T20:20:00.000Z",
+    "updatedAt": "2026-12-28T20:57:08.695Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-28T20:57:08.830Z"
+}

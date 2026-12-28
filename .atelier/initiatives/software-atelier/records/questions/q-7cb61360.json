@@ -1,0 +1,39 @@
+{
+  "id": "q-7cb61360",
+  "collection": "questions",
+  "data": {
+    "id": "q-7cb61360",
+    "phase": "discuss",
+    "title": "Replace \"Commits are pushed and the release waits\"?",
+    "prompt": "You wrote that the decision \"Commits are pushed and the release waits\" is no longer valid and that you want to plan and release. That decision was about the first 57 commits: it kept the version at 0.3.0 unpublished. Earlier, a question \"Publish version 0.3.0 now?\" (q-release-030) was answered \"Wait\".\n\nI cannot replace a decision myself. If you replace it, I can record the new decision and set up the plan.\n\nThe replacement would say: push the commits that are on this machine, set `package.json` to 0.3.0, and let the workflow publish to npm and create the GitHub Release `v0.3.0`. Before the push: check for sensitive data, try the upgrade on a workspace from 0.2.0, and write release notes about the new names. This cannot be undone.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Replace it: plan and release 0.3.0",
+        "description": "I withdraw \"Commits are pushed and the release waits\", record a new decision for releasing 0.3.0, and write the plan. No push or npm publish until the checks pass.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Replace it: plan only",
+        "description": "The new decision says that releasing 0.3.0 is the goal, but the push and the npm publish wait for a separate go-ahead from you after the checks.",
+        "recommended": false
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-2"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T20:10:17.063Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T20:09:05.494Z",
+    "updatedAt": "2026-12-28T20:10:17.063Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-28T20:10:17.240Z"
+}

@@ -1,0 +1,138 @@
+{
+  "id": "grill-plan-efficient-execution",
+  "collection": "grillings",
+  "data": {
+    "id": "grill-plan-efficient-execution",
+    "page": "plan-efficient-execution",
+    "title": "Plan: coherent steps, scoped checks, and bounded warm context reuse",
+    "phase": "plan",
+    "dependsOn": [
+      "page:plan-efficient-execution"
+    ],
+    "status": "clear",
+    "repeat": true,
+    "maxRounds": 5,
+    "startedAt": "2026-12-28T19:36:26.127Z",
+    "finishedAt": "2026-12-28T19:39:54.390Z",
+    "executedAt": "2026-12-28T19:40:47.223Z",
+    "rounds": [
+      {
+        "by": "interview",
+        "summary": "Checked all 6 steps of plan-efficient-execution against the codebase, dependencies, and accepted decisions. Corrected four concrete implementation details directly in the plan; no user choices were left open.",
+        "found": [
+          "Added WRITTEN_STEP_FIELDS (schemas.ts:490) to step 3 so adding contextGroup to planStepSchema satisfies the exhaustive type check.",
+          "Named src/infrastructure/agents/protocol.ts in step 2 for the IPC contract carrying maxContextTokens and explicit occupancy invalidation.",
+          "Clarified in step 4 to add a separate Git baseline helper while keeping filesChangedSince intact for nameChanges() on web-app disconnect.",
+          "Added a controller-restart note on plan-efficient-execution.md because steps 2-4 modify controller.ts and pi/instance.ts."
+        ],
+        "questions": [],
+        "at": "2026-12-28T19:37:14.678Z",
+        "changes": {
+          "items": [
+            {
+              "before": "1f689b948f8e",
+              "after": "bb3497247b1f",
+              "id": "role-context-threshold-and-occupancy"
+            },
+            {
+              "before": "ef3283a5a348",
+              "after": "811284f6f10b",
+              "id": "task-affinity-and-review-role-delivery"
+            },
+            {
+              "before": "af94f406a383",
+              "after": "6469def3bbc5",
+              "id": "controller-warm-dispatch-and-git-baseline"
+            }
+          ],
+          "text": {
+            "before": "f88aecfb0b06",
+            "after": "f7ceba085807"
+          }
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "The dependency graph is sound and the two opening steps have no file overlap, but three fixes are needed before execution for the integration gate, final-report timeout, and live maxContextTokens settings reload.",
+        "found": [
+          "Add an affected-subsystem integration gate on controller-warm-dispatch-and-git-baseline (running claim-routing, Hub RPC, Pi occupancy, and controller tests together before review, while keeping the full suite in the final report).",
+          "Wire the timeout requirement (>180s) into the final report check / reportInstruction (and its acceptance) rather than only researcher guidance, since an editor running the final report check directly gets bare bun test.",
+          "Cover live settings reload for maxContextTokens in role-context-threshold-and-occupancy: controller.ts compares loadedSettings() to decide whether to reload a running worker, so changing only maxContextTokens must trigger reload and have a scoped test."
+        ],
+        "minor": [
+          "Align plan-efficient-execution.md with docs-efficient-execution (which runs src/docs.test.ts, check, and validate --strict without typecheck, or add typecheck)."
+        ],
+        "questions": [],
+        "at": "2026-12-28T19:38:09.457Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Addressed all three findings and the minor alignment point from round 2 in page:plan-efficient-execution and record:plan:default.",
+        "found": [
+          "Added the affected-subsystem integration gate (claim-routing, Hub RPC, Pi occupancy, and controller tests together) to controller-warm-dispatch-and-git-baseline before review.",
+          "Wired the >=600s timeout requirement directly into chk-full-suite-20261228 and reportInstruction.",
+          "Added loadedSettings() live worker reload for maxContextTokens (with a threshold-only reload test) to role-context-threshold-and-occupancy.",
+          "Aligned plan-efficient-execution.md verification policy with steps 1-3, step 4 integration gate, step 5 docs, and final report."
+        ],
+        "questions": [],
+        "at": "2026-12-28T19:38:48.400Z",
+        "changes": {
+          "items": [
+            {
+              "before": "bb3497247b1f",
+              "after": "372605e2b497",
+              "id": "role-context-threshold-and-occupancy"
+            },
+            {
+              "before": "6469def3bbc5",
+              "after": "29e988defcf0",
+              "id": "controller-warm-dispatch-and-git-baseline"
+            }
+          ],
+          "plan": {
+            "before": "6e0d801402fa",
+            "after": "9f3fb2993668"
+          },
+          "text": {
+            "before": "f7ceba085807",
+            "after": "27bea550e233"
+          }
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "The round 3 corrections are in place. Step 4 gates the fresh review on broader affected-subsystem checks, the report task receives both 600s timeout instructions, and step 2 requires a threshold-only reload test through loadedSettings().",
+        "found": [],
+        "minor": [
+          "The plan page says \">180s, e.g. 600s\" for the final suite, while the executable record requires at least 600s. Use the same minimum in both places."
+        ],
+        "questions": [],
+        "at": "2026-12-28T19:39:33.593Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Aligned the final-report timeout wording on plan-efficient-execution.md to match the >= 600s minimum in record:plan:default.",
+        "found": [],
+        "minor": [
+          "Updated plan-efficient-execution.md from \">180s, e.g. 600s\" to \"at least 600s\" to match record:plan:default."
+        ],
+        "questions": [],
+        "at": "2026-12-28T19:39:54.390Z",
+        "changes": {
+          "items": [],
+          "text": {
+            "before": "27bea550e233",
+            "after": "4eebb5b78258"
+          }
+        }
+      }
+    ]
+  },
+  "updatedAt": "2026-12-28T20:59:46.316Z"
+}

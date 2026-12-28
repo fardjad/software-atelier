@@ -11,7 +11,7 @@
     "topic": "Signals and tasks",
     "dependsOn": [
       "you-can-choose-the-agent-for-a-task",
-      "related-tasks-share-a-context"
+      "bounded-context-reuse-and-coherent-steps"
     ],
     "linkedPhases": [
       "discuss"

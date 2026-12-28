@@ -1,0 +1,29 @@
+{
+  "id": "scoped-tests-and-integration-gates",
+  "collection": "decisions",
+  "data": {
+    "id": "scoped-tests-and-integration-gates",
+    "title": "Intermediate steps run scoped tests; broader checks at integration gates; full suite in final report",
+    "verdict": "When authoring a plan, the planner (architect) assigns verification at three levels instead of requiring the full test suite on every step: implementation steps run only their relevant tests and step-specific acceptance checks; risky integration boundaries run broader checks covering affected subsystems; and the full test suite and plan-level checks run once on the completed plan in the final report.",
+    "rationale": "Running the full 3-minute test suite on every intermediate step caused repeated 120s timeouts and >5-minute waits that expired Anthropic prompt caches ($2.81+ incremental cost in one step alone) while duplicating checks that the final report already runs.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
+    "problems": [
+      "problem-cold-start-and-cache-loss"
+    ],
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss",
+      "plan"
+    ],
+    "updatedAt": "2026-12-28T19:15:00.000Z",
+    "approval": {
+      "kind": "comment",
+      "commentId": "cmt-d091906d",
+      "quote": "Let's lock this in",
+      "at": "2026-12-28T19:13:23.860Z"
+    }
+  },
+  "updatedAt": "2026-12-28T19:15:00.000Z"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "cmt-3b3c20f2",
+  "phase": "plan",
+  "target": {
+    "kind": "page",
+    "id": "release-0-3-0",
+    "label": "Plan the release of version 0.3.0"
+  },
+  "author": "human",
+  "body": "I had a realization. Mistral nano is awful. We should use:\n\ndeepseek/deepseek-v4.1-flash-1214 for cheap models",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/release-0-3-0"
+  },
+  "createdAt": "2026-12-28T20:40:07.097Z",
+  "signalId": "sig-76f18131",
+  "resolutionNote": "Switched the researcher role of this initiative from mistralai/mistral-5-nano to deepseek/deepseek-v4.1-flash-1214 (`.atelier/initiatives/software-atelier/roles/researcher.json`) and gave the comparison script the same default (`scripts/compare-agent-models.ts`). Commented on page release-0-3-0 with the details and the one remaining place where Mistral Nano still appears: the saved older comparison output in `scripts/measurements/agent-models.json`.",
+  "resolvedAt": "2026-12-28T20:40:57.764Z",
+  "handledBy": "editor"
+}

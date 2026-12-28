@@ -1,0 +1,22 @@
+{
+  "id": "cmt-6ed80eea",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-old-release",
+    "label": "When to release version 0.3.0"
+  },
+  "author": "human",
+  "body": "I want to publish the changes now",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-old-release"
+  },
+  "createdAt": "2026-12-28T20:07:02.392Z",
+  "signalId": "sig-16b7fe07",
+  "handledBy": "editor",
+  "resolutionNote": "Asked whether to publish 0.3.0 now; you answered \"Wait\". Nothing was pushed or published, and `package.json` stays at 0.2.0 with 59 local commits.",
+  "resolvedAt": "2026-12-28T20:07:33.264Z"
+}

@@ -18,10 +18,11 @@
     ],
     "updatedAt": "2026-12-28T12:14:32.562Z",
     "approval": {
+      "confirmedAt": "2026-12-28T12:34:22.713Z",
       "kind": "quote",
       "quote": "I think we should only support/maintain atelier outputs in terms of parsing (so the cli should output llm efficient text, and if needed we can have special parsers for atelier related things). Anything outside of that should be sent to the model.",
       "at": "2026-12-28T12:14:32.564Z"
     }
   },
-  "updatedAt": "2026-12-28T12:14:32.562Z"
+  "updatedAt": "2026-12-28T12:34:22.713Z"
 }

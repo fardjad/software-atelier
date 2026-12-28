@@ -1,0 +1,33 @@
+{
+  "id": "cmt-a821516b",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my7nevny",
+    "label": "\"One reviewer per problem Change to risk-based re…\" (Keep, cut, and change)",
+    "selector": "#page-solution-bundled-context",
+    "textSelection": {
+      "quote": "One reviewer per problem Change to risk-based review boundaries",
+      "containerComponent": "markdown-viewer",
+      "heading": "Keep, cut, and change",
+      "pageSlug": "solution-bundled-context",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "Let's lock this in too",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-bundled-context",
+    "targetExcerpt": "One reviewer per problem Change to risk-based review boundaries"
+  },
+  "createdAt": "2026-12-28T19:06:38.305Z",
+  "signalId": "sig-9d0167ef",
+  "resolutionNote": "Locked in three accepted decisions (scoped-tests-and-integration-gates, fresh-reviews-at-risk-boundaries, bounded-context-reuse-and-coherent-steps) and cleaned up page:solution-bundled-context to keep only the locked-in decisions, coherent-step authoring rule, bounded warm-context dispatch policy, and decisions to reconcile.",
+  "resolvedAt": "2026-12-28T19:14:15.873Z",
+  "handledBy": "omp"
+}

@@ -293,6 +293,7 @@ try {
       outputLines: null,
       outputKb: null,
       outputShownLines: null,
+      maxContextTokens: null,
     },
     personal: { extensionsOn: ["rewrite.ts"] },
   });

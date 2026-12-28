@@ -1,0 +1,34 @@
+{
+  "id": "cmt-a17b27d1",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my7nu5lv",
+    "label": "\"Context still economical and valid?\" (Runtime dispatch policy)",
+    "selector": "#page-solution-bundled-context",
+    "textSelection": {
+      "quote": "Context still economical and valid?",
+      "suffix": "No → Fresh context → Execute and save i",
+      "containerComponent": "markdown-viewer",
+      "heading": "Runtime dispatch policy",
+      "pageSlug": "solution-bundled-context",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "I think for compaction threshold, we need to have some option to set for the agent so we can set the threshold to be economic based on the selected model",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-bundled-context",
+    "targetExcerpt": "Context still economical and valid?"
+  },
+  "createdAt": "2026-12-28T19:18:31.130Z",
+  "signalId": "sig-c4788851",
+  "resolutionNote": "Added per-agent configurable context/compaction threshold (tunable per selected model) to page:solution-bundled-context and record:decisions:bounded-context-reuse-and-coherent-steps.",
+  "resolvedAt": "2026-12-28T19:19:09.739Z",
+  "handledBy": "omp"
+}

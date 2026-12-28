@@ -1,0 +1,38 @@
+{
+  "id": "q-visible-chain-review-order",
+  "collection": "questions",
+  "data": {
+    "id": "q-visible-chain-review-order",
+    "phase": "discuss",
+    "title": "Should one group’s review hold back the next group?",
+    "prompt": "The plan lists a preferred order, but Atelier can start any step whose dependencies are satisfied. For example, the save changes work can proceed while the review of shorter outputs waits for a correction. With the current scheduler, a dependency on that review would also hold back the save work if the review fails. I recommend keeping independent groups available and adding dependencies only where a step needs an earlier result or changes the same files. In this plan, tracking pages that got a decision explicitly waits for crash recovery because it saves the page and its task together.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "only-real-dependencies",
+        "label": "Let independent groups continue",
+        "description": "Keep the suggested order and the actual dependencies. One group can proceed while the review of an independent group is active, waiting or failed.",
+        "recommended": true
+      },
+      {
+        "id": "wait-for-each-review",
+        "label": "Wait for each review to pass",
+        "description": "Add dependencies between successive groups. For example, the save changes group waits until the shorter-output review passes, including any corrections."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "only-real-dependencies"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T12:52:00.331Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T12:50:01.942Z",
+    "updatedAt": "2026-12-28T12:52:00.331Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T12:52:00.517Z"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "independent-plan-groups-can-continue",
+  "collection": "decisions",
+  "data": {
+    "id": "independent-plan-groups-can-continue",
+    "title": "Independent plan groups can continue",
+    "verdict": "In this plan, a group that has no dependency on another group can continue while the other group is under review or its review is waiting or failed. Steps still wait for earlier work that they need or that changes the same files.",
+    "rationale": "This keeps work available when a review asks for a correction. For example, preparation for crash recovery can start while the shorter-output review waits. Recording which pages got a decision still waits for crash recovery because the page and its task tracking must be saved together.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-two-reviews"
+    ],
+    "topic": "Plans, grillings, and reviews",
+    "dependsOn": [
+      "reviews-of-a-plan-run-one-after-the-other"
+    ],
+    "linkedPhases": [
+      "plan"
+    ],
+    "updatedAt": "2026-12-28T12:54:14.806Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-visible-chain-review-order",
+      "quote": "Let independent groups continue",
+      "at": "2026-12-28T12:52:00.331Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T12:54:14.806Z"
+}
