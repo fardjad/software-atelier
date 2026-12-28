@@ -3,7 +3,7 @@ import { CHAIN_RULES, QUESTION_RULE } from "./chain-rules.ts";
 import { STEP_SIZE_RULE } from "./plan-rules.ts";
 
 const ASK_RESEARCHER =
-  "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the researcher before you run it. Do short commands yourself, and check what the researcher quotes before you rely on it for a decision.";
+  "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the researcher before you run it — and use a timeout of at least 600s (never 120s) for full test runs or other long verification commands so they do not time out and retry. Do short commands yourself, and check what the researcher quotes before you rely on it for a decision.";
 
 const LINKS = `Atelier shows the way from each problem to its solution as a chain, and these links make it. ${CHAIN_RULES.join(" ")}`;
 
@@ -25,7 +25,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       systemInstructions:
         "Answer the question you were sent with. Be short, quote exactly, and say where the full text is. Do not edit files, do not decide, and say so if sources contradict each other.",
       answersAgents:
-        "Use it before a large output arrives, such as a full test run, a long log, a search across many files, or a long document. Say exactly what you want to know. Do not use it for short commands, or for a file that you have to read or edit yourself anyway.",
+        "Use it before a large output arrives, such as a full test run, a long log, a search across many files, or a long document. Say exactly what you want to know, and use a timeout of at least 600s (never 120s) for long verification commands so they do not time out and retry. Do not use it for short commands, or for a file that you have to read or edit yourself anyway.",
       defaults: { max: 2, costLimit: 0.25 },
     },
     {

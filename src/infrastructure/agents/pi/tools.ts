@@ -159,7 +159,7 @@ export const isRecordedElsewhere = (name: string): boolean =>
 const helperTool = ({ id, name, answersAgents }: Role): ToolInfo => ({
   name: `${HELPER_PREFIX}${id}`,
   label: `Ask the ${name.toLowerCase()}`,
-  description: `Sends the ${name.toLowerCase()} with a question and waits for a short answer. It looks in its own context, so what it reads does not fill yours. It knows nothing about your task, so say everything that it needs, such as commands and file names. ${answersAgents ?? ""}`,
+  description: `Sends the ${name.toLowerCase()} with a question and waits for a short answer. It looks in its own context, so what it reads does not fill yours. It knows nothing about your task, so say everything that it needs, such as commands, file names, and a timeout of at least 600s (never 120s) for long verification runs. ${answersAgents ?? ""}`,
   input: {
     type: "object",
     properties: {
