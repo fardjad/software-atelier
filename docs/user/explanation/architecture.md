@@ -92,7 +92,18 @@ A task can have a list of checks. The agent reports the result of each, and a ta
 
 A page or a record can depend on others. If the text of one of them changes, everything that directly depends on it is drifted: somebody has to check whether it still fits. What is further away is not marked. If the change matters there too, then the page in between changes as well, and that marks the next one.
 
-To notice this, Atelier saves a hash of the content of everything that a page or record depends on, at the time when it was last checked. These are in `dependencies.json`, on your machine.
+What a page depends on follows from what it says:
+
+- **It names a page of the phase before it** in `dependsOn`. Then it depends on what it names, on its parent page, and on the records that its text links to, such as decisions. A link in its text to another page does not count, because mentioning a page does not mean building on it.
+- **It names none.** Then it depends on all top pages of the phase before it, and on every page of its own or an earlier phase that its text links to.
+
+For example, two problems each have a discussion that names its problem. If you change the first problem, only its own discussion is drifted. A summary of all discussions that names no problem is drifted too.
+
+The embedded Playbook has two more rules that work in the same way. A source marks the pages that name it, or all top pages in Discover if no page does. A one-way door marks the models of the problems that it names in `problems`, or all models if it names none, and always the plan.
+
+A page that nobody has written yet, because it is empty or still has the text of its template, is never drifted. Closing an iteration marks nothing as drifted either. What was drifted because of something that stays is still drifted afterwards.
+
+To notice changes, Atelier saves a hash of the content of everything that a page or record depends on, at the time when it was last checked. These are in `dependencies.json`, on your machine.
 
 Saving a drifted page does not clear the mark, because the new text can be about something else. Somebody has to reconcile it, which confirms that it was checked. The state of a page follows from drift and from the rules of the Playbook: open, aligned, or settled.
 

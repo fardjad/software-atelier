@@ -23,9 +23,14 @@
         "id": "chain-links",
         "title": "Save what connects a chain",
         "description": "Add the links that are missing today. They are optional, so old data stays valid and nobody has to upgrade.\n\n- `PlanStep.carriesOut`: the slugs of the pages that a step carries out, usually problems. The steps of this plan already have it.\n- `Decision.problems`: the slugs of the problems that a decision is about. A link in the text is not enough, because a discussion also links to older decisions that it only builds on.\n- `Decision.noWork`: true if the decision ends the chains of these problems without steps.\n- Only the user decides not to act, and for which problems. Setting `noWork` on a decision that is accepted already therefore needs a new approval, as a changed verdict does. So does adding a problem to an accepted decision that has `noWork`. It is kept in `noWorkApproval`, so that the approval of the verdict stays, and an approval that is there already does not count again. A new decision needs nothing extra, because its approval covers `noWork` and its problems.\n- The card of a decision shows its problems, and whether it ends their chains without steps, also while it is proposed, because the user approves both with it. This comes together with the fields, so that nobody accepts what they cannot see.\n- A collection `chains` of the embedded Playbook, with one record for each problem. Its id is `chain-<slug>`, and the field `problem` has the slug. Saving a record with another id fails, so that a problem never gets two. The slug alone must not be the id: a text that contains the id of a record depends on it (`src/model/dependencies.ts`), so each link to the problem would also be one to this record. `needsModel` is true or false, and missing as long as the discussion has not said it.\n\nA question belongs to a chain if a page of the chain, which is its problem, a discussion, or a model, shows it with `[[hyperagentic:question:<id>]]`, or if the grilling of such a page asked it. This also counts after that grilling stopped, because its questions stay open. A new grilling of a page replaces the record of the old one. The new record therefore keeps the ids of the questions that are still open, in `earlierQuestions`, and they count like its own. A question on a page that two chains share counts for both.\n\nA problem brief and a model page also list every open question of their phase. A Tree Grilling page (`grilling-tree.tsx`) shows open questions as well, at the branch whose words they contain, so it counts as a page with such a list for the open questions of Discuss. A question that no placeholder shows and no grilling asked counts for each chain that has a page with such a list, so that a chain is never finished while one of its pages shows an open question. Workspaces from before can have such questions. Answering one, or putting it on a page with the placeholder, frees the other chains. Any other question belongs to no chain. The grilling of a page that was deleted does not count, so its open questions are ones that no grilling asked.\n\n`contentOf` of the plan and of decisions contains the new fields, so a change of them counts for drift. A record without them keeps its fingerprint. The plan of this workspace already has `carriesOut`, so the report and the grilling of this plan are drifted after the step. Reconcile exactly these two.\n\n`atelier validate` warns if a step, a decision, or a chain names a page that does not exist, if `noWork` is set without a problem, and if a plan has unfinished steps but none of them names a page. A page in an iteration exists.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T09:37:08.410Z",
+        "note": "Steps, decisions, and the new collection \"chains\" have the links. Only you can end a problem without work, also on a decision that you accepted before. The card of a decision shows its problems, and validation warns about missing links.",
         "role": "engineer",
         "dependsOn": [],
+        "carriesOut": [
+          "problem-visible-chain"
+        ],
         "acceptance": [
           "A test shows each warning, and none for a page that is in an iteration",
           "`atelier hyperagentic record upsert chains` saves whether a problem needs a model",
@@ -37,9 +42,70 @@
           "A proposed decision with `noWork` says before you accept it that it ends the chains of its problems",
           "The checks under **Before you finish** pass, and the step is committed locally"
         ],
-        "carriesOut": [
-          "problem-visible-chain"
-        ]
+        "result": {
+          "next": "chainIdOf and chainSchema are in schemas.ts, and allOpenQuestions in grilling-state.ts returns the open questions of a grilling with those of earlier ones. Which questions belong to a chain is only described so far: chain-state has to build it. The warning plan-names-no-page appears only if no step of the plan names a page, so a last review without pages is fine. Tests are in src/chains.test.ts.",
+          "changes": {
+            "files": [
+              "src/atelier.test.ts",
+              "src/chains.test.ts",
+              "src/decision-approval.test.ts",
+              "src/plan-page.test.ts",
+              "src/playbooks/hyperagentic/approvals.ts",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/collections.ts",
+              "src/playbooks/hyperagentic/decision-checks.ts",
+              "src/playbooks/hyperagentic/decision-problems.tsx",
+              "src/playbooks/hyperagentic/grilling-state.ts",
+              "src/playbooks/hyperagentic/grilling.ts",
+              "src/playbooks/hyperagentic/playbook.ts",
+              "src/playbooks/hyperagentic/schemas.ts",
+              "src/playbooks/hyperagentic/server.ts",
+              "src/playbooks/hyperagentic/validators.ts"
+            ],
+            "fileCount": 15,
+            "artifacts": [],
+            "size": 45331
+          },
+          "checks": [
+            {
+              "check": "A test shows each warning, and none for a page that is in an iteration",
+              "result": "passed"
+            },
+            {
+              "check": "`atelier hyperagentic record upsert chains` saves whether a problem needs a model",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run typecheck` passes",
+              "result": "passed"
+            },
+            {
+              "check": "Data without the new fields is still valid, and nothing that depends on it is drifted",
+              "result": "passed"
+            },
+            {
+              "check": "Saving whether a problem needs a model marks no page as drifted",
+              "result": "passed"
+            },
+            {
+              "check": "An agent cannot set `noWork` on an accepted decision without an approval of the user",
+              "result": "passed"
+            },
+            {
+              "check": "An agent cannot add a problem to an accepted decision with `noWork` without a new approval of the user",
+              "result": "passed"
+            },
+            {
+              "check": "A proposed decision with `noWork` says before you accept it that it ends the chains of its problems",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.1"
+        }
       },
       {
         "id": "chain-drift",
@@ -49,6 +115,9 @@
         "role": "engineer",
         "dependsOn": [
           "chain-links"
+        ],
+        "carriesOut": [
+          "problem-visible-chain"
         ],
         "acceptance": [
           "A test changes one of two problems, and only its own discussion is drifted",
@@ -63,9 +132,6 @@
           "A test closes an iteration that moves finished steps out of the plan. A note that depends on the plan and was aligned stays aligned, and one that was drifted because of the plan stays drifted",
           "A model that names its own discussion links in its text to another problem and to another model: a change of these does not mark it as drifted, and a change of a decision that it links to does",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain"
         ]
       },
       {
@@ -77,6 +143,9 @@
         "dependsOn": [
           "chain-links",
           "chain-drift"
+        ],
+        "carriesOut": [
+          "problem-visible-chain"
         ],
         "acceptance": [
           "A test covers each of the ten gaps, a chain without work, a step for two problems, and two parallel reviews of one step",
@@ -93,9 +162,6 @@
           "After a page was deleted, an open question from its grilling is treated as one that no grilling asked",
           "A Tree Grilling page shows a question of Model whose placeholder is in its text, and it lists its questions also if it has no branch",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain"
         ]
       },
       {
@@ -107,6 +173,10 @@
         "dependsOn": [
           "chain-state"
         ],
+        "carriesOut": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ],
         "acceptance": [
           "A test covers each cell of the table, and a page in two chains",
           "A finished plan does not settle a page that no step names",
@@ -116,10 +186,6 @@
           "A step that a review opened again keeps the page of the plan from being settled",
           "The help about the states of a page says the same as the table, without the word chain",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain",
-          "problem-settled-too-early"
         ]
       },
       {
@@ -131,16 +197,16 @@
         "dependsOn": [
           "chain-pages"
         ],
+        "carriesOut": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ],
         "acceptance": [
           "Core has no import and no word from the embedded Playbook",
           "A Playbook without these functions works as today",
           "A test reads the groups and the pages that can be added from the snapshot",
           "A test reads the text of the first gap of a group from the snapshot",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain",
-          "problem-settled-too-early"
         ]
       },
       {
@@ -151,6 +217,10 @@
         "role": "engineer",
         "dependsOn": [
           "chain-state"
+        ],
+        "carriesOut": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
         ],
         "acceptance": [
           "A test deletes archived steps, and a finished chain that is not in an iteration stays finished",
@@ -164,10 +234,6 @@
           "A new plan with a step that has the id, title, description, role, and acceptance of a finished one, but names another problem, is refused, and chain A keeps its step",
           "Saving a finished step again without `status` leaves it done, and a review can still open it again",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain",
-          "problem-settled-too-early"
         ]
       },
       {
@@ -179,6 +245,9 @@
         "dependsOn": [
           "chain-steps",
           "chain-pages"
+        ],
+        "carriesOut": [
+          "problem-visible-chain"
         ],
         "acceptance": [
           "Each gap leads to the place where it can be closed",
@@ -192,9 +261,6 @@
           "An extension replaces the template of the problem brief, and a page still has the text of that template: `list-chains` and the browser both say that the problem is not described yet",
           "The sidebar shows **Chains** above the pages of Discover",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain"
         ]
       },
       {
@@ -206,14 +272,14 @@
         "dependsOn": [
           "chain-list"
         ],
+        "carriesOut": [
+          "problem-visible-chain"
+        ],
         "acceptance": [
           "A problem, a discussion, a model, and a step of the plan each lead to the other parts of their chain",
           "A page without a chain shows no line",
           "The line fits on a narrow window",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain"
         ]
       },
       {
@@ -225,6 +291,9 @@
         "dependsOn": [
           "chain-groups"
         ],
+        "carriesOut": [
+          "problem-visible-chain"
+        ],
         "acceptance": [
           "Core has no import and no word from the embedded Playbook",
           "Dragging, selecting several pages, and the menu of a page work in both groupings, or are switched off where they make no sense",
@@ -232,9 +301,6 @@
           "A page that appears twice is selected in both places",
           "Each problem shows the first gap of its chain",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain"
         ]
       },
       {
@@ -246,6 +312,10 @@
         "dependsOn": [
           "chain-groups",
           "chain-steps"
+        ],
+        "carriesOut": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
         ],
         "acceptance": [
           "A test closes an iteration with one finished chain while the plan has other steps, and nothing of the others moves",
@@ -272,10 +342,6 @@
           "The same holds when a chain is archived and the page of the plan stays: a note that depends on the plan is not newly drifted, and one that was drifted because of it still is",
           "A page stays although its parent is archived, and a new page with the slug of that parent does not become its parent",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain",
-          "problem-settled-too-early"
         ]
       },
       {
@@ -289,6 +355,10 @@
           "chain-sidebar",
           "chain-list"
         ],
+        "carriesOut": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ],
         "acceptance": [
           "The browser and the CLI archive the same pages for the same choice",
           "You can add a page without a chain, also if nothing is settled",
@@ -301,10 +371,6 @@
           "In an iteration, a link to a page that it has as a copy opens the current page, and after that page was archived, the newest iteration that has it",
           "Core has no import and no word from the embedded Playbook",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain",
-          "problem-settled-too-early"
         ]
       },
       {
@@ -318,16 +384,16 @@
           "chain-strip",
           "chain-dialog"
         ],
+        "carriesOut": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ],
         "acceptance": [
           "In a new initiative, the first gap is that the problem is not described. After you describe it, the gap is the missing discussion, and not a drifted one",
           "A test follows only the instructions from a problem to a step, and no gap is left that the instructions do not name",
           "The agent with a step sees its problem without reading the whole workspace",
           "A built-in agent that writes a discussion, a model, a decision, a question, or a plan gets the rules for the links that it has to set",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain",
-          "problem-settled-too-early"
         ]
       },
       {
@@ -339,16 +405,16 @@
         "dependsOn": [
           "chain-agents"
         ],
+        "carriesOut": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ],
         "acceptance": [
           "`bun test src/names.test.ts src/docs.test.ts` passes",
           "The documentation shows the same names as the browser",
           "Somebody who follows the tutorial in an empty folder ends with an archived chain",
           "The CLI reference describes `--keep`, `--add`, and `list-chains` as `atelier --help` and the operation do",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain",
-          "problem-settled-too-early"
         ]
       },
       {
@@ -360,14 +426,14 @@
         "dependsOn": [
           "chain-docs"
         ],
+        "carriesOut": [
+          "problem-visible-chain"
+        ],
         "acceptance": [
           "Each of the 14 problems, and each added since, is in the list of chains, with the right gap",
           "`bun run src/bin.ts validate --strict --workspace .atelier` finds nothing, and nothing new is drifted",
           "No text of a problem or discussion is lost",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ],
-        "carriesOut": [
-          "problem-visible-chain"
         ]
       },
       {
@@ -379,6 +445,10 @@
         "dependsOn": [
           "chain-ours"
         ],
+        "carriesOut": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ],
         "acceptance": [
           "At each of the ten gaps, the list, the line on the page, the sidebar, and `list-chains` name the same one, and **Next** opens the place where it can be closed. Without a page for a line, the other three agree",
           "Only the finished chain moves into the iteration, and the iteration keeps the earlier text of the shared discussion",
@@ -387,11 +457,7 @@
         "rounds": {
           "max": 3,
           "sent": []
-        },
-        "carriesOut": [
-          "problem-visible-chain",
-          "problem-settled-too-early"
-        ]
+        }
       }
     ],
     "archivedSteps": [],
@@ -463,7 +529,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T09:32:22.722Z"
+    "updatedAt": "2026-12-28T09:37:08.410Z"
   },
-  "updatedAt": "2026-12-28T09:32:22.839Z"
+  "updatedAt": "2026-12-28T09:37:08.475Z"
 }

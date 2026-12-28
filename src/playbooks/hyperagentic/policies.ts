@@ -7,6 +7,7 @@ import {
   recordArtifactId,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
+import { modelsOf, namedSourcesOf } from "./chains.ts";
 import { grillingIdOf } from "./grilling-state.ts";
 import type {
   BuildReport,
@@ -55,8 +56,10 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
     const modelRoots = pages.filter((p) => p.phase === "model" && isRoot(p));
     const planRoots = pages.filter((p) => p.phase === "plan" && isRoot(p));
 
-    // Sources -> Discover roots
+    // Sources -> Discover roots. A source that a page names marks only the pages that name it.
+    const namedSources = namedSourcesOf(pages);
     for (const src of records.sources ?? []) {
+      if (namedSources.has(src.id)) continue;
       const from = recordArtifactId("sources", src.id);
       for (const p of discoverRoots) {
         edges.push({
@@ -88,7 +91,10 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
         }
       }
       if (d.reversalCost === "one-way") {
-        for (const dst of modelRoots) {
+        const models = d.problems?.length
+          ? d.problems.flatMap((problem) => modelsOf(problem, pages))
+          : modelRoots;
+        for (const dst of models) {
           edges.push({
             from,
             to: pageArtifactId(dst.slug),

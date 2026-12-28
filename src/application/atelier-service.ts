@@ -62,6 +62,7 @@ import {
   reconcileArtifactsWith,
   recordArtifactBaseline,
   recordArtifactId,
+  recordClosedIteration,
   recordSavedArtifacts,
   type SearchHit,
   type SearchResultGroup,
@@ -2217,6 +2218,14 @@ export class AtelierService {
       for (const p of settledPages) {
         await this.#repo.deletePage(p.slug);
       }
+      await this.#repo.saveDependencyBaseline(
+        recordClosedIteration(
+          this.#dependencyInput(snap),
+          this.#dependencyInput(await this.#repo.getSnapshot()),
+          await this.#repo.getDependencyBaseline(),
+          nowIso(),
+        ),
+      );
 
       this.#notify("workspace-updated");
       return iteration;

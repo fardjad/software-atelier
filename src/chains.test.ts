@@ -16,6 +16,7 @@ import {
   grillingOf,
 } from "./playbooks/hyperagentic/grilling-state.ts";
 import type { Decision, Grilling } from "./playbooks/hyperagentic/schemas.ts";
+import { HYPERAGENTIC_PAGE_TEMPLATES } from "./playbooks/hyperagentic/templates.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
@@ -346,4 +347,181 @@ test("a new grilling keeps the questions that the earlier ones left open", async
   await run("stop-grilling");
   await run("start-grilling");
   expect((await grilling()).earlierQuestions).toEqual(["two", "three"]);
+});
+
+describe("what drifts", () => {
+  test("a changed problem marks only its own discussion", async () => {
+    const { page, drifted } = await setup();
+    await page("slow", "discover", "problem-brief", [], "It takes a minute");
+    expect(await drifted()).toEqual(["page:about-slow"]);
+  });
+
+  test("a page that names no page of the phase before depends on all of them", async () => {
+    const { service, page, drifted } = await setup();
+    await page("index", "discuss", "note");
+    // A page of its own phase does not say what it builds on in Discover.
+    await page("summary", "discuss", "note", ["about-slow"]);
+    await service.markArtifactsReconciled();
+    await page("slow", "discover", "problem-brief", [], "It takes a minute");
+    expect(await drifted()).toEqual([
+      "page:about-slow",
+      "page:index",
+      "page:summary",
+    ]);
+  });
+
+  test("a page that names its pages does not depend on others that it links to", async () => {
+    const { service, page, drifted } = await setup();
+    await service.upsertRecord("decisions", ACCEPTED, "dec-one");
+    await page("other-model", "model", "note", ["about-loud"]);
+    const links =
+      "Unlike [loud](page:loud), [this](page:other-model), and dec-one";
+    await page("about-slow", "discuss", "note", ["slow"], links);
+    await page("model", "model", "note", ["about-slow"], links);
+    await service.markArtifactsReconciled();
+
+    await page("loud", "discover", "problem-brief", [], "Changed");
+    await page("other-model", "model", "note", ["about-loud"], "Changed");
+    expect(await drifted()).toEqual(["page:about-loud"]);
+    await service.upsertRecord(
+      "decisions",
+      { ...ACCEPTED, rationale: "Changed" },
+      "dec-one",
+    );
+    expect(await drifted()).toEqual([
+      "page:about-loud",
+      "page:about-slow",
+      "page:model",
+    ]);
+  });
+
+  test("a source marks only the pages that name it", async () => {
+    const { service, page, drifted } = await setup();
+    const log = { title: "Log", content: "One" };
+    await service.upsertRecord("sources", log, "log-file");
+    expect(await drifted()).toEqual(["page:loud", "page:slow"]);
+    await page("slow", "discover", "problem-brief", ["log-file"]);
+    // The other problem has nothing to do with it any more. This one was drifted before.
+    expect(await drifted()).toEqual(["page:slow"]);
+    await service.markArtifactsReconciled();
+    await service.upsertRecord(
+      "sources",
+      { ...log, content: "Two" },
+      "log-file",
+    );
+    expect(await drifted()).toEqual(["page:slow"]);
+  });
+
+  test("a one-way door marks the models of its problems, and the plan", async () => {
+    const { service, page, drifted } = await setup();
+    await page("both", "discuss", "note", ["slow", "loud"]);
+    await page("slow-model", "model", "note", ["about-slow"]);
+    await page("loud-model", "model", "note", ["about-loud"]);
+    await page("shared-model", "model", "note", ["both"]);
+    await page("shared-loud", "model", "note", ["both", "loud"]);
+    await page("the-plan", "plan", "executable-plan", ["slow-model"]);
+    await service.markArtifactsReconciled();
+    const door = { ...ACCEPTED, reversalCost: "one-way" };
+    await service.upsertRecord(
+      "decisions",
+      { ...door, problems: ["slow"] },
+      "dec-one",
+    );
+    expect(await drifted()).toEqual([
+      "page:shared-model",
+      "page:slow-model",
+      "page:the-plan",
+    ]);
+    await service.upsertRecord("decisions", door, "dec-one");
+    expect(await drifted()).toContain("page:loud-model");
+  });
+
+  test("a page that nobody has written is never drifted, and starts out aligned", async () => {
+    const { page, drifted } = await setup();
+    const template = HYPERAGENTIC_PAGE_TEMPLATES.find(
+      (t) => t.id === "solution-measures",
+    );
+    const body = template?.initialBody ?? "";
+    expect(body).not.toBe("");
+    const save = (text: string, dependsOn = ["slow"]) =>
+      page("measures", "discuss", "solution-measures", dependsOn, text);
+    const id = "page:measures";
+    await save(body, []);
+    await page("slow", "discover", "problem-brief", [], "Written later");
+    expect(await drifted()).not.toContain(id);
+    await save(body);
+    await page("slow", "discover", "problem-brief", [], "And corrected");
+    expect(await drifted()).not.toContain(id);
+    await save("We make it faster");
+    expect(await drifted()).not.toContain(id);
+    await page("slow", "discover", "problem-brief", [], "Corrected again");
+    expect(await drifted()).toContain(id);
+  });
+});
+
+describe("closing an iteration", () => {
+  /** A finished plan. Its page names one model, and only `slow` names a source. */
+  async function finished() {
+    const all = await setup();
+    const { service, page } = all;
+    await service.upsertRecord("sources", { title: "Log" }, "log-file");
+    await page("slow", "discover", "problem-brief", ["log-file"]);
+    await page("slow-model", "model", "note", ["about-slow"]);
+    await page("loud-model", "model", "note", ["about-loud"]);
+    await page("the-plan", "plan", "executable-plan", ["slow-model"]);
+    await page("on-plan", "plan", "note", [
+      "loud-model",
+      "record:plan:default",
+    ]);
+    const step = { id: "a", title: "A", status: "done", carriesOut: ["slow"] };
+    await service.upsertRecord("plan", { title: "P", steps: [step] });
+    await service.markArtifactsReconciled();
+    return { ...all, step };
+  }
+
+  test("marks nothing that stays, and keeps what was drifted", async () => {
+    const { service, page, drifted } = await finished();
+    await page("index", "discuss", "note");
+    await service.markArtifactsReconciled();
+    await page("loud", "discover", "problem-brief", [], "Changed");
+    const before = ["page:about-loud", "page:index"];
+    expect(await drifted()).toEqual(before);
+    await service.closeIteration("First", ["slow", "slow-model"]);
+    expect(await drifted()).toEqual(before);
+    // The new dependencies count from now on.
+    await service.upsertRecord(
+      "sources",
+      { title: "Log", content: "New" },
+      "log-file",
+    );
+    expect(await drifted()).toEqual([...before, "page:loud"].sort());
+  });
+
+  test("a drift ends if only a page that leaves caused it", async () => {
+    const { service, page, drifted } = await finished();
+    await page("index", "discuss", "note");
+    await service.markArtifactsReconciled();
+    await page("slow", "discover", "problem-brief", ["log-file"], "Changed");
+    expect(await drifted()).toEqual(["page:about-slow", "page:index"]);
+    await service.closeIteration("First", ["slow"]);
+    expect(await drifted()).toEqual([]);
+  });
+
+  test("the steps that it moves do not count as a change of the plan", async () => {
+    for (const wasDrifted of [false, true]) {
+      const { service, step, drifted } = await finished();
+      if (wasDrifted) {
+        await service.upsertRecord("plan", {
+          title: "P",
+          intent: "Something else",
+          steps: [step],
+        });
+      }
+      expect((await drifted()).includes("page:on-plan")).toBe(wasDrifted);
+      await service.closeIteration("First", ["the-plan"]);
+      const plan = await service.getRecord("plan", "default");
+      expect(plan?.data.steps).toEqual([]);
+      expect((await drifted()).includes("page:on-plan")).toBe(wasDrifted);
+    }
+  });
 });

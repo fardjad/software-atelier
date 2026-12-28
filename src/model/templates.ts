@@ -117,6 +117,17 @@ export function resolvePageTemplate(
   );
 }
 
+/** Whether nobody has written the page yet: it is empty, or still has the text of its template. */
+export function isUnwritten(
+  { body, pageType }: Pick<Page, "body" | "pageType">,
+  templates: readonly PageTemplate[],
+): boolean {
+  const text = body.trim();
+  // A new page without a template only has its title.
+  if (!text || /^# .*$/.test(text)) return true;
+  return text === resolvePageTemplate(pageType, templates).initialBody.trim();
+}
+
 /** The settled pages that can go into an iteration. Some page types always stay. */
 export function listArchivablePages({
   pages,

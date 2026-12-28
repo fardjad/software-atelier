@@ -6,8 +6,12 @@ import type {
 import { recordArtifactId } from "./collections.ts";
 import type { Page, PageState, PhaseId } from "./initiative.ts";
 import { placeholdersIn, placeholderText } from "./placeholders.ts";
-import type { AlignmentPolicy, Playbook } from "./playbook.ts";
-import type { PageTemplate } from "./templates.ts";
+import type {
+  AlignmentPolicy,
+  Playbook,
+  PlaybookPhaseFlowEdge,
+} from "./playbook.ts";
+import { isUnwritten, type PageTemplate } from "./templates.ts";
 
 export type ArtifactKind = "page" | "record";
 
@@ -216,6 +220,40 @@ function extractMarkdownReferences(
   return Array.from(refs.entries()).map(([id, reason]) => ({ id, reason }));
 }
 
+/** Without rules of the Playbook, each phase builds on the one before it. */
+function flowsBetweenPhases({
+  playbook,
+}: DependencyEvaluationInput): readonly PlaybookPhaseFlowEdge[] {
+  const phases = [...(playbook?.phases ?? [])].sort(
+    (a, b) => a.order - b.order,
+  );
+  return phases.slice(1).flatMap((to, i) => {
+    const from = phases[i];
+    return from
+      ? [
+          {
+            from: from.id,
+            to: to.id,
+            reason: `${from.shortLabel} feeds ${to.shortLabel}`,
+          },
+        ]
+      : [];
+  });
+}
+
+const templatesOf = ({ templates, playbook }: DependencyEvaluationInput) =>
+  templates ?? playbook?.templates ?? [];
+
+/** The pages that say nothing yet, so nothing in them can be wrong. */
+const unwrittenPagesOf = (
+  input: DependencyEvaluationInput,
+): ReadonlySet<ArtifactId> =>
+  new Set(
+    input.pages
+      .filter((p) => isUnwritten(p, templatesOf(input)))
+      .map((p) => pageArtifactId(p.slug)),
+  );
+
 export function buildArtifactDependencyGraph(
   input: DependencyEvaluationInput,
 ): {
@@ -285,8 +323,29 @@ export function buildArtifactDependencyGraph(
     return recordIdLookup.get(raw) ?? null;
   };
 
+  const policy = input.alignmentPolicy ?? input.playbook?.alignment;
+  const phaseFlows = policy?.phaseFlow ?? flowsBetweenPhases(input);
+
   // 1. Explicit page parentSlug + dependsOn + inline Markdown references
   const pageBySlug = new Map(input.pages.map((p) => [p.slug, p]));
+  /** The pages that say themselves what they build on in the phase before them. */
+  const namesItsPages = new Set(
+    input.pages.filter((p) => {
+      const before = new Set([
+        ...phaseFlows.filter((f) => f.to === p.phase).map((f) => f.from),
+        ...[...phaseOrder.keys()].filter(
+          (phase) => phaseRank(phase) === phaseRank(p.phase) - 1,
+        ),
+      ]);
+      return (p.dependsOn ?? []).some((dep) => {
+        const id = resolveRef(dep);
+        return input.pages.some(
+          (other) =>
+            pageArtifactId(other.slug) === id && before.has(other.phase),
+        );
+      });
+    }),
+  );
   for (const p of input.pages) {
     const targetId = pageArtifactId(p.slug);
     if (p.parentSlug) {
@@ -305,6 +364,8 @@ export function buildArtifactDependencyGraph(
     for (const ref of refs) {
       const refNode = rawNodes.find((n) => n.id === ref.id);
       if (!refNode) continue;
+      // A page that only mentions another one does not build on it, if it says what it builds on.
+      if (refNode.kind === "page" && namesItsPages.has(p)) continue;
       if (phaseRank(refNode.phase) <= phaseRank(p.phase)) {
         addEdge(ref.id, targetId, "reference", ref.reason);
       }
@@ -342,15 +403,12 @@ export function buildArtifactDependencyGraph(
   }
 
   // 3. Playbook-declared AlignmentPolicy (declarative phaseFlow + templateDependencies + optional TS hook)
-  const templatesById = new Map(
-    (input.templates ?? input.playbook?.templates ?? []).map((t) => [t.id, t]),
-  );
+  const templatesById = new Map(templatesOf(input).map((t) => [t.id, t]));
   const participatesInPhaseFlow = (p: Page): boolean => {
     const tpl = templatesById.get(p.pageType);
     return (tpl?.phaseFlow ?? "auto") !== "explicit-only";
   };
 
-  const policy = input.alignmentPolicy ?? input.playbook?.alignment;
   const rootsByPhase = new Map<PhaseId, Page[]>();
   for (const p of input.pages) {
     if (p.parentSlug && pageBySlug.has(p.parentSlug)) continue;
@@ -360,33 +418,13 @@ export function buildArtifactDependencyGraph(
   }
 
   // 3a. Declarative phaseFlow (explicit list, or default adjacent Playbook phases in order)
-  const phaseFlows =
-    policy?.phaseFlow ??
-    (() => {
-      const sortedPhases = [...(input.playbook?.phases ?? [])].sort(
-        (a, b) => a.order - b.order,
-      );
-      const flows: { from: PhaseId; to: PhaseId; reason: string }[] = [];
-      for (let i = 0; i < sortedPhases.length - 1; i++) {
-        const fromP = sortedPhases[i];
-        const toP = sortedPhases[i + 1];
-        if (!fromP || !toP) continue;
-        flows.push({
-          from: fromP.id,
-          to: toP.id,
-          reason: `${fromP.shortLabel} feeds ${toP.shortLabel}`,
-        });
-      }
-      return flows;
-    })();
-
   for (const flow of phaseFlows) {
     const fromRoots = rootsByPhase.get(flow.from) ?? [];
     const toRoots = rootsByPhase.get(flow.to) ?? [];
     for (const src of fromRoots) {
       if (!participatesInPhaseFlow(src)) continue;
       for (const dst of toRoots) {
-        if (!participatesInPhaseFlow(dst)) continue;
+        if (!participatesInPhaseFlow(dst) || namesItsPages.has(dst)) continue;
         addEdge(
           pageArtifactId(src.slug),
           pageArtifactId(dst.slug),
@@ -407,7 +445,7 @@ export function buildArtifactDependencyGraph(
       (p) => p.pageType === td.dependsOnPageType,
     );
     const downstreamPages = input.pages.filter(
-      (p) => p.pageType === td.fromPageType,
+      (p) => p.pageType === td.fromPageType && !namesItsPages.has(p),
     );
     for (const up of upstreamPages) {
       for (const down of downstreamPages) {
@@ -426,7 +464,7 @@ export function buildArtifactDependencyGraph(
     const extraEdges = policy.computeExtraEdges({
       pages: input.pages,
       records: input.records ?? {},
-      templates: input.templates ?? input.playbook?.templates ?? [],
+      templates: templatesOf(input),
       ...(input.playbook ? { playbook: input.playbook } : {}),
     });
     for (const edge of extraEdges) {
@@ -450,6 +488,7 @@ export function evaluateDependencyDrift(
   const nodeById = new Map(rawNodes.map((n) => [n.id, n]));
   const incomingByNode = new Map<ArtifactId, ArtifactEdge[]>();
   const outgoingByNode = new Map<ArtifactId, ArtifactEdge[]>();
+  const unwritten = unwrittenPagesOf(input);
 
   for (const edge of edges) {
     const inc = incomingByNode.get(edge.to) ?? [];
@@ -472,7 +511,7 @@ export function evaluateDependencyDrift(
     const directOut = outgoingByNode.get(raw.id) ?? [];
     const driftReasons: DriftReason[] = [];
 
-    if (baseEntry) {
+    if (baseEntry && !unwritten.has(raw.id)) {
       // Only direct links count. If a change matters further on, the artifact in between changes
       // as well, and that marks the next ones.
       for (const edge of directIn) {
@@ -615,7 +654,8 @@ export function reconcileArtifactsWith(
 /**
  * Records that artifacts were saved. An artifact that was drifted stays drifted, because an
  * edit does not say that it takes the change into account. Only what the artifact depends on
- * since this save counts as known, and a new artifact starts out aligned.
+ * since this save counts as known, and a new artifact starts out aligned. So does a page that
+ * nobody had written before, because its author knows what it depends on now.
  */
 export function recordSavedArtifacts(
   before: DependencyEvaluationInput,
@@ -627,16 +667,45 @@ export function recordSavedArtifacts(
   const old = readUpstreams(before);
   const graph = readUpstreams(after);
   const saved = new Set(savedIds);
+  const unwritten = unwrittenPagesOf(before);
   return updateBaseline(graph, previous, now, (id, accepted) => {
     if (!saved.has(id)) return null;
     const current = graph.upstreamsOf(id);
-    if (!old.hashes.has(id)) return current;
+    if (!old.hashes.has(id) || unwritten.has(id)) return current;
     const known = old.upstreamsOf(id);
     const next = { ...accepted };
     for (const [upId, hash] of Object.entries(current)) {
       if (!(upId in known)) next[upId] = hash;
     }
     return next;
+  });
+}
+
+/**
+ * Records that an iteration was closed. What it changed itself counts as known: dependencies
+ * that something got because a page left, and records that were cleaned up. Whatever was drifted
+ * because of something that stays is still drifted.
+ */
+export function recordClosedIteration(
+  before: DependencyEvaluationInput,
+  after: DependencyEvaluationInput,
+  previous: DependencyBaseline,
+  now: string,
+): DependencyBaseline {
+  const old = readUpstreams(before);
+  const graph = readUpstreams(after);
+  return updateBaseline(graph, previous, now, (id, accepted) => {
+    const known = old.upstreamsOf(id);
+    const next = { ...accepted };
+    for (const [upId, hash] of Object.entries(graph.upstreamsOf(id))) {
+      const hashBefore = known[upId];
+      if (hashBefore === undefined || accepted[upId] === hashBefore) {
+        next[upId] = hash;
+      }
+    }
+    return Object.entries(next).every(([upId, hash]) => accepted[upId] === hash)
+      ? null
+      : next;
   });
 }
 
