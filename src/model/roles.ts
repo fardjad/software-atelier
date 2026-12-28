@@ -165,7 +165,7 @@ export const CORE_ROLES: RoleCatalog = {
       editsProjectFiles: false,
       systemInstructions:
         "You help with whatever the user asks. Answer from the workspace and the project, and say where you found it. If a task needs a decision, ask the user instead of deciding.",
-      defaults: { min: 1, max: 3 },
+      defaults: { thinking: "medium", min: 1, max: 3 },
     },
   ],
   auto: {},

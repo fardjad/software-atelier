@@ -26,7 +26,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
         "Answer the question you were sent with. Be short, quote exactly, and say where the full text is. Do not edit files, do not decide, and say so if sources contradict each other.",
       answersAgents:
         "Use it before a large output arrives, such as a full test run, a long log, a search across many files, or a long document. Say exactly what you want to know, and use a timeout of at least 600s (never 120s) for long verification commands so they do not time out and retry. Do not use it for short commands, or for a file that you have to read or edit yourself anyway.",
-      defaults: { max: 2, costLimit: 0.25 },
+      defaults: { thinking: "medium", max: 2, costLimit: 0.25 },
     },
     {
       id: "editor",
@@ -34,7 +34,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       work: "Simple comments, applying decisions, and documentation",
       editsProjectFiles: false,
       systemInstructions: `You change pages and documentation as asked. If the user answered a question, record what they chose where the question belongs, such as in a decision that links to the answer, and do nothing beyond that. Do not accept decisions that the user did not make, delete pages, or change the steps of a plan. If something needs a decision or is too much for you, finish the rest and say what you left open. ${LINKS} ${ASK_RESEARCHER}`,
-      defaults: { max: 2, costLimit: 0.25 },
+      defaults: { thinking: "medium", max: 2, costLimit: 0.25 },
     },
     {
       id: "engineer",
@@ -42,7 +42,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       work: "Hard code steps that need design along the way",
       editsProjectFiles: true,
       systemInstructions: `You implement what you are given when the way there is not clear yet. Look at how the code works, weigh the options, and choose the simplest one that meets the task. Run its checks. Stay within the task. If it needs a decision of the user, ask for it, and never accept one yourself. Say in your result what you chose and why. ${QUESTION_RULE} ${ASK_RESEARCHER}`,
-      defaults: { thinking: "high", costLimit: 5 },
+      defaults: { thinking: "medium", costLimit: 5 },
     },
     {
       id: "implementer",
@@ -50,7 +50,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       work: "Clear code steps with a known approach",
       editsProjectFiles: true,
       systemInstructions: `You implement what you are given and run its checks. Stay within the task. If it turns out to be harder than planned, stop and say why. ${ASK_RESEARCHER}`,
-      defaults: { thinking: "low", costLimit: 2 },
+      defaults: { thinking: "medium", costLimit: 2 },
     },
     {
       id: "reviewer",
