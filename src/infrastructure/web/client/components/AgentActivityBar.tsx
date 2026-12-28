@@ -1,11 +1,13 @@
-import { CheckCircle2, Loader2, X } from "lucide-react";
+import { CheckCircle2, Loader2, MessageCircleQuestion, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+  inboxKindOf,
   isSignalClaimExpired,
   isTaskFinal,
   type Signal,
 } from "../../../../model/index.ts";
 import { type ClientSnapshot, cancelSignal, releaseSignal } from "../api.ts";
+import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { TaskWaitNotice } from "./TaskWaitNotice.tsx";
 
 interface AgentActivityBarProps {
@@ -14,6 +16,7 @@ interface AgentActivityBarProps {
   readonly formatSignalLabel?: (signal: Signal) => string | null;
   readonly onCancelled?: () => void;
   readonly snapshot: ClientSnapshot;
+  readonly onOpenView: (viewId: string, anchor: string) => void;
 }
 
 function formatSignalSummary(
@@ -64,6 +67,7 @@ export function AgentActivityBar({
   formatSignalLabel,
   onCancelled,
   snapshot,
+  onOpenView,
 }: AgentActivityBarProps) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
@@ -211,25 +215,46 @@ export function AgentActivityBar({
   }
 
   if (shownDone) {
+    // What the finished work asked the user, as long as it is not answered.
+    const asking = snapshot.inbox.filter(
+      (e) => e.signalId === shownDone.id && inboxKindOf(e) === "waiting",
+    );
+    const asked = asking.flatMap((e) => e.awaits ?? []);
+    const isAsking = asked.length > 0;
+    const Icon = isAsking ? MessageCircleQuestion : CheckCircle2;
     return (
       <div
         data-atelier-component="agent-activity-bar"
         className="flex shrink-0 items-center justify-between gap-3 border-b px-5 py-2 text-xs"
         style={{
-          backgroundColor: "var(--positive-subtle)",
-          borderColor: "var(--positive-text)",
-          color: "var(--positive-text)",
+          backgroundColor: isAsking
+            ? "var(--warn-subtle)"
+            : "var(--positive-subtle)",
+          borderColor: isAsking ? "var(--warn-border)" : "var(--positive-text)",
+          color: isAsking ? "var(--warn-text)" : "var(--positive-text)",
         }}
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+        <div
+          className={`flex min-w-0 items-center gap-x-2 gap-y-1 ${isAsking ? "flex-wrap" : ""}`}
+        >
+          <Icon className="h-3.5 w-3.5 shrink-0" />
           <span className="shrink-0 font-bold uppercase">
-            {finishedLabel(shownDone)}
+            {isAsking ? "Waiting for you" : finishedLabel(shownDone)}
           </span>
-          <span className="truncate">
-            {shownDone.summary ??
-              formatSignalSummary(shownDone, formatSignalLabel)}
+          <span className={isAsking ? "min-w-0" : "truncate"}>
+            {isAsking
+              ? asking.map((e) => e.summary).join(" ")
+              : (shownDone.summary ??
+                formatSignalSummary(shownDone, formatSignalLabel))}
           </span>
+          {asked.map((ref) => (
+            <AwaitedRecordLink
+              key={ref.id}
+              snapshot={snapshot}
+              waitsFor={ref}
+              onOpen={onOpenView}
+            />
+          ))}
         </div>
         <button
           type="button"

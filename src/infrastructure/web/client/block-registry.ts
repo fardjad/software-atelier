@@ -151,6 +151,10 @@ export interface PlaybookViewsSpec extends PlaybookScreens {
     /** Shows a dialog until it calls `close`. */
     readonly openDialog: (render: (close: () => void) => ReactNode) => void;
   }) => readonly PlaybookContextAction[];
+  /** The slugs of the pages that wait for the user. The sidebar marks them. */
+  readonly pagesWaitingForUser?: (
+    snapshot: ClientSnapshot,
+  ) => readonly string[];
   /** What the Playbook has to say about a page. It appears above the text of each page. */
   readonly pageStatus?: (props: PlaybookPageStatusProps) => ReactNode;
   /** Optional Playbook-specific activity bar label formatter for custom signal actions. */

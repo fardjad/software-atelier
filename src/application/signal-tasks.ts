@@ -1976,26 +1976,64 @@ export class SignalTasks {
       });
       signals[signals.indexOf(signal)] = withTasks(signal, tasks);
 
-      const [first] = finished;
-      const entry: InboxEntry = {
+      await this.#report(signal, finished, result, results);
+    });
+  }
+
+  /** Tells the user in the inbox what came of tasks. */
+  async #report(
+    signal: Signal,
+    finished: readonly Task[],
+    result: TaskResult,
+    results: ReadonlyMap<string, TaskResult>,
+  ): Promise<void> {
+    const initiativeId = await this.#repo.currentInitiativeId();
+    const entryFor = (
+      tasks: readonly Task[],
+      content: Pick<InboxEntry, "summary" | "kind" | "awaits" | "link">,
+    ): InboxEntry => {
+      const [first] = tasks;
+      return {
         id: makeId("inb"),
-        summary: result.summary ?? "Your answer is needed to continue.",
+        ...content,
         phase: first?.phase ?? "default",
         ...(first?.target?.id ? { targetId: first.target.id } : {}),
-        initiativeId: await this.#repo.currentInitiativeId(),
-        ...(result.kind === "failed" ||
-        result.kind === "skipped" ||
-        result.kind === "waiting"
-          ? { kind: result.kind }
-          : {}),
+        initiativeId,
         signalId: signal.id,
-        taskIds: finished.map((t) => t.id),
+        taskIds: tasks.map((t) => t.id),
         read: false,
         createdAt: result.at,
       };
-      const inbox = await this.#repo.listInbox();
-      await this.#repo.saveInbox([entry, ...inbox].slice(0, 50));
-    });
+    };
+
+    const entries: InboxEntry[] = [];
+    const usual: Task[] = [];
+    for (const task of finished) {
+      const handler =
+        results.get(task.id)?.kind === "done"
+          ? await this.#handler(task.source)
+          : undefined;
+      const notice =
+        task.source &&
+        handler?.inboxNotice?.(task.source.id, await this.#records());
+      if (notice === undefined) usual.push(task);
+      else if (notice) entries.push(entryFor([task], notice));
+    }
+    if (usual.length > 0) {
+      entries.push(
+        entryFor(usual, {
+          summary: result.summary ?? "Your answer is needed to continue.",
+          ...(result.kind === "failed" ||
+          result.kind === "skipped" ||
+          result.kind === "waiting"
+            ? { kind: result.kind }
+            : {}),
+        }),
+      );
+    }
+    if (entries.length === 0) return;
+    const inbox = await this.#repo.listInbox();
+    await this.#repo.saveInbox([...entries, ...inbox].slice(0, 50));
   }
 
   async #save(fn: () => Promise<void>): Promise<void> {

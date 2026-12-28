@@ -124,3 +124,20 @@ export function openPoints(
     last?.by === "fresh" ? last.found.length + (last.minor?.length ?? 0) : 0;
   return openQuestions(grilling, records).length + reported;
 }
+
+/** The pages with a question of a grilling that has no answer. */
+export const pagesWithOpenQuestions = (
+  records: CollectionRecordsMap,
+): readonly string[] =>
+  (records.grillings ?? []).flatMap(({ data }) => {
+    const grilling = data as unknown as Grilling;
+    return allOpenQuestions(grilling, records).length > 0
+      ? [grilling.page]
+      : [];
+  });
+
+/** The element of a page that shows the points of the last round. */
+export const pointsAnchor = (page: string): string => `grilling-points-${page}`;
+
+export const count = (n: number, what: string): string =>
+  `${n} ${what}${n === 1 ? "" : "s"}`;

@@ -233,6 +233,34 @@ const alignment: AlignmentPolicy = {
 
 `onCloseIteration` in `archive` gets the groups and the copies of pages that stay, so that you can save in `artifacts` what the records can lose later.
 
+### Say in the inbox what a task needs
+
+A Playbook can give work from its own records to agents with `taskSources`. When such a task is done, the inbox shows the summary of the agent. To say something else, add `inboxNotice` to the source. It gets the id of the source and the records, after `saveResult`:
+
+```ts
+import type { TaskSourceHandler } from "software-atelier/model";
+
+const interviews: TaskSourceHandler = {
+  kind: "interview",
+  wantsResult: () => true,
+  saveResult: async () => {},
+  inboxNotice: (sourceId) => ({
+    kind: "waiting",
+    summary: "The interview asked you one question.",
+    awaits: [{ collection: "questions", id: sourceId }],
+    link: { page: "research", label: "Open the page" },
+  }),
+};
+```
+
+- With the kind `waiting`, the entry says **Waiting for you** and links the records in `awaits`. It does so while `isRecordSettled` says that one of them is not settled. The bar at the top says the same.
+- With the kind `stopped`, the entry says **Stopped**. It can have records in `awaits` too.
+- `link` leads to a page, and with `anchor` to an element on it.
+- Return `null` for no entry, and `undefined` for the usual one.
+- A task that failed or was skipped always has the usual entry.
+
+To mark pages in the sidebar, return their slugs from `pagesWaitingForUser` in the `views` of `client.tsx`.
+
 ### Starting pages
 
 A page template with `autoScaffold: true` gives each new initiative a page. If this page builds on others, name their slugs in `defaultDependsOn`. Atelier sets those that exist as `dependsOn`.
@@ -436,7 +464,7 @@ Export a `PlaybookClient` if you bring a Playbook, and otherwise a `WorkspaceCli
 - `blocks`: parts of a page. A page template names them in `blocks`, and a page can show one with `[[<id>:block:<name>]]`
 - `placeholders`: other things that a page can show with `[[<id>:<kind>:<name>]]`, by their kind
 - `sidebarViews`: lists or other screens in the sidebar, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`. With `first: true`, the view is above the pages of its phase. A view gets `onCloseIteration`, which opens the dialog **Close iteration**. It is missing if nothing can go into an iteration
-- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `iterationExtras` for something about a whole iteration, `iterationPhaseExtras` for one of its phases, `iterationRecords` for the records that a copy of a page shows as they were, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, and custom `AgentActivityBar` `formatSignalLabel`
+- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `iterationExtras` for something about a whole iteration, `iterationPhaseExtras` for one of its phases, `iterationRecords` for the records that a copy of a page shows as they were, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, `pagesWaitingForUser` for the pages that the sidebar marks, and custom `AgentActivityBar` `formatSignalLabel`
 
 `InitiativeLink` is a link to something in the initiative that the tab shows. For example, `<InitiativeLink path="/views/decisions">Decisions</InitiativeLink>` opens `/initiatives/billing/views/decisions`. In the text of a page, write the complete address, or `page:<slug>` for another page.
 

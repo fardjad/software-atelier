@@ -17,6 +17,7 @@ import {
   GitMerge,
   GripVertical,
   Layers,
+  MessageCircleQuestion,
   Plus,
   RefreshCw,
   Trash2,
@@ -48,6 +49,7 @@ import { type ClientSnapshot, isStaticReadOnlyMode } from "../api.ts";
 import {
   listSidebarViews,
   type PlaybookContextAction,
+  resolvePlaybookViews,
   type SidebarViewSpec,
 } from "../block-registry.ts";
 import { addressInInitiative, openAddress } from "../browser-address.ts";
@@ -110,6 +112,34 @@ interface OutlineNode {
 }
 
 type DropPosition = "before" | "inside" | "after";
+
+const pageOf = (node: OutlineNode): string | null =>
+  node.kind === "page" && node.target?.kind === "page"
+    ? node.target.slug
+    : null;
+
+/** Whether one of these pages, or one below them, waits for the user. */
+export const holdsWaiting = (
+  nodes: readonly OutlineNode[],
+  waiting: ReadonlySet<string>,
+): boolean =>
+  nodes.some(
+    (node) =>
+      waiting.has(pageOf(node) ?? "") ||
+      holdsWaiting(node.children ?? [], waiting),
+  );
+
+/** Says that a page waits for the user, or that one in a folded part of the outline does. */
+function WaitingMark({ label }: { readonly label: string }) {
+  return (
+    <span role="img" aria-label={label} title={label}>
+      <MessageCircleQuestion
+        className="h-3.5 w-3.5"
+        style={{ color: "var(--warn-text)" }}
+      />
+    </span>
+  );
+}
 
 interface DropHint {
   readonly targetId: string;
@@ -340,6 +370,7 @@ function OutlineRow({
   depth,
   activeView,
   requiredPhases,
+  waitingPages,
   selectionMode,
   selectedKeys,
   onToggleSelection,
@@ -363,6 +394,7 @@ function OutlineRow({
   readonly depth: number;
   readonly activeView: PhaseViewTarget;
   readonly requiredPhases: ReadonlySet<PhaseId>;
+  readonly waitingPages: ReadonlySet<string>;
   readonly selectionMode: boolean;
   readonly selectedKeys: ReadonlySet<string>;
   readonly onToggleSelection: (
@@ -389,9 +421,11 @@ function OutlineRow({
   const isCollapsed = collapsedNodes.has(node.id);
   const isActive = isNodeActive(node, activeView);
   const isPage = node.kind === "page" && node.target?.kind === "page";
-  const pageSlug =
-    node.kind === "page" && node.target?.kind === "page"
-      ? node.target.slug
+  const pageSlug = pageOf(node);
+  const waitingLabel = waitingPages.has(pageSlug ?? "")
+    ? "Waits for your answer"
+    : isCollapsed && holdsWaiting(node.children ?? [], waitingPages)
+      ? "A page in here waits for your answer"
       : null;
   const isOptionalPhase =
     node.kind === "phase" && !requiredPhases.has(node.phase);
@@ -618,6 +652,7 @@ function OutlineRow({
               <Trash2 className="h-3 w-3" />
             </button>
           )}
+          {waitingLabel && <WaitingMark label={waitingLabel} />}
           {node.kind === "page" && node.badge ? (
             <PageStateIcon state={node.badge as PageState} />
           ) : (
@@ -656,6 +691,7 @@ function OutlineRow({
               depth={depth + 1}
               activeView={activeView}
               requiredPhases={requiredPhases}
+              waitingPages={waitingPages}
               selectionMode={selectionMode}
               selectedKeys={selectedKeys}
               onToggleSelection={onToggleSelection}
@@ -760,6 +796,9 @@ export function PhaseOutline({
   const enabledPhases = snapshot.initiative.enabledPhases;
   const requiredPhases = new Set<PhaseId>(
     snapshot.playbook.requiredPhases ?? [],
+  );
+  const waitingPages = new Set(
+    resolvePlaybookViews(snapshot.playbook.id)?.pagesWaitingForUser?.(snapshot),
   );
 
   const outlineStorageKey = `outline-collapsed:${localNameOf(snapshot.initiative)}`;
@@ -1560,6 +1599,7 @@ export function PhaseOutline({
                       depth={1}
                       activeView={activeView}
                       requiredPhases={requiredPhases}
+                      waitingPages={waitingPages}
                       selectionMode={selectionMode}
                       selectedKeys={selectedKeys}
                       onToggleSelection={toggleSelection}

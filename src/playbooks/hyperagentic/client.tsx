@@ -100,6 +100,7 @@ import {
   pagesWithEarlierVersion,
 } from "./decision-tasks.ts";
 import { groupByTopic, topicOf } from "./decision-topics.ts";
+import { pagesWithOpenQuestions } from "./grilling-state.ts";
 import {
   GrillDialog,
   GrillingStatus,
@@ -3889,6 +3890,8 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
       </div>
     );
   },
+
+  pagesWaitingForUser: (snapshot) => pagesWithOpenQuestions(snapshot.records),
 
   pageStatus: (props) => (
     <>

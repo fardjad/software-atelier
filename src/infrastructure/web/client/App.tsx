@@ -128,9 +128,16 @@ function scrollToAnchor(anchor: string | undefined): void {
   if (!anchor) return;
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      document
-        .getElementById(anchor)
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const target = document.getElementById(anchor);
+      // What the link leads to can be folded.
+      for (
+        let folded = target?.closest("details");
+        folded;
+        folded = folded.parentElement?.closest("details")
+      ) {
+        folded.open = true;
+      }
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
 }
@@ -1185,6 +1192,7 @@ export function App() {
         activeSignals={activeSignals}
         latestDone={latestDoneSignal}
         snapshot={snapshot}
+        onOpenView={openView}
         {...(playbookViews?.formatSignalLabel
           ? { formatSignalLabel: playbookViews.formatSignalLabel }
           : {})}
@@ -2200,6 +2208,14 @@ export function App() {
                               snapshot={snapshot}
                               readOnly={readOnly}
                               onOpenView={openView}
+                              onOpenPage={(slug, anchor) =>
+                                navigate(
+                                  { kind: "page", slug },
+                                  snapshot.pages.find((p) => p.slug === slug)
+                                    ?.phase,
+                                  anchor,
+                                )
+                              }
                               onRemove={() =>
                                 void deleteInboxItem(item.id).then(() => load())
                               }

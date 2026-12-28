@@ -760,6 +760,7 @@ export class AtelierService {
     const entry = active[snapshot.initiative.id];
     return {
       ...snapshot,
+      inbox: this.#openInInbox(snapshot),
       pages: snapshot.pages.map((page) => {
         const type = snapshot.templates.find((t) => t.id === page.pageType);
         return type?.playbook ? { ...page, playbook: type.playbook } : page;
@@ -780,6 +781,28 @@ export class AtelierService {
       },
       ...holdups,
     };
+  }
+
+  /** The inbox, where an entry only asks about the records that are still not settled. */
+  #openInInbox({
+    inbox,
+    records,
+    playbook,
+  }: InitiativeSnapshot): InitiativeSnapshot["inbox"] {
+    const bundle = this.#getActiveBundle(playbook.id);
+    return inbox.map((entry) =>
+      entry.awaits
+        ? {
+            ...entry,
+            awaits: entry.awaits.filter((ref) => {
+              const record = records[ref.collection]?.find(
+                (r) => r.id === ref.id,
+              );
+              return record && !bundle?.isRecordSettled?.(record);
+            }),
+          }
+        : entry,
+    );
   }
 
   /** Adds the Playbook to a task if its action is from one. */

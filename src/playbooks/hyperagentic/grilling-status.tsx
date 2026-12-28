@@ -17,6 +17,7 @@ import {
   recordArtifactId,
 } from "../../model/index.ts";
 import {
+  count,
   DEFAULT_ROUNDS,
   grillingIdOf,
   grillingOf,
@@ -24,6 +25,7 @@ import {
   nextScope,
   openPoints,
   openQuestions,
+  pointsAnchor,
 } from "./grilling-state.ts";
 import { PLAYBOOK_ID } from "./id.ts";
 import type { Grilling } from "./schemas.ts";
@@ -51,8 +53,6 @@ const isChanged = (snapshot: ClientSnapshot, page: string): boolean =>
     (n) =>
       n.id === recordArtifactId("grillings", grillingIdOf(page)) && n.drifted,
   );
-
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 function stoppedHow(grilling: Grilling, snapshot: ClientSnapshot): string {
   const points = openPoints(grilling, snapshot.records);
@@ -427,8 +427,13 @@ export function GrillingStatus({
             What the rounds found
           </summary>
           <ol className="mt-1.5 list-decimal space-y-2 pl-5">
-            {grilling.rounds.map((round) => (
-              <li key={round.at}>
+            {grilling.rounds.map((round, i) => (
+              <li
+                key={round.at}
+                {...(i === grilling.rounds.length - 1
+                  ? { id: pointsAnchor(page.slug) }
+                  : {})}
+              >
                 {round.by === "fresh" ? "Fresh check: " : ""}
                 <MarkdownViewer content={round.summary} inline />
                 {round.found.length > 0 && (

@@ -2,10 +2,21 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
+import { registerPlaybookClient } from "./infrastructure/web/client/block-registry.ts";
+import {
+  PhaseOutline,
+  type PhaseOutlineProps,
+} from "./infrastructure/web/client/components/PhaseOutline.tsx";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
+import { inboxKindOf } from "./model/index.ts";
+import { HYPERAGENTIC_CLIENT } from "./playbooks/hyperagentic/client.tsx";
+import { pagesWithOpenQuestions } from "./playbooks/hyperagentic/grilling-state.ts";
+import { PLAYBOOK_ID } from "./playbooks/hyperagentic/id.ts";
 import type { Grilling } from "./playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
@@ -251,4 +262,165 @@ test("a grilled plan only counts as changed if its text changes", async () => {
   expect(await isDrifted()).toBe(false);
   await plan({ id: "b", description: "Something else" });
   expect(await isDrifted()).toBe(true);
+});
+
+/** The inbox, newest first, as the browser gets it. */
+const inboxOf = async (service: AtelierService) =>
+  (await service.getSnapshot()).inbox;
+
+test("the inbox says what a round needs, and nothing if the next one starts", async () => {
+  const { service, post, round } = await setup();
+  const newest = async () => {
+    const [entry] = await inboxOf(service);
+    if (!entry) throw new Error("The inbox is empty");
+    return { ...entry, shownKind: inboxKindOf(entry) };
+  };
+  const waiting = async () =>
+    pagesWithOpenQuestions((await service.getSnapshot()).records);
+  const answer = (id: string) =>
+    post(`questions/${id}/answer`, { freeText: "A" });
+  await post("grillings", { page: "login" });
+
+  await round({ questions: [question("q1")] });
+  expect(await newest()).toMatchObject({
+    shownKind: "waiting",
+    summary: 'The grilling of "Login" asked you 1 question.',
+    awaits: [{ collection: "questions", id: "q1" }],
+    link: { page: "login" },
+  });
+  expect(await waiting()).toEqual(["login"]);
+  await answer("q1");
+  expect((await newest()).shownKind).toBeUndefined();
+  expect((await newest()).awaits).toEqual([]);
+  expect(await waiting()).toEqual([]);
+
+  await round({ questions: [question("q2"), question("q3")] });
+  await answer("q2");
+  expect(await newest()).toMatchObject({
+    shownKind: "waiting",
+    awaits: [{ collection: "questions", id: "q3" }],
+  });
+  expect(await waiting()).toEqual(["login"]);
+  await answer("q3");
+  expect((await newest()).shownKind).toBeUndefined();
+
+  const before = (await inboxOf(service)).length;
+  await round({ found: ["A gap, corrected"] });
+  expect(await inboxOf(service)).toHaveLength(before);
+  await round();
+  expect(await newest()).toMatchObject({
+    summary:
+      'The grilling of "Login" passed after 4 rounds with no open points.',
+    link: { page: "login" },
+  });
+  expect((await newest()).shownKind).toBeUndefined();
+});
+
+test("the inbox says that a grilling stopped, and failed rounds look as before", async () => {
+  const { service, post, round } = await setup();
+  const newest = async () => (await inboxOf(service))[0];
+  await post("grillings", { page: "login", maxRounds: 2 });
+  await round({ found: ["One"] });
+  await round({ found: ["Two", "Three"] });
+  expect(await newest()).toMatchObject({
+    kind: "stopped",
+    summary:
+      'The grilling of "Login" stopped after 2 rounds with 2 points open.',
+    link: { page: "login", anchor: "grilling-points-login" },
+  });
+
+  await post("grillings", { page: "login", repeat: false });
+  await round({ questions: [question("q1")] });
+  const asking = await newest();
+  expect(asking && inboxKindOf(asking)).toBe("waiting");
+  await post("questions/q1/answer", { freeText: "A" });
+  const answered = await newest();
+  expect(answered && inboxKindOf(answered)).toBe("stopped");
+  // The answer is work of its own now.
+  await round({}, false);
+
+  await post("grillings", { page: "login" });
+  await round({}, false);
+  expect(await newest()).toMatchObject({
+    kind: "stopped",
+    summary:
+      'The grilling of "Login" stopped after 0 rounds with no open points, because an agent did not finish its round.',
+  });
+
+  await post("grillings", { page: "login" });
+  const claimed = await service.claimNextSignal();
+  await service.finishTasks({
+    taskIds: claimed?.tasks.map((t) => t.id) ?? [],
+    claimId: claimed?.claimId ?? "",
+    result: "failed",
+    summary: "The model was not there",
+  });
+  expect(await newest()).toMatchObject({
+    kind: "failed",
+    summary: "The model was not there",
+  });
+  expect(await newest()).not.toHaveProperty("link");
+});
+
+test("the sidebar marks a page with an open question, also in a folded group", async () => {
+  const { service, post, round } = await setup();
+  registerPlaybookClient(
+    { id: PLAYBOOK_ID, playbookId: PLAYBOOK_ID },
+    HYPERAGENTIC_CLIENT,
+  );
+  await post("grillings", { page: "login" });
+  await round({ questions: [question("q1")] });
+  for (const { id } of await inboxOf(service)) {
+    await service.deleteInboxItem(id);
+  }
+
+  /** Draws the sidebar with what the browser saved about it. */
+  const outline = async (saved: Record<string, unknown>) => {
+    const before = Object.getOwnPropertyDescriptor(globalThis, "window");
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        localStorage: {
+          getItem: (key: string) => {
+            const found = Object.entries(saved).find(([k]) =>
+              key.includes(`:${k}`),
+            );
+            return found ? JSON.stringify(found[1]) : null;
+          },
+        },
+      },
+    });
+    try {
+      return renderToStaticMarkup(
+        createElement(PhaseOutline, {
+          snapshot: await service.getSnapshot(),
+          activePhase: "plan",
+          activeView: { kind: "initiative-home" },
+        } as unknown as PhaseOutlineProps),
+      );
+    } finally {
+      if (before) Object.defineProperty(globalThis, "window", before);
+      else Reflect.deleteProperty(globalThis, "window");
+    }
+  };
+  const own = 'aria-label="Waits for your answer"';
+  const inside = 'aria-label="A page in here waits for your answer"';
+  const byPhase = { "outline-grouped": false, "outline-collapsed": [] };
+  const byProblem = { "outline-grouped": true, "outline-collapsed": [] };
+  for (const unfolded of [byPhase, byProblem]) {
+    const html = await outline(unfolded);
+    expect(html).toContain(own);
+    expect(html).not.toContain(inside);
+  }
+  for (const folded of [
+    { ...byPhase, "outline-collapsed": ["phase-plan"] },
+    { ...byProblem, "outline-collapsed": ["group-"] },
+  ]) {
+    const html = await outline(folded);
+    expect(html).toContain(inside);
+    expect(html).not.toContain(own);
+  }
+
+  await post("questions/q1/answer", { freeText: "A" });
+  expect(await outline(byPhase)).not.toContain("your answer");
 });

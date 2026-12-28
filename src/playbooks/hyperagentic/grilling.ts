@@ -2,6 +2,7 @@
 import { z } from "zod";
 import {
   type CollectionRecordsMap,
+  type InboxNotice,
   type JsonSchema,
   type NewTask,
   type Operation,
@@ -16,13 +17,16 @@ import {
 import {
   allOpenQuestions,
   correctedPoints,
+  count,
   DEFAULT_ROUNDS,
   endOf,
   grillingIdOf,
   grillingOf,
   nextPart,
   nextScope,
+  openPoints,
   openQuestions,
+  pointsAnchor,
 } from "./grilling-state.ts";
 import { STEP_SIZE_RULE } from "./plan-rules.ts";
 import { answerText } from "./questions.ts";
@@ -154,10 +158,71 @@ function roundTask(grilling: Grilling, records: CollectionRecordsMap): NewTask {
   };
 }
 
+/**
+ * What the inbox says once a round is done. Null if a later round says more, or if the next one
+ * started by itself.
+ */
+function noticeOf(
+  grilling: Grilling,
+  round: number,
+  records: CollectionRecordsMap,
+): InboxNotice | null {
+  const { page, title, status, reason, rounds } = grilling;
+  const asked = rounds[round - 1]?.questions ?? [];
+  if (rounds.length > round) return null;
+  if (status === "running" && asked.length === 0) return null;
+
+  const subject = `The grilling of "${title}"`;
+  const after = `after ${count(rounds.length, "round")}`;
+  const awaits = asked.map((id) => ({ collection: "questions", id }));
+  const link = { page, label: "Open the page" };
+  if (status === "running") {
+    const summary = `${subject} asked you ${count(asked.length, "question")}.`;
+    return { kind: "waiting", summary, awaits, link };
+  }
+  if (status === "clear") {
+    return { summary: `${subject} passed ${after} with no open points.`, link };
+  }
+
+  const points = openPoints(grilling, records);
+  const unchecked =
+    reason === "limit"
+      ? ", but nobody checked its last corrections"
+      : reason === "one-round"
+        ? ", but without a check with fresh eyes"
+        : "";
+  const left =
+    points > 0
+      ? `with ${count(points, "point")} open`
+      : `with no open points${unchecked}`;
+  const why =
+    reason === "agent" ? ", because an agent did not finish its round" : "";
+  return {
+    kind: "stopped",
+    summary: `${subject} stopped ${after} ${left}${why}.`,
+    ...(awaits.length > 0 ? { awaits } : {}),
+    link:
+      rounds.length > 0
+        ? {
+            page,
+            anchor: pointsAnchor(page),
+            label:
+              points > 0
+                ? "Show the open points"
+                : "Show what the rounds found",
+          }
+        : link,
+  };
+}
+
 export const grillingTasks: TaskSourceHandler = {
   kind: GRILLING_SOURCE,
   collection: "grillings",
   withdrawnReason: "The grilling was stopped or started again.",
+  inboxNotice: (sourceId, records) => {
+    const found = roundOf(sourceId, records);
+    return found ? noticeOf(found.grilling, found.round, records) : undefined;
+  },
   needs: (sourceId, records) => {
     const found = roundOf(sourceId, records);
     const by =

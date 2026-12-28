@@ -1,6 +1,10 @@
-import { X } from "lucide-react";
+import { OctagonAlert, X } from "lucide-react";
 import { useState } from "react";
-import { awaitedRecords, type InboxEntry } from "../../../../model/index.ts";
+import {
+  awaitedRecords,
+  type InboxEntry,
+  inboxKindOf,
+} from "../../../../model/index.ts";
 import { type ClientSnapshot, sendTasksAgain } from "../api.ts";
 import { AgentChoice, agentNameOf } from "./AgentChoice.tsx";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
@@ -10,6 +14,7 @@ const KIND_LABEL = {
   failed: "Failed",
   skipped: "Skipped",
   waiting: "Waiting for you",
+  stopped: "Stopped",
 } as const;
 
 /** One result of an agent: what it did, why it did not, or what it needs from the user. */
@@ -18,6 +23,7 @@ export function InboxItem({
   snapshot,
   readOnly,
   onOpenView,
+  onOpenPage,
   onRemove,
   onChanged,
 }: {
@@ -25,6 +31,7 @@ export function InboxItem({
   readonly snapshot: ClientSnapshot;
   readonly readOnly: boolean;
   readonly onOpenView: (viewId: string, anchor: string) => void;
+  readonly onOpenPage: (slug: string, anchor?: string) => void;
   readonly onRemove: () => void;
   readonly onChanged: () => void;
 }) {
@@ -37,6 +44,9 @@ export function InboxItem({
     (t) => (t.status === "failed" || t.skipped) && !t.sentAgainAs,
   );
   const waiting = tasks.find((t) => t.status === "waiting");
+  const kind = inboxKindOf(item);
+  const asked = item.awaits ?? (waiting ? awaitedRecords(waiting) : []);
+  const { link } = item;
   const agents = [
     ...new Set(tasks.flatMap((t) => agentNameOf(snapshot, t.agent) ?? [])),
   ];
@@ -54,11 +64,17 @@ export function InboxItem({
               borderColor: "var(--border-subtle)",
               color: "var(--text-support)",
             }
-          : {
-              backgroundColor: "var(--accent-subtle)",
-              borderColor: "var(--accent-bg)",
-              color: "var(--text-default)",
-            }
+          : kind === "stopped"
+            ? {
+                backgroundColor: "var(--warn-subtle)",
+                borderColor: "var(--warn-border)",
+                color: "var(--text-default)",
+              }
+            : {
+                backgroundColor: "var(--accent-subtle)",
+                borderColor: "var(--accent-bg)",
+                color: "var(--text-default)",
+              }
       }
     >
       <div className="min-w-0 flex-1 space-y-1 break-words">
@@ -70,30 +86,45 @@ export function InboxItem({
           </span>
         )}
         <p>
-          {item.kind && (
+          {kind && (
             <strong
               style={{
                 color:
-                  item.kind === "failed"
-                    ? "var(--danger-text)"
-                    : "var(--warn-text)",
+                  kind === "failed" ? "var(--danger-text)" : "var(--warn-text)",
               }}
             >
-              {KIND_LABEL[item.kind]}:{" "}
+              {kind === "stopped" && (
+                <OctagonAlert
+                  aria-hidden="true"
+                  className="mr-1 inline h-3.5 w-3.5"
+                />
+              )}
+              {KIND_LABEL[kind]}:{" "}
             </strong>
           )}
           {item.summary}
         </p>
-        {waiting &&
-          awaitedRecords(waiting).map((ref) => (
-            <p key={ref.id}>
-              <AwaitedRecordLink
-                snapshot={snapshot}
-                waitsFor={ref}
-                onOpen={onOpenView}
-              />
-            </p>
-          ))}
+        {asked.map((ref) => (
+          <p key={ref.id}>
+            <AwaitedRecordLink
+              snapshot={snapshot}
+              waitsFor={ref}
+              onOpen={onOpenView}
+            />
+          </p>
+        ))}
+        {link && (
+          <p>
+            <button
+              type="button"
+              onClick={() => onOpenPage(link.page, link.anchor)}
+              className="text-left font-semibold underline"
+              style={{ color: "var(--accent-text)" }}
+            >
+              {link.label}
+            </button>
+          </p>
+        )}
         {!readOnly && again.length > 0 && (
           <SendAgainButton
             onSend={async () => {

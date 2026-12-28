@@ -1,5 +1,5 @@
 import type { CollectionRecord, CollectionRecordsMap } from "./collections.ts";
-import type { CommentTarget, Page, PhaseId } from "./initiative.ts";
+import type { CommentTarget, InboxEntry, Page, PhaseId } from "./initiative.ts";
 import type { Signal, SignalAction, StoredSignal } from "./signals.ts";
 
 /**
@@ -206,6 +206,11 @@ export interface TaskNeeds {
   readonly checks?: readonly string[];
 }
 
+/** What the inbox says about a finished task, instead of the summary of its agent. */
+export type InboxNotice = Pick<InboxEntry, "summary" | "awaits" | "link"> & {
+  readonly kind?: "waiting" | "stopped";
+};
+
 /** Lets a Playbook give work from its own records to agents and save what came of it. */
 export interface TaskSourceHandler {
   readonly kind: string;
@@ -228,6 +233,15 @@ export interface TaskSourceHandler {
       ) => Promise<void>;
     },
   ) => Promise<void>;
+  /**
+   * How the inbox shows that a task of a source is done. It is asked after `saveResult`. Null
+   * means that there is no entry, and undefined means the usual one. A task that was not done
+   * always has the usual one.
+   */
+  readonly inboxNotice?: (
+    sourceId: string,
+    records: CollectionRecordsMap,
+  ) => InboxNotice | null | undefined;
   /** The collection that the sources are in. Saving a result changes it. */
   readonly collection?: string;
   /** What a source needs. Without this, Auto chooses the agent by the action. */
