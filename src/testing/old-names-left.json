@@ -58,12 +58,6 @@
     }
   },
   "Tests": {
-    "claim": {
-      "src/agent-routing.test.ts": 2,
-      "src/concurrency.test.ts": 1,
-      "src/plan-step-tasks.test.ts": 1,
-      "src/tasks.test.ts": 2
-    },
     "drifted, or up to date": {
       "src/agent-conflicts.test.ts": 2,
       "src/operations.test.ts": 3

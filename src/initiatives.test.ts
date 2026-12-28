@@ -136,7 +136,9 @@ test("an agent gets a signal with the page of its initiative", async () => {
   const claimed = await service.claimNextSignal();
   expect(claimed?.signal.initiativeId).toBe(a);
   expect(claimed?.contextBundle?.targetSlug).toBe("spec");
-  await service.finishSignal(claimed?.signal.id ?? "", "Done");
+  await service.inInitiative(a, () =>
+    service.finishSignal(claimed?.signal.id ?? "", "Done"),
+  );
   const { comments } = await service.inInitiative(a, () =>
     service.getSnapshot(),
   );
@@ -215,7 +217,7 @@ test("a saved signal has one list, and its status follows from it", async () => 
     "tasks",
   ]);
   expect(signal.status).toBe("claimed");
-  await service.finishSignal(signal.id, "Done");
+  await service.inInitiative(a, () => service.finishSignal(signal.id, "Done"));
   const { signals } = await service.inInitiative(a, () =>
     service.getSnapshot(),
   );

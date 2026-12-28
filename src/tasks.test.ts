@@ -157,7 +157,7 @@ test("after a claim expires, the next agent gets only unfinished work", async ()
   await service.finishTasks({ ...late, claimId: second.claimId });
 });
 
-test("a plain ack completes pending, claimed, expired, and released work", async () => {
+test("finishing a signal finishes ready, claimed, expired, and released work", async () => {
   const { service } = await setup();
   const pending = await sendComments(service, "pending");
   await service.finishSignal(pending.id, "ok");
@@ -178,7 +178,7 @@ test("a plain ack completes pending, claimed, expired, and released work", async
   }
 });
 
-test("a waiting task continues with its answer, which a plain ack leaves alone", async () => {
+test("a waiting task continues with its answer, which finishing the signal leaves alone", async () => {
   const { service } = await setup();
   const { id } = await sendComments(service, "a", "b");
   const { claimId, ids } = await claim(service);

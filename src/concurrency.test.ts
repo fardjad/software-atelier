@@ -82,7 +82,7 @@ describe("signal claims", () => {
     expect(done.summary).toBe("done");
   });
 
-  test("renewing keeps a claim, releasing returns it, and ack still works without a claim", async () => {
+  test("renewing keeps a claim, releasing returns it, and finishing still works without a claim", async () => {
     const { service } = await makeWorkspace();
     const { id } = await service.emitSignal(signalInput);
     const first = await service.claimNextSignal(undefined, 20);
@@ -161,6 +161,34 @@ describe("signal claims", () => {
       expect((await post(here, path, body)).ok).toBe(true);
     }
   });
+
+  test("without a claim, the CLI finishes and releases only what is in the initiative", async () => {
+    const { dir, service } = await makeWorkspace();
+    const { id: here } = await service.getInitiative();
+    const { id } = await service.emitSignal(signalInput);
+    const claimed = await service.claimNextSignal();
+    await service.createInitiative({ title: "Other", goal: "" });
+    const release = ["signal", "release", id];
+    const finish = ["signal", "finish", id, "--summary", "Done"];
+    for (const args of [release, finish]) {
+      const refused = await cli(dir, ...args);
+      expect(refused.code).toBe(1);
+      expect(refused.stderr).toContain(`belongs to the initiative "${here}"`);
+    }
+    const named = ["--initiative", here];
+    expect((await cli(dir, ...release, ...named)).code).toBe(0);
+    expect((await cli(dir, ...finish, ...named)).code).toBe(0);
+    // The claim is enough.
+    const again = await service.inInitiative(here, () =>
+      service.emitSignal(signalInput),
+    );
+    const next = await service.claimNextSignal();
+    expect(next?.signal.id).toBe(again.id);
+    expect(next?.claimId).not.toBe(claimed?.claimId);
+    const claim = ["--claim", next?.claimId ?? ""];
+    const args = ["signal", "finish", again.id, "--summary", "Done", ...claim];
+    expect((await cli(dir, ...args)).code).toBe(0);
+  }, 20_000);
 
   test("listeners in separate processes never claim the same signal", async () => {
     const { dir, service } = await makeWorkspace();

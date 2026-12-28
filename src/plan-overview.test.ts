@@ -384,6 +384,24 @@ describe("a plan that several agents share", () => {
     expect(await plan.reports()).toHaveLength(2);
   });
 
+  test("a report that nobody finished is withdrawn when the plan goes on", async () => {
+    const plan = await share();
+    await plan.post("plan/execute");
+    await plan.end("a");
+    await plan.end("b", "failed");
+    await plan.reporting();
+    const last = async () =>
+      (await plan.reports()).map((s) => s.tasks[0]?.status);
+    expect(await last()).toEqual(["running"]);
+
+    await plan.post("plan/execute", { stepIds: ["b", "r", "d"] });
+    await plan.doing("b");
+    expect(await last()).toEqual(["closed"]);
+    for (const id of ["b", "r", "d"]) await plan.end(id);
+    await plan.reporting();
+    expect(await last()).toEqual(["closed", "running"]);
+  });
+
   test("a single step, and a plan that the external agent does, create no report", async () => {
     const plan = await share();
     expect(await plan.post("plan/execute", { stepIds: ["a"] })).toBe(201);

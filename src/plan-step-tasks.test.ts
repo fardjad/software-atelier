@@ -147,7 +147,7 @@ test("a failed step shows its reason and runs again, and a dependent step is ski
   expect(await execute()).toBe(400);
 });
 
-test("a plain ack leaves unfinished steps open", async () => {
+test("finishing the signal leaves unfinished steps open", async () => {
   const { service, steps, start } = await setup();
   const { signal, claimId, finish } = await start();
   await finish(["a"], "done", "Built a");

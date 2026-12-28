@@ -1,0 +1,35 @@
+{
+  "id": "q-review-findings-go-back",
+  "collection": "questions",
+  "data": {
+    "id": "q-review-findings-go-back",
+    "phase": "discuss",
+    "title": "What happens by itself when a review finds something",
+    "prompt": "You accepted that a failed review stops the plan, and that one click sends its findings back. Until you click, no agent gets a signal, so everybody waits.\n\n**Example:** in the plan \"One language everywhere\", Codex reviewed the code and found seven problems. The step got the status blocked, and the three steps after it closed. Claude Code had to correct the problems, but its listener heard nothing. You had to tell it in the chat, twice.\n\nIf findings go back by themselves, two agents could also go back and forth without an end, and each round costs money with a model that you pay for. So this needs a limit.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "limit",
+        "label": "Send them back by themselves, up to a limit",
+        "description": "You set the limit when you execute the plan, for example three rounds. The findings go to the agent that had the step, and the review runs again. After the last round, or if the review names no step to correct, the plan stops and you decide. The page of the plan shows each round. In the example, Claude Code would have started at once.",
+        "recommended": true
+      },
+      {
+        "id": "notice",
+        "label": "Keep the click, but tell you",
+        "description": "The plan stops as now. The inbox gets an entry with the findings and the button to send them back, so you do not have to look at the terminal of an agent. Nothing continues without you."
+      },
+      {
+        "id": "keep",
+        "label": "Leave it as it is",
+        "description": "You see the blocked step on the page of the plan and click there."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T04:16:09.695Z",
+    "updatedAt": "2026-12-28T04:16:09.693Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T04:16:09.693Z"
+}

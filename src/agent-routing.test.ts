@@ -422,6 +422,30 @@ describe("agents that the user runs", () => {
     expect((await claim("editor"))?.ids).toEqual(["auto"]);
   });
 
+  test("another choice ends a claim that ran out, but only on that task", async () => {
+    const { service, claimAs, listen, send } = await setupOwn();
+    await listen("first");
+    await listen("other");
+    const signal = await send(
+      { message: "a", chosenAgent: "first" },
+      { message: "b", chosenAgent: "first" },
+    );
+    expect((await claimAs("first", undefined, 20))?.ids).toEqual(["a", "b"]);
+    const { signals } = await service.getSnapshot();
+    const [a, b] = signals.find((s) => s.id === signal.id)?.tasks ?? [];
+    await Bun.sleep(40);
+    await service.chooseTaskAgent(signal.id, a?.id ?? "", "other");
+    const claimId = b?.claimId ?? "";
+    // "other" has not taken it yet.
+    await service.renewSignalClaim(signal.id, claimId);
+    const done = { claimId, result: "done", summary: "Late" } as const;
+    await expect(
+      service.finishTasks({ ...done, taskIds: [a?.id ?? ""] }),
+    ).rejects.toThrow("does not hold task");
+    await service.finishTasks({ ...done, taskIds: [b?.id ?? ""] });
+    expect((await claimAs("other"))?.ids).toEqual(["a"]);
+  });
+
   test("a task waits for an agent that is not there, until you choose another", async () => {
     const { activate, claimAs, listen, send, service, holdups } =
       await setupOwn();
@@ -688,7 +712,7 @@ describe("agents that the user runs", () => {
     ).toEqual([other.id]);
   });
 
-  test("acknowledging a signal leaves the work of others alone", async () => {
+  test("finishing a signal leaves the work of others alone", async () => {
     const { claimAs, listen, send, service } = await setupOwn();
     await listen("claude");
     await listen("other", ["reviewer"]);
@@ -955,7 +979,7 @@ describe("project files and pages", () => {
   });
 });
 
-test("ack and release without a claim leave built-in agents alone", async () => {
+test("finish and release without a claim leave built-in agents alone", async () => {
   const { activate, claim, send, service } = await setup();
   await activate(["editor"]);
   const signal = await send(

@@ -129,6 +129,8 @@ export interface WaitingTask {
 }
 
 const MAX_TITLE = 100;
+const GOES_ON =
+  "The work goes on. This comes again when all of it is finished.";
 const INSTANCE_GONE = "The instance that had this message is gone.";
 
 /** Only the instance that got a message knows what it is about, so nobody else can have it. */
@@ -533,10 +535,7 @@ export class SignalTasks {
     const left = claimId ? await this.#leftFiles(claimId) : [];
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
-      const signal =
-        claimId === undefined
-          ? await this.#findHere(signals, signalId)
-          : this.#find(signals, signalId);
+      const signal = await this.#findFor(signals, signalId, claimId);
       if (signal.status === "done") {
         throw new Error(`Signal "${signalId}" is already done`);
       }
@@ -552,19 +551,7 @@ export class SignalTasks {
           ) {
             return task;
           }
-          const {
-            claimId: _id,
-            claimExpiresAt: _expiry,
-            editsProjectFiles,
-            ...rest
-          } = task;
-          const ready: Task = {
-            ...rest,
-            status: "ready",
-            ...(editsProjectFiles && left.length > 0
-              ? { leftFiles: left }
-              : {}),
-          };
+          const ready = withoutClaim(task, left);
           return isLostMessage(ready) ? closeTask(ready, INSTANCE_GONE) : ready;
         }),
       );
@@ -730,7 +717,7 @@ export class SignalTasks {
   ): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
       const signals = await this.#refresh(await this.#repo.listSignals());
-      const signal = this.#find(signals, signalId);
+      const signal = await this.#findFor(signals, signalId, claimId);
       const tasks = signal.tasks;
       const routing = await this.#routing(signals);
       const rest: Task[] = [];
@@ -784,12 +771,19 @@ export class SignalTasks {
     });
   }
 
-  /** Gives a task that nobody started yet to another agent. An empty `agent` means Auto. */
+  /**
+   * Gives a task that nobody works on to another agent. An empty `agent` means Auto. If a claim on
+   * it ran out, the earlier agent cannot renew it any more, but it can keep its other tasks.
+   */
   async chooseTaskAgent(
     signalId: string,
     taskId: string,
     agent: string,
   ): Promise<Signal> {
+    const lost = (await this.#repo.listSignals())
+      .flatMap((s) => s.tasks)
+      .find((t) => t.id === taskId && t.status === "running")?.claimId;
+    const left = lost ? await this.#leftFiles(lost) : [];
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
       const signal = await this.#findHere(signals, signalId);
@@ -806,7 +800,16 @@ export class SignalTasks {
       }
       const changed = withTasks(
         signal,
-        signal.tasks.map((t) => (t === task ? chooseAgent(t, agent) : t)),
+        signal.tasks.map((t) =>
+          t === task
+            ? chooseAgent(
+                t.status === "running"
+                  ? withoutClaim(t, t.claimId === lost ? left : [])
+                  : t,
+                agent,
+              )
+            : t,
+        ),
       );
       signals[signals.indexOf(signal)] = changed;
       await this.#repo.saveSignals(signals);
@@ -977,7 +980,17 @@ export class SignalTasks {
     return this.#host.inInitiative(signal.initiativeId, fn);
   }
 
-  /** Only a signal of this initiative. A claim proves it as well, so work with one uses `#find`. */
+  /** A claim proves who has the work. Without one, the signal has to be from this initiative. */
+  async #findFor(
+    signals: readonly Signal[],
+    id: string,
+    claimId: string | undefined,
+  ): Promise<Signal> {
+    return claimId === undefined
+      ? this.#findHere(signals, id)
+      : this.#find(signals, id);
+  }
+
   async #findHere(signals: readonly Signal[], id: string): Promise<Signal> {
     const signal = this.#find(signals, id);
     if (signal.initiativeId !== (await this.#repo.currentInitiativeId())) {
@@ -1458,7 +1471,10 @@ export class SignalTasks {
     await this.#endExecutions(signals);
   }
 
-  /** Sends the last task of each execution that several agents shared and that is over now. */
+  /**
+   * Sends the last task of each execution that several agents shared and that is over now. If one
+   * goes on, for example because findings were sent back, its last task came too early.
+   */
   async #endExecutions(signals: Signal[]): Promise<void> {
     const executions = new Map<
       string,
@@ -1477,7 +1493,10 @@ export class SignalTasks {
       }
     }
     for (const [id, { signal, tasks, kind }] of executions) {
-      if (!tasks.every(isTaskFinal)) continue;
+      if (!tasks.every(isTaskFinal)) {
+        this.#withdrawLast(signals, id);
+        continue;
+      }
       // An external agent that did all of it knows itself that this is the end.
       const agents = new Set(
         tasks.filter((t) => t.claimId || t.agent).map((t) => t.agent),
@@ -1502,6 +1521,18 @@ export class SignalTasks {
       const last = { ...next, source: { kind: next.source?.kind ?? kind, id } };
       signals.push(newSignal({ tasks: [last] }, signal.initiativeId));
       this.#host.notify("signal-emitted");
+    }
+  }
+
+  #withdrawLast(signals: Signal[], execution: string): void {
+    const isEarly = (t: Task) => t.source?.id === execution && !isTaskFinal(t);
+    for (const [i, signal] of signals.entries()) {
+      if (!signal.tasks.some(isEarly)) continue;
+      signals[i] = withTasks(
+        signal,
+        signal.tasks.map((t) => (isEarly(t) ? closeTask(t, GOES_ON) : t)),
+      );
+      this.#host.notify("signal-updated");
     }
   }
 
@@ -1971,6 +2002,21 @@ const delivered = (
   ...(records[0] ? { answer: records[0] } : {}),
   ...(records.length > 1 ? { answers: records } : {}),
 });
+
+/** Offers a task again. `left` are the files that its agent changed. */
+function withoutClaim(task: Task, left: readonly string[]): Task {
+  const {
+    claimId: _id,
+    claimExpiresAt: _expiry,
+    editsProjectFiles,
+    ...rest
+  } = task;
+  return {
+    ...rest,
+    status: "ready",
+    ...(editsProjectFiles && left.length > 0 ? { leftFiles: left } : {}),
+  };
+}
 
 function closeTask(task: Task, reason: string): Task {
   const { answerPending: _answerPending, ...rest } = task;

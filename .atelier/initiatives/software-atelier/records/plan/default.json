@@ -405,8 +405,8 @@
         "title": "Give signals only tasks",
         "description": "Merge the items of a signal into its tasks. A task contains what was asked for, the agent that you chose for it, the agent that has or had it, its source, its status, and its result. Today, the first is `agent` of the item and the second `agent` of the task. They need two names, because a task with Auto that an agent gives back must not look as if you chose that agent. The status of a signal follows from its tasks: ready, claimed, waiting, or done. Give the actions of signals their new names in the same step, because they are stored in every signal. The table on the plan page has them. Page templates also contain them (`signalAction`), and the rules of Auto. An old `update-downstream` becomes `reconcile`, unless its message asks for something else in the table. The guess for messages in the inbox without an initiative (`listInbox` and `saveInbox`) goes away too: write the initiative of their signal into them, or the one that is open if there is none. Remove acknowledging a signal, and let an agent finish everything that is left in it instead. The signal that executes this plan is open during this step. Finish or cancel all other open ones. Old signals do not all name their initiative, which is 28 here, and the code for guessing it is removed. So write the initiative into them first, as the old code would have found it (`initiativeOf` in `src/application/signal-tasks.ts`). Then convert every signal in `.atelier/.local/signals.json`, also the finished ones, because Atelier Impact calculates from them. Now that every signal names its initiative, the data of one initiative and its Atelier Impact only use its own signals. Today they count those of all. Add the change to the instructions for upgrading.",
         "status": "done",
-        "completedAt": "2026-12-28T04:10:55.272Z",
-        "note": "Finding 2: a claim that ran out saves no result any more, neither for single tasks nor for a whole signal. Finding 5: the upgrade closes open and failed migration tasks, and keeps them in the history.",
+        "completedAt": "2026-12-28T04:16:46.747Z",
+        "note": "Choosing another agent for a task whose claim ran out now ends that claim on this task, and the task is ready again. The earlier agent can still renew its other tasks. What it changed in the project is told to the next agent, as after a release. The names of the tests say finish and ready now.",
         "role": "engineer",
         "dependsOn": [
           "names-initiative"
@@ -422,12 +422,17 @@
           "There are as many signals as before, each one names an initiative that exists or is only missing on this branch, and Atelier Impact shows the same times here, because there is one initiative"
         ],
         "result": {
-          "next": "One difference from the finding: an agent can still renew a claim that ran out, as long as nobody else took the work. A built-in agent stands still when it cannot reach the web app, and continues this way, for example after the computer slept. The test \"stands still with its commands while its claim could end\" needs this. The check happens under the lock, so only one agent ever has the claim, as the glossary says.",
+          "next": "The user also saw a request for a build report that stayed in line while the plan went on. Core now withdraws the last task of an execution as soon as that execution has unfinished tasks again, and sends a new one at the real end. Look at #endExecutions and #withdrawLast in signal-tasks.ts, and the new test in plan-overview.test.ts.",
           "changes": {
-            "files": [],
-            "fileCount": 0,
-            "artifacts": [],
-            "size": 0
+            "files": [
+              "src/application/signal-tasks.ts",
+              "src/plan-overview.test.ts"
+            ],
+            "fileCount": 2,
+            "artifacts": [
+              "record:questions:q-review-findings-go-back"
+            ],
+            "size": 5822
           },
           "checks": [
             {
@@ -464,7 +469,7 @@
               "note": "not tried again, because this correction does not touch it. It passed the first time"
             }
           ],
-          "taskId": "sig-9a440112.3"
+          "taskId": "sig-944d606d.1"
         }
       },
       {
@@ -472,8 +477,8 @@
         "title": "Change the commands and the HTTP routes",
         "description": "Give the commands, options, routes, and fields in results the names in the two tables on the plan page. Old ones do not exist any more. Routes name the initiative, and the hidden header disappears. Give each Playbook and extension a command and a route of its own, with its records, operations, templates, and phases. Core creates them from what the Playbook registers, so a Playbook brings no code for commands. An extension without a Playbook has its routes under `extensions` instead of `playbooks`. One that only adds to an existing Playbook (`extendsPlaybookId`) also counts as one without, and its command works in every initiative that uses the extended Playbook. Each extension has one id for its command, its routes, and results: the one in its code, or the name of its folder. An id that is already a command of Core is refused. An unknown command fails with a message that points to `atelier --help` and `atelier --skill`, and does not name the new command for an old one. A new decision without an id gets one from its title, and a number or a random id is not used. Update the scripts in this repository, the workflows, and `AGENTS.md`. Also replace every command that Atelier prints or gives to agents: in `SKILL.md`, the references, the instructions of the Playbook (`skillFragment`), the page templates, the messages of checks, and the messages of tasks, such as those of a grilling. An agent that starts after this step only knows these. Change everything that calls the old routes in the same step: the browser, the helpers for extensions, the controller, and the scripts. If the id from a title is taken, Atelier refuses and asks for another one, as for initiatives. An operation of a Playbook cannot be called `record`, `template`, or `phase`, because its command already has these. In the same way, a route of a Playbook cannot start with `records`, `operations`, `templates`, or `phases`. Atelier refuses it with a message.",
         "status": "done",
-        "completedAt": "2026-12-28T04:10:55.817Z",
-        "note": "Finding 1: cancel, release, send again, and the choice of an agent refuse a signal of another initiative, and name the right one. The check is under the lock. A test tries all four through the address of another initiative, and the signals stay the same.",
+        "completedAt": "2026-12-28T04:16:47.110Z",
+        "note": "Without a claim, signal finish and signal release only work on a signal of the selected initiative, checked under the lock. Both take --initiative now. With a claim, they work whichever initiative is open. A test runs both commands with another initiative open.",
         "role": "implementer",
         "dependsOn": [
           "names-initiative",
@@ -496,7 +501,7 @@
           "The browser, an extension with its own route, and a running controller work with the new routes. This was tried on a copy with a port of its own. The model service from the tests (`src/testing`) is enough for the controller"
         ],
         "result": {
-          "next": "Release with a claim still works from everywhere, because the claim proves who has the work. Without one, the CLI needs --initiative if another initiative is open, as for other commands.",
+          "next": "signal renew always needs a claim, so it still takes no --initiative.",
           "changes": {
             "files": [],
             "fileCount": 0,
@@ -564,7 +569,7 @@
               "note": "the browser was not tried again. The tests for routes, extensions, and controllers pass"
             }
           ],
-          "taskId": "sig-9a440112.4"
+          "taskId": "sig-944d606d.2"
         }
       },
       {
@@ -886,18 +891,18 @@
           "The report names each finding with the step that has to correct it, and nothing that can happen in realistic use is left when the review passes. It also lists what can stay, with a reason"
         ],
         "result": {
-          "next": "The two reproductions used the makeWorkspace fixture from src/concurrency.test.ts in a temporary copy. Check upgrade instructions in their printed order, starting with an old Playbook id and an already sent choice of scout.",
+          "next": "Extend the agent-routing case where the chosen agent dies by trying renewal after the user chooses other and before other claims. Exercise both claimless CLI commands with a different initiative open.",
           "changes": {
             "files": [],
             "fileCount": 0,
             "artifacts": [],
             "size": 0
           },
-          "taskId": "sig-93a015c2.11"
+          "taskId": "sig-9a440112.6"
         },
         "findings": {
           "from": "names-review-code",
-          "text": "Reviewed ef45720 through a7111aa. Compared all 60 glossary terms, including their definitions and invariants. 255 tests passed across 16 files in temporary copies. Two additional checks reproduced failures.\n\n1. names-cli. src/infrastructure/web/server.ts:592–648 and src/application/signal-tasks.ts:963. I created a signal in test and posted to /api/initiatives/other/signals/<id>/cancel. It returned 200 and closed the task in test. The lookup checks only the signal id. Check the owning initiative under the lock for cancel, release, send-again and agent changes. Test that the other initiative stays unchanged.\n2. names-signal. src/application/signal-tasks.ts:495,628,732,969. After a 20 ms claim and a 100 ms wait, finishTasks accepted the expired claim before anyone reclaimed it. Reject expired claims on both finish paths and renewal. The existing concurrency test reclaims first.\n3. names-gate. src/application/upgrade-gate.ts:326–365, src/application/core-upgrades.ts:100 and src/playbooks/hyperagentic/upgrades.ts:15. Core moves the chosen agent to chosenAgent before the Playbook changes scout to researcher. The latter only covers agent. An already sent task can wait forever for scout. Include chosenAgent in the upgrade and test routing after conversion.\n4. names-extension. src/application/core-upgrades.ts:120–122 and src/playbooks/hyperagentic/upgrades.ts:30–36. Core tells the agent to prefix placeholders with the current playbookId before the Playbook renames hyperagentic-software. Following that order leaves diagrams and blocks under the old id, including archived ones. Use the final id explicitly and check the source-list rename too.\n5. names-signal. src/application/core-upgrades.ts:99–104 copies the old migrate action unchanged. The previous src/application/atelier-service.ts:2297 emitted it. Specify how to retire outstanding migration tasks without dispatching obsolete instructions, preserving history and counts.\n6. names-gate. src/application/upgrade-gate.ts:179–201. When a newer workspace also contains an older initiative with workspace.json, Math.min hides the newer Core version and offers an upgrade. Check the actual shared version for newer data first, including after a branch merge.\n7. names-model. src/playbooks/hyperagentic/policies.ts:66 still says “hard decisions” where the code means one-way doors. Minor wording correction.\n\nCompared Agents (16) against routing, instances, context, settings, console labels and results. Compared Extending Atelier (8) against contributors, policies, screens and registration. Compared Hyperagentic (13) against approvals, collections, grilling, plan execution, checks and measures. Compared Signals (8) against task delivery, claims, queues, threads and inbox. Compared Workspace (15) against isolation, versions, page states, drift, revisions, change sets, iterations and Impact.\n\nKeep fresh for an independent grilling check, archive for retained snapshots and policy, and document for the browser DOM. They describe distinct things. The test count covers selected suites, not a full build or a live model trial."
+          "text": "Reviewed through 7ae7d0b. All seven original cases now have corrections, including the four HTTP actions and both explicit finish paths. Two related cases still failed in a temporary copy. All 258 existing tests in the 16 selected files passed.\n\n1. names-signal, src/application/signal-tasks.ts:491–500, 792–817 and 997–1015. I claimed a task as external agent first for 20 ms, waited 100 ms and used chooseTaskAgent to assign it to other. Before other claimed it, first renewed the old claim and successfully finished the task. The result says agent first and chosenAgent other. Reassigning an expired task should invalidate the old claim on that task and return it to ready. Cover a group where the other tasks can still be renewed.\n2. names-cli, src/cli.ts:231–238, 526–529 and src/application/signal-tasks.ts:534–540, 732–755. I claimed a signal in test and opened other. Without a claim, signal release refused it. Adding --initiative test failed because the command rejects the option. Yet signal finish without a claim marked that same signal in test done from other. Scope both claimless commands to the selected initiative under the lock and let the CLI select it. Keep the explicit claim paths independent of which initiative is open.\n3. names-signal, minor wording. Test descriptions still use ack or acknowledging in src/tasks.test.ts:160,181, src/concurrency.test.ts:85, src/agent-routing.test.ts:691,958 and src/plan-step-tasks.test.ts:150. Use signal finish and ready where these describe the old command and pending signal.\n\nRechecked every term in the unchanged glossary. Compared Agents (16) with instance state, routing, context and results, Signals (8) with claims, comments, queues and delivery, Workspace (15) with initiative isolation, pages, records, drift, Impact and upgrades, Extending Atelier (8) with policies and contributor interfaces, and Hyperagentic (13) with decisions, questions, plans, execution and reporting.\n\nRenewal after sleep can stay when ownership and the user’s choice are unchanged. The lock protects a new claimant and explicit completion requires a current claim. Retired migration tasks can stay as closed history because they cannot be dispatched again. Fresh in grilling, archive for retained snapshots and document for the DOM still have distinct meanings."
         }
       },
       {
@@ -1020,7 +1025,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T04:10:56.309Z"
+    "updatedAt": "2026-12-28T04:16:47.110Z"
   },
-  "updatedAt": "2026-12-28T04:10:56.381Z"
+  "updatedAt": "2026-12-28T04:16:47.190Z"
 }
