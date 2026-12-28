@@ -1436,11 +1436,12 @@ export function App() {
         </aside>
 
         {/* Center Content Surface */}
+        {/* Without `relative`, hidden labels in it make the whole app scroll. */}
         <main
           id="atelier-main-content"
           hidden={compact && compactPanel !== null}
           tabIndex={-1}
-          className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-6"
+          className="relative min-w-0 flex-1 overflow-y-auto p-3 sm:p-6"
         >
           {nav.view.kind !== "initiative-home" && (
             <nav

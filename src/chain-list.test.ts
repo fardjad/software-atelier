@@ -17,7 +17,7 @@ import {
   rangeBetween,
 } from "./infrastructure/web/client/components/PhaseOutline.tsx";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
-import type { PlaybookBundle, Task } from "./model/index.ts";
+import type { Page, PlaybookBundle, Task } from "./model/index.ts";
 import { ChainList, gapPath } from "./playbooks/hyperagentic/chain-list.tsx";
 import {
   CarriesOut,
@@ -148,6 +148,17 @@ test("each gap has one place where it can be closed", () => {
     const hasTask = gapTask(chain, [chain], []) !== null;
     expect([kind, hasTask]).toEqual([kind, gapTaskLabel(chain) !== null]);
   }
+});
+
+test("a step that is not done opens at its place in the plan", () => {
+  const chain = {
+    ...{
+      problem: { slug: "slow" },
+      gap: { kind: "step-not-done", about: "x" },
+    },
+  } as unknown as ProblemChain;
+  const pages = [{ slug: "the-plan", pageType: "executable-plan" }] as Page[];
+  expect(gapPath(chain, { pages })).toBe("/pages/the-plan#plan-step-x");
 });
 
 test("the list, the start page, and the command agree with each other", async () => {
@@ -332,7 +343,7 @@ describe("the line on a page", () => {
     };
     for (const [slug, others] of Object.entries(parts)) {
       const html = await strip(slug, snap);
-      expect(linksIn(html)).toEqual([...others, "/pages/the-plan"]);
+      expect(linksIn(html)).toEqual([...others, plan]);
       expect(html).toContain('aria-current="page"');
       expect(html).toContain("0 of 1 step done");
     }

@@ -208,7 +208,9 @@
         "id": "chain-state",
         "title": "Work out the state of each chain",
         "description": "A pure function in the embedded Playbook takes the pages, the records, the drift, the iterations, and the templates that this workspace uses, and returns the chains. It needs the templates to know if a page still has only their text. Each one has its problem, discussions, models, and steps, the state of each part, and the first gap.\n\n**What belongs to a chain**\n\n- A problem is a page of the type problem brief.\n- A discussion is a page in Discuss with the problem in `dependsOn`. The decision log is not one.\n- A model is a page in Model with a discussion of the chain in `dependsOn`. One that names only the problem does not count, because it would still depend on all discussions. Links in the text do not count either, because an index links to many problems. A model of a discussion that several problems share counts for each of them. If it also names problems in `dependsOn`, it counts only for those, so that a model for one problem does not close the gap of another.\n- The steps are those that carry out a page of the chain, also archived ones. A step that names only a shared discussion or model is therefore in both chains.\n- A review that names pages belongs to the chains of these pages only. One that names none belongs to the chains of the steps in its own `dependsOn`. It also belongs to the chains of steps that it reaches through others, but only if no other review names them in `dependsOn`.\n- What is already in an iteration does not count: steps with `inIteration`, and the slug, decisions, and steps in `artifacts.chains` of an iteration. The step \"Archive whole chains\" writes this field, and `artifacts.pageSteps` for the steps of pages without a chain. Their types are defined here. This also applies to a step that a review opened again after it moved: it keeps `inIteration` and belongs to no chain, because its pages have left. It still counts for the page of the plan.\n\n**The gaps, in this order**\n\n1. The problem is not described yet: it is empty, or still the text of the template.\n2. There is no discussion. One that is empty or still the text of its template does not count as there.\n3. A page of the chain is drifted. A drifted plan is not a gap of a chain, because each changed model would then be a gap in all of them.\n4. A question is open.\n5. A decision is proposed and waits for the user.\n6. There is no accepted decision. A replaced one does not count.\n7. Nobody said if it needs a model.\n8. It needs a model, and there is none that is written.\n9. No step carries out the problem.\n10. A step of the chain is not done. The status decides.\n\nIf an accepted decision has `noWork`, the gaps 7 to 9 do not exist. An unfinished step of the chain keeps gap 10, so that no chain with open work is finished. For this, a page that the chain shares with a chain that has work does not count, because a step for that page is work for the other chain. A chain without a gap is finished.\n\nExclude archived links per problem and record id. If A and B share a decision or step and only A moves, it still counts for B. It must not count for a new A.\n\n**The questions that a page shows.** The list of open questions on a page (`PhaseQuestionsBlock` in `client.tsx`) shows every open question of the phase today, also one that belongs to another problem. It now uses the same rules as the chains. A page in a chain lists the open questions of its phase that belong to one of its chains. A page without a chain lists those that it shows itself, that its own grilling asked, or that no page shows and no grilling asked. A question that no page shows and no grilling asked is still on each page with such a list.\n\nA Tree Grilling page follows the same rules for Discuss, where it shows the open questions of all phases today. Its text shows no placeholders, and a question whose words match no branch is not visible at all. It therefore lists its questions that match no branch below the tree, so that nobody has to look for the question that holds the chain. A question whose placeholder is in the text of this page is always shown, whatever its phase. The list also appears if the page has no branch at all, where the block ends early today.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T11:22:17.203Z",
+        "note": "An archived step now counts as done in its chain, also if an agent saved it without a status.",
         "role": "engineer",
         "dependsOn": [
           "chain-links",
@@ -234,25 +236,86 @@
           "The checks under **Before you finish** pass, and the step is committed locally"
         ],
         "result": {
-          "next": "chainsOf(state) in chains.ts takes a snapshot and returns ProblemChain with parts and gap. CHAIN_GAPS has the gaps in order, and chainPages the pages of a chain. ArchivedChain and IterationArtifacts are the types for artifacts.chains and artifacts.pageSteps. chain-iteration still has to make sure that a step does not count for a new page that has the slug of an archived discussion or model: only the slug of the problem and pageSteps are checked so far.",
+          "next": "The rule is in currentSteps in chains.ts.",
           "changes": {
             "files": [
-              "src/agent-setup.test.ts",
+              "docs/user/explanation/architecture.md",
+              "docs/user/reference/glossary.md",
+              "src/application/atelier-service.ts",
+              "src/chain-iteration.test.ts",
+              "src/chain-list.test.ts",
               "src/chain-state.test.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/playbooks/hyperagentic/chain-list.tsx",
               "src/playbooks/hyperagentic/chain-questions.ts",
               "src/playbooks/hyperagentic/chains.ts",
-              "src/playbooks/hyperagentic/client.tsx",
-              "src/playbooks/hyperagentic/grilling-tree.tsx"
+              "src/playbooks/hyperagentic/close-iteration.ts"
             ],
-            "fileCount": 6,
-            "artifacts": [],
-            "size": 39012
+            "fileCount": 11,
+            "artifacts": [
+              "record:glossary:term-chain"
+            ],
+            "size": 18523
           },
-          "taskId": "sig-81737c3c.3"
-        },
-        "findings": {
-          "from": "chain-review",
-          "text": "The whole scenario works: all ten gaps are the same in the browser and the CLI, only the finished chain moves into the iteration, and it keeps the earlier text. Four defects have to be corrected.\n1. Chains list: \"Answer the question\" can scroll the whole app, so the header leaves the window and does not come back. \"Open the plan\" opens the top of the plan and not the open step.\n2. Iteration: if a page without a chain is archived and it shows an open question, the question then belongs to other chains and reopens finished ones. The default title also counts no copies, but the header does.\n3. State of a chain: an archived step that was saved without a status counts as not done, and nothing in the browser corrects it.\n4. Documentation: the glossary and the explanation say that a chain ends as soon as you decide on no work. It also needs its open steps and questions to be done."
+          "checks": [
+            {
+              "check": "A test covers each of the ten gaps, a chain without work, a step for two problems, and two parallel reviews of one step",
+              "result": "passed"
+            },
+            {
+              "check": "A test has the steps A1, R1 (review of A1), B1 (needs A1), and R2 (review of B1): chain A is finished without R2",
+              "result": "passed"
+            },
+            {
+              "check": "A test gives the function an iteration with a chain, and a new problem with the same slug has an empty chain",
+              "result": "passed"
+            },
+            {
+              "check": "`bun test` passes",
+              "result": "passed"
+            },
+            {
+              "check": "A chain with `noWork` and a step that is not done is not finished",
+              "result": "passed"
+            },
+            {
+              "check": "An open question on a problem brief, on a model, or from the grilling of a page of a chain keeps the chain from being finished, also after that grilling stopped or the page was grilled again, and one on a shared discussion does so for both chains",
+              "result": "passed"
+            },
+            {
+              "check": "An open question of Discover that no page places and no grilling asked keeps every chain from being finished",
+              "result": "passed"
+            },
+            {
+              "check": "A chain whose own steps are done is not finished while a step that names only its discussion is open. A chain with `noWork` that shares this discussion with a chain with work is",
+              "result": "passed"
+            },
+            {
+              "check": "A model that names one of the two problems of a shared discussion closes the gap of this one only",
+              "result": "passed"
+            },
+            {
+              "check": "Problem A shows an open question of Discover with the placeholder: problem B neither lists it nor waits for it. A question that no page shows and no grilling asked is listed on both, and both wait for it",
+              "result": "passed"
+            },
+            {
+              "check": "A discussion of the type Tree Grilling that names problem A shows an open question of Discuss that has no placeholder: chain A is not finished. A question that matches no branch is listed below the tree",
+              "result": "passed"
+            },
+            {
+              "check": "After a page was deleted, an open question from its grilling is treated as one that no grilling asked",
+              "result": "passed"
+            },
+            {
+              "check": "A Tree Grilling page shows a question of Model whose placeholder is in its text, and it lists its questions also if it has no branch",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-9280011d.1"
         }
       },
       {
@@ -1195,7 +1258,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T11:19:30.123Z"
+    "updatedAt": "2026-12-28T11:22:17.203Z"
   },
-  "updatedAt": "2026-12-28T11:19:30.173Z"
+  "updatedAt": "2026-12-28T11:22:17.329Z"
 }

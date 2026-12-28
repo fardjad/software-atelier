@@ -20,6 +20,7 @@ import {
   type ChainPartState,
   chainsOf,
   type ProblemChain,
+  stepAnchor,
 } from "./chains.ts";
 import { PLAYBOOK_ID } from "./id.ts";
 import { chainIdOf } from "./schemas.ts";
@@ -88,7 +89,9 @@ export function gapPath(
     case "to-accept":
       return `/views/decisions#${recordAnchor(gap.about ?? "")}`;
     case "step-not-done":
-      return planPage ? `/pages/${planPage.slug}` : "/phases/plan";
+      return planPage
+        ? `/pages/${planPage.slug}#${stepAnchor(gap.about ?? "")}`
+        : "/phases/plan";
     default:
       return null;
   }
