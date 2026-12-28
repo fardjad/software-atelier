@@ -1,0 +1,30 @@
+{
+  "id": "q-trial-key-instructions",
+  "collection": "questions",
+  "data": {
+    "id": "q-trial-key-instructions",
+    "phase": "discuss",
+    "title": "Enter a model key for the trial of the new instructions",
+    "prompt": "The texts that agents read now use the words of the glossary: the system instructions of the roles, their tools, `SKILL.md`, and the texts of the Playbook. The plan asks for a trial with a real built-in agent before this step counts as done.\n\nThe trial runs in a copy of this project, with its own web app on port 4199. Keys are saved for each folder, so the copy has none, and I never see yours.\n\n**What you do:** open [Agents in the copy](http://localhost:4199/agents), enter your OpenRouter key under **Connections**, and then answer here.\n\n**What runs then:** three small tasks about an invented page called Coffee corner.\n\n| Task | Role | Cost limit |\n| --- | --- | --- |\n| A comment: make the opening hours shorter | Editor | $0.25 |\n| An accepted decision: buy beans from two suppliers | Editor | $0.25 |\n| A plan step: write `docs/coffee-corner.md` in the copy | Implementer | $2 |\n\n**This costs money.** The limits are the most that each task may cost. If a task fails because of the new texts, I correct them and send it once more.\n\nAt the end, I remove the key from the password store and check that it is gone. Then I delete the copy. The key that you use for this project is not touched.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "entered",
+        "label": "I entered the key",
+        "description": "I send the three tasks and report what came of them.",
+        "recommended": true
+      },
+      {
+        "id": "skip",
+        "label": "Skip the trial",
+        "description": "No cost. The step is then not done, because its last check did not run, and the review has to look at these texts without a trial."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T03:08:27.402Z",
+    "updatedAt": "2026-12-28T03:08:27.400Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T03:08:27.400Z"
+}

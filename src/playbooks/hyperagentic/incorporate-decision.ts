@@ -57,7 +57,7 @@ function reasonsOf(state: OperationState, id: ArtifactId) {
 export const incorporateDecision: Operation = {
   name: "incorporate-decision",
   description:
-    "Applies an accepted decision to the pages you list: edits them, links them to the decision, and aligns them with it. It never edits a page you did not list.",
+    "Applies an accepted decision to the pages you list: edits them, links them to the decision, and reconciles them with it. It never edits a page you did not list.",
   input: z.toJSONSchema(inputSchema, { io: "input" }) as JsonSchema,
   output: z.toJSONSchema(outputSchema) as JsonSchema,
 

@@ -1,14 +1,14 @@
 import type { PageTemplate } from "../../model/index.ts";
 
 /**
- * Default opinionated Hyperagentic + Domain-Driven template set across the 5 Atelier phases.
+ * The page templates of the four phases. Agents read the guidance and the prompts.
  */
 export const HYPERAGENTIC_PAGE_TEMPLATES: readonly PageTemplate[] = [
   {
     id: "problem-brief",
     label: "Problem Brief",
     description:
-      "Problem-only brief: concrete pain, affected roles/systems, and current baseline reality — no solution choices.",
+      "Problem-only brief: concrete pain, affected roles/systems, and current baseline reality, without solution choices.",
     defaultPhase: "discover",
     defaultSlug: "01-problem-brief",
     defaultOrder: 10,
@@ -16,10 +16,10 @@ export const HYPERAGENTIC_PAGE_TEMPLATES: readonly PageTemplate[] = [
     defaultSummary:
       "What problem is worth solving, who is affected, and today's observable baseline reality (strictly no solution or architecture decisions).",
     guidance:
-      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here. Use Split Out Solutions to move solution choices to Discuss & Decide linked back to this problem. Never write plain-text Open Questions in Markdown; publish open questions via `atelier hyperagentic record upsert questions` so they appear in the Open Questions block.",
+      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here. Use Split Out Solutions to move solution choices to Discuss & Decide linked back to this problem. Save questions for the user with `atelier hyperagentic record upsert questions`, so that the page shows them, and do not write them into the text.",
     initialBody: `## Problem Statement
 
-Describe the concrete pain, failure mode, or opportunity — without prescribing a fix or architecture.
+Describe the concrete pain, failure mode, or opportunity, without prescribing a fix or architecture.
 
 ## Who Is Affected & Current Failure Modes
 
@@ -27,7 +27,7 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
 
 ## Current Reality & Evidence
 
-- Observable baseline behavior, key repo files, incidents, or user evidence (facts only — no proposed decisions).`,
+- Observable baseline behavior, key repo files, incidents, or user evidence (only facts, no proposed decisions).`,
     autoScaffold: true,
     blocks: [
       "guidance-banner",
@@ -64,18 +64,18 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
     id: "solution-measures",
     label: "Solution Direction & Measures",
     description:
-      "Chosen solution direction, design constraints, scope/non-goals, and quantifiable post-ship proof metrics — explicitly linked to Discover problem(s).",
+      "Chosen solution direction, design constraints, scope/non-goals, and measures that show later whether it worked, linked to the problems from Discover.",
     defaultPhase: "discuss",
     defaultSlug: "02-hypotheses-and-measures",
     defaultOrder: 20,
-    defaultTitle: "Solution Direction, Hypotheses & Measures",
+    defaultTitle: "Solution Direction & Measures",
     defaultSummary:
-      "Chosen solution bet, design constraints, non-goals, and quantifiable measures — linked to the Discover problem(s) it solves.",
+      "Chosen solution bet, design constraints, non-goals, and quantifiable measures, linked to the Discover problem(s) it solves.",
     guidance:
-      "Solution-side framing lives in Discuss & Decide (never mixed into Discover's Problem Brief). Explicitly link this page to the Discover problem(s) it solves via `dependsOn` or `[Problem Brief](page:01-problem-brief)` links, and define quantifiable measures carried forward into the Executable Plan.",
+      "Solution-side framing lives in Discuss & Decide (never mixed into Discover's Problem Brief). Explicitly link this page to the Discover problem(s) it solves via `dependsOn` or `[Problem Brief](page:01-problem-brief)` links, and define measures that the plan takes over.",
     initialBody: `## Problem(s) Solved
 
-- Addresses [Problem Brief](page:01-problem-brief) — state clearly which baseline failure mode(s) this solution resolves.
+- Addresses [Problem Brief](page:01-problem-brief). Say which failures this solution fixes.
 
 ## Chosen solution bet
 
@@ -91,11 +91,11 @@ Explain each core pillar one by one (what it is, why it exists, how it helps) wi
 
 ## Quantifiable measures
 
-| Measure | Baseline failure | How the solution fixes it | Proxy / target |
+| Measure | Baseline failure | How the solution fixes it | Target |
 | --- | --- | --- | --- |
-| Primary outcome | What the user does today and why it fails | Concrete mechanism | Deterministic metric & target |
+| Primary outcome | What the user does today and why it fails | Concrete mechanism | What is measured, and its target |
 
-Explain each measure in a short subsection covering baseline behavior, why it hurts, how the solution fixes it, and the exact proxy metric.`,
+Explain each measure in a short subsection covering baseline behavior, why it hurts, how the solution fixes it, and the exact measure.`,
     autoScaffold: true,
     blocks: ["guidance-banner", "markdown-sections"],
     actions: [
@@ -113,7 +113,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
         label: "Carry Measures to Plan",
         signalAction: "update-page",
         prompt:
-          "Propagate these solution constraints, hypotheses, and quantifiable measures into the Executable Plan so instrumentation is built in.",
+          "Add the constraints and measures of this page to the plan, so that the work includes what it takes to measure them.",
       },
     ],
     capabilities: {
@@ -129,18 +129,18 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     defaultPhase: "discuss",
     defaultSlug: "03-decisions-and-tradeoffs",
     defaultOrder: 30,
-    defaultTitle: "Tradeoffs & Living Verdicts",
+    defaultTitle: "Tradeoffs & Decisions",
     defaultSummary:
       "One-way and cheap-to-reverse choices, edited in place. Shows which ones are drifted.",
     guidance:
-      "Triage by reversal cost (hyperagentic): move fast on cheap-to-reverse choices; surface hard-to-reverse one-way doors (schemas, external contracts, auth, core invariants) for deliberate human verdict. Use comparison tables for multi-option tradeoffs and ```mermaid``` dependency graphs for coupled decisions.",
+      "Sort decisions by what it costs to reverse them. Do not spend much time on cheap ones. Show one-way doors, such as schemas, external contracts, and access, to the user and let them decide. Use comparison tables for multi-option tradeoffs and ```mermaid``` dependency graphs for coupled decisions.",
     initialBody: `## Problems Addressed
 
 - Link each decision/tradeoff back to the Discover problem(s) it solves (e.g. [Problem Brief](page:01-problem-brief)).
 
 ## Hard-to-Reverse Decisions (One-Way Doors)
 
-- Record schemas, external APIs, security boundaries, and core invariants here and in the Living Decisions ledger below.
+- Record schemas, external APIs, security boundaries, and core invariants here and in the list of decisions below.
 
 ## Cheap-to-Reverse Defaults
 
@@ -159,7 +159,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     actions: [
       {
         id: "verify-problem-traceability",
-        label: "Check Problem Alignment",
+        label: "Check Problem Links",
         description:
           "Verify every decision and proposed change actually solves a Discover problem.",
         signalAction: "grill",
@@ -171,14 +171,14 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
         label: "Grill Tradeoffs",
         signalAction: "grill",
         prompt:
-          "Grill open tradeoffs in this Decision Log; classify each as cheap-to-reverse vs hard one-way door and record verdicts.",
+          "Grill open tradeoffs in this Decision Log; say for each if it is cheap or a one-way door, and ask the user to decide. Record what they decide.",
       },
       {
         id: "reconcile-stale",
         label: "Reconcile Drifted Decisions",
         signalAction: "update-page",
         prompt:
-          "Review any drifted decisions whose upstream dependencies changed and propose updated verdicts.",
+          "Check the drifted decisions against what changed. Reconcile those that still fit, and propose a new decision for the others.",
       },
     ],
     capabilities: {
@@ -198,7 +198,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     defaultSummary:
       "Collapsible mindmap of design-tree topics, frontiers, and settled branches.",
     guidance:
-      "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]`. Never pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and publish structured Open Questions via `atelier hyperagentic record upsert questions` for each active branch. Every question prompt must include concrete problem context and before/after examples so the human can decide without asking for clarification.",
+      "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]`. Never pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and save the questions for each active branch with `atelier hyperagentic record upsert questions`. Every question needs the problem and an example from before and after, so that the user can decide without asking back.",
     initialBody: `## Problem & Scope
 
 - [frontier] **Core user workflow**: What is the primary end-to-end flow we must get right first?
@@ -217,7 +217,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
         id: "map-design-tree",
         label: "Map Design Tree",
         description:
-          "Populate or refresh this topic tree from current phase pages, decisions, and open ambiguities.",
+          "Populate or refresh this topic tree from the pages of the phase, the decisions, and what is still open.",
         signalAction: "grill",
         prompt:
           "Inspect the current initiative pages and decisions, then update this Tree Grilling page with a structured nested Markdown topic tree tagged `[frontier]`, `[open]`, `[settled]`, and `[parked]`.",
@@ -229,7 +229,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
           "Publish structured questions for every [frontier] branch whose prerequisites are settled.",
         signalAction: "grill",
         prompt:
-          "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, publish structured Atelier questions via `atelier hyperagentic record upsert questions` for genuine decisions, and update branch tags as verdicts settle.",
+          "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, save questions with `atelier hyperagentic record upsert questions` for real decisions, and update the tags once they are decided.",
       },
     ],
     capabilities: {
@@ -247,16 +247,16 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     defaultOrder: 35,
     defaultTitle: "C4 Architecture",
     defaultSummary:
-      "Zoomable system architecture across Context (C1), Containers (C2), and Components (C3) — create child views only for the levels you need.",
+      "Zoomable system architecture across Context (C1), Containers (C2), and Components (C3). Create child pages only for the levels you need.",
     guidance:
       "Keep this page as the C4 index linking to child `c4-view` pages (C1 System Context, C2 Containers, C3 Components if needed). Use visual diagrams (`[[hyperagentic:diagram:<id>]]` or inline ```mermaid```) instead of prose.",
     initialBody: `## C4 views
 
 Create only the levels that clarify boundaries for this initiative:
 
-- **C1 — System Context**: actors, external systems, and system boundary.
-- **C2 — Containers**: runtime deployables, data stores, and transport protocols.
-- **C3 — Components** *(optional)*: internal modules inside complex containers.`,
+- **C1, system context**: actors, external systems, and system boundary.
+- **C2, containers**: runtime deployables, data stores, and transport protocols.
+- **C3, components** *(optional)*: internal modules inside complex containers.`,
     autoScaffold: false,
     blocks: ["guidance-banner", "markdown-sections", "diagrams-canvas"],
     actions: [
@@ -315,11 +315,11 @@ flowchart LR
     defaultPhase: "model",
     defaultSlug: "04-domain-model-and-invariants",
     defaultOrder: 40,
-    defaultTitle: "DDD — Domain Model & Invariants",
+    defaultTitle: "DDD: Domain Model & Invariants",
     defaultSummary:
       "Entities, aggregates, value objects, state transitions, and rules that must always hold.",
     guidance:
-      "Human review has highest leverage here. Keep this page as the domain index: show the aggregate map (`[[hyperagentic:diagram:<id>]]` or ```mermaid```), compact data shapes in the repository's language or pseudocode, and `[Model Name](page:<slug>)` links to a dedicated `domain-entity` page per core model so each model's schema, invariants, and snippets are easy to review and edit.",
+      "A review by the user helps most here. Keep this page as the domain index: show the aggregate map (`[[hyperagentic:diagram:<id>]]` or ```mermaid```), compact data shapes in the repository's language or pseudocode, and `[Model Name](page:<slug>)` links to a dedicated `domain-entity` page per core model so each model's schema, invariants, and snippets are easy to review and edit.",
     initialBody: `## Aggregate map
 
 Embed an overview diagram (\`[[hyperagentic:diagram:<id>]]\` or \`\`\`mermaid\`\`\`) showing how core models relate.
@@ -453,7 +453,7 @@ flowchart LR
         label: "Draft Fitness Functions",
         signalAction: "update-page",
         prompt:
-          "Turn the architectural boundaries in this document into concrete repo-native executable fitness checks in the Executable Plan using the repository's own language and tooling.",
+          "Add checks for the boundaries on this page to the plan, using the repository's own language and tooling.",
       },
     ],
     capabilities: {
@@ -562,7 +562,7 @@ Dependencies point strictly inward: adapters -> application/ports -> domain mode
         label: "Draft Boundary Fitness Tests",
         signalAction: "update-page",
         prompt:
-          "Turn these Ports & Adapters layering rules into concrete repo-native import-boundary fitness checks in the Executable Plan using the repository's own language and toolchain.",
+          "Add checks for these rules about imports to the plan, using the repository's own language and toolchain.",
       },
     ],
     capabilities: {
@@ -588,7 +588,7 @@ Dependencies point strictly inward: adapters -> application/ports -> domain mode
 
 \`\`\`text
 module/
-  part-a  — responsibility
+  part-a  responsibility
 \`\`\`
 
 ## Responsibilities
@@ -618,14 +618,14 @@ module/
     defaultSummary:
       "Index of architectural decision records (ADRs) capturing hard-to-reverse design choices, tradeoffs, and consequences.",
     guidance:
-      "Keep this page as the ADR index linking to child `adr-record` pages and the Living Decisions ledger. Add an ADR child page only when a choice is hard to reverse and involves real tradeoffs.",
+      "Keep this page as the ADR index linking to child `adr-record` pages and the list of decisions. Add an ADR child page only when a choice is hard to reverse and involves real tradeoffs.",
     initialBody: `## Architecture decisions
 
 Link each ADR child page (\`[ADR-001: Title](page:05d-adr-001)\`) below with status and reversal cost.
 
 | ID | Decision | Verdict | Reversal cost |
 | --- | --- | --- | --- |
-| ADR-001 | — | — | Hard |`,
+| ADR-001 | — | — | one-way |`,
     autoScaffold: false,
     blocks: ["guidance-banner", "markdown-sections", "decisions-ledger"],
     actions: [
@@ -634,7 +634,7 @@ Link each ADR child page (\`[ADR-001: Title](page:05d-adr-001)\`) below with sta
         label: "Challenge ADRs",
         signalAction: "grill",
         prompt:
-          "Review architectural decisions and flag missing ADRs for hard-to-reverse boundaries or drifted downstream consequences.",
+          "Review architectural decisions and flag missing ADRs for boundaries that are hard to reverse, and consequences that are drifted.",
       },
     ],
     capabilities: {
@@ -664,7 +664,7 @@ What forced this decision.
 
 | Option | Upside | Downside | Reversal cost |
 | --- | --- | --- | --- |
-| Option A | — | — | Hard |
+| Option A | — | — | one-way |
 
 ## Decision and consequences
 
@@ -679,17 +679,15 @@ What forced this decision.
   },
   {
     id: "executable-plan",
-    label: "Executable Plan",
-    description:
-      "Self-contained build spec: intent, constraints, invariants, and deterministic checks.",
+    label: "Plan",
+    description: "What to build: intent, steps, constraints, and checks.",
     defaultPhase: "plan",
     defaultSlug: "06-executable-plan",
     defaultOrder: 60,
-    defaultTitle: "Executable Plan (Constraints & Checks)",
-    defaultSummary:
-      "Self-contained build specification: intent, invariants, constraints, and deterministic checks.",
+    defaultTitle: "Plan",
+    defaultSummary: "What to build: intent, steps, constraints, and checks.",
     guidance:
-      "Keep the active Executable Plan minimal: list only unexecuted (upcoming or on-hold) slices, plus ongoing invariants, documentation updates, and verification checks. Always account for updating affected project documentation (README, docs/, references, API/CLI docs) when behavior or architecture changes. Add a step with the role `reviewer` after risky or larger code changes. Mark deferred items `on-hold` so the agent skips them. Once work is executed and verified, archive completed steps and submit the build report via `atelier hyperagentic record upsert report`.",
+      "Keep the plan small: only steps that are not done yet, and the constraints and checks that still apply. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes. Set steps for later to `on-hold`, so that agents skip them. When all steps are done and checked, submit the build report with `atelier hyperagentic record upsert report`.",
     initialBody: `## Intent & Scope
 
 State the exact outcome and why it matters.
@@ -714,11 +712,11 @@ State the exact outcome and why it matters.
 - Unit / invariant tests:
 - Architectural fitness functions:
 - Documentation lint/format checks:
-- Acceptance & hypothesis instrumentation checks:
+- Acceptance checks, and what the measures need:
 
-## Mandatory Post-Build Report
+## Build Report
 
-After all verification checks pass and affected project docs are updated, submit the build report via \`atelier hyperagentic record upsert report --json '...'\`.`,
+When the checks ran and the documentation is up to date, submit the build report with \`atelier hyperagentic record upsert report --json '...'\`.`,
     autoScaffold: true,
     blocks: [
       "guidance-banner",
@@ -729,10 +727,10 @@ After all verification checks pass and affected project docs are updated, submit
     actions: [
       {
         id: "synthesize-plan",
-        label: "Synthesize Plan from Upstream Docs",
+        label: "Write Plan from Pages",
         signalAction: "update-page",
         prompt:
-          "Synthesize and update the structured Executable Plan (intent, invariants, steps, documentation updates, deterministic checks, hypothesis measures) from all upstream Discover, Discuss, and Model documents. Explicitly include updating affected project documentation (README, docs/, references, CLI/API docs) whenever behavior or architecture changes. Add a step with the role `reviewer` after risky or larger code changes.",
+          "Write or update the plan (intent, invariants, constraints, steps, checks, and measures) from the pages and decisions of Discover, Discuss, and Model. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes.",
         style: "primary",
       },
     ],
@@ -743,14 +741,13 @@ After all verification checks pass and affected project docs are updated, submit
   },
   {
     id: "note",
-    label: "Freeform Note",
-    description:
-      "General collaborative Markdown document for working notes, spikes, or references.",
+    label: "Note",
+    description: "A page for notes, experiments, or references.",
     defaultPhase: "discover",
     defaultSlug: "note",
     defaultOrder: 100,
     defaultTitle: "Working Note",
-    defaultSummary: "Collaborative working note.",
+    defaultSummary: "A working note.",
     guidance: "",
     initialBody: `## Overview
 

@@ -1,48 +1,52 @@
 ---
 name: software-atelier
-description: Interactive HTML workspace (Atelier) and background signaling CLI for human-agent collaboration on discovery, domain modeling, architecture design, executable plans, and post-build reports. Use when planning non-trivial software work, running a grilling/domain-modeling session, or iterating on a build report.
+description: Atelier, a workspace in the browser where a user and agents work together on pages, decisions, questions, plans, and build reports, with a CLI that brings the signals of the user to agents. Use when planning non-trivial software work, grilling a page, modeling a domain, carrying out a plan, or listening for signals from Atelier.
 ---
 
 # Software Atelier
 
-Atelier is a Bun + TypeScript application organized into three layers: Core, the Embedded Playbook (`hyperagentic`), and project or packaged Extensions. The Embedded Playbook uses the same public `PlaybookBundle` contract as any external Extension, with zero privileged internal Core APIs.
+Atelier has three parts. Core works with any Playbook: it saves the workspace, shows it in the browser, delivers signals, and runs agents. A Playbook is a way of working, with its own phases, page templates, records, operations, and roles. The embedded one is called Hyperagentic Software and has the id `hyperagentic`. Extensions add something to Atelier, such as another Playbook, a view, or an operation.
+
+A workspace is the `.atelier` folder of a project. It contains one or more initiatives, and each of them has its own pages, records, comments, and iterations. An artifact is a page or a record.
 
 ## Core rules
 
-1. Keep the repository as the source of truth for code and architecture. Atelier is the planning, review, and reporting surface.
-2. Read and update workspace state strictly through `atelier` CLI subcommands (never hand-edit `.atelier/` files) so persistence stays portable across adapters.
-3. Use the commands of Core for pages (`outline`, `artifact get`, `page get`, `page list`, `page upsert`, `page patch`, `page delete`) and for the work around them (`drift`, `reconcile`, `validate`, `iteration close`, `impact save`, `search`, `operation <list|describe|run>`, `listen`, `finish`, `result <list|get>`, `signal <finish|renew|release>`). Each Playbook and extension has a command of its own with its records and operations. For the Embedded Playbook, it is `atelier hyperagentic`, such as `atelier hyperagentic record <list|get|upsert|delete> <collection>`. `atelier hyperagentic --help` lists everything.
-4. Prefer visual authoring. Replace prose with Markdown tables, inline ` ```mermaid ` fences, or interactive SVG diagrams (`atelier hyperagentic record upsert diagrams --id <id> --json '...'`, embedded via `[[hyperagentic:diagram:<id>]]`) when explaining flows, lifecycles, hierarchies, or tradeoffs.
-5. Follow `references/unslop.md` for every document, decision, question, and plan. Avoid em dashes and inline-header bullet slop (`**Label:**`), use sentence-case headings, plain words, and concrete specifics.
-6. Publish open questions strictly as structured records via `atelier hyperagentic record upsert questions --json '...'`. Never write `## Open Questions` sections or plain-text question bullets inside page Markdown.
+1. The repository is the source of truth for code and architecture. Atelier is where the user plans, reviews, and reads what came of it.
+2. Read and change the workspace only with `atelier` commands. Never edit the files in `.atelier/` yourself. The only exception is an upgrade, if its instructions say so.
+3. Core has the commands for pages (`outline`, `page <list|get|upsert|patch|delete|scaffold>`, `artifact get`) and for the work around them (`initiative`, `drift`, `reconcile`, `validate`, `search`, `iteration <list|close>`, `impact <get|save>`, `listen`, `finish`, `result <list|get>`, `signal <finish|renew|release>`, `operation <list|describe|run>`, `role`, `agent list`). Each Playbook and extension has a command of its own with its records and operations. For the embedded Playbook, it is `atelier hyperagentic`, such as `atelier hyperagentic record <list|get|upsert|delete> <collection>`. `atelier --help` and `atelier hyperagentic --help` list everything.
+4. Show what is easier to see than to read, such as flows, states, hierarchies, and tradeoffs. Use tables, ` ```mermaid ` blocks, or an interactive diagram: save it with `atelier hyperagentic record upsert diagrams --id <id> --json '...'`, and put `[[hyperagentic:diagram:<id>]]` on a line of its own where the page should show it.
+5. Follow `references/unslop.md` for every page, decision, question, and plan. Avoid em dashes and lists where every point starts with a bold label. Use sentence-case headings, plain words, and concrete details.
+6. Save each question for the user as a record with `atelier hyperagentic record upsert questions --json '...'`. Never write a list of questions into a page.
 
 ## Running Atelier and listening for signals
 
-Run `atelier --skill` at any time to print these embedded agent instructions.
+`atelier --skill --workspace <path>` prints these instructions with those of the Playbooks and extensions.
 
 ```bash
-# 1. Start the interactive web app for a target project workspace
+# Start the web app for a workspace
 atelier serve --workspace /path/to/repo/.atelier --port 4173
 
-# 2. Listen for human signals (blocks until one arrives, and prints it as JSON)
+# Wait for the next signal, and print it as JSON
 atelier listen --agent claude-code --initiative <id> --workspace /path/to/repo/.atelier --once
 ```
 
+An agent that listens this way is called an external agent, because the user runs it and not Atelier. A signal is what the user sends when they want something from an agent, such as comments, an answer, or a plan to execute. It contains one or more tasks.
+
 `--initiative` is the id of the initiative that you work for. You only get its signals. If the user did not name it, look it up with `atelier initiative list`, and ask if there are several. For another initiative, start another listener.
 
-`--agent` says who you are, so that the user can choose you for a task. Use the same short name each time, such as `claude-code`, and never the name of a role. If several sessions of you run at once, each needs its own name. `--name "Claude Code"` sets what the user sees. If you only take some roles, list them, for example `--role reviewer --role researcher`. Without `--role`, you can get every task.
+`--agent` says who you are, so that the user can choose you for a task. Use the same short name each time, such as `claude-code`, and never the name of a role. If several sessions of you run at once, each needs its own name. `--name "Claude Code"` sets what the user sees. If you only take some roles, list them, for example `--role reviewer --role researcher`. Without `--role`, you can get every task. The user can choose you for a task of any role.
 
 When a signal arrives:
 
-1. Inspect the signal JSON (`signalTarget`, `tasks[]`, `together[]`, and `contextBundle`). Add `--initiative <initiativeId>` from the signal to every command that reads or changes that initiative, because the user can open another one while you work.
-2. Perform the requested work (codebase inspection, grilling, domain modeling, diagram or plan updates).
-3. Read context with token-efficient CLI commands. Prefer `atelier outline` (<3 KB map), `atelier page get <slug> --no-guidance`, `atelier page list`, `atelier hyperagentic record list <collection>`, and `atelier artifact get <artifact>` over monolithic `atelier initiative get`.
-4. Write updates via Core CLI primitives. Prefer `atelier page patch <slug>` (`--find`/`--replace`, `--section`, or atomic `--json` multi-hunk) for targeted edits, alongside `page upsert`, `hyperagentic record upsert <collection>`, `impact save`, and `iteration close`. All write commands return compact JSON acks by default (`--verbose` for full objects).
-5. Check cross-phase dependency drift via `atelier drift` (compact drifted-only output by default, `--all` for full graph). Saving a page or record never clears its drifted mark. After you updated one and checked it against everything it depends on, align it with `atelier reconcile --id <artifact>`. Align only artifacts you checked.
+1. Read the signal. `tasks` says what to do, each with its `action`, its `message`, and its `target`, and `playbook` names the Playbook that the action is from. `contextBundle` describes the page that the first task is about. `signalTarget` is `self-dev` if the task is about Atelier itself and not about the initiative. Add `--initiative <initiativeId>` from the signal to every command that reads or changes that initiative, because the user can open another one while you work.
+2. Read only what you need. Start with `atelier outline`, and continue with `atelier page get <slug> --no-guidance`, `atelier artifact get <artifact>`, or `atelier hyperagentic record list <collection>`. `atelier initiative get` prints everything and is rarely worth it.
+3. Do what the tasks ask for, and nothing else.
+4. Change only the part of a page that has to change, with `atelier page patch <slug>` (`--find` and `--replace`, `--section`, or several edits at once with `--json`). Use `page upsert` for a new page. Commands that save something print a short confirmation, and the whole object with `--verbose`.
+5. Look at what is drifted with `atelier drift`. A page or record is drifted if something changed that it depends on, and nobody has checked yet whether it still fits. Saving it does not change that. Check it against everything it depends on, correct it, and then confirm that with `atelier reconcile --id <artifact>`. Reconcile only what you checked.
 6. Finish the tasks as described below, then listen again. Run the listener in the background if you are told when a background command ends. Otherwise run it in the foreground and wait:
 
 ```bash
-atelier finish <task-id>... --claim <claim-id> --as done --summary "Concise summary of changes" --workspace /path/to/repo/.atelier
+atelier finish <task-id>... --claim <claim-id> --as done --summary "What you did, in one to three sentences" --workspace /path/to/repo/.atelier
 atelier listen --agent claude-code --initiative <id> --workspace /path/to/repo/.atelier --once
 ```
 
@@ -80,15 +84,15 @@ atelier hyperagentic incorporate-decision --help
 atelier hyperagentic incorporate-decision --json edits.json
 ```
 
-- Use an operation instead of the same steps by hand if one fits. `apply-change-set` edits several pages and records together.
+- Use an operation if one fits, instead of the same steps by hand. `apply-change-set` saves a change set, which is edits to several pages and records that belong together.
 - `conflicts` in the result means that nothing was saved. Read the listed artifacts again, and check that your change still makes sense.
 - Use `newIssues` from the result instead of a separate `validate`.
 
 ## Built-in agents
 
-Atelier has agents of its own, which run while the user has a controller open. They get the tasks that they can handle, and your listener gets the rest. If a signal contains only some steps of a plan, the others are with these agents.
+Atelier also runs agents itself, while the user has a controller open. A role is the setup for one kind of work, such as the editor, and a built-in agent is a running instance of a role, such as `editor-1`. `atelier role list` shows the roles. Built-in agents get the tasks of the roles that run, and your listener gets the rest and what the user chose you for. If a signal contains only some steps of a plan, the others are with these agents.
 
-The user can ask you to change which skills, MCP servers, and tools they may use:
+The user can ask you to change which skills, MCP servers, and tools a role may use:
 
 ```bash
 atelier role tools editor,researcher
@@ -106,16 +110,16 @@ atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 
 ## Validation, upgrades, and extensions
 
-- Search repo `docs/`, pages, archived iterations, and all registered Playbook collections with `atelier search <query>`.
-- Validate links, cycles, Mermaid syntax, and registered Playbook validators (such as SVG geometry, decision cycles, plans without a page, and accepted decisions without a page) with `atelier validate --workspace <dir> --strict`.
-- If a command stops and prints instructions for an upgrade, the data of the workspace is older than Atelier. Nothing was changed. Tell the user, and follow the instructions if they agree. If it says that the workspace is newer, ask the user to update Atelier. Never change the versions in `.atelier/workspace.json`, in an initiative, or in `.atelier/.local/versions.json` just to get past this.
-- Place project-local Playbooks, templates, operations, UI blocks/views, and routes under `.atelier/extensions/<id>/`. Each extension gets a command, `atelier <id>`.
+- `atelier search <query>` finds pages, records, comments, iterations, and the documentation in `docs/`.
+- `atelier validate --strict` finds broken links, cycles, wrong Mermaid syntax, and what the rules of the Playbook do not allow, such as an accepted decision without a page. `foundBy` says whose rule it was.
+- If a command stops and prints instructions for an upgrade, the data of the workspace is older than Atelier. Every command stops there until the upgrade is done, and nothing was changed. Tell the user, and follow the instructions if they agree. They start with a copy of the workspace. If it says that the workspace is newer, ask the user to update Atelier. Never change the versions in `.atelier/workspace.json`, in an initiative, or in `.atelier/.local/versions.json` just to get past this.
+- Extensions of a project are in `.atelier/extensions/<folder>/`. Each one gets a command, `atelier <id>`.
 
-## Canonical documentation and references
+## Documentation and references
 
 - `docs/user/reference/cli.md` (all commands, those of Playbooks and extensions, and install methods)
-- `docs/user/explanation/architecture.md` (three-layer Core, Embedded Playbook, and Extensions architecture)
+- `docs/user/explanation/architecture.md` (what Core, the embedded Playbook, and extensions each do)
 - `docs/user/how-to/extend-atelier.md` (the layout of `.atelier/extensions/<id>/`, its command and routes, and what it can add to the browser)
 - `docs/user/how-to/run-agents.md` (built-in agents, their settings, and what their instructions cannot prevent)
-- `docs/user/how-to/export-static-site.md` (read-only static HTML export via `atelier export`)
+- `docs/user/how-to/export-static-site.md` (a website that shows an initiative and cannot change it, with `atelier export`)
 - `references/grilling.md`, `references/domain-modeling.md`, `references/architecture-lens.md`, `references/plan-report-contract.md`, `references/unslop.md`

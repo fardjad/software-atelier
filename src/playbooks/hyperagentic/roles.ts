@@ -10,7 +10,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       name: "Architect",
       work: "Decisions, grilling, design, and plans",
       editsProjectFiles: false,
-      systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it, run the operation request-decision-task, and leave the pages to the editor. ${ASK_RESEARCHER}`,
+      systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it, use the tool hyperagentic_request_decision_task, and leave the pages to the editor. ${ASK_RESEARCHER}`,
       defaults: { thinking: "high", costLimit: 5 },
     },
     {

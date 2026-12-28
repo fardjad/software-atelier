@@ -1,21 +1,21 @@
-# Executable plan and build report contract
+# Plan and build report
 
-## Executable plan (`atelier hyperagentic record upsert plan`)
+## Plan (`atelier hyperagentic record upsert plan`)
 
-Read the active plan with `atelier hyperagentic record get plan` and write updates with `atelier hyperagentic record upsert plan --json <path-or-json>`.
+Read the plan with `atelier hyperagentic record get plan` and write updates with `atelier hyperagentic record upsert plan --json <path-or-json>`.
 
-Frame plans around intent, domain invariants, explicit constraints, and deterministic verification checks ("constraints before instructions"):
+Say in a plan what it is for, what must hold, and how to check it, before you say what to do:
 
 - `title` and `intent`: what problem is being solved and why.
-- `constraints`: explicit boundaries and non-goals.
+- `constraints`: limits, and what the plan leaves out.
 - `invariants`: domain rules that must always hold.
-- `steps`: high-level implementation slices (not line-by-line micromanagement), including updating affected project documentation (`README.md`, `docs/`, `references/`, CLI/API docs), each with `status` (`pending`, `in-progress`, `done`, `on-hold`, `waiting`, or `blocked`). Also give each step:
+- `steps`: the parts of the work, each of which can be checked on its own. Include the update of the documentation that the change affects (`README.md`, `docs/`, `references/`, CLI/API docs), each with `status` (`pending`, `in-progress`, `done`, `on-hold`, `waiting`, or `blocked`). Also give each step:
   - `role`: the one role that does it. `atelier role list` shows them. Never put the name of a model or of an agent such as Claude Code into a plan. Use `implementer` if the approach is known and `engineer` if it needs design along the way. If you cannot tell, ask the user and leave it out. Add a step for the `reviewer` that depends on the code steps if their changes are risky or larger, because nobody reviews the code otherwise. The plan page says so if there is none
   - `dependsOn`: the ids of the steps that have to be done first
   - `acceptance`: what has to be true when the step is done, with commands in backticks. Split a step only if each part can be checked separately
-- `checks`: deterministic commands (`invariant`, `fitness-function`, `acceptance`, `property`, and doc format/lint checks when docs change).
+- `checks`: commands that pass or fail (`invariant`, `fitness-function`, `acceptance`, `property`), including those for the documentation if it changes.
 - `measures`: numbers that show whether the plan achieved what you wanted (`name`, `target`, `timeframe`).
-- `reportInstruction`: mandatory instruction for the implementing agent to update affected project documentation, run all checks, and submit a build report.
+- `reportInstruction`: tells the agents to update the documentation, run all checks, and submit a build report.
 
 ### Executing the plan
 
@@ -44,7 +44,7 @@ If a step fails or waits, continue with the steps that do not depend on it. Let 
 
 ## Build report (`atelier hyperagentic record upsert report`)
 
-Submit only after verification checks run:
+Submit it after the checks ran. A check that did not run has `passed` false and `notRun` true:
 
 - `status`: `passed`, `partial`, or `blocked`
 - `summary`, `builtItems`, `checkResults`, `blockers`, `deviations`, `remainingWork`, `machineryImprovements`

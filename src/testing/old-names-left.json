@@ -105,26 +105,6 @@
     },
     "page": {
       "src/infrastructure/agents/atelier-tools.ts": 1
-    },
-    "researcher": {
-      "src/infrastructure/agents/pi/tools.ts": 1
-    }
-  },
-  "Instructions": {
-    "decision": {
-      "references/domain-modeling.md": 1
-    },
-    "iteration": {
-      "SKILL.md": 1
-    },
-    "page": {
-      "SKILL.md": 1,
-      "references/architecture-lens.md": 1,
-      "references/plan-report-contract.md": 1,
-      "references/unslop.md": 1
-    },
-    "reconcile": {
-      "SKILL.md": 2
     }
   },
   "Playbook": {
@@ -133,40 +113,32 @@
     },
     "decision": {
       "src/playbooks/hyperagentic/client.tsx": 5,
-      "src/playbooks/hyperagentic/playbook.ts": 1,
-      "src/playbooks/hyperagentic/policies.ts": 1,
-      "src/playbooks/hyperagentic/templates.ts": 3
+      "src/playbooks/hyperagentic/policies.ts": 1
     },
     "drifted, or up to date": {
       "src/playbooks/hyperagentic/grilling-tree.tsx": 1,
       "src/playbooks/hyperagentic/templates.ts": 1
     },
     "glossary": {
-      "src/playbooks/hyperagentic/client.tsx": 4,
-      "src/playbooks/hyperagentic/playbook.ts": 1
+      "src/playbooks/hyperagentic/client.tsx": 4
     },
     "hyperagentic as the id of the embedded Playbook": {
       "src/playbooks/hyperagentic/playbook.ts": 1
     },
     "measure": {
       "src/playbooks/hyperagentic/client.tsx": 1,
-      "src/playbooks/hyperagentic/playbook.ts": 2,
-      "src/playbooks/hyperagentic/templates.ts": 8
-    },
-    "one-way": {
+      "src/playbooks/hyperagentic/playbook.ts": 1,
       "src/playbooks/hyperagentic/templates.ts": 1
     },
     "page": {
       "src/playbooks/hyperagentic/client.tsx": 6,
       "src/playbooks/hyperagentic/grilling.ts": 1,
-      "src/playbooks/hyperagentic/playbook.ts": 4,
+      "src/playbooks/hyperagentic/playbook.ts": 3,
       "src/playbooks/hyperagentic/policies.ts": 1,
-      "src/playbooks/hyperagentic/templates.ts": 3
+      "src/playbooks/hyperagentic/templates.ts": 1
     },
     "reconcile": {
       "src/playbooks/hyperagentic/client.tsx": 1,
-      "src/playbooks/hyperagentic/incorporate-decision.ts": 1,
-      "src/playbooks/hyperagentic/playbook.ts": 1,
       "src/playbooks/hyperagentic/policies.ts": 1,
       "src/playbooks/hyperagentic/templates.ts": 1
     },

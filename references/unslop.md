@@ -1,6 +1,6 @@
-# Clean Human Prose (Unslop — Embedded in Atelier)
+# Clear texts (unslop, adapted for Atelier)
 
-Apply these rules whenever authoring or updating any Atelier document, decision rationale, glossary entry, question, or plan.
+Apply these rules whenever you write or change a page, a decision, a glossary term, a question, or a plan in Atelier.
 
 ## Process
 
@@ -8,7 +8,7 @@ Apply these rules whenever authoring or updating any Atelier document, decision 
 2. Scan for the AI tells below and strip them out.
 3. Self-audit: "What makes this read like generic AI output?" Rewrite those lines before calling `atelier page upsert`.
 
-## Rules for Atelier Writing
+## Rules
 
 - **No em dashes (`—`).** Use periods, commas, or parentheses instead.
 - **No inline-header bullet slop.** Avoid `**Why it exists:** ...` / `**How it is useful:** ...` repeated across every bullet. Write direct prose or short, natural paragraphs.

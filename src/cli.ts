@@ -340,7 +340,7 @@ Built-in agents:
   role set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...] [--format json]
     Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.
   agent list [--format json]
-    Lists your own agents that listen or have listened.
+    Lists external agents that listen or have listened.
 
 Initiatives:
   init --title <t> [--id <initiative-id>] [--goal <g>] [--playbook <id>]

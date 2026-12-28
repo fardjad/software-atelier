@@ -1,6 +1,6 @@
-# Optional Architecture Lenses (CUPID, Ports & Adapters, Components)
+# Optional architecture lenses (CUPID, ports and adapters, components)
 
-Atelier does not mandate any single architecture style, folder layout, or programming language. Use the repository's native language, idioms, and best practices, and pick whichever optional template(s) fit the system:
+Atelier does not mandate any single architecture style, folder layout, or programming language. Use the language and the conventions of the repository, and choose the page templates that fit the system:
 
 ## CUPID (`cupid-architecture` template)
 
@@ -22,8 +22,8 @@ Opt-in lens when an initiative explicitly chooses inward-only dependency layerin
 
 ## Components, Slices & Repo-Native Layouts (`architecture-boundaries` + `layer-responsibility` + `c4-architecture`)
 
-Any component-based, vertical-slice, modular-monolith, functional-core, or existing repo-native structure is first-class. Use `architecture-boundaries` to document responsibilities and `layer-responsibility` child pages for individual modules, components, slices, or layers.
+Any component-based, vertical-slice, modular-monolith, functional-core, or existing repo-native structure is first-class. Use `architecture-boundaries` to describe responsibilities and `layer-responsibility` child pages for individual modules, components, slices, or layers.
 
-## Executable Fitness Functions
+## Fitness functions
 
-Whatever style the initiative chooses, encode its key architectural rules as deterministic checks in the executable plan (`kind: "fitness-function"`) using the repository's own language and toolchain.
+Whatever style the initiative chooses, add its most important rules as checks to the plan (`kind: "fitness-function"`) using the repository's own language and toolchain.

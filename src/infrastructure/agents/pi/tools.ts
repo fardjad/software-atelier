@@ -136,7 +136,7 @@ const PROJECT_FILES: ToolInfo = {
   name: "atelier_project_files",
   label: "Project files",
   description:
-    "Takes the project files for you, so that nobody changes them while checks run, and waits until they are free. Use it before you run tests or other checks for a task, also if the scout runs them, and give them back as soon as you know the results. You do not need it to read files, and you get the files on your own when you change one.",
+    "Takes the project files for you, so that nobody changes them while checks run, and waits until they are free. Use it before you run tests or other checks for a task, also if the researcher runs them, and give them back as soon as you know the results. You do not need it to read files, and you get the files on your own when you change one.",
   input: {
     type: "object",
     properties: {

@@ -67,14 +67,13 @@ export interface PageTemplate {
 
 export const FALLBACK_NOTE_TEMPLATE: PageTemplate = {
   id: "note",
-  label: "Freeform Note",
-  description:
-    "General collaborative Markdown document for working notes, spikes, or references.",
+  label: "Note",
+  description: "A page for notes, experiments, or references.",
   defaultPhase: "default",
   defaultSlug: "note",
   defaultOrder: 100,
   defaultTitle: "Working Note",
-  defaultSummary: "Collaborative working note.",
+  defaultSummary: "A working note.",
   guidance: "",
   initialBody: "## Overview\n\nCapture context, notes, or spike findings here.",
   autoScaffold: false,

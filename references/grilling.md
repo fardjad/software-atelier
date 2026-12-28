@@ -2,7 +2,7 @@
 
 > Adapted from Matt Pocock's `grilling` skill (MIT License; see `THIRD_PARTY_LICENSES.md`).
 
-When the user triggers Grill (signal action `grill`), interview them relentlessly until you reach a shared understanding.
+When the user starts a grilling (the action `grill`), question them about the topic, one open point after the other, until everything about it is decided.
 
 ## Rounds of a page
 
@@ -10,7 +10,7 @@ If the task has the source `grilling`, Atelier keeps track of the rounds. Its me
 
 1. Look for contradictions, gaps, wrong assumptions, a wrong order, and cases that nobody thought of. Compare the page with the code and with the decisions that it links to. Check each suspicion before you act on it.
 2. If there is only one right answer, correct the page. If it is a real choice, prepare a question as described below.
-3. Save the round, and then finish the task. The operation saves the questions, so do not save them yourself:
+3. Save the round, and then finish the task. The operation saves the questions, so do not save them yourself. Run it from the same task, and finish the task only after it:
 
    ```bash
    atelier hyperagentic save-grilling-round --json '{"page":"<slug>","summary":"...","found":["..."],"minor":["..."],"questions":[]}'
@@ -28,10 +28,11 @@ To start this for the user, run `start-grilling` with the page. `maxRounds`, `no
 
 A `grill` task without this source, such as one for a phase or from a button of a page template, is a single round. Follow the steps below yourself.
 
-## Design-tree rounds
+## One round
 
-1. Map open ambiguities as a design tree where each decision branches into downstream decisions.
-2. Identify the frontier: every decision whose prerequisites are already settled.
-3. Publish the entire frontier as structured Atelier questions via `atelier hyperagentic record upsert questions --id <id> --json '...'`. Pick the clearest format (`single-choice`, `multi-choice`, `diagram-compare`, `tradeoff`, or `free-text`), highlight your recommended option, tag the reversal cost (`cheap` or `one-way`), and include concrete problem context plus before/after examples so the human can decide immediately without asking for background. Never write plain-text `## Open Questions` sections or plain-text question bullets inside page Markdown.
-4. Never ask the user for facts you can look up in the repository or via tools. Investigate facts first and ask only for decisions.
-5. When answers arrive, recompute the frontier, update affected decisions, glossary terms, and diagrams, and repeat until the frontier is empty.
+1. Write down what is still open, and which choice depends on which.
+2. Start with the choices that depend on nothing else that is open.
+3. Look up facts in the repository or with your tools. Ask the user only for decisions.
+4. Save all questions of this round with `atelier hyperagentic record upsert questions --id <id> --json '...'`. Choose the clearest format (`single-choice`, `multi-choice`, `diagram-compare`, `tradeoff`, or `free-text`), mark the option that you recommend, and say if the choice is `cheap` or `one-way`. Explain the problem with an example from before and after, so that the user can decide without asking back. Never write questions into a page.
+5. Let the task wait for all of them at once, with one `--waits-for questions/<id>` for each. It comes back once, when all of them are answered.
+6. Apply the answers to decisions, glossary terms, diagrams, and pages, and continue with what became open. The grilling ends when nothing is open.
