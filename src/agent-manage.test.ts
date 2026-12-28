@@ -1,5 +1,5 @@
 /** Reload, restart, and the MCP servers that all agents share. */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { createMcpConnections } from "./infrastructure/agents/pi/mcp-connections
 import type { RoleSettings } from "./model/index.ts";
 import {
   accessTo,
+  cleanUpAgents,
   cleanups,
   modelService,
   realInstances,
@@ -17,6 +18,8 @@ import {
 } from "./testing/agent-harness.ts";
 import { startLoginServer } from "./testing/mcp-login-server.ts";
 import { type Answer, finishCall } from "./testing/model-service.ts";
+
+afterEach(cleanUpAgents);
 
 const LIMIT = 20_000;
 

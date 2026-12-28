@@ -1,5 +1,5 @@
 /** Controllers with real instances of Pi, and a service that plays the model. */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
@@ -7,6 +7,7 @@ import { findEnvKeys } from "../node_modules/@earendil-works/pi-ai/dist/env-api-
 import { isModelVariable } from "./infrastructure/agents/model-variables.ts";
 import {
   accessTo,
+  cleanUpAgents,
   cleanups,
   modelService,
   realInstances,
@@ -15,6 +16,8 @@ import {
   until,
 } from "./testing/agent-harness.ts";
 import { finishCall } from "./testing/model-service.ts";
+
+afterEach(cleanUpAgents);
 
 const LIMIT = 20_000;
 const bash = (command: string) => ({ tool: "bash", input: { command } });

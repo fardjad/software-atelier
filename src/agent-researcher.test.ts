@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { RoleSettings } from "./model/index.ts";
 import {
   accessTo,
-  cleanups,
+  cleanUpAgents,
   modelService,
   realInstances,
   SLOWER,
@@ -17,13 +17,11 @@ import {
   type ModelRequest,
 } from "./testing/model-service.ts";
 
+afterEach(cleanUpAgents);
+
 const LIMIT = 20_000;
 const ASK = "atelier_ask_researcher";
 const QUESTION = "Read test.log. Which test fails?";
-
-afterEach(async () => {
-  for (const clean of cleanups.splice(0).reverse()) await clean();
-});
 
 const isResearcher = ({ messages }: ModelRequest) =>
   messages.some((m) => m.text.includes("Another agent asks you this"));

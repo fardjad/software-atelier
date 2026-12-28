@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { RoleSettings } from "./model/index.ts";
 import {
   accessTo,
-  cleanups,
+  cleanUpAgents,
   type FakeInstance,
   modelService,
   realInstances,
@@ -13,9 +13,7 @@ import {
 } from "./testing/agent-harness.ts";
 import { finishCall } from "./testing/model-service.ts";
 
-afterEach(async () => {
-  for (const clean of cleanups.splice(0).reverse()) await clean();
-});
+afterEach(cleanUpAgents);
 
 interface Told {
   readonly prompt: string;

@@ -1,10 +1,13 @@
 /** Agents and the user change the same pages and decisions. */
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanups, FAST, setUpAgents, until } from "./testing/agent-harness.ts";
+import {
+  cleanUpAgents,
+  FAST,
+  setUpAgents,
+  until,
+} from "./testing/agent-harness.ts";
 
-afterEach(async () => {
-  for (const clean of cleanups.splice(0).reverse()) await clean();
-});
+afterEach(cleanUpAgents);
 
 interface Result {
   readonly conflicts: readonly { on: string; reason: string }[];

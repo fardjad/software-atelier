@@ -16,6 +16,7 @@ import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 import {
   accessTo,
+  cleanUpAgents,
   modelService,
   realInstances,
   SLOWER,
@@ -23,6 +24,8 @@ import {
   until,
 } from "./testing/agent-harness.ts";
 import { finishCall } from "./testing/model-service.ts";
+
+afterEach(cleanUpAgents);
 
 const dirs: string[] = [];
 afterEach(async () => {

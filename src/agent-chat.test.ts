@@ -1,9 +1,10 @@
 /** Typing to agents in their consoles, with real instances and a service that plays the model. */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { RoleSettings } from "./model/index.ts";
 import {
   accessTo,
+  cleanUpAgents,
   modelService,
   realInstances,
   SLOWER,
@@ -15,6 +16,8 @@ import {
   finishCall,
   type ModelRequest,
 } from "./testing/model-service.ts";
+
+afterEach(cleanUpAgents);
 
 const LIMIT = 20_000;
 const ENTER = "\r";

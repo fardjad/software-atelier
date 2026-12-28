@@ -1,5 +1,5 @@
 /** What an instance gets from the project and the machine, and what it does not get. */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +12,7 @@ import { openProjectTrust } from "./infrastructure/agents/project-trust.ts";
 import type { RoleSettings } from "./model/index.ts";
 import {
   accessTo,
+  cleanUpAgents,
   cleanups,
   modelService,
   realInstances,
@@ -24,6 +25,8 @@ import {
   finishCall,
   type ModelRequest,
 } from "./testing/model-service.ts";
+
+afterEach(cleanUpAgents);
 
 const LIMIT = 20_000;
 

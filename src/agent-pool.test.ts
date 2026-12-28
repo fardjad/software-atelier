@@ -2,15 +2,13 @@
 import { afterEach, expect, test } from "bun:test";
 import type { RoleSettings } from "./model/index.ts";
 import {
-  cleanups,
+  cleanUpAgents,
   type FakeInstance,
   setUpAgents,
   until,
 } from "./testing/agent-harness.ts";
 
-afterEach(async () => {
-  for (const clean of cleanups.splice(0).reverse()) await clean();
-});
+afterEach(cleanUpAgents);
 
 async function start(
   editor: Partial<RoleSettings>,

@@ -1,4 +1,4 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
@@ -6,10 +6,13 @@ import { linkToApp } from "./infrastructure/agents/app-link.ts";
 import { createUsageLog } from "./infrastructure/agents/usage-log.ts";
 import type { OperationResult } from "./model/index.ts";
 import {
+  cleanUpAgents,
   runProgram,
   setUpAgents as setUp,
   until,
 } from "./testing/agent-harness.ts";
+
+afterEach(cleanUpAgents);
 
 describe("controller", () => {
   test("gives a comment to its agent, and saves the result", async () => {

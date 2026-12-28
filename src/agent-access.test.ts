@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,14 @@ import {
 } from "./infrastructure/agents/model-access.ts";
 import { modelErrorKind } from "./infrastructure/agents/model-errors.ts";
 import type { SecretStore } from "./infrastructure/agents/secret-store.ts";
-import { cleanups, setUpAgents, until } from "./testing/agent-harness.ts";
+import {
+  cleanUpAgents,
+  cleanups,
+  setUpAgents,
+  until,
+} from "./testing/agent-harness.ts";
+
+afterEach(cleanUpAgents);
 
 /** Answers like OpenRouter for the keys that it knows. */
 function startService(keys: readonly string[]) {

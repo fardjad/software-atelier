@@ -1,4 +1,3 @@
-import { afterEach } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,9 +31,10 @@ import { startModelService } from "./model-service.ts";
 
 /** What a test has to undo. */
 export const cleanups: (() => Promise<unknown>)[] = [];
-afterEach(async () => {
+// Bun scopes hooks to the test file that registers them, but caches this module.
+export async function cleanUpAgents() {
   for (const clean of cleanups.splice(0).reverse()) await clean();
-});
+}
 
 export const FAST: Partial<ControllerTimes> = {
   claimForMs: 900,
