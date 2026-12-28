@@ -1081,6 +1081,12 @@ export class AtelierService {
     });
   }
 
+  /** The collections that the Playbook of this initiative defines. */
+  async listCollections(): Promise<readonly CollectionSpec[]> {
+    const { playbookId } = await this.#repo.getInitiative();
+    return this.#collections(playbookId);
+  }
+
   async getRecord(
     collection: string,
     id: string,

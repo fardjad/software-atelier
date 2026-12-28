@@ -35,6 +35,11 @@ export interface CollectionSpec<
   readonly validate: (data: unknown) => T;
   readonly summarize: (record: T, id: string) => CollectionRecordSummary;
   readonly archiveRelevance?: CollectionArchiveRelevance;
+  /**
+   * One line that says what a record is, for the lists that an agent reads. Its id and revision
+   * are added. The default is the title and the section of `summarize`.
+   */
+  readonly line?: (record: T) => string;
   /** The field that a new record without an id gets its id from, such as its title. */
   readonly idFrom?: string;
   /**

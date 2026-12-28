@@ -32,6 +32,10 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
     validate: (data) =>
       decisionSchema.parse(data) as unknown as Record<string, unknown>,
     contentOf: decisionContent,
+    line: (raw) => {
+      const { status, title, id } = raw as unknown as Decision;
+      return `${status ?? "proposed"}: ${title ?? id}`;
+    },
     summarize: (raw) => {
       const d = raw as unknown as Decision;
       return {
@@ -121,6 +125,10 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
     archiveRelevance: "none",
     validate: (data) =>
       glossarySchema.parse(data) as unknown as Record<string, unknown>,
+    line: (raw) => {
+      const { term, id, area, definition } = raw as unknown as GlossaryTerm;
+      return `${term ?? id} (${area}): ${definition}`;
+    },
     summarize: (raw) => {
       const g = raw as unknown as GlossaryTerm;
       return {

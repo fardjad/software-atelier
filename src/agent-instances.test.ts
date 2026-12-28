@@ -56,9 +56,9 @@ describe("instances", () => {
         if (role === "user") {
           return { tool: "atelier_read", input: { ids: ["page:goals"] } };
         }
-        const revision = /"revision": "([^"]+)"/.exec(last)?.[1];
-        const body = /"body": ("(?:[^"\\]|\\.)*")/.exec(last)?.[1];
-        if (!last.includes('"saved"') && revision && body) {
+        const revision = /^revision: (\S+)$/m.exec(last)?.[1];
+        const body = /^body:\n([\s\S]*)/m.exec(last)?.[1];
+        if (revision && body) {
           return {
             tool: "atelier_apply_change_set",
             input: {
@@ -66,7 +66,7 @@ describe("instances", () => {
                 {
                   slug: "goals",
                   revision,
-                  body: `${JSON.parse(body)}\n\nDone: ${task}`,
+                  body: `${body}\n\nDone: ${task}`,
                 },
               ],
             },

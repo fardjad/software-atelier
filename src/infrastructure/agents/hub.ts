@@ -6,6 +6,7 @@
 import { dirname } from "node:path";
 import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
+import { operationText } from "../../application/agent-text.ts";
 import type { KnownTools } from "../../application/agent-tools.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import { operationToolName } from "../../application/core-commands.ts";
@@ -15,7 +16,11 @@ import type { InitiativeRef } from "../../application/ports/repository.ts";
 import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
 import { idInLocalName, type UserMessage } from "../../model/index.ts";
 import type { LoadedWorkspaceExtension } from "../extensions/workspace-extensions.ts";
-import { ATELIER_TOOLS, runAtelierTool } from "./atelier-tools.ts";
+import {
+  ATELIER_TOOLS,
+  operationTool,
+  runAtelierTool,
+} from "./atelier-tools.ts";
 import { codeVersion, sourceFolder } from "./code-version.ts";
 import { getErrorMessage } from "./errors.ts";
 import { REFUSED } from "./hub-codes.ts";
@@ -406,15 +411,7 @@ export function createAgentHub(options: {
         keyExtensions,
         ...(sourceDir ? { sourceDir } : {}),
         ...(problem ? { dayProblem: problem } : {}),
-        tools: [
-          ...ATELIER_TOOLS,
-          ...operations.map((operation) => ({
-            name: operationToolName(operation),
-            label: operation.name,
-            description: `The operation \`${operation.name}\`. ${operation.description}`,
-            input: operation.input,
-          })),
-        ],
+        tools: [...ATELIER_TOOLS, ...operations.map(operationTool)],
       };
       room.known = known;
       room.waiting = waiting.map((task) => ({
@@ -621,9 +618,11 @@ export function createAgentHub(options: {
         const operation = (await service.listOperations()).find(
           (o) => operationToolName(o) === name,
         );
-        return operation
-          ? service.runOperation(operation.name, own, claimId)
-          : runAtelierTool(name, own, { service, workspaceDir });
+        if (!operation) {
+          return runAtelierTool(name, own, { service, workspaceDir });
+        }
+        const data = await service.runOperation(operation.name, own, claimId);
+        return { text: operationText(data), data };
       },
       active: async (input) => {
         // A new day can have started.

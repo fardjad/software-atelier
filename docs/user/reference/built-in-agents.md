@@ -28,6 +28,12 @@ You sign in to MCP servers under **Agents > Connections**, once for all agents o
 
 `atelier role set-tools` and the settings turn skills, servers, and single tools off for a role. A server without a choice of tools offers all of them, including ones that it adds later.
 
+## What the tools of Atelier answer
+
+The tools that read the workspace answer with short text: one line for each page, record, or place that a search finds. A list with more than 350 lines or 10 KB shows the first ones, says how many there are, and says how to ask for the rest or for a part. A page or record that the agent reads is always complete, with its revision, and says if it is drifted. An operation says what it saved, or why nothing changed.
+
+A script of the agent gets the same as data, without the limit for lists. Only the number of places that a search returns still applies.
+
 ## Access to models
 
 You enter a key and its address under **Agents > Connections**. The controller keeps them in the password store of your system, separately for each initiative, and for each role that has its own key. A key is only sent to the address that you entered it for, so you have to enter it again if you change the address.

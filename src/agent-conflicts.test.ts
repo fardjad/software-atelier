@@ -70,8 +70,9 @@ type Instance = Awaited<
   >
 >;
 
-const tool = <T>(instance: Instance, name: string, input: object) =>
-  instance.call("tool", { name, input }) as Promise<T>;
+/** What a script of the agent gets. */
+const tool = async <T>(instance: Instance, name: string, input: object) =>
+  ((await instance.call("tool", { name, input })) as { data: T }).data;
 const read = async (instance: Instance, slug: string) =>
   (
     await tool<Read>(instance, "atelier_read", { ids: [`page:${slug}`] })

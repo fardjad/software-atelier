@@ -180,6 +180,8 @@ export const playbookBundle: PlaybookBundle = {
 };
 ```
 
+Agents see each record as one line in the lists that they read, with the title from `summarize`. To show more, such as the owner of an action, give the collection a `line` function that returns that text. Atelier adds the id and the revision.
+
 Core does the rest. It saves each record in a file of its own, and adds commands, routes, search, and drift:
 
 ```bash

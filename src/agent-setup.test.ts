@@ -200,6 +200,56 @@ describe("what an instance gets", () => {
   );
 
   test(
+    "a long record is read completely, and a script gets every entry of a list",
+    async () => {
+      const web = await start(
+        calling(
+          {
+            tool: "atelier_read",
+            input: { ids: ["record:sources:source-1"] },
+          },
+          { tool: "atelier_records", input: { collection: "sources" } },
+          {
+            tool: "codemode",
+            input: {
+              code: [
+                'const all = await tools.atelier_records({ collection: "sources" });',
+                'text("script: " + all.length + " records, the first with " + all[0].record.data.content.length + " characters");',
+                'const [one] = await tools.atelier_read({ ids: ["record:sources:source-2"] });',
+                'text("and " + (all.find((r) => r.id === one.id).revision === one.revision));',
+              ].join("\n"),
+            },
+          },
+        ),
+      );
+      await web.setServer("codemode");
+      for (let i = 1; i <= 100; i++) {
+        await web.user.upsertRecord(
+          "sources",
+          {
+            title: `Source ${i} ${"with a long title ".repeat(8)}`,
+            kind: "note",
+            content: i === 1 ? `${"x".repeat(70_000)} THE END` : "short",
+          },
+          `source-${i}`,
+        );
+      }
+      await web.done("Read them");
+      const [read, list, script] = (web.service.requests.at(-1)?.messages ?? [])
+        .filter((m) => m.role === "tool")
+        .map((m) => m.text);
+      expect(read).toContain("x".repeat(70_000));
+      expect(read).toContain("THE END");
+      expect(list).toContain("(100). Here are number 1 to ");
+      expect(script).toContain(
+        "script: 100 records, the first with 70008 characters",
+      );
+      expect(script).toContain("and true");
+    },
+    LIMIT,
+  );
+
+  test(
     "nothing of the project that can run, until the user trusts it",
     async () => {
       const web = await start(calling(), {}, false);

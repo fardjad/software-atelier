@@ -5,7 +5,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import type { Role } from "../../../model/index.ts";
-import type { ToolInfo } from "../atelier-tools.ts";
+import type { ToolInfo, ToolResult } from "../atelier-tools.ts";
 import type { AskCall, PlaceAnswer, SendCall } from "../protocol.ts";
 
 const FOLDED_LINES = 8;
@@ -217,12 +217,12 @@ export function addAtelierTools(
   takeFiles: (signal: AbortSignal | undefined) => Promise<string | undefined>,
 ): void {
   const add = (
-    { name, label, description, input }: ToolInfo,
+    { name, label, description, input, output, complete }: ToolInfo,
     run: (
       params: unknown,
       ctx: ExtensionContext,
       signal: AbortSignal | undefined,
-    ) => Promise<{ text: string; last?: boolean }>,
+    ) => Promise<ToolResult & { last?: boolean }>,
     alone = false,
   ) =>
     pi.registerTool({
@@ -230,21 +230,24 @@ export function addAtelierTools(
       label,
       description,
       parameters: input as never,
+      // A script gets the data then, and the model the text.
+      ...(output ? { outputSchema: output as never } : {}),
       // What comes before in the same answer has to be done first.
       ...(alone ? { executionMode: "sequential" as const } : {}),
       execute: async (_id, params, signal, _onUpdate, ctx) => {
-        const { text, last } = await run(params, ctx, signal);
+        const { text, data, last } = await run(params, ctx, signal);
         return {
           content: [
             {
               type: "text",
               text:
-                text.length > MAX_CHARACTERS
+                !complete && text.length > MAX_CHARACTERS
                   ? `${text.slice(0, MAX_CHARACTERS)}\n\n(${text.length - MAX_CHARACTERS} more characters. Ask for less at once.)`
                   : text,
             },
           ],
           details: undefined,
+          ...(output ? { structuredContent: data as never } : {}),
           ...(last ? { terminate: true } : {}),
         };
       },
@@ -272,13 +275,11 @@ export function addAtelierTools(
     });
 
   for (const tool of tools) {
-    add(tool, async (input) => {
-      const result = await call("tool", { name: tool.name, input });
-      return {
-        text:
-          typeof result === "string" ? result : JSON.stringify(result, null, 1),
-      };
-    });
+    add(
+      tool,
+      async (input) =>
+        (await call("tool", { name: tool.name, input })) as ToolResult,
+    );
   }
   for (const helper of helpers) {
     add(helperTool(helper), async (input, _ctx, signal) => {
