@@ -3,47 +3,50 @@
   "collection": "report",
   "data": {
     "status": "partial",
-    "summary": "The release plan \"Plan the release of version 0.3.0\" is in progress. The sensitive data check (`release-checks`) is done; `release-upgrade-trial` was stopped with changes kept; the other four steps are pending. The plan's checks have not run yet, so there is no final build report for 0.3.0.",
+    "summary": "The release preparation for 0.3.0 is complete and all four plan checks pass (full test suite 689/689, typecheck, lint/format, strict workspace validation). Steps `release-checks`, `release-upgrade-trial`, `release-notes`, `release-version`, and `release-review` are done. Only `release-push-and-publish` remains blocked: the release-preparation commit `79c2390 Prepare release 0.3.0` is ready, but `git push origin main` failed with `git@github.com: Permission denied (publickey)` and `gh auth status` is not logged in, so nothing was pushed or published and no workflow run occurred.",
     "builtItems": [
-      "`release-checks`: checked tracked files, unpushed snapshots, the existing npm package file set, and `.atelier` for sensitive data; reported candidate credentials and personal paths on the release plan without exposing values."
+      "`release-checks`: checked 1179 git-tracked files, 248 files in `npm pack --dry-run`, and `.atelier/` for sensitive data; found no tracked `.env` files, real keys/tokens, or real personal paths in tracked or published files.",
+      "`release-upgrade-trial`: extracted `.atelier/` from tag `v0.2.0` into a temporary folder and followed the upgrade prompt and all Core (v2–v7) and Hyperagentic (v2–v5) instructions; `validate --strict` passed (22 pages, 241 records, 0 errors, 0 warnings).",
+      "`release-notes`: wrote the 0.3.0 release notes in `CHANGELOG.md`, covering the new names and commands, text output default, the upgrade gate, and major changes since 0.2.0.",
+      "`release-version`: set `package.json` version to 0.3.0, fixed `src/infrastructure/agents/controller.ts` so an instance's initial `\"skills\"` report updates `instance.context.key` instead of invalidating its context, and verified with tests, typecheck, and `npm pack --dry-run`.",
+      "`release-review`: reviewed the release preparation and confirmed all prior steps have no blocking problems; verified full tests, lint/format, typecheck, `npm pack --dry-run`, and `check:binary`.",
+      "Commit `79c2390 Prepare release 0.3.0` contains the release-preparation changes; it is not pushed."
     ],
     "checkResults": [
       {
         "checkId": "chk-release-full-suite-20261228",
-        "passed": false,
-        "notRun": true,
-        "details": "Not run yet. Runs once after all steps and the review pass, with a command timeout of at least 600s."
+        "passed": true,
+        "details": "Ran `bun test` with a 900s command timeout: 689 pass, 0 fail, 4221 expect() calls across 64 files in 194.05s."
       },
       {
         "checkId": "chk-release-typecheck-20261228",
-        "passed": false,
-        "notRun": true,
-        "details": "Not run yet. Runs once after all steps and the review pass."
+        "passed": true,
+        "details": "`bun run typecheck` (`tsc --noEmit`) exited 0 with no errors."
       },
       {
         "checkId": "chk-release-lint-20261228",
-        "passed": false,
-        "notRun": true,
-        "details": "Not run yet. Runs once after all steps and the review pass."
+        "passed": true,
+        "details": "`bun run check` (`biome check . && dprint check`) exited 0; checked 323 files, no fixes applied."
       },
       {
         "checkId": "chk-release-validate-20261228",
-        "passed": false,
-        "notRun": true,
-        "details": "Not run yet. Runs once after all steps and the review pass."
+        "passed": true,
+        "details": "`bun run src/bin.ts validate --strict --workspace .atelier` exited 0: 13 pages, 456 records, 0 inline Mermaid blocks, 0 errors, 0 warnings."
       }
     ],
-    "blockers": [],
-    "deviations": [],
+    "blockers": [
+      "Push failed: `git push origin main` returned `git@github.com: Permission denied (publickey)` because no SSH key/agent is available, and `gh auth status` reports not logged into GitHub. Push main from an authenticated shell and check `.github/workflows/publish.yml` for `v0.3.0`. Because the push did not happen, no GitHub workflow run was triggered or observed, and npm 0.3.0 was not published."
+    ],
+    "deviations": [
+      "`release-version` also fixed a bug in `src/infrastructure/agents/controller.ts` (initial `\"skills\"` report now updates `instance.context.key`), which went beyond setting the version but was needed because the earlier full `bun test` run failed in `src/agent-setup.test.ts`.",
+      "`.github/workflows/publish.yml` still uses `--generate-notes` for the GitHub Release, noted by `release-notes` as a minor item that can stay.",
+      "The Core v7 upgrade instructions in `src/application/core-upgrades.ts` do not note that `urlPath`, `selector`, and `containerComponent` in `comments/*.json` are nested under `context.urlPath`, `target.selector`, and `target.containerComponent`; noted by `release-upgrade-trial` as a minor clarity gap."
+    ],
     "remainingWork": [
-      "`release-upgrade-trial`: Try the upgrade on a workspace from 0.2.0 (stopped; changes made so far stay).",
-      "`release-notes`: Write the release notes about the new names.",
-      "`release-version`: Prepare the 0.3.0 version without pushing.",
-      "`release-review`: Review the release preparation.",
-      "`release-push-and-publish`: Push and publish 0.3.0 after the checks (the decision `push-0-3-0-after-the-plan` is the user's go-ahead)."
+      "`release-push-and-publish`: Push main to origin and let the workflow publish 0.3.0 to npm and create the GitHub Release v0.3.0, then verify CI is green, npm has 0.3.0, and the run logs no error or warning."
     ],
     "machineryImprovements": [],
-    "updatedAt": "2026-12-28T20:57:02.663Z"
+    "updatedAt": "2026-12-28T21:15:00.000Z"
   },
-  "updatedAt": "2026-12-28T20:57:02.663Z"
+  "updatedAt": "2026-12-28T21:34:20.404Z"
 }

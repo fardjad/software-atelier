@@ -250,7 +250,8 @@
         "id": "release-push-and-publish",
         "title": "Push and publish 0.3.0 after the user's go-ahead",
         "description": "Only after the user gives the go-ahead following the review: commit the release preparation, push to `main`, and let `.github/workflows/publish.yml` publish to npm and create the GitHub Release `v0.3.0`. Report the run and its result. If the user has not given the go-ahead, finish this step as waiting for the answer.",
-        "status": "pending",
+        "status": "blocked",
+        "note": "Could not push `main` (commit `79c2390 Prepare release 0.3.0`) to `origin`: `git push origin main` failed with `git@github.com: Permission denied (publickey)` (no ssh-agent/key) and `gh auth status` reports not logged into GitHub. Please push `main` from an authenticated shell and check `.github/workflows/publish.yml` for `v0.3.0`.",
         "role": "implementer",
         "dependsOn": [
           "release-review"
@@ -261,8 +262,31 @@
         "acceptance": [
           "The push happened only after the user's go-ahead.",
           "The workflow run and its result are reported."
-        ]
-      },
+        ],
+        "result": {
+          "changes": {
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
+          },
+          "checks": [
+            {
+              "check": "The push happened only after the user's go-ahead.",
+              "result": "failed",
+              "note": "User go-ahead was present in record:decisions:push-0-3-0-after-the-plan, but `git push origin main` failed with `Permission denied (publickey)` and `gh auth status` is not logged in."
+            },
+            {
+              "check": "The workflow run and its result are reported.",
+              "result": "not-run",
+              "note": "Not run because `git push origin main` failed and no GitHub workflow run was triggered or observable without GitHub credentials."
+            }
+          ],
+          "taskId": "sig-bca0353d.1"
+        }
+      }
+    ],
+    "archivedSteps": [
       {
         "id": "sent-agent-leaves-project-files",
         "title": "Tell a sent agent that its sender takes care of the project files",
@@ -322,10 +346,10 @@
             }
           ],
           "taskId": "sig-94ad77f9.1"
-        }
+        },
+        "inIteration": true
       }
     ],
-    "archivedSteps": [],
     "checks": [
       {
         "id": "chk-release-full-suite-20261228",
@@ -362,7 +386,7 @@
       }
     ],
     "reportInstruction": "Run the full `bun test` suite (with a command timeout of at least 600s, never 120s), `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` once after all steps and the review pass, and submit the build report. Report whether the push happened and what the workflow run and its result were; if CI failed, say what failed.",
-    "updatedAt": "2026-12-28T21:26:51.866Z"
+    "updatedAt": "2026-12-28T21:30:31.584Z"
   },
-  "updatedAt": "2026-12-28T21:26:51.951Z"
+  "updatedAt": "2026-12-28T21:30:31.647Z"
 }
