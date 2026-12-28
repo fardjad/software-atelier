@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { ClientSnapshot, PlaybookScreens } from "../client.ts";
 
 /** Copies the extension in `extension/` to a workspace. The folder has another name than the id, so that a mix-up of the two is found. */
 export async function writeExtension(workspaceDir: string): Promise<void> {
@@ -7,6 +8,44 @@ export async function writeExtension(workspaceDir: string): Promise<void> {
     const file = Bun.file(join(import.meta.dir, "extension", name));
     await Bun.write(join(folder, name), file);
   }
+}
+
+/** Copies the Playbook of the guide to a workspace. */
+export async function writeExamplePlaybook(
+  workspaceDir: string,
+): Promise<void> {
+  const folder = join(workspaceDir, "extensions", "meeting-notes");
+  for (const name of ["playbook.yaml", "client.tsx"]) {
+    const file = Bun.file(join(import.meta.dir, "example-playbook", name));
+    await Bun.write(join(folder, name), file);
+  }
+}
+
+/** The three screens of a Playbook that `showWithExtension` loaded. A missing one is null. */
+export async function showScreens(
+  snapshot: ClientSnapshot,
+  playbookId = snapshot.playbook.id,
+): Promise<Record<keyof PlaybookScreens, string | null>> {
+  const { resolvePlaybookViews } = await import("../client.ts");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { playbook, pages, impact } = snapshot;
+  const phase = playbook.phases[0];
+  const views = resolvePlaybookViews(playbookId) ?? {};
+  const show = <P extends object>(
+    screen: ((props: P) => React.ReactNode) | undefined,
+    props: object,
+  ) =>
+    screen
+      ? renderToStaticMarkup(
+          createElement(screen, { snapshot, ...props } as unknown as P),
+        )
+      : null;
+  return {
+    initiativeHome: show(views.initiativeHome, {}),
+    phaseCover: show(views.phaseCover, { phase, pages }),
+    impactView: show(views.impactView, { report: impact }),
+  };
 }
 
 /**

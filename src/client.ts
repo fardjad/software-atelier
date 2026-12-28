@@ -26,8 +26,10 @@ export {
   listSidebarViews,
   type PlaceholderRenderer,
   type PlaceholderRenderProps,
+  type PlaybookClient,
   type PlaybookContextAction,
   type PlaybookPageStatusProps,
+  type PlaybookScreens,
   type PlaybookViewsSpec,
   registerBlocks,
   registerPlaceholders,
@@ -50,16 +52,23 @@ export {
   WithAgentChoice,
 } from "./infrastructure/web/client/components/AgentChoice.tsx";
 export {
-  AtelierImpactView,
-  type AtelierImpactViewProps,
-  type ImpactTile,
-  type MeasureHint,
-} from "./infrastructure/web/client/components/AtelierImpactView.tsx";
-export {
   AwaitedRecordLink,
   recordAnchor,
 } from "./infrastructure/web/client/components/AwaitedRecordLink.tsx";
 export { HoverTip } from "./infrastructure/web/client/components/HoverTip.tsx";
+export {
+  CheckMeasuresButton,
+  ClaimTimeChart,
+  type ImpactTile,
+  ImpactTiles,
+  impactTilesOf,
+  MeasureEditor,
+  type MeasureHint,
+  MeasureList,
+  MeasureScore,
+  OutcomeBadge,
+  PhaseCommentsChart,
+} from "./infrastructure/web/client/components/ImpactParts.tsx";
 export { MarkdownViewer } from "./infrastructure/web/client/components/MarkdownViewer.tsx";
 export {
   useDraft,

@@ -15,8 +15,8 @@ Reflect.set(globalThis, "__ATELIER_RUNTIME__", {
 async function mount(): Promise<void> {
   const extensionsUrl = document.body?.dataset?.extensionsUrl;
   if (extensionsUrl) {
-    // Dynamic URL from server/static HTML; cannot be statically imported.
-    await import(extensionsUrl);
+    // Relative to the page, because `import` alone would look next to this file.
+    await import(new URL(extensionsUrl, document.baseURI).href);
   }
   const rootEl = document.getElementById("root");
   if (rootEl) {

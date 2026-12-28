@@ -2,8 +2,9 @@ import { useState } from "react";
 import {
   type BlockRenderProps,
   HoverTip,
+  MeasureList,
   type PlaceholderRenderProps,
-  type WorkspaceClientExtension,
+  type PlaybookClient,
 } from "software-atelier/client";
 import { pageArtifactId } from "software-atelier/model";
 
@@ -22,7 +23,7 @@ function Reviewer({ id }: PlaceholderRenderProps) {
   );
 }
 
-const extension: WorkspaceClientExtension = {
+const extension: PlaybookClient = {
   blocks: { "review-status": Status },
   placeholders: { reviewer: Reviewer },
   sidebarViews: [
@@ -33,7 +34,18 @@ const extension: WorkspaceClientExtension = {
       render: ({ records }) => <p>{records.length} reviewers</p>,
     },
   ],
-  views: { formatSignalLabel: () => "Checking a review" },
+  views: {
+    initiativeHome: ({ snapshot }) => (
+      <p>Overview of {snapshot.initiative.title}</p>
+    ),
+    phaseCover: ({ phase, pages }) => (
+      <p>
+        Cover of {phase.label} with {pages.length} pages
+      </p>
+    ),
+    impactView: ({ report }) => <MeasureList measures={report.measures} />,
+    formatSignalLabel: () => "Checking a review",
+  },
 };
 
 export default extension;

@@ -1,14 +1,10 @@
 {
   "Browser": {
     "Atelier Impact, with an outcome": {
-      "src/infrastructure/web/client/components/AtelierImpactView.tsx": 13,
       "src/infrastructure/web/client/components/PhaseOutline.tsx": 1
     },
     "archive": {
       "src/infrastructure/web/client/components/ConfirmDialog.tsx": 2
-    },
-    "claim": {
-      "src/infrastructure/web/client/components/AtelierImpactView.tsx": 4
     },
     "drifted, or up to date": {
       "src/infrastructure/web/client/App.tsx": 1,
@@ -24,12 +20,8 @@
       "src/infrastructure/web/client/components/PhaseOutline.tsx": 5,
       "src/infrastructure/web/client/navigation.ts": 4
     },
-    "measure": {
-      "src/infrastructure/web/client/components/AtelierImpactView.tsx": 1
-    },
     "page": {
       "src/infrastructure/web/client/App.tsx": 9,
-      "src/infrastructure/web/client/components/AtelierImpactView.tsx": 1,
       "src/infrastructure/web/client/components/CommentItem.tsx": 1,
       "src/infrastructure/web/client/components/DocsView.tsx": 4,
       "src/infrastructure/web/client/components/DocumentCard.tsx": 7,
@@ -51,7 +43,6 @@
     },
     "reconcile": {
       "src/infrastructure/web/client/App.tsx": 20,
-      "src/infrastructure/web/client/components/AtelierImpactView.tsx": 2,
       "src/infrastructure/web/client/components/DocumentCard.tsx": 2,
       "src/infrastructure/web/client/components/DriftPreviewModal.tsx": 4,
       "src/infrastructure/web/client/components/HoverTip.tsx": 1,

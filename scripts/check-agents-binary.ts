@@ -8,7 +8,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
-import { showWithExtension, writeExtension } from "../src/testing/extension.ts";
+import type { ClientSnapshot } from "../src/client.ts";
+import {
+  showScreens,
+  showWithExtension,
+  writeExtension,
+} from "../src/testing/extension.ts";
 import {
   type Answer,
   finishCall,
@@ -235,6 +240,27 @@ try {
   console.log(
     "Passed: An extension has its command, its view, and its placeholders",
   );
+
+  const site = join(work, "site");
+  const exporting = start({ stderr: "pipe" }, "export", "--out", site);
+  if ((await exporting.exited) !== 0) throw new Error("The export failed");
+  const index = await Bun.file(join(site, "index.html")).text();
+  const inSite = Bun.file(join(site, "assets", "extensions.js"));
+  await mkdir(join(work, "exported"));
+  await showWithExtension(await inSite.text(), join(work, "exported"));
+  const screens = await showScreens(
+    (await snapshot()) as unknown as ClientSnapshot,
+    "reviews",
+  );
+  if (
+    !index.includes('data-extensions-url="./assets/extensions.js"') ||
+    !screens.initiativeHome?.includes("Overview of ") ||
+    !screens.phaseCover?.includes("Cover of ") ||
+    !screens.impactView
+  ) {
+    throw new Error(`The export is not complete: ${JSON.stringify(screens)}`);
+  }
+  console.log("Passed: An export has the screens of an extension");
 
   await api("PUT", "roles/editor/settings", {
     shared: {

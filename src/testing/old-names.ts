@@ -40,7 +40,7 @@ export const OLD_NAMES: readonly OldName[] = [
     words: /\b(docs?|documents?) (types?|templates?)\b|\bdoc\b|\bdocuments?\b/g,
     keep: [
       {
-        text: /\bdocument (body|head|element|document element|create \w+|get \w+|query \w+|add event|remove event|active element|title|cookie|visibility|hidden|fonts|hasfocus|has focus|exec|root|referrer|location|scrolling|contains)\b|\b(owner|content|global this|window|win|typeof|g|role) document\b|\bdocument undefined\b/g,
+        text: /\bdocument (base uri|body|head|element|document element|create \w+|get \w+|query \w+|add event|remove event|active element|title|cookie|visibility|hidden|fonts|hasfocus|has focus|exec|root|referrer|location|scrolling|contains)\b|\b(owner|content|global this|window|win|typeof|g|role) document\b|\bdocument undefined\b/g,
         why: "The document of a browser",
       },
       {
@@ -281,7 +281,8 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "What an MCP server or a page template can do",
       },
       {
-        files: /\/templates\.ts$/,
+        files:
+          /\/templates\.ts$|\/example-playbook\/playbook\.yaml$|\/extend-atelier\.md$/,
         text: /\bcapabilit(y|ies)\b/g,
         why: "What a page template or a part of a program can do",
       },

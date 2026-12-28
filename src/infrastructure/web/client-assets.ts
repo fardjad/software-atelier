@@ -14,9 +14,9 @@ const skillRoot = dirname(
   dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
 );
 const selfDevAssetsDir = join(skillRoot, ".tmp");
-const prebuiltAssetsDir = join(skillRoot, "dist/client");
+export const prebuiltAssetsDir = join(skillRoot, "dist/client");
 
-function hasClient(dir: string): boolean {
+export function hasClient(dir: string): boolean {
   return (
     existsSync(join(dir, "client.js")) && existsSync(join(dir, "styles.css"))
   );

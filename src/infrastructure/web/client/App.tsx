@@ -71,7 +71,6 @@ import {
 } from "./block-registry.ts";
 import { AgentActivityBar } from "./components/AgentActivityBar.tsx";
 import { AgentChoice, WithAgentChoice } from "./components/AgentChoice.tsx";
-import { AtelierImpactView } from "./components/AtelierImpactView.tsx";
 import {
   CommentHighlightsLayer,
   resolveTargetElement,
@@ -85,6 +84,7 @@ import { DriftPreviewModal } from "./components/DriftPreviewModal.tsx";
 import { GlobalSearchModal } from "./components/GlobalSearchModal.tsx";
 import { InboxItem } from "./components/InboxItem.tsx";
 import { IterationsHistoryView } from "./components/IterationsHistoryView.tsx";
+import { MissingScreen } from "./components/MissingScreen.tsx";
 import {
   FirstInitiative,
   NewInitiativeDialog,
@@ -105,112 +105,6 @@ import {
 import { getShownInitiative } from "./shown-initiative.ts";
 import { openSocket } from "./socket.ts";
 import { usePersistedState } from "./ui-storage.ts";
-
-/**
- * Fallback Initiative Home view for Playbooks that don't register a custom Home component.
- */
-function FallbackInitiativeHome({
-  snapshot,
-  onOpenPhase,
-  onOpenPage,
-}: {
-  readonly snapshot: ClientSnapshot;
-  readonly onOpenPhase: (phase: PhaseId) => void;
-  readonly onOpenPage: (slug: string) => void;
-}) {
-  const phases = [...snapshot.playbook.phases].sort(
-    (a, b) => a.order - b.order,
-  );
-  return (
-    <div className="mx-auto max-w-4xl space-y-5 pb-8">
-      <div className="at-surface border p-6">
-        <div className="at-text-muted font-mono text-[10px] tracking-wider uppercase">
-          {snapshot.playbook.name} · v{snapshot.playbook.version}
-        </div>
-        <h1 className="mt-1 text-xl font-bold tracking-tight">
-          {snapshot.initiative.title}
-        </h1>
-        {snapshot.initiative.goal && (
-          <p className="at-text-support mt-2 text-sm leading-relaxed">
-            {snapshot.initiative.goal}
-          </p>
-        )}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {phases.map((phase) => {
-          const pages = snapshot.pages.filter((p) => p.phase === phase.id);
-          return (
-            <div key={phase.id} className="at-surface border p-4">
-              <button
-                type="button"
-                onClick={() => onOpenPhase(phase.id)}
-                className="text-left text-sm font-bold hover:underline"
-              >
-                {phase.label}
-              </button>
-              <p className="at-text-support mt-1 text-xs">{phase.cover.goal}</p>
-              <div className="mt-3 space-y-1">
-                {pages.map((p) => (
-                  <button
-                    key={p.slug}
-                    type="button"
-                    onClick={() => onOpenPage(p.slug)}
-                    className="at-text-muted block text-left text-xs hover:underline"
-                  >
-                    • {p.title}
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Fallback Phase Cover for Playbooks without a custom phaseCover renderer.
- */
-function FallbackPhaseCover({
-  snapshot,
-  phaseId,
-  onOpenPage,
-}: {
-  readonly snapshot: ClientSnapshot;
-  readonly phaseId: PhaseId;
-  readonly onOpenPage: (slug: string) => void;
-}) {
-  const phase = snapshot.playbook.phases.find((p) => p.id === phaseId);
-  const pages = snapshot.pages.filter((p) => p.phase === phaseId);
-  if (!phase) return null;
-  return (
-    <div className="mx-auto max-w-4xl space-y-5 pb-8">
-      <div className="at-surface border p-6">
-        <h2 className="text-lg font-bold tracking-tight">{phase.label}</h2>
-        <p className="at-text-support mt-1.5 text-sm">{phase.cover.goal}</p>
-        {phase.cover.instructions && (
-          <p className="at-text-muted mt-2 text-xs">
-            {phase.cover.instructions}
-          </p>
-        )}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {pages.map((p) => (
-          <button
-            key={p.slug}
-            type="button"
-            onClick={() => onOpenPage(p.slug)}
-            className="at-surface cursor-pointer border p-4 text-left hover:opacity-90"
-          >
-            <div className="text-sm font-semibold">{p.title}</div>
-            <p className="at-text-support mt-1 text-xs">{p.summary}</p>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function phaseLabelOf(snapshot: ClientSnapshot, phaseId: PhaseId): string {
   return (
@@ -1591,15 +1485,9 @@ export function App() {
                 );
               }
               return (
-                <FallbackInitiativeHome
-                  snapshot={snapshot}
-                  onOpenPhase={(ph) =>
-                    navigate({ kind: "phase-cover", phase: ph }, ph)
-                  }
-                  onOpenPage={(slug) => {
-                    const p = snapshot.pages.find((x) => x.slug === slug);
-                    if (p) navigate({ kind: "page", slug }, p.phase);
-                  }}
+                <MissingScreen
+                  playbook={snapshot.playbook}
+                  screen="initiativeHome"
                 />
               );
             })()}
@@ -1641,12 +1529,9 @@ export function App() {
                 );
               }
               return (
-                <FallbackPhaseCover
-                  snapshot={snapshot}
-                  phaseId={targetPhase.id}
-                  onOpenPage={(slug) =>
-                    navigate({ kind: "page", slug }, targetPhase.id)
-                  }
+                <MissingScreen
+                  playbook={snapshot.playbook}
+                  screen="phaseCover"
                 />
               );
             })()}
@@ -1762,12 +1647,9 @@ export function App() {
                 );
               }
               return (
-                <AtelierImpactView
-                  initiativeTitle={snapshot.initiative.title}
-                  report={snapshot.impact}
+                <MissingScreen
                   playbook={snapshot.playbook}
-                  snapshot={snapshot}
-                  onSaved={() => void load()}
+                  screen="impactView"
                 />
               );
             })()}

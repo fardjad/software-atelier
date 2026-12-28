@@ -77,8 +77,10 @@ export interface PlaybookPageStatusProps {
   readonly onReload: () => void;
 }
 
-export interface PlaybookViewsSpec {
-  readonly initiativeHome?: (props: {
+/** The screens that every Playbook brings. Core has none of its own. */
+export interface PlaybookScreens {
+  /** The overview of an initiative. */
+  readonly initiativeHome: (props: {
     readonly snapshot: ClientSnapshot;
     readonly onOpenPhase: (phase: PhaseId) => void;
     readonly onOpenPage: (slug: string) => void;
@@ -87,7 +89,8 @@ export interface PlaybookViewsSpec {
     readonly onOpenArchive: () => void;
     readonly onReload: () => void;
   }) => ReactNode;
-  readonly phaseCover?: (props: {
+  /** The cover of a phase. */
+  readonly phaseCover: (props: {
     readonly phase: PlaybookPhase;
     readonly snapshot: ClientSnapshot;
     readonly pages: readonly Page[];
@@ -96,11 +99,16 @@ export interface PlaybookViewsSpec {
     readonly onOpenView: (viewId: string) => void;
     readonly onReload: () => void;
   }) => ReactNode;
-  readonly impactView?: (props: {
+  /** Atelier Impact. */
+  readonly impactView: (props: {
     readonly report: EvaluatedImpact;
     readonly snapshot: ClientSnapshot;
     readonly onReload: () => void;
   }) => ReactNode;
+}
+
+/** The other parts of the browser that a Playbook can add to. */
+export interface PlaybookViewsSpec extends PlaybookScreens {
   readonly archiveStageExtras?: (props: {
     readonly iteration: Iteration;
     readonly phaseId: PhaseId;
@@ -142,23 +150,32 @@ export interface PlaybookContextAction {
   readonly onSelect: () => void | Promise<void>;
 }
 
-/** What the `client.tsx` of a Playbook or an extension exports. Its id comes from the server. */
-export interface WorkspaceClientExtension {
-  /** Only for an extension that has no Playbook: the one that its `views` are for. */
-  readonly playbookId?: string;
+interface ClientParts {
   /** By the names that page templates and `[[<id>:block:<name>]]` use. */
   readonly blocks?: Readonly<Record<string, BlockRenderer>>;
   /** Other kinds of placeholders, such as `diagram` for `[[<id>:diagram:<diagram>]]`. */
   readonly placeholders?: Readonly<Record<string, PlaceholderRenderer>>;
   readonly sidebarViews?: readonly SidebarViewSpec[];
-  readonly views?: PlaybookViewsSpec;
+}
+
+/** What the `client.tsx` of a Playbook exports. Its id comes from the server. */
+export interface PlaybookClient extends ClientParts {
+  readonly views: PlaybookViewsSpec;
+}
+
+/** What the `client.tsx` of an extension exports that brings no Playbook. */
+export interface WorkspaceClientExtension extends ClientParts {
+  /** Only if the server does not know it: the Playbook that `views` are for. */
+  readonly playbookId?: string;
+  /** They are added to those of the Playbook. */
+  readonly views?: Partial<PlaybookViewsSpec>;
 }
 
 const BLOCK = "block";
 const blocks = new Map<string, BlockRenderer>();
 const placeholders = new Map<string, PlaceholderRenderer>();
 const sidebarViews = new Map<string, SidebarViewSpec>();
-const playbookViews = new Map<string, PlaybookViewsSpec>();
+const playbookViews = new Map<string, Partial<PlaybookViewsSpec>>();
 
 /** Two extensions can use the same name, so the id of each is part of the key. */
 const keyOf = (contributorId: string, name: string) =>
@@ -216,15 +233,16 @@ export function resolveSidebarView(id: string): SidebarViewSpec | undefined {
 
 export function registerPlaybookViews(
   playbookId: string,
-  views: PlaybookViewsSpec,
+  views: Partial<PlaybookViewsSpec>,
 ): void {
   const prev = playbookViews.get(playbookId) ?? {};
   playbookViews.set(playbookId, { ...prev, ...views });
 }
 
+/** A screen can be missing, because nobody checks the types of the code of an extension. */
 export function resolvePlaybookViews(
   playbookId: string,
-): PlaybookViewsSpec | undefined {
+): Partial<PlaybookViewsSpec> | undefined {
   return playbookViews.get(playbookId);
 }
 
@@ -235,14 +253,16 @@ export function registerPlaybookClient(
     /** The Playbook that it is, or that it adds something to. */
     readonly playbookId?: string;
   },
-  extension: WorkspaceClientExtension,
+  extension: PlaybookClient | WorkspaceClientExtension,
 ): void {
   const { blocks: own, placeholders: kinds, views } = extension;
   if (own) registerBlocks(from.id, own);
   if (kinds) registerPlaceholders(from.id, kinds);
   if (extension.sidebarViews) registerSidebarViews(extension.sidebarViews);
   if (!views) return;
-  const playbookId = from.playbookId ?? extension.playbookId;
+  const playbookId =
+    from.playbookId ??
+    ("playbookId" in extension ? extension.playbookId : undefined);
   if (!playbookId) {
     throw new Error(
       `The extension "${from.id}" has views but no Playbook. Set \`playbookId\` to the one that they are for.`,

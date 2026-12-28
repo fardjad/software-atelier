@@ -174,14 +174,158 @@ earlierIds:
 
 If your code sends signals with an `action` that Core does not have, list it in `signalActions` of the `PlaybookBundle`. Results then say that the action is yours. An action in `signalAction` of a page template is known already. Set a role for it in `roles.auto`, or the assistant gets the work.
 
+## The screens of a Playbook
+
+A Playbook has to bring three screens. Core has none of its own, because every Playbook works in its own way. Core provides what is around them, such as the header, the sidebar, and the addresses.
+
+| Screen                        | Name in `views`  |
+| ----------------------------- | ---------------- |
+| The overview of an initiative | `initiativeHome` |
+| The cover of a phase          | `phaseCover`     |
+| Atelier Impact                | `impactView`     |
+
+If one is missing, Atelier says which one instead of showing it, and the rest of the browser still works. In TypeScript, the type `PlaybookClient` makes sure that you have all three. An extension that adds something to an existing Playbook does not need them.
+
+This is a whole Playbook, in the folder `.atelier/extensions/meeting-notes/`. The first file is `playbook.yaml`:
+
+```yaml
+id: meeting-notes
+name: Meeting notes
+description: Prepare a meeting, and follow up on it.
+version: 1.0.0
+phases:
+  - id: prepare
+    label: Prepare
+    shortLabel: Prepare
+    description: What the meeting is about.
+    order: 1
+    defaultEnabled: true
+    cover:
+      goal: Everybody knows what has to be decided.
+      instructions: Write one page for each topic.
+      outcomes: []
+    completionCriteria: []
+  - id: follow-up
+    label: Follow up
+    shortLabel: Follow up
+    description: What came of it.
+    order: 2
+    defaultEnabled: true
+    cover:
+      goal: Everybody knows what they have to do.
+      instructions: Write down who does what.
+      outcomes: []
+    completionCriteria: []
+templates:
+  - id: topic
+    label: Topic
+    description: One topic of the meeting.
+    defaultPhase: prepare
+    defaultSlug: topic
+    defaultOrder: 1
+    defaultTitle: Topic
+    defaultSummary: What we want to decide.
+    guidance: Say what is known, and what is open.
+    initialBody: "## What we have to decide"
+    autoScaffold: true
+    blocks: [markdown-sections]
+    actions: []
+    capabilities:
+      editableMarkdown: true
+      sectionComments: true
+```
+
+The second one is `client.tsx`, with the three screens:
+
+```tsx
+import {
+  isStaticReadOnlyMode,
+  MeasureList,
+  type PlaybookClient,
+} from "software-atelier/client";
+
+const client: PlaybookClient = {
+  views: {
+    // The overview of an initiative.
+    initiativeHome: ({ snapshot, onOpenPhase }) => (
+      <div className="mx-auto max-w-4xl space-y-3">
+        <h1 className="text-xl font-bold">{snapshot.initiative.title}</h1>
+        {snapshot.playbook.phases.map((phase) => (
+          <button
+            key={phase.id}
+            type="button"
+            className="at-surface block w-full border p-4 text-left"
+            onClick={() => onOpenPhase(phase.id)}
+          >
+            <b>{phase.label}</b>
+            <p className="at-text-support text-sm">{phase.cover.goal}</p>
+          </button>
+        ))}
+      </div>
+    ),
+
+    // The cover of a phase.
+    phaseCover: ({ phase, pages, onOpenPage, onNewPage }) => (
+      <div className="mx-auto max-w-4xl space-y-3">
+        <h1 className="text-xl font-bold">{phase.label}</h1>
+        <p className="text-sm">{phase.cover.instructions}</p>
+        {pages.map((page) => (
+          <button
+            key={page.slug}
+            type="button"
+            className="at-surface block w-full border p-4 text-left"
+            onClick={() => onOpenPage(page.slug)}
+          >
+            <b>{page.title}</b>
+            <p className="at-text-support text-sm">{page.summary}</p>
+          </button>
+        ))}
+        {!isStaticReadOnlyMode() && (
+          <button
+            type="button"
+            className="at-btn-primary px-3 py-1.5 text-xs"
+            onClick={onNewPage}
+          >
+            New Page
+          </button>
+        )}
+      </div>
+    ),
+
+    // Atelier Impact.
+    impactView: ({ report }) => (
+      <div className="at-surface mx-auto max-w-4xl border p-6">
+        <h1 className="mb-4 text-xl font-bold">Did the meetings help?</h1>
+        <MeasureList measures={report.measures} />
+      </div>
+    ),
+  },
+};
+
+export default client;
+```
+
+Restart `atelier serve`, and create an initiative with it: `atelier initiative create --title "Weekly meeting" --playbook meeting-notes`.
+
+You can build your screens from the same parts as the embedded Playbook, which you import from `software-atelier/client`:
+
+| Part                                   | What it shows                                                                |
+| -------------------------------------- | ---------------------------------------------------------------------------- |
+| `MeasureList`                          | Measures with their target and result                                        |
+| `MeasureEditor`                        | A form for the measures, the summary, and the outcome of the initiative      |
+| `CheckMeasuresButton`                  | A button that asks an agent to find out the results                          |
+| `MeasureScore`, `OutcomeBadge`         | How many measures were met, and what this says about the initiative          |
+| `ImpactTiles`, `impactTilesOf`         | A row of numbers, and those that Core knows about every initiative           |
+| `PhaseCommentsChart`, `ClaimTimeChart` | In which phases the user commented, and how long signals waited for an agent |
+
 ## Blocks, placeholders, views, and hooks (`client.tsx`)
 
-Export a `WorkspaceClientExtension` with any combination of:
+Export a `PlaybookClient` if you bring a Playbook, and otherwise a `WorkspaceClientExtension`, with any combination of:
 
 - `blocks`: parts of a page. A page template names them in `blocks`, and a page can show one with `[[<id>:block:<name>]]`
 - `placeholders`: other things that a page can show with `[[<id>:<kind>:<name>]]`, by their kind
 - `sidebarViews`: collection or artifact views, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`
-- `views` (`PlaybookViewsSpec`): `initiativeHome`, `phaseCover`, `impactView`, `archiveStageExtras`, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, and custom `AgentActivityBar` `formatSignalLabel`
+- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `archiveStageExtras`, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, and custom `AgentActivityBar` `formatSignalLabel`
 
 A placeholder has a line of its own in the page. `<id>` is the id of your extension, such as `[[reviews:reviewer:sam]]`. This way, two extensions can use the same kind.
 
@@ -223,6 +367,8 @@ const extension: WorkspaceClientExtension = {
 export default extension;
 ```
 
+`atelier export` includes the code of your extension as well.
+
 Your code can import `react`, `react/jsx-runtime`, `software-atelier/client`, and `software-atelier/model`, and everything that these export. This also works in the standalone program, which has no npm packages.
 
 While `atelier serve` is running, saving a file in `extensions/` rebuilds the client and reloads open browser tabs. If the build fails, the error is printed in the terminal and the last working version stays in place. Restart the server after changing `server.ts`. A running `atelier listen` does not need a restart if it is holding back work because a Playbook failed to load. It starts again by itself when a file in `extensions/` changes.
@@ -232,7 +378,7 @@ While `atelier serve` is running, saving a file in `extensions/` rebuilds the cl
 | Import path                  | Purpose                                                                                                                                           |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, repositories, and `PlaybookServerContext` |
-| `software-atelier/client`    | `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `AtelierImpactView`, `HoverTip`, `useDraft`, and API helpers                      |
+| `software-atelier/client`    | `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `MeasureList`, `HoverTip`, `useDraft`, and API helpers          |
 | `software-atelier/model`     | Methodology-agnostic Core domain types, `PlaybookBundle` contract, and drift, search, validation, and Markdown patch engines                      |
 | `software-atelier/playbooks` | Embedded `HYPERAGENTIC_PLAYBOOK_BUNDLE` and templates                                                                                             |
 | `software-atelier/cli`       | `runCli(argv, { playbooks })` Core CLI entrypoint (the default executable composition root lives in `src/bin.ts`)                                 |

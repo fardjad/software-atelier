@@ -38,7 +38,6 @@ import {
   isAbandoned,
   restartProcess,
 } from "./infrastructure/extensions/restart-on-fix.ts";
-import { buildStandaloneExtensions } from "./infrastructure/extensions/standalone-extension-builder.ts";
 import {
   loadWorkspaceExtensions,
   registerExtensionPlaybooks,
@@ -46,6 +45,7 @@ import {
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
+import { exportStaticSite } from "./infrastructure/web/static-export.ts";
 import {
   type ExternalAgent,
   type MarkdownPatchHunk,
@@ -1345,87 +1345,7 @@ export async function runCli(
       case "export": {
         if (!values.out) throw new Error("Required: --out <dir>");
         const outDir = resolve(values.out);
-        const snap = await service.getSnapshot();
-        const docs = scanDocsExplorer(workspaceDir);
-        const embedded = getEmbeddedAssets();
-        const assetsDir = embedded
-          ? null
-          : (await Bun.file(
-                join(PACKAGE_ROOT, "dist/client/client.js"),
-              ).exists())
-            ? join(PACKAGE_ROOT, "dist/client")
-            : join(PACKAGE_ROOT, ".tmp");
-
-        const { mkdir } = await import("node:fs/promises");
-        await mkdir(join(outDir, "assets"), { recursive: true });
-
-        const clientJs = embedded
-          ? embedded.clientJs
-          : await Bun.file(
-              join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "client.js"),
-            ).text();
-        const stylesCss = embedded
-          ? embedded.stylesCss
-          : await Bun.file(
-              join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "styles.css"),
-            ).text();
-
-        await Bun.write(join(outDir, "assets/client.js"), clientJs);
-        if (embedded) {
-          await Bun.write(
-            join(outDir, "assets/client.js.map"),
-            embedded.clientSourceMap,
-          );
-        } else {
-          const sourceMap = Bun.file(
-            join(assetsDir ?? join(PACKAGE_ROOT, ".tmp"), "client.js.map"),
-          );
-          if (await sourceMap.exists()) {
-            await Bun.write(join(outDir, "assets/client.js.map"), sourceMap);
-          }
-        }
-        await Bun.write(join(outDir, "assets/styles.css"), stylesCss);
-
-        const extBundle = embedded
-          ? await buildStandaloneExtensions({
-              workspaceDir,
-              tailwindThemeCss: embedded.tailwindThemeCss,
-              tailwindUtilitiesCss: embedded.tailwindUtilitiesCss,
-              production: true,
-            }).catch(() => null)
-          : null;
-        const hasExt = Boolean(extBundle?.js);
-        if (extBundle?.js) {
-          await Bun.write(join(outDir, "assets/extensions.js"), extBundle.js);
-        }
-        if (extBundle?.css) {
-          await Bun.write(join(outDir, "assets/extensions.css"), extBundle.css);
-        }
-
-        const staticPayload = JSON.stringify({
-          readOnly: true,
-          snapshot: snap,
-          docs,
-        }).replace(/</g, "\\u003c");
-
-        const html = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A read-only Software Atelier workspace for exploring project plans, decisions, and progress." />
-    <title>${snap.initiative.title} — Software Atelier</title>
-    <link rel="stylesheet" href="./assets/styles.css" />
-    ${extBundle?.css ? '<link rel="stylesheet" href="./assets/extensions.css" />' : ""}
-    <script>window.__ATELIER_STATIC__ = ${staticPayload};</script>
-  </head>
-  <body${hasExt ? ' data-extensions-url="./assets/extensions.js"' : ""}>
-    <div id="root"></div>
-    <script type="module" src="./assets/client.js"></script>
-  </body>
-</html>
-`;
-        await Bun.write(join(outDir, "index.html"), html);
+        await exportStaticSite({ service, workspaceDir, outDir });
         console.log(JSON.stringify({ ok: true, outDir }));
         break;
       }

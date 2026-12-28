@@ -38,7 +38,6 @@ import {
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import {
   AgentChoice,
-  AtelierImpactView,
   AwaitedRecordLink,
   type BlockRenderProps,
   type ClientSnapshot,
@@ -49,8 +48,8 @@ import {
   handledBy,
   isStaticReadOnlyMode,
   MarkdownViewer,
-  type MeasureHint,
   type PlaceholderRenderProps,
+  type PlaybookClient,
   type PlaybookViewsSpec,
   reconcileArtifacts,
   recordAnchor,
@@ -61,7 +60,6 @@ import {
   useDraft,
   useWarnBeforeLeaving,
   WithAgentChoice,
-  type WorkspaceClientExtension,
 } from "../../client.ts";
 import {
   awaitedRecords,
@@ -74,6 +72,7 @@ import {
   recordArtifactId,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
+import { AtelierImpactView } from "./AtelierImpactView.tsx";
 import {
   checkNeededFor,
   type DecisionCheck,
@@ -3509,49 +3508,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
     );
   },
 
-  impactView: ({ report, snapshot, onReload }) => {
-    const decisions = (snapshot.records.decisions ?? [])
-      .map((r) => r.data as unknown as Decision)
-      .filter((d) => d.status !== "replaced");
-    const hardTotal = decisions.filter(
-      (d) => d.reversalCost === "one-way",
-    ).length;
-    const hardAccepted = decisions.filter(
-      (d) => d.reversalCost === "one-way" && d.status === "accepted",
-    ).length;
-    const hardOpen = hardTotal - hardAccepted;
-    const plan = snapshot.records.plan?.[0]?.data as unknown as
-      | ExecutablePlan
-      | undefined;
-    const measureHints = new Map<string, MeasureHint>(
-      (plan?.measures ?? []).map((pm) => [
-        pm.id,
-        {
-          ...(pm.dataSource ? { dataSource: pm.dataSource } : {}),
-          ...(pm.extractionTool ? { extractionTool: pm.extractionTool } : {}),
-        },
-      ]),
-    );
-
-    return (
-      <AtelierImpactView
-        initiativeTitle={snapshot.initiative.title}
-        report={report}
-        playbook={snapshot.playbook}
-        snapshot={snapshot}
-        extraTiles={[
-          {
-            label: "One-Way Doors",
-            value: `${hardAccepted}/${hardTotal}`,
-            detail:
-              hardOpen === 0 ? "All settled" : `${hardOpen} open or drifted`,
-          },
-        ]}
-        measureHints={measureHints}
-        onSaved={onReload}
-      />
-    );
-  },
+  impactView: AtelierImpactView,
 
   archiveStageExtras: ({
     iteration,
@@ -3771,7 +3728,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
   },
 };
 
-export const HYPERAGENTIC_CLIENT_EXTENSION: WorkspaceClientExtension = {
+export const HYPERAGENTIC_CLIENT: PlaybookClient = {
   blocks: {
     "phase-questions": PhaseQuestionsBlock,
     "grilling-tree": GrillingTreeBlock,

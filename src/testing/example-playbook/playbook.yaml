@@ -1,0 +1,44 @@
+id: meeting-notes
+name: Meeting notes
+description: Prepare a meeting, and follow up on it.
+version: 1.0.0
+phases:
+  - id: prepare
+    label: Prepare
+    shortLabel: Prepare
+    description: What the meeting is about.
+    order: 1
+    defaultEnabled: true
+    cover:
+      goal: Everybody knows what has to be decided.
+      instructions: Write one page for each topic.
+      outcomes: []
+    completionCriteria: []
+  - id: follow-up
+    label: Follow up
+    shortLabel: Follow up
+    description: What came of it.
+    order: 2
+    defaultEnabled: true
+    cover:
+      goal: Everybody knows what they have to do.
+      instructions: Write down who does what.
+      outcomes: []
+    completionCriteria: []
+templates:
+  - id: topic
+    label: Topic
+    description: One topic of the meeting.
+    defaultPhase: prepare
+    defaultSlug: topic
+    defaultOrder: 1
+    defaultTitle: Topic
+    defaultSummary: What we want to decide.
+    guidance: Say what is known, and what is open.
+    initialBody: "## What we have to decide"
+    autoScaffold: true
+    blocks: [markdown-sections]
+    actions: []
+    capabilities:
+      editableMarkdown: true
+      sectionComments: true

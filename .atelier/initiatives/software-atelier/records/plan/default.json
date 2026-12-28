@@ -815,7 +815,9 @@
         "id": "names-screens",
         "title": "Require the screens of a Playbook",
         "description": "A Playbook has to bring the overview of an initiative, the cover of a phase, and Atelier Impact. Make them required in the public interface, and remove the plain screens from Core. If one is missing, Atelier says which Playbook and which screen, and the rest of the browser still works. The parts that a Playbook can build its screens from, such as the list of measures, stay in the public interface. An extension that adds to an existing Playbook does not need them. The published export also has to contain the browser code of the extensions. Today, `atelier export` only adds it in the standalone program, and not from npm or this repository. Update the guide for extensions with a small example of all three screens, and add the change to the instructions for upgrading.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T03:14:27.520Z",
+        "note": "Every Playbook now brings the overview, the cover of a phase, and Atelier Impact. Core has no plain ones and names a missing screen. Exports from npm, the repository, and the standalone program contain the code of extensions. The guide has a complete example.",
         "role": "implementer",
         "dependsOn": [
           "names-extension"
@@ -825,7 +827,68 @@
           "A Playbook that is written in TypeScript with the new type does not compile without all three. For any other one, such as a Playbook in `playbook.yaml`, the browser names the missing screen",
           "The three screens of a Playbook from an extension are shown in the web app, in the standalone program, and in an export from npm, from this repository, and from the standalone program. This was tried, and tests cover it",
           "The example from the guide works as it is written, and is part of the tests"
-        ]
+        ],
+        "result": {
+          "next": "The parts of Atelier Impact are in ImpactParts.tsx, and the screen itself is in the embedded Playbook. The export is in static-export.ts, and it builds the browser code itself if the workspace has extensions. Labels in the overview and the cover of the embedded Playbook are still old.",
+          "changes": {
+            "files": [
+              "SKILL.md",
+              "docs/user/how-to/export-static-site.md",
+              "docs/user/how-to/extend-atelier.md",
+              "references/architecture-lens.md",
+              "references/domain-modeling.md",
+              "references/grilling.md",
+              "references/plan-report-contract.md",
+              "references/unslop.md",
+              "scripts/build-client.ts",
+              "scripts/check-agents-binary.ts",
+              "src/application/core-upgrades.ts",
+              "src/cli.ts",
+              "src/client.ts",
+              "src/infrastructure/agents/pi/tools.ts",
+              "src/infrastructure/web/client-assets.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/block-registry.ts",
+              "src/infrastructure/web/client/components/AtelierImpactView.tsx",
+              "src/infrastructure/web/client/components/ImpactParts.tsx",
+              "src/infrastructure/web/client/components/MissingScreen.tsx",
+              "src/infrastructure/web/client/main.tsx",
+              "src/infrastructure/web/static-export.ts",
+              "src/model/templates.ts",
+              "src/playbook-screens.test.ts",
+              "src/playbooks/hyperagentic/AtelierImpactView.tsx",
+              "src/playbooks/hyperagentic/client.tsx",
+              "src/playbooks/hyperagentic/incorporate-decision.ts",
+              "src/playbooks/hyperagentic/playbook.ts",
+              "src/playbooks/hyperagentic/roles.ts",
+              "src/playbooks/hyperagentic/templates.ts"
+            ],
+            "fileCount": 36,
+            "artifacts": [
+              "record:questions:q-trial-key-instructions"
+            ],
+            "size": 204016
+          },
+          "checks": [
+            {
+              "check": "Core has no screen of its own for the overview, the cover of a phase, or Atelier Impact",
+              "result": "passed"
+            },
+            {
+              "check": "A Playbook that is written in TypeScript with the new type does not compile without all three. For any other one, such as a Playbook in `playbook.yaml`, the browser names the missing screen",
+              "result": "passed"
+            },
+            {
+              "check": "The three screens of a Playbook from an extension are shown in the web app, in the standalone program, and in an export from npm, from this repository, and from the standalone program. This was tried, and tests cover it",
+              "result": "passed"
+            },
+            {
+              "check": "The example from the guide works as it is written, and is part of the tests",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-93a015c2.9"
+        }
       },
       {
         "id": "names-browser",
@@ -981,7 +1044,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T03:08:28.019Z"
+    "updatedAt": "2026-12-28T03:14:27.520Z"
   },
-  "updatedAt": "2026-12-28T03:08:28.088Z"
+  "updatedAt": "2026-12-28T03:14:27.583Z"
 }

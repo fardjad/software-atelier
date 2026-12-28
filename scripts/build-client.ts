@@ -67,8 +67,8 @@ export async function buildClient(
   const bootstrapPath = join(outDir, "client-entry.tsx");
   const bootstrapCode = [
     `import { registerPlaybookClient } from ${JSON.stringify(toImportSpecifier(outDir, registryPath))};`,
-    `import { HYPERAGENTIC_CLIENT_EXTENSION } from ${JSON.stringify(toImportSpecifier(outDir, hyperClientEntry))};`,
-    `registerPlaybookClient({ id: "${PLAYBOOK_ID}", playbookId: "${PLAYBOOK_ID}" }, HYPERAGENTIC_CLIENT_EXTENSION);`,
+    `import { HYPERAGENTIC_CLIENT } from ${JSON.stringify(toImportSpecifier(outDir, hyperClientEntry))};`,
+    `registerPlaybookClient({ id: "${PLAYBOOK_ID}", playbookId: "${PLAYBOOK_ID}" }, HYPERAGENTIC_CLIENT);`,
     clientRegistrations(extensions, (path) => toImportSpecifier(outDir, path)),
     `import ${JSON.stringify(toImportSpecifier(outDir, mainEntry))};`,
     "",
