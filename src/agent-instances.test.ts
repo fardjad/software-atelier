@@ -296,7 +296,7 @@ describe("instances", () => {
       const tab = await web.watch();
       await until("listed", () => tab.state().groups[0]?.status === "done");
       const group = tab.state().groups[0];
-      const record = () => web.get(`/api/agents/record/${group?.id}`);
+      const record = () => web.get(`agents/record/${group?.id}`);
       const { entries } = await until("the record", async () => {
         const found = await record();
         return found.entries?.length >= 4 ? found : null;

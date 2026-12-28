@@ -11,6 +11,7 @@ import {
   InitiativeIdError,
   InitiativeNotFoundError,
   NoInitiativeError,
+  RecordIdError,
 } from "../../application/initiative-errors.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import { saveRoleSettingsSchema } from "../../application/role-settings.ts";
@@ -35,18 +36,19 @@ import {
   type StandaloneExtensionBundle,
 } from "../extensions/standalone-extension-builder.ts";
 import {
+  INITIATIVE_ROUTE,
   type LoadedWorkspaceExtension,
   loadWorkspaceExtensions,
+  mountContributorRoutes,
   registerExtensionPlaybooks,
-  registerWorkspaceServerExtensions,
 } from "../extensions/workspace-extensions.ts";
 import { parseNavigationUrl } from "./client/navigation.ts";
-import { INITIATIVE_HEADER } from "./client/shown-initiative.ts";
 import {
   type ClientAssets,
   createLiveClientAssets,
   defaultClientAssetsDir,
 } from "./client-assets.ts";
+import { ifMatch } from "./contributor-routes.ts";
 import {
   EVENTS_PATH,
   type EventsSocketData,
@@ -57,10 +59,12 @@ import { LOCAL_ADDRESS, rejectNonLocalRequest } from "./local-only.ts";
 const phaseSchema = z.string().min(1);
 
 const savedKeysSchema = z.object({
-  initiative: z.string(),
   add: z.array(z.string()).exactOptional(),
   remove: z.array(z.string()).exactOptional(),
-  deleted: z.boolean().exactOptional(),
+});
+const deletedKeysSchema = z.object({
+  initiative: z.string(),
+  remove: z.array(z.string()),
 });
 
 const initiativePatchSchema = z.object({
@@ -69,12 +73,6 @@ const initiativePatchSchema = z.object({
   enabledPhases: z.array(phaseSchema).optional(),
   agentLimitPerDay: z.number().positive().nullable().optional(),
 });
-
-/** Reads the optional `If-Match` header as the revision a write is based on. */
-function ifMatch(c: Context): { readonly ifRevision?: string } {
-  const revision = c.req.header("If-Match");
-  return revision ? { ifRevision: revision } : {};
-}
 
 const pageUpsertSchema = z.object({
   slug: z.string().min(1),
@@ -226,16 +224,22 @@ export function createAtelierApp(options: ServerOptions): Hono {
     await next();
   });
 
-  // A browser tab names the initiative it shows, so it never changes another one.
-  app.use("/api/*", async (c, next) => {
-    const initiativeId = c.req.header(INITIATIVE_HEADER);
-    if (initiativeId) await service.inInitiative(initiativeId, next);
-    else await next();
-  });
+  // Every route for the content of an initiative names it, so it never changes another one.
+  app.use(`${INITIATIVE_ROUTE}/*`, (c, next) =>
+    service.inInitiative(c.req.param("initiative") ?? "", next),
+  );
+  const own = new Hono();
+  /** The path can have the id or the local name of the initiative. */
+  const here = async (c: Context) => {
+    const name = c.req.param("initiative") ?? "";
+    const found = await service.findInitiative(name);
+    if (!found) throw new InitiativeNotFoundError(name);
+    return found;
+  };
 
   const compressResponse = compress();
   app.use("/assets/*", compressResponse);
-  app.use("/api/snapshot", compressResponse);
+  app.use(INITIATIVE_ROUTE, compressResponse);
   app.use("/api/docs", compressResponse);
 
   app.onError((err, c) => {
@@ -250,7 +254,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     if (err instanceof InitiativeNotFoundError) {
       return c.json({ error: msg, initiativeNotFound: true }, 404);
     }
-    if (err instanceof InitiativeIdError) {
+    if (err instanceof InitiativeIdError || err instanceof RecordIdError) {
       return c.json({ error: msg, idProblem: true }, 400);
     }
     if (err instanceof RevisionConflictError) {
@@ -338,9 +342,46 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.body(assets.extensions.css);
   });
 
-  // --- Core API Routes (`/api/*`) ---
+  // --- The workspace ---
 
-  app.get("/api/snapshot", async (c) => {
+  app.get("/api/docs", (c) => c.json(scanDocsExplorer(workspaceDir)));
+
+  app.get("/api/initiatives", async (c) =>
+    c.json({
+      openInitiativeId: await service.getOpenInitiativeId(),
+      initiatives: await service.listInitiatives(),
+      refusedInitiatives: await service.listRefusedInitiatives(),
+      playbooks: await service.listPlaybooks(),
+    }),
+  );
+
+  app.post("/api/initiatives", async (c) => {
+    const body = (await c.req.json()) as {
+      title: string;
+      goal?: string;
+      playbookId?: string;
+      id?: string;
+    };
+    return c.json(await service.createInitiative(body), 201);
+  });
+
+  // The controllers keep the names of what they save in the password store here.
+  app.get("/api/saved-keys", async (c) =>
+    c.json({
+      folder: await realpath(options.workspaceDir),
+      deleted: await service.listKeysOfDeleted(),
+    } satisfies Omit<SavedKeys, "initiative">),
+  );
+
+  app.post("/api/saved-keys", async (c) => {
+    const { initiative, remove } = deletedKeysSchema.parse(await c.req.json());
+    await service.forgetKeysOfDeleted(initiative, remove);
+    return c.json({ ok: true });
+  });
+
+  // --- One initiative, below `/api/initiatives/<id>` ---
+
+  own.get("/", async (c) => {
     const snap = await service.getSnapshot();
     return c.json({
       ...snap,
@@ -349,15 +390,13 @@ export function createAtelierApp(options: ServerOptions): Hono {
     });
   });
 
-  app.get("/api/outline", async (c) => c.json(await service.getOutline()));
+  own.get("/outline", async (c) => c.json(await service.getOutline()));
 
-  app.get("/api/validation", async (c) =>
+  own.get("/validation", async (c) =>
     c.json(await service.validateInitiative()),
   );
 
-  app.get("/api/docs", (c) => c.json(scanDocsExplorer(workspaceDir)));
-
-  app.get("/api/search", async (c) => {
+  own.get("/search", async (c) => {
     const q = c.req.query("q") ?? "";
     const docs = scanDocsExplorer(workspaceDir);
     const kindsRaw = c.req.query("kinds");
@@ -391,63 +430,30 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({ query: q, filter, ...result });
   });
 
-  // Initiatives & Config
-  app.get("/api/initiatives", async (c) =>
-    c.json({
-      initiatives: await service.listInitiatives(),
-      refusedInitiatives: await service.listRefusedInitiatives(),
-      playbooks: await service.listPlaybooks(),
-    }),
+  own.get("/saved-keys", async (c) => {
+    const { localName } = await here(c);
+    return c.json({
+      localName,
+      names: await service.listSavedKeys(localName),
+    } satisfies SavedKeys["initiative"]);
+  });
+
+  own.post("/saved-keys", async (c) => {
+    const change = savedKeysSchema.parse(await c.req.json());
+    await service.changeSavedKeys((await here(c)).localName, change);
+    return c.json({ ok: true });
+  });
+
+  own.post("/open", async (c) =>
+    c.json(await service.openInitiative((await here(c)).id)),
   );
 
-  app.post("/api/initiatives", async (c) => {
-    const body = (await c.req.json()) as {
-      title: string;
-      goal?: string;
-      playbookId?: string;
-      id?: string;
-    };
-    return c.json(await service.createInitiative(body), 201);
-  });
-
-  // The controllers keep the names of what they save in the password store here.
-  app.get("/api/saved-keys", async (c) => {
-    const found = await service.findInitiative(c.req.query("initiative") ?? "");
-    return c.json({
-      folder: await realpath(options.workspaceDir),
-      initiative: found && {
-        localName: found.localName,
-        names: await service.listSavedKeys(found.localName),
-      },
-      deleted: await service.listKeysOfDeleted(),
-    } satisfies SavedKeys);
-  });
-
-  app.post("/api/saved-keys", async (c) => {
-    const { initiative, add, remove, deleted } = savedKeysSchema.parse(
-      await c.req.json(),
-    );
-    if (deleted) await service.forgetKeysOfDeleted(initiative, remove ?? []);
-    else {
-      await service.changeSavedKeys(initiative, {
-        ...(add ? { add } : {}),
-        ...(remove ? { remove } : {}),
-      });
-    }
+  own.delete("/", async (c) => {
+    await service.deleteInitiative((await here(c)).id);
     return c.json({ ok: true });
   });
 
-  app.post("/api/initiatives/:id/open", async (c) => {
-    const id = c.req.param("id");
-    return c.json(await service.openInitiative(id));
-  });
-
-  app.delete("/api/initiatives/:id", async (c) => {
-    await service.deleteInitiative(c.req.param("id"));
-    return c.json({ ok: true });
-  });
-
-  app.patch("/api/config", async (c) => {
+  own.patch("/", async (c) => {
     const body = initiativePatchSchema.parse(await c.req.json());
     const patch: {
       title?: string;
@@ -465,7 +471,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
   });
 
   // Pages (Core)
-  app.post("/api/pages", async (c) => {
+  own.post("/pages", async (c) => {
     const parsed = pageUpsertSchema.parse(await c.req.json());
     const saved = await service.upsertPage({
       slug: parsed.slug,
@@ -485,7 +491,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(saved);
   });
 
-  app.patch("/api/pages/:slug/move", async (c) => {
+  own.patch("/pages/:slug/move", async (c) => {
     const body = pageMoveSchema.parse(await c.req.json());
     const moved = await service.movePage({
       slug: c.req.param("slug"),
@@ -496,74 +502,13 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(moved);
   });
 
-  app.delete("/api/pages/:slug", async (c) => {
+  own.delete("/pages/:slug", async (c) => {
     await service.deletePage(c.req.param("slug"));
     return c.json({ ok: true });
   });
 
-  // Uniform Core Record Collections API (`/api/records/:collection`)
-  app.get("/api/records/:collection", async (c) => {
-    const collection = c.req.param("collection");
-    const phase = c.req.query("phase");
-    const records = await service.listRecords(collection, phase);
-    return c.json({ collection, records });
-  });
-
-  app.get("/api/records/:collection/:id", async (c) => {
-    const rec = await service.getRecord(
-      c.req.param("collection"),
-      c.req.param("id"),
-    );
-    if (!rec) return c.json({ error: "Record not found" }, 404);
-    return c.json(rec);
-  });
-
-  app.post("/api/records/:collection", async (c) => {
-    const collection = c.req.param("collection");
-    const body = (await c.req.json()) as {
-      readonly id?: string;
-      readonly data?: Readonly<Record<string, unknown>>;
-    } & Record<string, unknown>;
-    const payload =
-      body.data && typeof body.data === "object"
-        ? (body.data as Record<string, unknown>)
-        : body;
-    const saved = await service.upsertRecord(
-      collection,
-      payload,
-      typeof body.id === "string" ? body.id : undefined,
-      ifMatch(c),
-    );
-    return c.json(saved);
-  });
-
-  app.put("/api/records/:collection/:id", async (c) => {
-    const collection = c.req.param("collection");
-    const id = c.req.param("id");
-    const body = (await c.req.json()) as Record<string, unknown>;
-    const payload =
-      body.data && typeof body.data === "object"
-        ? (body.data as Record<string, unknown>)
-        : body;
-    const saved = await service.upsertRecord(
-      collection,
-      payload,
-      id,
-      ifMatch(c),
-    );
-    return c.json(saved);
-  });
-
-  app.delete("/api/records/:collection/:id", async (c) => {
-    const res = await service.deleteRecord(
-      c.req.param("collection"),
-      c.req.param("id"),
-    );
-    return c.json({ ok: true, ...res });
-  });
-
   // Comments (Core)
-  app.post("/api/comments", async (c) => {
+  own.post("/comments", async (c) => {
     const parsed = commentCreateSchema.parse(await c.req.json());
     const comment = await service.addComment({
       phase: parsed.phase,
@@ -596,7 +541,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(comment, 201);
   });
 
-  app.post("/api/comments/:id/reply", async (c) => {
+  own.post("/comments/:id/reply", async (c) => {
     const { agent, body } = commentReplySchema.parse(await c.req.json());
     const comment = await service.replyToComment(c.req.param("id"), {
       body,
@@ -605,7 +550,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(comment, 201);
   });
 
-  app.patch("/api/comments/:id", async (c) => {
+  own.patch("/comments/:id", async (c) => {
     const parsed = commentPatchSchema.parse(await c.req.json());
     const patch: {
       body?: string;
@@ -619,12 +564,12 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(await service.updateComment(c.req.param("id"), patch));
   });
 
-  app.delete("/api/comments/:id", async (c) => {
+  own.delete("/comments/:id", async (c) => {
     await service.deleteComment(c.req.param("id"));
     return c.json({ ok: true });
   });
 
-  app.post("/api/comments/flush", async (c) => {
+  own.post("/comments/send", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as {
       signalTarget?: SignalTarget;
     };
@@ -635,7 +580,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
   });
 
   // Signals & Inbox (Core)
-  app.post("/api/signals", async (c) => {
+  own.post("/signals", async (c) => {
     const parsed = signalEmitSchema.parse(await c.req.json());
     const sig = await service.emitSignal({
       signalTarget: parsed.signalTarget as SignalTarget,
@@ -644,7 +589,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json(sig, 201);
   });
 
-  app.post("/api/signals/:id/send-again", async (c) => {
+  own.post("/signals/:id/send-again", async (c) => {
     const { taskIds, agent } = z
       .object({
         taskIds: z.array(z.string()).optional(),
@@ -657,7 +602,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     );
   });
 
-  app.post("/api/signals/:id/agent", async (c) => {
+  own.post("/signals/:id/agent", async (c) => {
     const { taskId, agent } = z
       .object({ taskId: z.string(), agent: z.string() })
       .parse(await c.req.json());
@@ -666,7 +611,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     );
   });
 
-  app.patch("/api/external-agents/:id", async (c) => {
+  own.patch("/external-agents/:id", async (c) => {
     const { name, roles } = z
       .object({ name: z.string(), roles: z.array(z.string()) })
       .parse(await c.req.json());
@@ -677,12 +622,12 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({ ok: true });
   });
 
-  app.delete("/api/external-agents/:id", async (c) => {
+  own.delete("/external-agents/:id", async (c) => {
     await service.forgetExternalAgent(c.req.param("id"));
     return c.json({ ok: true });
   });
 
-  app.post("/api/comments/:id/send-again", async (c) => {
+  own.post("/comments/:id/send-again", async (c) => {
     const { agent } = z
       .object({ agent: z.string().optional() })
       .parse(await c.req.json().catch(() => ({})));
@@ -692,18 +637,18 @@ export function createAtelierApp(options: ServerOptions): Hono {
     );
   });
 
-  app.post("/api/signals/:id/release", async (c) => {
+  own.post("/signals/:id/release", async (c) => {
     return c.json(await service.releaseSignal(c.req.param("id")));
   });
 
-  app.post("/api/signals/:id/cancel", async (c) => {
+  own.post("/signals/:id/cancel", async (c) => {
     const { taskId } = z
       .object({ taskId: z.string().optional() })
       .parse(await c.req.json().catch(() => ({})));
     return c.json(await service.cancelSignal(c.req.param("id"), taskId));
   });
 
-  app.put("/api/role-settings/:id", async (c) => {
+  own.put("/roles/:id/settings", async (c) => {
     const roleId = c.req.param("id");
     const { shared, personal } = saveRoleSettingsSchema.parse(
       await c.req.json(),
@@ -713,36 +658,36 @@ export function createAtelierApp(options: ServerOptions): Hono {
     return c.json({ ok: true });
   });
 
-  app.post("/api/inbox/read", async (c) => {
+  own.post("/inbox/read", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { id?: string };
     await service.markInboxRead(body.id);
     return c.json({ ok: true });
   });
 
-  app.delete("/api/inbox/:id", async (c) => {
+  own.delete("/inbox/:id", async (c) => {
     await service.deleteInboxItem(c.req.param("id"));
     return c.json({ ok: true });
   });
 
-  app.delete("/api/inbox", async (c) => {
+  own.delete("/inbox", async (c) => {
     await service.clearInbox();
     return c.json({ ok: true });
   });
 
   // Drift, Archive & Impact (Core)
-  app.post("/api/reconcile", async (c) => {
+  own.post("/reconcile", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as {
       ids?: readonly string[];
     };
     return c.json(await service.markArtifactsReconciled(body.ids));
   });
 
-  app.post("/api/iterations/close", async (c) => {
+  own.post("/iterations/close", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { summary?: string };
     return c.json(await service.closeIteration(body.summary));
   });
 
-  app.post("/api/impact", async (c) => {
+  own.post("/impact", async (c) => {
     const parsed = impactSaveSchema.parse(await c.req.json());
     return c.json(
       await service.saveImpact({
@@ -753,7 +698,9 @@ export function createAtelierApp(options: ServerOptions): Hono {
     );
   });
 
-  // SPA fallback via notFound so Playbook/Extension routes mounted at `/api/ext/<namespace>/*` always match first
+  app.route(INITIATIVE_ROUTE, own);
+
+  // SPA fallback via notFound so Playbook/Extension routes mounted at `/api/initiatives/<id>/` always match first
   app.notFound((c) => {
     if (c.req.path.startsWith("/api/")) {
       return c.json({ error: `Not found: ${c.req.path}` }, 404);
@@ -799,7 +746,7 @@ export async function createAtelierAppWithExtensions(
     options.extensions ?? (await loadWorkspaceExtensions(options.workspaceDir));
   registerExtensionPlaybooks(options.service, extensions);
   const app = createAtelierApp({ ...options, standaloneExtensions });
-  const loadedExtensions = await registerWorkspaceServerExtensions({
+  const loadedExtensions = await mountContributorRoutes({
     app,
     service: options.service,
     events: options.events,

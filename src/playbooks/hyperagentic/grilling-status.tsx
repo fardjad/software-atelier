@@ -5,8 +5,8 @@ import {
   AgentChoice,
   AwaitedRecordLink,
   type ClientSnapshot,
+  contributorUrl,
   emitSignal,
-  extensionApiUrl,
   isStaticReadOnlyMode,
   type PlaybookPageStatusProps,
 } from "../../client.ts";
@@ -26,12 +26,12 @@ import {
 } from "./grilling-state.ts";
 import type { Grilling } from "./schemas.ts";
 
-const PLAYBOOK_ID = "hyperagentic";
+const PLAYBOOK = { playbook: "hyperagentic" };
 
 /** Returns what went wrong, or null. */
 async function post(path: string, body: object = {}): Promise<string | null> {
   try {
-    const res = await fetch(extensionApiUrl(PLAYBOOK_ID, path), {
+    const res = await fetch(contributorUrl(PLAYBOOK, path), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

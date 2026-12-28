@@ -186,7 +186,7 @@ describe("an older workspace", () => {
       cli(dir, "listen", "--agent", "t", "--initiative", a, "--once"),
       cli(dir, "outline"),
       cli(dir, "outline", "--initiative", a),
-      cli(dir, "delete-page", "--slug", "spec"),
+      cli(dir, "page", "delete", "--slug", "spec"),
       cli(dir, "init", "--title", "B"),
     ]);
     const { message, prompt } = (await gateOf(dir)) ?? {};
@@ -203,7 +203,7 @@ describe("an older workspace", () => {
 
     await setVersions(dir, prompt ?? "");
     expect(await gateOf(dir)).toBeNull();
-    const after = await cli(dir, "get-page", "spec", "--initiative", a);
+    const after = await cli(dir, "page", "get", "spec", "--initiative", a);
     expect(after.stdout).toContain("Text");
   }, 20_000);
 
@@ -280,7 +280,13 @@ describe("data in Git and on this machine", () => {
     // Atelier and a listener create these before there is any data.
     await write(join(dir, ".local", "agents", "external.json"), []);
     await Bun.write(join(dir, ".local", ".gitignore"), "*\n");
-    const { code } = await cli(dir, "update-config", "--title", "Payments");
+    const { code } = await cli(
+      dir,
+      "initiative",
+      "update",
+      "--title",
+      "Payments",
+    );
     expect(code).toBe(0);
     expect(await read(join(dir, ".local", "versions.json"))).toEqual({
       coreDataVersion: CORE_DATA_VERSION,
@@ -451,7 +457,9 @@ test("a branch that is not upgraded stops programs that run", async () => {
     `${server.port}`,
   );
   const runs = async () => {
-    const { agents } = (await (await fetch(`${url}/snapshot`)).json()) as {
+    const { agents } = (await (
+      await fetch(`${url}/initiatives/${a}`)
+    ).json()) as {
       readonly agents: { readonly external: readonly unknown[] };
     };
     const active = await service.getActiveAgents();
@@ -472,7 +480,7 @@ test("a branch that is not upgraded stops programs that run", async () => {
   expect(await new Response(controller.stderr).text()).toContain(message);
 
   const git = await contentOf(join(dir, "initiatives"));
-  const refused = await fetch(`${url}/pages`, {
+  const refused = await fetch(`${url}/initiatives/${a}/pages`, {
     method: "POST",
     body: JSON.stringify({
       slug: "new",
@@ -491,7 +499,7 @@ test("a branch that is not upgraded stops programs that run", async () => {
   expect(await Bun.file(join(dir, "workspace.json")).exists()).toBe(false);
 
   await setVersions(dir, prompt);
-  expect((await fetch(`${url}/snapshot`)).status).toBe(200);
+  expect((await fetch(`${url}/initiatives/${a}`)).status).toBe(200);
 }, 30_000);
 
 describe("Playbooks", () => {

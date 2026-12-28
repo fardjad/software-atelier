@@ -2,7 +2,7 @@
 
 Atelier supports two equal-privilege extension paths built on the same `PlaybookBundle` and client registry contracts used by the Embedded Hyperagentic Playbook:
 
-1. Project-local extensions under `.atelier/extensions/<namespace>/`
+1. Project-local extensions under `.atelier/extensions/<id>/`
 2. Packaged npm Playbooks or Extensions depending on `software-atelier`
 
 ## Unified project-local layout
@@ -10,37 +10,61 @@ Atelier supports two equal-privilege extension paths built on the same `Playbook
 Templates always belong to a Playbook or Extension. Standalone `.atelier/templates/` and `.atelier/playbooks/` folders are not used.
 
 ```text
-.atelier/extensions/<namespace>/
+.atelier/extensions/<id>/
 ├── playbook.yaml        # Optional: defines a new Playbook or extends an existing playbookId
 ├── templates/*.yaml     # Optional: split template definitions owned by this Playbook or Extension
-├── server.ts            # Optional: operations, and scoped Hono routes mounted strictly at /api/ext/<namespace>/*
+├── server.ts            # Optional: operations, and scoped Hono routes below the one of the initiative
 └── client.tsx           # Optional: UI blocks, inline embeds, sidebar views, and top-level views
 ```
 
-## Namespaced server routes (`server.ts`)
+## One id for everything
 
-Core never exposes the root Hono `app` or raw workspace filesystem paths to Playbooks or Extensions. Instead, Core creates an isolated Hono sub-router (`ctx.router`), validates `<namespace>` against `/^[a-z0-9][a-z0-9-]*$/`, rejects duplicate namespaces at boot, and mounts the router strictly at `/api/ext/<namespace>/`.
+Each extension has one id. It is the one of its Playbook, the `id` that `server.ts` exports, or else the name of its folder. The same id is used in its command, its routes, and messages:
 
-`PlaybookServerContext` provides `{ router, namespace, basePath, service, events }`:
+| What the extension brings                            | Its command                                                 | Its routes, below `/api/initiatives/<initiative>/` |
+| ---------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------- |
+| A Playbook of its own                                | `atelier <id>`                                              | `playbooks/<id>/`                                  |
+| Something for another Playbook (`extendsPlaybookId`) | `atelier <id>`, in every initiative that uses that Playbook | `extensions/<id>/`                                 |
+| Neither of them, such as only operations or routes   | `atelier <id>`, in every initiative                         | `extensions/<id>/`                                 |
+
+The id has lowercase letters, digits, and hyphens. It cannot be the name of a command of Atelier, such as `page`, or belong to another Playbook or extension. Otherwise, Atelier does not load the extension and says why.
+
+You do not write any code for this. Core creates the command and these routes from what you register:
+
+| Route                                                   | What it does                                 |
+| ------------------------------------------------------- | -------------------------------------------- |
+| `records/<collection>`, `records/<collection>/<record>` | Read and change its records                  |
+| `operations`, `operations/<name>`                       | List its operations, and run one with `POST` |
+| `templates`, `phases`                                   | List its page templates and its phases       |
+
+`atelier <id> --help` shows the same for the command.
+
+## Routes of your own (`server.ts`)
+
+Core never passes its Hono app or the paths of files in the workspace to an extension. It creates a router for each one and mounts it at the address in the table above, so a route always belongs to one initiative.
+
+`registerRoutes` gets `{ router, id, basePath, service, events }`. `service` reads and changes the initiative in the address:
 
 ```ts
 import type { PlaybookServerContext } from "software-atelier";
 
 export function registerRoutes({
   router,
-  namespace,
+  id,
   service,
 }: PlaybookServerContext): void {
   router.get("/summary", async (c) => {
     const snap = await service.getSnapshot();
     return c.json({
-      namespace,
+      extension: id,
       title: snap.initiative.title,
       pages: snap.pages.length,
     });
   });
 }
 ```
+
+If the folder is called `reviews`, the address is `/api/initiatives/<initiative>/extensions/reviews/summary`. A route cannot start with `records`, `operations`, `templates`, or `phases`, because Core has these.
 
 ## Operations (`server.ts`)
 
@@ -90,12 +114,12 @@ const markReviewed: Operation = {
 export const operations = [markReviewed];
 ```
 
-Agents find it with `atelier operation list` and run it with `atelier operation run mark-reviewed --json '{"slug": "...", ...}'`.
+If the id of the extension is `reviews`, agents find it with `atelier reviews --help` and run it with `atelier reviews mark-reviewed --json '{"slug": "...", ...}'`.
 
 - `input` and `output` are JSON Schema. Atelier shows them to agents but does not check them, so validate the input in `run`.
 - Return problems the agent can solve as `conflicts`, and save nothing in that case. Throw an error for invalid input.
 - `applyChangeSet` checks every edit before it saves the first one. Use one call for everything that belongs together.
-- A name can be used only once across Core, Playbooks, and extensions.
+- A name can be used only once across Core, Playbooks, and extensions. It cannot be `record`, `template`, or `phase`, because the command has these already.
 
 A packaged Playbook lists its operations in `PlaybookBundle.operations`.
 
@@ -154,12 +178,11 @@ Export a `WorkspaceClientExtension` registering any combination of:
 
 Use `useDraft(id, empty)` instead of `useState` for text the user types, so that it survives a reload. It is kept for each browser tab and initiative until you set it back to `empty`.
 
-Use `extensionApiUrl(namespace, path)` to call scoped backend routes, and attach `data-atelier-target="<kind>:<id>"` on custom rendered cards or SVG elements so Core's comment spotlight highlights them automatically.
+Use `contributorUrl({ extension: "<id>" }, path)` for the address of one of your routes, or `{ playbook: "<id>" }` if you bring a Playbook. `listRecords`, `upsertRecord`, and `deleteRecord` take the same first argument. Attach `data-atelier-target="<kind>:<id>"` on custom rendered cards or SVG elements so Core's comment spotlight highlights them automatically.
 
 ```tsx
 import {
   type CustomBlockRenderProps,
-  extensionApiUrl,
   type WorkspaceClientExtension,
 } from "software-atelier/client";
 
@@ -193,11 +216,11 @@ While `atelier serve` is running, saving a file in `extensions/` rebuilds the cl
 
 ## Package entrypoints
 
-| Import path                  | Purpose                                                                                                                                                                                                  |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, repositories, and `PlaybookServerContext`                                                        |
-| `software-atelier/client`    | `registerPlaybookClient`, `registerBlocks`, `registerInlineEmbed`, `registerSidebarViews`, `registerPlaybookViews`, `extensionApiUrl`, `MarkdownViewer`, `ImpactReportView`, `HoverTip`, and API helpers |
-| `software-atelier/model`     | Methodology-agnostic Core domain types, `PlaybookBundle` contract, and drift, search, validation, and Markdown patch engines                                                                             |
-| `software-atelier/playbooks` | Embedded `HYPERAGENTIC_PLAYBOOK_BUNDLE` and templates                                                                                                                                                    |
-| `software-atelier/cli`       | `runCli(argv, { playbooks })` Core CLI entrypoint (the default executable composition root lives in `src/bin.ts`)                                                                                        |
-| `software-atelier/skill`     | Raw `SKILL.md` file                                                                                                                                                                                      |
+| Import path                  | Purpose                                                                                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, repositories, and `PlaybookServerContext`                                                       |
+| `software-atelier/client`    | `registerPlaybookClient`, `registerBlocks`, `registerInlineEmbed`, `registerSidebarViews`, `registerPlaybookViews`, `contributorUrl`, `MarkdownViewer`, `ImpactReportView`, `HoverTip`, and API helpers |
+| `software-atelier/model`     | Methodology-agnostic Core domain types, `PlaybookBundle` contract, and drift, search, validation, and Markdown patch engines                                                                            |
+| `software-atelier/playbooks` | Embedded `HYPERAGENTIC_PLAYBOOK_BUNDLE` and templates                                                                                                                                                   |
+| `software-atelier/cli`       | `runCli(argv, { playbooks })` Core CLI entrypoint (the default executable composition root lives in `src/bin.ts`)                                                                                       |
+| `software-atelier/skill`     | Raw `SKILL.md` file                                                                                                                                                                                     |

@@ -37,7 +37,7 @@ const limit = Number(options.limit);
 if (!(limit > 0)) throw new Error("--limit has to be an amount in dollars");
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const PLAYBOOK = "ext/hyperagentic";
+const PLAYBOOK = "playbooks/hyperagentic";
 const LONGEST_MS = options.simulated ? 60_000 : 30 * 60_000;
 const AGENTS = [
   "assistant",
@@ -471,7 +471,9 @@ async function compareWith(
     });
   const running = [start(["serve", "--port", port])];
   const snapshot = async () => {
-    const res = await fetch(`${url}/api/snapshot`).catch(() => null);
+    const res = await fetch(`${url}/api/initiatives/login-service`).catch(
+      () => null,
+    );
     return res?.ok ? ((await res.json()) as Snapshot) : undefined;
   };
 
@@ -484,14 +486,14 @@ async function compareWith(
     if (!first) throw new Error("The web app did not start");
     const { initiative } = first;
     const api = async (method: string, path: string, body: object = {}) => {
-      const res = await fetch(`${url}/api/${path}`, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          "X-Atelier-Initiative": initiative.id,
+      const res = await fetch(
+        `${url}/api/initiatives/${initiative.id}${path && `/${path}`}`,
+        {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
         },
-        body: JSON.stringify(body),
-      });
+      );
       if (!res.ok) throw new Error(`${path}: ${await res.text()}`);
       return res.json() as Promise<Record<string, unknown>>;
     };
@@ -504,10 +506,10 @@ async function compareWith(
         summary: page.title,
       });
     }
-    await api("POST", "records/plan", PLAN);
-    await api("PATCH", "config", { agentLimitPerDay: limit / 2 });
+    await api("POST", `${PLAYBOOK}/records/plan`, PLAN);
+    await api("PATCH", "", { agentLimitPerDay: limit / 2 });
     for (const agent of AGENTS) {
-      await api("PUT", `role-settings/${agent}`, {
+      await api("PUT", `roles/${agent}/settings`, {
         shared: {
           active: true,
           additionalInstructions: "",
@@ -577,10 +579,10 @@ async function compareWith(
           author: "human",
         });
       }
-      await api("POST", "comments/flush");
+      await api("POST", "comments/send");
     });
     await part("Decision", async () => {
-      const decision = await api("POST", "records/decisions", {
+      const decision = await api("POST", `${PLAYBOOK}/records/decisions`, {
         id: "dec-reset-time",
         title: "Reset links work for 60 minutes",
         verdict:
@@ -612,7 +614,7 @@ async function compareWith(
     const bodies = new Map<string, string>();
     for (const { slug } of PAGES) {
       const page = JSON.parse(
-        await atelier("get-page", slug, "--no-guidance"),
+        await atelier("page", "get", slug, "--no-guidance"),
       ) as { body: string };
       bodies.set(slug, page.body);
     }

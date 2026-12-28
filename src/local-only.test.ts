@@ -25,10 +25,11 @@ test("the server only accepts requests made on this machine by its own page", as
   });
   const host = `localhost:${server.port}`;
   const read = async (headers: Record<string, string>) =>
-    (await fetch(new URL("/api/snapshot", server.url), { headers })).status;
+    (await fetch(new URL("/api/initiatives/a", server.url), { headers }))
+      .status;
   const send = async (headers: Record<string, string>) =>
     (
-      await fetch(new URL("/api/signals", server.url), {
+      await fetch(new URL("/api/initiatives/a/signals", server.url), {
         method: "POST",
         headers: { Host: host, "Content-Type": "text/plain", ...headers },
         body: JSON.stringify({
@@ -56,7 +57,7 @@ test("the server only accepts requests made on this machine by its own page", as
       .flat()
       .find((address) => address?.family === "IPv4" && !address.internal);
     if (external) {
-      const url = `http://${external.address}:${server.port}/api/snapshot`;
+      const url = `http://${external.address}:${server.port}/api/initiatives/a`;
       await expect(fetch(url)).rejects.toThrow();
     }
   } finally {

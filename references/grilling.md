@@ -13,7 +13,7 @@ If the task has the source `grilling`, Atelier keeps track of the rounds. Its me
 3. Save the round, and then finish the task. The operation saves the questions, so do not save them yourself:
 
    ```bash
-   atelier operation run save-grilling-round --json '{"page":"<slug>","summary":"...","found":["..."],"minor":["..."],"questions":[]}'
+   atelier hyperagentic save-grilling-round --json '{"page":"<slug>","summary":"...","found":["..."],"minor":["..."],"questions":[]}'
    ```
 
 4. Do not wait for the answers. Atelier sends the next round when all of them are there, and the message has them.
@@ -32,6 +32,6 @@ A `grill` task without this source, such as one for a phase or from a button of 
 
 1. Map open ambiguities as a design tree where each decision branches into downstream decisions.
 2. Identify the frontier: every decision whose prerequisites are already settled.
-3. Publish the entire frontier as structured Atelier questions via `atelier record upsert --collection questions --id <id> --json '...'`. Pick the clearest format (`single-choice`, `multi-choice`, `diagram-compare`, `tradeoff`, or `free-text`), highlight your recommended option, tag the reversal cost (`cheap` or `one-way`), and include concrete problem context plus before/after examples so the human can decide immediately without asking for background. Never write plain-text `## Open Questions` sections or plain-text question bullets inside page Markdown.
+3. Publish the entire frontier as structured Atelier questions via `atelier hyperagentic record upsert questions --id <id> --json '...'`. Pick the clearest format (`single-choice`, `multi-choice`, `diagram-compare`, `tradeoff`, or `free-text`), highlight your recommended option, tag the reversal cost (`cheap` or `one-way`), and include concrete problem context plus before/after examples so the human can decide immediately without asking for background. Never write plain-text `## Open Questions` sections or plain-text question bullets inside page Markdown.
 4. Never ask the user for facts you can look up in the repository or via tools. Investigate facts first and ask only for decisions.
 5. When answers arrive, recompute the frontier, update affected decisions, glossary terms, and diagrams, and repeat until the frontier is empty.

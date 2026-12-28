@@ -636,7 +636,7 @@ export function ImpactReportView({
                             label: "Atelier Impact",
                           },
                           message:
-                            "For every initiative measure, verify observed outcomes and persist them via `atelier save-impact-report`.",
+                            "For every initiative measure, verify observed outcomes and persist them via `atelier impact save`.",
                         },
                       ],
                     })

@@ -291,7 +291,13 @@ export const OLD_NAMES: readonly OldName[] = [
   {
     use: "the new commands, as `atelier --help` lists them",
     exact:
-      /\b(list-pages|get-page|upsert-page|patch-page|delete-page|scaffold-docs|list-initiatives|new-initiative|use-initiative|update-config|list-iterations|list-playbooks|list-templates|impact-report|save-impact-report|export-static|set-tools)\b|\batelier (ack|renew|release|overview|result|context|snapshot|record|agents)\b|--(lease|collection)\b/g,
+      /\b(list-pages|get-page|upsert-page|patch-page|delete-page|scaffold-docs|list-initiatives|new-initiative|use-initiative|update-config|list-iterations|list-playbooks|list-templates|impact-report|save-impact-report|(?<!\/)export-static)\b|\bagents set-tools\b|\bcontext --for\b|\batelier (ack|renew|release|overview|context|snapshot|record|agents)\b|\batelier result(?! (list|get)\b)|--lease\b|\brecord\b[^`]* --collection\b/g,
+    keep: [
+      {
+        files: /^src\/commands\.test\.ts$/,
+        why: "The test asks for a command that does not exist",
+      },
+    ],
   },
   {
     use: "the new actions: comment, reconcile, update-page, or check-measures",

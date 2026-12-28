@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runAgentsCommand } from "./application/agents-command.ts";
 import { AtelierService } from "./application/atelier-service.ts";
+import { runRoleCommand } from "./application/role-command.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
@@ -48,12 +48,13 @@ describe("atelier agents", () => {
   afterEach(() => rmSync(workspaceDir, { recursive: true, force: true }));
 
   const run = (
-    args: readonly string[],
+    [action = "", ...args]: readonly string[],
     change: { readonly enable?: string; readonly disable?: string } = {},
     json = false,
   ) =>
-    runAgentsCommand({
+    runRoleCommand({
       service,
+      action,
       args,
       enable: change.enable,
       disable: change.disable,
@@ -146,14 +147,17 @@ test("the browser and the CLI change the same settings, for one initiative", asy
     selfDev: false,
   });
   const save = (initiative: string, shared: object, personal = {}) =>
-    fetch(new URL("/api/role-settings/editor", server.url), {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Atelier-Initiative": initiative,
+    fetch(
+      new URL(
+        `/api/initiatives/${initiative}/roles/editor/settings`,
+        server.url,
+      ),
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shared, personal }),
       },
-      body: JSON.stringify({ shared, personal }),
-    });
+    );
   const editorOf = (initiative: string) =>
     service.inInitiative(initiative, async () => {
       const own = (await service.listRoleSettings()).editor;
@@ -175,9 +179,10 @@ test("the browser and the CLI change the same settings, for one initiative", asy
     expect(own.origins.max).toBe("default");
     expect((await editorOf(second)).settings).toEqual(before);
     const listed = await service.inInitiative(first.id, () =>
-      runAgentsCommand({
+      runRoleCommand({
         service,
-        args: ["tools", "editor"],
+        action: "tools",
+        args: ["editor"],
         enable: undefined,
         disable: undefined,
         json: false,

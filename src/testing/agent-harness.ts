@@ -268,11 +268,11 @@ export async function setUpAgents(
     startWeb,
     /** What `atelier serve` answers to a browser. */
     get: async (path: string) =>
-      (await fetch(`${url()}${path}?initiative=${initiativeId}`)).json(),
+      (await fetch(`${url()}/api/initiatives/${initiativeId}/${path}`)).json(),
     /** What the browser draws for an instance. */
     openConsole: async (instanceId: string) => {
       const ws = new WebSocket(
-        `ws://localhost:${port}/api/agents/console/${instanceId}?initiative=${initiativeId}`,
+        `ws://localhost:${port}/api/initiatives/${initiativeId}/agents/console/${instanceId}`,
       );
       cleanups.push(async () => ws.close());
       let drawn = "";
@@ -292,7 +292,7 @@ export async function setUpAgents(
     /** What a browser tab receives. */
     watch: async () => {
       const ws = new WebSocket(
-        `ws://localhost:${port}/api/agents/state?initiative=${initiativeId}`,
+        `ws://localhost:${port}/api/initiatives/${initiativeId}/agents/state`,
       );
       cleanups.push(async () => ws.close());
       let state: AgentsState | undefined;

@@ -131,7 +131,7 @@ export function contextText(
   return [
     ...direct.map(resultText),
     ...(others.length > 0 ? [`Also related:\n${overviewText(others)}`] : []),
-    "Open more with `atelier overview`, `atelier result <id>`, and `atelier result <id> --changes [--file <name>]`.",
+    "Open more with `atelier result list`, `atelier result get <id>`, and `atelier result get <id> --changes [--file <name>]`.",
   ].join("\n\n");
 }
 
@@ -141,5 +141,7 @@ export function findSource(
 ): SourceOverview {
   const found = sources.find((s) => s.id === id);
   if (found) return found;
-  throw new Error(`There is no step "${id}". List them with: atelier overview`);
+  throw new Error(
+    `There is no step "${id}". List them with: atelier result list`,
+  );
 }

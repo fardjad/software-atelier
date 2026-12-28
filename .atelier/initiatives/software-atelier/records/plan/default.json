@@ -577,7 +577,9 @@
         "id": "names-cli",
         "title": "Change the commands and the HTTP routes",
         "description": "Give the commands, options, routes, and fields in results the names in the two tables on the plan page. Old ones do not exist any more. Routes name the initiative, and the hidden header disappears. Give each Playbook and extension a command and a route of its own, with its records, operations, templates, and phases. Core creates them from what the Playbook registers, so a Playbook brings no code for commands. An extension without a Playbook has its routes under `extensions` instead of `playbooks`. One that only adds to an existing Playbook (`extendsPlaybookId`) also counts as one without, and its command works in every initiative that uses the extended Playbook. Each extension has one id for its command, its routes, and results: the one in its code, or the name of its folder. An id that is already a command of Core is refused. An unknown command fails with a message that points to `atelier --help` and `atelier --skill`, and does not name the new command for an old one. A new decision without an id gets one from its title, and a number or a random id is not used. Update the scripts in this repository, the workflows, and `AGENTS.md`. Also replace every command that Atelier prints or gives to agents: in `SKILL.md`, the references, the instructions of the Playbook (`skillFragment`), the page templates, the messages of checks, and the messages of tasks, such as those of a grilling. An agent that starts after this step only knows these. Change everything that calls the old routes in the same step: the browser, the helpers for extensions, the controller, and the scripts. If the id from a title is taken, Atelier refuses and asks for another one, as for initiatives. An operation of a Playbook cannot be called `record`, `template`, or `phase`, because its command already has these. In the same way, a route of a Playbook cannot start with `records`, `operations`, `templates`, or `phases`. Atelier refuses it with a message.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T02:50:14.695Z",
+        "note": "Commands have the form thing and action, such as `page get` and `signal renew`. Each Playbook and extension has a command and routes of its own, which Core creates from what it registers: `atelier hyperagentic record get plan` and `/api/initiatives/<initiative>/playbooks/hyperagentic/records/plan`. Every route names its initiative, and the hidden header is gone. A new decision gets its id from its title. `src/commands.test.ts` checks that each command in the instructions, the docs, and the messages exists. A separate commit fixes a listener that ended if the Git branch changed while it read the initiative.",
         "role": "implementer",
         "dependsOn": [
           "names-initiative",
@@ -598,7 +600,106 @@
           "The help text shows only new names: `bun test src/names.test.ts`",
           "`bun run export:pages` works",
           "The browser, an extension with its own route, and a running controller work with the new routes. This was tried on a copy with a port of its own. The model service from the tests (`src/testing`) is enough for the controller"
-        ]
+        ],
+        "result": {
+          "next": "The command and the routes of an extension come from `src/application/contributors.ts` and `src/infrastructure/web/contributor-routes.ts`. In the browser, `contributorUrl` and the functions for records take `{ playbook }` or `{ extension }` first. The field `frontPage` of a phase is already `cover`, because it was in results. `flushComments` in the browser API still has its old name. The version of the data did not change, so more changes for extensions belong in the part `extensions` of the instructions for version 5 in `core-upgrades.ts`.",
+          "changes": {
+            "files": [
+              "SKILL.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/export-static-site.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/how-to/run-agents.md",
+              "docs/user/reference/cli.md",
+              "package.json",
+              "references/domain-modeling.md",
+              "references/grilling.md",
+              "references/plan-report-contract.md",
+              "references/unslop.md",
+              "scripts/check-agents-binary.ts",
+              "scripts/compare-agent-models.ts",
+              "scripts/measure-agent-workflow.ts",
+              "src/agent-chat.test.ts",
+              "src/agent-conflicts.test.ts",
+              "src/agent-instances.test.ts",
+              "src/agent-researcher.test.ts",
+              "src/agent-routing.test.ts",
+              "src/agent-tools.test.ts",
+              "src/agents.test.ts",
+              "src/application/agent-tools.ts",
+              "src/application/agents-command.ts",
+              "src/application/atelier-service.ts",
+              "src/application/contributor-command.ts",
+              "src/application/contributors.ts",
+              "src/application/core-commands.ts",
+              "src/application/core-upgrades.ts",
+              "src/application/initiative-errors.ts",
+              "src/application/playbook-registry.ts"
+            ],
+            "fileCount": 79,
+            "artifacts": [],
+            "size": 340869
+          },
+          "checks": [
+            {
+              "check": "Every new command and route in the tables works",
+              "result": "passed"
+            },
+            {
+              "check": "An unknown command, such as `get-page`, fails and names `atelier --help` and `atelier --skill`",
+              "result": "passed"
+            },
+            {
+              "check": "Every command in `SKILL.md`, the references, the templates, and the messages that Atelier writes exists. A test checks this",
+              "result": "passed"
+            },
+            {
+              "check": "A request without an initiative cannot reach data of one",
+              "result": "passed"
+            },
+            {
+              "check": "A decision that is created without an id gets a readable one, and a title that is already taken is refused with a message that names `--id`",
+              "result": "passed"
+            },
+            {
+              "check": "`atelier hyperagentic --help` lists everything that the Playbook registers, and Core has no command `record` and runs no operation of a Playbook. Commands for pages and records in general, such as `artifact get`, `reconcile`, and `search`, still work on both",
+              "result": "passed"
+            },
+            {
+              "check": "The command of a Playbook refuses an initiative that uses another Playbook, and names the right one",
+              "result": "passed"
+            },
+            {
+              "check": "An extension gets its own command, and one with the id of a Core command is refused with a clear message",
+              "result": "passed"
+            },
+            {
+              "check": "An extension without a Playbook, whose folder and id differ, has the same id in its command, its routes, and results",
+              "result": "passed"
+            },
+            {
+              "check": "The command and a route of an extension that adds to the Hyperagentic Playbook work in an initiative that uses it. A test checks this",
+              "result": "passed"
+            },
+            {
+              "check": "No name of a field, and no value that Atelier itself writes, in the result of a command or a route contains a word from the list of old words. The text of pages and records does not count, and neither does a word that has a written reason in the check for names, such as `fresh` in a grilling",
+              "result": "passed"
+            },
+            {
+              "check": "The help text shows only new names: `bun test src/names.test.ts`",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run export:pages` works",
+              "result": "passed"
+            },
+            {
+              "check": "The browser, an extension with its own route, and a running controller work with the new routes. This was tried on a copy with a port of its own. The model service from the tests (`src/testing`) is enough for the controller",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-93a015c2.6"
+        }
       },
       {
         "id": "names-extension",
@@ -805,7 +906,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T02:35:04.779Z"
+    "updatedAt": "2026-12-28T02:50:14.695Z"
   },
-  "updatedAt": "2026-12-28T02:35:04.844Z"
+  "updatedAt": "2026-12-28T02:50:14.786Z"
 }

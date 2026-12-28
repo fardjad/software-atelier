@@ -123,7 +123,7 @@ test(
     const parent = web.groups().find((g) => g.id === group.parentId);
     expect(parent?.title).toBe("Fix the test");
     expect(group.cost).toBeGreaterThan(0);
-    const { entries } = (await web.get(`/api/agents/record/${parent?.id}`)) as {
+    const { entries } = (await web.get(`agents/record/${parent?.id}`)) as {
       readonly entries: readonly { readonly kind: string }[];
     };
     expect(entries.find((e) => e.kind === "helper")).toMatchObject({

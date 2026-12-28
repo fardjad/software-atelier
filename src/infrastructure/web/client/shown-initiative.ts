@@ -1,5 +1,3 @@
-export const INITIATIVE_HEADER = "X-Atelier-Initiative";
-
 const STORAGE_KEY = "atelier-shown-initiative";
 
 /**
@@ -39,24 +37,8 @@ export function setShownInitiative(name: string | null): void {
 }
 
 /**
- * Adds the shown initiative to every request to this server. It wraps `fetch` because Playbooks
- * and extensions send their own requests, which must reach the same initiative.
+ * The address of something in the initiative that this tab shows, such as `/pages`. Without a
+ * path, it is the one of the initiative itself.
  */
-export function nameInitiativeInRequests(): void {
-  const send = globalThis.fetch;
-  const named = (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(
-      input instanceof Request ? input.url : input,
-      window.location.href,
-    );
-    const isApi =
-      url.origin === window.location.origin && url.pathname.startsWith("/api/");
-    if (!shown || !isApi) return send(input, init);
-    const headers = new Headers(
-      init?.headers ?? (input instanceof Request ? input.headers : undefined),
-    );
-    headers.set(INITIATIVE_HEADER, shown);
-    return send(input, { ...init, headers });
-  };
-  globalThis.fetch = Object.assign(named, send);
-}
+export const initiativeUrl = (path = ""): string =>
+  `/api/initiatives/${encodeURIComponent(shown ?? "")}${path}`;

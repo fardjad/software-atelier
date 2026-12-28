@@ -32,7 +32,11 @@ import {
 } from "../../../model/index.ts";
 import type { Entry } from "../../agents/model.ts";
 import { renameDrafts } from "./drafts.ts";
-import { getShownInitiative, setShownInitiative } from "./shown-initiative.ts";
+import {
+  getShownInitiative,
+  initiativeUrl,
+  setShownInitiative,
+} from "./shown-initiative.ts";
 
 export interface ClientSnapshot extends InitiativeSnapshot {
   readonly selfDev: boolean;
@@ -137,25 +141,32 @@ async function requestJson(url: string, init?: RequestInit): Promise<Response> {
   return res;
 }
 
+async function showOpenInitiative(): Promise<void> {
+  const { initiatives, openInitiativeId } = await fetchInitiatives();
+  const open = initiatives.find((i) => i.id === openInitiativeId);
+  setShownInitiative(open ? localNameOf(open) : null);
+  if (!open) throw new NoInitiative("This workspace has no initiative yet.");
+}
+
 export async function fetchSnapshot(): Promise<ClientSnapshot> {
   const staticPayload = getStaticPayload();
   if (staticPayload?.snapshot) {
     return staticPayload.snapshot;
   }
+  if (!getShownInitiative()) await showOpenInitiative();
   const requested = getShownInitiative();
-  const res = await requestJson("/api/snapshot", { cache: "no-store" }).catch(
-    (err: unknown) => {
+  const res = await requestJson(initiativeUrl(), { cache: "no-store" }).catch(
+    async (err: unknown) => {
       // The initiative that this tab shows is not there any more, so show the open one.
-      if (!requested || !(err instanceof InitiativeNotFound)) throw err;
-      if (getShownInitiative() === requested) setShownInitiative(null);
-      return requestJson("/api/snapshot", { cache: "no-store" });
+      if (!(err instanceof InitiativeNotFound)) throw err;
+      if (getShownInitiative() === requested) await showOpenInitiative();
+      return requestJson(initiativeUrl(), { cache: "no-store" });
     },
   );
   const snapshot = (await res.json()) as ClientSnapshot;
   const name = localNameOf(snapshot.initiative);
   const shown = getShownInitiative();
-  if (!shown) setShownInitiative(name);
-  else if (shown !== name && findLocalName(name, [shown])) {
+  if (shown && shown !== name && findLocalName(name, [shown])) {
     // It has another id now, for example because somebody changed it in Git.
     renameDrafts(shown, name);
     setShownInitiative(name);
@@ -165,6 +176,7 @@ export async function fetchSnapshot(): Promise<ClientSnapshot> {
 
 /** Works without an initiative too. */
 export async function fetchInitiatives(): Promise<{
+  readonly openInitiativeId: string | null;
   readonly initiatives: readonly InitiativeSummary[];
   readonly refusedInitiatives: readonly RefusedInitiative[];
   readonly playbooks: readonly Playbook[];
@@ -178,7 +190,9 @@ export async function fetchValidation(): Promise<ValidationReport> {
     const snap = await fetchSnapshot();
     return snap.validation;
   }
-  const res = await requestJson("/api/validation", { cache: "no-store" });
+  const res = await requestJson(initiativeUrl("/validation"), {
+    cache: "no-store",
+  });
   return (await res.json()) as ValidationReport;
 }
 
@@ -216,7 +230,7 @@ export async function searchInitiative(input: {
     params.set("kinds", input.kinds.join(","));
   }
   if (input.limit !== undefined) params.set("limit", String(input.limit));
-  const res = await requestJson(`/api/search?${params.toString()}`, {
+  const res = await requestJson(initiativeUrl(`/search?${params.toString()}`), {
     cache: "no-store",
   });
   return (await res.json()) as {
@@ -232,7 +246,7 @@ export async function patchInitiative(patch: {
   readonly enabledPhases?: readonly PhaseId[];
   readonly agentLimitPerDay?: number | null;
 }): Promise<void> {
-  await requestJson("/api/config", {
+  await requestJson(initiativeUrl(), {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(patch),
@@ -246,20 +260,22 @@ export async function saveRoleSettings(
     readonly personal: PersonalSettings;
   },
 ): Promise<void> {
-  await requestJson(`/api/role-settings/${encodeURIComponent(roleId)}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(settings),
-  });
+  await requestJson(
+    initiativeUrl(`/roles/${encodeURIComponent(roleId)}/settings`),
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    },
+  );
 }
 
 /** What an agent did for a group of tasks. Null if there is no record of it. */
 export async function readAgentRecord(
   groupId: string,
 ): Promise<readonly Entry[] | null> {
-  const initiative = encodeURIComponent(getShownInitiative() ?? "");
   const response = await requestJson(
-    `/api/agents/record/${encodeURIComponent(groupId)}?initiative=${initiative}`,
+    initiativeUrl(`/agents/record/${encodeURIComponent(groupId)}`),
   );
   const { entries } = (await response.json()) as {
     readonly entries: readonly Entry[] | null;
@@ -310,7 +326,7 @@ export async function savePage(input: {
   readonly ifRevision?: string;
 }): Promise<Page> {
   const { ifRevision, ...page } = input;
-  const res = await requestJson("/api/pages", {
+  const res = await requestJson(initiativeUrl("/pages"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -328,7 +344,7 @@ export async function movePage(input: {
   readonly order?: number;
 }): Promise<Page> {
   const res = await requestJson(
-    `/api/pages/${encodeURIComponent(input.slug)}/move`,
+    initiativeUrl(`/pages/${encodeURIComponent(input.slug)}/move`),
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -345,22 +361,42 @@ export async function movePage(input: {
 }
 
 export async function deletePage(slug: string): Promise<void> {
-  await requestJson(`/api/pages/${encodeURIComponent(slug)}`, {
+  await requestJson(initiativeUrl(`/pages/${encodeURIComponent(slug)}`), {
     method: "DELETE",
   });
 }
 
-// --- Uniform Core Record Collections API ---
+// --- What a Playbook or an extension brings ---
+
+/** A Playbook, or an extension without a Playbook of its own. */
+export type Contributor =
+  { readonly playbook: string } | { readonly extension: string };
+
+/** The address of a route of a Playbook or an extension, in the initiative that this tab shows. */
+export function contributorUrl(of: Contributor, path = ""): string {
+  const place =
+    "playbook" in of
+      ? `playbooks/${of.playbook}`
+      : `extensions/${of.extension}`;
+  const rest = path.replace(/^\/+/, "");
+  return initiativeUrl(`/${place}${rest ? `/${rest}` : ""}`);
+}
+
+const recordsUrl = (of: Contributor, collection: string, id?: string) =>
+  contributorUrl(
+    of,
+    `records/${encodeURIComponent(collection)}${id ? `/${encodeURIComponent(id)}` : ""}`,
+  );
 
 export async function listRecords(
+  of: Contributor,
   collection: string,
   phase?: PhaseId,
 ): Promise<readonly CollectionRecord[]> {
-  const q = phase ? `?phase=${encodeURIComponent(phase)}` : "";
-  const res = await requestJson(
-    `/api/records/${encodeURIComponent(collection)}${q}`,
-    { cache: "no-store" },
-  );
+  const query = phase ? `?phase=${encodeURIComponent(phase)}` : "";
+  const res = await requestJson(`${recordsUrl(of, collection)}${query}`, {
+    cache: "no-store",
+  });
   const body = (await res.json()) as {
     readonly records: readonly CollectionRecord[];
   };
@@ -368,14 +404,12 @@ export async function listRecords(
 }
 
 export async function upsertRecord(
+  of: Contributor,
   collection: string,
   data: Readonly<Record<string, unknown>>,
   id?: string,
 ): Promise<CollectionRecord> {
-  const url = id
-    ? `/api/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`
-    : `/api/records/${encodeURIComponent(collection)}`;
-  const res = await requestJson(url, {
+  const res = await requestJson(recordsUrl(of, collection, id), {
     method: id ? "PUT" : "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...(id ? { id } : {}), data }),
@@ -384,13 +418,11 @@ export async function upsertRecord(
 }
 
 export async function deleteRecord(
+  of: Contributor,
   collection: string,
   id: string,
 ): Promise<void> {
-  await requestJson(
-    `/api/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`,
-    { method: "DELETE" },
-  );
+  await requestJson(recordsUrl(of, collection, id), { method: "DELETE" });
 }
 
 // --- Core Comments, Signals, Inbox, Drift, Archive, Impact ---
@@ -403,7 +435,7 @@ export async function addComment(input: {
   readonly context?: CommentContext;
   readonly agent?: string;
 }): Promise<Comment> {
-  const res = await requestJson("/api/comments", {
+  const res = await requestJson(initiativeUrl("/comments"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -444,7 +476,7 @@ export async function replyToComment(
   agent: string,
 ): Promise<void> {
   const response = await requestJson(
-    `/api/comments/${encodeURIComponent(id)}/reply`,
+    initiativeUrl(`/comments/${encodeURIComponent(id)}/reply`),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -457,18 +489,24 @@ export async function replyToComment(
 
 /** Withdraws work that no agent has started. */
 export async function cancelSignal(id: string, taskId?: string): Promise<void> {
-  await requestJson(`/api/signals/${encodeURIComponent(id)}/cancel`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(taskId ? { taskId } : {}),
-  });
+  await requestJson(
+    initiativeUrl(`/signals/${encodeURIComponent(id)}/cancel`),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(taskId ? { taskId } : {}),
+    },
+  );
 }
 
 /** Returns a claimed signal to the queue and invalidates the current agent's claim. */
 export async function releaseSignal(id: string): Promise<void> {
-  await requestJson(`/api/signals/${encodeURIComponent(id)}/release`, {
-    method: "POST",
-  });
+  await requestJson(
+    initiativeUrl(`/signals/${encodeURIComponent(id)}/release`),
+    {
+      method: "POST",
+    },
+  );
 }
 
 /** Offers failed or skipped work to an agent again. */
@@ -477,11 +515,14 @@ export async function sendTasksAgain(
   taskIds: readonly string[],
   agent?: string,
 ): Promise<void> {
-  await requestJson(`/api/signals/${encodeURIComponent(signalId)}/send-again`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ taskIds, agent }),
-  });
+  await requestJson(
+    initiativeUrl(`/signals/${encodeURIComponent(signalId)}/send-again`),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ taskIds, agent }),
+    },
+  );
 }
 
 /** Gives a task that nobody started yet to another agent. An empty `agent` means Auto. */
@@ -490,11 +531,14 @@ export async function chooseTaskAgent(
   taskId: string,
   agent: string,
 ): Promise<void> {
-  await requestJson(`/api/signals/${encodeURIComponent(signalId)}/agent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ taskId, agent }),
-  });
+  await requestJson(
+    initiativeUrl(`/signals/${encodeURIComponent(signalId)}/agent`),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ taskId, agent }),
+    },
+  );
 }
 
 /** An empty list of roles means all of them. */
@@ -502,28 +546,37 @@ export async function changeExternalAgent(
   id: string,
   profile: { readonly name: string; readonly roles: readonly string[] },
 ): Promise<void> {
-  await requestJson(`/api/external-agents/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(profile),
-  });
+  await requestJson(
+    initiativeUrl(`/external-agents/${encodeURIComponent(id)}`),
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(profile),
+    },
+  );
 }
 
 export async function forgetExternalAgent(id: string): Promise<void> {
-  await requestJson(`/api/external-agents/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
+  await requestJson(
+    initiativeUrl(`/external-agents/${encodeURIComponent(id)}`),
+    {
+      method: "DELETE",
+    },
+  );
 }
 
 export async function sendCommentAgain(
   id: string,
   agent?: string,
 ): Promise<void> {
-  await requestJson(`/api/comments/${encodeURIComponent(id)}/send-again`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ agent }),
-  });
+  await requestJson(
+    initiativeUrl(`/comments/${encodeURIComponent(id)}/send-again`),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ agent }),
+    },
+  );
 }
 
 export async function updateComment(
@@ -534,16 +587,19 @@ export async function updateComment(
     readonly resolutionNote?: string;
   },
 ): Promise<Comment> {
-  const res = await requestJson(`/api/comments/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
-  });
+  const res = await requestJson(
+    initiativeUrl(`/comments/${encodeURIComponent(id)}`),
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    },
+  );
   return (await res.json()) as Comment;
 }
 
 export async function deleteComment(id: string): Promise<void> {
-  await requestJson(`/api/comments/${encodeURIComponent(id)}`, {
+  await requestJson(initiativeUrl(`/comments/${encodeURIComponent(id)}`), {
     method: "DELETE",
   });
 }
@@ -551,7 +607,7 @@ export async function deleteComment(id: string): Promise<void> {
 export async function flushComments(
   signalTarget: "workspace" | "self-dev" = "workspace",
 ): Promise<void> {
-  await requestJson("/api/comments/flush", {
+  await requestJson(initiativeUrl("/comments/send"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ signalTarget }),
@@ -570,7 +626,7 @@ export async function emitSignal(input: {
     readonly metadata?: Readonly<Record<string, unknown>>;
   }[];
 }): Promise<void> {
-  await requestJson("/api/signals", {
+  await requestJson(initiativeUrl("/signals"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -578,7 +634,7 @@ export async function emitSignal(input: {
 }
 
 export async function markInboxRead(id?: string): Promise<void> {
-  await requestJson("/api/inbox/read", {
+  await requestJson(initiativeUrl("/inbox/read"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...(id ? { id } : {}) }),
@@ -586,13 +642,13 @@ export async function markInboxRead(id?: string): Promise<void> {
 }
 
 export async function deleteInboxItem(id: string): Promise<void> {
-  await requestJson(`/api/inbox/${encodeURIComponent(id)}`, {
+  await requestJson(initiativeUrl(`/inbox/${encodeURIComponent(id)}`), {
     method: "DELETE",
   });
 }
 
 export async function clearInbox(): Promise<void> {
-  await requestJson("/api/inbox", {
+  await requestJson(initiativeUrl("/inbox"), {
     method: "DELETE",
   });
 }
@@ -600,7 +656,7 @@ export async function clearInbox(): Promise<void> {
 export async function reconcileArtifacts(
   ids?: readonly string[],
 ): Promise<void> {
-  await requestJson("/api/reconcile", {
+  await requestJson(initiativeUrl("/reconcile"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...(ids ? { ids } : {}) }),
@@ -608,7 +664,7 @@ export async function reconcileArtifacts(
 }
 
 export async function closeIteration(summary?: string): Promise<Iteration> {
-  const res = await requestJson("/api/iterations/close", {
+  const res = await requestJson(initiativeUrl("/iterations/close"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...(summary ? { summary } : {}) }),
@@ -621,7 +677,7 @@ export async function saveImpact(input: {
   readonly outcome?: ImpactOutcome | null;
   readonly recordedMeasures: readonly RecordedMeasure[];
 }): Promise<EvaluatedImpact> {
-  const res = await requestJson("/api/impact", {
+  const res = await requestJson(initiativeUrl("/impact"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),

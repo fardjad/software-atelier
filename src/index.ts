@@ -22,11 +22,9 @@ export {
   discoverWorkspaceExtensions,
   type LoadedWorkspaceExtension,
   loadWorkspaceExtensions,
-  mountNamespacedExtensionRoutes,
+  mountContributorRoutes,
   type PlaybookServerContext,
   registerExtensionPlaybooks,
-  registerWorkspaceServerExtensions,
-  validateExtensionNamespace,
   type WorkspaceServerExtension,
   type WorkspaceServerExtensionContext,
 } from "./infrastructure/extensions/workspace-extensions.ts";

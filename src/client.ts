@@ -1,8 +1,10 @@
 export {
   addComment,
   type ClientSnapshot,
+  type Contributor,
   cancelSignal,
   closeIteration,
+  contributorUrl,
   deleteRecord,
   emitSignal,
   fetchDocsExplorer,
@@ -21,7 +23,6 @@ export {
 export {
   type CustomBlockRenderer,
   type CustomBlockRenderProps,
-  extensionApiUrl,
   type InlineEmbedRenderer,
   type InlineEmbedRenderProps,
   listRegisteredCustomBlocks,

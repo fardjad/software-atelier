@@ -33,6 +33,7 @@ import {
   type ActiveAgents,
   type CollectionRecord,
   type Comment,
+  collectionsOf,
   computePageRevision,
   computeRecordRevision,
   type DependencyBaseline,
@@ -1395,7 +1396,7 @@ export class FilesystemRepository implements Repository {
     const activeBundle = this.#bundles.find(
       (b) => b.manifest.id === playbook.id,
     );
-    const collectionSpecs = activeBundle?.collections ?? [];
+    const collectionSpecs = collectionsOf(this.#bundles, playbook.id);
 
     const allCollectionIds = new Set<string>([
       ...collectionSpecs.map((c) => c.id),

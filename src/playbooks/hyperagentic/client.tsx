@@ -42,9 +42,9 @@ import {
   type ClientSnapshot,
   type CustomBlockRenderProps,
   cancelSignal,
+  contributorUrl,
   deleteRecord,
   emitSignal,
-  extensionApiUrl,
   handledBy,
   ImpactReportView,
   type InlineEmbedRenderProps,
@@ -104,6 +104,7 @@ import type {
 } from "./schemas.ts";
 
 const PLAYBOOK_ID = "hyperagentic";
+const PLAYBOOK = { playbook: PLAYBOOK_ID };
 
 // --- 1. Inline SVG / Mermaid Diagram Canvas (used by [[diagram:<id>]] embed & Diagrams sidebar view) ---
 
@@ -668,7 +669,7 @@ function QuestionCard({
 
   const submitAnswer = async () => {
     const res = await fetch(
-      extensionApiUrl(PLAYBOOK_ID, `questions/${q.id}/answer`),
+      contributorUrl(PLAYBOOK, `questions/${q.id}/answer`),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1097,7 +1098,7 @@ function ExecutablePlanBlock({
         <h3 className="text-sm font-semibold">Executable Plan</h3>
         <p className="at-text-support mt-2 text-xs">
           No executable plan saved yet. Compile the plan via{" "}
-          <code>atelier record upsert --collection plan --id default</code>.
+          <code>atelier hyperagentic record upsert plan</code>.
         </p>
       </div>
     );
@@ -1131,10 +1132,7 @@ function ExecutablePlanBlock({
     setBusyId(stepId);
     try {
       await fetch(
-        extensionApiUrl(
-          PLAYBOOK_ID,
-          `plan/steps/${encodeURIComponent(stepId)}`,
-        ),
+        contributorUrl(PLAYBOOK, `plan/steps/${encodeURIComponent(stepId)}`),
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -1168,7 +1166,7 @@ function ExecutablePlanBlock({
     setLaunching(true);
     setNotice(null);
     try {
-      const res = await fetch(extensionApiUrl(PLAYBOOK_ID, path), {
+      const res = await fetch(contributorUrl(PLAYBOOK, path), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1202,7 +1200,7 @@ function ExecutablePlanBlock({
   const handleArchiveDone = async () => {
     setArchiving(true);
     try {
-      await fetch(extensionApiUrl(PLAYBOOK_ID, "plan/archive-done"), {
+      await fetch(contributorUrl(PLAYBOOK, "plan/archive-done"), {
         method: "POST",
       });
       onReload();
@@ -1214,7 +1212,7 @@ function ExecutablePlanBlock({
   const handleClearArchive = async () => {
     setArchiving(true);
     try {
-      await fetch(extensionApiUrl(PLAYBOOK_ID, "plan/archived"), {
+      await fetch(contributorUrl(PLAYBOOK, "plan/archived"), {
         method: "DELETE",
       });
       setHistoryOpen(false);
@@ -2094,10 +2092,7 @@ function AcceptDecisionButton({
   const [error, setError] = useState<string | null>(null);
   const accept = async (apply: boolean, agent?: string) => {
     const res = await fetch(
-      extensionApiUrl(
-        PLAYBOOK_ID,
-        `decisions/${encodeURIComponent(id)}/accept`,
-      ),
+      contributorUrl(PLAYBOOK, `decisions/${encodeURIComponent(id)}/accept`),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2194,7 +2189,7 @@ function ConfirmDecisionButton({
 
 async function confirmDecision(id: string, revision: string | undefined) {
   const res = await fetch(
-    extensionApiUrl(PLAYBOOK_ID, `decisions/${encodeURIComponent(id)}/confirm`),
+    contributorUrl(PLAYBOOK, `decisions/${encodeURIComponent(id)}/confirm`),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2765,6 +2760,7 @@ function DiscoverySourcesView({
     try {
       const id = `src-${crypto.randomUUID().slice(0, 8)}`;
       await upsertRecord(
+        PLAYBOOK,
         "sources",
         {
           id,
@@ -2821,6 +2817,7 @@ function DiscoverySourcesView({
       const nextTitle = editTitle.trim() || src.title;
       const nextUrl = editUrl.trim();
       await upsertRecord(
+        PLAYBOOK,
         "sources",
         {
           ...src,
@@ -2840,7 +2837,7 @@ function DiscoverySourcesView({
   const handleRemove = async (id: string) => {
     setRemovingId(id);
     try {
-      await deleteRecord("sources", id);
+      await deleteRecord(PLAYBOOK, "sources", id);
       if (editingId === id) setEditingId(null);
       onReload();
     } finally {
@@ -3307,7 +3304,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
                     <ArrowRight className="at-text-muted h-3.5 w-3.5 shrink-0" />
                   </div>
                   <p className="at-text-support mt-2 text-xs leading-relaxed">
-                    {phase.frontPage.goal}
+                    {phase.cover.goal}
                   </p>
                 </div>
                 <div className="mt-4 flex items-center justify-between text-xs">
@@ -3399,7 +3396,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
               </div>
               <h2 className="mt-0.5 text-lg font-bold">{phase.label}</h2>
               <p className="at-text-support mt-1.5 text-sm">
-                {phase.frontPage.goal}
+                {phase.cover.goal}
               </p>
             </div>
             {!isStaticReadOnlyMode() && (

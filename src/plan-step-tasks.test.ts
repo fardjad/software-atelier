@@ -43,7 +43,7 @@ async function setup() {
   await service.upsertRecord("questions", { title: "Which?" }, "q1");
 
   const api = (method: string, path: string, body: object = {}) =>
-    app.request(`/api/ext/hyperagentic/${path}`, {
+    app.request(`/api/initiatives/a/playbooks/hyperagentic/${path}`, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

@@ -132,7 +132,9 @@ export async function openProjectKeys(options: {
 
 /** Asks the web app, because only it changes files in the workspace. */
 export function savedKeysOf(url: string, initiativeId: string): SavedKeysList {
-  const route = new URL("/api/saved-keys", url);
+  const ofWorkspace = new URL("/api/saved-keys", url);
+  const ofInitiative = (name: string) =>
+    new URL(`/api/initiatives/${encodeURIComponent(name)}/saved-keys`, url);
   const answerOf = async (response: Response) => {
     if (!response.ok) {
       const { error } = (await response.json().catch(() => ({}))) as {
@@ -144,15 +146,24 @@ export function savedKeysOf(url: string, initiativeId: string): SavedKeysList {
   };
   return {
     read: async () => {
-      route.searchParams.set("initiative", initiativeId);
-      return (await answerOf(await fetch(route))) as SavedKeys;
+      const [workspace, own] = await Promise.all([
+        fetch(ofWorkspace),
+        fetch(ofInitiative(initiativeId)),
+      ]);
+      return {
+        ...((await answerOf(workspace)) as Omit<SavedKeys, "initiative">),
+        initiative:
+          own.status === 404
+            ? null
+            : ((await answerOf(own)) as SavedKeys["initiative"]),
+      };
     },
-    change: async (change) => {
+    change: async ({ initiative, deleted, ...names }) => {
       await answerOf(
-        await fetch(route, {
+        await fetch(deleted ? ofWorkspace : ofInitiative(initiative), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(change),
+          body: JSON.stringify(deleted ? { initiative, ...names } : names),
         }),
       );
     },

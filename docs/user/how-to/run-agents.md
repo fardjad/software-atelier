@@ -73,8 +73,8 @@ Agents follow the `AGENTS.md` of your project. You can add instructions for one 
 Skills and MCP servers come from the same files as for [Pi](https://github.com/earendil-works/pi). Turn off what a role does not need, in its settings or for several roles at once:
 
 ```bash
-atelier agents tools
-atelier agents set-tools editor,researcher --disable "mcp:wiki/delete_*"
+atelier role tools
+atelier role set-tools editor,researcher --disable "mcp:wiki/delete_*"
 ```
 
 If a project brings its own, the controller asks once whether you trust it. After you changed these files, reload the agents.

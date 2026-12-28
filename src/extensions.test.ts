@@ -20,7 +20,7 @@ afterEach(async () => {
 const RFC = `
 const phase = (id, order) => ({
   id, label: id, shortLabel: id, order, defaultEnabled: true,
-  frontPage: { goal: "", instructions: "", outcomes: [] }, completionCriteria: [],
+  cover: { goal: "", instructions: "", outcomes: [] }, completionCriteria: [],
 });
 export const playbookBundle = {
   manifest: {
@@ -77,7 +77,7 @@ test("the CLI uses the Playbook of an extension, including its save check", asyn
   const dir = await workspace({ rfc: RFC, broken: "export const a = ;" });
   const created = await cli(
     dir,
-    ...["new-initiative", "--title", "X", "--playbook", "rfc"],
+    ...["initiative", "create", "--title", "X", "--playbook", "rfc"],
   );
   expect(created.stderr).toContain('extension "broken" was not loaded');
   expect(JSON.parse(created.stdout)).toMatchObject({
@@ -88,7 +88,7 @@ test("the CLI uses the Playbook of an extension, including its save check", asyn
   const upsert = (data: object) =>
     cli(
       dir,
-      ...["record", "upsert", "--collection", "rfcs", "--id", "one"],
+      ...["rfc", "record", "upsert", "rfcs", "--id", "one"],
       ...["--json", JSON.stringify(data)],
     );
   expect((await upsert({ title: "A" })).code).toBe(0);
@@ -146,10 +146,13 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
     service.patchPage("p", [{ find: "text", replace: "new" }]),
   ).rejects.toThrow(message);
   await expect(service.emitSignal({ tasks: [] })).rejects.toThrow(message);
-  const res = await fetch(`http://localhost:${server.port}/api/config`, {
-    method: "PATCH",
-    body: JSON.stringify({ title: "Y" }),
-  });
+  const res = await fetch(
+    `http://localhost:${server.port}/api/initiatives/${id}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ title: "Y" }),
+    },
+  );
   expect(res.status).toBe(400);
   expect(await readFile(settings, "utf8")).toBe(stored);
 }, 20_000);

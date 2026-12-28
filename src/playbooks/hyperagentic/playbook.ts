@@ -63,7 +63,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
         "Problem-only brief, evidence sources, and baseline reality.",
       order: 10,
       defaultEnabled: true,
-      frontPage: {
+      cover: {
         goal: "Establish strictly problem-side clarity: what pain exists, who is affected, current failure modes, and observable baseline reality — zero solution choices.",
         instructions:
           "Capture sources and ground the problem brief in real repo facts. Move solution bets and design decisions to Discuss & Decide.",
@@ -112,7 +112,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       description: "Ambiguities, grilling, tradeoffs, and living verdicts.",
       order: 20,
       defaultEnabled: false,
-      frontPage: {
+      cover: {
         goal: "Define solution direction, grill tradeoffs, and settle one-way-door decisions linked back to Discover problem(s).",
         instructions:
           "Link every solution and decision page back to Discover via dependsOn or page:<slug>. Triage by reversal cost.",
@@ -179,7 +179,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
       description: "Ubiquitous language, invariants, diagrams, boundaries.",
       order: 30,
       defaultEnabled: false,
-      frontPage: {
+      cover: {
         goal: "Shape the domain model, ubiquitous language, and architectural boundaries.",
         instructions:
           "State invariants as falsifiable rules, capture bounded-context terms in Glossary, and add interactive diagrams.",
@@ -237,7 +237,7 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
         "Executable specification with invariants, constraints, and checks.",
       order: 40,
       defaultEnabled: true,
-      frontPage: {
+      cover: {
         goal: "Compile a minimal constraint-first Executable Plan, verify deterministic checks, keep project documentation in sync, and record post-build outcomes.",
         instructions:
           "Keep only unexecuted steps active. Always account for updating affected project documentation (README, docs/, references, API/CLI docs) alongside code changes. Run all checks, record a Build Report, and record measured outcomes in Impact.",
@@ -284,15 +284,15 @@ export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
   templates: DEFAULT_PAGE_TEMPLATES,
   skillFragment: `## Embedded Playbook: Hyperagentic Software (v2.0.0)
 
-Registered collections (accessed via uniform \`atelier record <list|get|upsert|delete> --collection <name>\`):
-- \`decisions\` — reversal-cost decisions (\`one-way\` or \`cheap\`) with \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
+Its command is \`atelier hyperagentic\`, and \`atelier hyperagentic --help\` lists everything in it. Its collections, which you reach with \`atelier hyperagentic record <list|get|upsert|delete> <collection>\`:
+- \`decisions\` — reversal-cost decisions (\`one-way\` or \`cheap\`), whose id comes from the title, with \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
 - \`questions\` — structured Open Questions (\`status: "open" | "answered"\`, \`options[]\`)
 - \`grillings\` — the last grilling of a page, with its rounds. Only change it with the operations for it
 - \`glossary\` — ubiquitous-language terms (\`area\`, \`term\`, \`definition\`)
 - \`diagrams\` — interactive \`svg-declarative\` or \`mermaid\` diagrams embedded via \`[[diagram:<id>]]\`
 - \`sources\` — discovery evidence notes, links, and attachments
-- \`plan\` (singleton \`--id default\`) — executable steps (including affected project documentation updates), verification checks, and hypothesis measures
-- \`report\` (singleton \`--id default\`) — post-build verification report
+- \`plan\` (one record, so leave out its id) — executable steps (including affected project documentation updates), verification checks, and hypothesis measures
+- \`report\` (one record, so leave out its id) — post-build verification report
 
 Planning rule: every Executable Plan must account for updating affected project documentation (\`README.md\`, \`docs/\`, \`references/\`, CLI/API guides, or \`SKILL.md\`) whenever user-visible, maintainer-visible, CLI, API, or architectural behavior changes. A plan with risky or larger code changes also needs a step with the role \`reviewer\` that depends on the steps it reviews. Nobody reviews the code otherwise. Leave it out for small changes. The plan page then says that there is no review, and the user decides.
 
@@ -305,14 +305,14 @@ Changing the verdict of an accepted decision needs a new approval. Never treat s
 
 Replacing a decision: before you record a decision, search the accepted ones for the same topic. If the new one contradicts or replaces an old one, tell the user which, and ask. Then save the old one with \`"status": "replaced"\` and \`"replacement": {"by": ["<decision-id>"], "approval": {...}}\`, or with a \`reason\` if nothing replaces it, for example because its work is finished. The approval is what the user said about replacing it. Keep the verdict as it was. Never follow a replaced decision. Pages and decisions that depend on it have to be checked, and \`atelier validate\` lists them.
 
-After a decision is accepted or changed, run the operation \`incorporate-decision\`, or \`request-decision-task\` if another agent should edit the pages. If it changes again during an \`apply-decision\` task, that task is withdrawn and a new one is sent. A built-in agent that records a decision always requests the task. \`atelier context --for record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
+After a decision is accepted or changed, run \`atelier hyperagentic incorporate-decision\`, or \`request-decision-task\` if another agent should edit the pages. If it changes again during an \`apply-decision\` task, that task is withdrawn and a new one is sent. A built-in agent that records a decision always requests the task. \`atelier artifact get record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
 
-Grilling a page: if the user asks for it, run the operation \`start-grilling\`. Each round is a task with the action \`grill\` and the source \`grilling\`. Do what its message says, then run \`save-grilling-round\` and finish the task. Atelier waits for the answers and sends the next round. It ends when an agent that has not seen the page before finds nothing. If you get that check and know the page already, give it to an agent without your context, such as a subagent. A \`grill\` task without this source is a single round.
+Grilling a page: if the user asks for it, run \`atelier hyperagentic start-grilling\`. Each round is a task with the action \`grill\` and the source \`grilling\`. Do what its message says, then run \`save-grilling-round\` and finish the task. Atelier waits for the answers and sends the next round. It ends when an agent that has not seen the page before finds nothing. If you get that check and know the page already, give it to an agent without your context, such as a subagent. A \`grill\` task without this source is a single round.
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
 - A step can name its \`role\`, the steps it depends on (\`dependsOn\`), and when it is done (\`acceptance\`). Start it only after the steps it depends on are done.
-- Read the constraints, checks, and report instruction with \`atelier record get default --collection plan\` before you start.
-- A step comes with the results of the steps it depends on (\`context\`), if they have any. \`atelier overview\` shows one line for each step, and \`atelier result <step-id>\` what came of one. Add \`--changes --file <name>\` only if you need to see a change, for example because your step touches the same file.
+- Read the constraints, checks, and report instruction with \`atelier hyperagentic record get plan\` before you start.
+- A step comes with the results of the steps it depends on (\`context\`), if they have any. \`atelier result list\` shows one line for each step, and \`atelier result get <step-id>\` what came of one. Add \`--changes --file <name>\` only if you need to see a change, for example because your step touches the same file.
 - When you finish a step, tell the next agent with \`--next\` what it could not see in the changes, in a few sentences. Atelier lists the changed files itself.
 - \`checks\` lists what has to be true when a step is done. Run them before you finish it, and report each with its number, such as \`--check 1=passed --check "2=not-run: needs a login"\`. A check that you do not report counts as not run, and a step with a failed check is not done.
 - If a review finds that the plan is not met, or a problem that can happen in realistic use or that an attacker could cause, finish the review as failed with its findings as the summary, and name the step they are about with \`--about <step-id>\`. Smaller problems do not fail it. Mention them in the summary.

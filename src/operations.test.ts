@@ -121,19 +121,16 @@ test("the CLI runs an operation of an extension, and the agent instructions list
     second: COUNT.replace("Counts the pages.", "Something else."),
   });
   await cli(dir, "init", "--title", "Payments");
-  const listed = await cli(dir, "operation", "list");
+  const listed = await cli(dir, "count", "--help");
   expect(listed.stderr).toContain('extension "broken" was not loaded');
   expect(listed.stderr).toContain('already an operation named "count-pages"');
-  expect(JSON.parse(listed.stdout)).toContainEqual({
-    name: "count-pages",
-    description: "Counts the pages.",
-  });
+  expect(listed.stdout).toContain("  count-pages  Counts the pages.");
   const [described, passed, conflict, notAnObject, unknown, skill, plainSkill] =
     await Promise.all([
-      cli(dir, "operation", "describe", "count-pages"),
-      cli(dir, "operation", "run", "count-pages", "--json", "{}"),
-      cli(dir, "operation", "run", "count-pages", "--json", '{"atLeast":99}'),
-      cli(dir, "operation", "run", "count-pages", "--json", "[]"),
+      cli(dir, "count", "count-pages", "--help"),
+      cli(dir, "count", "count-pages", "--json", "{}"),
+      cli(dir, "count", "count-pages", "--json", '{"atLeast":99}'),
+      cli(dir, "count", "count-pages", "--json", "[]"),
       cli(dir, "operation", "run", "nope", "--json", "{}"),
       cli(dir, "--skill"),
       cli(await workspace(), "--skill"),
@@ -148,7 +145,7 @@ test("the CLI runs an operation of an extension, and the agent instructions list
     conflicts: [{ on: "pages" }],
   });
   expect(notAnObject.stderr).toContain("must be a JSON object");
-  expect(unknown.stderr).toContain("Available:");
+  expect(unknown.stderr).toContain("Core has: apply-change-set.");
   expect(skill.stdout).toContain("| `count-pages` | Counts the pages. |");
   expect(plainSkill.stdout).not.toContain("count-pages");
 }, 20_000);
@@ -184,9 +181,11 @@ test("a Playbook offers its operations only to initiatives that use it", () => {
     "already an operation",
   );
   expect(() => registry.register(bundle("three", "Bad name"))).toThrow(
-    "Invalid operation name",
+    "cannot be the name of an operation",
   );
-  registry.register(bundle("one", "op-one"));
+  expect(() => registry.register(bundle("one", "op-one"))).toThrow(
+    'already a Playbook or an extension "one"',
+  );
   // A Playbook that is based on another one can keep its operations.
   const [shared] = registry.list();
   if (!shared) throw new Error("No Playbook");
@@ -522,14 +521,7 @@ test("the example in the extension guide works", async () => {
     body: "## Review\n\nOpen.\n",
   });
   const run = (input: object) =>
-    cli(
-      dir,
-      "operation",
-      "run",
-      "mark-reviewed",
-      "--json",
-      JSON.stringify(input),
-    );
+    cli(dir, "review", "mark-reviewed", "--json", JSON.stringify(input));
 
   const input = { slug: "a", revision, reviewer: "Sam" };
   expect((await run(input)).code).toBe(0);

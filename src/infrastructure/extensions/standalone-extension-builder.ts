@@ -79,7 +79,7 @@ export const {
   closeIteration,
   deleteRecord,
   emitSignal,
-  extensionApiUrl,
+  contributorUrl,
   fetchDocsExplorer,
   fetchSnapshot,
   fetchValidation,

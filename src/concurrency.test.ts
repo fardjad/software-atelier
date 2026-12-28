@@ -147,7 +147,8 @@ describe("concurrent writes", () => {
       names.map((n) =>
         cli(
           dir,
-          "patch-page",
+          "page",
+          "patch",
           "p",
           "--find",
           `todo-${n}`,
@@ -181,7 +182,8 @@ describe("concurrent writes", () => {
     ).rejects.toThrow("changed since revision");
     const viaCli = await cli(
       dir,
-      "patch-page",
+      "page",
+      "patch",
       "p",
       "--find",
       "two",
@@ -233,7 +235,7 @@ describe("concurrent writes", () => {
     });
     const page = await service.upsertPage({ ...pageInput, body: "one" });
     const save = (revision: string, body: string) =>
-      app.request("/api/pages", {
+      app.request("/api/initiatives/test/pages", {
         method: "POST",
         headers: { "Content-Type": "application/json", "If-Match": revision },
         body: JSON.stringify({ ...pageInput, body }),

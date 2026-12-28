@@ -434,7 +434,7 @@ async function answerInBrowser(service: Service) {
   registerHyperagenticServerRoutes({
     router,
     service,
-    namespace: "",
+    id: "",
     basePath: "",
     events: new InMemoryEventBus(),
   });
@@ -455,7 +455,9 @@ test("an agent finishes tasks one by one through the CLI", async () => {
   const listen = () =>
     cli(dir, "listen", "--agent", "tester", "--initiative", id, "--once");
   const { json: signal } = await listen();
-  expect(signal.nextStep.rearm).toContain(`--agent tester --initiative ${id}`);
+  expect(signal.nextStep.listenAgain).toContain(
+    `--agent tester --initiative ${id}`,
+  );
   const [a, b, c] = signal.tasks.map((t: { id: string }) => t.id);
   const finish = (...args: readonly string[]) =>
     cli(dir, "finish", ...args, "--claim", signal.claimId);
@@ -527,7 +529,7 @@ test("the user can cancel work that no agent has started, and send it again", as
     selfDev: false,
   });
   const cancel = (id: string) =>
-    app.request(`/api/signals/${id}/cancel`, { method: "POST" });
+    app.request(`/api/initiatives/a/signals/${id}/cancel`, { method: "POST" });
   const signal = await sendComments(service, "one", "two");
   expect((await cancel(signal.id)).status).toBe(200);
   expect(await service.claimNextSignal()).toBeNull();

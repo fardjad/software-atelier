@@ -56,6 +56,7 @@ import {
   type RecordedMeasure,
   type RoleCatalog,
   type RoleSettings,
+  readableIdFrom,
   reconcileArtifactsWith,
   recordArtifactBaseline,
   recordArtifactId,
@@ -77,7 +78,13 @@ import {
   waitingFor,
 } from "../model/index.ts";
 import type { KnownTools } from "./agent-tools.ts";
-import { InitiativeNotFoundError } from "./initiative-errors.ts";
+import {
+  type Contributor,
+  contributorOf,
+  OtherPlaybookError,
+} from "./contributors.ts";
+import { contributorIdProblem } from "./core-commands.ts";
+import { InitiativeNotFoundError, RecordIdError } from "./initiative-errors.ts";
 import { parseChangeSet } from "./operations/apply-change-set.ts";
 import { PlaybookRegistry } from "./playbook-registry.ts";
 import type { ChangeTracker } from "./ports/change-tracker.ts";
@@ -390,6 +397,36 @@ export class AtelierService {
     this.#registry.registerOperations(owner, operations);
   }
 
+  /** What each Playbook and extension brings, in every initiative. */
+  async listContributors(): Promise<readonly Contributor[]> {
+    const known = this.#registry.contributors();
+    // An extension can also describe a Playbook in a file, without any code.
+    const declared = (await this.#repo.listExtensionPlaybooks()).filter(
+      ({ id }) => !contributorIdProblem(id) && !this.#registry.get(id),
+    );
+    const inFiles = new Set(declared.map((p) => p.id));
+    return [
+      ...known.filter((c) => !inFiles.has(c.id)),
+      ...declared.map((p) =>
+        contributorOf(
+          p.id,
+          p,
+          undefined,
+          known.find((c) => c.id === p.id)?.operationsForAll,
+        ),
+      ),
+    ];
+  }
+
+  /** Fails if the initiative does not use the Playbook that this belongs to. */
+  async checkContributor(contributor: Contributor): Promise<void> {
+    if (!contributor.playbookId) return;
+    const initiative = await this.#repo.getInitiative();
+    if (initiative.playbookId !== contributor.playbookId) {
+      throw new OtherPlaybookError(contributor, initiative);
+    }
+  }
+
   /** The operations an agent can run in this initiative. */
   async listOperations(): Promise<readonly Operation[]> {
     const { playbookId } = await this.#repo.getInitiative();
@@ -564,13 +601,16 @@ export class AtelierService {
     return this.#registry.get(playbookId) ?? this.#registry.defaultBundle();
   }
 
+  #collections(playbookId: string): readonly CollectionSpec[] {
+    const { id } = this.#getActiveBundle(playbookId)?.manifest ?? {};
+    return id ? this.#registry.collections(id) : [];
+  }
+
   #getCollectionSpec(
     playbookId: string,
     collection: string,
   ): CollectionSpec | undefined {
-    return this.#getActiveBundle(playbookId)?.collections.find(
-      (c) => c.id === collection,
-    );
+    return this.#collections(playbookId).find((c) => c.id === collection);
   }
 
   #dependencyInput(snap: InitiativeSnapshot): DependencyEvaluationInput {
@@ -578,7 +618,7 @@ export class AtelierService {
     return {
       pages: snap.pages,
       records: snap.records,
-      collections: bundle?.collections ?? [],
+      collections: this.#collections(snap.playbook.id),
       templates: snap.templates,
       playbook: snap.playbook,
       ...(bundle?.alignment ? { alignmentPolicy: bundle.alignment } : {}),
@@ -736,6 +776,11 @@ export class AtelierService {
 
   listRefusedInitiatives(): Promise<readonly RefusedInitiative[]> {
     return this.#repo.listRefusedInitiatives();
+  }
+
+  /** Null if the workspace has no initiative. */
+  getOpenInitiativeId(): Promise<string | null> {
+    return this.#repo.getOpenInitiativeId();
   }
 
   /** Null if it is not here, for example because of another branch. */
@@ -1015,7 +1060,9 @@ export class AtelierService {
           : (explicitId ??
             (typeof data.id === "string" && data.id.trim()
               ? data.id.trim()
-              : makeId(collection.slice(0, 4))));
+              : spec?.idFrom
+                ? await this.#idFromField(collection, spec.idFrom, data)
+                : makeId(collection.slice(0, 4))));
 
       if (options.ifRevision !== undefined) {
         const stored = await this.#repo.getRecord(collection, id);
@@ -1032,6 +1079,27 @@ export class AtelierService {
       this.#notify("workspace-updated");
       return { ...record, revision: computeRecordRevision(record) };
     });
+  }
+
+  /** Such as `retry-a-payment-twice` from the title of a decision. */
+  async #idFromField(
+    collection: string,
+    field: string,
+    data: Readonly<Record<string, unknown>>,
+  ): Promise<string> {
+    const text = data[field];
+    const id = typeof text === "string" ? readableIdFrom(text) : "";
+    if (!id) {
+      throw new RecordIdError(
+        `This needs a \`${field}\` with letters or digits, so that it can get an id from it. Or choose an id yourself.`,
+      );
+    }
+    if (await this.#repo.getRecord(collection, id)) {
+      throw new RecordIdError(
+        `The id "${id}" from the ${field} is already taken in ${collection}. Choose another one.`,
+      );
+    }
+    return id;
   }
 
   /** Validates a record and lets the Playbook check it, without saving it. */
@@ -2013,7 +2081,7 @@ export class AtelierService {
 
       // Declarative collection auto-snapshot by page relevance
       const collectionsSnapshot: Record<string, readonly string[]> = {};
-      const specs = bundle?.collections ?? [];
+      const specs = this.#collections(snap.playbook.id);
       const requestedCols = new Set<string>([
         ...(archivePolicy?.snapshotCollections ?? []),
         ...specs
@@ -2129,7 +2197,7 @@ export class AtelierService {
       templates: snap.templates,
       playbook: snap.playbook,
       records: snap.records,
-      collections: bundle?.collections ?? [],
+      collections: this.#collections(snap.playbook.id),
       comments: snap.comments,
       iterations: snap.iterations,
       mermaidFailures,
@@ -2149,14 +2217,13 @@ export class AtelierService {
     readonly groups: readonly SearchResultGroup[];
   }> {
     const snap = await this.getSnapshot();
-    const bundle = this.#getActiveBundle(snap.playbook.id);
     const records = buildSearchRecords({
       docs: docsReport ?? null,
       initiative: {
         initiativeId: snap.initiative.id,
         pages: snap.pages,
         records: snap.records,
-        collections: bundle?.collections ?? [],
+        collections: this.#collections(snap.playbook.id),
         comments: snap.comments,
         iterations: snap.iterations,
       },

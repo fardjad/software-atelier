@@ -6,10 +6,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import {
-  mountNamespacedExtensionRoutes,
-  type PlaybookServerContext,
-} from "./infrastructure/extensions/workspace-extensions.ts";
+import type { PlaybookServerContext } from "./infrastructure/extensions/workspace-extensions.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import {
@@ -162,7 +159,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(violations).toEqual([]);
   });
 
-  test("m-second-playbook-proof: custom 2-phase RFC Playbook works end-to-end with scoped /api/ext/rfc/* route, custom alignment, archive policy, and duplicate-namespace rejection", async () => {
+  test("m-second-playbook-proof: custom 2-phase RFC Playbook works end-to-end with a route of its own, custom alignment, archive policy", async () => {
     const rfcSchema = z.object({
       id: z.string().min(1),
       title: z.string().min(1),
@@ -185,7 +182,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
             shortLabel: "Draft",
             order: 10,
             defaultEnabled: true,
-            frontPage: {
+            cover: {
               goal: "Draft the RFC proposal.",
               instructions: "Create an rfc-proposal page.",
               outcomes: ["RFC drafted"],
@@ -198,7 +195,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
             shortLabel: "Ratified",
             order: 20,
             defaultEnabled: true,
-            frontPage: {
+            cover: {
               goal: "Ratify and archive the RFC.",
               instructions: "Mark rfc record ratified.",
               outcomes: ["RFC ratified"],
@@ -267,7 +264,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         ctx.router.get("/ping", (c) =>
           c.json({
             ok: true,
-            namespace: ctx.namespace,
+            id: ctx.id,
             basePath: ctx.basePath,
           }),
         );
@@ -317,7 +314,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       expect(archived.pagesByPhase.draft?.length).toBe(1);
       expect(archived.collections?.rfcs).toEqual(["RFC-42"]);
 
-      // Namespaced backend route mounted strictly at /api/ext/rfc-workflow/ping
+      // Its own route is below the initiative.
+      const { id } = await service.getInitiative();
       const { app } = await createAtelierAppWithExtensions({
         service,
         events,
@@ -342,40 +340,20 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       expect((await app.request("/llms.txt")).status).toBe(404);
       expect((await app.request("/.well-known/ard.json")).status).toBe(404);
 
-      const pingRes = await app.request("/api/ext/rfc-workflow/ping");
+      const pingRes = await app.request(
+        `/api/initiatives/${id}/playbooks/rfc-workflow/ping`,
+      );
       expect(pingRes.status).toBe(200);
       const pingJson = (await pingRes.json()) as {
         ok: boolean;
-        namespace: string;
+        id: string;
         basePath: string;
       };
       expect(pingJson).toEqual({
         ok: true,
-        namespace: "rfc-workflow",
-        basePath: "/api/ext/rfc-workflow",
+        id: "rfc-workflow",
+        basePath: "/api/initiatives/:initiative/playbooks/rfc-workflow",
       });
-
-      // Duplicate namespace registration is rejected at boot
-      const dupApp = new Hono();
-      const used = new Set<string>();
-      await mountNamespacedExtensionRoutes({
-        app: dupApp,
-        namespace: "rfc-workflow",
-        registeredNamespaces: used,
-        service,
-        events,
-        register: () => {},
-      });
-      await expect(
-        mountNamespacedExtensionRoutes({
-          app: dupApp,
-          namespace: "rfc-workflow",
-          registeredNamespaces: used,
-          service,
-          events,
-          register: () => {},
-        }),
-      ).rejects.toThrow(/Duplicate extension\/playbook route namespace/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

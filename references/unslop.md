@@ -6,7 +6,7 @@ Apply these rules whenever authoring or updating any Atelier document, decision 
 
 1. Draft for clarity and concrete facts first.
 2. Scan for the AI tells below and strip them out.
-3. Self-audit: "What makes this read like generic AI output?" Rewrite those lines before calling `atelier upsert-page`.
+3. Self-audit: "What makes this read like generic AI output?" Rewrite those lines before calling `atelier page upsert`.
 
 ## Rules for Atelier Writing
 

@@ -7,6 +7,7 @@ import {
 } from "../../../agents/model.ts";
 import {
   getShownInitiative,
+  initiativeUrl,
   onShownInitiativeChange,
 } from "../shown-initiative.ts";
 import { openSocket } from "../socket.ts";
@@ -26,9 +27,8 @@ const LOADING: AgentsState = {
 };
 
 export function agentsSocketUrl(path: string): string {
-  const url = new URL(`/api/agents/${path}`, window.location.href);
+  const url = new URL(initiativeUrl(`/agents/${path}`), window.location.href);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  url.searchParams.set("initiative", getShownInitiative() ?? "");
   return url.href;
 }
 
@@ -47,11 +47,9 @@ function connect() {
   socket?.close();
   socket = undefined;
   if (state !== LOADING) show(LOADING);
-  const initiative = getShownInitiative();
-  if (!initiative) return;
-  socket = openSocket(
-    `/api/agents/state?initiative=${encodeURIComponent(initiative)}`,
-    (data) => show(JSON.parse(data) as AgentsState),
+  if (!getShownInitiative()) return;
+  socket = openSocket(initiativeUrl("/agents/state"), (data) =>
+    show(JSON.parse(data) as AgentsState),
   );
 }
 

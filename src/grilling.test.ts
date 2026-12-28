@@ -45,7 +45,7 @@ async function setup(pageType = "note") {
   await edit("Text");
   const post = async (path: string, body: object = {}) =>
     (
-      await app.request(`/api/ext/hyperagentic/${path}`, {
+      await app.request(`/api/initiatives/a/playbooks/hyperagentic/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),

@@ -203,22 +203,19 @@ try {
   const url = `http://localhost:${port}`;
   start({}, "serve", "--port", port);
   const snapshot = async () => {
-    const res = await fetch(`${url}/api/snapshot`).catch(() => null);
+    const res = await fetch(`${url}/api/initiatives/check`).catch(() => null);
     return res?.ok ? ((await res.json()) as Snapshot) : undefined;
   };
   const { id } = (await until("the web app", snapshot)).initiative;
   const api = async (method: string, path: string, body: object) => {
-    const res = await fetch(`${url}/api/${path}`, {
+    const res = await fetch(`${url}/api/initiatives/${id}/${path}`, {
       method,
-      headers: {
-        "Content-Type": "application/json",
-        "X-Atelier-Initiative": id,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`${path}: ${await res.text()}`);
   };
-  await api("PUT", "role-settings/editor", {
+  await api("PUT", "roles/editor/settings", {
     shared: {
       active: true,
       additionalInstructions: "",
@@ -249,7 +246,7 @@ try {
     agent: "editor",
     author: "human",
   });
-  await api("POST", "comments/flush", {});
+  await api("POST", "comments/send", {});
   await until("a finished task", async () => {
     const task = (await snapshot())?.signals.flatMap((s) => s.tasks ?? [])[0];
     if (task?.status === "failed") throw new Error(task.summary);
@@ -275,7 +272,7 @@ try {
   );
 
   const console_ = new WebSocket(
-    `ws://localhost:${port}/api/agents/console/editor-1?initiative=${id}`,
+    `ws://localhost:${port}/api/initiatives/${id}/agents/console/editor-1`,
   );
   await new Promise((resolve) => {
     console_.onopen = resolve;

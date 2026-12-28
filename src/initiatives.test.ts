@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
-import { INITIATIVE_HEADER } from "./infrastructure/web/client/shown-initiative.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
@@ -69,7 +68,7 @@ async function cli(dir: string, ...args: readonly string[]) {
 
 test("an agent changes the initiative it names while another one is open", async () => {
   const { dir, service, a, b, bodyIn } = await setup();
-  const patch = ["patch-page", "spec", "--find", "15", "--replace", "10"];
+  const patch = ["page", "patch", "spec", "--find", "15", "--replace", "10"];
 
   const forgotten = await cli(dir, ...patch);
   expect(forgotten.code).toBe(1);
@@ -152,21 +151,18 @@ test("a browser tab reads and changes the initiative it shows", async () => {
   });
   cleanups.push(close);
   const request = (path: string, init: RequestInit = {}) =>
-    fetch(`http://localhost:${server.port}/api/${path}`, {
-      ...init,
-      headers: { [INITIATIVE_HEADER]: a },
-    });
+    fetch(`http://localhost:${server.port}/api/initiatives/${a}${path}`, init);
 
-  const shown = (await (await request("snapshot")).json()) as object;
+  const shown = (await (await request("")).json()) as object;
   expect(shown).toMatchObject({ initiative: { id: a }, openInitiativeId: b });
 
   const body = JSON.stringify({ ...SPEC, body: "From the tab" });
-  expect((await request("pages", { method: "POST", body })).status).toBe(200);
+  expect((await request("/pages", { method: "POST", body })).status).toBe(200);
   // Playbook routes run in the same initiative.
   await service.inInitiative(a, () =>
     service.upsertRecord("questions", { title: "Q" }, "q1"),
   );
-  const answer = await request("ext/hyperagentic/questions/q1/answer", {
+  const answer = await request("/playbooks/hyperagentic/questions/q1/answer", {
     method: "POST",
     body: JSON.stringify({ freeText: "Yes" }),
   });

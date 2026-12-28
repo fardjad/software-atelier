@@ -24,9 +24,11 @@ export function linkToApp(options: {
   /** The web app does not want this controller, and asking again does not help. */
   readonly onRefused: (reason: string) => void;
 }): AppLink {
-  const url = new URL("/api/agents/controller", options.url);
+  const url = new URL(
+    `/api/initiatives/${encodeURIComponent(options.initiativeId)}/controller`,
+    options.url,
+  );
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  url.searchParams.set("initiative", options.initiativeId);
   url.searchParams.set("controller", options.controllerId);
   if (options.code) url.searchParams.set("code", options.code);
   let peer: Peer | undefined;

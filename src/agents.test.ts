@@ -178,11 +178,11 @@ describe("roles of an initiative", () => {
       )};`,
     );
     await cli(dir, "init", "--title", "Payments");
-    const text = await cli(dir, "agents", "list");
+    const text = await cli(dir, "role", "list");
     expect(text.err).toBe("");
     expect(text.out.trim().split("\n")).toHaveLength(8);
     expect(text.out).toContain("translator: Translations");
-    const json = await cli(dir, "agents", "list", "--format", "json");
+    const json = await cli(dir, "role", "list", "--format", "json");
     expect(JSON.parse(json.out).roles[0].id).toBe("assistant");
   }, 20_000);
 });

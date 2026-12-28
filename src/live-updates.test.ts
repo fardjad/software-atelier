@@ -54,7 +54,7 @@ test("the server announces changes written by another process, and reading cause
   try {
     // Refreshing the browser must not trigger another refresh.
     expect(
-      await announcedAfter(() => fetch(new URL("/api/snapshot", url))),
+      await announcedAfter(() => fetch(new URL("/api/initiatives/a", url))),
     ).toBe(0);
 
     const page = { slug: "p", phase: "discover", title: "P", summary: "" };

@@ -42,24 +42,24 @@ The program contains everything that built-in agents need, and starts a copy of 
 
 ## Core workspace commands
 
-| Command                | Purpose                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `serve`                | Start the local HTTP server (`--workspace`, `--port`, `--self-dev`)                                                                                                                                                                                                                                                                                                                   |
-| `listen`               | Wait for human signals and print JSON (`--agent <id>` and `--initiative <id>` are required, `--name`, `--role <role>`, `--workspace`, `--target workspace\|self-dev`, `--once`, `--lease <minutes>`)                                                                                                                                                                                  |
-| `finish <task-id>...`  | Save the result of one or more tasks (`--claim`, `--as done\|failed\|skipped` with `--summary` and optionally `--next` for the agent that continues, `--check <number>=passed\|failed\|not-run` for each check of the task, and `--about <step-id>` for a step that has to be done again, or `--waits-for questions/<id>`, which you can repeat for several questions, `--workspace`) |
-| `overview [<step-id>]` | Print one line for each plan step, or only for related and running ones (`--format json`, `--workspace`)                                                                                                                                                                                                                                                                              |
-| `result <step-id>`     | Print what came of a plan step, or what changed (`--changes`, `--file <name>`, `--workspace`)                                                                                                                                                                                                                                                                                         |
-| `ack <signal-id>`      | Finish everything that is left in a signal as done. Rejected if `--claim` is no longer valid (`--summary`, `--claim`, `--verbose`, `--workspace`)                                                                                                                                                                                                                                     |
-| `renew <signal-id>`    | Extend a claim (`--claim`, `--lease <minutes>`, `--workspace`)                                                                                                                                                                                                                                                                                                                        |
-| `release <signal-id>`  | Return a claimed signal to the queue (`--claim`, `--workspace`)                                                                                                                                                                                                                                                                                                                       |
-| `init`                 | Create the first initiative of a workspace (`--title` is required, `--id`, `--goal`, `--playbook`, `--workspace`)                                                                                                                                                                                                                                                                     |
-| `update-config`        | Update initiative metadata or enabled phases (`--title`, `--goal`, `--phases p1,p2`, `--workspace`)                                                                                                                                                                                                                                                                                   |
-| `list-playbooks`       | List registered Playbooks (`--workspace`)                                                                                                                                                                                                                                                                                                                                             |
-| `list-templates`       | List templates for the active Playbook (`--workspace`)                                                                                                                                                                                                                                                                                                                                |
-| `list-initiatives`     | List all initiatives in the workspace, and those that cannot be used, with the reason (`--workspace`)                                                                                                                                                                                                                                                                                 |
-| `new-initiative`       | Create another initiative (`--title` is required, `--id`, `--goal`, `--playbook`, `--workspace`)                                                                                                                                                                                                                                                                                      |
-| `use-initiative`       | Open another initiative (`--id`, `--workspace`)                                                                                                                                                                                                                                                                                                                                       |
-| `scaffold-docs`        | Create seed pages from Playbook templates (`--phase`, `--workspace`)                                                                                                                                                                                                                                                                                                                  |
+| Command                      | Purpose                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `serve`                      | Start the local HTTP server (`--workspace`, `--port`, `--self-dev`)                                                                                                                                                                                                                                                                                                                   |
+| `listen`                     | Wait for human signals and print JSON (`--agent <id>` and `--initiative <id>` are required, `--name`, `--role <role>`, `--workspace`, `--target workspace\|self-dev`, `--once`, `--claim-for <minutes>`)                                                                                                                                                                              |
+| `finish <task-id>...`        | Save the result of one or more tasks (`--claim`, `--as done\|failed\|skipped` with `--summary` and optionally `--next` for the agent that continues, `--check <number>=passed\|failed\|not-run` for each check of the task, and `--about <step-id>` for a step that has to be done again, or `--waits-for questions/<id>`, which you can repeat for several questions, `--workspace`) |
+| `result list [<step-id>]`    | Print one line for each plan step, or only for related and running ones (`--format json`, `--workspace`)                                                                                                                                                                                                                                                                              |
+| `result get <step-id>`       | Print what came of a plan step, or what changed (`--changes`, `--file <name>`, `--workspace`)                                                                                                                                                                                                                                                                                         |
+| `signal finish <signal-id>`  | Finish everything that is left in a signal as done. Rejected if `--claim` is no longer valid (`--summary`, `--claim`, `--verbose`, `--workspace`)                                                                                                                                                                                                                                     |
+| `signal renew <signal-id>`   | Extend a claim (`--claim`, `--claim-for <minutes>`, `--workspace`)                                                                                                                                                                                                                                                                                                                    |
+| `signal release <signal-id>` | Return a claimed signal to the queue (`--claim`, `--workspace`)                                                                                                                                                                                                                                                                                                                       |
+| `init`                       | Create the first initiative of a workspace (`--title` is required, `--id`, `--goal`, `--playbook`, `--workspace`)                                                                                                                                                                                                                                                                     |
+| `initiative update`          | Update initiative metadata or enabled phases (`--title`, `--goal`, `--phases p1,p2`, `--workspace`)                                                                                                                                                                                                                                                                                   |
+| `playbook list`              | List registered Playbooks (`--workspace`)                                                                                                                                                                                                                                                                                                                                             |
+| `initiative list`            | List all initiatives in the workspace, and those that cannot be used, with the reason (`--workspace`)                                                                                                                                                                                                                                                                                 |
+| `initiative create`          | Create another initiative (`--title` is required, `--id`, `--goal`, `--playbook`, `--workspace`)                                                                                                                                                                                                                                                                                      |
+| `initiative get`             | Print everything about the initiative as JSON, which can be long (`--workspace`)                                                                                                                                                                                                                                                                                                      |
+| `initiative open`            | Open another initiative (`--id`, `--workspace`)                                                                                                                                                                                                                                                                                                                                       |
+| `page scaffold`              | Create seed pages from Playbook templates (`--phase`, `--workspace`)                                                                                                                                                                                                                                                                                                                  |
 
 ## Page commands
 
@@ -67,42 +67,54 @@ All write commands return compact JSON acknowledgements by default. Pass `--verb
 
 Pages and records have a `revision`, returned by reads and write acknowledgments. Pass it back with `--if-revision` to reject the write if the content changed since you read it.
 
-A signal claim lasts 30 minutes unless `listen --lease` sets another duration. An expired claim is offered again.
+A signal claim lasts 30 minutes unless `listen --claim-for` sets another duration. An expired claim is offered again.
 
-`listen --initiative` sets the initiative whose work the agent gets. `list-initiatives` shows the ids. If the initiative is not here, because the workspace is still empty or you switched to another branch, the listener says so and waits for it.
+`listen --initiative` sets the initiative whose work the agent gets. `initiative list` shows the ids. If the initiative is not here, because the workspace is still empty or you switched to another branch, the listener says so and waits for it.
 
 The id of an initiative is the name of its folder. It has lowercase letters, digits, and single hyphens between them, and at most 50 characters. Without `--id`, it is made from the title. If another initiative has that id, the command fails, and you choose one with `--id`. A new title does not change the id.
 
 In a workspace without an initiative, you can start the web app and a listener, list initiatives and Playbooks, and create an initiative. All other commands fail there, and nothing creates one by itself.
 
-`listen --agent` says who listens, for example `claude-code`. The id has lowercase letters, digits, dots, and dashes, and it cannot be the name of a role. `--name` is what the browser shows. Repeat `--role` for each role that the agent takes, such as `reviewer`. Without it, the agent takes all of them. `atelier agents list` shows the roles and the agents that listened before.
+`listen --agent` says who listens, for example `claude-code`. The id has lowercase letters, digits, dots, and dashes, and it cannot be the name of a role. `--name` is what the browser shows. Repeat `--role` for each role that the agent takes, such as `reviewer`. Without it, the agent takes all of them. `atelier role list` shows the roles, and `atelier agent list` the agents that listened before.
 
-| Command                       | Purpose                                                                                                                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `outline`                     | Print a compact (<3 KB) initiative map of phases, pages, and collection counts (`--workspace`)                                                                                              |
-| `context --for <artifact-id>` | Print focused context for a page or record (`--workspace`)                                                                                                                                  |
-| `list-pages`                  | List pages, optionally filtered by phase (`--phase`, `--workspace`)                                                                                                                         |
-| `get-page <slug>`             | Read one page as JSON (`--no-guidance`, `--workspace`)                                                                                                                                      |
-| `upsert-page`                 | Create or replace a Markdown page (`--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--if-revision`, `--verbose`, `--workspace`) |
-| `patch-page <slug>`           | Apply targeted Markdown updates (`--section <heading> --replace <text>`, `--find <old> --replace <new>`, or atomic `--json <hunks>`, `--if-revision`, `--verbose`, `--workspace`)           |
-| `delete-page`                 | Delete a page by slug (`--slug`, `--workspace`)                                                                                                                                             |
+| Command                      | Purpose                                                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outline`                    | Print a compact (<3 KB) initiative map of phases, pages, and collection counts (`--workspace`)                                                                                              |
+| `artifact get <artifact-id>` | Print focused context for a page or record (`--workspace`)                                                                                                                                  |
+| `page list`                  | List pages, optionally filtered by phase (`--phase`, `--workspace`)                                                                                                                         |
+| `page get <slug>`            | Read one page as JSON (`--no-guidance`, `--workspace`)                                                                                                                                      |
+| `page upsert`                | Create or replace a Markdown page (`--slug`, `--phase`, `--title`, `--type`, `--order`, `--parent`, `--depends-on a,b`, `--summary`, `--body`, `--if-revision`, `--verbose`, `--workspace`) |
+| `page patch <slug>`          | Apply targeted Markdown updates (`--section <heading> --replace <text>`, `--find <old> --replace <new>`, or atomic `--json <hunks>`, `--if-revision`, `--verbose`, `--workspace`)           |
+| `page delete`                | Delete a page by slug (`--slug`, `--workspace`)                                                                                                                                             |
 
-`patch-page --section <heading> --replace <text>` replaces the text under a heading. Add `--append` to keep the existing text and add to it. With `--json`, pass an array of edits that are applied together: `{"find": "...", "replace": "..."}`, `{"section": "...", "body": "..."}`, or `{"section": "...", "append": "..."}`.
+`page patch --section <heading> --replace <text>` replaces the text under a heading. Add `--append` to keep the existing text and add to it. With `--json`, pass an array of edits that are applied together: `{"find": "...", "replace": "..."}`, `{"section": "...", "body": "..."}`, or `{"section": "...", "append": "..."}`.
 
 `serve` is for local use only. It has no login, listens on `127.0.0.1`, and rejects requests from other websites. See [Local use only](../../../SECURITY.md#local-use-only).
 
 `serve --self-dev` is for working on Atelier itself. It builds the client from source, and saving a file under `src/` rebuilds it and reloads open browser tabs.
 
-## Uniform record commands
+## Commands of Playbooks and extensions
 
-Structured Playbook collections (`decisions`, `questions`, `glossary`, `diagrams`, `sources`, `plan`, `report`, or custom Extension collections) all go through the uniform Core `record` primitive.
+Each Playbook and each extension has a command with its id. It reaches everything that the Playbook or the extension registers. The embedded Playbook has the id `hyperagentic`, so its commands start with `atelier hyperagentic`.
 
-| Command                                  | Purpose                                                                                                  |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `record list --collection <name>`        | List records in a collection (`--phase`, `--workspace`)                                                  |
-| `record get <id> --collection <name>`    | Read one record by ID (`--workspace`)                                                                    |
-| `record upsert --collection <name>`      | Create or update a record (`--id`, `--json <path-or-json>`, `--if-revision`, `--verbose`, `--workspace`) |
-| `record delete <id> --collection <name>` | Delete a record by ID (`--workspace`)                                                                    |
+| Command                                        | Purpose                                                                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `hyperagentic --help`                          | List its collections, operations, phases, and commands                                                                           |
+| `hyperagentic record list <collection>`        | List the records of a collection (`--phase`, `--verbose`, `--workspace`)                                                         |
+| `hyperagentic record get <collection> <id>`    | Read one record (`--workspace`)                                                                                                  |
+| `hyperagentic record upsert <collection>`      | Create or update a record (`--id`, `--json <path-or-json>`, `--if-revision`, `--verbose`, `--workspace`)                         |
+| `hyperagentic record delete <collection> <id>` | Delete a record (`--workspace`)                                                                                                  |
+| `hyperagentic template list`                   | List its page templates (`--workspace`)                                                                                          |
+| `hyperagentic phase list`                      | List its phases (`--workspace`)                                                                                                  |
+| `hyperagentic <operation>`                     | Run one of its operations (`--json <path-or-json>`, `--workspace`). With `--help`, print its input and its result as JSON Schema |
+
+The collections of the embedded Playbook are `decisions`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `plan`, and `report`. `plan` and `report` have only one record, so you can leave out its id: `atelier hyperagentic record get plan`.
+
+The command fails if the initiative uses another Playbook, and names the right one. The command of an extension that adds to a Playbook works in every initiative that uses this Playbook. Commands for pages and records in general, such as `artifact get`, `reconcile`, and `search`, belong to Core and work on both.
+
+An id cannot be the name of a command of Core, such as `page`. An extension with such an id is not loaded, and Atelier says why.
+
+A new decision without an `--id` gets one from its title: "Retry a payment twice" becomes `retry-a-payment-twice`. If a decision has that id already, the command fails, and you choose another one with `--id`. The id stays when the title changes.
 
 A new decision has the status `proposed`. Saving it as `accepted` needs an `approval` that links to a comment from you, a question you answered, or a quote of your message. Changing the verdict of an accepted decision needs a new approval. You can also accept a decision in the browser. Atelier cannot check a quote, or an answer that was given through the CLI, so the browser marks those for you to judge. Decisions that were accepted before this rule stay accepted. You can confirm any of these in the browser.
 
@@ -110,19 +122,19 @@ If a decision no longer applies, save it with the status `replaced` and `"replac
 
 ## Operation commands
 
-An operation does a complete piece of work in one call. Everything is checked before the first change is saved.
+An operation does a complete piece of work in one call. Everything is checked before the first change is saved. `operation` is for the operations of Core. Those of a Playbook or an extension are in its own command.
 
-| Command                     | Purpose                                                                       |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| `operation list`            | List the operations for the open initiative (`--workspace`)                   |
-| `operation describe <name>` | Print the input and the result of an operation as JSON Schema (`--workspace`) |
-| `operation run <name>`      | Run an operation (`--json <path-or-json>`, `--workspace`)                     |
+| Command                     | Purpose                                                       |
+| --------------------------- | ------------------------------------------------------------- |
+| `operation list`            | List the operations of Core (`--workspace`)                   |
+| `operation describe <name>` | Print its input and its result as JSON Schema (`--workspace`) |
+| `operation run <name>`      | Run it (`--json <path-or-json>`, `--workspace`)               |
 
-| Operation               | Provided by           | What it does                                                                                                  |
-| ----------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `apply-change-set`      | Core                  | Edits several pages and records together                                                                      |
-| `incorporate-decision`  | Hyperagentic Playbook | Applies an accepted decision to the pages you list, links them to it, and aligns them with that decision only |
-| `request-decision-task` | Hyperagentic Playbook | Sends a task to apply an accepted decision, for an agent that should leave the affected pages to another one  |
+| Operation               | Command                                      | What it does                                                                                                  |
+| ----------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `apply-change-set`      | `atelier operation run apply-change-set`     | Edits several pages and records together                                                                      |
+| `incorporate-decision`  | `atelier hyperagentic incorporate-decision`  | Applies an accepted decision to the pages you list, links them to it, and aligns them with that decision only |
+| `request-decision-task` | `atelier hyperagentic request-decision-task` | Sends a task to apply an accepted decision, for an agent that should leave the affected pages to another one  |
 
 If the result contains `conflicts`, nothing was saved and the command fails. Each conflict names the artifact and, if it changed, its current revision.
 
@@ -130,12 +142,13 @@ If the result contains `conflicts`, nothing was saved and the command fails. Eac
 
 Atelier has built-in agents. Each one runs a role, which the Playbook defines. These commands run them, show them, and change what they may use.
 
-| Command                            | Purpose                                                                                             |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `controller`                       | Run the agents of one initiative until you press Ctrl+C (`--initiative <id>`, `--port`)             |
-| `agents list`                      | List the roles, and your own agents with theirs (`--format json`, `--workspace`)                    |
-| `agents tools [<role>,...\|all]`   | List the skills, MCP servers, and tools of roles, and which are on (`--format json`, `--workspace`) |
-| `agents set-tools <role>,...\|all` | Turn them on or off (`--disable <name>,...`, `--enable <name>,...`, `--format json`, `--workspace`) |
+| Command                          | Purpose                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `controller`                     | Run the agents of one initiative until you press Ctrl+C (`--initiative <id>`, `--port`)              |
+| `role list`                      | List the roles (`--format json`, `--workspace`)                                                      |
+| `agent list`                     | List your own agents that listen or have listened, with their roles (`--format json`, `--workspace`) |
+| `role tools [<role>,...\|all]`   | List the skills, MCP servers, and tools of roles, and which are on (`--format json`, `--workspace`)  |
+| `role set-tools <role>,...\|all` | Turn them on or off (`--disable <name>,...`, `--enable <name>,...`, `--format json`, `--workspace`)  |
 
 A controller connects to the web app, which has to run on the same machine, and does not open the workspace itself. Each initiative can have one. If the web app restarts, the controller connects again. If it stays away, the agents pause before somebody else could get their tasks. When the controller stops, its unfinished tasks are available again.
 
@@ -144,7 +157,7 @@ Each instance of a role is a process of its own, which runs [Pi](https://github.
 The names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`, and a `*` matches anything. What you disable applies first, so this lets the researcher only read from a server called `docs`:
 
 ```sh
-atelier agents set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
+atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 ```
 
 If a name matches nothing, the command changes nothing and fails. A server without a choice of tools offers all of them, including ones that it adds later.
@@ -199,20 +212,21 @@ On a machine without a password store, set `ATELIER_MODEL_KEY` before you start 
 
 Atelier does not use other keys that are set in your terminal, such as `OPENROUTER_API_KEY`, or logins from Pi. An extension can [supply the key](../how-to/extend-atelier.md#keys-for-models-serverts) instead.
 
+An unknown command fails and points to `atelier --help`, which lists all commands, and to `atelier --skill`, which prints the instructions for agents.
+
 ## Archive, impact, alignment, and search commands
 
-| Command              | Purpose                                                                                                                                                                                                         |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `archive close`      | Archive settled pages and Playbook collection snapshots into Iteration History (`--summary`, `--workspace`)                                                                                                     |
-| `list-iterations`    | List archived iterations (`--workspace`)                                                                                                                                                                        |
-| `impact-report`      | Print the evaluated impact report (`--workspace`)                                                                                                                                                               |
-| `save-impact-report` | Save recorded impact measures (`--json <path-or-json>`, `--verbose`, `--workspace`)                                                                                                                             |
-| `drift`              | List drifted pages and records (`--all` for full graph, `--workspace`)                                                                                                                                          |
-| `reconcile`          | Mark verified artifacts as reconciled (`--id id1,id2`, `--verbose`, `--workspace`)                                                                                                                              |
-| `validate`           | Validate links, embeds, cycles, Mermaid syntax, and Playbook validators (`--strict`, `--format json`, `--workspace`)                                                                                            |
-| `search <query>`     | Search repo `docs/`, pages, archived iterations, and Playbook collections (`--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit`, `--format json\|text`) |
-| `snapshot`           | Print the full workspace snapshot as JSON (`--workspace`)                                                                                                                                                       |
-| `export-static`      | Build a read-only static HTML bundle (`--out <dir>`, `--workspace`)                                                                                                                                             |
+| Command           | Purpose                                                                                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `iteration close` | Archive settled pages and Playbook collection snapshots into Iteration History (`--summary`, `--workspace`)                                                                                                     |
+| `iteration list`  | List archived iterations (`--workspace`)                                                                                                                                                                        |
+| `impact get`      | Print the evaluated impact report (`--workspace`)                                                                                                                                                               |
+| `impact save`     | Save recorded impact measures (`--json <path-or-json>`, `--verbose`, `--workspace`)                                                                                                                             |
+| `drift`           | List drifted pages and records (`--all` for full graph, `--workspace`)                                                                                                                                          |
+| `reconcile`       | Mark verified artifacts as reconciled (`--id id1,id2`, `--verbose`, `--workspace`)                                                                                                                              |
+| `validate`        | Validate links, embeds, cycles, Mermaid syntax, and Playbook validators (`--strict`, `--format json`, `--workspace`)                                                                                            |
+| `search <query>`  | Search repo `docs/`, pages, archived iterations, and Playbook collections (`--scope all\|docs\|workspace`, `--path`, `--phase`, `--page`, `--tree`, `--collection`, `--kind`, `--limit`, `--format json\|text`) |
+| `export`          | Build a read-only static HTML bundle (`--out <dir>`, `--workspace`)                                                                                                                                             |
 
 If the data of the workspace is older than Atelier, every command that opens it stops with exit code 1 and prints instructions for your coding agent. See [Upgrades](../explanation/architecture.md#upgrades).
 

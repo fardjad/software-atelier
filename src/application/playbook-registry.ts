@@ -1,9 +1,13 @@
 import {
+  type CollectionSpec,
+  collectionsOf,
   type Operation,
   type PlaybookBundle,
   type RoleCatalog,
   roleCatalogOf,
 } from "../model/index.ts";
+import { type Contributor, contributorOf } from "./contributors.ts";
+import { contributorIdProblem, operationNameProblem } from "./core-commands.ts";
 import { applyChangeSet } from "./operations/apply-change-set.ts";
 
 const CORE = "";
@@ -25,20 +29,50 @@ export class PlaybookRegistry {
 
   register(bundle: PlaybookBundle): void {
     const id = bundle.manifest.id;
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) {
-      throw new Error(
-        `Invalid playbook id "${id}": must match /^[a-z0-9][a-z0-9-]*$/.`,
-      );
+    const problem = contributorIdProblem(id);
+    if (problem) throw new Error(problem);
+    const known = this.#bundles.get(id);
+    if (known && known !== bundle) {
+      throw new Error(`There is already a Playbook or an extension "${id}".`);
     }
     this.#assertNewOperations(bundle.operations ?? [], id, null);
     this.#assertRolesFit(bundle);
     this.#bundles.set(id, bundle);
   }
 
-  /** Registers operations that work with every Playbook. */
+  /** Registers operations that work with every Playbook. The owner is the id of an extension. */
   registerOperations(owner: string, operations: readonly Operation[]): void {
+    const problem = owner === CORE ? null : contributorIdProblem(owner);
+    if (problem) throw new Error(problem);
     this.#assertNewOperations(operations, null, owner);
     this.#operations.set(owner, operations);
+  }
+
+  /** The operations of Core. */
+  coreOperations(): readonly Operation[] {
+    return this.#operations.get(CORE) ?? [];
+  }
+
+  /** Every Playbook and extension that has something for a command and for routes. */
+  contributors(): readonly Contributor[] {
+    const ids = new Set([
+      ...this.#bundles.keys(),
+      ...[...this.#operations.keys()].filter((id) => id !== CORE),
+    ]);
+    return [...ids].map((id) => {
+      const bundle = this.#bundles.get(id);
+      return contributorOf(
+        id,
+        bundle?.manifest,
+        bundle,
+        this.#operations.get(id),
+      );
+    });
+  }
+
+  /** The collections for an initiative: those of its Playbook, and of the extensions of it. */
+  collections(playbookId: string): readonly CollectionSpec[] {
+    return collectionsOf(this.list(), playbookId);
   }
 
   /** The operations for an initiative, or for all of them if no Playbook is given. */
@@ -88,11 +122,8 @@ export class PlaybookRegistry {
     );
     for (const operation of operations) {
       const { name } = operation;
-      if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
-        throw new Error(
-          `Invalid operation name "${name}": must match /^[a-z0-9][a-z0-9-]*$/.`,
-        );
-      }
+      const problem = operationNameProblem(name);
+      if (problem) throw new Error(problem);
       // Two Playbooks can share an operation, but a name always means the same one.
       const other = taken.get(name);
       if (other && other !== operation) {

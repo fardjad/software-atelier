@@ -23,17 +23,23 @@ export function initiativeIdProblem(id: string): string | null {
     : `"${id}" cannot be an id. Use lowercase letters, digits, and single hyphens between them, such as payment-api.`;
 }
 
-/** Makes an id from a title, such as `payment-api` from "Payment API". */
-export function initiativeIdFrom(title: string): string {
+/** Makes an id from a title. It is empty if the title has no letter or digit that fits. */
+export function readableIdFrom(title: string): string {
   const id = title
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, MAX_ID_LENGTH)
     .replace(/^-+|-+$/g, "");
-  return id || FALLBACK_ID;
+  if (id.length <= MAX_ID_LENGTH) return id;
+  // The end of the last word that fits completely, or a part of a very long word.
+  const end = id.lastIndexOf("-", MAX_ID_LENGTH);
+  return id.slice(0, end > 0 ? end : MAX_ID_LENGTH);
 }
+
+/** Such as `payment-api` from "Payment API". */
+export const initiativeIdFrom = (title: string): string =>
+  readableIdFrom(title) || FALLBACK_ID;
 
 /** The time as it is in a local name, or null if it is not a time. */
 const compact = (createdAt: unknown): string | null => {

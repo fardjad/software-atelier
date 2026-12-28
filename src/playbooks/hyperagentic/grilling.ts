@@ -46,7 +46,7 @@ function roundOf(sourceId: string, records: CollectionRecordsMap) {
     : null;
 }
 
-const PLAN_CHECKS = `This is a plan. Read its steps with \`atelier record get default --collection plan\`, and go through them in their order:
+const PLAN_CHECKS = `This is a plan. Read its steps with \`atelier hyperagentic record get plan\`, and go through them in their order:
 - Does each step have what it needs, or does a later step create it? Compare with \`dependsOn\`.
 - Does everything still work after each step, also for the agent that executes the plan at that moment?
 - Which code, stored data, command, or document is affected, but in no step?
@@ -118,7 +118,7 @@ function roundTask(grilling: Grilling, records: CollectionRecordsMap): NewTask {
     parts.push(`The user wants you to look at this: ${note}`);
   if (part === "interview" && last) {
     parts.push(
-      `What the earlier rounds found is in \`atelier record get ${grilling.id} --collection grillings\`.`,
+      `What the earlier rounds found is in \`atelier hyperagentic record get grillings ${grilling.id}\`.`,
     );
   }
   if (part === "interview" && answers.length > 0) {

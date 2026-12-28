@@ -16,7 +16,7 @@ export const DEFAULT_PAGE_TEMPLATES: readonly PageTemplate[] = [
     defaultSummary:
       "What problem is worth solving, who is affected, and today's observable baseline reality (strictly no solution or architecture decisions).",
     guidance:
-      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here. Use Split Out Solutions to move solution choices to Discuss & Decide linked back to this problem. Never write plain-text Open Questions in Markdown; publish open questions via `atelier record upsert --collection questions` so they appear in the Open Questions block.",
+      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here. Use Split Out Solutions to move solution choices to Discuss & Decide linked back to this problem. Never write plain-text Open Questions in Markdown; publish open questions via `atelier hyperagentic record upsert questions` so they appear in the Open Questions block.",
     initialBody: `## Problem Statement
 
 Describe the concrete pain, failure mode, or opportunity — without prescribing a fix or architecture.
@@ -201,7 +201,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     defaultSummary:
       "Collapsible mindmap of design-tree topics, frontiers, and settled branches.",
     guidance:
-      "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]`. Never pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and publish structured Open Questions via `atelier record upsert --collection questions` for each active branch. Every question prompt must include concrete problem context and before/after examples so the human can decide without asking for clarification.",
+      "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]`. Never pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and publish structured Open Questions via `atelier hyperagentic record upsert questions` for each active branch. Every question prompt must include concrete problem context and before/after examples so the human can decide without asking for clarification.",
     initialBody: `## Problem & Scope
 
 - [frontier] **Core user workflow**: What is the primary end-to-end flow we must get right first?
@@ -232,7 +232,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
           "Publish structured questions for every [frontier] branch whose prerequisites are settled.",
         signalAction: "grill",
         prompt:
-          "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, publish structured Atelier questions via `atelier record upsert --collection questions` for genuine decisions, and update branch tags as verdicts settle.",
+          "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, publish structured Atelier questions via `atelier hyperagentic record upsert questions` for genuine decisions, and update branch tags as verdicts settle.",
       },
     ],
     capabilities: {
@@ -703,7 +703,7 @@ What forced this decision.
     defaultSummary:
       "Self-contained build specification: intent, invariants, constraints, and deterministic checks.",
     guidance:
-      "Keep the active Executable Plan minimal: list only unexecuted (upcoming or on-hold) slices, plus ongoing invariants, documentation updates, and verification checks. Always account for updating affected project documentation (README, docs/, references, API/CLI docs) when behavior or architecture changes. Add a step with the role `reviewer` after risky or larger code changes. Mark deferred items `on-hold` so the agent skips them. Once work is executed and verified, archive completed steps and submit the build report via `atelier record upsert --collection report --id default`.",
+      "Keep the active Executable Plan minimal: list only unexecuted (upcoming or on-hold) slices, plus ongoing invariants, documentation updates, and verification checks. Always account for updating affected project documentation (README, docs/, references, API/CLI docs) when behavior or architecture changes. Add a step with the role `reviewer` after risky or larger code changes. Mark deferred items `on-hold` so the agent skips them. Once work is executed and verified, archive completed steps and submit the build report via `atelier hyperagentic record upsert report`.",
     initialBody: `## Intent & Scope
 
 State the exact outcome and why it matters.
@@ -732,7 +732,7 @@ State the exact outcome and why it matters.
 
 ## Mandatory Post-Build Report
 
-After all verification checks pass and affected project docs are updated, submit the build report via \`atelier record upsert --collection report --id default --json '...'\`.`,
+After all verification checks pass and affected project docs are updated, submit the build report via \`atelier hyperagentic record upsert report --json '...'\`.`,
     autoScaffold: true,
     blocks: [
       "guidance-banner",

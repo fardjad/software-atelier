@@ -35,6 +35,8 @@ export interface CollectionSpec<
   readonly validate: (data: unknown) => T;
   readonly summarize: (record: T, id: string) => CollectionRecordSummary;
   readonly archiveRelevance?: CollectionArchiveRelevance;
+  /** The field that a new record without an id gets its id from, such as its title. */
+  readonly idFrom?: string;
   /**
    * The part of a record that other artifacts build on. They drift only if it changes. The
    * default is the whole record.

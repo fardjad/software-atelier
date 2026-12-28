@@ -122,13 +122,13 @@ async function setup() {
       archivedSteps,
     });
   const api = (method: string, path: string, body: object = {}) =>
-    app.request(path, {
+    app.request(`/api/initiatives/a/${path}`, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
   const plan = (method: string, path: string, body?: object) =>
-    api(method, `/api/ext/hyperagentic/${path}`, body);
+    api(method, `playbooks/hyperagentic/${path}`, body);
   const execute = async (...stepIds: string[]) => {
     const res = await plan(
       "POST",
@@ -608,7 +608,7 @@ describe("agents that the user runs", () => {
     await execute();
     expect(await claimAs("critic", ["reviewer"])).toBeNull();
     const change = (name: string, roles: readonly string[]) =>
-      api("PATCH", "/api/external-agents/critic", { name, roles });
+      api("PATCH", "external-agents/critic", { name, roles });
     expect((await change("Maker", ["implementer"])).status).toBe(200);
     // Its listener still runs with the old command, and says the same as before.
     const agent = async () =>
@@ -718,7 +718,7 @@ describe("agents that the user runs", () => {
     );
     await listen("claude", undefined, -1);
     expect(await statusOf("claude")).toBe("away");
-    const res = await api("DELETE", "/api/external-agents/claude");
+    const res = await api("DELETE", "external-agents/claude");
     expect(res.status).toBe(200);
     expect(await service.listExternalAgents()).toEqual([]);
   });
@@ -783,7 +783,7 @@ describe("the order of steps", () => {
     await plan("PATCH", "plan/steps/a", { status: "pending" });
     const { signal } = await execute();
     const first = `${signal?.id}.1`;
-    await api("POST", `/api/signals/${signal?.id}/cancel`, { taskId: first });
+    await api("POST", `signals/${signal?.id}/cancel`, { taskId: first });
     expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
 
     await execute();
@@ -975,7 +975,7 @@ describe("choosing an agent", () => {
     const target = { kind: "page", id: "goals" };
     const comment = async (body: string, agent?: string) =>
       (await (
-        await api("POST", "/api/comments", {
+        await api("POST", "comments", {
           phase: "discover",
           target,
           body,
@@ -985,7 +985,7 @@ describe("choosing an agent", () => {
       ).json()) as { id: string };
     const first = await comment("one", "architect");
     await comment("two");
-    await api("POST", "/api/comments/flush");
+    await api("POST", "comments/send");
     const editor = await claim("editor");
     expect(editor?.ids).toEqual(["two"]);
     // The page is in use, so the architect waits for the editor.
@@ -996,11 +996,11 @@ describe("choosing an agent", () => {
     await architect?.finish("failed");
 
     // What was left open can go to another agent, or to Auto with an empty choice.
-    await api("POST", `/api/comments/${first.id}/send-again`, {
+    await api("POST", `comments/${first.id}/send-again`, {
       agent: "assistant",
     });
     await (await claim("assistant"))?.finish("skipped");
-    await api("POST", `/api/comments/${first.id}/send-again`, { agent: "" });
+    await api("POST", `comments/${first.id}/send-again`, { agent: "" });
     expect((await claim("editor"))?.ids).toEqual(["one"]);
   });
 

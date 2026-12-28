@@ -149,9 +149,7 @@ function FallbackInitiativeHome({
               >
                 {phase.label}
               </button>
-              <p className="at-text-support mt-1 text-xs">
-                {phase.frontPage.goal}
-              </p>
+              <p className="at-text-support mt-1 text-xs">{phase.cover.goal}</p>
               <div className="mt-3 space-y-1">
                 {pages.map((p) => (
                   <button
@@ -191,10 +189,10 @@ function FallbackPhaseCover({
     <div className="mx-auto max-w-4xl space-y-5 pb-8">
       <div className="at-surface border p-6">
         <h2 className="text-lg font-bold tracking-tight">{phase.label}</h2>
-        <p className="at-text-support mt-1.5 text-sm">{phase.frontPage.goal}</p>
-        {phase.frontPage.instructions && (
+        <p className="at-text-support mt-1.5 text-sm">{phase.cover.goal}</p>
+        {phase.cover.instructions && (
           <p className="at-text-muted mt-2 text-xs">
-            {phase.frontPage.instructions}
+            {phase.cover.instructions}
           </p>
         )}
       </div>

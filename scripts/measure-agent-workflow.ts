@@ -137,7 +137,7 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
   const pages = [];
   for (const slug of PAGES) {
     const page = JSON.parse(
-      await agent.run("get-page", slug, "--no-guidance"),
+      await agent.run("page", "get", slug, "--no-guidance"),
     ) as { readonly revision: string };
     pages.push({ slug, revision: page.revision, patches: [USE_TEN] });
   }
@@ -200,7 +200,7 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
 
   const agent = new Agent(workspace);
   const { artifact, directDownstreams } = JSON.parse(
-    await agent.run("context", "--for", "record:decisions:dec-expiry"),
+    await agent.run("artifact", "get", "record:decisions:dec-expiry"),
   ) as {
     readonly artifact: { readonly revision: string };
     readonly directDownstreams: readonly string[];
@@ -208,13 +208,12 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
   const pages = [];
   for (const slug of directDownstreams.map((id) => id.slice(5))) {
     const page = JSON.parse(
-      await agent.run("get-page", slug, "--no-guidance"),
+      await agent.run("page", "get", slug, "--no-guidance"),
     ) as { readonly revision: string };
     pages.push({ slug, revision: page.revision, patches: [USE_TEN] });
   }
   await agent.run(
-    "operation",
-    "run",
+    "hyperagentic",
     "incorporate-decision",
     "--json",
     JSON.stringify({

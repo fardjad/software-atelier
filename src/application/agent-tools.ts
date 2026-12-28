@@ -109,7 +109,7 @@ function applyOne<T extends ToolSettings>(
   }
   if (!found) {
     throw new Error(
-      `Nothing matches "${pattern}". "atelier agents tools" lists all names. The tools of an MCP server are known after it was connected once.`,
+      `Nothing matches "${pattern}". "atelier role tools" lists all names. The tools of an MCP server are known after it was connected once.`,
     );
   }
   return { ...settings, skillsOff, mcpTools };

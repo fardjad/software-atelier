@@ -40,7 +40,9 @@ import type { ControllerSetup } from "./protocol.ts";
 import { createRunHistory, MAX_KEPT } from "./run-history.ts";
 import { createUsageLog, type UsageEntry } from "./usage-log.ts";
 
-const PATH = "/api/agents/";
+/** `/controller`, `/agents/state`, `/agents/console/<instance>`, or `/agents/record/<group>`. */
+const PATH =
+  /^\/api\/initiatives\/([^/]+)\/(?:(controller)|agents\/(state|console|record)(?:\/([^/]+))?)$/;
 const PUBLISH_MS = 60;
 
 type Socket = Bun.ServerWebSocket<AgentsSocketData>;
@@ -216,7 +218,7 @@ export function createAgentHub(options: {
   const { service, events, workspaceDir } = options;
   const cwd = dirname(workspaceDir);
   const keyExtensions = options.extensions.flatMap((x) =>
-    x.path && x.module.modelKeys ? [{ name: x.namespace, module: x.path }] : [],
+    x.path && x.module.modelKeys ? [{ name: x.id, module: x.path }] : [],
   );
   /** By local name, because another initiative can have the same id later. */
   const rooms = new Map<string, Room>();
@@ -885,17 +887,17 @@ export function createAgentHub(options: {
   };
 
   const connect = async (
-    { pathname, searchParams }: URL,
+    [, inPath = "", controller, section = controller, id]: RegExpExecArray,
+    searchParams: URLSearchParams,
     request: Request,
     server: Server<AgentsSocketData>,
   ): Promise<Response | undefined> => {
-    const [section, id] = pathname.slice(PATH.length).split("/");
-    const initiativeId = searchParams.get("initiative");
+    const initiativeId = decodeURIComponent(inPath);
     const controllerId = searchParams.get("controller");
     // Before an upgrade of the workspace, nothing is found, and a controller gets the reason.
-    const initiative = initiativeId
-      ? await service.findInitiative(initiativeId).catch(() => null)
-      : null;
+    const initiative = await service
+      .findInitiative(initiativeId)
+      .catch(() => null);
     if (section === "record" && id && initiative) {
       return history
         .read(initiative.localName, id)
@@ -903,7 +905,7 @@ export function createAgentHub(options: {
         .catch(() => new Response("Not Found", { status: 404 }));
     }
     let data: AgentsSocketData | undefined;
-    if (section === "controller" && initiativeId && controllerId) {
+    if (section === "controller" && controllerId) {
       const code = searchParams.get("code");
       const kind = "controller";
       data = { kind, initiative, initiativeId, controllerId, code };
@@ -920,9 +922,8 @@ export function createAgentHub(options: {
   return {
     upgrade: (request, server) => {
       const url = new URL(request.url);
-      return url.pathname.startsWith(PATH)
-        ? connect(url, request, server)
-        : null;
+      const path = PATH.exec(url.pathname);
+      return path ? connect(path, url.searchParams, request, server) : null;
     },
     websocket: {
       maxPayloadLength: 16 * 1024 * 1024,

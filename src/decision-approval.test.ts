@@ -39,11 +39,14 @@ async function setup() {
     selfDev: false,
   });
   const post = async (path: string, body: object) => {
-    const res = await app.request(`/api/${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const res = await app.request(
+      `/api/initiatives/${id}/playbooks/hyperagentic/${path}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
     return { status: res.status, body: await res.json() };
   };
   const save = async (data: object) =>
@@ -142,7 +145,7 @@ test("it is recorded whether an answer came from the browser or the CLI", async 
   };
   const question = { title: "Which?", options };
   await agent.upsertRecord("questions", question, "browser");
-  await post("ext/hyperagentic/questions/browser/answer", {
+  await post("questions/browser/answer", {
     selectedOptionIds: ["ten"],
   });
   // An agent cannot claim that its answer came from the browser.
@@ -169,7 +172,7 @@ test("the user accepts the version they see with a button", async () => {
   const seen = (await agent.getRecord("decisions", "d"))?.revision;
   await save({ ...PROPOSAL, verdict: "A different one" });
   const accept = (revision?: string) =>
-    post("ext/hyperagentic/decisions/d/accept", { revision });
+    post("decisions/d/accept", { revision });
   expect((await accept(seen)).status).toBe(409);
 
   const now = (await agent.getRecord("decisions", "d"))?.revision;
@@ -235,7 +238,7 @@ test("only the user confirms an approval, and nothing that depends on it drifts"
       .map((n) => n.id);
 
   const confirm = (id: string, revision?: string) =>
-    post(`ext/hyperagentic/decisions/${id}/confirm`, { revision });
+    post(`decisions/${id}/confirm`, { revision });
   expect((await confirm("d", "outdated")).status).toBe(409);
   expect((await confirm("later", (await read("later"))?.revision)).status).toBe(
     409,
@@ -320,7 +323,7 @@ test("only the user replaces a decision, and what builds on it is reported", asy
   expect(conflicts[0]?.reason).toContain("replaced by new");
 
   const { revision } = (await agent.getRecord("decisions", "d")) ?? {};
-  await post("ext/hyperagentic/decisions/d/confirm", { revision });
+  await post("decisions/d/confirm", { revision });
   const { data } = (await agent.getRecord("decisions", "d")) ?? {};
   expect(data?.replacement).toMatchObject({
     approval: { ...approval, confirmedAt: expect.any(String) },

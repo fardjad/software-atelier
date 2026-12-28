@@ -1,8 +1,8 @@
 # Executable plan and build report contract
 
-## Executable plan (`atelier record upsert --collection plan --id default`)
+## Executable plan (`atelier hyperagentic record upsert plan`)
 
-Read the active plan with `atelier record get default --collection plan` and write updates with `atelier record upsert --collection plan --id default --json <path-or-json>`.
+Read the active plan with `atelier hyperagentic record get plan` and write updates with `atelier hyperagentic record upsert plan --json <path-or-json>`.
 
 Frame plans around intent, domain invariants, explicit constraints, and deterministic verification checks ("constraints before instructions"):
 
@@ -10,7 +10,7 @@ Frame plans around intent, domain invariants, explicit constraints, and determin
 - `constraints`: explicit boundaries and non-goals.
 - `invariants`: domain rules that must always hold.
 - `steps`: high-level implementation slices (not line-by-line micromanagement), including updating affected project documentation (`README.md`, `docs/`, `references/`, CLI/API docs), each with `status` (`pending`, `in-progress`, `done`, `on-hold`, `waiting`, or `blocked`). Also give each step:
-  - `role`: the one role that does it. `atelier agents list` shows them. Never put the name of a model or of an agent such as Claude Code into a plan. Use `implementer` if the approach is known and `engineer` if it needs design along the way. If you cannot tell, ask the user and leave it out. Add a step for the `reviewer` that depends on the code steps if their changes are risky or larger, because nobody reviews the code otherwise. The plan page says so if there is none
+  - `role`: the one role that does it. `atelier role list` shows them. Never put the name of a model or of an agent such as Claude Code into a plan. Use `implementer` if the approach is known and `engineer` if it needs design along the way. If you cannot tell, ask the user and leave it out. Add a step for the `reviewer` that depends on the code steps if their changes are risky or larger, because nobody reviews the code otherwise. The plan page says so if there is none
   - `dependsOn`: the ids of the steps that have to be done first
   - `acceptance`: what has to be true when the step is done, with commands in backticks. Split a step only if each part can be checked separately
 - `checks`: deterministic commands (`invariant`, `fitness-function`, `acceptance`, `property`, and doc format/lint checks when docs change).
@@ -34,15 +34,15 @@ Add `--next "..."` to a result to tell the next agent what it could not see in t
 
 These commands show the work of others without their whole history:
 
-- `atelier overview` prints one line for each step, with its status, the files it touched, and the size of what you can open. `atelier overview <step-id>` prints only related and running steps
-- `atelier result <step-id>` prints what was done and what changed
-- `atelier result <step-id> --changes [--file <name>]` prints the changes themselves, or those of one file, page, or record. They stay on the machine where the work was done
+- `atelier result list` prints one line for each step, with its status, the files it touched, and the size of what you can open. `atelier result list <step-id>` prints only related and running steps
+- `atelier result get <step-id>` prints what was done and what changed
+- `atelier result get <step-id> --changes [--file <name>]` prints the changes themselves, or those of one file, page, or record. They stay on the machine where the work was done
 
 A step that depends on finished steps already comes with their results, in `context`.
 
-If a step fails or waits, continue with the steps that do not depend on it. Let a step that depends on a waiting step wait for the same question. Skip a step that depends on a failed step, and say so in the reason. `atelier ack` closes the remaining tasks but does not mark their steps as done.
+If a step fails or waits, continue with the steps that do not depend on it. Let a step that depends on a waiting step wait for the same question. Skip a step that depends on a failed step, and say so in the reason. `atelier signal finish` closes the remaining tasks but does not mark their steps as done.
 
-## Build report (`atelier record upsert --collection report --id default`)
+## Build report (`atelier hyperagentic record upsert report`)
 
 Submit only after verification checks run:
 

@@ -263,7 +263,7 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
             location: artifactId,
             message: `No page links to the accepted decision "${id}".`,
             suggestion:
-              "Link it with `atelier operation run incorporate-decision`, or save it with `affectsNoPage: true` and say why in the rationale.",
+              "Link it with `atelier hyperagentic incorporate-decision`, or save it with `affectsNoPage: true` and say why in the rationale.",
           },
         ];
       },
@@ -323,7 +323,7 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
           location: artifactId,
           message: `Plan "${plan.title}" has ${open} unfinished step(s), but no page shows it in the browser.`,
           suggestion:
-            "Create one with `atelier upsert-page --phase plan --type executable-plan`.",
+            "Create one with `atelier page upsert --phase plan --type executable-plan`.",
         },
       ];
     });

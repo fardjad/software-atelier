@@ -225,7 +225,13 @@ describe("the id of an initiative", () => {
     const dir = await folder();
     const { service } = open(dir);
     await service.createInitiative({ title: "Payments" });
-    const again = await cli(dir, "new-initiative", "--title", "Payments!");
+    const again = await cli(
+      dir,
+      "initiative",
+      "create",
+      "--title",
+      "Payments!",
+    );
     expect(again.code).toBe(1);
     expect(again.stderr).toContain('"payments"');
     expect(again.stderr).toContain("--id");
@@ -271,23 +277,23 @@ describe("a workspace without an initiative", () => {
     );
     const heard = new Response(listener.stdout).text();
 
-    const shown = await fetch(`${url}/api/snapshot`);
+    const shown = await fetch(`${url}/api/initiatives/payments`);
     expect(shown.status).toBe(404);
-    expect(await shown.json()).toMatchObject({ noInitiative: true });
+    expect(await shown.json()).toMatchObject({ initiativeNotFound: true });
     const results = await Promise.all(
       [
         ["drift"],
         ["outline"],
-        ["upsert-page", "--slug", "p", "--phase", "discuss", "--title", "P"],
+        ["page", "upsert", "--slug", "p", "--phase", "discuss", "--title", "P"],
       ].map((args) => cli(dir, ...args)),
     );
     for (const { code, stderr } of results) {
       expect(code).toBe(1);
       expect(stderr).toContain("no initiative yet");
     }
-    const list = await cli(dir, "list-initiatives");
+    const list = await cli(dir, "initiative", "list");
     expect(JSON.parse(list.stdout)).toEqual({ initiatives: [] });
-    expect((await cli(dir, "list-playbooks")).code).toBe(0);
+    expect((await cli(dir, "playbook", "list")).code).toBe(0);
     expect(
       (await (await fetch(`${url}/api/initiatives`)).json()).playbooks,
     ).not.toBeEmpty();
@@ -299,7 +305,7 @@ describe("a workspace without an initiative", () => {
     });
     expect(created.status).toBe(201);
     expect(await initiativesIn(dir)).toEqual(["payments"]);
-    expect((await fetch(`${url}/api/snapshot`)).status).toBe(200);
+    expect((await fetch(`${url}/api/initiatives/payments`)).status).toBe(200);
     // The listener waited for it.
     const { service } = open(dir);
     await service.emitSignal({ tasks: [{ action: "x", message: "Go" }] });
@@ -312,7 +318,7 @@ describe("a workspace without an initiative", () => {
     expect((await cli(dir, "init", "--title", "Payments")).code).toBe(0);
     const again = await cli(dir, "init", "--title", "Billing");
     expect(again.code).toBe(1);
-    expect(again.stderr).toContain("new-initiative");
+    expect(again.stderr).toContain("initiative create");
     expect(await initiativesIn(dir)).toEqual(["payments"]);
   }, 20_000);
 });
@@ -466,7 +472,8 @@ describe("the data of an initiative on this machine", () => {
           "no initiative yet",
         );
       }
-      expect(listener.proc.exitCode).toBeNull();
+      const ended = listener.proc.exitCode !== null;
+      expect(ended ? await listener.err : "").toBe("");
       await back();
 
       expect(await localDataOf(dir, first)).toMatchObject({
@@ -501,7 +508,7 @@ describe("a copied folder", () => {
     const file = join(dir, "initiatives", "copy", "initiative.json");
     const before = await Bun.file(file).text();
 
-    const { stdout } = await cli(dir, "list-initiatives");
+    const { stdout } = await cli(dir, "initiative", "list");
     const listed = JSON.parse(stdout);
     expect(listed.initiatives.map((i: Initiative) => i.id)).toEqual([
       "payments",
@@ -509,7 +516,7 @@ describe("a copied folder", () => {
     expect(listed.refusedInitiatives[0].id).toBe("copy");
     expect(listed.refusedInitiatives[0].reason).toContain("createdAt");
     const url = await serve(dir);
-    const snapshot = await (await fetch(`${url}/api/snapshot`)).json();
+    const snapshot = await (await fetch(`${url}/api/initiatives`)).json();
     expect(snapshot.refusedInitiatives).toHaveLength(1);
     const outline = await cli(dir, "outline", "--initiative", "copy");
     expect(outline.code).toBe(1);

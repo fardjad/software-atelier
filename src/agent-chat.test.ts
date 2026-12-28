@@ -135,7 +135,7 @@ describe("typing to an agent", () => {
         "Shorten the goals",
         "Is the rest fine?",
       ]);
-      const { entries } = await get(`/api/agents/record/${group.id}`);
+      const { entries } = await get(`agents/record/${group.id}`);
       expect(
         entries.filter((e: { kind: string }) => e.kind === "user"),
       ).toEqual([
@@ -341,14 +341,14 @@ describe("typing to an agent", () => {
     });
     const id = waiting.waitsFor?.id ?? "";
     const answerOnPage = () =>
-      fetch(`${editor.url()}/api/ext/hyperagentic/questions/${id}/answer`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-atelier-initiative": editor.initiativeId,
+      fetch(
+        `${editor.url()}/api/initiatives/${editor.initiativeId}/playbooks/hyperagentic/questions/${id}/answer`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ selectedOptionIds: ["option-2"] }),
         },
-        body: JSON.stringify({ selectedOptionIds: ["option-2"] }),
-      });
+      );
     const signals = async () => (await editor.user.getSnapshot()).signals;
     return { ...editor, sent, waiting, id, answerOnPage, signals };
   };

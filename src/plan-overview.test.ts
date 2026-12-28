@@ -300,7 +300,7 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
   const post = async (path: string, body: object = {}) =>
     (
       await fetch(
-        `${web.url()}/api/ext/hyperagentic/${path}?initiative=${initiativeId}`,
+        `${web.url()}/api/initiatives/${initiativeId}/playbooks/hyperagentic/${path}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

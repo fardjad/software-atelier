@@ -1,4 +1,4 @@
-/** Why there is no initiative to work with. */
+/** Why there is no initiative to work with, and why an id cannot be used. */
 
 export class NoInitiativeError extends Error {
   constructor() {
@@ -17,6 +17,14 @@ export class InitiativeNotFoundError extends Error {
   ) {
     super(reason ?? `Initiative "${id}" not found`);
     this.name = "InitiativeNotFoundError";
+  }
+}
+
+/** A new record cannot get its id from its title, so somebody has to choose one. */
+export class RecordIdError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RecordIdError";
   }
 }
 

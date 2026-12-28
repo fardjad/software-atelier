@@ -1,18 +1,28 @@
 #!/usr/bin/env bun
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
-import { runAgentsCommand } from "./application/agents-command.ts";
+import { type ParseArgsConfig, parseArgs } from "node:util";
 import {
   AtelierService,
   LISTENING_TTL_MS,
 } from "./application/atelier-service.ts";
+import { runContributorCommand } from "./application/contributor-command.ts";
+import {
+  allOperationsOf,
+  describeOperation,
+} from "./application/contributors.ts";
+import { actionsOf, isCoreCommand } from "./application/core-commands.ts";
 import {
   InitiativeIdError,
   InitiativeNotFoundError,
   NoInitiativeError,
+  RecordIdError,
 } from "./application/initiative-errors.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
+import {
+  listExternalAgentsText,
+  runRoleCommand,
+} from "./application/role-command.ts";
 import {
   findSource,
   overviewText,
@@ -86,7 +96,7 @@ async function printEmbeddedSkill(
     baseContent = await skillFile.text();
   }
   const fragments = [
-    formatOperations(registry.operations()),
+    formatOperations(registry),
     ...registry.list().map((b) => b.manifest.skillFragment?.trim()),
   ].filter((f): f is string => Boolean(f));
   const full =
@@ -98,19 +108,30 @@ async function printEmbeddedSkill(
   process.stdout.write(full);
 }
 
-function formatOperations(operations: readonly Operation[]): string | null {
-  if (operations.length === 0) return null;
+function formatOperations(registry: PlaybookRegistry): string {
+  const table = (operations: readonly Operation[]) => [
+    "",
+    "| Operation | What it does |",
+    "| --- | --- |",
+    ...operations.map((op) => `| \`${op.name}\` | ${op.description} |`),
+  ];
   return [
     "## Operations",
     "",
     "An operation does in one call what otherwise takes several. If it reports a conflict, it changed nothing. Read what the conflict is about, correct the input, and run it again.",
     "",
-    "- Show the input and the result with `atelier operation describe <name>`.",
-    "- Run it with `atelier operation run <name> --json <path-or-json>`.",
-    "",
-    "| Operation | What it does |",
-    "| --- | --- |",
-    ...operations.map((op) => `| \`${op.name}\` | ${op.description} |`),
+    "Those of Core work in every initiative. Show the input and the result with `atelier operation describe <name>`, and run one with `atelier operation run <name> --json <path-or-json>`.",
+    ...table(registry.coreOperations()),
+    ...registry.contributors().flatMap((contributor) => {
+      const { id, name, playbookId } = contributor;
+      const operations = allOperationsOf(contributor);
+      if (operations.length === 0) return [];
+      return [
+        "",
+        `Those of ${name} ${playbookId ? `work in initiatives with the Playbook \`${playbookId}\`` : "work in every initiative"}. Show the input and the result with \`atelier ${id} <operation> --help\`, and run one with \`atelier ${id} <operation> --json <path-or-json>\`.`,
+        ...table(operations),
+      ];
+    }),
   ].join("\n");
 }
 
@@ -127,7 +148,7 @@ async function printVersion(): Promise<void> {
   console.log(`${pkg.name ?? "software-atelier"} ${pkg.version ?? "0.0.0"}`);
 }
 
-function buildRearmListenerCommand(
+function listenAgainCommand(
   workspaceFlag: string | undefined,
   target?: SignalTarget,
   agent?: Omit<ExternalAgent, "listeningUntil">,
@@ -187,7 +208,7 @@ function parseClaimForMs(minutes: string | undefined): number | undefined {
   if (minutes === undefined) return undefined;
   const value = Number(minutes);
   if (!Number.isFinite(value) || value <= 0) {
-    throw new Error("--lease must be a positive number of minutes.");
+    throw new Error("--claim-for must be a positive number of minutes.");
   }
   return value * 60_000;
 }
@@ -204,20 +225,176 @@ async function readJsonArg(value: string): Promise<unknown> {
   return JSON.parse(value);
 }
 
-/** Commands that concern the whole workspace instead of one initiative. */
 const DEFAULT_PORT = 4173;
 
+/** Commands that concern the whole workspace instead of one initiative. */
 const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
   "serve",
   "init",
   "finish",
-  "renew",
-  "release",
-  "list-playbooks",
-  "list-initiatives",
-  "new-initiative",
-  "use-initiative",
+  "signal finish",
+  "signal renew",
+  "signal release",
+  "playbook list",
+  "initiative list",
+  "initiative create",
+  "initiative open",
 ]);
+
+const unknownCommand = (words: readonly string[]) =>
+  new Error(
+    `There is no command "${["atelier", ...words].join(" ")}". \`atelier --help\` lists all commands, and \`atelier --skill\` has the instructions for agents.`,
+  );
+
+const OPTIONS = {
+  allowPositionals: true,
+  options: {
+    workspace: { type: "string", short: "w" },
+    initiative: { type: "string" },
+    port: { type: "string", short: "p" },
+    "self-dev": { type: "boolean", default: false },
+    help: { type: "boolean", short: "h", default: false },
+    strict: { type: "boolean", default: false },
+    all: { type: "boolean", default: false },
+    verbose: { type: "boolean", default: false },
+    "no-guidance": { type: "boolean", default: false },
+    format: { type: "string" },
+    target: { type: "string" },
+    once: { type: "boolean", default: false },
+    claim: { type: "string" },
+    as: { type: "string" },
+    "waits-for": { type: "string", multiple: true },
+    next: { type: "string" },
+    check: { type: "string", multiple: true },
+    about: { type: "string", multiple: true },
+    agent: { type: "string" },
+    name: { type: "string" },
+    role: { type: "string", multiple: true },
+    changes: { type: "boolean", default: false },
+    file: { type: "string" },
+    "claim-for": { type: "string" },
+    "if-revision": { type: "string" },
+    summary: { type: "string" },
+    title: { type: "string" },
+    goal: { type: "string" },
+    playbook: { type: "string" },
+    phases: { type: "string" },
+    kind: { type: "string" },
+    slug: { type: "string" },
+    phase: { type: "string" },
+    type: { type: "string" },
+    order: { type: "string" },
+    parent: { type: "string" },
+    "depends-on": { type: "string" },
+    body: { type: "string" },
+    id: { type: "string" },
+    collection: { type: "string" },
+    json: { type: "string" },
+    section: { type: "string" },
+    find: { type: "string" },
+    replace: { type: "string" },
+    append: { type: "boolean", default: false },
+    scope: { type: "string" },
+    path: { type: "string" },
+    page: { type: "string" },
+    tree: { type: "string" },
+    limit: { type: "string" },
+    out: { type: "string" },
+    enable: { type: "string" },
+    disable: { type: "string" },
+  },
+} as const satisfies ParseArgsConfig;
+
+type Values = ReturnType<typeof parseArgs<typeof OPTIONS>>["values"];
+
+const HELP = `atelier: a workspace in which you and your agents plan, decide, and review
+
+Usage: atelier <command> [options]
+
+Work with the browser and with agents:
+  serve [--port <n>] [--self-dev]
+  listen --agent <id> --initiative <id> [--name <text>] [--role <role>]... [--target workspace|self-dev] [--once]
+         [--claim-for <minutes>]
+    --agent: who listens, such as claude-code. The user can choose this agent for a task.
+    --initiative: the agent only gets work of this one.
+    --name: what the user sees. Without it, that is the id.
+    --role: a role that the agent takes, such as reviewer. Without it, the agent takes all of them.
+  finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
+         [--check <number>=passed|failed|not-run[: <note>]]... [--about <step-id>]...
+    --next: what the agent that continues should know. Atelier lists the changed files itself.
+    --check: the result of one of the \`checks\` of the task. One that you leave out counts as not run.
+    --about: with failed, an earlier step that has to be done again because of what you found.
+  finish <task-id>... --claim <claim-id> --waits-for <collection>/<id>... [--summary <text>]
+  signal finish <signal-id> --summary <text> [--claim <claim-id>] [--verbose]
+    Marks everything that is left in a signal as done.
+  signal renew <signal-id> --claim <claim-id> [--claim-for <minutes>]
+  signal release <signal-id> [--claim <claim-id>]
+  result list [<step-id>] [--format json]
+  result get <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]
+
+Built-in agents:
+  controller --initiative <id> [--port <n>]
+    Runs the agents of one initiative until you press Ctrl+C. The web app has to run on this port.
+  role list [--format json]
+  role tools [<role>,...|all] [--format json]
+  role set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...] [--format json]
+    Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.
+  agent list [--format json]
+    Lists your own agents that listen or have listened.
+
+Initiatives:
+  init --title <t> [--id <initiative-id>] [--goal <g>] [--playbook <id>]
+  initiative list
+  initiative get
+  initiative create --title <t> [--id <initiative-id>] [--goal <g>] [--playbook <id>]
+  initiative open --id <initiative-id>
+  initiative update [--title <t>] [--goal <g>] [--phases p1,p2]
+  playbook list
+
+Pages:
+  outline
+  page list [--phase <p>] [--verbose]
+  page get <slug> [--no-guidance]
+  page upsert --slug <s> --phase <p> --title <t> [--type <page type>] [--order <n>] [--parent <slug>] [--depends-on a,b]
+              --summary <s> --body <b> [--if-revision <rev>] [--verbose]
+  page patch <slug> [--section <heading> [--append] --replace <text> | --find <old> --replace <new> | --json <edits>]
+             [--if-revision <rev>] [--verbose]
+  page delete --slug <s>
+  page scaffold [--phase <p>] [--verbose]
+    Creates the pages that the templates of the Playbook suggest.
+
+Pages and records:
+  artifact get <id>
+    A page or a record with what it builds on, what builds on it, and its comments. The id is page:<slug> or
+    record:<collection>:<id>.
+  drift [--all]
+  reconcile [--id id1,id2] [--verbose]
+  validate [--strict] [--format json]
+  search <query> [--scope all|docs|workspace] [--path <prefix>] [--phase <p>] [--page <slug>] [--tree <slug>]
+         [--collection <name>] [--kind <csv>] [--limit <n>]
+  operation list
+  operation describe <name>
+  operation run <name> --json <path-or-json>
+
+Iterations and Atelier Impact:
+  iteration list [--verbose]
+  iteration close [--summary <text>] [--verbose]
+  impact get
+  impact save --json <path-or-json> [--verbose]
+  export --out <dir>
+    Writes a website that shows the initiative and cannot change it.
+
+Playbooks and extensions:
+  <id> --help
+    Each Playbook and extension has a command with its records, page templates, phases, and operations.
+
+Options:
+  --workspace <dir>   The folder of the workspace. Without it, .atelier
+  --initiative <id>   Read or change this initiative instead of the open one
+  --skill             Print the instructions for agents, including extensions with --workspace
+  --version, -V       Print version and exit
+  --help, -h          Show this help
+`;
 
 export interface RunCliOptions {
   readonly playbooks?: readonly PlaybookBundle[];
@@ -245,149 +422,43 @@ export async function runCli(
   }
 
   if (!command || command === "--help" || command === "-h") {
-    console.log(`atelier — Core human-agent workspace & signaling CLI
-
-Usage: atelier <command> [options]
-
-Core Commands:
-  serve [--workspace <dir>] [--port <n>] [--self-dev]
-  listen --agent <id> --initiative <id> [--name <text>] [--role <role>]... [--target workspace|self-dev] [--once]
-         [--lease <minutes>] [--workspace <dir>]
-    --agent: who listens, such as claude-code. The user can choose this agent for a task.
-    --initiative: the agent only gets work of this one.
-    --name: what the user sees. Without it, that is the id.
-    --role: a role that the agent takes, such as reviewer. Without it, the agent takes all of them.
-  finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
-         [--check <number>=passed|failed|not-run[: <note>]]... [--about <step-id>]... [--workspace <dir>]
-    --next: what the agent that continues should know. Atelier lists the changed files itself.
-    --check: the result of one of the \`checks\` of the task. One that you leave out counts as not run.
-    --about: with failed, an earlier step that has to be done again because of what you found.
-  finish <task-id>... --claim <claim-id> --waits-for <collection>/<id>... [--summary <text>] [--workspace <dir>]
-  overview [<step-id>] [--format json] [--workspace <dir>]
-  result <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]] [--workspace <dir>]
-  ack <signal-id> --summary <text> [--claim <claim-id>] [--verbose] [--workspace <dir>]
-  renew <signal-id> --claim <claim-id> [--lease <minutes>] [--workspace <dir>]
-  release <signal-id> [--claim <claim-id>] [--workspace <dir>]
-  init --title <t> [--id <initiative-id>] [--goal <g>] [--playbook <id>] [--workspace <dir>]
-  update-config [--title <t>] [--goal <g>] [--phases p1,p2] [--workspace <dir>]
-  list-playbooks [--workspace <dir>]
-  list-templates [--workspace <dir>]
-  list-initiatives [--workspace <dir>]
-  new-initiative --title <t> [--id <initiative-id>] [--goal <g>] [--playbook <id>] [--workspace <dir>]
-  use-initiative --id <initiative-id> [--workspace <dir>]
-  scaffold-docs [--phase <p>] [--workspace <dir>]
-
-Pages (Core):
-  outline [--workspace <dir>]
-  context --for <artifact-id> [--workspace <dir>]
-  list-pages [--phase <p>] [--workspace <dir>]
-  get-page <slug> [--no-guidance] [--workspace <dir>]
-  upsert-page --slug <s> --phase <p> --title <t> [--type <page type>] [--order <n>] [--parent <slug>] [--depends-on a,b] --summary <s> --body <b> [--if-revision <rev>] [--verbose]
-  patch-page <slug> [--section <heading> --replace <text> | --find <old> --replace <new> | --json <hunks>] [--if-revision <rev>] [--verbose]
-  delete-page --slug <s> [--workspace <dir>]
-
-Records (Uniform Playbook Collection Primitive):
-  record list --collection <name> [--phase <p>] [--workspace <dir>]
-  record get <id> --collection <name> [--workspace <dir>]
-  record upsert --collection <name> [--id <id>] --json <path-or-json> [--if-revision <rev>] [--verbose] [--workspace <dir>]
-  record delete <id> --collection <name> [--workspace <dir>]
-
-Operations:
-  operation list [--workspace <dir>]
-  operation describe <name> [--workspace <dir>]
-  operation run <name> --json <path-or-json> [--workspace <dir>]
-
-Built-in agents:
-  controller --initiative <id> [--port <n>]
-    Runs the agents of one initiative until you press Ctrl+C. The web app has to run on this port.
-  agents list [--format json] [--workspace <dir>]
-  agents tools [<role>,...|all] [--format json] [--workspace <dir>]
-  agents set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...] [--format json] [--workspace <dir>]
-    Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.
-
-Archive, Impact, Alignment & Search (Core):
-  archive close [--summary <text>] [--workspace <dir>]
-  list-iterations [--workspace <dir>]
-  impact-report [--workspace <dir>]
-  save-impact-report --json <path-or-json> [--verbose] [--workspace <dir>]
-  drift [--all] [--workspace <dir>]
-  reconcile [--id id1,id2] [--verbose] [--workspace <dir>]
-  validate [--strict] [--format json] [--workspace <dir>]
-  search <query> [--scope all|docs|workspace] [--path <prefix>] [--phase <p>] [--page <slug>] [--tree <slug>] [--collection <name>] [--kind <csv>] [--limit <n>] [--format json|text]
-  snapshot [--workspace <dir>]
-  export-static --out <dir> [--workspace <dir>]
-
-Options:
-  --initiative <id>   Read or change this initiative instead of the open one
-  --skill             Print the instructions for agents, including extensions with --workspace
-  --version, -V       Print version and exit
-  --help, -h          Show this help
-`);
+    console.log(HELP);
     return;
   }
 
-  const { values, positionals } = parseArgs({
-    args: rest,
-    allowPositionals: true,
-    options: {
-      workspace: { type: "string", short: "w" },
-      initiative: { type: "string" },
-      port: { type: "string", short: "p" },
-      "self-dev": { type: "boolean", default: false },
-      strict: { type: "boolean", default: false },
-      all: { type: "boolean", default: false },
-      verbose: { type: "boolean", default: false },
-      "no-guidance": { type: "boolean", default: false },
-      format: { type: "string" },
-      target: { type: "string" },
-      once: { type: "boolean", default: false },
-      claim: { type: "string" },
-      as: { type: "string" },
-      "waits-for": { type: "string", multiple: true },
-      next: { type: "string" },
-      check: { type: "string", multiple: true },
-      about: { type: "string", multiple: true },
-      agent: { type: "string" },
-      name: { type: "string" },
-      role: { type: "string", multiple: true },
-      changes: { type: "boolean", default: false },
-      file: { type: "string" },
-      lease: { type: "string" },
-      "if-revision": { type: "string" },
-      summary: { type: "string" },
-      title: { type: "string" },
-      goal: { type: "string" },
-      playbook: { type: "string" },
-      phases: { type: "string" },
-      kind: { type: "string" },
-      slug: { type: "string" },
-      phase: { type: "string" },
-      type: { type: "string" },
-      order: { type: "string" },
-      parent: { type: "string" },
-      "depends-on": { type: "string" },
-      body: { type: "string" },
-      id: { type: "string" },
-      collection: { type: "string", short: "c" },
-      json: { type: "string" },
-      for: { type: "string" },
-      section: { type: "string" },
-      find: { type: "string" },
-      replace: { type: "string" },
-      append: { type: "boolean", default: false },
-      scope: { type: "string" },
-      path: { type: "string" },
-      page: { type: "string" },
-      tree: { type: "string" },
-      limit: { type: "string" },
-      out: { type: "string" },
-      enable: { type: "string" },
-      disable: { type: "string" },
-    },
-  });
+  const parse = (strict: boolean) =>
+    parseArgs({ ...OPTIONS, args: rest, strict });
+  let parsed: ReturnType<typeof parse>;
+  let optionProblem: Error | undefined;
+  try {
+    parsed = parse(true);
+  } catch (err) {
+    const [reason] = (err as Error).message.split(". ");
+    optionProblem = new Error(
+      `${reason}. \`atelier --help\` lists all options.`,
+    );
+    if (isCoreCommand(command)) throw optionProblem;
+    // First find out whether there is such a command.
+    parsed = parse(false);
+  }
+  const { positionals } = parsed;
+  const values = parsed.values as Values;
+  const actions = actionsOf(command);
+  const [action = "", ...others] = positionals;
+  if (isCoreCommand(command)) {
+    if (actions.length > 0 && !actions.includes(action)) {
+      if (values.help) return console.log(HELP);
+      throw unknownCommand(action ? [command, action] : [command]);
+    }
+    if (values.help) return console.log(HELP);
+  }
+  /** The command with its action, such as `page list`. */
+  const name = actions.length > 0 ? `${command} ${action}` : command;
+  /** What comes after the command. */
+  const args = actions.length > 0 ? others : positionals;
 
   if (command === "controller") {
-    if (!values.initiative || positionals.length > 0) {
+    if (!values.initiative || args.length > 0) {
       throw new Error(
         "Usage: atelier controller --initiative <id> [--port <n>]",
       );
@@ -411,7 +482,7 @@ Options:
   const service = new AtelierService(repo, events, {
     diagramValidator: new MermaidDiagramValidator(),
     playbooks,
-    origin: command === "serve" ? "browser" : "cli",
+    origin: name === "serve" ? "browser" : "cli",
     changes: new GitChangeTracker(workspaceDir, repo),
   });
 
@@ -419,10 +490,42 @@ Options:
   registerExtensionPlaybooks(service, extensions);
   await service.checkVersions();
 
+  if (!isCoreCommand(command)) {
+    const contributor = (await service.listContributors()).find(
+      (c) => c.id === command,
+    );
+    if (!contributor) throw unknownCommand([command]);
+    if (optionProblem) throw optionProblem;
+    const run = async () => {
+      const { json } = values;
+      const result = await runContributorCommand({
+        service,
+        contributor,
+        args,
+        help: values.help,
+        id: values.id,
+        phase: values.phase,
+        ifRevision,
+        verbose,
+        readJson: async () =>
+          json === undefined ? undefined : readJsonArg(json),
+      }).catch((err: unknown) => {
+        if (!(err instanceof RecordIdError)) throw err;
+        throw new Error(`${err.message} Set it with --id.`);
+      });
+      if (!result) throw unknownCommand([command, ...args.slice(0, 2)]);
+      console.log(result.text);
+      if (result.failed) process.exitCode = 1;
+    };
+    return values.initiative === undefined
+      ? run()
+      : service.inInitiative(values.initiative, run);
+  }
+
   // A listener waits if its initiative is not here, so it looks for it by itself.
-  if (values.initiative === undefined || command === "listen") return execute();
-  if (command && WORKSPACE_COMMANDS.has(command)) {
-    throw new Error(`"${command}" does not take --initiative.`);
+  if (values.initiative === undefined || name === "listen") return execute();
+  if (WORKSPACE_COMMANDS.has(name)) {
+    throw new Error(`"${name}" does not take --initiative.`);
   }
   return service.inInitiative(values.initiative, execute);
 
@@ -438,6 +541,24 @@ Options:
         : "This workspace has none.",
       ...refused.map((r) => r.reason),
     ].join(" ");
+  }
+
+  function coreOperation(name: string | undefined): Operation {
+    const known = service.playbookRegistry.coreOperations();
+    const names = known.map((o) => o.name).join(", ");
+    if (!name) {
+      throw new Error(`Say which operation you mean. Core has: ${names}.`);
+    }
+    const found = known.find((o) => o.name === name);
+    if (found) return found;
+    const [owner] = service.playbookRegistry
+      .contributors()
+      .filter((c) => allOperationsOf(c).some((o) => o.name === name));
+    throw new Error(
+      owner
+        ? `"${name}" is not an operation of Core. Use \`atelier ${owner.id} ${name}\`.`
+        : `There is no operation named "${name}". Core has: ${names}.`,
+    );
   }
 
   async function createInitiative(title: string): Promise<void> {
@@ -456,7 +577,7 @@ Options:
   }
 
   async function execute(): Promise<void> {
-    switch (command) {
+    switch (name) {
       case "serve": {
         const port = Number(values.port ?? DEFAULT_PORT);
         const selfDev = Boolean(values["self-dev"]);
@@ -478,7 +599,7 @@ Options:
       case "listen": {
         const target = values.target as SignalTarget | undefined;
         const once = Boolean(values.once);
-        const claimForMs = parseClaimForMs(values.lease);
+        const claimForMs = parseClaimForMs(values["claim-for"]);
         if (!values.agent) {
           throw new Error(
             "Say which agent listens, so that the user can choose it: atelier listen --agent claude-code --initiative <id> --once. Add --role <role> if it does not take all roles.",
@@ -598,9 +719,9 @@ Options:
                 initiative: `Add --initiative ${claimed.signal.initiativeId} to every command that reads or changes this initiative.`,
                 finish: `atelier finish <task-id>... --claim ${claimed.claimId} --as done|failed|skipped --summary "..."`,
                 waitForUser: `atelier finish <task-id>... --claim ${claimed.claimId} --waits-for questions/<id> (repeat it for several questions)`,
-                ack: `atelier ack ${claimed.signal.id} --claim ${claimed.claimId} --summary "..."`,
-                renew: `atelier renew ${claimed.signal.id} --claim ${claimed.claimId}`,
-                rearm: buildRearmListenerCommand(
+                finishAll: `atelier signal finish ${claimed.signal.id} --claim ${claimed.claimId} --summary "..."`,
+                renew: `atelier signal renew ${claimed.signal.id} --claim ${claimed.claimId}`,
+                listenAgain: listenAgainCommand(
                   values.workspace,
                   target,
                   // With what the user changed in the meantime.
@@ -615,10 +736,12 @@ Options:
         }
       }
 
-      case "ack": {
-        const id = positionals[0];
+      case "signal finish": {
+        const id = args[0];
         if (!id || !values.summary) {
-          throw new Error("Usage: atelier ack <signal-id> --summary <text>");
+          throw new Error(
+            "Usage: atelier signal finish <signal-id> --summary <text>",
+          );
         }
         const agent = values.claim && (await service.stayForNext(values.claim));
         const completed = await service.finishSignal(
@@ -626,7 +749,7 @@ Options:
           values.summary,
           values.claim,
         );
-        const rearm = buildRearmListenerCommand(
+        const listenAgain = listenAgainCommand(
           values.workspace,
           undefined,
           agent || undefined,
@@ -634,7 +757,11 @@ Options:
         );
         if (verbose) {
           console.log(
-            JSON.stringify({ ...completed, nextStep: { rearm } }, null, 2),
+            JSON.stringify(
+              { ...completed, nextStep: { listenAgain } },
+              null,
+              2,
+            ),
           );
         } else {
           console.log(
@@ -642,7 +769,7 @@ Options:
               ok: true,
               id: completed.id,
               status: completed.status,
-              rearm,
+              listenAgain,
             }),
           );
         }
@@ -653,7 +780,7 @@ Options:
         const awaited = (values["waits-for"] ?? []).map(parseRecordRef);
         const result = awaited.length > 0 ? "waiting" : values.as;
         if (
-          positionals.length === 0 ||
+          args.length === 0 ||
           !values.claim ||
           (awaited.length > 0 && values.as) ||
           !isTaskResultKind(result)
@@ -664,7 +791,7 @@ Options:
         }
         const agent = await service.stayForNext(values.claim);
         const outcome = await service.finishTasks({
-          taskIds: positionals,
+          taskIds: args,
           claimId: values.claim,
           result,
           ...(values.summary ? { summary: values.summary } : {}),
@@ -684,7 +811,7 @@ Options:
               : {}),
             ...(outcome.remaining.length === 0
               ? {
-                  rearm: buildRearmListenerCommand(
+                  listenAgain: listenAgainCommand(
                     values.workspace,
                     undefined,
                     agent,
@@ -696,9 +823,9 @@ Options:
         break;
       }
 
-      case "overview": {
+      case "result list": {
         const sources = await service.listSourceOverview();
-        const id = positionals[0];
+        const id = args[0];
         const shown = id
           ? relatedSources(findSource(sources, id), sources)
           : sources;
@@ -711,11 +838,11 @@ Options:
         break;
       }
 
-      case "result": {
-        const id = positionals[0];
+      case "result get": {
+        const id = args[0];
         if (!id || (values.file && !values.changes)) {
           throw new Error(
-            "Usage: atelier result <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]",
+            "Usage: atelier result get <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]",
           );
         }
         const source = findSource(await service.listSourceOverview(), id);
@@ -733,17 +860,17 @@ Options:
         break;
       }
 
-      case "renew": {
-        const id = positionals[0];
+      case "signal renew": {
+        const id = args[0];
         if (!id || !values.claim) {
           throw new Error(
-            "Usage: atelier renew <signal-id> --claim <claim-id>",
+            "Usage: atelier signal renew <signal-id> --claim <claim-id>",
           );
         }
         const renewed = await service.renewSignalClaim(
           id,
           values.claim,
-          parseClaimForMs(values.lease),
+          parseClaimForMs(values["claim-for"]),
         );
         console.log(
           JSON.stringify({
@@ -755,9 +882,9 @@ Options:
         break;
       }
 
-      case "release": {
-        const id = positionals[0];
-        if (!id) throw new Error("Usage: atelier release <signal-id>");
+      case "signal release": {
+        const id = args[0];
+        if (!id) throw new Error("Usage: atelier signal release <signal-id>");
         const released = await service.releaseSignal(id, values.claim);
         console.log(
           JSON.stringify({
@@ -779,14 +906,14 @@ Options:
         const [first] = await service.listInitiatives();
         if (first) {
           throw new Error(
-            `This workspace has an initiative already: "${first.id}" (${first.title}). Nothing was changed. To create another one, use atelier new-initiative --title "<title>".`,
+            `This workspace has an initiative already: "${first.id}" (${first.title}). Nothing was changed. To create another one, use atelier initiative create --title "<title>".`,
           );
         }
         await createInitiative(title);
         break;
       }
 
-      case "update-config": {
+      case "initiative update": {
         const initiative = await service.updateInitiative({
           ...(values.title ? { title: values.title } : {}),
           ...(values.goal ? { goal: values.goal } : {}),
@@ -803,19 +930,13 @@ Options:
         break;
       }
 
-      case "list-playbooks": {
+      case "playbook list": {
         const list = await service.listPlaybooks();
         console.log(JSON.stringify({ playbooks: list }, null, 2));
         break;
       }
 
-      case "list-templates": {
-        const list = await service.listTemplates();
-        console.log(JSON.stringify({ templates: list }, null, 2));
-        break;
-      }
-
-      case "list-initiatives": {
+      case "initiative list": {
         const initiatives = await service.listInitiatives();
         const refusedInitiatives = await service.listRefusedInitiatives();
         console.log(
@@ -831,21 +952,21 @@ Options:
         break;
       }
 
-      case "new-initiative": {
+      case "initiative create": {
         if (!values.title) throw new Error("Required: --title <title>");
         await createInitiative(values.title);
         break;
       }
 
-      case "use-initiative": {
-        const id = values.id ?? positionals[0];
+      case "initiative open": {
+        const id = values.id ?? args[0];
         if (!id) throw new Error("Required: --id <initiative-id>");
         const initiative = await service.openInitiative(id);
         console.log(JSON.stringify(initiative, null, 2));
         break;
       }
 
-      case "scaffold-docs": {
+      case "page scaffold": {
         const created = await service.scaffoldMissingTemplates(
           values.phase as PhaseId | undefined,
         );
@@ -867,21 +988,21 @@ Options:
         break;
       }
 
-      case "context": {
-        const targetId = values.for ?? positionals[0];
-        if (!targetId) throw new Error("Required: --for <artifact-id>");
+      case "artifact get": {
+        const targetId = args[0];
+        if (!targetId) throw new Error("Usage: atelier artifact get <id>");
         const ctx = await service.getContextFor(targetId);
         console.log(JSON.stringify(ctx, null, 2));
         break;
       }
 
-      case "snapshot": {
+      case "initiative get": {
         const snap = await service.getSnapshot();
         console.log(JSON.stringify(snap, null, 2));
         break;
       }
 
-      case "list-pages": {
+      case "page list": {
         const pages = await service.listPages(values.phase);
         const compact = pages.map((p) => ({
           slug: p.slug,
@@ -896,9 +1017,9 @@ Options:
         break;
       }
 
-      case "get-page": {
-        const slug = positionals[0] ?? values.slug;
-        if (!slug) throw new Error("Usage: atelier get-page <slug>");
+      case "page get": {
+        const slug = args[0] ?? values.slug;
+        if (!slug) throw new Error("Usage: atelier page get <slug>");
         const page = await service.getPage(slug);
         if (!page) throw new Error(`Page "${slug}" not found`);
         const out = values["no-guidance"]
@@ -908,7 +1029,7 @@ Options:
         break;
       }
 
-      case "upsert-page": {
+      case "page upsert": {
         if (!values.slug || !values.phase || !values.title) {
           throw new Error("Required: --slug, --phase, --title");
         }
@@ -951,11 +1072,11 @@ Options:
         break;
       }
 
-      case "patch-page": {
-        const slug = positionals[0] ?? values.slug;
+      case "page patch": {
+        const slug = args[0] ?? values.slug;
         if (!slug) {
           throw new Error(
-            "Usage: atelier patch-page <slug> (--find <old> --replace <new> | --section <h> --replace <text> | --json <hunks>)",
+            "Usage: atelier page patch <slug> (--find <old> --replace <new> | --section <h> --replace <text> | --json <hunks>)",
           );
         }
         let hunks: MarkdownPatchHunk[];
@@ -963,7 +1084,7 @@ Options:
           const parsed = await readJsonArg(values.json);
           if (!Array.isArray(parsed)) {
             throw new Error(
-              "--json for patch-page must be an array of patch hunks.",
+              "--json for page patch must be an array of patch hunks.",
             );
           }
           hunks = parsed as MarkdownPatchHunk[];
@@ -1002,139 +1123,39 @@ Options:
         break;
       }
 
-      case "delete-page": {
-        const slug = values.slug ?? positionals[0];
+      case "page delete": {
+        const slug = values.slug ?? args[0];
         if (!slug) throw new Error("Required: --slug <slug>");
         await service.deletePage(slug);
         console.log(JSON.stringify({ ok: true, slug }));
         break;
       }
 
-      case "record": {
-        const sub = positionals[0];
-        const collection = values.collection;
-        if (!sub || !collection) {
-          throw new Error(
-            "Usage: atelier record <list|get|upsert|delete> [id] --collection <name> [--json <data>]",
-          );
-        }
-        switch (sub) {
-          case "list": {
-            const list = await service.listRecords(collection, values.phase);
-            if (verbose) {
-              console.log(JSON.stringify(list, null, 2));
-            } else {
-              console.log(
-                JSON.stringify(
-                  list.map((r) => ({
-                    id: r.id,
-                    collection: r.collection,
-                    updatedAt: r.updatedAt,
-                    revision: r.revision,
-                    data: r.data,
-                  })),
-                  null,
-                  2,
-                ),
-              );
-            }
-            break;
-          }
-          case "get": {
-            const recId = positionals[1] ?? values.id;
-            if (!recId) {
-              throw new Error(
-                "Usage: atelier record get <id> --collection <name>",
-              );
-            }
-            const rec = await service.getRecord(collection, recId);
-            if (!rec) {
-              throw new Error(
-                `Record "${recId}" not found in collection "${collection}"`,
-              );
-            }
-            console.log(JSON.stringify(rec, null, 2));
-            break;
-          }
-          case "upsert": {
-            if (!values.json) {
-              throw new Error("Required: --json <path-or-json>");
-            }
-            const raw = (await readJsonArg(values.json)) as Record<
-              string,
-              unknown
-            >;
-            const rec = await service.upsertRecord(
-              collection,
-              raw,
-              values.id ?? positionals[1],
-              ifRevision !== undefined ? { ifRevision } : {},
-            );
-            if (verbose) {
-              console.log(JSON.stringify(rec, null, 2));
-            } else {
-              console.log(
-                JSON.stringify({
-                  ok: true,
-                  collection: rec.collection,
-                  id: rec.id,
-                  updatedAt: rec.updatedAt,
-                  revision: rec.revision,
-                }),
-              );
-            }
-            break;
-          }
-          case "delete": {
-            const recId = positionals[1] ?? values.id;
-            if (!recId) {
-              throw new Error(
-                "Usage: atelier record delete <id> --collection <name>",
-              );
-            }
-            const res = await service.deleteRecord(collection, recId);
-            console.log(
-              JSON.stringify({ ok: true, collection, id: recId, ...res }),
-            );
-            break;
-          }
-          default:
-            throw new Error(
-              `Unknown record subcommand "${sub}". Expected list, get, upsert, or delete.`,
-            );
-        }
+      case "operation list": {
+        console.log(
+          JSON.stringify(
+            service.playbookRegistry
+              .coreOperations()
+              .map(({ name, description }) => ({ name, description })),
+            null,
+            2,
+          ),
+        );
         break;
       }
 
-      case "operation": {
-        const [sub, name] = positionals;
-        const usage =
-          "Usage: atelier operation list | describe <name> | run <name> --json <path-or-json>";
-        const operations = await service.listOperations();
-        if (sub === "list") {
-          console.log(
-            JSON.stringify(
-              operations.map((op) => ({
-                name: op.name,
-                description: op.description,
-              })),
-              null,
-              2,
-            ),
-          );
-          break;
-        }
-        if (!name) throw new Error(usage);
-        if (sub === "describe") {
-          const op = operations.find((o) => o.name === name);
-          if (!op) throw new Error(`There is no operation named "${name}".`);
-          const { run: _run, ...description } = op;
-          console.log(JSON.stringify(description, null, 2));
-          break;
-        }
-        if (sub !== "run" || !values.json) throw new Error(usage);
+      case "operation describe": {
+        console.log(
+          JSON.stringify(describeOperation(coreOperation(args[0])), null, 2),
+        );
+        break;
+      }
+
+      case "operation run": {
+        const { name: operation } = coreOperation(args[0]);
+        if (!values.json) throw new Error("Required: --json <path-or-json>");
         const result = await service.runOperation(
-          name,
+          operation,
           await readJsonArg(values.json),
         );
         const ok = result.conflicts.length === 0;
@@ -1143,11 +1164,14 @@ Options:
         break;
       }
 
-      case "agents": {
+      case "role list":
+      case "role tools":
+      case "role set-tools": {
         console.log(
-          await runAgentsCommand({
+          await runRoleCommand({
             service,
-            args: positionals,
+            action,
+            args,
             enable: values.enable,
             disable: values.disable,
             json: values.format === "json",
@@ -1156,36 +1180,30 @@ Options:
         break;
       }
 
-      case "archive": {
-        const sub = positionals[0] ?? "close";
-        if (sub === "close") {
-          const iter = await service.closeIteration(values.summary);
-          if (verbose) {
-            console.log(JSON.stringify(iter, null, 2));
-          } else {
-            console.log(
-              JSON.stringify({
-                ok: true,
-                id: iter.id,
-                number: iter.number,
-                closedAt: iter.closedAt,
-                summary: iter.summary,
-              }),
-            );
-          }
-          break;
-        }
-        if (sub === "list") {
-          const list = await service.listIterations();
-          console.log(JSON.stringify(list, null, 2));
-          break;
-        }
-        throw new Error(
-          `Unknown archive subcommand "${sub}". Expected close or list.`,
+      case "agent list": {
+        console.log(
+          await listExternalAgentsText(service, values.format === "json"),
         );
+        break;
       }
 
-      case "list-iterations": {
+      case "iteration close": {
+        const iteration = await service.closeIteration(values.summary);
+        console.log(
+          verbose
+            ? JSON.stringify(iteration, null, 2)
+            : JSON.stringify({
+                ok: true,
+                id: iteration.id,
+                number: iteration.number,
+                closedAt: iteration.closedAt,
+                summary: iteration.summary,
+              }),
+        );
+        break;
+      }
+
+      case "iteration list": {
         const list = await service.listIterations();
         console.log(
           JSON.stringify(
@@ -1205,13 +1223,13 @@ Options:
         break;
       }
 
-      case "impact-report": {
+      case "impact get": {
         const snap = await service.getSnapshot();
         console.log(JSON.stringify(snap.impact, null, 2));
         break;
       }
 
-      case "save-impact-report": {
+      case "impact save": {
         if (!values.json) throw new Error("Required: --json <path-or-json>");
         const data = (await readJsonArg(values.json)) as Parameters<
           typeof service.saveImpact
@@ -1224,7 +1242,7 @@ Options:
           console.log(
             JSON.stringify({
               ok: true,
-              verdict: snap.impact.outcome,
+              outcome: snap.impact.outcome,
               metCount: snap.impact.metCount,
               evaluatedCount: snap.impact.evaluatedCount,
               updatedAt: saved.updatedAt,
@@ -1263,8 +1281,8 @@ Options:
               .split(",")
               .map((s) => s.trim())
               .filter(Boolean)
-          : positionals.length > 0
-            ? positionals
+          : args.length > 0
+            ? args
             : undefined;
         const result = await service.markArtifactsReconciled(ids);
         console.log(JSON.stringify({ ok: true, ...result }));
@@ -1287,7 +1305,7 @@ Options:
       }
 
       case "search": {
-        const query = positionals.join(" ").trim();
+        const query = args.join(" ").trim();
         const docs = scanDocsExplorer(workspaceDir);
         const filter: SearchScopeFilter = {
           scope:
@@ -1323,7 +1341,7 @@ Options:
         break;
       }
 
-      case "export-static": {
+      case "export": {
         if (!values.out) throw new Error("Required: --out <dir>");
         const outDir = resolve(values.out);
         const snap = await service.getSnapshot();
@@ -1412,7 +1430,7 @@ Options:
       }
 
       default:
-        throw new Error(`Unknown command: ${command}`);
+        throw unknownCommand([name]);
     }
   }
 }

@@ -5,7 +5,7 @@ Export any `.atelier/` workspace to a self-contained, read-only HTML site that w
 ## Export locally
 
 ```bash
-atelier export-static --workspace .atelier --out dist/pages
+atelier export --workspace .atelier --out dist/pages
 ```
 
 The command writes:
@@ -19,6 +19,6 @@ All asset URLs are relative (`./assets/...`), and static navigation stores the a
 ## Publish with GitHub Pages
 
 1. In your GitHub repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
-2. Add a workflow that installs Bun, runs `atelier export-static --workspace .atelier --out dist/pages`, and deploys `dist/pages` with `actions/upload-pages-artifact` and `actions/deploy-pages`.
+2. Add a workflow that installs Bun, runs `atelier export --workspace .atelier --out dist/pages`, and deploys `dist/pages` with `actions/upload-pages-artifact` and `actions/deploy-pages`.
 
 See this repository's [`.github/workflows/pages.yml`](../../../.github/workflows/pages.yml) for a working example.

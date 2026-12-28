@@ -1,10 +1,10 @@
-/** `atelier agents`: reads and changes what each role may use, without the browser. */
+/** `atelier role` and `atelier agent`: what roles there are, and what each one may use. */
 import { changeTools, listTools } from "./agent-tools.ts";
 import type { AtelierService } from "./atelier-service.ts";
 
-export const AGENTS_USAGE = `Usage: atelier agents list [--format json]
-       atelier agents tools [<role>,...|all] [--format json]
-       atelier agents set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...] [--format json]
+export const ROLE_USAGE = `Usage: atelier role list [--format json]
+       atelier role tools [<role>,...|all] [--format json]
+       atelier role set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...] [--format json]
 Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.`;
 
 const split = (value: string | undefined) =>
@@ -13,30 +13,42 @@ const split = (value: string | undefined) =>
     .map((v) => v.trim())
     .filter(Boolean);
 
-export async function runAgentsCommand(options: {
+/** Your own agents, such as Claude Code. */
+export async function listExternalAgentsText(
+  service: AtelierService,
+  json: boolean,
+): Promise<string> {
+  const { id: here } = await service.getInitiative();
+  const agents = (await service.listExternalAgents()).filter(
+    (a) => a.initiativeId === here,
+  );
+  if (json) return JSON.stringify({ agents }, null, 2);
+  return (
+    agents
+      .map(
+        (a) =>
+          `${a.id} (${a.name}): ${a.roles?.join(", ") ?? "all roles"}, ${a.status}`,
+      )
+      .join("\n") ||
+    "No agent of yours has listened for this initiative yet. The page Agents has the command for it."
+  );
+}
+
+export async function runRoleCommand(options: {
   readonly service: AtelierService;
+  readonly action: string;
   readonly args: readonly string[];
   readonly enable: string | undefined;
   readonly disable: string | undefined;
   readonly json: boolean;
 }): Promise<string> {
-  const { service } = options;
-  const [action, who, ...extra] = options.args;
-  if (action === "list" && options.args.length === 1) {
+  const { service, action } = options;
+  const [who, ...extra] = options.args;
+  if (action === "list" && who === undefined) {
     const catalog = await service.listRoles();
-    const { id: here } = await service.getInitiative();
-    const external = (await service.listExternalAgents()).filter(
-      (a) => a.initiativeId === here,
-    );
     return options.json
-      ? JSON.stringify({ ...catalog, external }, null, 2)
-      : [
-          ...catalog.roles.map((r) => `${r.id}: ${r.work}`),
-          ...external.map(
-            (a) =>
-              `${a.id} (${a.roles?.join(", ") ?? "all roles"}): your own agent, ${a.status}`,
-          ),
-        ].join("\n");
+      ? JSON.stringify(catalog, null, 2)
+      : catalog.roles.map((r) => `${r.id}: ${r.work}`).join("\n");
   }
   const enable = split(options.enable);
   const disable = split(options.disable);
@@ -45,7 +57,7 @@ export async function runAgentsCommand(options: {
     extra.length > 0 ||
     !(action === "tools" ? !changes : action === "set-tools" && who && changes)
   ) {
-    throw new Error(AGENTS_USAGE);
+    throw new Error(ROLE_USAGE);
   }
   const known = await service.getKnownTools();
   const all = await service.listRoleSettings();

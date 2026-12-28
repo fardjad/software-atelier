@@ -78,7 +78,7 @@ export interface PhaseCompletionSummary {
   readonly percent: number;
 }
 
-export interface PhaseFrontPageSpec {
+export interface PhaseCoverSpec {
   readonly goal: string;
   readonly instructions: string;
   readonly outcomes: readonly string[];
@@ -91,7 +91,7 @@ export interface PlaybookPhase {
   readonly description?: string;
   readonly order: number;
   readonly defaultEnabled: boolean;
-  readonly frontPage: PhaseFrontPageSpec;
+  readonly cover: PhaseCoverSpec;
   readonly completionCriteria: readonly CompletionCriterion[];
 }
 
@@ -555,6 +555,17 @@ export function toIterationPage(page: Page): IterationPage {
     summary: page.summary,
     body: page.body,
   };
+}
+
+/** The collections of a Playbook, and of the extensions of that Playbook. */
+export function collectionsOf(
+  bundles: readonly PlaybookBundle[],
+  playbookId: string,
+): readonly CollectionSpec[] {
+  return [
+    ...bundles.filter((b) => b.manifest.id === playbookId),
+    ...bundles.filter((b) => b.manifest.extendsPlaybookId === playbookId),
+  ].flatMap((b) => b.collections);
 }
 
 /** The roles of Core, of a Playbook, and of the extensions of that Playbook, in this order. */

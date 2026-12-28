@@ -23,6 +23,7 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
   {
     id: "decisions",
     label: "Decisions",
+    idFrom: "title",
     cardinality: "list",
     phase: "discuss",
     archiveRelevance: "referenced-by-pages",

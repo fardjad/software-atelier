@@ -19,19 +19,20 @@ test("patch-page --section replaces or appends to a section", async () => {
     return JSON.parse(stdout) as { readonly body: string };
   };
   const patchAlpha = (...args: string[]) =>
-    cli("patch-page", "p", "--section", "Alpha", ...args);
+    cli("page", "patch", "p", "--section", "Alpha", ...args);
 
   try {
     await cli("init", "--title", "Payments");
     await cli(
-      "upsert-page",
+      "page",
+      "upsert",
       ...["--slug", "p", "--phase", "discover", "--title", "P"],
       ...["--body", "## Alpha\n\nold\n\n## Beta\n\nkeep"],
     );
     await patchAlpha("--replace", "new");
     await patchAlpha("--append", "--replace", "more");
 
-    const { body } = await cli("get-page", "p");
+    const { body } = await cli("page", "get", "p");
     expect(body).not.toContain("old");
     expect(body).toMatch(/## Alpha\s+new\s+more\s+## Beta\s+keep/);
   } finally {

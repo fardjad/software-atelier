@@ -235,13 +235,3 @@ export function registerPlaybookClient(ext: WorkspaceClientExtension): void {
     registerPlaybookViews(targetPlaybookId, ext.views);
   }
 }
-
-/**
- * Builds the namespaced backend API URL for a Playbook or Extension: `/api/ext/<namespace>/<path>`.
- */
-export function extensionApiUrl(namespace: string, path: string): string {
-  const cleanPath = path.replace(/^\/+/, "");
-  return cleanPath
-    ? `/api/ext/${namespace}/${cleanPath}`
-    : `/api/ext/${namespace}`;
-}
