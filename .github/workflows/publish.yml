@@ -58,7 +58,7 @@ jobs:
       - run: bun run check
       - run: bun run typecheck
       # Agents without shell commands search with it, and the tests try that.
-      - run: sudo apt-get update && sudo apt-get install -y ripgrep
+      - run: sudo apt-get update && sudo apt-get install -y ripgrep fd-find
       - run: bun test
       - run: npm publish --provenance --access public
 
