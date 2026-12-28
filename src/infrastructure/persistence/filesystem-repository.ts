@@ -600,9 +600,13 @@ export class FilesystemRepository implements Repository {
   }
 
   async #readJson<T>(path: string, fallback: T): Promise<T> {
-    const file = Bun.file(path);
-    if (!(await file.exists())) return fallback;
-    const text = await file.text();
+    // A change of the Git branch can remove it at any time, so there is no check before.
+    const text = await Bun.file(path)
+      .text()
+      .catch((err: NodeJS.ErrnoException) => {
+        if (err.code === "ENOENT") return "";
+        throw err;
+      });
     if (!text.trim()) return fallback;
     return JSON.parse(text) as T;
   }
