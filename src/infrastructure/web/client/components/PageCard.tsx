@@ -201,7 +201,9 @@ function renderMarkdownSections(
                 return (
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <h4 className={`${headingSize} tracking-tight`}>
-                      <MarkdownViewer content={block.heading} inline />
+                      <span data-atelier-saved-content="true">
+                        <MarkdownViewer content={block.heading} inline />
+                      </span>
                     </h4>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {sectionOpenComments.length > 0 && (
@@ -243,14 +245,16 @@ function renderMarkdownSections(
                 );
               })()}
             {bodyMarkdown && (
-              <MarkdownViewer
-                content={bodyMarkdown}
-                {...(snapshot ? { snapshot } : {})}
-                comments={comments}
-                onSelectTarget={onSelectTarget}
-                {...(onNavigatePage ? { onNavigatePage } : {})}
-                {...(renderBlock ? { renderBlock } : {})}
-              />
+              <div data-atelier-saved-content="true">
+                <MarkdownViewer
+                  content={bodyMarkdown}
+                  {...(snapshot ? { snapshot } : {})}
+                  comments={comments}
+                  onSelectTarget={onSelectTarget}
+                  {...(onNavigatePage ? { onNavigatePage } : {})}
+                  {...(renderBlock ? { renderBlock } : {})}
+                />
+              </div>
             )}
           </div>
         );
@@ -536,9 +540,17 @@ export function PageCard({
           </div>
 
           <div>
-            <h3 className="text-xl font-bold tracking-tight">{page.title}</h3>
+            <h3
+              data-atelier-saved-content="true"
+              className="text-xl font-bold tracking-tight"
+            >
+              {page.title}
+            </h3>
             {page.summary && (
-              <p className="at-text-support mt-1.5 text-sm leading-relaxed">
+              <p
+                data-atelier-saved-content="true"
+                className="at-text-support mt-1.5 text-sm leading-relaxed"
+              >
                 {page.summary}
               </p>
             )}

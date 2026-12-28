@@ -109,6 +109,10 @@ export interface TextSelectionMetadata {
   readonly containerComponent?: string;
   readonly heading?: string;
   readonly pageSlug?: string;
+  /** True when the browser selection was wholly within saved page content (title, summary, or Markdown). */
+  readonly inSavedContent?: boolean;
+  /** True when Atelier unambiguously found this quote in the saved page when the comment was created. */
+  readonly savedAnchor?: boolean;
 }
 
 export type CoreCommentTargetKind =

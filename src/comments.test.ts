@@ -7,8 +7,8 @@ import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { markQuote } from "./infrastructure/web/client/comment-places.ts";
-import { findQuote } from "./infrastructure/web/client/quote-match.ts";
 import type { CommentTarget } from "./model/index.ts";
+import { findQuote } from "./model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 let dir: string;

@@ -117,6 +117,8 @@ const commentTargetSchema = z.object({
       containerComponent: z.string().optional(),
       heading: z.string().optional(),
       pageSlug: z.string().optional(),
+      inSavedContent: z.boolean().optional(),
+      savedAnchor: z.boolean().optional(),
     })
     .optional(),
 });

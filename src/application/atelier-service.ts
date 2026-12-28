@@ -5,6 +5,7 @@ import {
   type ArtifactId,
   type AskedQuestion,
   AtelierSearchIndex,
+  anchorInSavedPage,
   applyMarkdownPatches,
   assertRevision,
   buildSearchRecords,
@@ -1451,10 +1452,28 @@ export class AtelierService {
     readonly replyTo?: string;
   }): Promise<Comment> {
     return this.#change(async () => {
+      let target = input.target;
+      const sel = target.textSelection;
+      if (
+        !input.replyTo &&
+        !input.context?.selfDev &&
+        target.kind === "text-selection" &&
+        sel?.pageSlug &&
+        sel.inSavedContent === true &&
+        sel.savedAnchor === undefined
+      ) {
+        const page = await this.getPage(sel.pageSlug);
+        if (page && anchorInSavedPage(page, sel)) {
+          target = {
+            ...target,
+            textSelection: { ...sel, savedAnchor: true },
+          };
+        }
+      }
       const comment: Comment = {
         id: makeId("cmt"),
         phase: input.phase,
-        target: input.target,
+        target,
         author: input.author ?? "human",
         body: input.body,
         status: input.status ?? "queued",

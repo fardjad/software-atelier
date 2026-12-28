@@ -1,4 +1,4 @@
-import type { TextSelectionMetadata } from "../../../model/index.ts";
+import type { TextSelectionMetadata } from "./initiative.ts";
 
 /** Text without white space, and where each of its characters is in the original. */
 interface Compact {
@@ -28,6 +28,29 @@ function commonLength(length: number, same: (i: number) => boolean): number {
   return i;
 }
 
+function scoreMatches(
+  all: string,
+  quote: string,
+  prefix: string,
+  suffix: string,
+): readonly { readonly from: number; readonly score: number }[] {
+  const matches: { readonly from: number; readonly score: number }[] = [];
+  for (
+    let from = all.indexOf(quote);
+    from !== -1;
+    from = all.indexOf(quote, from + 1)
+  ) {
+    const end = from + quote.length;
+    const score =
+      commonLength(
+        prefix.length,
+        (i) => all[from - 1 - i] === prefix[prefix.length - 1 - i],
+      ) + commonLength(suffix.length, (i) => all[end + i] === suffix[i]);
+    matches.push({ from, score });
+  }
+  return matches;
+}
+
 /**
  * Where the quote of a comment is in a text, or null if somebody rewrote it. The exact quote wins.
  * If it is there more than once, the text around it decides. If it is not there, but the text
@@ -52,18 +75,8 @@ export function findQuote(
   };
 
   let best: { readonly from: number; readonly score: number } | null = null;
-  for (
-    let from = all.indexOf(quote);
-    from !== -1;
-    from = all.indexOf(quote, from + 1)
-  ) {
-    const end = from + quote.length;
-    const score =
-      commonLength(
-        prefix.length,
-        (i) => all[from - 1 - i] === prefix[prefix.length - 1 - i],
-      ) + commonLength(suffix.length, (i) => all[end + i] === suffix[i]);
-    if (!best || score > best.score) best = { from, score };
+  for (const match of scoreMatches(all, quote, prefix, suffix)) {
+    if (!best || match.score > best.score) best = match;
   }
   if (best) return range(best.from, best.from + quote.length);
 
@@ -76,4 +89,28 @@ export function findQuote(
   // Much more text than before means that these two no longer belong together.
   if (to === -1 || to - from > quote.length * 3 + 40) return null;
   return range(from, to);
+}
+
+/**
+ * True when the quote matches a single unambiguous place in `text` (either it occurs once, or
+ * its surrounding prefix/suffix scores strictly higher at one occurrence than at all others).
+ */
+export function hasUnambiguousQuote(
+  text: string,
+  selection: Pick<TextSelectionMetadata, "quote" | "prefix" | "suffix">,
+): boolean {
+  const { text: all } = compact(text);
+  const quote = compact(selection.quote).text;
+  if (!quote) return false;
+  const prefix = compact(selection.prefix ?? "").text;
+  const suffix = compact(selection.suffix ?? "").text;
+  const matches = scoreMatches(all, quote, prefix, suffix);
+  if (matches.length === 0) return false;
+  if (matches.length === 1) return true;
+  const sorted = [...matches].sort((a, b) => b.score - a.score);
+  return (
+    sorted[0] !== undefined &&
+    sorted[1] !== undefined &&
+    sorted[0].score > sorted[1].score
+  );
 }

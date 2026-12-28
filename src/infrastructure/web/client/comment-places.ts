@@ -1,10 +1,46 @@
-import type { Comment, TextSelectionMetadata } from "../../../model/index.ts";
-import { findQuote } from "./quote-match.ts";
+import {
+  type Comment,
+  findQuote,
+  type TextSelectionMetadata,
+} from "../../../model/index.ts";
 
 const ARTIFACT = "data-atelier-artifact";
+const SAVED_CONTENT = "[data-atelier-saved-content='true']";
+const EXCLUDED_CONTENT =
+  "[data-atelier-saved-content='false'], [data-atelier-artifact], [data-atelier-component='inline-mermaid'], [data-atelier-component='section-mark'], button, svg, script, style, textarea, select";
 const NO_TEXT = "script, style, textarea, select";
 /** A mark in these would break them, or would take the click away. */
 const NO_MARK = "button, svg text, mark[data-comment-id]";
+
+/** True when a DOM node lies inside saved page content and not inside generated/embedded UI. */
+export function isNodeInSavedContent(node: Node | null): boolean {
+  const el = node instanceof Element ? node : (node?.parentElement ?? null);
+  if (!el) return false;
+  if (!el.closest(SAVED_CONTENT)) return false;
+  return !el.closest(EXCLUDED_CONTENT);
+}
+
+/** True when the entire selection range lies within saved page content. */
+export function isRangeInSavedContent(range: Range): boolean {
+  if (
+    !isNodeInSavedContent(range.startContainer) ||
+    !isNodeInSavedContent(range.endContainer)
+  ) {
+    return false;
+  }
+  const root =
+    range.commonAncestorContainer instanceof Element
+      ? range.commonAncestorContainer
+      : range.commonAncestorContainer.parentElement;
+  if (!root) return false;
+  const walker = root.ownerDocument.createTreeWalker(root, 4 /* text */);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.nodeValue?.trim()) continue;
+    if (!range.intersectsNode(n)) continue;
+    if (!isNodeInSavedContent(n)) return false;
+  }
+  return true;
+}
 
 /** The record that is shown around an element, such as `record:<collection>:<id>`. */
 export function artifactAround(el: Element | null): string | undefined {
@@ -41,11 +77,18 @@ export function markQuote(
   selection: TextSelectionMetadata,
   createMark: () => HTMLElement,
 ): boolean {
+  const onlySaved =
+    selection.savedAnchor === true &&
+    Boolean(place.querySelector(SAVED_CONTENT));
   const nodes: { readonly node: Text; readonly start: number }[] = [];
   let text = "";
   const walker = place.ownerDocument.createTreeWalker(place, 4 /* text */);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (n.parentElement?.closest(NO_TEXT)) continue;
+    if (onlySaved) {
+      if (!isNodeInSavedContent(n)) continue;
+    } else if (n.parentElement?.closest(NO_TEXT)) {
+      continue;
+    }
     nodes.push({ node: n as Text, start: text.length });
     text += n.nodeValue ?? "";
   }

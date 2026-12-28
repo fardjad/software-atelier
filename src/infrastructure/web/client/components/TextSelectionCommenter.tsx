@@ -7,7 +7,7 @@ import type {
 } from "../../../../model/index.ts";
 import { type ClientSnapshot, postComment } from "../api.ts";
 import { currentPath } from "../browser-address.ts";
-import { artifactAround } from "../comment-places.ts";
+import { artifactAround, isRangeInSavedContent } from "../comment-places.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { AgentChoice } from "./AgentChoice.tsx";
 
@@ -87,13 +87,17 @@ function extractSelectionMetadata(
     commonEl.closest<HTMLElement>(
       "p, li, td, th, h1, h2, h3, h4, pre, blockquote, div",
     ) ?? commonEl;
+  const savedQuote = quote.slice(0, 400);
   const blockText = blockEl.textContent?.replace(/\s+/g, " ").trim() ?? "";
-  const idx = blockText.indexOf(quote);
+  const idx = blockText.indexOf(savedQuote);
   const prefix =
     idx > 0 ? blockText.slice(Math.max(0, idx - 40), idx).trim() : undefined;
+  // For quotes clipped at 400 chars, take the suffix right after the clipped quote, not the full selection.
   const suffix =
     idx >= 0
-      ? blockText.slice(idx + quote.length, idx + quote.length + 40).trim()
+      ? blockText
+          .slice(idx + savedQuote.length, idx + savedQuote.length + 40)
+          .trim()
       : undefined;
 
   const selector = pageSlug
@@ -110,19 +114,21 @@ function extractSelectionMetadata(
       : `"${clippedQuote}"`;
 
   const artifactId = artifactAround(commonEl);
+  const inSavedContent = pageSlug ? isRangeInSavedContent(range) : false;
 
   return {
-    quote: quote.slice(0, 400),
+    quote: savedQuote,
     label,
     selector,
     ...(artifactId ? { artifactId } : {}),
     metadata: {
-      quote: quote.slice(0, 400),
+      quote: savedQuote,
       ...(prefix ? { prefix } : {}),
       ...(suffix ? { suffix } : {}),
       ...(containerComponent ? { containerComponent } : {}),
       ...(heading ? { heading } : {}),
       ...(pageSlug ? { pageSlug } : {}),
+      ...(inSavedContent ? { inSavedContent: true } : {}),
     },
     anchorX: rect.left + rect.width / 2,
     anchorY: rect.bottom,
