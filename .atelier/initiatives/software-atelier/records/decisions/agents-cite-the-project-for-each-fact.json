@@ -4,7 +4,7 @@
   "data": {
     "id": "agents-cite-the-project-for-each-fact",
     "title": "Agents cite the project for each fact",
-    "verdict": "Provide a dedicated 'Ground in Repo' quick-action on Problem Brief that emits a fetch-source signal instructing the agent to inspect the repository and attach verified path:line baseline evidence (strictly facts, no solution choices).",
+    "verdict": "Provide a dedicated 'Find evidence' quick-action on Problem Brief that emits a fetch-source signal instructing the agent to inspect the repository and attach verified path:line baseline evidence (strictly facts, no solution choices).",
     "rationale": "Prevents hand-wavy or stale problem briefs in existing codebases by making evidence gathering a first-class workflow step. No page has to mention this, because it is about a quick action of the problem brief.",
     "reversalCost": "one-way",
     "status": "accepted",
@@ -18,10 +18,12 @@
     ],
     "updatedAt": "2026-12-26T19:27:22.975Z",
     "approval": {
-      "confirmedAt": "2026-12-27T17:55:46.638Z",
-      "kind": "button",
-      "at": "2026-12-27T17:55:46.638Z"
+      "kind": "question",
+      "id": "q-new-names-in-verdicts",
+      "quote": "Save all five",
+      "at": "2026-12-28T04:31:07.095Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:55:46.638Z"
+  "updatedAt": "2026-12-28T04:32:18.375Z"
 }

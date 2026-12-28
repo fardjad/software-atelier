@@ -4,7 +4,7 @@
   "data": {
     "id": "the-open-initiative-is-remembered-locally",
     "title": "The open initiative is remembered locally",
-    "verdict": "Atelier keeps two things on your machine, in `.atelier/.local/`, which Git ignores: which initiative you opened last (`activeInitiativeId` in `state.json`), and what you already checked for drift (`initiatives/<id>/dependencies.json`). Signals and the inbox are there as well.",
+    "verdict": "Atelier keeps two things on your machine, in `.atelier/.local/`, which Git ignores: which initiative you opened last (`openInitiative` in `state.json`), and what you already checked for drift (`initiatives/<id>-<time of creation>/dependencies.json`). Signals and the inbox are there as well.",
     "rationale": "This is about two things that Atelier remembers for each person. They stay on your machine and do not go into Git, because two people would otherwise overwrite each other's values all the time.\n\n**Which initiative you opened last.** Atelier needs this when nothing names an initiative, for example when you open `localhost:4173` or run a command without `--initiative`. The decision Addresses contain the initiative makes this rarer, because a full address always names one. It does not replace it.\n\n**What you already checked for drift.** For example, you look at a page after a decision changed, and say that the page is still right. Atelier remembers that on your machine. No newer decision changes this.",
     "reversalCost": "cheap",
     "status": "accepted",
@@ -14,11 +14,12 @@
     ],
     "updatedAt": "2026-12-25T17:24:36.573Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:46:22.742Z",
-      "kind": "quote",
-      "quote": "Yes, all of them",
-      "at": "2026-12-27T18:42:39.986Z"
+      "kind": "question",
+      "id": "q-new-names-in-verdicts",
+      "quote": "Save all five",
+      "at": "2026-12-28T04:31:07.095Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T18:46:22.741Z"
+  "updatedAt": "2026-12-28T04:32:18.619Z"
 }

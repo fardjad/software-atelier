@@ -4,7 +4,7 @@
   "data": {
     "id": "playbooks-own-the-lists-of-linked-records",
     "title": "Playbooks own the lists of linked records",
-    "verdict": "Move decisions-ledger, discovery-input, diagrams-canvas, and glossary-table into the Embedded Playbook as Playbook-registered blocks via the public block registry; Core ships no collection link-strip block.",
+    "verdict": "Move decisions-ledger, source-list, diagrams-canvas, and glossary-table into the Embedded Playbook as Playbook-registered blocks via the public block registry; Core ships no collection link-strip block.",
     "rationale": "Keeps Core strictly minimal (only guidance-banner and markdown-sections) while letting the Embedded Playbook keep its existing jump-bar UX without adding a generic Core abstraction.",
     "reversalCost": "cheap",
     "status": "accepted",
@@ -16,10 +16,12 @@
     ],
     "updatedAt": "2026-12-25T23:59:34.895Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:13:46.071Z",
-      "kind": "button",
-      "at": "2026-12-27T18:13:46.071Z"
+      "kind": "question",
+      "id": "q-new-names-in-verdicts",
+      "quote": "Save all five",
+      "at": "2026-12-28T04:31:07.095Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T18:13:46.070Z"
+  "updatedAt": "2026-12-28T04:32:18.078Z"
 }

@@ -4,7 +4,7 @@
   "data": {
     "id": "decisions-and-plans-belong-to-the-playbook",
     "title": "Decisions and plans belong to the Playbook",
-    "verdict": "Decisions, glossary terms, sources, plans, and reports belong to the Hyperagentic Playbook, and not to Core. This includes their types (`Decision`, `GlossaryTerm`, `DiscoverySource`, `ExecutablePlan`, `BuildReport`), their blocks on pages, their views in the sidebar, and their routes. The Playbook builds them only with what Core offers to every Playbook.",
+    "verdict": "Decisions, glossary terms, sources, plans, and reports belong to the Hyperagentic Playbook, and not to Core. This includes their types (`Decision`, `GlossaryTerm`, `Source`, `ExecutablePlan`, `BuildReport`), their blocks on pages, their views in the sidebar, and their routes. The Playbook builds them only with what Core offers to every Playbook.",
     "rationale": "They describe one way of working. A Playbook for incident reviews may need a timeline and actions, but no executable plan. If Core had these types, every Playbook would get them.\n\n**How it works:** Core only knows a collection of records. The Playbook describes each collection with a `CollectionSpec`, which has the schema and how to show a record in a list (`src/playbooks/hyperagentic/collections.ts`). The blocks, such as `decisions-ledger` and `executable-plan-spec`, are in its `client.tsx`.\n\nIt also proves that the interface is good enough: what the Embedded Playbook can do, yours can do as well. A test, `m-core-zero-hyperagentic-refs`, fails if Core imports or names something from the Playbook.\n\nThe earlier decision Core and Playbook have separate jobs still kept plans and reports in Core. This one replaces it.",
     "reversalCost": "one-way",
     "status": "accepted",
@@ -16,11 +16,12 @@
     ],
     "updatedAt": "2026-12-25T23:46:40.760Z",
     "approval": {
-      "confirmedAt": "2026-12-27T18:43:04.635Z",
-      "kind": "quote",
-      "quote": "Yes, all of them",
-      "at": "2026-12-27T18:42:38.721Z"
+      "kind": "question",
+      "id": "q-new-names-in-verdicts",
+      "quote": "Save all five",
+      "at": "2026-12-28T04:31:07.095Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T04:25:20.077Z"
+  "updatedAt": "2026-12-28T04:32:17.606Z"
 }

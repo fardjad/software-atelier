@@ -919,12 +919,9 @@
         "id": "names-decisions",
         "title": "Compare the code with every decision",
         "description": "Read all accepted decisions, one after another, and check in the code that Atelier does what each one says. If the code is wrong and the fix is small and clear, fix it with a test. Put what the review of the code left on the page What is left, with its reason. Start with the three differences that are known: comments on deleted diagrams and questions are not reported, the search does not find Atelier Impact, and every comment has the size of the window. If a decision is wrong, or it is not clear which side is right, ask the user with a question. Then update the texts of the decisions: commands, addresses, files, and names in the code that this plan changed, and notes about what is not done yet or what this plan will change. About 20 decisions link to pages that are archived. Such a link opens the start page, so point it to the archived page. The choices stay the same. If a verdict has to change, collect all of them in one question, with the old and the new text. Save them once the user has answered, with the answer as the approval. Look for decisions that no longer apply or contradict each other, and ask before one is replaced. Then read the other current content of this workspace: the diagrams, the glossary, and the pages that are not archived. Where it describes Atelier as it is today, bring it in line with the code: commands, routes, files, names of types, and how things work. Update the diagrams in place. Leave proposals, sources, answered questions, and history as they are.",
-        "status": "waiting",
-        "note": "Compared all accepted decisions with the code. Four of them were not carried out completely, and the code now does what they say. Five verdicts contain old names in the code and wait for your answer. Everything else is corrected.",
-        "waitsFor": {
-          "collection": "questions",
-          "id": "q-new-names-in-verdicts"
-        },
+        "status": "done",
+        "completedAt": "2026-12-28T04:32:44.583Z",
+        "note": "Compared all 142 accepted decisions with the code. The five verdicts with old names have the new ones now, as you answered.\n\n**The code was wrong, and is fixed with tests (4):** A signal brings the context it needs; Comments stay with the text they quote; Search includes archived iterations; Validation finds broken links.\n\n**The verdict has new names, with your answer as the approval (5):** Agents cite the project for each fact; Decisions and plans belong to the Playbook; Playbooks own the lists of linked records; Questions and diagrams belong to the Playbook; The open initiative is remembered locally.\n\n**The verdict was right, and the explanation or a link was corrected (32):** Addresses contain the initiative; Agents bring their own integrations; Agents only use access from Atelier; An agent can have its own model access; Atelier is for local use only; Atelier manages the access to models; Built-in agents are optional and use Pi; Built-in agents embed the Pi SDK; Claims expire after thirty minutes; Core and Playbooks register operations; Core runs agents and Playbooks define them; Each agent has its own skills and tools; Each extension has its own routes; Extensions share one folder layout; Extensions without a Playbook have their own place; Generated ids are random; Keys stay in the password store of the system; Manage running agents in the browser; One controller runs the agents of an initiative; Placeholders name the Playbook and the kind; Playbooks bring their own screens; Playbooks do not know how data is stored; Saved keys belong to a project folder; Sign in to MCP servers in one place; The CLI can change skills and tools; The console is the interface of Pi; The controller route names the initiative; Track agent cost and use caching; Upgrade is the word for new data formats; Watch and configure agents in the browser; What a Playbook adds is recognizable; You allow each extension that supplies a key.\n\n**Not built yet, because it comes after this plan (1):** Findings of a review go back up to a limit.\n\n**Everything was right (100):** A grilling ends when only small points are left; A grilling has an agent for each role; A key belongs to one initiative; A limited agent reports what it may not do; A page whose sources changed is drifted; A plan says if it was not grilled; A Playbook has its own commands and routes; A reply goes to the agent of its thread; A waiting agent keeps its place; A waiting instance counts toward the maximum; A workspace has many initiatives; Accept and apply is a second button; Accepted decisions link to your approval; Agent defaults are shared and personal settings are local; Agent instructions come from three places; Agents continue with independent steps; Agents have shell access by default; Agents name the initiative they work on; Agents read only the parts they need; Agents run as instances; Agents send the researcher for large outputs; Your own agents use the CLI; An external agent works for one initiative; An initiative can have a daily cost limit; An initiative has a readable id; An unknown command says where to look; Artifact and record and grilling are terms; Built-in agents go first; Built-in agents share a plan; Change a grilling topic in the tree; Changes to an old revision are rejected; Closing an iteration archives settled pages; Commands answer with short results; Commands start with the thing; Core includes one general assistant; Core knows no page types of a Playbook; Core stores all records the same way; Decisions have readable names; Dependencies point inward; Diagrams are drawn from data; Each initiative has its own inbox; Each plan step has its own task; Each plan step names one role; Each record has its own file; Edit a page by section or by text; Editing a page does not reconcile it; Every listener names its agent; Finished edits appear right away; Grilling belongs to the Hyperagentic Playbook; Instructions set the scope of an agent; Keep the current Mermaid version; Links show which pages a decision affects; Local data has its own version; Local data is named after the id and the creation time of an initiative; Measures come from workspace data; Old names are removed at once; One command can make several edits; Built-in and external agents can share a plan; One task edits project files at a time; Only changed data needs an upgrade; Only you create an initiative; Pages are Markdown and records are JSON; Pages are open or aligned or settled; Pi handles large outputs; Playbooks define their own phases; Playbooks define what the archive keeps; Playbooks define when a page is aligned; Projects decide when agents commit; Related tasks share a context; Replaced decisions have their own status; Roles replace built-in agents and capabilities; Self-Dev mode has its own switch; Share knowledge and keep signals local; Show what drifted before an agent starts; Tasks that change the same page wait; Tasks wait for an agent without a model; Tasks wait for the agent that you chose; Terms for extension authors have an area; The agent of a step runs its checks; The Align button becomes Reconcile; The archive replaces absorb and remove; The design is flat with sharp corners; The embedded Playbook has no privileges; The embedded Playbook is called hyperagentic; The glossary gets the missing terms; The glossary has five areas; The grilling loop comes before the new names; The implementer handles Self-Dev comments; The plan lists the new command names; The upgrade gate blocks every command; The upgrade prompt has all instructions; There is one command for each thing; Upgrades are a gate with a prompt; We say page everywhere; We say signal everywhere; Work is tracked as tasks; Work restarts when its decision changes; You can change a connected agent; You can choose the agent for a task; You start the controller with a command.\n\n**Left as history:** the pages One language everywhere, its plan, the check of the decisions, and the glossary review, answered questions, sources, and iterations.",
         "role": "implementer",
         "dependsOn": [
           "names-review-code"
@@ -937,7 +934,62 @@
           "Every other difference is fixed, or is a question for the user",
           "No verdict was changed without an answer of the user",
           "`drift` lists nothing that was not drifted before this step, except what waits for an answer of the user"
-        ]
+        ],
+        "result": {
+          "next": "The verdicts of five decisions changed only in names. The explanations and the documentation can use them as they are.",
+          "changes": {
+            "files": [
+              "docs/user/reference/built-in-agents.md",
+              "docs/user/reference/cli.md"
+            ],
+            "fileCount": 2,
+            "artifacts": [
+              "record:decisions:agents-cite-the-project-for-each-fact",
+              "record:decisions:decisions-and-plans-belong-to-the-playbook",
+              "record:decisions:playbooks-own-the-lists-of-linked-records",
+              "record:decisions:questions-and-diagrams-belong-to-the-playbook",
+              "record:decisions:the-open-initiative-is-remembered-locally"
+            ],
+            "size": 80059
+          },
+          "checks": [
+            {
+              "check": "Every accepted decision was compared with the code, and the report lists the result for each one",
+              "result": "passed",
+              "note": "142 compared, with the result for each in the summary"
+            },
+            {
+              "check": "Every command, address, file, and name in the code that an accepted decision presents as current exists, and every link in it opens the right page. Old ones are only left where the text says that they are old",
+              "result": "passed",
+              "note": "names, commands, files, and links were searched by a script. What is left are examples and names that the text marks as old"
+            },
+            {
+              "check": "No diagram, glossary term, or page that is not archived presents a command, route, file, or type as current that does not exist. The report lists what was left as history",
+              "result": "passed",
+              "note": "diagrams, glossary, and current pages were read. The summary lists what stays as history"
+            },
+            {
+              "check": "The three known differences are fixed. Their rows, and the one about links to archived pages, are gone from the page What is left",
+              "result": "passed"
+            },
+            {
+              "check": "Every other difference is fixed, or is a question for the user",
+              "result": "passed",
+              "note": "4 fixed in the code, 5 asked in one question"
+            },
+            {
+              "check": "No verdict was changed without an answer of the user",
+              "result": "passed",
+              "note": "five verdicts, all with your answer as the approval"
+            },
+            {
+              "check": "`drift` lists nothing that was not drifted before this step, except what waits for an answer of the user",
+              "result": "passed",
+              "note": "only the record of the grilling, which was drifted before"
+            }
+          ],
+          "taskId": "sig-944d606d.4"
+        }
       },
       {
         "id": "names-docs",
@@ -1040,7 +1092,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T04:27:52.876Z"
+    "updatedAt": "2026-12-28T04:32:44.583Z"
   },
-  "updatedAt": "2026-12-28T04:27:52.963Z"
+  "updatedAt": "2026-12-28T04:32:44.663Z"
 }
