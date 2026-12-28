@@ -325,6 +325,7 @@ test("the settings show what was found before and what could not be read", async
   const web = await setUpAgents();
   await web.user.changeKnownTools(() => ({
     skills: ["old"],
+    extensions: [],
     mcpTools: { old: ["x"] },
   }));
   await web.user.changeSharedSettings(["editor"], () => ({ min: 1 }));
@@ -423,6 +424,7 @@ test(
     );
     expect(await web.user.getKnownTools()).toEqual({
       skills: ["fresh"],
+      extensions: [],
       mcpTools: { wiki: ["search", "delete_page"], login: [] },
     });
 

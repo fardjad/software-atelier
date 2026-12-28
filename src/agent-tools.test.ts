@@ -12,6 +12,7 @@ import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 /** What agents found on this machine. Nobody signed in to jira, so its tools are unknown. */
 const KNOWN = {
   skills: ["git-commit-hygiene", "test-hygiene", "safe-dotenv"],
+  extensions: ["rtk.ts"],
   mcpTools: {
     confluence: [
       "search",
@@ -112,6 +113,29 @@ describe("tools of a role", () => {
     expect((await saved("reviewer")).skillsOff).toEqual(["test-hygiene"]);
   });
 
+  test("an extension is off until it is turned on by name, and only for you", async () => {
+    const extensionsOf = async (id: string) =>
+      (await service.listRoleSettings())[id];
+    expect(await run(["tools", "editor"])).toContain("off  extension:rtk.ts");
+    // It runs code, so a broad pattern does not turn it on.
+    await run(["set-tools", "editor"], { enable: "*" });
+    await run(["set-tools", "editor"], { enable: "*rtk*,skill:*" }).catch(
+      () => {},
+    );
+    expect((await extensionsOf("editor"))?.settings.extensionsOn).toEqual([]);
+
+    expect(
+      await run(["set-tools", "editor"], { enable: "extension:rtk.ts" }),
+    ).toContain("on   extension:rtk.ts");
+    const editor = await extensionsOf("editor");
+    expect(editor?.personal).toEqual({ extensionsOn: ["rtk.ts"] });
+    expect(editor?.shared).not.toHaveProperty("extensionsOn");
+    expect((await extensionsOf("reviewer"))?.settings.extensionsOn).toEqual([]);
+
+    await run(["set-tools", "editor"], { disable: "*" });
+    expect((await extensionsOf("editor"))?.personal).toEqual({});
+  });
+
   test("saves nothing if a name is wrong", async () => {
     await expect(
       run(["set-tools", "all"], { disable: "skill:safe-dotenv,skill:typo" }),
@@ -177,7 +201,10 @@ test("the browser and the CLI change the same settings, for one initiative", asy
     expect(own.settings).toMatchObject({ skillsOff, model: "my/model" });
     // Values that nobody changed keep following their default.
     expect(own.origins.max).toBe("default");
-    expect((await editorOf(second)).settings).toEqual(before);
+    expect((await editorOf(second)).settings).toEqual({
+      ...before,
+      extensionsOn: [],
+    });
     const listed = await service.inInitiative(first.id, () =>
       runRoleCommand({
         service,

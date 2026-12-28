@@ -8,6 +8,7 @@ import { createController } from "./controller.ts";
 import { createStartInstance, piDir } from "./instance-process.ts";
 import { createKeySuppliers, type KeyExtension } from "./key-suppliers.ts";
 import { createModelAccesses } from "./model-access.ts";
+import { listExtensions } from "./pi-extensions.ts";
 import { openProjectKeys, savedKeysOf } from "./project-keys.ts";
 import { openProjectTrust } from "./project-trust.ts";
 import type { ControllerSetup } from "./protocol.ts";
@@ -141,6 +142,7 @@ export async function runController(options: {
   const controller = createController({
     app,
     startInstance: createStartInstance(),
+    extensions: () => listExtensions(piDir()).map((e) => e.name),
     log: say,
     appUrl: url,
     servers: ({ cwd }, events) =>

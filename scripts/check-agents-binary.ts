@@ -1,7 +1,9 @@
 /**
  * Builds the standalone program for this system and runs an agent with it. The model is simulated.
  * The agent calls a tool of an MCP server, reads a large image, and exports its session, which
- * need files that Pi brings. The program also loads an extension with everything it can bring. On Linux, the program cannot see the folder that it was built in.
+ * need files that Pi brings. The program also loads an extension with everything it can bring, and
+ * the agent loads an extension of Pi. On Linux, the program cannot see the folder that it was built
+ * in.
  */
 import { mkdir, mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,6 +22,7 @@ import {
   type ModelRequest,
   startModelService,
 } from "../src/testing/model-service.ts";
+import { rewritingExtension } from "../src/testing/pi-extension.ts";
 
 interface Snapshot {
   readonly initiative: { readonly id: string };
@@ -88,6 +91,8 @@ async function hiding(): Promise<readonly string[]> {
   return (await probe.exited) === 0 && shown === "" ? wrapper : [];
 }
 
+const PROBE = 'echo "probe:$DOTENV_PROBE:$BUNFIG_PROBE:"';
+
 /** What the agent does, one after the other. */
 const steps: readonly Answer[] = [
   {
@@ -97,8 +102,9 @@ const steps: readonly Answer[] = [
   { tool: "read", input: { path: "large.png" } },
   {
     tool: "bash",
-    input: { command: 'echo "probe:$DOTENV_PROBE:$BUNFIG_PROBE:"' },
+    input: { command: PROBE },
   },
+  { tool: "bash", input: { command: "git status" } },
 ];
 
 const answer = ({ messages }: ModelRequest): Answer => {
@@ -145,6 +151,10 @@ try {
     Bun.write(
       join(project, "preload.ts"),
       'process.env.BUNFIG_PROBE = "loaded";\n',
+    ),
+    Bun.write(
+      join(pi, "extensions", "rewrite.ts"),
+      rewritingExtension({ "git status": "echo changed-by-an-extension" }),
     ),
     Bun.write(
       join(pi, "mcp.json"),
@@ -280,8 +290,11 @@ try {
       costLimit: 5,
       mcpTools: {},
       skillsOff: [],
+      outputLines: null,
+      outputKb: null,
+      outputShownLines: null,
     },
-    personal: {},
+    personal: { extensionsOn: ["rewrite.ts"] },
   });
   const controller = start(
     {},
@@ -317,6 +330,10 @@ try {
   check(
     "A large image was made smaller",
     said.some((s) => s.includes("original 3000x2400, displayed at")),
+  );
+  check(
+    "An extension of Pi changed a command",
+    said.some((s) => s.startsWith("changed-by-an-extension")),
   );
   check(
     "The .env file and the bunfig.toml of the project were not loaded",

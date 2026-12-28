@@ -84,7 +84,7 @@ import {
   waitingFor,
   withoutLinksTo,
 } from "../model/index.ts";
-import type { KnownTools } from "./agent-tools.ts";
+import type { KnownTools, ToolSettings } from "./agent-tools.ts";
 import {
   type Contributor,
   contributorOf,
@@ -510,7 +510,54 @@ export class AtelierService {
     });
   }
 
-  /** Saves your own model and thinking level. A value that is missing means the shared one. */
+  /**
+   * Changes what some roles may use, or nothing if `change` throws for one. Skills and MCP
+   * servers are for everyone, and extensions of Pi only for you.
+   */
+  async changeRoleTools(
+    roleIds: readonly string[],
+    change: (tools: ToolSettings) => ToolSettings,
+  ): Promise<Readonly<Record<string, EffectiveSettings>>> {
+    return this.#change(async () => {
+      const all = await this.listRoleSettings();
+      const next = roleIds.map((id) => {
+        const own = all[id];
+        if (!own) throw new Error(`There is no role "${id}".`);
+        const { skillsOff, mcpTools } = own.shared;
+        const { extensionsOn } = own.settings;
+        return {
+          id,
+          own,
+          tools: change({ skillsOff, mcpTools, extensionsOn }),
+        };
+      });
+      const saved = await this.#repo.getSharedRoleSettings();
+      for (const { id, own, tools } of next) {
+        const { extensionsOn, ...shared } = tools;
+        const changed = Object.entries(shared).filter(
+          ([key, value]) =>
+            !Bun.deepEquals(value, own.shared[key as keyof typeof shared]),
+        );
+        if (changed.length > 0) {
+          await this.#repo.saveSharedRoleSettings(id, {
+            ...saved[id],
+            ...Object.fromEntries(changed),
+          });
+        }
+        if (!Bun.deepEquals(extensionsOn, own.settings.extensionsOn)) {
+          const { extensionsOn: _before, ...personal } = own.personal;
+          await this.#repo.savePersonalRoleSettings(id, {
+            ...personal,
+            ...(extensionsOn.length > 0 ? { extensionsOn } : {}),
+          });
+        }
+      }
+      this.#notify("role-settings-updated");
+      return this.listRoleSettings();
+    });
+  }
+
+  /** Saves your own settings. A missing model or thinking level means the shared one. */
   async savePersonalSettings(
     roleId: string,
     settings: PersonalSettings,

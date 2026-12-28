@@ -79,6 +79,12 @@ atelier role set-tools editor,researcher --disable "mcp:wiki/delete_*"
 
 If a project brings its own, the controller asks once whether you trust it. After you changed these files, reload the agents.
 
+[Extensions of Pi](../reference/built-in-agents.md#extensions-of-pi), such as RTK, can run any code. All are off until you turn one on for a role, which only counts for you:
+
+```bash
+atelier role set-tools implementer --enable extension:rtk.ts
+```
+
 ## Grill a page
 
 Grilling finds out what is unclear or wrong in a page before anyone builds it. It works for every page, and it is most useful for a plan.

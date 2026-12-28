@@ -190,6 +190,65 @@ function SkillsSetting({
   );
 }
 
+/** Which extensions of Pi the role loads. It is only for this machine, because they run code. */
+function ExtensionsSetting({
+  extensions,
+  on,
+  onChange,
+}: {
+  readonly extensions: readonly string[];
+  readonly on: readonly string[];
+  readonly onChange: (on: readonly string[]) => void;
+}) {
+  const all = [...new Set([...extensions, ...on])].sort();
+  return (
+    <fieldset className="py-3" data-atelier-component="agent-pi-extensions">
+      <legend className="float-left w-full text-sm font-semibold">
+        Extensions of Pi
+      </legend>
+      <p className="at-text-support clear-both text-xs">
+        An extension can run any code with your rights, and Atelier cannot check
+        what its own tools do. All are off, also new ones. A change restarts the
+        agent, which empties its context. An agent that works does it after its
+        task.
+      </p>
+      {all.length === 0 ? (
+        <p className="at-text-muted mt-2 text-xs">
+          None found in the folder <code>extensions</code> of your setup of Pi.
+          Those of the project are never listed.
+        </p>
+      ) : (
+        <ul className="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+          {all.map((name) => (
+            <li key={name}>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={on.includes(name)}
+                  onChange={(e) =>
+                    onChange(
+                      e.target.checked
+                        ? [...on, name].sort()
+                        : on.filter((n) => n !== name),
+                    )
+                  }
+                />
+                <span className="break-all">{name}</span>
+                {!extensions.includes(name) && (
+                  <span className="at-text-muted text-xs">
+                    Not on this machine
+                  </span>
+                )}
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
+  );
+}
+
 type Thinking = RoleSettings["thinking"];
 const THINKING: Record<Thinking, string> = {
   off: "Off",
@@ -378,7 +437,9 @@ function AgentForm({
   const changed =
     JSON.stringify(form) !== JSON.stringify(saved) ||
     own.model !== savedOwn.model ||
-    own.thinking !== savedOwn.thinking;
+    own.thinking !== savedOwn.thinking ||
+    JSON.stringify(own.extensionsOn ?? []) !==
+      JSON.stringify(savedOwn.extensionsOn ?? []);
   const change = (next: Partial<RoleSettings>) => {
     setJustSaved(false);
     setDraft((d) => ({ ...d, ...next }));
@@ -417,7 +478,7 @@ function AgentForm({
       {!state.connected && (
         <p className="at-text-support text-xs">
           Start the controller to see the models that you can choose, and new
-          skills and MCP servers.
+          skills, MCP servers, and extensions.
         </p>
       )}
       {state.problems[agent.id] && !changed && (
@@ -481,6 +542,13 @@ function AgentForm({
             <ThinkingOptions />
           </select>
         </Row>
+        <ExtensionsSetting
+          extensions={state.extensions}
+          on={own.extensionsOn ?? []}
+          onChange={(on) =>
+            changeOwn({ extensionsOn: on.length > 0 ? on : undefined })
+          }
+        />
       </Group>
 
       <Group

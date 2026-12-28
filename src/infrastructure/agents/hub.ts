@@ -118,6 +118,7 @@ const claimSchema = z.object({
 });
 const foundSchema = z.object({
   skills: z.array(z.string()).exactOptional(),
+  extensions: z.array(z.string()).exactOptional(),
   /** The tools of each server. Null if they are not known at the moment. */
   servers: z.record(z.string(), z.array(z.string()).nullable()).exactOptional(),
 });
@@ -329,7 +330,7 @@ export function createAgentHub(options: {
       waiting: [],
       groups,
       loaded: load(id, groups).catch(report),
-      known: { skills: [], mcpTools: {} },
+      known: { skills: [], mcpTools: {}, extensions: [] },
       outdated: false,
       usage: NO_USAGE,
       dayLimit: null,
@@ -381,6 +382,7 @@ export function createAgentHub(options: {
         Object.entries(setup.settings).map(([id, s]) => [id, s.personal]),
       ),
       skills: room.known.skills,
+      extensions: room.known.extensions,
       mcpServers: room.controller
         ? room.state.mcpServers.map((s) =>
             s.tools.length > 0
@@ -561,9 +563,10 @@ export function createAgentHub(options: {
       finish: async (input) => service.finishTasks(finishSchema.parse(input)),
       /** Keeps what was found on this machine, for the settings and the CLI. */
       found: async (input) => {
-        const { skills, servers } = foundSchema.parse(input);
+        const { skills, servers, extensions } = foundSchema.parse(input);
         const changed = await service.changeKnownTools((known) => ({
           skills: skills ? [...new Set(skills)].sort() : known.skills,
+          extensions: extensions ?? known.extensions,
           mcpTools: servers
             ? Object.fromEntries(
                 Object.entries(servers).map(([name, tools]) => [

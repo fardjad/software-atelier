@@ -34,6 +34,7 @@ import {
   statusIn,
 } from "../model-errors.ts";
 import { createPeer } from "../peer.ts";
+import { listExtensions } from "../pi-extensions.ts";
 import type {
   AskCall,
   Asked,
@@ -52,7 +53,7 @@ import { outputLimits } from "./excerpt.ts";
 import { allowedServers, readServers } from "./mcp.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createShortOutputs } from "./outputs.ts";
-import { createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
+import { CLEAR_COMMAND, createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";
 import { protectSecrets } from "./secrets.ts";
 import {
   addAtelierTools,
@@ -651,6 +652,10 @@ const excluded = [
   ...(settings.shell ? [] : ["bash", "powershell"]),
   ...(mayEdit ? [] : ["edit", "write"]),
 ];
+/** Pi takes this list when it starts, so only a new process can change it. */
+const extensionPaths = listExtensions(setup.piDir)
+  .filter((e) => settings.extensionsOn.includes(e.name))
+  .flatMap((e) => e.paths);
 const settingsManager = SettingsManager.inMemory({
   quietStartup: true,
   defaultTools: [
@@ -682,8 +687,23 @@ const runtime = await createAgentSessionRuntime(
       modelRuntime,
       settingsManager,
       resourceLoaderOptions: {
-        // Extensions of the project would run right away. The two below are still loaded.
+        // Only what the user turned on runs. Those of the project would run without that.
         noExtensions: true,
+        additionalExtensionPaths: extensionPaths,
+        extensionsOverride: (loaded) => {
+          tell("extensions", {
+            problems: loaded.errors.map(({ path, error }) =>
+              withoutKey(`${path}: ${error}`),
+            ),
+          });
+          // With a second command of these names, Pi would rename both, and Atelier needs them.
+          for (const { path, commands } of loaded.extensions) {
+            if (path.startsWith("<inline:")) continue;
+            commands.delete(CLEAR_COMMAND);
+            commands.delete(RELOAD_COMMAND);
+          }
+          return loaded;
+        },
         additionalSkillPaths: [join(setup.piDir, "skills")].filter(existsSync),
         skillsOverride: ({ skills, diagnostics }) => {
           skillDirs = skills.map((s) => s.baseDir);

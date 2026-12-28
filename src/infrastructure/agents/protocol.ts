@@ -181,6 +181,8 @@ export interface FromInstance {
     /** Why some could not be read. */
     readonly problems: readonly string[];
   };
+  /** Why some of the extensions of Pi that are on for it could not be loaded. */
+  readonly extensions: { readonly problems: readonly string[] };
   /** The size of its context. It is 0 after the person emptied it. */
   readonly context: { readonly tokens: number };
   readonly entry: Entry;

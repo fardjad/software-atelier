@@ -12,13 +12,13 @@ Each role has a minimum and a maximum number of instances in its settings. When 
 
 ## Settings of a role
 
-The settings of each role are saved in `initiatives/<id>/roles/<role>.json` in the workspace, which you can share through Git. Your own model and thinking level stay on your machine, in `.local/agents/personal.json`, and take priority. You change all of them in the browser, under **Agents > Settings**. A change applies from the next task on, except for a higher cost limit, which applies right away.
+The settings of each role are saved in `initiatives/<id>/roles/<role>.json` in the workspace, which you can share through Git. Your own model and thinking level stay on your machine, in `.local/agents/personal.json`, and take priority. The [extensions of Pi](#extensions-of-pi) that you turned on are saved only there. You change all of them in the browser, under **Agents > Settings**. A change applies from the next task on, except for a higher cost limit, which applies right away.
 
-A reload makes an instance load skills, MCP servers, and instructions again, and its context stays. A restart replaces its process, with the current settings and an empty context. You can do both for one instance, for all instances of a role, or for all of them. A working instance does it after its task, or you choose to restart it now, which stops the task. Changed settings of a role reload its instances by themselves. If you turn its shell on or off, they restart.
+A reload makes an instance load skills, MCP servers, and instructions again, and its context stays. A restart replaces its process, with the current settings and an empty context. You can do both for one instance, for all instances of a role, or for all of them. A working instance does it after its task, or you choose to restart it now, which stops the task. Changed settings of a role reload its instances by themselves. If you turn its shell or an extension of Pi on or off, they restart.
 
 ## Skills, MCP servers, and trust
 
-Agents get the instructions of the project, such as its `AGENTS.md`, and the skills and MCP servers from your setup of Pi: `~/.agents/skills/`, `~/.pi/agent/skills/`, and `~/.pi/agent/mcp.json`. They do not load your other settings, extensions, or logins of Pi.
+Agents get the instructions of the project, such as its `AGENTS.md`, and the skills and MCP servers from your setup of Pi: `~/.agents/skills/`, `~/.pi/agent/skills/`, and `~/.pi/agent/mcp.json`. They do not load your other settings or logins of Pi, and only those of your [extensions](#extensions-of-pi) that you turn on.
 
 A project can bring its own in `.agents/skills/`, `.pi/skills/`, and `.pi/mcp.json`. They can run programs, so the controller asks once whether you trust the project, in the browser and in its terminal. Your answer is saved in `~/.config/atelier/trusted-projects.json`, outside the project.
 
@@ -27,6 +27,40 @@ MCP servers from your own setup start in the folder of the project, as in Pi, so
 You sign in to MCP servers under **Agents > Connections**, once for all agents of the initiative. The page also shows which servers work and which tools they have. The logins are kept in the password store of your system. An instance gets the current token of a server and never what renews it. Atelier registers itself with each service as "Atelier". If a service does not allow that, set `oauth.clientId` for the server in `mcp.json`.
 
 `atelier role set-tools` and the settings turn skills, servers, and single tools off for a role. A server without a choice of tools offers all of them, including ones that it adds later.
+
+## Extensions of Pi
+
+The settings of each role list the extensions in your setup of Pi, under **Agents > Settings**. They are in `~/.pi/agent/extensions/`, or in `extensions/` of the folder that `PI_CODING_AGENT_DIR` names. **All are off**, also new ones that appear later.
+
+> **An extension can run any code with your rights.** Turn on only what you trust.
+
+What you turn on applies to one role, only for you and on this machine. It is not shared through Git, so nobody else can make an extension run on your machine. `atelier role tools` and `atelier role set-tools` show and change the same, with names such as `extension:rtk.ts`. A `*` turns an extension on only in a name that starts with `extension:`.
+
+| Question             | Answer                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| What is listed       | Files that end in `.ts` or `.js`, and folders with an `index.ts`, an `index.js`, or a `package.json` with `pi.extensions` |
+| When the list is new | When the controller connects, when an instance starts, and when you reload agents                                         |
+| What never runs      | Extensions that are off, and those in `.pi/extensions/` of the project, because somebody else can have written them       |
+| When a change counts | The instances of the role restart, which empties their context. One that works does it after its task                     |
+| One that fails       | The agent works without it, and the settings show why                                                                     |
+
+The rules of Atelier still apply to the tools and commands of Pi:
+
+- The file tools do not open `.env` files, also if an extension changes a path.
+- Commands and keys that are off in a console stay off.
+- [Large outputs](#large-outputs) are shortened after the extensions are done with them.
+
+Atelier cannot check a tool that an extension adds itself, or what the code of an extension does on its own.
+
+### Example: RTK
+
+[RTK](https://github.com/rtk-ai/rtk) shortens the output of common commands. Atelier does not include it. To use it with your implementer:
+
+1. Install RTK, as its documentation describes.
+2. Run `rtk init --agent pi --global`, which writes `~/.pi/agent/extensions/rtk.ts`.
+3. Turn `rtk.ts` on under **Agents > Settings** for the implementer, or run `atelier role set-tools implementer --enable extension:rtk.ts`. If the command does not know the name, start the controller first.
+
+A `git status` of the implementer then runs as `rtk git status`. Atelier leaves a short output as it is, and a line such as `[full output: rtk recall ...]` stays in one that is still too large.
 
 ## What the tools of Atelier answer
 

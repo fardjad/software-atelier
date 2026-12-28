@@ -196,11 +196,11 @@ atelier impact save --json '{"summary": "Fewer complaints", "recordedMeasures": 
 | -------------------------------- | ------------------------------------------------------------------- | ------------------------ |
 | `controller`                     | Run the built-in agents of one initiative until you press Ctrl+C    | `--initiative`, `--port` |
 | `role list`                      | List the roles                                                      |                          |
-| `role tools [<role>,...\|all]`   | List the skills, MCP servers, and tools of roles, and which are on  |                          |
+| `role tools [<role>,...\|all]`   | List the skills, MCP servers, tools, and extensions of Pi of roles  |                          |
 | `role set-tools <role>,...\|all` | Turn them on or off                                                 | `--disable`, `--enable`  |
 | `agent list`                     | List your own agents that listen or have listened, with their roles |                          |
 
-The names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`, and a `*` matches anything. What you disable applies first, so this lets the researcher only read from a server called `docs`:
+The names are `skill:<skill>`, `mcp:<server>`, `mcp:<server>/<tool>`, and `extension:<name>`, and a `*` matches anything. [Extensions of Pi](built-in-agents.md#extensions-of-pi) are saved only for you, and a `*` turns one on only in a name that starts with `extension:`. What you disable applies first, so this lets the researcher only read from a server called `docs`:
 
 ```sh
 atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"

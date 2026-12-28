@@ -1263,10 +1263,12 @@ export class FilesystemRepository implements Repository {
   }
 
   async getKnownTools(): Promise<KnownTools> {
-    return this.#readJsonOr(this.#agentsPath("known-tools.json"), {
-      skills: [],
-      mcpTools: {},
-    });
+    const none: KnownTools = { skills: [], mcpTools: {}, extensions: [] };
+    // An older version saved no extensions.
+    return {
+      ...none,
+      ...(await this.#readJsonOr(this.#agentsPath("known-tools.json"), none)),
+    };
   }
 
   async saveKnownTools(known: KnownTools): Promise<void> {

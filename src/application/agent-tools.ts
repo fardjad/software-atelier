@@ -1,16 +1,22 @@
 /**
- * Turns skills, MCP servers, and single tools on or off by name, for the CLI.
- * The names are `skill:<skill>`, `mcp:<server>`, and `mcp:<server>/<tool>`, and `*` matches anything.
+ * Turns skills, MCP servers, single tools, and extensions of Pi on or off by name, for the CLI.
+ * The names are `skill:<skill>`, `mcp:<server>`, `mcp:<server>/<tool>`, and `extension:<name>`,
+ * and `*` matches anything.
  */
-import type { RoleSettings } from "../model/index.ts";
+import type { RunSettings } from "../model/index.ts";
 
-type ToolSettings = Pick<RoleSettings, "skillsOff" | "mcpTools">;
+export type ToolSettings = Pick<
+  RunSettings,
+  "skillsOff" | "mcpTools" | "extensionsOn"
+>;
 
 /** What was found on this machine. */
 export interface KnownTools {
   readonly skills: readonly string[];
   /** By server. Empty if the server was never connected. */
   readonly mcpTools: Readonly<Record<string, readonly string[]>>;
+  /** The extensions of the setup of Pi, by the name of the file or folder. */
+  readonly extensions: readonly string[];
 }
 
 export interface ToolState {
@@ -28,7 +34,7 @@ const union = (a: readonly string[], b: readonly string[]) => [
 ];
 
 export function listTools(
-  { skillsOff, mcpTools }: ToolSettings,
+  { skillsOff, mcpTools, extensionsOn }: ToolSettings,
   known: KnownTools,
 ): readonly ToolState[] {
   return [
@@ -58,6 +64,13 @@ export function listTools(
         };
       },
     ),
+    ...union(known.extensions, extensionsOn).map((extension) => ({
+      name: `extension:${extension}`,
+      state: extensionsOn.includes(extension)
+        ? ("on" as const)
+        : ("off" as const),
+      onThisMachine: known.extensions.includes(extension),
+    })),
   ];
 }
 
@@ -83,13 +96,20 @@ function applyOne<T extends ToolSettings>(
   );
   const mcpTools: Record<string, readonly string[]> = { ...settings.mcpTools };
   let skillsOff = settings.skillsOff;
+  let extensionsOn = settings.extensionsOn;
   let found = false;
   for (const { name, tools } of all) {
     const own = name.slice(name.indexOf(":") + 1);
     if (whole) {
       if (!matches(name)) continue;
+      const isExtension = name.startsWith("extension:");
+      // It runs code, so a broad pattern such as `*` does not turn it on.
+      if (isExtension && on && !pattern.startsWith("extension:")) continue;
       found = true;
-      if (tools) {
+      if (isExtension) {
+        extensionsOn = extensionsOn.filter((e) => e !== own);
+        if (on) extensionsOn = [...extensionsOn, own].sort();
+      } else if (tools) {
         if (on) delete mcpTools[own];
         else mcpTools[own] = [];
       } else {
@@ -112,7 +132,7 @@ function applyOne<T extends ToolSettings>(
       `Nothing matches "${pattern}". "atelier role tools" lists all names. The tools of an MCP server are known after it was connected once.`,
     );
   }
-  return { ...settings, skillsOff, mcpTools };
+  return { ...settings, skillsOff, mcpTools, extensionsOn };
 }
 
 /** Turns things off first, so `mcp:docs` off and `mcp:docs/read` on leaves only `read`. */

@@ -262,6 +262,8 @@ export interface AgentsState extends ControllerState {
   /** By role. */
   readonly personal: Readonly<Record<string, PersonalSettings>>;
   readonly skills: readonly string[];
+  /** The extensions of the setup of Pi on the machine of the controller. */
+  readonly extensions: readonly string[];
   /** In the order in which it was requested. */
   readonly groups: readonly TaskGroup[];
 }

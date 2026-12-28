@@ -12,6 +12,35 @@ import type { TUI } from "@earendil-works/pi-tui";
 
 /** Atelier uses this command to reload an instance. It is not in the menu. */
 export const RELOAD_COMMAND = "atelier-reload";
+export const CLEAR_COMMAND = "clear";
+
+/** The commands of Pi itself. A test compares this with Pi. */
+export const PI_COMMANDS: ReadonlySet<string> = new Set([
+  "settings",
+  "model",
+  "tree",
+  "thinking",
+  "scoped-models",
+  "export",
+  "import",
+  "share",
+  "bug",
+  "copy",
+  "name",
+  "session",
+  "changelog",
+  "hotkeys",
+  "fork",
+  "clone",
+  "trust",
+  "login",
+  "logout",
+  "new",
+  "compact",
+  "resume",
+  "reload",
+  "quit",
+]);
 
 export interface FilterHost {
   /** The person asked to end this instance. */
@@ -70,7 +99,9 @@ const BLOCKED_ACTIONS = new Set([
 
 export const createPiFilter = (host: FilterHost) => (pi: ExtensionAPI) => {
   let clearing = false;
-  const isOwn = (name: string) => pi.getCommands().some((c) => c.name === name);
+  // Pi runs its own command also if an extension or a template has the same name.
+  const isOwn = (name: string) =>
+    !PI_COMMANDS.has(name) && pi.getCommands().some((c) => c.name === name);
   const isOff = (name: string) =>
     !isOwn(name) &&
     name !== "quit" &&
@@ -95,7 +126,7 @@ export const createPiFilter = (host: FilterHost) => (pi: ExtensionAPI) => {
     return undefined;
   };
 
-  pi.registerCommand("clear", {
+  pi.registerCommand(CLEAR_COMMAND, {
     description: "Empty the context of this instance",
     handler: async (_args, ctx) => {
       if (!ctx.isIdle()) {
@@ -138,51 +169,59 @@ export const createPiFilter = (host: FilterHost) => (pi: ExtensionAPI) => {
     if (ctx.mode !== "tui") return;
     // Another extension may have its own editor, for example with the keys of Vim.
     const inner = ctx.ui.getEditorComponent();
-    ctx.ui.setEditorComponent((tui, theme, keys) => {
-      const editor =
-        inner?.(tui, theme, keys) ?? new CustomEditor(tui, theme, keys);
-      host.onInterface?.(tui);
-      /** Runs `next` unless the text is not for Pi. */
-      const guard = (text: string, next: () => void) => {
-        const why = check(text.trim(), ctx);
-        if (why === undefined) {
-          next();
-          return;
-        }
-        editor.setText("");
-        if (why) ctx.ui.notify(why, "warning");
-      };
-      // Pi sets `onSubmit` and the actions after this function returns.
-      let submit: ((text: string) => void) | undefined;
-      Object.defineProperty(editor, "onSubmit", {
-        configurable: true,
-        get: () => submit,
-        set: (next: ((text: string) => void) | undefined) => {
-          submit = next && ((text) => guard(text, () => next(text)));
-        },
-      });
-      const app = editor as Partial<CustomEditor>;
-      // Ctrl+D would end the process.
-      app.onCtrlD = () => {};
-      const actions = app.actionHandlers;
-      if (actions instanceof Map) {
-        const set = Map.prototype.set.bind(actions);
-        actions.set = (action, handler) => {
-          if (BLOCKED_ACTIONS.has(action)) return actions;
-          if (action === "app.clear") {
-            // Pressing Ctrl+C twice would end the process.
-            set(action, () => editor.setText(""));
-          } else if (action === "app.message.followUp") {
-            // Alt+Enter does not use `onSubmit` while the agent works.
-            set(action, () => guard(editor.getText(), handler));
-          } else {
-            set(action, handler);
+    type EditorFactory = NonNullable<typeof inner>;
+    const guarded =
+      (made: typeof inner): EditorFactory =>
+      (tui, theme, keys) => {
+        const editor =
+          made?.(tui, theme, keys) ?? new CustomEditor(tui, theme, keys);
+        host.onInterface?.(tui);
+        /** Runs `next` unless the text is not for Pi. */
+        const guard = (text: string, next: () => void) => {
+          const why = check(text.trim(), ctx);
+          if (why === undefined) {
+            next();
+            return;
           }
-          return actions;
+          editor.setText("");
+          if (why) ctx.ui.notify(why, "warning");
         };
-      }
-      return editor;
-    });
+        // Pi sets `onSubmit` and the actions after this function returns.
+        let submit: ((text: string) => void) | undefined;
+        Object.defineProperty(editor, "onSubmit", {
+          configurable: true,
+          get: () => submit,
+          set: (next: ((text: string) => void) | undefined) => {
+            submit = next && ((text) => guard(text, () => next(text)));
+          },
+        });
+        const app = editor as Partial<CustomEditor>;
+        // Ctrl+D would end the process.
+        app.onCtrlD = () => {};
+        const actions = app.actionHandlers;
+        if (actions instanceof Map) {
+          const set = Map.prototype.set.bind(actions);
+          actions.set = (action, handler) => {
+            if (BLOCKED_ACTIONS.has(action)) return actions;
+            if (action === "app.clear") {
+              // Pressing Ctrl+C twice would end the process.
+              set(action, () => editor.setText(""));
+            } else if (action === "app.message.followUp") {
+              // Alt+Enter does not use `onSubmit` while the agent works.
+              set(action, () => guard(editor.getText(), handler));
+            } else {
+              set(action, handler);
+            }
+            return actions;
+          };
+        }
+        return editor;
+      };
+    // An extension that sets an editor later would otherwise get one without all of this.
+    const { ui } = ctx;
+    const set = ui.setEditorComponent.bind(ui);
+    ui.setEditorComponent = (next) => set(guarded(next));
+    set(guarded(inner));
     ctx.ui.addAutocompleteProvider((base) => ({
       ...(base.triggerCharacters
         ? { triggerCharacters: base.triggerCharacters }

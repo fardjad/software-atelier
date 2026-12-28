@@ -20,6 +20,7 @@ const LOADING: AgentsState = {
   settings: {},
   personal: {},
   skills: [],
+  extensions: [],
   outdated: false,
   groups: [],
   usage: NO_USAGE,

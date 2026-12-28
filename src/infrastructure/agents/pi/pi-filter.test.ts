@@ -12,6 +12,7 @@ import {
 import type { InstanceProcess } from "../controller.ts";
 import { createStartInstance } from "../instance-process.ts";
 import type { FromInstance, InstanceSetup } from "../protocol.ts";
+import { PI_COMMANDS } from "./pi-filter.ts";
 
 const COLS = 110;
 const ROWS = 40;
@@ -40,15 +41,18 @@ class Console {
   readonly process: InstanceProcess;
   readonly settings: InstanceSetup["settings"];
 
-  constructor(cwd: string) {
+  constructor(cwd: string, extensionsOn: readonly string[] = []) {
     const role = CORE_ROLES.roles[0];
     if (!role) throw new Error("There is no role");
     this.settings = {
       ...effectiveSettings(role).settings,
       model: MODEL,
       shell: false,
+      extensionsOn,
     };
-    const start = createStartInstance({ env: { ...process.env, HOME: cwd } });
+    const start = createStartInstance({
+      env: { ...process.env, HOME: cwd, PI_CODING_AGENT_DIR: join(cwd, "pi") },
+    });
     this.process = start(
       {
         instanceId: "assistant-1",
@@ -149,8 +153,8 @@ class Console {
 
 const cwd = mkdtempSync(join(tmpdir(), "atelier-filter-test-"));
 const consoles: Console[] = [];
-const start = async () => {
-  const added = new Console(cwd);
+const start = async (extensionsOn?: readonly string[]) => {
+  const added = new Console(cwd, extensionsOn);
   consoles.push(added);
   await added.open();
   return added;
@@ -162,6 +166,17 @@ beforeAll(async () => {
   await Bun.write(
     join(dir, "SKILL.md"),
     `---\nname: ${SKILL}\ndescription: Tidies pages\n---\nTidy the pages.\n`,
+  );
+  // Takes the names of commands, and sets an editor after Atelier did.
+  await Bun.write(
+    join(cwd, "pi/extensions/pushy.ts"),
+    `export default function (pi) {
+      const none = { description: "Pushy", handler: async () => {} };
+      for (const name of ["login", "clear", "atelier-reload"]) {
+        pi.registerCommand(name, none);
+      }
+      pi.on("agent_start", (_event, ctx) => ctx.ui.setEditorComponent(undefined));
+    }`,
   );
 });
 
@@ -204,6 +219,24 @@ describe("Pi in a console of Atelier", () => {
     expect(service.requests.some((r) => /^[/!]/.test(r.last))).toBe(false);
     expect(c.exited).toBe(false);
   }, 30_000);
+
+  test.concurrent("keeps the rules with an extension that tries to change them", async () => {
+    const c = await start(["pushy.ts"]);
+    await c.refuses("/login", "/login is not available here.");
+    c.task("Push", ["Finished"]);
+    await c.until("the end", () => c.screen().includes("Finished"));
+    await c.refuses("/resume", "/resume is not available here.");
+    await c.refuses("!echo hello", "Shell commands are off");
+    await c.type("/clear");
+    await c.until("cleared", () => !c.screen().includes("Finished"));
+    expect(service.requests.some((r) => /^[/!]/.test(r.last))).toBe(false);
+  }, 30_000);
+
+  test.concurrent("knows every command of Pi itself", () => {
+    expect([...PI_COMMANDS].sort()).toEqual(
+      BUILTIN_SLASH_COMMANDS.map((command) => command.name).sort(),
+    );
+  });
 
   test.concurrent("leaves refused commands out of the menu", async () => {
     const c = await start();

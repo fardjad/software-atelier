@@ -7,7 +7,8 @@ import { cliList, type ListView, listView } from "./cli-text.ts";
 export const ROLE_USAGE = `Usage: atelier role list [--format json]
        atelier role tools [<role>,...|all] [--format json]
        atelier role set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...] [--format json]
-Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.`;
+Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>, extension:<name>. A * matches anything. --disable applies first.
+Extensions of Pi can run any code. They are off until you turn them on, only for you, and only by a name that starts with extension:.`;
 
 const split = (value: string | undefined) =>
   (value ?? "")
@@ -109,20 +110,35 @@ export async function runRoleCommand(options: {
   }
   const next = changes
     ? // Nothing is saved if one of the names is wrong.
-      await service.changeSharedSettings(ids, (own) =>
+      await service.changeRoleTools(ids, (own) =>
         changeTools(own, known, { enable, disable }),
       )
     : all;
 
   const result = ids.flatMap((role) => {
-    const own = next[role]?.shared;
-    return own ? [{ role, tools: listTools(own, known) }] : [];
+    const own = next[role];
+    return own
+      ? [
+          {
+            role,
+            tools: listTools(
+              { ...own.shared, extensionsOn: own.settings.extensionsOn },
+              known,
+            ),
+          },
+        ]
+      : [];
   });
   if (options.json) return JSON.stringify(result, null, 2);
   return groupedText(
     result.flatMap(({ role, tools }) =>
       tools.length === 0
-        ? [{ group: role, line: "  no skills or MCP servers are known" }]
+        ? [
+            {
+              group: role,
+              line: "  no skills, MCP servers, or extensions are known",
+            },
+          ]
         : tools.map(({ name, state, onThisMachine, tools: own }) => {
             const on = own?.filter((t) => t.on).map((t) => t.name);
             return {

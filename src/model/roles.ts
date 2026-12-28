@@ -98,7 +98,18 @@ export const PI_OUTPUT_LIMITS = { lines: 2000, kb: 50 } as const;
 /** What a person uses instead of the shared settings, on their machine. */
 export type PersonalSettings = Partial<
   Pick<RoleSettings, "model" | "thinking">
->;
+> & {
+  /**
+   * The extensions of their setup of Pi that the role loads, by the name of the file or folder.
+   * An extension can run any code, so this is never shared. All others are off.
+   */
+  readonly extensionsOn?: readonly string[];
+};
+
+/** What an agent of a role runs with. */
+export type RunSettings = RoleSettings & {
+  readonly extensionsOn: readonly string[];
+};
 
 /** Where the value of a setting comes from. */
 export type SettingOrigin = "default" | "shared" | "yours";
@@ -106,7 +117,7 @@ export type SettingOrigin = "default" | "shared" | "yours";
 /** The settings that a role runs with, and where each one comes from. */
 export interface EffectiveSettings {
   /** Your own choices on top of the shared settings. */
-  readonly settings: RoleSettings;
+  readonly settings: RunSettings;
   /** What everyone gets. */
   readonly shared: RoleSettings;
   readonly personal: PersonalSettings;
@@ -231,7 +242,7 @@ export function effectiveSettings(
   const originOf = (key: string): SettingOrigin =>
     key in personal ? "yours" : key in saved ? "shared" : "default";
   return {
-    settings: { ...shared, ...personal },
+    settings: { ...shared, extensionsOn: [], ...personal },
     shared,
     personal,
     origins: Object.fromEntries(

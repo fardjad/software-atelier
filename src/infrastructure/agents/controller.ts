@@ -165,8 +165,10 @@ type Instance = Mutable<AgentInstance> & {
   };
   /** The settings that it works with, as far as a reload can change them. */
   loaded: string;
-  /** Whether it has a shell. Only a new process can change that. */
-  readonly shell: boolean;
+  /** Those that only a new process can change, such as whether it has a shell. */
+  readonly startedWith: string;
+  /** The extensions of Pi that were on when it started. */
+  readonly extensions: string;
   /** Since when it has nothing to do. */
   idleSince: number;
   /** Its key was rejected in the middle of a task, which continues with a new one. */
@@ -193,6 +195,8 @@ export function createController(options: {
   ) => McpConnections;
   /** Asks the user in the terminal. The browser asks as well. */
   readonly askForTrust?: (project: string) => void;
+  /** The names of the extensions that the user has for Pi. */
+  readonly extensions?: () => readonly string[];
   /** Where the web app is, for agents that change Atelier itself. */
   readonly appUrl?: string;
   readonly times?: Partial<ControllerTimes>;
@@ -207,6 +211,13 @@ export function createController(options: {
   let servers: McpConnections | undefined;
   /** What the last instance that looked for skills could not read. */
   let skillProblems: readonly string[] = [];
+  /** By role, what its last instance could not load of the extensions that were on. */
+  const extensionProblems = new Map<
+    string,
+    { readonly on: string; readonly problems: readonly string[] }
+  >();
+  /** The extensions of Pi that were reported last. */
+  let saidExtensions: string | undefined;
   let stopped = false;
   const instances = new Map<string, Instance>();
   const failedStarts = new Map<string, number>();
@@ -246,7 +257,16 @@ export function createController(options: {
   const state = (): ControllerState => ({
     ...EMPTY_CONTROLLER_STATE,
     mcpServers: servers?.state() ?? [],
-    loadProblems: [...(servers?.problems() ?? []), ...skillProblems],
+    loadProblems: [
+      ...new Set([
+        ...(servers?.problems() ?? []),
+        ...skillProblems,
+        // Only as long as the same ones are on.
+        ...[...extensionProblems].flatMap(([roleId, { on, problems }]) =>
+          on === extensionsOf(roleId) ? problems : [],
+        ),
+      ]),
+    ],
     ...access?.state(),
     trust: trust?.state() ?? null,
     problems: problems(),
@@ -257,7 +277,8 @@ export function createController(options: {
         gone: _gone,
         idleSince: _idleSince,
         loaded: _loaded,
-        shell: _shell,
+        startedWith: _startedWith,
+        extensions: _extensions,
         context: _context,
         waitsForAccess: _waitsForAccess,
         ...seen
@@ -310,6 +331,8 @@ export function createController(options: {
   const start = (role: Role, id: string): Instance | undefined => {
     const settings = setup?.settings[role.id]?.settings;
     if (!setup || !settings || !startInstance) return undefined;
+    // There may be new ones.
+    findExtensions();
     const instance: Instance = {
       id,
       roleId: role.id,
@@ -317,7 +340,8 @@ export function createController(options: {
       contextTokens: 0,
       idleSince: Date.now(),
       loaded: loadedSettings(role.id),
-      shell: settings.shell,
+      startedWith: startSettings(role.id),
+      extensions: extensionsOf(role.id),
       process: startInstance(
         {
           instanceId: id,
@@ -377,6 +401,12 @@ export function createController(options: {
       case "skills":
         skillProblems = (data as FromInstance["skills"]).problems;
         saveFound({ skills: (data as FromInstance["skills"]).names });
+        break;
+      case "extensions":
+        extensionProblems.set(instance.roleId, {
+          on: instance.extensions,
+          problems: (data as FromInstance["extensions"]).problems,
+        });
         break;
       case "context":
         instance.contextTokens = (data as FromInstance["context"]).tokens;
@@ -1580,6 +1610,18 @@ export function createController(options: {
     ]);
   };
 
+  const extensionsOf = (roleId: string) =>
+    JSON.stringify(
+      setup?.settings[roleId]?.settings.extensionsOn.toSorted() ?? [],
+    );
+
+  /** What only a new process can change. */
+  const startSettings = (roleId: string) =>
+    JSON.stringify([
+      setup?.settings[roleId]?.settings.shell,
+      extensionsOf(roleId),
+    ]);
+
   const isTrusted = () => trust?.state() === "trusted";
 
   /** Loads skills, MCP servers, and instructions again. A working instance does it afterwards. */
@@ -1613,9 +1655,18 @@ export function createController(options: {
 
   const saveFound = (found: {
     readonly skills?: readonly string[];
+    readonly extensions?: readonly string[];
     readonly servers?: Readonly<Record<string, readonly string[] | null>>;
   }) => {
     callUntilAnswered("found", found).catch(report);
+  };
+
+  /** Tells the settings which extensions of Pi there are. */
+  const findExtensions = () => {
+    const names = options.extensions?.();
+    if (!names || JSON.stringify(names) === saidExtensions) return;
+    saidExtensions = JSON.stringify(names);
+    saveFound({ extensions: names });
   };
 
   /** Reads which servers there are, and checks them. */
@@ -1685,6 +1736,7 @@ export function createController(options: {
       case "reload":
         // What is new on this machine shows up everywhere.
         openServers();
+        findExtensions();
         for (const instance of targetsOf(action.target)) reload(instance);
         publish();
         return;
@@ -1766,9 +1818,13 @@ export function createController(options: {
               })
               .catch(report);
           }
+          findExtensions();
           for (const instance of instances.values()) {
-            const { shell } = setup.settings[instance.roleId]?.settings ?? {};
-            if (shell !== undefined && shell !== instance.shell) {
+            const known = setup.settings[instance.roleId] !== undefined;
+            if (
+              known &&
+              instance.startedWith !== startSettings(instance.roleId)
+            ) {
               restart(instance).catch(report);
             } else if (instance.loaded !== loadedSettings(instance.roleId)) {
               reload(instance);

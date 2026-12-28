@@ -61,6 +61,7 @@ test("every command that printed JSON prints all of it with --format json", asyn
   // What an agent found on this machine, so that a tool can be turned off.
   await service.changeKnownTools(() => ({
     skills: ["test-hygiene"],
+    extensions: [],
     mcpTools: {},
   }));
   await service.upsertRecord(
@@ -334,6 +335,7 @@ describe("a long list", () => {
     }
     await ws.service.changeKnownTools(() => ({
       skills: numbers.slice(0, 100).map((i) => `skill-${i}`),
+      extensions: [],
       mcpTools: {},
     }));
     await ws.service.saveImpact({

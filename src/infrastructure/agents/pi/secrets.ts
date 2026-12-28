@@ -1,4 +1,7 @@
-/** Keeps the file tools away from `.env` files. A shell can still read them. */
+/**
+ * Keeps the file tools away from `.env` files. A shell can still read them. Pi runs the hooks of
+ * extensions that the user turned on before these, so they see what those made of an input.
+ */
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -27,9 +30,12 @@ export function protectSecrets(pi: ExtensionAPI): void {
     if (!FILE_TOOLS.has(toolName)) return undefined;
     const { path, file_path, glob } = input as Record<string, unknown>;
     const given = [path, file_path, glob].filter((p) => typeof p === "string");
-    return given.some((p) => leadsToSecret(p.replace(/^[@~]/, ""), ctx.cwd))
-      ? { block: true, reason: REASON }
-      : undefined;
+    if (given.some((p) => leadsToSecret(p.replace(/^[@~]/, ""), ctx.cwd))) {
+      return { block: true, reason: REASON };
+    }
+    // The tool runs a moment later. An extension must not change the path until then.
+    Object.freeze(input);
+    return undefined;
   });
   // A search through a folder also finds them.
   pi.on("tool_result", ({ toolName, input, content }, ctx) => {

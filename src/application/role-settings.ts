@@ -27,6 +27,7 @@ export const roleSettingsSchema = z.object({
 export const personalSettingsSchema = z.object({
   model: z.string().min(1).exactOptional(),
   thinking: thinking.exactOptional(),
+  extensionsOn: z.array(z.string()).readonly().exactOptional(),
 }) satisfies z.ZodType<PersonalSettings>;
 
 /** What the settings screen sends for one agent. */
