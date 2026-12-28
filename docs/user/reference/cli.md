@@ -26,7 +26,7 @@ Every GitHub Release publishes precompiled archives and `checksums.txt` for:
 
 The program contains everything that built-in agents need, and starts a copy of itself for each instance. It ignores the `.env` files and the `bunfig.toml` of your project.
 
-## Options for every command
+## Options for all commands
 
 | Option              | Description                                                                                                       |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -36,6 +36,8 @@ The program contains everything that built-in agents need, and starts a copy of 
 | `--help`, `-h`      | List all commands. After the id of a Playbook or an extension, list what it adds                                  |
 | `--skill`           | Print the instructions for agents. With `--workspace`, those of its Playbooks and extensions are included         |
 | `--version`, `-V`   | Print the version                                                                                                 |
+
+Commands that do not belong to one initiative refuse `--initiative`: `serve`, `init`, `initiative list`, `initiative create`, `initiative open`, and `playbook list`. `finish` and `signal renew` refuse it as well, because the claim says which initiative it is.
 
 An unknown command fails and points to `atelier --help` and `atelier --skill`.
 

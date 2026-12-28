@@ -268,6 +268,12 @@ const json = (value: unknown): string =>
 const named = (list: readonly StoredInitiativeVersion[]): string =>
   list.map((i) => `"${i.title}" (\`${i.id}\`)`).join(", ");
 
+/** For the end, when an initiative can have a new id that only the agent knows. */
+const namedAfter = (list: readonly StoredInitiativeVersion[]): string =>
+  list
+    .map((i) => (i.hasOldFile ? `"${i.title}" (its new id)` : named([i])))
+    .join(", ");
+
 /** A Playbook can get another id in the upgrade of its own data, which comes after that of Core. */
 const playbookIdsAfter = (
   initiatives: readonly (StoredInitiativeVersion & {
@@ -429,7 +435,7 @@ function prepare(
         oldInGit
           ? "make a second copy like the first one,"
           : "take the commit of the project from before the upgrade in a separate folder, for example with `git worktree add`, and put a copy of the `.local/` of this machine into its workspace folder,",
-        `and run \`bunx software-atelier@<version> drift --initiative <id> --workspace <copy>\` there for ${named(drifting)}. Write down the ids. A very long list is a sign of the wrong version.`,
+        `and run \`bunx software-atelier@<version> drift --initiative <id> --workspace <copy>\` there for ${named(drifting)}. If the version is a commit, run \`bun src/bin.ts drift\` with the same options in a clone of the repository at that commit. Write down the ids. A very long list is a sign of the wrong version.`,
       ].join(" "),
     );
   }
@@ -511,7 +517,7 @@ function finish(
   );
   if (drifting.length > 0) {
     steps.push(
-      `Run \`atelier drift --initiative <id> --workspace ${stored.dir}\` for ${named(drifting)}. Everything that was not on your list from before the upgrade only looks drifted because of the upgrade. Mark that with \`atelier reconcile --initiative <id> --id <ids> --workspace ${stored.dir}\`. Never reconcile what was on your list, also if it has more reasons now. Somebody still has to check it.`,
+      `Run \`atelier drift --initiative <id> --workspace ${stored.dir}\` for ${namedAfter(drifting)}. Everything that was not on your list from before the upgrade only looks drifted because of the upgrade. Mark that with \`atelier reconcile --initiative <id> --id <ids> --workspace ${stored.dir}\`. Never reconcile what was on your list, also if it has more reasons now. Somebody still has to check it.`,
     );
   }
   steps.push(
