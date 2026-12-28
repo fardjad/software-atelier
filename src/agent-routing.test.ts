@@ -825,6 +825,8 @@ describe("the order of steps", () => {
     const lost = await claim(undefined, undefined, 1);
     await Bun.sleep(5);
     // It reports back late, so it is still there and keeps the rest.
+    const late = [lost?.signal.id ?? "", lost?.claimId ?? ""] as const;
+    await service.renewSignalClaim(...late);
     await lost?.finish("failed", 0);
     expect((await steps()).b).toBe("pending: ");
     await service.releaseSignal(lost?.signal.id ?? "", lost?.claimId);

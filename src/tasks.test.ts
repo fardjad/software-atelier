@@ -128,13 +128,21 @@ test("after a claim expires, the next agent gets only unfinished work", async ()
   await sendComments(service, "a", "b");
   const first = await claim(service, 20);
   await Bun.sleep(40);
-  // Finishing renews the claim on the rest, and nobody else has taken it yet.
-  await service.finishTasks({
+  // Nobody else has taken it yet, but a claim that ran out saves no result.
+  const didA = {
     taskIds: first.ids.slice(0, 1),
     claimId: first.claimId,
     result: "done",
     summary: "Did a",
-  });
+  } as const;
+  await expect(service.finishTasks(didA)).rejects.toThrow("ran out");
+  await expect(
+    service.finishSignal(first.signal.id, "Did both", first.claimId),
+  ).rejects.toThrow("ran out");
+  await service.renewSignalClaim(first.signal.id, first.claimId, 20);
+  // Finishing renews the claim on the rest.
+  await service.finishTasks(didA);
+  await Bun.sleep(40);
   expect(await service.claimNextSignal()).toBeNull();
 
   await service.releaseSignal(first.signal.id);

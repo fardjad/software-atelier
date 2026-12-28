@@ -99,6 +99,69 @@ describe("signal claims", () => {
     await expect(service.releaseSignal(id)).rejects.toThrow("already done");
   });
 
+  test("nobody changes a signal through the address of another initiative", async () => {
+    const { dir, repo, events, service } = await makeWorkspace();
+    const { id: here } = await service.getInitiative();
+    const { id: ready } = await service.emitSignal(signalInput);
+    const { id: running } = await service.emitSignal(signalInput);
+    const { id: failed } = await service.emitSignal(signalInput);
+    const end = async (id: string, result: "failed" | null) => {
+      const claimed = await service.claimNextSignal();
+      expect(claimed?.signal.id).toBe(id);
+      if (!claimed || !result) return;
+      await service.finishTasks({
+        taskIds: claimed.tasks.map((t) => t.id),
+        claimId: claimed.claimId,
+        result,
+        summary: "No",
+      });
+    };
+    // They are claimed in their order, so the first one goes back afterwards.
+    await end(ready, null);
+    await end(running, null);
+    await end(failed, "failed");
+    await service.releaseSignal(ready);
+    const other = await service.createInitiative({ title: "Other", goal: "" });
+    const { app } = await createAtelierAppWithExtensions({
+      service,
+      events,
+      workspaceDir: dir,
+      port: 0,
+      selfDev: false,
+    });
+    const post = (initiative: string, path: string, body = {}) =>
+      app.request(`/api/initiatives/${initiative}/signals/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    const before = await repo.listSignals();
+    const agent = { taskId: `${ready}.1`, agent: "editor" };
+    for (const [path, body] of [
+      [`${ready}/cancel`],
+      [`${ready}/agent`, agent],
+      [`${running}/release`],
+      [`${failed}/send-again`],
+    ] as const) {
+      const refused = await post(other.id, path, body);
+      expect(refused.ok).toBe(false);
+      expect(((await refused.json()) as { error: string }).error).toContain(
+        `belongs to the initiative "${here}"`,
+      );
+    }
+    expect(await repo.listSignals()).toEqual(before);
+
+    for (const [path, body] of [
+      [`${ready}/agent`, agent],
+      [`${ready}/cancel`],
+      [`${running}/release`],
+      [`${failed}/send-again`],
+    ] as const) {
+      expect((await post(here, path, body)).ok).toBe(true);
+    }
+  });
+
   test("listeners in separate processes never claim the same signal", async () => {
     const { dir, service } = await makeWorkspace();
     const { id } = await service.getInitiative();

@@ -128,7 +128,11 @@ test("opening another initiative does not move work that is in progress", async 
 
 test("an agent gets a signal with the page of its initiative", async () => {
   const { service, a, comment, signal } = await setup();
-  await service.releaseSignal(signal.id);
+  // Another one is open.
+  await expect(service.releaseSignal(signal.id)).rejects.toThrow(
+    `belongs to the initiative "${a}"`,
+  );
+  await service.inInitiative(a, () => service.releaseSignal(signal.id));
   const claimed = await service.claimNextSignal();
   expect(claimed?.signal.initiativeId).toBe(a);
   expect(claimed?.contextBundle?.targetSlug).toBe("spec");

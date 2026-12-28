@@ -483,7 +483,11 @@ export class SignalTasks {
     );
   }
 
-  /** Extends a claim on everything it still holds. */
+  /**
+   * Extends a claim on everything it still holds. This also works after it ran out, as long as no
+   * other agent has the work. An agent can stand still for that long, for example while the
+   * computer sleeps.
+   */
   async renew(
     signalId: string,
     claimId: string,
@@ -529,7 +533,10 @@ export class SignalTasks {
     const left = claimId ? await this.#leftFiles(claimId) : [];
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
-      const signal = this.#find(signals, signalId);
+      const signal =
+        claimId === undefined
+          ? await this.#findHere(signals, signalId)
+          : this.#find(signals, signalId);
       if (signal.status === "done") {
         throw new Error(`Signal "${signalId}" is already done`);
       }
@@ -575,7 +582,7 @@ export class SignalTasks {
   async cancel(signalId: string, taskId?: string): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
       const signals = await this.#refresh(await this.#repo.listSignals());
-      const signal = this.#find(signals, signalId);
+      const signal = await this.#findHere(signals, signalId);
       const ready = signal.tasks.filter(
         (t) => t.status === "ready" && (!taskId || t.id === taskId),
       );
@@ -639,6 +646,8 @@ export class SignalTasks {
           throw new Error(
             `Task "${taskId}" already has a result (${task.status}). Nothing was changed.`,
           );
+        } else if (isTaskClaimable(task, Date.now())) {
+          throw claimRanOut(claimId);
         } else {
           open.push({ signal, task });
         }
@@ -740,6 +749,12 @@ export class SignalTasks {
                 !assignment.away;
         if (included) rest.push(t);
       }
+      if (
+        claimId !== undefined &&
+        rest.some((t) => isTaskClaimable(t, Date.now()))
+      ) {
+        throw claimRanOut(claimId);
+      }
       const claims = new Set(rest.flatMap((t) => t.claimId ?? []));
       if (claimId === undefined && claims.size > 1) {
         throw new Error(
@@ -777,7 +792,7 @@ export class SignalTasks {
   ): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
-      const signal = this.#find(signals, signalId);
+      const signal = await this.#findHere(signals, signalId);
       const task = signal.tasks.find((t) => t.id === taskId);
       if (!task || !isTaskClaimable(task, Date.now())) {
         throw new Error(
@@ -818,7 +833,7 @@ export class SignalTasks {
   ): Promise<Signal> {
     return this.#repo.runExclusive(async () => {
       const signals = [...(await this.#repo.listSignals())];
-      const signal = this.#find(signals, signalId);
+      const signal = await this.#findHere(signals, signalId);
       const again = signal.tasks.filter(
         (t) =>
           (t.status === "failed" || t.skipped) &&
@@ -904,7 +919,9 @@ export class SignalTasks {
       if (!comment.unfinished || busy.includes(commentId)) {
         throw new Error("An agent can still finish this comment.");
       }
+      const initiativeId = await this.#repo.currentInitiativeId();
       for (const signal of await this.#repo.listSignals()) {
+        if (signal.initiativeId !== initiativeId) continue;
         const task = signal.tasks.find(
           (t) =>
             t.source?.kind === "comment" &&
@@ -958,6 +975,17 @@ export class SignalTasks {
 
   async #in<T>(signal: Signal, fn: () => Promise<T>): Promise<T> {
     return this.#host.inInitiative(signal.initiativeId, fn);
+  }
+
+  /** Only a signal of this initiative. A claim proves it as well, so work with one uses `#find`. */
+  async #findHere(signals: readonly Signal[], id: string): Promise<Signal> {
+    const signal = this.#find(signals, id);
+    if (signal.initiativeId !== (await this.#repo.currentInitiativeId())) {
+      throw new Error(
+        `Signal "${id}" belongs to the initiative "${signal.initiativeId}", not to this one. Nothing was changed.`,
+      );
+    }
+    return signal;
   }
 
   #find(signals: readonly Signal[], id: string): Signal {
@@ -1930,6 +1958,11 @@ function lostClaim(signal: Signal, claimId: string): Error {
     `Claim "${claimId}" on signal "${signal.id}" is no longer valid (signal is ${signal.status}). Another agent may have it. Nothing was changed.`,
   );
 }
+
+const claimRanOut = (claimId: string): Error =>
+  new Error(
+    `Claim "${claimId}" ran out, so another agent can take the work. Nothing was changed. Renew the claim first. That works if nobody has taken the work yet.`,
+  );
 
 /** `answer` is the first one. Most tasks wait for a single record. */
 const delivered = (
