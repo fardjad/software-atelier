@@ -1,0 +1,75 @@
+{
+  "id": "default",
+  "collection": "report",
+  "data": {
+    "status": "passed",
+    "summary": "Code, browser, commands, routes, instructions, and documentation now use the words of the glossary. All 14 steps are done, all 7 checks pass, and Codex passed the final review. The number of old words without a written reason was 2,333 at the start and is 0 now. Whether the words are clear to you is measured by your comments in the two weeks after this plan.",
+    "builtItems": [
+      "A test finds old names in code, labels, help texts, instructions, documentation, and names of files. A place may only keep one if the list in `src/testing/old-names.ts` gives the reason.",
+      "The upgrade gate replaces migrations. If the data of a workspace is older, Atelier stops, changes nothing, and prints instructions for a coding agent. This was tried from version 0.2.0 with fresh agents that only had this text.",
+      "Roles replace capabilities. A plan step names one role, and there is a new one, the engineer, for hard code steps.",
+      "Initiatives and decisions have ids that people can read, such as `software-atelier`. Every address in the browser and every route names its initiative.",
+      "The commands have groups, such as `atelier page get`. Everything that a Playbook or an extension registers is in a command of its own, such as `atelier hyperagentic record get plan`.",
+      "Each Playbook brings its own overview, cover of a phase, and Atelier Impact. Exports contain the code of extensions.",
+      "All 142 accepted decisions were compared with the code. Four differences were fixed in the code, and 32 explanations or links were corrected. Five verdicts got new names, with your approval.",
+      "The documentation is rewritten, with separate parts for Core, the embedded Playbook, and extensions. New are a glossary, a guide for upgrades, and a reference for built-in agents."
+    ],
+    "checkResults": [
+      {
+        "checkId": "check-names",
+        "passed": true,
+        "details": "76 tests pass. No old word is left without a reason."
+      },
+      {
+        "checkId": "check-gate",
+        "passed": true,
+        "details": "18 tests pass."
+      },
+      {
+        "checkId": "check-tests",
+        "passed": true,
+        "details": "440 tests pass, 0 fail."
+      },
+      {
+        "checkId": "check-types",
+        "passed": true,
+        "details": "No errors."
+      },
+      {
+        "checkId": "check-format",
+        "passed": true,
+        "details": "261 files checked, no problems."
+      },
+      {
+        "checkId": "check-workspace",
+        "passed": true,
+        "details": "10 pages and 364 records, 0 errors and 0 warnings."
+      },
+      {
+        "checkId": "check-binary",
+        "passed": true,
+        "details": "All 7 parts pass, on Linux."
+      }
+    ],
+    "blockers": [],
+    "deviations": [
+      "The final review failed once. The upgrade text could give the engineer the personal model of the architect, although it had a shared one. This was corrected, and the second review passed.",
+      "The first review also sent findings back several times before it passed.",
+      "Bugs outside of the names were fixed on the way: `impact save` could save half of its input, the standalone program printed its own code before each error, and comments on deleted records were not reported.",
+      "Not every documented command was run. Missing are `page delete` and the deletion of a record with real content, the commands that install Atelier from the internet, and publishing a release.",
+      "You did not run the controller, so Claude Code wrote this report instead of the editor."
+    ],
+    "remainingWork": [
+      "The decision that findings of a review go back by themselves, up to a limit, is accepted but not built. It was planned for after this plan.",
+      "The page What is left lists what was found and not changed: a crash can save half a change, pages can keep an old decision, commands keep running on Windows, a reload sometimes misses a new skill, closing an iteration breaks links, and an unanchored comment is only marked while its page is open.",
+      "Nothing is pushed or published. All commits are only on this machine.",
+      "These old words stay, each with its reason in `src/testing/old-names.ts`: `document` for the document of a browser or any text, `docs` for the documentation of a project, `fresh` for an agent or a context that starts anew, `outdated` for a newer save by somebody else or an older program, `align` for layout, `sync` for functions of Bun, Node.js, and React, `request` for web servers, models, and GitHub, `batch` for several selected pages, `flush` for the end of a paragraph, `conversation` and `history` for what an instance did, `history` also for browsers, Git, and finished steps, `hypothesis` for a kind of source, `capability` for what a server, a template, or a part of a program can do, and `workspace.json` for the file with the version. The instructions for upgrades and the results of old measurements keep old names, because they are about the past."
+    ],
+    "machineryImprovements": [
+      "If nobody has the role that a task needs, the notice should say what to do, for example choose another agent. You asked about this notice twice.",
+      "The checks of a plan that change nothing could run once for the review and the report, instead of twice."
+    ],
+    "updatedAt": "2026-12-28T05:03:06.482Z"
+  },
+  "updatedAt": "2026-12-28T05:03:06.482Z"
+}

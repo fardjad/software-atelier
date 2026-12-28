@@ -1099,7 +1099,9 @@
         "id": "names-review-final",
         "title": "Review everything together",
         "description": "Try the whole upgrade once more: give a coding agent the prompt that Atelier prints for the copy of this workspace from before the plan. Work on a second copy, so that the first stays as it was. Change nothing in the project. If the instructions are unclear or something is wrong, the review fails and names the step that has to correct it, such as the one for the documentation. The review then runs again. Then start with an empty folder and follow the tutorial. Then use the browser, the CLI, a built-in agent, and an extension. The agent runs on a copy again, and its key is removed at the end as in the step for the instructions of agents. Read the documentation next to them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T04:57:01.753Z",
+        "note": "Final review passed at 5bce89a. A fresh agent followed the printed prompt on a second copy, kept the existing engineer on its shared settings and used the new initiative id for drift. The agent shortened a diagram subtitle after converting commands to fit the validator. I independently verified zero errors, warnings and drift. Five additional settings cases covered both older initiatives without an engineer and existing engineers with or without overrides.\n\nAll 440 tests passed, one file at a time. Typecheck, format and lint, strict validation on the current copy, and the Linux binary checks passed. In a fresh Git project I repeated the tutorial with the local build, sent a selected-text comment in Chromium, saw the live edit and resolved summary, and tested the documented extension through its command and HTTP route. The binary ran a built-in agent with a simulated model. The real paid Editor trial from the previous round still applies because only upgrade instructions and the CLI reference changed. The Editor corrected an address and linked its page to the decision. Its temporary key was removed and verified absent. No additional paid request was made.",
         "role": "reviewer",
         "dependsOn": [
           "names-docs",
@@ -1111,18 +1113,31 @@
           "No old word is left without a written reason"
         ],
         "result": {
-          "next": "The paid trial passed and its temporary key is gone. Keep that evidence for the retry. Check the corrected upgrade with a nonempty personal architect setting and an existing shared engineer model as well as a workspace that predates engineer.",
+          "next": "The backup was untouched. The upgraded test copy is /tmp/astra.8R9cFaN4/upgrade2 and has historical open tasks. Do not start a controller there. Use the live workspace for the report.",
           "changes": {
             "files": [],
             "fileCount": 0,
             "artifacts": [],
             "size": 0
           },
-          "taskId": "sig-944d606d.6"
-        },
-        "findings": {
-          "from": "names-review-final",
-          "text": "One correction for names-gate in src/playbooks/hyperagentic/upgrades.ts:14. The instructions copy personal architect settings to engineer whenever personal engineer is absent. An initiative that already has an engineer can intentionally use the shared engineer model and a personal architect model. In that case copying the override changes the model and cost of hard code work. I reproduced this with effectiveSettings in src/model/roles.ts:212. The earlier version chose shared-engineer with low thinking. Following the prompt changed it to personal-architect with high thinking. Copy personal settings only for initiatives that lacked the engineer role before conversion. Cover both that earlier format and the case where the role already existed. Also clarify the last drift line in src/application/upgrade-gate.ts, which still shows the old id next to the title. The fresh agent correctly used the new id as instructed.\n\nAt aaae3ee a fresh coding agent upgraded a second copy using the printed prompt. Both sides have 10 pages, 360 records, 81 comments and four iterations, seven identical shared role files, 154 signals and 106 usage entries. All six personal settings survived. The added engineer override was empty in this backup, so effective settings matched. Drift returned to zero and strict validation passed. The original backup is untouched.\n\nAll 440 tests passed in 41 files run in small batches. Typecheck, format and lint, strict workspace validation, the old names check and the Linux binary checks passed. In an empty Git project I used the local build on a separate port, created Payment retries in Chromium, sent a selected-text comment, patched the page and saw the live update and resolved summary. The documented reviews extension returned the correct initiative and two pages. A real paid Editor applied the accepted address decision in a separate copy, corrected the link and added the decision dependency. The copy had no other signals. I deleted its initiative, restarted its controller and independently confirmed the temporary key is absent. No global installation or release was performed."
+          "checks": [
+            {
+              "check": "The copy from before the plan opens after the upgrade, is valid, and has as many pages, records, comments, and iterations as before, and the same settings of roles. The agent needed nothing that is not in the prompt",
+              "result": "passed",
+              "note": "10 pages, 360 records, 81 comments and 4 iterations. All seven shared and six personal role settings matched. Strict validation clean and zero drift."
+            },
+            {
+              "check": "All checks of this plan pass",
+              "result": "passed",
+              "note": "All seven plan checks passed, including 440 tests in 41 files and the Linux binary."
+            },
+            {
+              "check": "No old word is left without a written reason",
+              "result": "passed",
+              "note": "The names and glossary checks passed. Exceptions have reasons in src/testing/old-names.ts."
+            }
+          ],
+          "taskId": "sig-d4f1c9e6.2"
         }
       }
     ],
@@ -1195,7 +1210,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T04:54:11.710Z"
+    "updatedAt": "2026-12-28T04:57:01.753Z"
   },
-  "updatedAt": "2026-12-28T04:54:11.781Z"
+  "updatedAt": "2026-12-28T04:57:01.841Z"
 }
