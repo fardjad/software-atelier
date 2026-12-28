@@ -123,6 +123,18 @@ function phaseLabelOf(snapshot: ClientSnapshot, phaseId: PhaseId): string {
   );
 }
 
+/** Waits until the view is drawn, because the target is often not there before. */
+function scrollToAnchor(anchor: string | undefined): void {
+  if (!anchor) return;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document
+        .getElementById(anchor)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+}
+
 export function App() {
   const [snapshot, setSnapshot] = useState<ClientSnapshot | null>(null);
   const [commentAgent, setCommentAgent] = useState("");
@@ -422,10 +434,17 @@ export function App() {
       }
       setNotFound(null);
       setNav({ ...resolveNavigationState(address, snapshot), initiative: id });
+      scrollToAnchor(address?.anchor);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [snapshot, load]);
+
+  // An address that is opened directly, but not each time the data loads again
+  const shownInitiative = nav.initiative;
+  useEffect(() => {
+    if (shownInitiative) scrollToAnchor(currentAddress()?.anchor);
+  }, [shownInitiative]);
 
   // The address always names the initiative, also after `/` or if its id changed.
   useEffect(() => {
@@ -510,16 +529,7 @@ export function App() {
         if (prev.initiative) writeAddress(next, prev.initiative);
         return next;
       });
-      if (anchor) {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            document.getElementById(anchor)?.scrollIntoView({
-              behavior: "smooth",
-              block: "start",
-            });
-          });
-        });
-      }
+      scrollToAnchor(anchor);
     },
     [compact],
   );
