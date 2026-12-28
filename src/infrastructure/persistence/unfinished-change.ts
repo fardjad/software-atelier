@@ -272,7 +272,7 @@ async function finish(
   }
   // Always the same name, so that a repair uses up what a crash left.
   const beside = (path: string) => `${path}.unfinished.tmp`;
-  await Promise.all([
+  const staged = await Promise.allSettled([
     ...todo.flatMap(({ path, content }) =>
       content === null
         ? []
@@ -281,6 +281,8 @@ async function finish(
     // These had their new content already, for example from before a crash.
     ...kept.map((path) => disk.fsync(path)),
   ]);
+  const failed = staged.find((r) => r.status === "rejected");
+  if (failed?.status === "rejected") throw failed.reason;
   for (const file of todo) {
     const path = inWorkspace(workspaceDir, file.path);
     if (file.content === null) await remove(disk, path);

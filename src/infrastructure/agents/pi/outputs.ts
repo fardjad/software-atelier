@@ -390,8 +390,6 @@ export const createShortOutputs =
       const { dir } = await host.keep(true).catch((): Kept => ({}));
       const path = await save(source, dir);
       if (!path) return undefined;
-      // Codemode scripts read structuredContent; returning a patch would drop it.
-      if (event.parentToolCallId) return undefined;
       const from = source.move;
       return {
         content: event.content.map((c) =>
@@ -403,6 +401,9 @@ export const createShortOutputs =
           ...(event.details as object | undefined),
           fullOutputPath: path,
         },
+        ...(event.structuredContent !== undefined
+          ? { structuredContent: event.structuredContent }
+          : {}),
       };
     };
 

@@ -27,10 +27,7 @@ function collectNodeText(node: MdastNode, parts: string[]): void {
     return;
   }
   if (node.type === "html") return;
-  if (node.type === "image") {
-    if (node.alt) parts.push(node.alt);
-    return;
-  }
+  if (node.type === "image") return;
   if (node.type === "text" || node.type === "inlineCode") {
     if (node.value && !EMBED_PLACEHOLDER.test(node.value)) {
       parts.push(node.value);

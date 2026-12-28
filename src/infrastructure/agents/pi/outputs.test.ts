@@ -228,14 +228,10 @@ test("moves Pi's /tmp spill file into the task folder even for scripts, off/high
         }
       | undefined;
     expect(existsSync(spill)).toBe(false);
-    if ("parentToolCallId" in opts) {
-      expect(out).toBeUndefined();
-    } else {
-      expect(out).toBeDefined();
-      expect(out!.details.fullOutputPath.startsWith(taskDir)).toBe(true);
-      expect(existsSync(out!.details.fullOutputPath)).toBe(true);
-      expect(out!.content[0]!.text).toContain(out!.details.fullOutputPath);
-      expect(out!.content[0]!.text).not.toContain(spill);
-    }
+    expect(out).toBeDefined();
+    expect(out!.details.fullOutputPath.startsWith(taskDir)).toBe(true);
+    expect(existsSync(out!.details.fullOutputPath)).toBe(true);
+    expect(out!.content[0]!.text).toContain(out!.details.fullOutputPath);
+    expect(out!.content[0]!.text).not.toContain(spill);
   }
 });
