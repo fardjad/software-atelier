@@ -14,7 +14,9 @@ export interface PhaseMeta {
   readonly description: string;
 }
 
-export interface WorkspaceConfig {
+/** The settings of an initiative. */
+export interface Initiative {
+  /** The name of its folder in the workspace. */
   readonly id: string;
   readonly title: string;
   readonly goal: string;
@@ -166,7 +168,7 @@ export interface InboxEntry {
   readonly summary: string;
   readonly phase: PhaseId;
   readonly targetId?: string;
-  readonly initiativeId?: string;
+  readonly initiativeId: string;
   /** Without this, the entry reports finished work. */
   readonly kind?: "failed" | "skipped" | "waiting";
   /** The tasks this entry reports. */

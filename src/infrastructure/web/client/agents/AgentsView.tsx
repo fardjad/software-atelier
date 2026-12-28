@@ -205,7 +205,7 @@ export function AgentsView({ view, snapshot, onNavigate }: AgentsViewProps) {
         />
       ) : (
         <>
-          <Header state={state} initiativeId={snapshot.activeInitiativeId} />
+          <Header state={state} initiativeId={snapshot.initiative.id} />
           <nav
             aria-label="Agents"
             className="at-border flex gap-5 border-b"

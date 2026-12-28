@@ -88,7 +88,6 @@ function openAccess(
 ) {
   const log: string[] = [];
   const access = createModelAccesses({
-    initiativeId: "ws-1",
     store: memoryStore().store,
     suppliers: noSuppliers,
     onChange: () => {},
@@ -196,14 +195,11 @@ describe("access to models", () => {
     // A new key applies to the next request.
     await access.save({ address: eu.address, source: "key", key: "key-2" });
     expect((await access.keyFor("editor")).key).toBe("key-2");
-    // It is still there after a restart, but not for another initiative.
+    // It is still there after a restart.
     const again = openAccess({ store }).access;
     await again.open(["editor"]);
     expect((await again.keyFor("editor")).key).toBe("key-2");
-    const other = openAccess({ store, initiativeId: "ws-2" }).access;
-    await other.open(["editor"]);
-    expect(other.problem("editor")).toContain("no key");
-    expect([...saved.keys()]).toEqual(["ws-1"]);
+    expect([...saved.keys()]).toEqual(["models"]);
 
     const elsewhere = startService([]);
     await access.save({ address: elsewhere.address, source: "key" });
@@ -241,7 +237,7 @@ describe("access to models", () => {
     ]);
     await access.dropOwn("architect");
     expect(access.problem("architect")).toContain("rejected");
-    expect([...saved.keys()]).toEqual(["ws-1"]);
+    expect([...saved.keys()]).toEqual(["models"]);
   });
 
   test("a wrong key, a used-up budget, and a refused model are different", async () => {
@@ -363,9 +359,8 @@ ${extra}`,
     const tab = await watch();
     const seen: string[] = [];
     const sent = await comment("Shorten the goals");
-    const { instance, instances } = connect({}, (setup, onChange) =>
+    const { instance, instances } = connect({}, (_setup, onChange) =>
       createModelAccesses({
-        initiativeId: setup.initiativeId,
         store: memoryStore().store,
         suppliers: noSuppliers,
         onChange,
@@ -414,9 +409,8 @@ ${extra}`,
     const { user, connect, comment, watch } = await setUpAgents();
     const tab = await watch();
     await comment("Shorten the goals");
-    const { instance } = connect({}, (setup, onChange) => {
+    const { instance } = connect({}, (_setup, onChange) => {
       const access = createModelAccesses({
-        initiativeId: setup.initiativeId,
         store: memoryStore().store,
         suppliers: noSuppliers,
         onChange,

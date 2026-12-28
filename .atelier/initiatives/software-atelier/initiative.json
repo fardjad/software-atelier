@@ -1,8 +1,7 @@
 {
-  "id": "ws-1ed594dc",
   "title": "Software Atelier — v1 Product Build",
   "goal": "Build a self-contained Agent Skill with a Playbook-driven collaborative document workspace, visual diagrams, multi-initiative support, adapter persistence, and a receiver-agnostic signaling loop (including Self-Dev mode).",
-  "playbookId": "hyperagentic-software",
+  "playbookId": "hyperagentic",
   "enabledPhases": [
     "discover",
     "discuss",
@@ -11,5 +10,5 @@
   ],
   "createdAt": "2026-12-19T18:56:06.388Z",
   "updatedAt": "2026-12-27T07:37:09.403Z",
-  "playbookDataVersion": 3
+  "playbookDataVersion": 4
 }

@@ -103,7 +103,7 @@ import type {
   SourceAttachment,
 } from "./schemas.ts";
 
-const PLAYBOOK_ID = "hyperagentic-software";
+const PLAYBOOK_ID = "hyperagentic";
 
 // --- 1. Inline SVG / Mermaid Diagram Canvas (used by [[diagram:<id>]] embed & Diagrams sidebar view) ---
 
@@ -1112,7 +1112,7 @@ function ExecutablePlanBlock({
   const waitingSteps = plan.steps.filter((s) => s.status === "waiting").length;
   const stepTasks = new Map(
     snapshot.signals
-      .filter((s) => s.initiativeId === snapshot.activeInitiativeId)
+      .filter((s) => s.initiativeId === snapshot.initiative.id)
       .flatMap((s) => s.tasks)
       .filter((t) => t.source?.kind === PLAN_STEP_SOURCE && !isTaskFinal(t))
       .map((t) => [t.source?.id, t] as const),
@@ -3186,7 +3186,7 @@ function DiscoverySourcesView({
 
 const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
   initiativeHome: ({ snapshot, onOpenPhase, onOpenImpact }) => {
-    const enabledSet = new Set(snapshot.config.enabledPhases);
+    const enabledSet = new Set(snapshot.initiative.enabledPhases);
     const activePhases = [...snapshot.playbook.phases]
       .sort((a, b) => a.order - b.order)
       .filter((p) => enabledSet.has(p.id));
@@ -3219,11 +3219,11 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
                 Initiative · {snapshot.playbook.name}
               </div>
               <h1 className="mt-1 text-xl font-bold tracking-tight">
-                {snapshot.config.title}
+                {snapshot.initiative.title}
               </h1>
-              {snapshot.config.goal && (
+              {snapshot.initiative.goal && (
                 <p className="at-text-support mt-2 text-sm leading-relaxed">
-                  {snapshot.config.goal}
+                  {snapshot.initiative.goal}
                 </p>
               )}
             </div>
@@ -3542,7 +3542,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
 
     return (
       <ImpactReportView
-        initiativeTitle={snapshot.config.title}
+        initiativeTitle={snapshot.initiative.title}
         report={report}
         playbook={snapshot.playbook}
         snapshot={snapshot}

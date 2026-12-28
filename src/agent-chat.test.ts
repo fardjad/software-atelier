@@ -341,17 +341,14 @@ describe("typing to an agent", () => {
     });
     const id = waiting.waitsFor?.id ?? "";
     const answerOnPage = () =>
-      fetch(
-        `${editor.url()}/api/ext/hyperagentic-software/questions/${id}/answer`,
-        {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-atelier-initiative": editor.initiativeId,
-          },
-          body: JSON.stringify({ selectedOptionIds: ["option-2"] }),
+      fetch(`${editor.url()}/api/ext/hyperagentic/questions/${id}/answer`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-atelier-initiative": editor.initiativeId,
         },
-      );
+        body: JSON.stringify({ selectedOptionIds: ["option-2"] }),
+      });
     const signals = async () => (await editor.user.getSnapshot()).signals;
     return { ...editor, sent, waiting, id, answerOnPage, signals };
   };
@@ -663,7 +660,7 @@ describe("what agents cost", () => {
     "at the limit of the day, nothing new starts until the user allows more",
     async () => {
       const web = await start();
-      await web.user.updateConfig({ agentLimitPerDay: 0.001 });
+      await web.user.updateInitiative({ agentLimitPerDay: 0.001 });
       await until("setup", () => web.tab.state().dayLimit === 0.001);
       const first = await web.comment("Shorten");
       // It costs more than the limit, and still finishes.

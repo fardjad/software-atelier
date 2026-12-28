@@ -15,7 +15,7 @@ export {
   reconcileArtifacts,
   saveImpact,
   savePage,
-  searchWorkspace,
+  searchInitiative,
   upsertRecord,
 } from "./infrastructure/web/client/api.ts";
 export {

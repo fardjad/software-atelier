@@ -1,6 +1,6 @@
 import type { CollectionRecord } from "./collections.ts";
 import { fingerprintText } from "./dependencies.ts";
-import type { Page } from "./workspace.ts";
+import type { Page } from "./initiative.ts";
 
 /** Content revision of a page. Ignores `updatedAt`, so a no-op save keeps the revision. */
 export function computePageRevision(page: Page): string {

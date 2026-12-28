@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "../src/infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -69,7 +69,7 @@ class Agent {
 
 function openService(workspace: string): AtelierService {
   return new AtelierService(
-    new FilesystemWorkspaceRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES),
+    new FilesystemRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
@@ -102,7 +102,7 @@ async function seedPages(service: AtelierService): Promise<void> {
 /** Four comments in one request. The last one cannot be done. */
 async function measureComments(workspace: string): Promise<ScenarioResult> {
   const service = openService(workspace);
-  await service.ensureInitialized();
+  await service.createInitiative({ title: "A" });
   await seedPages(service);
   const targets = [...PAGES, "login"];
   const ids: string[] = [];
@@ -123,7 +123,7 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
       "--agent",
       "tester",
       "--initiative",
-      (await service.getConfig()).id,
+      (await service.getInitiative()).id,
       "--once",
     ),
   ) as {
@@ -185,7 +185,7 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
 /** One approved decision that changes three pages. */
 async function measureDecision(workspace: string): Promise<ScenarioResult> {
   const service = openService(workspace);
-  await service.ensureInitialized();
+  await service.createInitiative({ title: "A" });
   await seedPages(service);
   await service.markArtifactsReconciled();
   await service.upsertRecord(

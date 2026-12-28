@@ -446,7 +446,7 @@ describe("instances", () => {
             )
           : finishCall(taskIds, "done", last),
       );
-      const { project, url, initiativeId, user, comment, taskOf } =
+      const { project, url, initiativeId, localName, user, comment, taskOf } =
         await setUpAgents();
       await git(project, "init", "-q");
       const sent = await comment("Break it", "goals", "implementer");
@@ -470,7 +470,7 @@ describe("instances", () => {
       await until("gone", () => !pids.some(alive));
       // You chose the implementer, so only a new instance of it gets the task.
       const next = "implementer-9";
-      await user.setActiveAgents(initiativeId, {
+      await user.setActiveAgents(localName, {
         roles: [{ id: "implementer" }],
         instances: [next],
       });

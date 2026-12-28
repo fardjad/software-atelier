@@ -8,6 +8,7 @@ import { createController } from "./controller.ts";
 import { createStartInstance, piDir } from "./instance-process.ts";
 import { createKeySuppliers, type KeyExtension } from "./key-suppliers.ts";
 import { createModelAccesses } from "./model-access.ts";
+import { openProjectKeys, savedKeysOf } from "./project-keys.ts";
 import { openProjectTrust } from "./project-trust.ts";
 import type { ControllerSetup } from "./protocol.ts";
 import { systemSecretStore } from "./secret-store.ts";
@@ -37,6 +38,26 @@ async function versionProblem(
   }
 }
 
+/** Tries it until the web app answers. */
+async function openWhenThere<T>(
+  url: string,
+  open: () => Promise<T>,
+): Promise<T> {
+  for (;;) {
+    try {
+      return await open();
+    } catch (err) {
+      const problem = await versionProblem(url);
+      if (problem) throw problem;
+      // `fetch` fails with this if nobody listens there.
+      const isAway = (err as { readonly code?: unknown }).code;
+      if (isAway !== "ConnectionRefused" && isAway !== "ConnectionClosed")
+        throw err;
+      await Bun.sleep(250);
+    }
+  }
+}
+
 /** Returns when the controller has stopped. */
 export async function runController(options: {
   readonly initiativeId: string;
@@ -45,7 +66,7 @@ export async function runController(options: {
   const { initiativeId, url } = options;
   const problem = await bunOptionsProblem();
   if (problem) throw new Error(problem);
-  const store = systemSecretStore();
+  const systemStore = systemSecretStore();
   // Only a controller needs it. This is the MCP client of Pi, and not Pi itself.
   const { createMcpConnections } = await import("./pi/mcp-connections.ts");
   let extensions: readonly KeyExtension[] = [];
@@ -60,6 +81,39 @@ export async function runController(options: {
       say(`Waiting for the web app at ${url}. Start it with atelier serve.`),
     1000,
   );
+
+  let askedAt: number | undefined;
+  const onSignal = () => {
+    if (askedAt !== undefined) {
+      if (performance.now() - askedAt > SAME_PRESS_MS) process.exit(130);
+      return;
+    }
+    askedAt = performance.now();
+    say("Stopping. Press Ctrl+C again to stop without waiting.");
+    finish();
+  };
+  process.on("SIGINT", onSignal);
+  process.on("SIGTERM", onSignal);
+  process.on("SIGHUP", onSignal);
+
+  // Keys of deleted initiatives are removed first, also if this one does not exist.
+  const opened = await Promise.race([
+    openWhenThere(url, () =>
+      openProjectKeys({
+        store: systemStore,
+        list: savedKeysOf(url, initiativeId),
+        log: say,
+      }),
+    ),
+    finished.then(() => undefined),
+  ]);
+  clearTimeout(waitingNote);
+  if (opened === undefined) return;
+  if (opened === null) {
+    throw new Error(`There is no initiative "${initiativeId}".`);
+  }
+  const store = opened;
+
   const app = linkToApp({
     url,
     initiativeId,
@@ -91,7 +145,6 @@ export async function runController(options: {
     appUrl: url,
     servers: ({ cwd }, events) =>
       createMcpConnections({
-        initiativeId,
         cwd,
         piDir: piDir(),
         store,
@@ -119,7 +172,6 @@ export async function runController(options: {
     },
     access: () =>
       createModelAccesses({
-        initiativeId,
         store,
         suppliers: createKeySuppliers(initiativeId, () => extensions),
         env: process.env,
@@ -127,20 +179,6 @@ export async function runController(options: {
         log: say,
       }),
   });
-
-  let askedAt: number | undefined;
-  const onSignal = () => {
-    if (askedAt !== undefined) {
-      if (performance.now() - askedAt > SAME_PRESS_MS) process.exit(130);
-      return;
-    }
-    askedAt = performance.now();
-    say("Stopping. Press Ctrl+C again to stop without waiting.");
-    finish();
-  };
-  process.on("SIGINT", onSignal);
-  process.on("SIGTERM", onSignal);
-  process.on("SIGHUP", onSignal);
 
   await finished;
   clearTimeout(waitingNote);

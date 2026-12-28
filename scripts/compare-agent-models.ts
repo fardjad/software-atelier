@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createUsageLog } from "../src/infrastructure/agents/usage-log.ts";
+import { localNameOf } from "../src/model/index.ts";
 import { finishCall, startModelService } from "../src/testing/model-service.ts";
 
 const { values: options } = parseArgs({
@@ -36,7 +37,7 @@ const limit = Number(options.limit);
 if (!(limit > 0)) throw new Error("--limit has to be an amount in dollars");
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const PLAYBOOK = "ext/hyperagentic-software";
+const PLAYBOOK = "ext/hyperagentic";
 const LONGEST_MS = options.simulated ? 60_000 : 30 * 60_000;
 const AGENTS = [
   "assistant",
@@ -386,7 +387,7 @@ interface Task {
   readonly summary?: string;
 }
 interface Snapshot {
-  readonly activeInitiativeId: string;
+  readonly initiative: { readonly id: string; readonly createdAt: string };
   readonly signals: readonly { readonly tasks?: readonly Task[] }[];
 }
 
@@ -481,13 +482,13 @@ async function compareWith(
       if (!first) await Bun.sleep(50);
     }
     if (!first) throw new Error("The web app did not start");
-    const initiative = first.activeInitiativeId;
+    const { initiative } = first;
     const api = async (method: string, path: string, body: object = {}) => {
       const res = await fetch(`${url}/api/${path}`, {
         method,
         headers: {
           "Content-Type": "application/json",
-          "X-Atelier-Initiative": initiative,
+          "X-Atelier-Initiative": initiative.id,
         },
         body: JSON.stringify(body),
       });
@@ -506,7 +507,7 @@ async function compareWith(
     await api("POST", "records/plan", PLAN);
     await api("PATCH", "config", { agentLimitPerDay: limit / 2 });
     for (const agent of AGENTS) {
-      await api("PUT", `agent-settings/${agent}`, {
+      await api("PUT", `role-settings/${agent}`, {
         shared: {
           active: true,
           additionalInstructions: "",
@@ -524,14 +525,18 @@ async function compareWith(
       });
     }
     running.push(
-      start(["controller", "--initiative", initiative, "--port", port], {
+      start(["controller", "--initiative", initiative.id, "--port", port], {
         DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent",
         ATELIER_MODEL_KEY: access,
       }),
     );
 
     const usage = async () =>
-      (await createUsageLog(join(project, ".atelier")).read(initiative)).total;
+      (
+        await createUsageLog(join(project, ".atelier")).read(
+          localNameOf(initiative),
+        )
+      ).total;
     const parts: Record<string, { seconds: number; cost: number }> = {};
     let known = 0;
     /** Waits until every task has a result or needs the user. */

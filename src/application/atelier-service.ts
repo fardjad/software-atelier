@@ -27,11 +27,12 @@ import {
   type ExternalAgentProfile,
   type ExternalAgentState,
   effectiveSettings,
-  evaluateWorkspaceValidation,
+  evaluateValidation,
   externalAgentStatus,
   extractMermaidBlocks,
   extractPageHeadings,
   type ImpactOutcome,
+  type Initiative,
   type InitiativeSummary,
   type Iteration,
   type IterationPage,
@@ -72,20 +73,22 @@ import {
   threadOf,
   toIterationPage,
   type UserMessage,
-  type WorkspaceConfig,
-  type WorkspaceValidationReport,
+  type ValidationReport,
   waitingFor,
 } from "../model/index.ts";
 import type { KnownTools } from "./agent-tools.ts";
+import { InitiativeNotFoundError } from "./initiative-errors.ts";
 import { parseChangeSet } from "./operations/apply-change-set.ts";
 import { PlaybookRegistry } from "./playbook-registry.ts";
 import type { ChangeTracker } from "./ports/change-tracker.ts";
 import type { DiagramSyntaxValidator } from "./ports/diagram-validator.ts";
 import type { EventBus } from "./ports/event-bus.ts";
 import type {
-  WorkspaceRepository,
-  WorkspaceSnapshot,
-} from "./ports/workspace-repository.ts";
+  InitiativeRef,
+  InitiativeSnapshot,
+  RefusedInitiative,
+  Repository,
+} from "./ports/repository.ts";
 import { personalSettingsSchema, roleSettingsSchema } from "./role-settings.ts";
 import {
   type ClaimedWork,
@@ -214,7 +217,7 @@ const timeAfter = (comments: readonly Comment[]): string => {
 };
 
 export class AtelierService {
-  readonly #repo: WorkspaceRepository;
+  readonly #repo: Repository;
   readonly #events: EventBus;
   readonly #diagramValidator: DiagramSyntaxValidator | undefined;
   readonly #registry: PlaybookRegistry;
@@ -225,7 +228,7 @@ export class AtelierService {
   readonly #byAgent = new AsyncLocalStorage<readonly UserMessage[]>();
 
   constructor(
-    repo: WorkspaceRepository,
+    repo: Repository,
     events: EventBus,
     optionsOrValidator?:
       | DiagramSyntaxValidator
@@ -273,7 +276,7 @@ export class AtelierService {
       assertWritable: () => this.#assertWritable(),
       roles: () => this.listRoles(),
       currentPlaybook: async () => {
-        const { playbookId } = await this.#repo.getConfig();
+        const { playbookId } = await this.#repo.getInitiative();
         return (await this.#hasPlaybook(playbookId))
           ? (this.#getActiveBundle(playbookId) ?? {})
           : null;
@@ -315,8 +318,7 @@ export class AtelierService {
   }
 
   async #assertWritable(): Promise<void> {
-    await this.ensureInitialized();
-    const { playbookId, title } = await this.#repo.getConfig();
+    const { playbookId, title } = await this.#repo.getInitiative();
     if (await this.#hasPlaybook(playbookId)) return;
     throw new Error(
       `The Playbook "${playbookId}" is not loaded, so "${title}" can only be read. Fix the extension that provides it and try again.`,
@@ -363,7 +365,7 @@ export class AtelierService {
         s.initiativeId !== undefined &&
         s.initiativeId !== openId,
     );
-    if (!held) return;
+    if (!held || openId === null) return;
     throw new Error(
       `An agent holds work from initiative "${held.initiativeId}", but "${openId}" is open. Add --initiative <id> to say which one you mean. Nothing was changed.`,
     );
@@ -390,8 +392,7 @@ export class AtelierService {
 
   /** The operations an agent can run in this initiative. */
   async listOperations(): Promise<readonly Operation[]> {
-    await this.ensureInitialized();
-    const { playbookId } = await this.#repo.getConfig();
+    const { playbookId } = await this.#repo.getInitiative();
     return this.#registry.operations(playbookId);
   }
 
@@ -476,8 +477,7 @@ export class AtelierService {
 
   /** The built-in agents of the open or named initiative. */
   async listRoles(): Promise<RoleCatalog> {
-    await this.ensureInitialized();
-    const { playbookId } = await this.#repo.getConfig();
+    const { playbookId } = await this.#repo.getInitiative();
     return this.#registry.roles(playbookId);
   }
 
@@ -506,7 +506,7 @@ export class AtelierService {
         read: async () => {
           const snap = await this.getSnapshot();
           return {
-            config: snap.config,
+            initiative: snap.initiative,
             pages: snap.pages,
             records: snap.records,
             drift: snap.drift,
@@ -564,7 +564,7 @@ export class AtelierService {
     );
   }
 
-  #dependencyInput(snap: WorkspaceSnapshot): DependencyEvaluationInput {
+  #dependencyInput(snap: InitiativeSnapshot): DependencyEvaluationInput {
     const bundle = this.#getActiveBundle(snap.playbook.id);
     return {
       pages: snap.pages,
@@ -578,7 +578,7 @@ export class AtelierService {
 
   /** Call this after saving, with the snapshot from before the save. */
   async #recordSaved(
-    before: WorkspaceSnapshot,
+    before: InitiativeSnapshot,
     savedIds: readonly ArtifactId[],
   ): Promise<void> {
     const after = await this.#repo.getSnapshot();
@@ -601,25 +601,19 @@ export class AtelierService {
     return this.#repo.checkVersions();
   }
 
-  async ensureInitialized(
-    title?: string,
-    goal?: string,
-    playbookId?: string,
-  ): Promise<WorkspaceConfig> {
-    const defaultPbId =
-      playbookId ?? this.#registry.defaultBundle()?.manifest.id;
-    return this.#repo.ensureInitialized(title, goal, defaultPbId);
+  /** Fails if nothing may be saved in the files of an initiative on this machine. */
+  checkLocalData(localName: string): Promise<void> {
+    return this.#repo.checkLocalData(localName);
   }
 
-  async getSnapshot(): Promise<WorkspaceSnapshot> {
-    await this.ensureInitialized();
+  async getSnapshot(): Promise<InitiativeSnapshot> {
     const [snapshot, taskHoldups, active, external] = await Promise.all([
       this.#repo.getSnapshot(),
       this.#tasks.holdups(),
       this.#repo.getActiveAgents(),
       this.listExternalAgents(),
     ]);
-    const entry = active[snapshot.activeInitiativeId];
+    const entry = active[snapshot.initiative.id];
     return {
       ...snapshot,
       agents: {
@@ -629,7 +623,7 @@ export class AtelierService {
             ? entry.roles.map((a) => a.id)
             : [],
         external: external.filter(
-          (a) => a.initiativeId === snapshot.activeInitiativeId,
+          (a) => a.initiativeId === snapshot.initiative.id,
         ),
       },
       ...(Object.keys(taskHoldups).length > 0 ? { taskHoldups } : {}),
@@ -644,11 +638,11 @@ export class AtelierService {
     }
     return {
       initiative: {
-        id: snap.config.id,
-        title: snap.config.title,
-        goal: snap.config.goal,
-        playbookId: snap.config.playbookId,
-        enabledPhases: snap.config.enabledPhases,
+        id: snap.initiative.id,
+        title: snap.initiative.title,
+        goal: snap.initiative.goal,
+        playbookId: snap.initiative.playbookId,
+        enabledPhases: snap.initiative.enabledPhases,
       },
       pages: snap.pages.map((p) => ({
         slug: p.slug,
@@ -719,8 +713,7 @@ export class AtelierService {
   // --- Initiatives & Playbooks ---
 
   async listPlaybooks(): Promise<readonly Playbook[]> {
-    const snap = await this.getSnapshot();
-    return snap.playbooks;
+    return this.#repo.listPlaybooks();
   }
 
   async listTemplates(): Promise<readonly PageTemplate[]> {
@@ -729,63 +722,71 @@ export class AtelierService {
   }
 
   async listInitiatives(): Promise<readonly InitiativeSummary[]> {
-    await this.ensureInitialized();
     return this.#repo.listInitiatives();
+  }
+
+  listRefusedInitiatives(): Promise<readonly RefusedInitiative[]> {
+    return this.#repo.listRefusedInitiatives();
+  }
+
+  /** Null if it is not here, for example because of another branch. */
+  findInitiative(idOrName: string): Promise<InitiativeRef | null> {
+    return this.#repo.findInitiative(idOrName);
   }
 
   async createInitiative(input: {
     readonly title: string;
     readonly goal?: string;
     readonly playbookId?: string;
-  }): Promise<WorkspaceConfig> {
+    /** Without it, the id is made from the title. */
+    readonly id?: string;
+  }): Promise<Initiative> {
+    const title = input.title.trim();
+    if (!title) throw new Error("The initiative needs a title.");
     return this.runExclusive(async () => {
-      await this.ensureInitialized();
-      const defaultPbId =
-        input.playbookId ??
-        this.#registry.defaultBundle()?.manifest.id ??
-        "default";
-      const cfg = await this.#repo.createInitiative({
-        title: input.title,
+      const playbookId =
+        input.playbookId ?? this.#registry.defaultBundle()?.manifest.id;
+      const initiative = await this.#repo.createInitiative({
+        title,
         goal: input.goal ?? "",
-        playbookId: defaultPbId,
+        ...(playbookId ? { playbookId } : {}),
+        ...(input.id ? { id: input.id } : {}),
       });
       this.#notify("workspace-updated");
-      return cfg;
+      return initiative;
     });
   }
 
-  async switchInitiative(id: string): Promise<WorkspaceConfig> {
+  async openInitiative(id: string): Promise<Initiative> {
     return this.runExclusive(async () => {
-      await this.ensureInitialized();
-      await this.#repo.setActiveInitiativeId(id);
+      await this.#repo.openInitiative(id);
       this.#notify("workspace-updated");
-      return this.#repo.getConfig();
+      return this.#repo.getInitiative();
     });
   }
 
   async deleteInitiative(id: string): Promise<void> {
     return this.runExclusive(async () => {
-      await this.ensureInitialized();
       await this.#repo.deleteInitiative(id);
       await this.#tasks.refreshStored();
       this.#notify("workspace-updated");
     });
   }
 
-  getConfig(): Promise<WorkspaceConfig> {
-    return this.#repo.getConfig();
+  getInitiative(): Promise<Initiative> {
+    return this.#repo.getInitiative();
   }
 
-  async updateConfig(patch: {
+  async updateInitiative(patch: {
     readonly title?: string;
     readonly goal?: string;
     readonly enabledPhases?: readonly PhaseId[];
     /** Null removes the limit. */
     readonly agentLimitPerDay?: number | null;
-  }): Promise<WorkspaceConfig> {
+  }): Promise<Initiative> {
     return this.#change(async () => {
       const snap = await this.getSnapshot();
-      const { agentLimitPerDay: limitBefore, ...config } = snap.config;
+      const { agentLimitPerDay: limitBefore, ...config } = snap.initiative;
       const limit =
         patch.agentLimitPerDay === undefined
           ? limitBefore
@@ -799,9 +800,9 @@ export class AtelierService {
             orderedPhases,
             snap.playbook.requiredPhases ?? [],
           )
-        : snap.config.enabledPhases;
+        : snap.initiative.enabledPhases;
 
-      const updated: WorkspaceConfig = {
+      const updated: Initiative = {
         ...config,
         ...(limit === undefined ? {} : { agentLimitPerDay: limit }),
         ...(patch.title !== undefined ? { title: patch.title } : {}),
@@ -809,7 +810,7 @@ export class AtelierService {
         enabledPhases: nextEnabled,
         updatedAt: nowIso(),
       };
-      await this.#repo.saveConfig(updated);
+      await this.#repo.saveInitiative(updated);
       this.#notify("workspace-updated");
       return updated;
     });
@@ -821,7 +822,7 @@ export class AtelierService {
     return this.#change(async () => {
       const snap = await this.getSnapshot();
       const existingSlugs = new Set(snap.pages.map((p) => p.slug));
-      const enabled = new Set(snap.config.enabledPhases);
+      const enabled = new Set(snap.initiative.enabledPhases);
       const created: Page[] = [];
       const now = nowIso();
 
@@ -959,7 +960,6 @@ export class AtelierService {
 
   async deletePage(slug: string): Promise<void> {
     return this.#change(async () => {
-      await this.ensureInitialized();
       await this.#repo.deletePage(slug);
       this.#notify("page-updated");
     });
@@ -987,7 +987,6 @@ export class AtelierService {
     collection: string,
     id: string,
   ): Promise<CollectionRecord | null> {
-    await this.ensureInitialized();
     return this.#repo.getRecord(collection, id);
   }
 
@@ -1028,7 +1027,7 @@ export class AtelierService {
 
   /** Validates a record and lets the Playbook check it, without saving it. */
   #prepareRecord(
-    snap: Pick<WorkspaceSnapshot, "playbook" | "records" | "comments">,
+    snap: Pick<InitiativeSnapshot, "playbook" | "records" | "comments">,
     collection: string,
     id: string,
     data: Readonly<Record<string, unknown>>,
@@ -1199,7 +1198,6 @@ export class AtelierService {
     id: string,
   ): Promise<{ readonly deleted: boolean }> {
     return this.#changeSource(async () => {
-      await this.ensureInitialized();
       const existing = await this.#repo.getRecord(collection, id);
       if (!existing) return { deleted: false };
       await this.#repo.deleteRecord(collection, id);
@@ -1221,7 +1219,6 @@ export class AtelierService {
     readonly replyTo?: string;
   }): Promise<Comment> {
     return this.#change(async () => {
-      await this.ensureInitialized();
       const comment: Comment = {
         id: makeId("cmt"),
         phase: input.phase,
@@ -1293,7 +1290,6 @@ export class AtelierService {
     },
   ): Promise<Comment> {
     return this.#changeSource(async () => {
-      await this.ensureInitialized();
       const prev = (await this.#repo.listComments()).find((c) => c.id === id);
       if (!prev) throw new Error(`Comment "${id}" not found`);
       const now = nowIso();
@@ -1317,7 +1313,6 @@ export class AtelierService {
 
   async deleteComment(id: string): Promise<void> {
     return this.#changeSource(async () => {
-      await this.ensureInitialized();
       await this.#repo.deleteComment(id);
       this.#notify("comment-updated");
     });
@@ -1327,7 +1322,6 @@ export class AtelierService {
     target: SignalTarget = "workspace",
   ): Promise<Signal | null> {
     return this.#change(async () => {
-      await this.ensureInitialized();
       const comments = await this.#repo.listComments();
       const queued = comments.filter(
         (c) =>
@@ -1409,7 +1403,6 @@ export class AtelierService {
       })
     | null
   > {
-    await this.ensureInitialized();
     const claimed = await this.#tasks.claimNext(
       target,
       claimForMs,
@@ -1421,7 +1414,7 @@ export class AtelierService {
     const work = await this.#tasks.prepare(claimed.work);
     const { together } = claimed;
     const contextBundle = await this.inInitiative(
-      work.signal.initiativeId ?? "",
+      work.signal.initiativeId,
       () => this.#buildWarmSignalContext(work.items[0]),
     );
     return { ...work, together, ...(contextBundle ? { contextBundle } : {}) };
@@ -1474,18 +1467,17 @@ export class AtelierService {
    * over. Null means that they stopped.
    */
   async setActiveAgents(
-    initiativeId: string,
+    localName: string,
     active: Omit<ActiveAgents, "expiresAt"> | null,
     ttlMs: number = ACTIVE_AGENTS_TTL_MS,
   ): Promise<void> {
     await this.runExclusive(async () => {
-      const { [initiativeId]: before, ...others } =
-        await this.#repo.getActiveAgents();
+      const before = await this.#repo.getActiveAgentsOf(localName);
       const expiresAt = new Date(Date.now() + ttlMs).toISOString();
-      await this.#repo.saveActiveAgents({
-        ...others,
-        ...(active ? { [initiativeId]: { ...active, expiresAt } } : {}),
-      });
+      await this.#repo.saveActiveAgents(
+        localName,
+        active && { ...active, expiresAt },
+      );
       const same =
         before &&
         active &&
@@ -1573,9 +1565,8 @@ export class AtelierService {
     }
     this.#checkRoles(roles);
     return this.runExclusive(async () => {
-      const initiatives = await this.#repo.listInitiatives();
-      if (!initiatives.some((i) => i.id === initiativeId)) {
-        throw new Error(`Initiative "${initiativeId}" not found`);
+      if (!(await this.#repo.findInitiative(initiativeId))) {
+        throw new InitiativeNotFoundError(initiativeId);
       }
       const agents = await this.#repo.getExternalAgents();
       const isSame = (a: ExternalAgent) =>
@@ -1615,7 +1606,7 @@ export class AtelierService {
     if (!name) throw new Error("The agent needs a name.");
     this.#checkRoles(profile.roles);
     await this.runExclusive(async () => {
-      const { id: initiativeId } = await this.#repo.getConfig();
+      const { id: initiativeId } = await this.#repo.getInitiative();
       const agents = await this.#repo.getExternalAgents();
       const here = agents.filter((a) => a.initiativeId === initiativeId);
       const agent = here.find((a) => a.id === id);
@@ -1663,7 +1654,7 @@ export class AtelierService {
   /** Takes an agent that is not there from the list. It comes back when it listens again. */
   async forgetExternalAgent(id: string): Promise<void> {
     await this.runExclusive(async () => {
-      const initiativeId = await this.#repo.getActiveInitiativeId();
+      const initiativeId = await this.#repo.currentInitiativeId();
       const isSame = (a: Pick<ExternalAgent, "id" | "initiativeId">) =>
         a.id === id && a.initiativeId === initiativeId;
       const agent = (await this.listExternalAgents()).find(isSame);
@@ -1697,16 +1688,54 @@ export class AtelierService {
     );
     if (!agent) return undefined;
     const { listeningUntil: _until, before: _before, ...rest } = agent;
-    const initiatives = await this.#repo.listInitiatives();
-    // The work can still be finished if its initiative is gone.
-    if (initiatives.some((i) => i.id === agent.initiativeId)) {
-      await this.announceExternalAgent(rest);
-    }
+    await this.announceExternalAgent(rest);
     return agent;
   }
 
   getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
     return this.#repo.getActiveAgents();
+  }
+
+  /** Those of an initiative that can be on another branch now. */
+  getActiveAgentsOf(localName: string): Promise<ActiveAgents | null> {
+    return this.#repo.getActiveAgentsOf(localName);
+  }
+
+  // --- What the controllers saved in the password store ---
+
+  /** The names of its keys and logins. The values are only in the password store. */
+  listSavedKeys(localName: string): Promise<readonly string[]> {
+    return this.#repo.listSavedKeys(localName);
+  }
+
+  changeSavedKeys(
+    localName: string,
+    change: {
+      readonly add?: readonly string[];
+      readonly remove?: readonly string[];
+    },
+  ): Promise<void> {
+    return this.runExclusive(async () => {
+      const before = await this.#repo.listSavedKeys(localName);
+      const kept = before.filter((n) => !change.remove?.includes(n));
+      await this.#repo.saveSavedKeys(localName, [
+        ...new Set([...kept, ...(change.add ?? [])]),
+      ]);
+    });
+  }
+
+  /** The keys and logins of deleted initiatives, which a controller has to remove. */
+  listKeysOfDeleted(): Promise<Readonly<Record<string, readonly string[]>>> {
+    return this.#repo.listKeysOfDeleted();
+  }
+
+  forgetKeysOfDeleted(
+    localName: string,
+    names: readonly string[],
+  ): Promise<void> {
+    return this.runExclusive(() =>
+      this.#repo.forgetKeysOfDeleted(localName, names),
+    );
   }
 
   /** What became of tasks that an agent holds. The user can withdraw them at any time. */
@@ -1841,7 +1870,6 @@ export class AtelierService {
 
   /** What others did or do, for the sources that agents can read about. */
   async listSourceOverview(): Promise<readonly SourceOverview[]> {
-    await this.ensureInitialized();
     return this.#tasks.overview();
   }
 
@@ -1887,7 +1915,6 @@ export class AtelierService {
 
   async markInboxRead(id?: string): Promise<void> {
     return this.runExclusive(async () => {
-      await this.ensureInitialized();
       const inbox = (await this.#repo.listInbox()).map((e) =>
         !id || e.id === id ? { ...e, read: true } : e,
       );
@@ -1898,7 +1925,6 @@ export class AtelierService {
 
   async deleteInboxItem(id: string): Promise<void> {
     return this.runExclusive(async () => {
-      await this.ensureInitialized();
       const inbox = (await this.#repo.listInbox()).filter((e) => e.id !== id);
       await this.#repo.saveInbox(inbox);
       this.#notify("workspace-updated");
@@ -1907,7 +1933,6 @@ export class AtelierService {
 
   async clearInbox(): Promise<void> {
     return this.runExclusive(async () => {
-      await this.ensureInitialized();
       await this.#repo.saveInbox([]);
       this.#notify("workspace-updated");
     });
@@ -2069,7 +2094,6 @@ export class AtelierService {
     readonly recordedMeasures: readonly RecordedMeasure[];
   }): Promise<StoredImpact> {
     return this.#change(async () => {
-      await this.ensureInitialized();
       const impact: StoredImpact = {
         summary: input.summary,
         ...(input.outcome ? { outcome: input.outcome } : {}),
@@ -2084,7 +2108,7 @@ export class AtelierService {
 
   // --- Validation (Core + Playbook Validators + Optional Mermaid Parser) ---
 
-  async validateWorkspace(): Promise<WorkspaceValidationReport> {
+  async validateInitiative(): Promise<ValidationReport> {
     const snap = await this.getSnapshot();
     const bundle = this.#getActiveBundle(snap.playbook.id);
     const mermaidBlocks = extractMermaidBlocks(snap.pages);
@@ -2093,8 +2117,8 @@ export class AtelierService {
         ? await this.#diagramValidator.validateMermaidBlocks(mermaidBlocks)
         : [];
 
-    return evaluateWorkspaceValidation({
-      ...missingPlaybook(snap.config, snap.playbook),
+    return evaluateValidation({
+      ...missingPlaybook(snap.initiative, snap.playbook),
       pages: snap.pages,
       templates: snap.templates,
       playbook: snap.playbook,
@@ -2122,8 +2146,8 @@ export class AtelierService {
     const bundle = this.#getActiveBundle(snap.playbook.id);
     const records = buildSearchRecords({
       docs: docsReport ?? null,
-      workspace: {
-        initiativeId: snap.activeInitiativeId,
+      initiative: {
+        initiativeId: snap.initiative.id,
         pages: snap.pages,
         records: snap.records,
         collections: bundle?.collections ?? [],

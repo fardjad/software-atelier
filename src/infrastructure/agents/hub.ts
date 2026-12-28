@@ -8,9 +8,11 @@ import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
 import type { KnownTools } from "../../application/agent-tools.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
+import { InitiativeNotFoundError } from "../../application/initiative-errors.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
+import type { InitiativeRef } from "../../application/ports/repository.ts";
 import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
-import type { UserMessage } from "../../model/index.ts";
+import { idInLocalName, type UserMessage } from "../../model/index.ts";
 import type { LoadedWorkspaceExtension } from "../extensions/workspace-extensions.ts";
 import {
   ATELIER_TOOLS,
@@ -43,16 +45,20 @@ const PUBLISH_MS = 60;
 
 type Socket = Bun.ServerWebSocket<AgentsSocketData>;
 
-export type AgentsSocketData = { readonly initiativeId: string } & (
+export type AgentsSocketData = {
+  /** Null if there is no such initiative. */
+  readonly initiative: InitiativeRef | null;
+} & (
   | { readonly kind: "state" }
   | { readonly kind: "console"; readonly instanceId: string }
   | ControllerConnection
 );
 
 interface ControllerConnection {
-  readonly initiativeId: string;
   readonly kind: "controller";
   readonly controllerId: string;
+  /** What it asked for. */
+  readonly initiativeId: string;
   /** What code it runs. */
   readonly code: string | null;
   peer?: Peer;
@@ -69,7 +75,7 @@ export interface AgentHub {
   readonly upgrade: (
     request: Request,
     server: Server<AgentsSocketData>,
-  ) => Response | Promise<Response> | undefined | null;
+  ) => Response | Promise<Response | undefined> | undefined | null;
   readonly websocket: WebSocketHandler<AgentsSocketData> & {
     readonly maxPayloadLength: number;
   };
@@ -212,18 +218,27 @@ export function createAgentHub(options: {
   const keyExtensions = options.extensions.flatMap((x) =>
     x.path && x.module.modelKeys ? [{ name: x.namespace, module: x.path }] : [],
   );
+  /** By local name, because another initiative can have the same id later. */
   const rooms = new Map<string, Room>();
+  const roomIn = ({ initiative }: AgentsSocketData): Room | undefined =>
+    initiative ? rooms.get(initiative.localName) : undefined;
   const last = new WeakMap<Socket, string>();
   let closing = false;
   const report = (err: unknown) => {
     // What is still running when the web app stops cannot finish.
     // The web app already said that the workspace needs an upgrade.
-    if (!closing && !(err instanceof WorkspaceVersionError))
+    // An initiative that is gone has nothing to save any more.
+    if (
+      !closing &&
+      !(err instanceof WorkspaceVersionError) &&
+      !(err instanceof InitiativeNotFoundError)
+    )
       console.error(`[atelier] ${getErrorMessage(err)}`);
   };
 
-  const history = createRunHistory(workspaceDir, () => service.checkVersions());
-  const usageLog = createUsageLog(workspaceDir, () => service.checkVersions());
+  const mayWrite = (localName: string) => service.checkLocalData(localName);
+  const history = createRunHistory(workspaceDir, mayWrite);
+  const usageLog = createUsageLog(workspaceDir, mayWrite);
   // Read once, because this process keeps the code that it started with.
   const code = codeVersion();
   const sourceDir = sourceFolder();
@@ -236,16 +251,13 @@ export function createAgentHub(options: {
     isOverDay({ usage, dayLimit })
       ? `The agents used what they may cost today ($${((dayLimit ?? 0) + usage.allowedToday).toFixed(2)})`
       : undefined;
-  const overDay = async (initiativeId: string) =>
-    dayProblem(
-      await usageLog.read(initiativeId),
-      roomOf(initiativeId).dayLimit,
-    );
-  const checkDay = async (initiativeId: string) => {
-    const room = roomOf(initiativeId);
-    room.usage = await usageLog.read(initiativeId);
+  const overDay = async (localName: string) =>
+    dayProblem(await usageLog.read(localName), roomOf(localName).dayLimit);
+  const checkDay = async (localName: string) => {
+    const room = roomOf(localName);
+    room.usage = await usageLog.read(localName);
     const now = dayProblem(room.usage, room.dayLimit);
-    if (now !== room.setup?.dayProblem) await refresh(initiativeId);
+    if (now !== room.setup?.dayProblem) await refresh(localName);
     else publish();
   };
 
@@ -353,26 +365,26 @@ export function createAgentHub(options: {
   const reading = new Map<string, Promise<void>>();
   const queued = new Map<string, Promise<void>>();
   /** One at a time, because an older one that ends last would bring old settings back. */
-  const refresh = (initiativeId: string): Promise<void> => {
+  const refresh = (localName: string): Promise<void> => {
     // It has not read anything yet, so it will see what just changed.
-    const waiting = queued.get(initiativeId);
+    const waiting = queued.get(localName);
     if (waiting) return waiting;
-    const before = reading.get(initiativeId) ?? Promise.resolve();
+    const before = reading.get(localName) ?? Promise.resolve();
     const next = before
       .catch(() => {})
       .then(() => {
-        queued.delete(initiativeId);
-        reading.set(initiativeId, next);
-        return read(initiativeId);
+        queued.delete(localName);
+        reading.set(localName, next);
+        return read(localName);
       });
-    queued.set(initiativeId, next);
+    queued.set(localName, next);
     return next;
   };
 
-  const read = async (initiativeId: string) => {
-    const room = roomOf(initiativeId);
+  const read = async (localName: string) => {
+    const room = roomOf(localName);
     await room.loaded;
-    await service.inInitiative(initiativeId, async () => {
+    await service.inInitiative(localName, async () => {
       const [catalog, settings, waiting, known, operations, config] =
         await Promise.all([
           service.listRoles(),
@@ -380,15 +392,15 @@ export function createAgentHub(options: {
           service.listWaitingForAgents(),
           service.getKnownTools(),
           service.listOperations(),
-          service.getConfig(),
+          service.getInitiative(),
         ]);
       // Last, because it can change while the rest is read.
-      const usage = await usageLog.read(initiativeId);
+      const usage = await usageLog.read(localName);
       room.usage = usage;
       room.dayLimit = config.agentLimitPerDay ?? null;
       const problem = dayProblem(usage, room.dayLimit);
       room.setup = {
-        initiativeId,
+        initiativeId: config.id,
         cwd,
         roles: catalog.roles,
         settings,
@@ -426,11 +438,31 @@ export function createAgentHub(options: {
     publish();
   };
 
+  /** An initiative can be deleted, get another id, or be on another branch. */
+  const closeGoneRooms = async () => {
+    for (const [localName, room] of [...rooms]) {
+      const now = await service.findInitiative(localName);
+      if (now?.localName === localName) continue;
+      const id = idInLocalName(localName);
+      room.controller?.close(
+        REFUSED,
+        now
+          ? `The initiative "${id}" is called "${now.id}" now. Start the controller with this id.`
+          : `The initiative "${id}" is not here any more. It was deleted, or it is on another branch.`,
+      );
+      for (const tab of room.tabs) tab.close();
+      for (const viewers of room.viewers.values()) {
+        for (const tab of viewers) tab.close(4404, NOT_RUNNING);
+      }
+    }
+  };
+
   let refreshing: ReturnType<typeof setTimeout> | undefined;
   const unsubscribe = events.subscribe(() => {
     // One request can cause many events.
-    refreshing ??= setTimeout(() => {
+    refreshing ??= setTimeout(async () => {
       refreshing = undefined;
+      await closeGoneRooms().catch(report);
       for (const [id, room] of rooms) {
         if (!room.controller && room.tabs.size === 0) continue;
         refresh(id)
@@ -445,12 +477,17 @@ export function createAgentHub(options: {
   /** The instance that adds and commits files now. */
   let committing: string | undefined;
 
-  const answer = (connection: ControllerConnection) => {
-    const { initiativeId, controllerId } = connection;
+  const answer = (
+    /** This very object, because it says when the connection has ended. */
+    connection: ControllerConnection,
+    initiative: InitiativeRef,
+  ) => {
+    const { controllerId } = connection;
+    const { id: initiativeId, localName } = initiative;
     const calls: Record<string, (input: unknown) => Promise<unknown>> = {
       claim: async (input) => {
         const { agent, instance, claimForMs } = claimSchema.parse(input);
-        if (await overDay(initiativeId)) return null;
+        if (await overDay(localName)) return null;
         return service.claimNextPendingSignal(
           undefined,
           claimForMs,
@@ -508,7 +545,7 @@ export function createAgentHub(options: {
         };
         if (JSON.stringify(next) === JSON.stringify(known)) return;
         await service.saveKnownTools(next);
-        await refresh(initiativeId);
+        await refresh(localName);
         publish();
       },
       release: async (input) => {
@@ -535,7 +572,7 @@ export function createAgentHub(options: {
         const { instance, take } = z
           .object({ instance: z.string(), take: z.boolean() })
           .parse(input);
-        const own = `${initiativeId}/${instance}`;
+        const own = `${localName}/${instance}`;
         if (take && (committing ?? own) === own) committing = own;
         else if (!take && committing === own) committing = undefined;
         return committing === own;
@@ -576,7 +613,7 @@ export function createAgentHub(options: {
       },
       message: async (input) => {
         const { text, claimForMs, ...by } = messageSchema.parse(input);
-        const problem = await overDay(initiativeId);
+        const problem = await overDay(localName);
         if (problem) throw new Error(`${problem}.`);
         return {
           ...(await service.startMessage(text, claimForMs, by)),
@@ -598,12 +635,12 @@ export function createAgentHub(options: {
       },
       active: async (input) => {
         // A new day can have started.
-        checkDay(initiativeId).catch(report);
+        checkDay(localName).catch(report);
         const { ttlMs, roles, instances } = activeSchema.parse(input);
         // It has stopped in the meantime. This would block the next controller.
         if (connection.gone) return;
         const saved = service.setActiveAgents(
-          initiativeId,
+          localName,
           {
             roles: roles.map(({ id, problem }) => ({
               id,
@@ -622,7 +659,7 @@ export function createAgentHub(options: {
     return async (name: string, input: unknown) => {
       const call = Object.hasOwn(calls, name) ? calls[name] : undefined;
       if (!call) throw new Error(`The web app does not know "${name}".`);
-      return service.inInitiative(initiativeId, () =>
+      return service.inInitiative(localName, () =>
         // This is what the user chose or typed. No tool of an agent leads here.
         name === "answer"
           ? call(input)
@@ -631,7 +668,13 @@ export function createAgentHub(options: {
     };
   };
 
-  const hear = (room: Room, ws: Socket, name: string, data: unknown) => {
+  const hear = (
+    room: Room,
+    ws: Socket,
+    localName: string,
+    name: string,
+    data: unknown,
+  ) => {
     switch (name) {
       case "state":
         room.state = data as ControllerState;
@@ -641,7 +684,7 @@ export function createAgentHub(options: {
       case "group": {
         const group = data as TaskGroup;
         room.groups.set(group.id, group);
-        history.save(ws.data.initiativeId, group).catch(report);
+        history.save(localName, group).catch(report);
         const over = [...room.groups.values()].filter(isGroupOver);
         for (const old of over.slice(0, -MAX_KEPT)) {
           room.groups.delete(old.id);
@@ -654,14 +697,13 @@ export function createAgentHub(options: {
           readonly groupId: string;
           readonly entry: Entry;
         };
-        history.add(ws.data.initiativeId, groupId, [entry]).catch(report);
+        history.add(localName, groupId, [entry]).catch(report);
         return;
       }
       case "usage": {
-        const { initiativeId } = ws.data;
         usageLog
-          .add(initiativeId, data as UsageEntry)
-          .then(() => checkDay(initiativeId))
+          .add(localName, data as UsageEntry)
+          .then(() => checkDay(localName))
           .catch(report);
         return;
       }
@@ -681,7 +723,7 @@ export function createAgentHub(options: {
   const connectController = async (ws: Socket) => {
     const { data } = ws;
     if (data.kind !== "controller") return;
-    const { initiativeId, controllerId } = data;
+    const { initiative, initiativeId, controllerId } = data;
     try {
       await service.checkVersions();
     } catch (err) {
@@ -689,15 +731,13 @@ export function createAgentHub(options: {
       ws.close(REFUSED, VERSIONS_DIFFER);
       return;
     }
-    const known = (await service.listInitiatives()).some(
-      (i) => i.id === initiativeId,
-    );
-    if (!known) {
+    if (!initiative) {
       ws.close(REFUSED, `There is no initiative "${initiativeId}".`);
       return;
     }
-    const room = roomOf(initiativeId);
-    const owner = (await service.getActiveAgents())[initiativeId];
+    const { id, localName } = initiative;
+    const room = roomOf(localName);
+    const owner = await service.getActiveAgentsOf(localName);
     const other =
       owner?.controllerId !== undefined &&
       owner.controllerId !== controllerId &&
@@ -710,20 +750,20 @@ export function createAgentHub(options: {
       return;
     }
     if (owner?.controllerId !== controllerId) {
-      await service.forgetInstances(initiativeId);
+      await service.forgetInstances(id);
     }
     // It would keep the place although nobody is there.
     if (data.gone) return;
     data.peer = createPeer({
       send: (message) => void ws.send(JSON.stringify(message)),
-      answer: answer(data),
-      hear: (name, value) => hear(room, ws, name, value),
+      answer: answer(data, initiative),
+      hear: (name, value) => hear(room, ws, localName, name, value),
     });
     room.controller = ws;
     room.outdated = data.code !== null && data.code !== code;
     room.sentSetup = "";
     // Its tasks from before a restart of the web app arrive again.
-    await refresh(initiativeId);
+    await refresh(localName);
   };
 
   const disconnectController = async (ws: Socket) => {
@@ -733,10 +773,11 @@ export function createAgentHub(options: {
     data.gone = true;
     // The controller comes back after a restart of the web app, and keeps its place until then.
     if (closing) return;
-    const room = rooms.get(data.initiativeId);
-    if (!room || room.controller !== ws) return;
+    const room = roomIn(data);
+    if (!data.initiative || !room || room.controller !== ws) return;
+    const { localName } = data.initiative;
     delete room.controller;
-    if (committing?.startsWith(`${data.initiativeId}/`)) committing = undefined;
+    if (committing?.startsWith(`${localName}/`)) committing = undefined;
     room.state = {
       ...room.state,
       instances: [],
@@ -747,20 +788,23 @@ export function createAgentHub(options: {
       if (isGroupOver(group)) continue;
       const over = given(group);
       room.groups.set(id, over);
-      history.save(data.initiativeId, over).catch(report);
+      history.save(localName, over).catch(report);
     }
     publish();
     await data.saving;
-    const active = (await service.getActiveAgents())[data.initiativeId];
+    const active = await service.getActiveAgentsOf(localName);
     if (active?.controllerId !== data.controllerId) return;
-    if (data.done) {
-      await service.setActiveAgents(data.initiativeId, null);
+    // It does not come back while its initiative is away.
+    const isGone = !(await service.findInitiative(localName));
+    if (isGone) rooms.delete(localName);
+    if (data.done || isGone) {
+      await service.setActiveAgents(localName, null);
       return;
     }
     // It may come back, so your own agent gets nothing until then. Another one can take over.
     const { expiresAt, controllerId: _gone, ...rest } = active;
     await service.setActiveAgents(
-      data.initiativeId,
+      localName,
       rest,
       Math.max(0, Date.parse(expiresAt) - Date.now()),
     );
@@ -780,7 +824,7 @@ export function createAgentHub(options: {
   const openConsole = (ws: Socket) => {
     const { data } = ws;
     if (data.kind !== "console") return;
-    const room = rooms.get(data.initiativeId);
+    const room = roomIn(data);
     if (!room?.state.instances.some((i) => i.id === data.instanceId)) {
       ws.close(4404, NOT_RUNNING);
       return;
@@ -793,7 +837,7 @@ export function createAgentHub(options: {
   const closeConsole = (ws: Socket) => {
     const { data } = ws;
     if (data.kind !== "console") return;
-    const room = rooms.get(data.initiativeId);
+    const room = roomIn(data);
     const viewers = room?.viewers.get(data.instanceId);
     viewers?.delete(ws);
     if (viewers?.size !== 0) return;
@@ -819,14 +863,15 @@ export function createAgentHub(options: {
     } catch {
       return;
     }
-    const peer = peerOf(rooms.get(data.initiativeId));
+    const peer = peerOf(roomIn(data));
     if (data.kind === "state") {
       const action = agentActionSchema.safeParse(json);
       if (!action.success) return;
       if (action.data.type === "allow-today") {
+        const { localName = "" } = data.initiative ?? {};
         usageLog
-          .allow(data.initiativeId, action.data.amount)
-          .then(() => checkDay(data.initiativeId))
+          .allow(localName, action.data.amount)
+          .then(() => checkDay(localName))
           .catch(report);
         return;
       }
@@ -846,39 +891,45 @@ export function createAgentHub(options: {
     peer?.tell("console", { instanceId, type, cols, rows });
   };
 
+  const connect = async (
+    { pathname, searchParams }: URL,
+    request: Request,
+    server: Server<AgentsSocketData>,
+  ): Promise<Response | undefined> => {
+    const [section, id] = pathname.slice(PATH.length).split("/");
+    const initiativeId = searchParams.get("initiative");
+    const controllerId = searchParams.get("controller");
+    // Before an upgrade of the workspace, nothing is found, and a controller gets the reason.
+    const initiative = initiativeId
+      ? await service.findInitiative(initiativeId).catch(() => null)
+      : null;
+    if (section === "record" && id && initiative) {
+      return history
+        .read(initiative.localName, id)
+        .then((entries) => Response.json({ entries }))
+        .catch(() => new Response("Not Found", { status: 404 }));
+    }
+    let data: AgentsSocketData | undefined;
+    if (section === "controller" && initiativeId && controllerId) {
+      const code = searchParams.get("code");
+      const kind = "controller";
+      data = { kind, initiative, initiativeId, controllerId, code };
+    } else if (initiative && section === "state") {
+      data = { kind: "state", initiative };
+    } else if (initiative && section === "console" && id) {
+      const instanceId = decodeURIComponent(id);
+      data = { kind: "console", initiative, instanceId };
+    }
+    if (data && server.upgrade(request, { data })) return undefined;
+    return new Response("Not Found", { status: 404 });
+  };
+
   return {
     upgrade: (request, server) => {
-      const { pathname, searchParams } = new URL(request.url);
-      if (!pathname.startsWith(PATH)) return null;
-      const [section, id] = pathname.slice(PATH.length).split("/");
-      const initiativeId = searchParams.get("initiative");
-      const controllerId = searchParams.get("controller");
-      if (section === "record" && id && initiativeId) {
-        return history
-          .read(initiativeId, id)
-          .then((entries) => Response.json({ entries }))
-          .catch(() => new Response("Not Found", { status: 404 }));
-      }
-      const data: AgentsSocketData | undefined = !initiativeId
-        ? undefined
-        : section === "state"
-          ? { kind: "state", initiativeId }
-          : section === "console" && id
-            ? {
-                kind: "console",
-                initiativeId,
-                instanceId: decodeURIComponent(id),
-              }
-            : section === "controller" && controllerId
-              ? {
-                  kind: "controller",
-                  initiativeId,
-                  controllerId,
-                  code: searchParams.get("code"),
-                }
-              : undefined;
-      if (data && server.upgrade(request, { data })) return undefined;
-      return new Response("Not Found", { status: 404 });
+      const url = new URL(request.url);
+      return url.pathname.startsWith(PATH)
+        ? connect(url, request, server)
+        : null;
     },
     websocket: {
       maxPayloadLength: 16 * 1024 * 1024,
@@ -892,8 +943,9 @@ export function createAgentHub(options: {
         } else if (data.kind === "console") {
           openConsole(ws);
         } else {
-          roomOf(data.initiativeId).tabs.add(ws);
-          refresh(data.initiativeId).catch(report);
+          const { localName = "" } = data.initiative ?? {};
+          roomOf(localName).tabs.add(ws);
+          refresh(localName).catch(report);
         }
       },
       message: onMessage,
@@ -903,7 +955,7 @@ export function createAgentHub(options: {
         } else if (ws.data.kind === "console") {
           closeConsole(ws);
         } else {
-          rooms.get(ws.data.initiativeId)?.tabs.delete(ws);
+          roomIn(ws.data)?.tabs.delete(ws);
         }
       },
     },

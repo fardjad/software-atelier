@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
@@ -25,12 +25,12 @@ async function setup() {
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli") =>
     new AtelierService(
-      new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       events,
       { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
     );
   const agent = open("cli");
-  await agent.ensureInitialized("A");
+  const { id } = await agent.createInitiative({ title: "A" });
   const { app } = await createAtelierAppWithExtensions({
     service: open("browser"),
     events,
@@ -55,7 +55,7 @@ async function setup() {
       body,
       author,
     });
-  return { dir, agent, post, save, comment };
+  return { dir, id, agent, post, save, comment };
 }
 
 test("a new decision is proposed, and accepting it needs a real approval", async () => {
@@ -113,8 +113,7 @@ test("changing an accepted verdict needs a new approval", async () => {
 });
 
 test("a decision that was accepted before approvals existed stays accepted", async () => {
-  const { dir, agent, save } = await setup();
-  const { id } = await agent.ensureInitialized();
+  const { dir, id, save } = await setup();
   await Bun.write(
     join(dir, "initiatives", id, "records", "decisions", "d.json"),
     JSON.stringify({
@@ -143,7 +142,7 @@ test("it is recorded whether an answer came from the browser or the CLI", async 
   };
   const question = { title: "Which?", options };
   await agent.upsertRecord("questions", question, "browser");
-  await post("ext/hyperagentic-software/questions/browser/answer", {
+  await post("ext/hyperagentic/questions/browser/answer", {
     selectedOptionIds: ["ten"],
   });
   // An agent cannot claim that its answer came from the browser.
@@ -170,7 +169,7 @@ test("the user accepts the version they see with a button", async () => {
   const seen = (await agent.getRecord("decisions", "d"))?.revision;
   await save({ ...PROPOSAL, verdict: "A different one" });
   const accept = (revision?: string) =>
-    post("ext/hyperagentic-software/decisions/d/accept", { revision });
+    post("ext/hyperagentic/decisions/d/accept", { revision });
   expect((await accept(seen)).status).toBe(409);
 
   const now = (await agent.getRecord("decisions", "d"))?.revision;
@@ -194,8 +193,7 @@ test("the rules also apply to change sets and the web API", async () => {
 });
 
 test("only the user confirms an approval, and nothing that depends on it drifts", async () => {
-  const { dir, agent, post, save } = await setup();
-  const { id: initiative } = await agent.ensureInitialized();
+  const { dir, id: initiative, agent, post, save } = await setup();
   await save({ ...ACCEPTED, approval: quote("15 is fine") });
   // An agent cannot confirm it.
   const byAgent = { ...quote("15 is fine"), confirmedAt: "2026-01-01" };
@@ -237,7 +235,7 @@ test("only the user confirms an approval, and nothing that depends on it drifts"
       .map((n) => n.id);
 
   const confirm = (id: string, revision?: string) =>
-    post(`ext/hyperagentic-software/decisions/${id}/confirm`, { revision });
+    post(`ext/hyperagentic/decisions/${id}/confirm`, { revision });
   expect((await confirm("d", "outdated")).status).toBe(409);
   expect((await confirm("later", (await read("later"))?.revision)).status).toBe(
     409,
@@ -322,7 +320,7 @@ test("only the user replaces a decision, and what builds on it is reported", asy
   expect(conflicts[0]?.reason).toContain("replaced by new");
 
   const { revision } = (await agent.getRecord("decisions", "d")) ?? {};
-  await post("ext/hyperagentic-software/decisions/d/confirm", { revision });
+  await post("ext/hyperagentic/decisions/d/confirm", { revision });
   const { data } = (await agent.getRecord("decisions", "d")) ?? {};
   expect(data?.replacement).toMatchObject({
     approval: { ...approval, confirmedAt: expect.any(String) },

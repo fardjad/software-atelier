@@ -209,7 +209,7 @@ export function handledBy(
   id: string,
 ): string | undefined {
   const task = snapshot?.signals
-    .filter((s) => s.initiativeId === snapshot.activeInitiativeId)
+    .filter((s) => s.initiativeId === snapshot.initiative.id)
     .flatMap((s) => s.tasks)
     .filter((t) => t.source?.kind === kind && t.source.id === id)
     .filter((t) => t.agent && t.finishedAt)

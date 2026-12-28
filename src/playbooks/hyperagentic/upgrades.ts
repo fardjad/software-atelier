@@ -1,7 +1,7 @@
 /** How a coding agent upgrades the data of this Playbook. Entries for older versions stay. */
 import type { DataUpgrade } from "../../model/index.ts";
 
-export const HYPERAGENTIC_DATA_VERSION = 3;
+export const HYPERAGENTIC_DATA_VERSION = 4;
 
 export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
   {
@@ -23,5 +23,11 @@ export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
 - In \`initiatives/<id>/records/decisions/\` and \`initiatives/<id>/records/questions/\`, change the value \`hard\` of \`reversalCost\` in \`data\` to \`one-way\`.
 - In \`initiatives/<id>/records/plan/\`, rename the field \`metric\` of each entry of \`measures\` in \`data\` to \`name\`.
 - In \`initiatives/<id>/pages/*.md\`, change the \`type\` \`hypotheses-measures\` in the header to \`solution-measures\`. In \`initiatives/<id>/iterations/*.json\`, change the same value of \`pageType\`.`,
+  },
+  {
+    to: 4,
+    git: `
+- In \`initiatives/<id>/initiative.json\`, change the \`playbookId\` \`hyperagentic-software\` to \`hyperagentic\`.
+- In \`extensions/\`, change \`hyperagentic-software\` to \`hyperagentic\` as well, for example in \`extendsPlaybookId\` and in routes that start with \`/api/ext/hyperagentic-software/\`.`,
   },
 ];

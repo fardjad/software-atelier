@@ -256,6 +256,12 @@ export const OLD_NAMES: readonly OldName[] = [
   {
     use: "hyperagentic as the id of the embedded Playbook",
     exact: /\bhyperagentic-software\b/g,
+    keep: [
+      {
+        text: /^earlier ids hyperagentic software$/,
+        why: "Its id in older data",
+      },
+    ],
   },
   {
     use: "completion criterion",

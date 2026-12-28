@@ -5,7 +5,7 @@ description: Interactive HTML workspace (Atelier) and background signaling CLI f
 
 # Software Atelier
 
-Atelier is a Bun + TypeScript application organized into three layers: Core, the Embedded Playbook (`hyperagentic-software`), and project or packaged Extensions. The Embedded Playbook uses the same public `PlaybookBundle` contract as any external Extension, with zero privileged internal Core APIs.
+Atelier is a Bun + TypeScript application organized into three layers: Core, the Embedded Playbook (`hyperagentic`), and project or packaged Extensions. The Embedded Playbook uses the same public `PlaybookBundle` contract as any external Extension, with zero privileged internal Core APIs.
 
 ## Core rules
 

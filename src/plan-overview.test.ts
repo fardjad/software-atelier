@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
@@ -10,7 +10,7 @@ import {
 } from "./application/source-overview.ts";
 import { GitChangeTracker } from "./infrastructure/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import type { SourceOverview } from "./model/index.ts";
 import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
@@ -56,15 +56,12 @@ async function setup({ inGit = true } = {}) {
   }
   const workspace = join(project, ".atelier");
   await mkdir(workspace);
-  const service = new AtelierService(
-    new FilesystemWorkspaceRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES),
-    new InMemoryEventBus(),
-    {
-      playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
-      changes: new GitChangeTracker(workspace),
-    },
-  );
-  await service.ensureInitialized("A");
+  const repo = new FilesystemRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES);
+  const service = new AtelierService(repo, new InMemoryEventBus(), {
+    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
+    changes: new GitChangeTracker(workspace, repo),
+  });
+  await service.createInitiative({ title: "A" });
   await service.upsertRecord("plan", {
     title: "P",
     steps: [
@@ -116,6 +113,23 @@ describe("the work of others", () => {
     await Bun.sleep(1000 - (Date.now() % 1000));
     await first.finish(0, "Done");
     expect((await step("a")).result?.changes?.files).toEqual(["src/old.ts"]);
+  });
+
+  test("an initiative that gets another id keeps what the task changed in the project", async () => {
+    const { project, service, write, send, claim, step } = await setup();
+    await service.upsertRecord("questions", { title: "Q" }, "q1");
+    await send("a");
+    const first = await claim();
+    await write("src/old.ts", "two\n");
+    const folder = join(project, ".atelier", "initiatives");
+    await rename(join(folder, "a"), join(folder, "b"));
+    await first.finish(0, "Done");
+    // Nothing else changed, although all records have other paths now.
+    expect((await step("a")).result?.changes).toMatchObject({
+      files: ["src/old.ts"],
+      artifacts: [],
+    });
+    expect(await service.readSourceChanges(await step("a"))).toContain("+two");
   });
 
   test("the next agent gets the result, and one line for other steps", async () => {
@@ -286,7 +300,7 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
   const post = async (path: string, body: object = {}) =>
     (
       await fetch(
-        `${web.url()}/api/ext/hyperagentic-software/${path}?initiative=${initiativeId}`,
+        `${web.url()}/api/ext/hyperagentic/${path}?initiative=${initiativeId}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

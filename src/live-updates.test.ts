@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
@@ -12,16 +12,14 @@ async function startWorkspace() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-live-"));
   const open = () => {
     const events = new InMemoryEventBus();
-    const repo = new FilesystemWorkspaceRepository(
-      dir,
-      EMBEDDED_PLAYBOOK_BUNDLES,
-    );
+    const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
     const service = new AtelierService(repo, events, {
       playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
     });
     return { events, service };
   };
   const { events, service } = open();
+  await service.createInitiative({ title: "A" });
   const { server, close } = await startAtelierServer({
     service,
     events,

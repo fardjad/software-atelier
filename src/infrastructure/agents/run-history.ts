@@ -13,23 +13,25 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
+import { localPath, runsPlace } from "../persistence/local-files.ts";
 import type { Entry, TaskGroup } from "./model.ts";
 
 /** Older ones are deleted. */
 export const MAX_KEPT = 200;
 
+/** Each `initiative` here is a local name. */
 export interface RunHistory {
   /** The groups of an initiative, with the oldest first. */
-  readonly list: (initiativeId: string) => Promise<readonly TaskGroup[]>;
-  readonly save: (initiativeId: string, group: TaskGroup) => Promise<void>;
+  readonly list: (initiative: string) => Promise<readonly TaskGroup[]>;
+  readonly save: (initiative: string, group: TaskGroup) => Promise<void>;
   readonly add: (
-    initiativeId: string,
+    initiative: string,
     groupId: string,
     entries: readonly Entry[],
   ) => Promise<void>;
   /** Null if there is no record. */
   readonly read: (
-    initiativeId: string,
+    initiative: string,
     groupId: string,
   ) => Promise<readonly Entry[] | null>;
 }
@@ -39,23 +41,26 @@ const isId = (id: string) => /^[\w-]+$/.test(id);
 
 export function createRunHistory(
   workspaceDir: string,
-  /** Throws if this program must not write into the workspace. */
-  checkVersions: () => Promise<void> = async () => {},
+  /** Throws if nothing may be saved for this initiative. */
+  mayWrite: (initiative: string) => Promise<void> = async () => {},
 ): RunHistory {
-  const root = join(workspaceDir, ".local", "agents", "runs");
+  const place = runsPlace(workspaceDir);
   /** Everything about a group happens in order. */
   const queues = new Map<string, Promise<unknown>>();
 
   const inOrder = <T>(
-    initiativeId: string,
+    initiative: string,
     groupId: string,
-    work: (path: string) => Promise<T>,
+    work: (path: string, dir: string) => Promise<T>,
   ): Promise<T> => {
-    if (!isId(initiativeId) || !isId(groupId)) {
+    if (!isId(initiative) || !isId(groupId)) {
       return Promise.reject(new Error(`"${groupId}" is not an id.`));
     }
-    const path = join(root, initiativeId, groupId);
-    const next = (queues.get(path) ?? Promise.resolve()).then(() => work(path));
+    const path = join(initiative, groupId);
+    const next = (queues.get(path) ?? Promise.resolve()).then(async () => {
+      const dir = await localPath(place, initiative);
+      return work(join(dir, groupId), dir);
+    });
     const settled = next
       .catch(() => {})
       .then(() => {
@@ -66,9 +71,9 @@ export function createRunHistory(
   };
 
   return {
-    list: async (initiativeId) => {
-      if (!isId(initiativeId)) return [];
-      const dir = join(root, initiativeId);
+    list: async (initiative) => {
+      if (!isId(initiative)) return [];
+      const dir = await localPath(place, initiative);
       const names = (await readdir(dir).catch(() => [])).filter((n) =>
         n.endsWith(".json"),
       );
@@ -87,7 +92,7 @@ export function createRunHistory(
         .flat()
         .sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0));
       for (const old of sorted.splice(0, sorted.length - MAX_KEPT)) {
-        await inOrder(initiativeId, old.id, async (path) => {
+        await inOrder(initiative, old.id, async (path) => {
           await rm(`${path}.json`, { force: true });
           await rm(`${path}.jsonl`, { force: true });
         });
@@ -95,27 +100,27 @@ export function createRunHistory(
       return sorted;
     },
 
-    save: (initiativeId, group) =>
-      inOrder(initiativeId, group.id, async (path) => {
-        await checkVersions();
-        await mkdir(join(root, initiativeId), { recursive: true });
+    save: (initiative, group) =>
+      inOrder(initiative, group.id, async (path, dir) => {
+        await mayWrite(initiative);
+        await mkdir(dir, { recursive: true });
         // Nobody may read half of it.
         await writeFile(`${path}.tmp`, JSON.stringify(group));
         await rename(`${path}.tmp`, `${path}.json`);
       }),
 
-    add: (initiativeId, groupId, entries) =>
-      inOrder(initiativeId, groupId, async (path) => {
-        await checkVersions();
-        await mkdir(join(root, initiativeId), { recursive: true });
+    add: (initiative, groupId, entries) =>
+      inOrder(initiative, groupId, async (path, dir) => {
+        await mayWrite(initiative);
+        await mkdir(dir, { recursive: true });
         await appendFile(
           `${path}.jsonl`,
           entries.map((e) => `${JSON.stringify(e)}\n`).join(""),
         );
       }),
 
-    read: (initiativeId, groupId) =>
-      inOrder(initiativeId, groupId, async (path) => {
+    read: (initiative, groupId) =>
+      inOrder(initiative, groupId, async (path) => {
         if (!(await stat(`${path}.jsonl`).catch(() => null))) return null;
         const text = await readFile(`${path}.jsonl`, "utf8");
         return text.split("\n").flatMap((line) => {

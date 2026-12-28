@@ -1,11 +1,17 @@
 import { randomBytes } from "node:crypto";
 import { watch } from "node:fs";
+import { mkdir, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
+import {
+  InitiativeIdError,
+  InitiativeNotFoundError,
+  NoInitiativeError,
+} from "../../application/initiative-errors.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import { saveRoleSettingsSchema } from "../../application/role-settings.ts";
 import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
@@ -22,6 +28,7 @@ import {
   type SignalTarget,
 } from "../../model/index.ts";
 import { type AgentsSocketData, createAgentHub } from "../agents/hub.ts";
+import type { SavedKeys } from "../agents/project-keys.ts";
 import { scanDocsExplorer } from "../docs/filesystem-docs-scanner.ts";
 import {
   buildStandaloneExtensions,
@@ -49,7 +56,14 @@ import { LOCAL_ADDRESS, rejectNonLocalRequest } from "./local-only.ts";
 
 const phaseSchema = z.string().min(1);
 
-const configPatchSchema = z.object({
+const savedKeysSchema = z.object({
+  initiative: z.string(),
+  add: z.array(z.string()).exactOptional(),
+  remove: z.array(z.string()).exactOptional(),
+  deleted: z.boolean().exactOptional(),
+});
+
+const initiativePatchSchema = z.object({
   title: z.string().min(1).optional(),
   goal: z.string().optional(),
   enabledPhases: z.array(phaseSchema).optional(),
@@ -230,6 +244,15 @@ export function createAtelierApp(options: ServerOptions): Hono {
       const { headline, prompt } = err;
       return c.json({ error: headline, versionsDiffer: true, prompt }, 503);
     }
+    if (err instanceof NoInitiativeError) {
+      return c.json({ error: msg, noInitiative: true }, 404);
+    }
+    if (err instanceof InitiativeNotFoundError) {
+      return c.json({ error: msg, initiativeNotFound: true }, 404);
+    }
+    if (err instanceof InitiativeIdError) {
+      return c.json({ error: msg, idProblem: true }, 400);
+    }
     if (err instanceof RevisionConflictError) {
       return c.json({ error: msg, currentRevision: err.currentRevision }, 409);
     }
@@ -329,7 +352,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
   app.get("/api/outline", async (c) => c.json(await service.getOutline()));
 
   app.get("/api/validation", async (c) =>
-    c.json(await service.validateWorkspace()),
+    c.json(await service.validateInitiative()),
   );
 
   app.get("/api/docs", (c) => c.json(scanDocsExplorer(workspaceDir)));
@@ -370,7 +393,11 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   // Initiatives & Config
   app.get("/api/initiatives", async (c) =>
-    c.json({ initiatives: await service.listInitiatives() }),
+    c.json({
+      initiatives: await service.listInitiatives(),
+      refusedInitiatives: await service.listRefusedInitiatives(),
+      playbooks: await service.listPlaybooks(),
+    }),
   );
 
   app.post("/api/initiatives", async (c) => {
@@ -378,13 +405,41 @@ export function createAtelierApp(options: ServerOptions): Hono {
       title: string;
       goal?: string;
       playbookId?: string;
+      id?: string;
     };
     return c.json(await service.createInitiative(body), 201);
   });
 
-  app.post("/api/initiatives/:id/activate", async (c) => {
+  // The controllers keep the names of what they save in the password store here.
+  app.get("/api/saved-keys", async (c) => {
+    const found = await service.findInitiative(c.req.query("initiative") ?? "");
+    return c.json({
+      folder: await realpath(options.workspaceDir),
+      initiative: found && {
+        localName: found.localName,
+        names: await service.listSavedKeys(found.localName),
+      },
+      deleted: await service.listKeysOfDeleted(),
+    } satisfies SavedKeys);
+  });
+
+  app.post("/api/saved-keys", async (c) => {
+    const { initiative, add, remove, deleted } = savedKeysSchema.parse(
+      await c.req.json(),
+    );
+    if (deleted) await service.forgetKeysOfDeleted(initiative, remove ?? []);
+    else {
+      await service.changeSavedKeys(initiative, {
+        ...(add ? { add } : {}),
+        ...(remove ? { remove } : {}),
+      });
+    }
+    return c.json({ ok: true });
+  });
+
+  app.post("/api/initiatives/:id/open", async (c) => {
     const id = c.req.param("id");
-    return c.json(await service.switchInitiative(id));
+    return c.json(await service.openInitiative(id));
   });
 
   app.delete("/api/initiatives/:id", async (c) => {
@@ -393,7 +448,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
   });
 
   app.patch("/api/config", async (c) => {
-    const body = configPatchSchema.parse(await c.req.json());
+    const body = initiativePatchSchema.parse(await c.req.json());
     const patch: {
       title?: string;
       goal?: string;
@@ -406,7 +461,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     if (body.goal !== undefined) patch.goal = body.goal;
     if (body.enabledPhases !== undefined)
       patch.enabledPhases = body.enabledPhases;
-    return c.json(await service.updateConfig(patch));
+    return c.json(await service.updateInitiative(patch));
   });
 
   // Pages (Core)
@@ -865,11 +920,12 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
   readonly loadedExtensions: readonly string[];
   readonly close: () => Promise<void>;
 }> {
+  // A new workspace has no folder yet, and nothing could be watched.
+  await mkdir(options.workspaceDir, { recursive: true });
   // An initiative can use the Playbook of an extension, so load them before opening it.
   const extensions =
     options.extensions ?? (await loadWorkspaceExtensions(options.workspaceDir));
   registerExtensionPlaybooks(options.service, extensions);
-  await options.service.ensureInitialized();
   const client = await createLiveClientAssets(options, options.events);
   const { app, loadedExtensions } = await createAtelierAppWithExtensions({
     ...options,

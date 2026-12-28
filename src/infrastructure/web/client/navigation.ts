@@ -29,7 +29,7 @@ export interface NavigationState {
 }
 
 export interface NavigationSnapshotLike {
-  readonly config: {
+  readonly initiative: {
     readonly enabledPhases: readonly PhaseId[];
   };
   readonly pages: readonly Page[];
@@ -188,7 +188,7 @@ export function resolveNavigationState(
   requested: NavigationState | null,
   snapshot: NavigationSnapshotLike,
 ): NavigationState {
-  const defaultPhase = snapshot.config.enabledPhases[0] ?? "default";
+  const defaultPhase = snapshot.initiative.enabledPhases[0] ?? "default";
   if (!requested) {
     return {
       phase: defaultPhase,
@@ -209,7 +209,7 @@ export function resolveNavigationState(
   }
   if (requested.view.kind === "phase-cover") {
     const ph = requested.view.phase;
-    if (snapshot.config.enabledPhases.includes(ph)) {
+    if (snapshot.initiative.enabledPhases.includes(ph)) {
       return requested;
     }
     return { phase: defaultPhase, view: { kind: "initiative-home" } };

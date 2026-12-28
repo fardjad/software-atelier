@@ -1,6 +1,9 @@
 import { describe, expect, spyOn, test } from "bun:test";
+import { rename } from "node:fs/promises";
+import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { linkToApp } from "./infrastructure/agents/app-link.ts";
+import { createUsageLog } from "./infrastructure/agents/usage-log.ts";
 import type { OperationResult } from "./model/index.ts";
 import {
   runProgram,
@@ -292,6 +295,49 @@ describe("controller", () => {
       "accepted",
     );
   });
+
+  test.each([
+    ["deleted in the browser", true],
+    ["gone with a change of the branch", false],
+  ])(
+    "stops if its initiative is %s, and a new one starts without costs",
+    async (_, inBrowser) => {
+      const { user, dir, url, watch, initiativeId, localName } = await setUp();
+      await createUsageLog(dir).add(localName, {
+        at: new Date().toISOString(),
+        roleId: "editor",
+        instanceId: "editor-1",
+        model: "a/model",
+        input: 1,
+        cached: 0,
+        cacheWrite: 0,
+        output: 1,
+        cost: 2,
+      });
+      const tab = await watch();
+      const first = runProgram([
+        ...["controller", "--initiative", initiativeId],
+        ...["--port", new URL(url()).port],
+      ]);
+      await until("connected", () => tab.state().connected);
+      await until("costs", () => tab.state().usage.total.cost === 2);
+      if (inBrowser) {
+        await fetch(`${url()}/api/initiatives/${initiativeId}`, {
+          method: "DELETE",
+        });
+      } else {
+        await rename(join(dir, "initiatives"), join(dir, "..", "other-branch"));
+      }
+      expect(await first.child.exited).toBe(1);
+      expect(first.output()).toContain("is not here any more");
+
+      const next = await user.createInitiative({ title: "Test project" });
+      expect(next.id).toBe(initiativeId);
+      const again = await watch();
+      expect(again.state().usage.total.cost).toBe(0);
+      expect(await user.getActiveAgents()).toEqual({});
+    },
+  );
 
   test("the command connects, reports a refusal, and stops with Ctrl+C", async () => {
     const { user, watch, url, initiativeId } = await setUp();

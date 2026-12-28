@@ -121,7 +121,6 @@ export function touches(
 
 export class TaskRouting {
   readonly #signals: readonly Signal[];
-  readonly #initiatives: ReadonlySet<string>;
   readonly #active: Readonly<Record<string, ActiveAgents>>;
   readonly #external: readonly ExternalAgent[];
   readonly #now: number;
@@ -131,14 +130,12 @@ export class TaskRouting {
   constructor(input: {
     readonly signals: readonly Signal[];
     /** The ids of those on the current branch. */
-    readonly initiatives: readonly string[];
     readonly active: Readonly<Record<string, ActiveAgents>>;
     readonly external?: readonly ExternalAgent[];
     readonly load: (signal: Signal) => Promise<InitiativeRules | null>;
     readonly now?: number;
   }) {
     this.#signals = input.signals;
-    this.#initiatives = new Set(input.initiatives);
     this.#now = input.now ?? Date.now();
     this.#load = input.load;
     this.#external = input.external ?? [];
@@ -155,7 +152,7 @@ export class TaskRouting {
   }
 
   activeIn(signal: Signal): ActiveAgents | undefined {
-    return this.#active[signal.initiativeId ?? ""];
+    return this.#active[signal.initiativeId];
   }
 
   async assign(signal: Signal, index: number): Promise<Assignment> {
@@ -277,11 +274,6 @@ export class TaskRouting {
     }
   }
 
-  /** Whether the initiative is only on another branch. Its work stays as it is until it is back. */
-  #isElsewhere({ initiativeId }: Signal): boolean {
-    return initiativeId !== undefined && !this.#initiatives.has(initiativeId);
-  }
-
   /** Whether this claimant gets the task now. */
   async mayTake(
     signal: Signal,
@@ -292,7 +284,6 @@ export class TaskRouting {
   ): Promise<boolean> {
     const task = signal.tasks[index];
     if (!task || !isTaskClaimable(task, this.#now)) return false;
-    if (this.#isElsewhere(signal)) return false;
     const external = by && "external" in by ? by : undefined;
     const instance = by && !("external" in by) ? by : undefined;
     if (by && signal.initiativeId !== by.initiativeId) return false;
@@ -486,7 +477,6 @@ export class TaskRouting {
   ): Promise<string | null> {
     const task = signal.tasks[index];
     if (!task?.source || !isTaskClaimable(task, this.#now)) return null;
-    if (this.#isElsewhere(signal)) return null;
     const rules = await this.#rulesOf(signal);
     for (const { id, title, done } of rules?.needsOf(task.source)
       ?.dependencies ?? []) {
@@ -530,7 +520,7 @@ export class TaskRouting {
   }
 
   #rulesOf(signal: Signal): Promise<InitiativeRules | null> {
-    const id = signal.initiativeId ?? "";
+    const id = signal.initiativeId;
     const known = this.#rules.get(id) ?? this.#load(signal);
     this.#rules.set(id, known);
     return known;

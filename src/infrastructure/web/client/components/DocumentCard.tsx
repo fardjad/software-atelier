@@ -299,11 +299,11 @@ function renderMarkdownSections(
 /** The records that agents need before they can finish a page. */
 function awaitedFor(
   slug: string,
-  { signals, activeInitiativeId }: ClientSnapshot,
+  { signals, initiative }: ClientSnapshot,
 ): readonly RecordRef[] {
   const found = new Map<string, RecordRef>();
   for (const signal of signals) {
-    if (signal.initiativeId !== activeInitiativeId) continue;
+    if (signal.initiativeId !== initiative.id) continue;
     for (const [i, task] of signal.tasks.entries()) {
       if (task.status !== "waiting") continue;
       const target = signal.items[i]?.target;

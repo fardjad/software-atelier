@@ -1,5 +1,5 @@
+import type { CommentTarget, PhaseId } from "./initiative.ts";
 import type { RecordRef, Task, TaskSource, TaskThread } from "./tasks.ts";
-import type { CommentTarget, PhaseId } from "./workspace.ts";
 
 export type SignalTarget = "workspace" | "self-dev";
 
@@ -39,8 +39,8 @@ export interface SignalItem {
 export interface Signal {
   readonly id: string;
   readonly signalTarget: SignalTarget;
-  /** The initiative the work belongs to. Signals from before this field was added lack it. */
-  readonly initiativeId?: string;
+  /** The initiative the work belongs to. */
+  readonly initiativeId: string;
   readonly items: readonly SignalItem[];
   /** The work for each item. The status and the fields below are derived from it. */
   readonly tasks: readonly Task[];

@@ -22,6 +22,7 @@ test("patch-page --section replaces or appends to a section", async () => {
     cli("patch-page", "p", "--section", "Alpha", ...args);
 
   try {
+    await cli("init", "--title", "Payments");
     await cli(
       "upsert-page",
       ...["--slug", "p", "--phase", "discover", "--title", "P"],

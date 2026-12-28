@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
@@ -25,11 +25,11 @@ async function setup() {
   dirs.push(dir);
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
   );
-  await service.ensureInitialized("A");
+  await service.createInitiative({ title: "A" });
   const { app } = await createAtelierAppWithExtensions({
     service,
     events,
@@ -43,7 +43,7 @@ async function setup() {
   await service.upsertRecord("questions", { title: "Which?" }, "q1");
 
   const api = (method: string, path: string, body: object = {}) =>
-    app.request(`/api/ext/hyperagentic-software/${path}`, {
+    app.request(`/api/ext/hyperagentic/${path}`, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -198,9 +198,9 @@ test("clearing the archive removes dependencies on the steps in it", async () =>
   });
   await api("POST", "plan/archive-done");
   expect((await steps()).c?.dependsOn).toEqual(["a", "b"]);
-  expect((await service.validateWorkspace()).valid).toBe(true);
+  expect((await service.validateInitiative()).valid).toBe(true);
   await api("DELETE", "plan/archived");
   expect((await steps()).b?.dependsOn).toEqual([]);
   expect((await steps()).c?.dependsOn).toEqual(["b"]);
-  expect((await service.validateWorkspace()).valid).toBe(true);
+  expect((await service.validateInitiative()).valid).toBe(true);
 });

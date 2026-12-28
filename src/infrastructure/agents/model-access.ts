@@ -114,7 +114,7 @@ export interface ModelAccesses {
 }
 
 export function createModelAccesses(options: {
-  readonly initiativeId: string;
+  /** Only has what belongs to this initiative. */
   readonly store: SecretStore;
   readonly suppliers: KeySuppliers;
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -122,13 +122,12 @@ export function createModelAccesses(options: {
   /** Must never get a key, or an error that could contain one. */
   readonly log: (text: string) => void;
 }): ModelAccesses {
-  const { initiativeId, store, suppliers, onChange, log } = options;
+  const { store, suppliers, onChange, log } = options;
   const accesses = new Map<string, Access>();
   let hasStore = true;
   let opened = false;
 
-  const nameOf = (id: string) =>
-    id === SHARED ? initiativeId : `${initiativeId}/${id}`;
+  const nameOf = (id: string) => (id === SHARED ? "models" : `models/${id}`);
   const accessOf = (roleId: string) =>
     accesses.get(roleId) ?? accesses.get(SHARED);
 

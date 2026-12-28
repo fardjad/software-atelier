@@ -1,7 +1,7 @@
 import type { InitiativeDriftReport } from "./dependencies.ts";
+import type { Comment, Page, PhaseId } from "./initiative.ts";
 import type { Playbook } from "./playbook.ts";
 import type { Signal } from "./signals.ts";
-import type { Comment, Page, PhaseId } from "./workspace.ts";
 
 export type ImpactOutcome =
   "validated" | "partial" | "not-validated" | "insufficient-data";

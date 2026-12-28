@@ -33,31 +33,33 @@ import {
   type ArtifactDriftNode,
   type CommentTarget,
   type DocsExplorerReport,
+  localNameOf,
   type PhaseId,
   resolvePageTemplate,
   type SearchHit,
   type TemplateBlockKind,
-  type WorkspaceValidationReport,
+  type ValidationReport,
 } from "../../../model/index.ts";
 import { AgentsView } from "./agents/AgentsView.tsx";
 import {
-  activateInitiative,
   type ClientSnapshot,
   clearInbox,
   closeIteration,
-  createInitiative,
   deleteInboxItem,
   deleteInitiative,
   deletePage,
   emitSignal,
   fetchDocsExplorer,
+  fetchInitiatives,
   fetchSnapshot,
   fetchValidation,
   flushComments,
   isStaticReadOnlyMode,
   markInboxRead,
   movePage,
-  patchConfig,
+  NoInitiative,
+  openInitiative,
+  patchInitiative,
   postComment,
   savePage,
   VersionsDiffer,
@@ -84,6 +86,10 @@ import { GlobalSearchModal } from "./components/GlobalSearchModal.tsx";
 import { ImpactReportView } from "./components/ImpactReportView.tsx";
 import { InboxItem } from "./components/InboxItem.tsx";
 import { IterationsHistoryView } from "./components/IterationsHistoryView.tsx";
+import {
+  FirstInitiative,
+  NewInitiativeDialog,
+} from "./components/NewInitiative.tsx";
 import { PhaseOutline } from "./components/PhaseOutline.tsx";
 import { RegionCommentOverlay } from "./components/RegionCommentOverlay.tsx";
 import { SelfDevInspector } from "./components/SelfDevInspector.tsx";
@@ -123,11 +129,11 @@ function FallbackInitiativeHome({
           {snapshot.playbook.name} · v{snapshot.playbook.version}
         </div>
         <h1 className="mt-1 text-xl font-bold tracking-tight">
-          {snapshot.config.title}
+          {snapshot.initiative.title}
         </h1>
-        {snapshot.config.goal && (
+        {snapshot.initiative.goal && (
           <p className="at-text-support mt-2 text-sm leading-relaxed">
-            {snapshot.config.goal}
+            {snapshot.initiative.goal}
           </p>
         )}
       </div>
@@ -221,6 +227,10 @@ export function App() {
   const [versionsDiffer, setVersionsDiffer] = useState<VersionsDiffer | null>(
     null,
   );
+  /** Set if the workspace has no initiative. */
+  const [withoutInitiative, setWithoutInitiative] = useState<Awaited<
+    ReturnType<typeof fetchInitiatives>
+  > | null>(null);
   const [docsReport, setDocsReport] = useState<DocsExplorerReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nav, setNav] = useState<NavigationState>(() => ({
@@ -310,7 +320,7 @@ export function App() {
     undefined,
   );
   const [validationReport, setValidationReport] =
-    useState<WorkspaceValidationReport | null>(null);
+    useState<ValidationReport | null>(null);
   const [validationOpen, setValidationOpen] = useState(false);
   const [validating, setValidating] = useState(false);
   const [playbookDialog, setPlaybookDialog] = useState<
@@ -335,10 +345,7 @@ export function App() {
   const [confirmAgent, setConfirmAgent] = useState("");
 
   // New Initiative & New Page modals
-  const [newInitOpen, setNewInitOpen] = useState(false);
-  const [newInitTitle, setNewInitTitle] = useState("");
-  const [newInitGoal, setNewInitGoal] = useState("");
-  const [newInitPlaybookId, setNewInitPlaybookId] = useState("");
+  const [newInitiativeOpen, setNewInitiativeOpen] = useState(false);
   const [newPagePhase, setNewPagePhase] = useState<PhaseId | null>(null);
   const [newPageParentSlug, setNewPageParentSlug] = useState<string | null>(
     null,
@@ -347,8 +354,7 @@ export function App() {
   const [newPageTitle, setNewPageTitle] = useState("");
   const [newPageSummary, setNewPageSummary] = useState("");
   useWarnBeforeLeaving(
-    (newInitOpen && Boolean(newInitTitle || newInitGoal)) ||
-      (newPagePhase !== null && Boolean(newPageTitle || newPageSummary)),
+    newPagePhase !== null && Boolean(newPageTitle || newPageSummary),
   );
 
   // Theme (system / light / dark)
@@ -402,8 +408,8 @@ export function App() {
       ]);
       // The user switched while this was loading, and a newer load is on its way.
       if (
-        snap.activeInitiativeId !==
-        (getShownInitiative() ?? snap.activeInitiativeId)
+        getShownInitiative() !== null &&
+        getShownInitiative() !== localNameOf(snap.initiative)
       )
         return;
       setSnapshot(snap);
@@ -418,7 +424,17 @@ export function App() {
       });
       setError(null);
       setVersionsDiffer(null);
+      setWithoutInitiative(null);
     } catch (err) {
+      if (err instanceof NoInitiative) {
+        const found = await fetchInitiatives().catch(() => null);
+        if (found?.initiatives.length === 0) {
+          setWithoutInitiative(found);
+          setSnapshot(null);
+          setVersionsDiffer(null);
+        }
+        return;
+      }
       if (err instanceof VersionsDiffer) {
         setVersionsDiffer(err);
         return;
@@ -596,7 +612,7 @@ export function App() {
   );
 
   const activePhase =
-    nav.phase || snapshot?.config.enabledPhases[0] || "default";
+    nav.phase || snapshot?.initiative.enabledPhases[0] || "default";
 
   const activePage = useMemo(() => {
     if (!snapshot || nav.view.kind !== "page") return null;
@@ -611,6 +627,18 @@ export function App() {
 
   if (versionsDiffer && !snapshot) {
     return <UpgradeScreen problem={versionsDiffer} />;
+  }
+  if (withoutInitiative && !snapshot) {
+    return (
+      <FirstInitiative
+        playbooks={withoutInitiative.playbooks}
+        refused={withoutInitiative.refusedInitiatives}
+        onCreated={async () => {
+          navigate({ kind: "initiative-home" });
+          await load();
+        }}
+      />
+    );
   }
 
   if (error) {
@@ -637,7 +665,7 @@ export function App() {
   }
 
   const readOnly = isStaticReadOnlyMode();
-  const enabledPhases = snapshot.config.enabledPhases;
+  const enabledPhases = snapshot.initiative.enabledPhases;
   const playbookViews = resolvePlaybookViews(snapshot.playbook.id);
 
   // Separate workspace comments vs Self-Dev comments
@@ -709,7 +737,7 @@ export function App() {
     const next = has
       ? enabledPhases.filter((p) => p !== phase)
       : [...enabledPhases, phase];
-    await patchConfig({ enabledPhases: next });
+    await patchInitiative({ enabledPhases: next });
     if (!has) {
       navigate({ kind: "phase-cover", phase }, phase);
     }
@@ -718,12 +746,13 @@ export function App() {
 
   const switchInitiative = (id: string) => {
     navigate({ kind: "initiative-home" });
-    if (id === snapshot.activeInitiativeId) return;
-    void activateInitiative(id).then(() => load());
+    const next = snapshot.initiatives.find((i) => i.id === id);
+    if (!next || id === snapshot.initiative.id) return;
+    void openInitiative(next).then(() => load());
   };
 
   const openElsewhere =
-    snapshot.openInitiativeId !== snapshot.activeInitiativeId &&
+    snapshot.openInitiativeId !== snapshot.initiative.id &&
     snapshot.openInitiativeId !== dismissedInitiativeId
       ? snapshot.initiatives.find((i) => i.id === snapshot.openInitiativeId)
       : undefined;
@@ -862,20 +891,6 @@ export function App() {
     }).then(() => load());
   };
 
-  const handleStartInitiative = async () => {
-    if (!newInitTitle.trim()) return;
-    await createInitiative({
-      title: newInitTitle.trim(),
-      ...(newInitGoal.trim() ? { goal: newInitGoal.trim() } : {}),
-      playbookId: newInitPlaybookId || snapshot.playbook.id,
-    });
-    setNewInitTitle("");
-    setNewInitGoal("");
-    setNewInitOpen(false);
-    navigate({ kind: "initiative-home" });
-    await load();
-  };
-
   const renderEmbeddedBlock = (block: TemplateBlockKind) => {
     if (!activePage || !activePageTemplate) return null;
     const BlockComponent = resolveCustomBlock(block);
@@ -1006,7 +1021,7 @@ export function App() {
                 onClick={() => navigate({ kind: "initiative-home" })}
                 className="truncate text-xs font-semibold hover:underline"
               >
-                {snapshot.config.title}
+                {snapshot.initiative.title}
               </button>
               {snapshot.selfDev && (
                 <span
@@ -1169,13 +1184,23 @@ export function App() {
         </div>
       </header>
 
-      {snapshot.config.playbookId !== snapshot.playbook.id && (
+      {snapshot.initiative.playbookId !== snapshot.playbook.id && (
         <p role="alert" className="at-border-subtle border-b px-4 py-2 text-xs">
-          The Playbook "{snapshot.config.playbookId}" is not loaded, so you can
-          read this initiative but not change it. Fix the extension that
+          The Playbook "{snapshot.initiative.playbookId}" is not loaded, so you
+          can read this initiative but not change it. Fix the extension that
           provides it, then restart Atelier.
         </p>
       )}
+      {!readOnly &&
+        snapshot.refusedInitiatives.map((r) => (
+          <p
+            key={r.id}
+            role="alert"
+            className="at-border-subtle border-b px-4 py-2 text-xs"
+          >
+            {r.reason}
+          </p>
+        ))}
       {openElsewhere && !readOnly && (
         <div
           role="status"
@@ -1184,7 +1209,7 @@ export function App() {
         >
           <span>
             "{openElsewhere.title}" was opened somewhere else. This tab still
-            shows "{snapshot.config.title}".
+            shows "{snapshot.initiative.title}".
           </span>
           <button
             type="button"
@@ -1365,7 +1390,7 @@ export function App() {
                   }
                   if (phases.length > 0) {
                     const phaseSet = new Set(phases);
-                    await patchConfig({
+                    await patchInitiative({
                       enabledPhases: enabledPhases.filter(
                         (p) => !phaseSet.has(p),
                       ),
@@ -1377,16 +1402,15 @@ export function App() {
             }}
             onSwitchInitiative={switchInitiative}
             onCreateInitiative={() => {
-              setNewInitPlaybookId(snapshot.playbook.id);
-              setNewInitOpen(true);
+              setNewInitiativeOpen(true);
             }}
             onDeleteInitiative={(id) => {
               const target = snapshot.initiatives.find((i) => i.id === id);
               setPendingConfirm({
                 title: `Delete initiative "${target?.title ?? id}"?`,
                 description:
-                  "This permanently deletes the entire initiative and all of its documents, records, and comments. This cannot be undone.",
-                confirmLabel: "Delete Initiative",
+                  "This permanently deletes the entire initiative and all of its pages, records, and comments, and what Atelier keeps about it on this machine, such as what its agents cost and did. This cannot be undone.",
+                confirmLabel: "Delete initiative",
                 onConfirm: async () => {
                   await deleteInitiative(id);
                   navigate({ kind: "initiative-home" });
@@ -1475,7 +1499,7 @@ export function App() {
                 onClick={() => navigate({ kind: "initiative-home" })}
                 className="at-text-muted hover:underline"
               >
-                {snapshot.config.title}
+                {snapshot.initiative.title}
               </button>
               <ChevronRight className="at-text-muted h-3 w-3 shrink-0" />
               {nav.view.kind === "phase-cover" && (
@@ -1546,7 +1570,7 @@ export function App() {
               if (InitiativeHomeView) {
                 return (
                   <InitiativeHomeView
-                    key={`home:${snapshot.playbook.id}:${snapshot.activeInitiativeId}`}
+                    key={`home:${snapshot.playbook.id}:${snapshot.initiative.id}`}
                     snapshot={snapshot}
                     onOpenPhase={(ph) =>
                       navigate({ kind: "phase-cover", phase: ph }, ph)
@@ -1728,7 +1752,7 @@ export function App() {
               if (ImpactView) {
                 return (
                   <ImpactView
-                    key={`impact:${snapshot.playbook.id}:${snapshot.activeInitiativeId}`}
+                    key={`impact:${snapshot.playbook.id}:${snapshot.initiative.id}`}
                     report={snapshot.impact}
                     snapshot={snapshot}
                     onReload={() => void load()}
@@ -1737,7 +1761,7 @@ export function App() {
               }
               return (
                 <ImpactReportView
-                  initiativeTitle={snapshot.config.title}
+                  initiativeTitle={snapshot.initiative.title}
                   report={snapshot.impact}
                   playbook={snapshot.playbook}
                   snapshot={snapshot}
@@ -2275,7 +2299,7 @@ export function App() {
         activeCommentId={activeCommentId}
         hoveredCommentId={hoveredCommentId}
         selectedTarget={commentTarget}
-        viewKey={`${snapshot.activeInitiativeId}:${activePhase}:${nav.view.kind}:${nav.view.kind === "page" ? nav.view.slug : nav.view.kind === "sidebar-view" ? nav.view.viewId : ""}`}
+        viewKey={`${snapshot.initiative.id}:${activePhase}:${nav.view.kind}:${nav.view.kind === "page" ? nav.view.slug : nav.view.kind === "sidebar-view" ? nav.view.viewId : ""}`}
         onClickMark={focusCommentInSidebar}
       />
 
@@ -2284,7 +2308,7 @@ export function App() {
           readOnly ||
           regionCaptureOpen ||
           uiFrozen ||
-          newInitOpen ||
+          newInitiativeOpen ||
           Boolean(newPagePhase) ||
           Boolean(pendingConfirm)
         }
@@ -2716,102 +2740,17 @@ export function App() {
           );
         })()}
 
-      {/* New Initiative Modal */}
-      {newInitOpen && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: backdrop dismiss click
-        // biome-ignore lint/a11y/useKeyWithClickEvents: inner form handles keyboard
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(0, 0, 0, 0.55)" }}
-          onClick={() => setNewInitOpen(false)}
-        >
-          {/* biome-ignore lint/a11y/useKeyWithClickEvents: form stops backdrop propagation */}
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleStartInitiative();
-            }}
-            className="at-surface at-border w-full max-w-md space-y-3 border p-5 shadow-xl"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">New Initiative</h3>
-              <button
-                type="button"
-                onClick={() => setNewInitOpen(false)}
-                className="at-text-muted p-1 hover:opacity-80"
-                aria-label="Close new initiative dialog"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="space-y-2.5">
-              <label className="block text-xs font-semibold">
-                Title
-                <input
-                  type="text"
-                  required
-                  value={newInitTitle}
-                  onChange={(e) => setNewInitTitle(e.target.value)}
-                  placeholder="e.g. Payment Retry Redesign"
-                  className="at-input mt-1 w-full px-2.5 py-1.5 text-xs"
-                />
-              </label>
-              <label className="block text-xs font-semibold">
-                Goal (optional)
-                <textarea
-                  rows={2}
-                  value={newInitGoal}
-                  onChange={(e) => setNewInitGoal(e.target.value)}
-                  placeholder="One-sentence outcome for this initiative"
-                  className="at-input mt-1 w-full p-2 text-xs"
-                />
-              </label>
-              <label className="block text-xs font-semibold">
-                Playbook
-                <select
-                  value={newInitPlaybookId || snapshot.playbook.id}
-                  onChange={(e) => setNewInitPlaybookId(e.target.value)}
-                  aria-describedby="new-initiative-playbook"
-                  className="at-input mt-1 w-full px-2.5 py-1.5 text-xs"
-                >
-                  {snapshot.playbooks.map((pb) => (
-                    <option key={pb.id} value={pb.id}>
-                      {pb.name} (v{pb.version})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p
-                id="new-initiative-playbook"
-                className="at-text-support text-xs"
-              >
-                {
-                  snapshot.playbooks.find(
-                    (pb) =>
-                      pb.id === (newInitPlaybookId || snapshot.playbook.id),
-                  )?.description
-                }
-              </p>
-            </div>
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setNewInitOpen(false)}
-                className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={!newInitTitle.trim()}
-                className="at-btn-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
-              >
-                Create Initiative
-              </button>
-            </div>
-          </form>
-        </div>
+      {newInitiativeOpen && (
+        <NewInitiativeDialog
+          playbooks={snapshot.playbooks}
+          playbookId={snapshot.playbook.id}
+          onClose={() => setNewInitiativeOpen(false)}
+          onCreated={async () => {
+            setNewInitiativeOpen(false);
+            navigate({ kind: "initiative-home" });
+            await load();
+          }}
+        />
       )}
     </div>
   );

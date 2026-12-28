@@ -30,6 +30,7 @@ import {
   type DocsTreeNode,
   evaluatePhaseCompletion,
   listIterationPages,
+  localNameOf,
   type Page,
   type PhaseId,
   type PlaybookPhase,
@@ -537,12 +538,12 @@ export function PhaseOutline({
   onCreateInitiative,
   onDeleteInitiative,
 }: PhaseOutlineProps) {
-  const enabledPhases = snapshot.config.enabledPhases;
+  const enabledPhases = snapshot.initiative.enabledPhases;
   const requiredPhases = new Set<PhaseId>(
     snapshot.playbook.requiredPhases ?? [],
   );
 
-  const outlineStorageKey = `outline-collapsed:${snapshot.activeInitiativeId}`;
+  const outlineStorageKey = `outline-collapsed:${localNameOf(snapshot.initiative)}`;
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(() => {
     const stored = readUiState<string[] | null>(outlineStorageKey, null);
     const initial = new Set<string>(
@@ -591,12 +592,11 @@ export function PhaseOutline({
     });
   }, [activeView, snapshot.pages]);
 
-  const [activeInitiativeExpanded, setActiveInitiativeExpanded] =
-    usePersistedState<boolean>(
-      "active-initiative-expanded",
-      true,
-      (v): v is boolean => typeof v === "boolean",
-    );
+  const [shownExpanded, setShownExpanded] = usePersistedState<boolean>(
+    "initiative-expanded",
+    true,
+    (v): v is boolean => typeof v === "boolean",
+  );
   const [docsExpanded, setDocsExpanded] = usePersistedState<boolean>(
     "outline-docs-expanded",
     true,
@@ -1125,7 +1125,7 @@ export function PhaseOutline({
     return (
       <div className="flex flex-1 flex-col items-center gap-1 overflow-y-auto p-1.5">
         {snapshot.initiatives.map((init) => {
-          const isActive = init.id === snapshot.activeInitiativeId;
+          const isShown = init.id === snapshot.initiative.id;
           return (
             <button
               key={init.id}
@@ -1133,7 +1133,7 @@ export function PhaseOutline({
               title={init.title}
               onClick={() => onSwitchInitiative(init.id)}
               className={`flex h-8 w-8 items-center justify-center text-xs font-bold ${
-                isActive ? "at-btn-primary" : "at-btn-secondary"
+                isShown ? "at-btn-primary" : "at-btn-secondary"
               }`}
             >
               {init.title.slice(0, 1).toUpperCase()}
@@ -1174,9 +1174,9 @@ export function PhaseOutline({
 
       <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
         {snapshot.initiatives.map((init) => {
-          const isActiveInit = init.id === snapshot.activeInitiativeId;
+          const isShown = init.id === snapshot.initiative.id;
           const isOverviewSelected =
-            isActiveInit && activeView.kind === "initiative-home";
+            isShown && activeView.kind === "initiative-home";
 
           return (
             <div key={init.id} className="mb-1">
@@ -1193,7 +1193,7 @@ export function PhaseOutline({
                         <Briefcase className="h-3.5 w-3.5 shrink-0 opacity-75" />
                       ),
                       onSelect: () => {
-                        if (isActiveInit) {
+                        if (isShown) {
                           onSelectView(
                             { kind: "initiative-home" },
                             activePhase,
@@ -1201,7 +1201,7 @@ export function PhaseOutline({
                         } else {
                           onSwitchInitiative(init.id);
                         }
-                        setActiveInitiativeExpanded(true);
+                        setShownExpanded(true);
                       },
                     },
                     {
@@ -1211,30 +1211,28 @@ export function PhaseOutline({
                       ),
                       onSelect: onCreateInitiative,
                     },
-                  ];
-                  if (snapshot.initiatives.length > 1) {
-                    items.push({
+                    {
                       label: "Delete initiative",
                       icon: <Trash2 className="h-3.5 w-3.5 shrink-0" />,
                       danger: true,
                       onSelect: () => onDeleteInitiative(init.id),
-                    });
-                  }
+                    },
+                  ];
                   openContextMenu(e, items);
                 }}
                 onClick={() => {
-                  if (isActiveInit) {
+                  if (isShown) {
                     onSelectView({ kind: "initiative-home" }, activePhase);
-                    setActiveInitiativeExpanded(true);
+                    setShownExpanded(true);
                   } else {
                     onSwitchInitiative(init.id);
-                    setActiveInitiativeExpanded(true);
+                    setShownExpanded(true);
                   }
                 }}
                 className={`group flex cursor-pointer items-center justify-between gap-1.5 px-2 py-1.5 text-xs transition ${
                   isOverviewSelected
                     ? "at-btn-primary font-bold"
-                    : isActiveInit
+                    : isShown
                       ? "at-subtle font-bold"
                       : "at-text-support font-semibold hover:opacity-80"
                 }`}
@@ -1245,21 +1243,21 @@ export function PhaseOutline({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (isActiveInit) {
-                        setActiveInitiativeExpanded((v) => !v);
+                      if (isShown) {
+                        setShownExpanded((v) => !v);
                       } else {
                         onSwitchInitiative(init.id);
-                        setActiveInitiativeExpanded(true);
+                        setShownExpanded(true);
                       }
                     }}
                     className="p-0.5 opacity-70 hover:opacity-100"
                     aria-label={
-                      isActiveInit && activeInitiativeExpanded
+                      isShown && shownExpanded
                         ? "Collapse initiative"
                         : "Expand initiative"
                     }
                   >
-                    {isActiveInit && activeInitiativeExpanded ? (
+                    {isShown && shownExpanded ? (
                       <ChevronDown className="h-3 w-3" />
                     ) : (
                       <ChevronRight className="h-3 w-3" />
@@ -1285,7 +1283,7 @@ export function PhaseOutline({
                 )}
               </div>
 
-              {isActiveInit && activeInitiativeExpanded && (
+              {isShown && shownExpanded && (
                 <div className="at-border-subtle ml-3 border-l pl-0.5">
                   {/* Atelier Impact */}
                   <button

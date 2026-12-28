@@ -21,9 +21,9 @@ import type {
 import { GitChangeTracker } from "../infrastructure/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../infrastructure/events/in-memory-event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../infrastructure/extensions/workspace-extensions.ts";
-import { FilesystemWorkspaceRepository } from "../infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "../infrastructure/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "../infrastructure/web/server.ts";
-import type { Signal } from "../model/index.ts";
+import { localNameOf, type Signal } from "../model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../playbooks/index.ts";
 
 export { accessTo, SLOWER } from "./agent-setup.ts";
@@ -130,19 +130,18 @@ export async function setUpAgents(
   const dir = join(project, ".atelier");
   const open = (origin: "browser" | "cli") => {
     const events = new InMemoryEventBus();
-    const service = new AtelierService(
-      new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
-      events,
-      {
-        playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
-        origin,
-        changes: new GitChangeTracker(dir),
-      },
-    );
+    const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
+    const service = new AtelierService(repo, events, {
+      playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
+      origin,
+      changes: new GitChangeTracker(dir, repo),
+    });
     return { events, service };
   };
   const { service: user } = open("cli");
-  const { id: initiativeId } = await user.ensureInitialized("A");
+  const initiative = await user.createInitiative({ title: "Test project" });
+  const { id: initiativeId } = initiative;
+  const localName = localNameOf(initiative);
   for (const agent of ["editor", "implementer", "assistant"]) {
     await user.changeSharedSettings([agent], () => ({
       model: "a/model",
@@ -260,6 +259,7 @@ export async function setUpAgents(
     dir,
     user,
     initiativeId,
+    localName,
     url,
     connect,
     comment,

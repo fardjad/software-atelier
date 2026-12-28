@@ -4,9 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
-import type { SignalItem, TaskResultKind } from "./model/index.ts";
+import {
+  localNameOf,
+  type SignalItem,
+  type TaskResultKind,
+} from "./model/index.ts";
 import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
@@ -33,12 +37,12 @@ async function setup() {
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli" = "browser") =>
     new AtelierService(
-      new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       events,
       { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
     );
   const service = open();
-  await service.ensureInitialized("A");
+  await service.createInitiative({ title: "A" });
   const { app } = await createAtelierAppWithExtensions({
     service,
     events,
@@ -46,15 +50,16 @@ async function setup() {
     port: 0,
     selfDev: false,
   });
-  const home = (await service.getSnapshot()).activeInitiativeId;
+  const { initiative: first } = await service.getSnapshot();
+  const home = first.id;
 
   /** Says which agents run, as a controller would. */
   const activate = (
     agents: readonly string[] = ALL,
-    { instances = ALL, noModel = "", ttl = 60_000, initiative = home } = {},
+    { instances = ALL, noModel = "", ttl = 60_000, initiative = first } = {},
   ) =>
     service.setActiveAgents(
-      initiative,
+      localNameOf(initiative),
       {
         roles: agents.map((id) => ({
           id,
@@ -123,7 +128,7 @@ async function setup() {
       body: JSON.stringify(body),
     });
   const plan = (method: string, path: string, body?: object) =>
-    api(method, `/api/ext/hyperagentic-software/${path}`, body);
+    api(method, `/api/ext/hyperagentic/${path}`, body);
   const execute = async (...stepIds: string[]) => {
     const res = await plan(
       "POST",
@@ -294,7 +299,7 @@ describe("which agent gets a task", () => {
   });
 
   test("your own agent gets what is left while a controller runs", async () => {
-    const { activate, claim, savePlan, execute, send, open, home } =
+    const { activate, claim, savePlan, execute, send, open, service } =
       await setup();
     await activate(["editor"]);
     await savePlan([{ id: "a" }, { id: "b", role: "implementer" }]);
@@ -308,7 +313,8 @@ describe("which agent gets a task", () => {
     // The web app restarts, and the entry it saved is still valid.
     const restarted = open();
     expect(await restarted.claimNextPendingSignal()).toBeNull();
-    await restarted.setActiveAgents(home, null);
+    const { initiative } = await service.getSnapshot();
+    await restarted.setActiveAgents(localNameOf(initiative), null);
     expect((await claim())?.ids).toEqual(["for the editor"]);
   });
 
@@ -644,7 +650,7 @@ describe("agents that the user runs", () => {
   test("it only works for the initiative that it listens for", async () => {
     const { claimAs, home, listen, send, service, holdups } = await setupOwn();
     const other = await service.createInitiative({ title: "B" });
-    await service.switchInitiative(home);
+    await service.openInitiative(home);
     await listen("claude", undefined, undefined, undefined, other.id);
     await send({ agent: "claude" });
     expect(await holdups()).toEqual([
@@ -859,9 +865,9 @@ describe("project files and pages", () => {
     const { activate, claim, savePlan, execute, service, send, home } =
       await setup();
     const other = await service.createInitiative({ title: "B" });
-    await service.switchInitiative(home);
+    await service.openInitiative(home);
     await activate();
-    await activate(ALL, { initiative: other.id });
+    await activate(ALL, { initiative: other });
     await savePlan([{ id: "a", role: "implementer" }]);
     await execute();
     await service.inInitiative(other.id, () =>

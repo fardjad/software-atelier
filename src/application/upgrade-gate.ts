@@ -2,7 +2,12 @@
  * Compares the versions of the stored data with those that this program works with. If the data is
  * older, a coding agent converts it with the prompt from here. No code converts anything.
  */
-import type { DataUpgrade, Playbook } from "../model/index.ts";
+import {
+  type DataUpgrade,
+  findLocalName,
+  type Playbook,
+  timeInLocalName,
+} from "../model/index.ts";
 import { CORE_DATA_VERSION, CORE_UPGRADES } from "./core-upgrades.ts";
 
 /** Data without a version is from before versions existed. */
@@ -17,15 +22,19 @@ export interface LocalInitiativeVersions {
 /** What `.atelier/.local/versions.json` contains. */
 export interface LocalVersions {
   readonly coreDataVersion: number;
-  /** Also has initiatives that are not on the current branch. */
+  /** By local name. Also has initiatives that are not on the current branch. */
   readonly initiatives: Readonly<Record<string, LocalInitiativeVersions>>;
 }
 
 export interface StoredInitiativeVersion {
   readonly id: string;
+  /** What its data on this machine is called. */
+  readonly localName: string;
   readonly title: string;
   /** Its file in the workspace folder, where the version of the Playbook is. */
   readonly file: string;
+  /** Whether that file still has its name from before version 4 of the data. */
+  readonly hasOldFile?: boolean;
   readonly playbookId: string;
   /** Missing if it was saved before versions existed. */
   readonly playbookDataVersion?: number;
@@ -44,6 +53,8 @@ export interface StoredVersions {
   readonly local: {
     readonly versions?: LocalVersions;
     readonly isNew: boolean;
+    /** Everything that `.atelier/.local/` has data about, by local name or by an old id. */
+    readonly names?: readonly string[];
   };
 }
 
@@ -91,33 +102,60 @@ function findGatePlaybook(
   );
 }
 
+/** From this version on, the data on this machine has local names. Before, it had the id. */
+const LOCAL_NAMES_VERSION = 4;
+
 /** The versions that this initiative has on this machine. */
 function localVersionsOf(
-  {
-    id,
-    playbookId,
-    playbookDataVersion,
-    hasLocalData,
-  }: StoredInitiativeVersion,
-  { local }: StoredVersions,
+  initiative: StoredInitiativeVersion,
+  { initiatives, local }: StoredVersions,
   playbooks: readonly GatePlaybook[],
 ): LocalInitiativeVersions {
-  const stored = local.versions?.initiatives[id];
+  const { id, localName, playbookId, playbookDataVersion } = initiative;
+  const versions = local.versions?.initiatives ?? {};
+  const name = findLocalName(localName, Object.keys(versions)) ?? id;
+  const stored = versions[name];
   if (stored) return stored;
+  const oldest = {
+    coreDataVersion: OLDEST_DATA_VERSION,
+    playbookDataVersion: OLDEST_DATA_VERSION,
+  };
+  if (initiative.hasLocalData) return oldest;
+  // Its data can still have an id from before the upgrade, which nobody can tell from here.
+  const hasOldNames =
+    (local.versions?.coreDataVersion ?? OLDEST_DATA_VERSION) <
+    LOCAL_NAMES_VERSION;
+  const unknown = (local.names ?? Object.keys(versions)).filter(
+    (n) =>
+      n !== "" &&
+      timeInLocalName(n) === null &&
+      !initiatives.some((i) => i.id === n),
+  );
+  if (hasOldNames && unknown.length > 0) {
+    const found = unknown.map((n) => versions[n] ?? oldest);
+    return {
+      coreDataVersion: Math.min(...found.map((v) => v.coreDataVersion)),
+      playbookDataVersion: Math.min(...found.map((v) => v.playbookDataVersion)),
+    };
+  }
   const playbook = findGatePlaybook(playbookId, playbooks);
-  return hasLocalData
-    ? {
-        coreDataVersion: OLDEST_DATA_VERSION,
-        playbookDataVersion: OLDEST_DATA_VERSION,
-      }
-    : {
-        coreDataVersion: CORE_DATA_VERSION,
-        // Without the Playbook, the version in Git is what new data here will have.
-        playbookDataVersion: playbook
-          ? dataVersionOf(playbook)
-          : (playbookDataVersion ?? OLDEST_DATA_VERSION),
-      };
+  return {
+    coreDataVersion: CORE_DATA_VERSION,
+    // Without the Playbook, the version in Git is what new data here will have.
+    playbookDataVersion: playbook
+      ? dataVersionOf(playbook)
+      : (playbookDataVersion ?? OLDEST_DATA_VERSION),
+  };
 }
+
+/** The entries of all initiatives that are not here now. */
+const versionsOfOthers = ({ local, initiatives }: StoredVersions) =>
+  Object.entries(local.versions?.initiatives ?? {}).filter(
+    ([name]) =>
+      !initiatives.some(
+        (i) => i.id === name || findLocalName(i.localName, [name]),
+      ),
+  );
 
 /** The content of the version file on this machine with everything that has no version yet. */
 export function completeLocalVersions(
@@ -127,16 +165,29 @@ export function completeLocalVersions(
   return {
     coreDataVersion:
       stored.local.versions?.coreDataVersion ?? CORE_DATA_VERSION,
-    initiatives: {
-      ...stored.local.versions?.initiatives,
-      ...Object.fromEntries(
-        stored.initiatives.map((i) => [
-          i.id,
-          localVersionsOf(i, stored, playbooks),
-        ]),
+    initiatives: Object.fromEntries([
+      ...versionsOfOthers(stored),
+      ...stored.initiatives.map(
+        (i) => [i.localName, localVersionsOf(i, stored, playbooks)] as const,
       ),
-    },
+    ]),
   };
+}
+
+/** The version of the shared data in Git. A branch can bring back an older initiative. */
+function versionInGit(stored: StoredVersions): number {
+  const { coreDataVersion, isNew, initiatives } = stored;
+  const version =
+    coreDataVersion ?? (isNew ? CORE_DATA_VERSION : OLDEST_DATA_VERSION);
+  return Math.min(
+    version,
+    ...initiatives.flatMap((i) => {
+      if (!i.hasOldFile) return [];
+      return i.playbookDataVersion === undefined
+        ? [OLDEST_DATA_VERSION]
+        : [LOCAL_NAMES_VERSION - 1];
+    }),
+  );
 }
 
 /** Throws if the workspace is older or newer than what this program works with. */
@@ -145,9 +196,7 @@ export function assertCurrentVersions(
   playbooks: readonly GatePlaybook[],
 ): void {
   const git: Step = {
-    from:
-      stored.coreDataVersion ??
-      (stored.isNew ? CORE_DATA_VERSION : OLDEST_DATA_VERSION),
+    from: versionInGit(stored),
     to: CORE_DATA_VERSION,
   };
   const shared: Step = {
@@ -216,6 +265,10 @@ const json = (value: unknown): string =>
 
 const named = (list: readonly StoredInitiativeVersion[]): string =>
   list.map((i) => `"${i.title}" (\`${i.id}\`)`).join(", ");
+
+/** The instructions for older versions are from before local names existed. */
+const LOCAL_NAMES_NOTE =
+  "In the paths and values below, the id of an initiative means the local name that its data has now, such as `payment-api-20261219T185606388Z`, and the field `initiativeId` can be called `initiative`.";
 
 type Part = "git" | "local" | "localInitiative";
 
@@ -287,7 +340,7 @@ function promptFor(input: PromptInput): string {
   if (coreInitiative.length > 0) {
     const old = initiatives.filter((i) => isOld(i.localCore));
     sections.push(
-      `## Core: data of single initiatives on this machine\n\nThis only applies to ${named(old)}. Leave the data of all others as it is, because they get their upgrade when they are here again.\n\n${coreInitiative.join("\n\n")}`,
+      `## Core: data of single initiatives on this machine\n\nThis only applies to ${named(old)}. Leave the data of all others as it is, because they get their upgrade when they are here again. ${LOCAL_NAMES_NOTE}\n\n${coreInitiative.join("\n\n")}`,
     );
   }
 
@@ -306,7 +359,7 @@ function promptFor(input: PromptInput): string {
       );
       if (changes.length === 0) continue;
       sections.push(
-        `## Playbook "${playbook.name}": ${where}\n\nThis only applies to ${named(old)}.\n\n${changes.join("\n\n")}`,
+        `## Playbook "${playbook.name}": ${where}\n\nThis only applies to ${named(old)}.${part === "local" ? ` ${LOCAL_NAMES_NOTE}` : ""}\n\n${changes.join("\n\n")}`,
       );
     }
   }
@@ -391,7 +444,12 @@ function finish(
     const old = initiatives.filter((i) => isOld(i.git));
     if (old.length > 0) {
       steps.push(
-        `Set \`playbookDataVersion\` in these files:\n${old.map((i) => `   - \`${i.file}\`: \`${i.git.to}\``).join("\n")}`,
+        `Set \`playbookDataVersion\` in these files:\n${old
+          .map(
+            (i) =>
+              `   - ${i.hasOldFile ? `\`initiatives/<new id>/initiative.json\` of "${i.title}"` : `\`${i.file}\``}: \`${i.git.to}\``,
+          )
+          .join("\n")}`,
       );
     }
     steps.push(
@@ -399,23 +457,34 @@ function finish(
     );
   }
   if (hasOldLocalData) {
+    const others = versionsOfOthers(stored);
     const after: LocalVersions = {
       coreDataVersion: CORE_DATA_VERSION,
-      initiatives: {
-        ...stored.local.versions?.initiatives,
-        ...Object.fromEntries(
-          initiatives.map((i) => [
-            i.id,
-            {
-              coreDataVersion: CORE_DATA_VERSION,
-              playbookDataVersion: i.localPlaybook.to,
-            },
-          ]),
-        ),
-      },
+      initiatives: Object.fromEntries([
+        ...others,
+        ...initiatives.map((i) => [
+          i.localName,
+          {
+            coreDataVersion: CORE_DATA_VERSION,
+            playbookDataVersion: i.localPlaybook.to,
+          },
+        ]),
+      ]),
     };
+    const oldNames = [
+      ...(initiatives.some((i) => i.hasOldFile)
+        ? [
+            "Use the new id of each initiative in the names, instead of the old one.",
+          ]
+        : []),
+      ...(others.some(([name]) => timeInLocalName(name) === null)
+        ? [
+            "Some names have no time at the end. They are old ids of initiatives that are not in `initiatives/`. Replace each of them with the local name that you gave its data, and keep its versions. If another name has the same time already, remove the old one.",
+          ]
+        : []),
+    ];
     steps.push(
-      `Write this into \`.local/versions.json\`. If initiatives of other branches have data in \`.local/\`, do not add them, because their data is still old:\n\n${json(after)}`,
+      `Write this into \`.local/versions.json\`. ${oldNames.length > 0 ? `${oldNames.join(" ")} ` : ""}If initiatives of other branches have data in \`.local/\` but are not in this list, do not add them, because their data is still old:\n\n${json(after)}`,
     );
   }
   steps.push(

@@ -24,7 +24,7 @@ export async function runAgentsCommand(options: {
   const [action, who, ...extra] = options.args;
   if (action === "list" && options.args.length === 1) {
     const catalog = await service.listRoles();
-    const { id: here } = await service.getConfig();
+    const { id: here } = await service.getInitiative();
     const external = (await service.listExternalAgents()).filter(
       (a) => a.initiativeId === here,
     );

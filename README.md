@@ -22,7 +22,7 @@ Precompiled archives for macOS, Linux, and Windows (`arm64` and `x64`) are also 
 atelier serve --workspace .atelier --port 4173
 ```
 
-Open `http://localhost:4173`, then copy the prompt for your coding agent from the page **Agents**. The agent connects with `atelier listen --agent claude-code --initiative <id> --workspace .atelier --once` (print agent instructions with `atelier --skill`). Atelier also has [agents of its own](docs/user/how-to/run-agents.md), which you use with a key for a model service.
+Open `http://localhost:4173` and create your first initiative, which is one piece of work such as a feature. Then copy the prompt for your coding agent from the page **Agents**. The agent connects with `atelier listen --agent claude-code --initiative <id> --workspace .atelier --once` (print agent instructions with `atelier --skill`). Atelier also has [agents of its own](docs/user/how-to/run-agents.md), which you use with a key for a model service.
 
 Atelier is for local use only and has no login. Read [the known limitations](https://github.com/fardjad/software-atelier/blob/main/SECURITY.md#local-use-only) before you run it on a shared machine or behind a proxy.
 

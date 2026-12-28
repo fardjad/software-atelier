@@ -1,4 +1,4 @@
-import type { Comment } from "./workspace.ts";
+import type { Comment } from "./initiative.ts";
 
 /** The first comment of the thread that a comment belongs to. */
 export const threadOf = (comment: Pick<Comment, "id" | "replyTo">): string =>

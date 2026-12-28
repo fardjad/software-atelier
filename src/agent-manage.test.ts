@@ -60,7 +60,6 @@ async function machine() {
       from = store,
     ) => {
       const connections = createMcpConnections({
-        initiativeId: "ws-1",
         cwd,
         piDir: join(home, ".pi/agent"),
         store: from,

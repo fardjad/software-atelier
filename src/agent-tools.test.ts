@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { runAgentsCommand } from "./application/agents-command.ts";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
@@ -31,14 +31,11 @@ describe("atelier agents", () => {
   beforeEach(async () => {
     workspaceDir = mkdtempSync(join(tmpdir(), "atelier-agents-cli-"));
     service = new AtelierService(
-      new FilesystemWorkspaceRepository(
-        workspaceDir,
-        EMBEDDED_PLAYBOOK_BUNDLES,
-      ),
+      new FilesystemRepository(workspaceDir, EMBEDDED_PLAYBOOK_BUNDLES),
       new InMemoryEventBus(),
       { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
     );
-    await service.ensureInitialized("A");
+    await service.createInitiative({ title: "A" });
     await service.saveKnownTools(KNOWN);
     await service.changeSharedSettings(["researcher"], () => ({
       skillsOff: ["git-commit-hygiene"],
@@ -134,11 +131,11 @@ test("the browser and the CLI change the same settings, for one initiative", asy
   const dir = mkdtempSync(join(tmpdir(), "atelier-agents-web-"));
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  const first = await service.ensureInitialized("A");
+  const first = await service.createInitiative({ title: "A" });
   const { id: second } = await service.createInitiative({ title: "B" });
   await service.saveKnownTools(KNOWN);
   const { server, close } = await startAtelierServer({

@@ -5,10 +5,17 @@ import { dirname, join } from "node:path";
 import YAML from "yaml";
 import type { KnownTools } from "../../application/agent-tools.ts";
 import { CORE_DATA_VERSION } from "../../application/core-upgrades.ts";
+import {
+  InitiativeIdError,
+  InitiativeNotFoundError,
+  NoInitiativeError,
+} from "../../application/initiative-errors.ts";
 import type {
-  WorkspaceRepository,
-  WorkspaceSnapshot,
-} from "../../application/ports/workspace-repository.ts";
+  InitiativeRef,
+  InitiativeSnapshot,
+  RefusedInitiative,
+  Repository,
+} from "../../application/ports/repository.ts";
 import {
   readPersonalSettings,
   readSharedSettings,
@@ -34,10 +41,17 @@ import {
   emptyDependencyBaseline,
   evaluateDependencyDrift,
   evaluateImpact,
-  evaluateWorkspaceValidation,
+  evaluateValidation,
+  findLocalName,
+  hasValidTime,
   type InboxEntry,
+  type Initiative,
   type InitiativeSummary,
   type Iteration,
+  idInLocalName,
+  initiativeIdFrom,
+  initiativeIdProblem,
+  localNameOf,
   mergePlaybooks,
   missingPlaybook,
   normalizeEnabledPhases,
@@ -53,8 +67,17 @@ import {
   roleCatalogOf,
   type Signal,
   type StoredImpact,
-  type WorkspaceConfig,
+  timeInLocalName,
 } from "../../model/index.ts";
+import {
+  deleteLocalFiles,
+  localInitiativesPlace,
+  localPath,
+  namesIn,
+  renameLocalFiles,
+  runsPlace,
+  usagePlace,
+} from "./local-files.ts";
 import { WorkspaceLock } from "./workspace-lock.ts";
 
 /** Replaces a file in one step so readers never see it empty or half-written. */
@@ -78,7 +101,7 @@ async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
 function isComplete({ stored }: { readonly stored: StoredVersions }): boolean {
   const { versions } = stored.local;
   if (stored.coreDataVersion === undefined || !versions) return false;
-  return stored.initiatives.every((i) => versions.initiatives[i.id]);
+  return stored.initiatives.every((i) => versions.initiatives[i.localName]);
 }
 
 function formatMarkdownPage(page: Page): string {
@@ -137,9 +160,20 @@ function parseMarkdownPage(
   };
 }
 
-interface WorkspaceIndexFile {
-  readonly activeInitiativeId: string;
+const INITIATIVE_FILE = "initiative.json";
+/** Its name before version 4 of the data. */
+const OLD_INITIATIVE_FILE = "workspace.json";
+
+/** What `.local/state.json` contains. */
+interface LocalState {
+  readonly openInitiative: string;
 }
+
+/** An initiative as it is in Git. The name of its folder is its id. */
+type StoredInitiative = Omit<Initiative, "id">;
+
+/** An entry in a file that all initiatives share. It has a local name instead of an id. */
+type Owned<T> = Omit<T, "initiativeId"> & { readonly initiative: string };
 
 function safeRecordFilename(id: string): string {
   return `${id.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`;
@@ -147,7 +181,7 @@ function safeRecordFilename(id: string): string {
 
 const VALID_COLLECTION_RE = /^[a-z0-9][a-z0-9_-]*$/;
 
-export class FilesystemWorkspaceRepository implements WorkspaceRepository {
+export class FilesystemRepository implements Repository {
   readonly #dir: string;
   #bundles: readonly PlaybookBundle[];
   #lock: WorkspaceLock | undefined;
@@ -183,10 +217,6 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
 
   #localStatePath(): string {
     return join(this.#localDir(), "state.json");
-  }
-
-  #localInitiativeDir(id: string): string {
-    return join(this.#localDir(), "initiatives", id);
   }
 
   #initiativeDir(id: string): string {
@@ -277,6 +307,9 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       const read = await this.#readVersions();
       if (isComplete(read)) return;
       const { stored, playbooks } = read;
+      for (const { localName } of stored.initiatives) {
+        await renameLocalFiles(this.#dir, localName);
+      }
       if (stored.coreDataVersion === undefined) {
         await writeJsonAtomic(this.#versionPath(), {
           coreDataVersion: CORE_DATA_VERSION,
@@ -297,38 +330,45 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       this.#localVersionsPath(),
       null,
     );
-    const ids = await readdir(this.#initiativesDir()).catch(
-      () => [] as string[],
-    );
-    const configs = await Promise.all(
-      ids.map(async (folder) => {
-        const name = "workspace.json";
-        const config = await this.#readJson<WorkspaceConfig | null>(
-          join(this.#initiativeDir(folder), name),
-          null,
-        );
-        return config && { config, file: `initiatives/${folder}/${name}` };
-      }),
-    );
-    const found = configs.filter((c) => c !== null);
+    const all = await this.#findInitiatives();
+    const old = await this.#findOldInitiatives();
+    const found = [
+      ...all.usable.map((initiative) => ({
+        initiative,
+        localName: localNameOf(initiative),
+        name: INITIATIVE_FILE,
+      })),
+      ...old.map((initiative) => ({
+        initiative,
+        localName: hasValidTime(initiative)
+          ? localNameOf(initiative)
+          : initiative.id,
+        name: OLD_INITIATIVE_FILE,
+      })),
+    ];
     // Usually everything has a version, so the rest of the data does not have to be read.
     const isKnown =
-      local !== null && found.every((c) => local.initiatives[c.config.id]);
+      local !== null &&
+      found.every((f) =>
+        findLocalName(f.localName, Object.keys(local.initiatives)),
+      );
     const withData = isKnown
       ? new Set<string>()
       : await this.#initiativesWithLocalData();
     const initiatives = found.map(
-      ({ config, file }): StoredInitiativeVersion => ({
-        id: config.id,
-        title: config.title,
-        file,
-        playbookId: config.playbookId,
-        ...(typeof config.playbookDataVersion === "number"
-          ? { playbookDataVersion: config.playbookDataVersion }
+      ({ initiative, localName, name }): StoredInitiativeVersion => ({
+        id: initiative.id,
+        localName,
+        title: initiative.title,
+        file: `initiatives/${initiative.id}/${name}`,
+        hasOldFile: name === OLD_INITIATIVE_FILE,
+        playbookId: initiative.playbookId,
+        ...(typeof initiative.playbookDataVersion === "number"
+          ? { playbookDataVersion: initiative.playbookDataVersion }
           : {}),
         hasLocalData:
-          withData.has(config.id) ||
-          local?.initiatives[config.id] !== undefined,
+          withData.has(initiative.id) ||
+          findLocalName(localName, withData) !== undefined,
       }),
     );
     return {
@@ -336,11 +376,13 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       ...(typeof shared?.coreDataVersion === "number"
         ? { coreDataVersion: shared.coreDataVersion }
         : {}),
-      isNew: shared === null && initiatives.length === 0,
+      isNew:
+        shared === null && initiatives.length === 0 && all.refused.length === 0,
       initiatives,
       local: {
         ...(local ? { versions: local } : {}),
         isNew: withData.size === 0,
+        names: [...withData],
       },
     };
   }
@@ -350,24 +392,202 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
    * where it belongs. Files that Atelier creates by itself do not count.
    */
   async #initiativesWithLocalData(): Promise<ReadonlySet<string>> {
-    const names = (dir: string) => readdir(dir).catch(() => [] as string[]);
     const inFile = <T>(path: string, fallback: T) =>
       this.#readJson(path, fallback).catch(() => fallback);
+    /** The field had another name before version 4 of the data. */
+    type Entry = {
+      readonly initiative?: string;
+      readonly initiativeId?: string;
+    };
     const [folders, runs, usage, personal, signals, inbox] = await Promise.all([
-      names(join(this.#localDir(), "initiatives")),
-      names(this.#agentsPath("runs")),
-      names(this.#agentsPath("usage")),
+      namesIn(localInitiativesPlace(this.#dir)),
+      namesIn(runsPlace(this.#dir)),
+      namesIn(usagePlace(this.#dir)),
       inFile<Record<string, unknown>>(this.#agentsPath("personal.json"), {}),
-      inFile<Signal[]>(join(this.#localDir(), "signals.json"), []),
-      inFile<InboxEntry[]>(join(this.#localDir(), "inbox.json"), []),
+      inFile<Entry[]>(this.#signalsPath(), []),
+      inFile<Entry[]>(this.#inboxPath(), []),
     ]);
     return new Set([
       ...folders,
       ...runs,
-      ...usage.map((name) => decodeURIComponent(name.replace(/\.jsonl$/, ""))),
+      ...usage,
       ...Object.keys(personal),
-      ...[...signals, ...inbox].map((e) => e.initiativeId ?? ""),
+      ...[...signals, ...inbox].map(
+        (e) => e.initiative ?? e.initiativeId ?? "",
+      ),
     ]);
+  }
+
+  // --- Which initiatives there are ---
+
+  async #readFolders(file: string): Promise<readonly Initiative[]> {
+    const ids = await readdir(this.#initiativesDir()).catch(
+      () => [] as string[],
+    );
+    const all = await Promise.all(
+      ids.sort().map(async (id) => {
+        const stored = await this.#readJson<StoredInitiative | null>(
+          join(this.#initiativeDir(id), file),
+          null,
+        );
+        return stored && { ...stored, id };
+      }),
+    );
+    return all.filter((i) => i !== null);
+  }
+
+  /** Those from before version 4 of the data. */
+  async #findOldInitiatives(): Promise<readonly Initiative[]> {
+    const current = new Set(
+      (await this.#readFolders(INITIATIVE_FILE)).map((i) => i.id),
+    );
+    return (await this.#readFolders(OLD_INITIATIVE_FILE)).filter(
+      (i) => !current.has(i.id),
+    );
+  }
+
+  /** All initiatives in Git, and why some of them cannot be used. */
+  async #findInitiatives(): Promise<{
+    readonly usable: readonly Initiative[];
+    readonly refused: readonly RefusedInitiative[];
+  }> {
+    const usable: Initiative[] = [];
+    const refused: RefusedInitiative[] = [];
+    const byTime = new Map<string, Initiative[]>();
+    for (const initiative of await this.#readFolders(INITIATIVE_FILE)) {
+      const { id } = initiative;
+      const file = `initiatives/${id}/${INITIATIVE_FILE}`;
+      const problem = initiativeIdProblem(id);
+      if (problem) {
+        const reason = `The folder of an initiative has a name that is not valid: ${problem} Rename the folder.`;
+        refused.push({ id, reason });
+      } else if (!hasValidTime(initiative)) {
+        const reason = `The initiative "${id}" has no valid time in \`createdAt\`. Change it in ${file}, for example to "${new Date().toISOString()}".`;
+        refused.push({ id, reason });
+      } else {
+        const time = timeInLocalName(localNameOf(initiative)) ?? "";
+        byTime.set(time, [...(byTime.get(time) ?? []), initiative]);
+      }
+    }
+    if ([...byTime.values()].some((same) => same.length > 1)) {
+      const local = await this.#readJson<LocalVersions | null>(
+        this.#localVersionsPath(),
+        null,
+      );
+      const names = Object.keys(local?.initiatives ?? {});
+      for (const [time, same] of byTime) {
+        if (same.length < 2) continue;
+        const known = names.find((n) => timeInLocalName(n) === time);
+        const first = same.find((i) => known && idInLocalName(known) === i.id);
+        byTime.set(time, first ? [first] : []);
+        for (const { id } of same) {
+          if (id === first?.id) continue;
+          const others = same.flatMap((i) => (i.id === id ? [] : `"${i.id}"`));
+          const reason = `The initiative "${id}" was created at the same time as ${others.join(" and ")}, so one is a copy of the other. Give ${first ? "the copy" : "the one that is the copy"} a time of its own in initiatives/${first ? id : "<id>"}/${INITIATIVE_FILE}: change \`createdAt\`, for example to "${new Date().toISOString()}".`;
+          refused.push({ id, reason });
+        }
+      }
+    }
+    usable.push(...[...byTime.values()].flat());
+    usable.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return { usable, refused };
+  }
+
+  /**
+   * Fails if nothing may be saved in the files of an initiative on this machine, because the
+   * workspace needs an upgrade or because the initiative was deleted.
+   */
+  async checkLocalData(localName: string): Promise<void> {
+    await this.checkVersions();
+    const versions = await this.#readJson<LocalVersions | null>(
+      this.#localVersionsPath(),
+      null,
+    );
+    const known = Object.keys(versions?.initiatives ?? {});
+    // On another branch, it still has its version here.
+    if (!findLocalName(localName, known)) await this.#require(localName);
+  }
+
+  async listRefusedInitiatives(): Promise<readonly RefusedInitiative[]> {
+    return (await this.#findInitiatives()).refused;
+  }
+
+  async findInitiative(idOrName: string): Promise<InitiativeRef | null> {
+    const { usable, refused } = await this.#findInitiatives();
+    const time = timeInLocalName(idOrName);
+    const found = usable.find((i) =>
+      time === null
+        ? i.id === idOrName
+        : timeInLocalName(localNameOf(i)) === time,
+    );
+    if (found) return { id: found.id, localName: localNameOf(found) };
+    const copy = time === null && refused.find((r) => r.id === idOrName);
+    if (copy) throw new InitiativeNotFoundError(copy.id, copy.reason);
+    return null;
+  }
+
+  async #require(idOrName: string): Promise<InitiativeRef> {
+    const found = await this.findInitiative(idOrName);
+    if (found) return found;
+    const id = idInLocalName(idOrName) ?? idOrName;
+    throw new InitiativeNotFoundError(id);
+  }
+
+  /** The initiative that everything reads and saves now. */
+  async #here(): Promise<InitiativeRef> {
+    const named = this.#namedInitiative.getStore();
+    if (named !== undefined) return this.#require(named);
+    const open = await this.#openInitiative();
+    if (!open) throw new NoInitiativeError();
+    return open;
+  }
+
+  // --- Entries of all initiatives in one file ---
+
+  /** Those of initiatives that are not here now, for example because of another branch, stay. */
+  async #readOwned<T extends { readonly initiativeId: string }>(
+    path: string,
+  ): Promise<{
+    readonly own: readonly T[];
+    readonly others: readonly Owned<T>[];
+  }> {
+    await this.#ensureLocalGitignore();
+    const { usable } = await this.#findInitiatives();
+    const ids = new Map(
+      usable.map((i) => [timeInLocalName(localNameOf(i)), i.id]),
+    );
+    const own: T[] = [];
+    const others: Owned<T>[] = [];
+    for (const entry of await this.#readJson<Owned<T>[]>(path, [])) {
+      const { initiative, ...rest } = entry;
+      const initiativeId = ids.get(timeInLocalName(initiative));
+      if (initiativeId === undefined) others.push(entry);
+      else own.push({ ...rest, initiativeId } as unknown as T);
+    }
+    return { own, others };
+  }
+
+  async #saveOwned<T extends { readonly initiativeId: string }>(
+    path: string,
+    entries: readonly T[],
+  ): Promise<void> {
+    const { others } = await this.#readOwned<T>(path);
+    const { usable } = await this.#findInitiatives();
+    const names = new Map(usable.map((i) => [i.id, localNameOf(i)]));
+    const owned = entries.map(({ initiativeId, ...rest }) => {
+      const initiative = names.get(initiativeId);
+      if (!initiative) throw new InitiativeNotFoundError(initiativeId);
+      return { ...rest, initiative };
+    });
+    await this.#writeJson(path, [...others, ...owned]);
+  }
+
+  #signalsPath(): string {
+    return join(this.#localDir(), "signals.json");
+  }
+
+  #inboxPath(): string {
+    return join(this.#localDir(), "inbox.json");
   }
 
   /** The gate has to work even if an extension is broken, so this skips what it cannot read. */
@@ -428,7 +648,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return out;
   }
 
-  async #listAllPlaybooks(): Promise<readonly Playbook[]> {
+  async listPlaybooks(): Promise<readonly Playbook[]> {
     const extPlaybooks = await this.listExtensionPlaybooks();
     const extTemplates = await this.listExtensionTemplatesByPlaybook();
     return mergePlaybooks(
@@ -438,48 +658,29 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     );
   }
 
-  async ensureInitialized(
-    title = "Untitled Initiative",
-    goal = "Explore the problem, make explicit decisions, model the domain, and build an executable plan.",
-    playbookId?: string,
-  ): Promise<WorkspaceConfig> {
-    await this.#beforeWrite();
-    await mkdir(this.#initiativesDir(), { recursive: true });
-
-    const existing = await this.listInitiatives();
-    if (existing.length > 0) {
-      const named = this.#namedInitiative.getStore();
-      if (named !== undefined) return this.#readConfigFor(named);
-      const activeId = await this.getOpenInitiativeId();
-      const targetId = existing.some((i) => i.id === activeId)
-        ? activeId
-        : (existing[0]?.id ?? activeId);
-      if (targetId !== activeId) {
-        await this.setActiveInitiativeId(targetId);
-      }
-      return this.#readConfigFor(targetId);
-    }
-
-    const resolvedPlaybookId =
-      playbookId ?? this.#bundles[0]?.manifest.id ?? "default";
-    return this.createInitiative({
-      title,
-      goal,
-      playbookId: resolvedPlaybookId,
-    });
-  }
-
   async createInitiative(input: {
     readonly title: string;
     readonly goal: string;
-    readonly playbookId: string;
-  }): Promise<WorkspaceConfig> {
+    readonly playbookId?: string;
+    /** Without it, the id is made from the title. */
+    readonly id?: string;
+  }): Promise<Initiative> {
     await this.#beforeWrite();
     await mkdir(this.#initiativesDir(), { recursive: true });
-    const now = new Date().toISOString();
-    const id = `ws-${crypto.randomUUID().slice(0, 8)}`;
-    const playbooks = await this.#listAllPlaybooks();
-    const playbook = resolvePlaybook(input.playbookId, playbooks);
+    const id = input.id ?? initiativeIdFrom(input.title);
+    const problem = initiativeIdProblem(id);
+    if (problem) throw new InitiativeIdError(problem);
+    if (existsSync(this.#initiativeDir(id))) {
+      throw new InitiativeIdError(
+        `There is an initiative with the id "${id}" already. Choose another id.`,
+      );
+    }
+    const now = await this.#unusedTime();
+    const playbooks = await this.listPlaybooks();
+    const playbook = resolvePlaybook(
+      input.playbookId ?? this.#bundles[0]?.manifest.id ?? "default",
+      playbooks,
+    );
     const orderedPhaseIds = [...playbook.phases]
       .sort((a, b) => a.order - b.order)
       .map((p) => p.id);
@@ -492,7 +693,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       playbook.requiredPhases ?? [],
     );
 
-    const config: WorkspaceConfig = {
+    const initiative: Initiative = {
       id,
       title: input.title,
       goal: input.goal,
@@ -504,10 +705,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     };
 
     await mkdir(this.#pagesDir(id), { recursive: true });
-    await this.#writeJson(
-      join(this.#initiativeDir(id), "workspace.json"),
-      config,
-    );
+    await this.saveInitiative(initiative);
 
     // Auto-scaffold templates from active Playbook for enabled phases
     const enabledSet = new Set(enabledPhases);
@@ -530,103 +728,179 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       );
     }
 
-    await this.setActiveInitiativeId(id);
-    return config;
+    await this.openInitiative(id);
+    return initiative;
   }
 
-  async deleteInitiative(id: string): Promise<void> {
+  /** Two initiatives must not have the same one, because it identifies them on this machine. */
+  async #unusedTime(): Promise<string> {
+    const names = [
+      ...(await this.#findInitiatives()).usable.map(localNameOf),
+      ...(await this.#initiativesWithLocalData()),
+    ];
+    let at = Date.now();
+    const isUsed = () =>
+      findLocalName(
+        localNameOf({ id: "x", createdAt: new Date(at).toISOString() }),
+        names,
+      ) !== undefined;
+    while (isUsed()) at += 1;
+    return new Date(at).toISOString();
+  }
+
+  async deleteInitiative(idOrName: string): Promise<void> {
     await this.#beforeWrite();
-    await rm(this.#initiativeDir(id), { recursive: true, force: true });
-    await rm(this.#localInitiativeDir(id), { recursive: true, force: true });
-    const inbox = await this.#allInboxes();
-    await this.#writeJson(
-      join(this.#localDir(), "inbox.json"),
-      inbox.filter((e) => e.initiativeId !== id),
-    );
+    const { id, localName } = await this.#require(idOrName);
+    const isOther = (e: { readonly initiativeId: string }) =>
+      e.initiativeId !== id;
     const signals = await this.listSignals();
-    await this.saveSignals(signals.filter((s) => s.initiativeId !== id));
-    const agents = await this.getExternalAgents();
-    if (agents.some((a) => a.initiativeId === id)) {
-      await this.saveExternalAgents(
-        agents.filter((a) => a.initiativeId !== id),
-      );
+    const own = signals.filter((s) => !isOther(s)).flatMap((s) => s.tasks);
+    const [inbox, agents, savedKeys] = await Promise.all([
+      this.#readOwned<InboxEntry>(this.#inboxPath()),
+      this.getExternalAgents(),
+      this.listSavedKeys(localName),
+    ]);
+    // The web app never opens the password store, so the next controller removes them.
+    if (savedKeys.length > 0) {
+      await this.#writeJson(this.#deletedPath(), {
+        ...(await this.listKeysOfDeleted()),
+        [localName]: savedKeys,
+      });
     }
-    const remaining = await this.listInitiatives();
-    if (remaining.length > 0) {
-      const current = await this.getOpenInitiativeId();
-      if (current === id && remaining[0]) {
-        await this.setActiveInitiativeId(remaining[0].id);
+    await this.#saveOwned(this.#inboxPath(), inbox.own.filter(isOther));
+    await this.saveSignals(signals.filter(isOther));
+    await this.saveExternalAgents(agents.filter(isOther));
+    await this.saveActiveAgents(localName, null);
+    const personal = await this.#readPersonal();
+    const savedAs = findLocalName(localName, Object.keys(personal));
+    if (savedAs) {
+      const { [savedAs]: _own, ...others } = personal;
+      await this.#writeJson(this.#agentsPath("personal.json"), others);
+    }
+    await deleteLocalFiles(this.#dir, localName);
+    const changes = this.#agentsPath("changes");
+    for (const task of own) {
+      const claim = task.claimId ? [join("claims", task.claimId)] : [];
+      for (const name of [join("tasks", task.id), ...claim]) {
+        await rm(join(changes, `${name}.json`), { force: true });
       }
     }
+    await rm(this.#initiativeDir(id), { recursive: true, force: true });
+    const versions = await this.#readJson<LocalVersions | null>(
+      this.#localVersionsPath(),
+      null,
+    );
+    if (versions) {
+      const { [localName]: _gone, ...initiatives } = versions.initiatives;
+      await writeJsonAtomic(this.#localVersionsPath(), {
+        ...versions,
+        initiatives,
+      });
+    }
+  }
+
+  // --- Names of what the controllers saved in the password store ---
+
+  /** What was saved for initiatives that are deleted, by local name. */
+  #deletedPath(): string {
+    return this.#agentsPath("deleted-initiatives.json");
+  }
+
+  listKeysOfDeleted(): Promise<Readonly<Record<string, readonly string[]>>> {
+    return this.#readJson(this.#deletedPath(), {});
+  }
+
+  async forgetKeysOfDeleted(
+    localName: string,
+    names: readonly string[],
+  ): Promise<void> {
+    const { [localName]: before = [], ...others } =
+      await this.listKeysOfDeleted();
+    const left = before.filter((n) => !names.includes(n));
+    await this.#writeJson(this.#deletedPath(), {
+      ...others,
+      ...(left.length > 0 ? { [localName]: left } : {}),
+    });
+  }
+
+  async #savedKeysPath(localName: string): Promise<string> {
+    const dir = await localPath(localInitiativesPlace(this.#dir), localName);
+    return join(dir, "saved-keys.json");
+  }
+
+  async listSavedKeys(localName: string): Promise<readonly string[]> {
+    return this.#readJson(await this.#savedKeysPath(localName), []);
+  }
+
+  async saveSavedKeys(
+    localName: string,
+    names: readonly string[],
+  ): Promise<void> {
+    // After a deletion, nobody would find the list any more.
+    await this.#require(localName);
+    await this.#writeJson(await this.#savedKeysPath(localName), names);
   }
 
   async listInitiatives(): Promise<readonly InitiativeSummary[]> {
-    const entries = await readdir(this.#initiativesDir()).catch(
-      () => [] as string[],
-    );
-    const list: InitiativeSummary[] = [];
-    for (const entry of entries) {
-      const wsPath = join(this.#initiativeDir(entry), "workspace.json");
-      const cfg = await this.#readJson<WorkspaceConfig | null>(wsPath, null);
-      if (cfg) {
-        list.push({
-          id: cfg.id,
-          title: cfg.title,
-          goal: cfg.goal,
-          playbookId: cfg.playbookId,
-          createdAt: cfg.createdAt,
-          updatedAt: cfg.updatedAt,
-        });
-      }
-    }
-    return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return (await this.#findInitiatives()).usable.map((i) => ({
+      id: i.id,
+      title: i.title,
+      goal: i.goal,
+      playbookId: i.playbookId,
+      createdAt: i.createdAt,
+      updatedAt: i.updatedAt,
+    }));
   }
 
-  async runInInitiative<T>(id: string, fn: () => Promise<T>): Promise<T> {
-    const known = await this.listInitiatives();
-    if (!known.some((i) => i.id === id)) {
-      throw new Error(`Initiative "${id}" not found`);
-    }
-    return this.#namedInitiative.run(id, fn);
+  async runInInitiative<T>(idOrName: string, fn: () => Promise<T>): Promise<T> {
+    const { localName } = await this.#require(idOrName);
+    return this.#namedInitiative.run(localName, fn);
   }
 
-  async getActiveInitiativeId(): Promise<string> {
-    return this.#namedInitiative.getStore() ?? this.getOpenInitiativeId();
+  async currentInitiativeId(): Promise<string> {
+    return (await this.#here()).id;
   }
 
-  async getOpenInitiativeId(): Promise<string> {
-    const state = await this.#readJson<WorkspaceIndexFile | null>(
+  /** The open one can be on another branch. Then it is the first one that is here. */
+  async #openInitiative(): Promise<InitiativeRef | null> {
+    const state = await this.#readJson<LocalState | null>(
       this.#localStatePath(),
       null,
     );
-    if (state?.activeInitiativeId) return state.activeInitiativeId;
-    const all = await this.listInitiatives();
-    return all[0]?.id ?? "";
+    const open =
+      state?.openInitiative &&
+      (await this.findInitiative(state.openInitiative));
+    if (open) return open;
+    const [first] = (await this.#findInitiatives()).usable;
+    return first ? { id: first.id, localName: localNameOf(first) } : null;
   }
 
-  async setActiveInitiativeId(id: string): Promise<void> {
+  async getOpenInitiativeId(): Promise<string | null> {
+    return (await this.#openInitiative())?.id ?? null;
+  }
+
+  async openInitiative(id: string): Promise<void> {
+    await this.#beforeWrite();
+    const { localName } = await this.#require(id);
     await this.#ensureLocalGitignore();
-    await this.#writeJson(this.#localStatePath(), { activeInitiativeId: id });
+    const state: LocalState = { openInitiative: localName };
+    await this.#writeJson(this.#localStatePath(), state);
   }
 
-  async #readConfigFor(id: string): Promise<WorkspaceConfig> {
-    const wsPath = join(this.#initiativeDir(id), "workspace.json");
-    const cfg = await this.#readJson<WorkspaceConfig | null>(wsPath, null);
-    if (!cfg) {
-      throw new Error(`Initiative "${id}" not found`);
-    }
-    return cfg;
+  async getInitiative(): Promise<Initiative> {
+    const { id } = await this.#here();
+    const stored = await this.#readJson<StoredInitiative | null>(
+      join(this.#initiativeDir(id), INITIATIVE_FILE),
+      null,
+    );
+    if (!stored) throw new InitiativeNotFoundError(id);
+    return { ...stored, id };
   }
 
-  async getConfig(): Promise<WorkspaceConfig> {
-    const activeId = await this.getActiveInitiativeId();
-    return this.#readConfigFor(activeId);
-  }
-
-  async saveConfig(config: WorkspaceConfig): Promise<void> {
+  async saveInitiative({ id, ...stored }: Initiative): Promise<void> {
     await this.#writeJson(
-      join(this.#initiativeDir(config.id), "workspace.json"),
-      config,
+      join(this.#initiativeDir(id), INITIATIVE_FILE),
+      stored,
     );
   }
 
@@ -724,10 +998,10 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async listPages(): Promise<readonly Page[]> {
-    const activeId = await this.getActiveInitiativeId();
-    const config = await this.#readConfigFor(activeId);
-    const defaultPhase = config.enabledPhases[0] ?? "default";
-    const dir = this.#pagesDir(activeId);
+    const initiative = await this.getInitiative();
+    const { id } = initiative;
+    const defaultPhase = initiative.enabledPhases[0] ?? "default";
+    const dir = this.#pagesDir(id);
     const files = (await readdir(dir).catch(() => [] as string[]))
       .filter((f) => f.endsWith(".md"))
       .sort();
@@ -744,23 +1018,23 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
 
   async savePage(page: Page): Promise<void> {
     await this.#beforeWrite();
-    const activeId = await this.getActiveInitiativeId();
-    await mkdir(this.#pagesDir(activeId), { recursive: true });
+    const { id } = await this.#here();
+    await mkdir(this.#pagesDir(id), { recursive: true });
     await writeFileAtomic(
-      join(this.#pagesDir(activeId), `${page.slug}.md`),
+      join(this.#pagesDir(id), `${page.slug}.md`),
       formatMarkdownPage(page),
     );
   }
 
   async deletePage(slug: string): Promise<void> {
     await this.#beforeWrite();
-    const activeId = await this.getActiveInitiativeId();
-    await unlink(join(this.#pagesDir(activeId), `${slug}.md`)).catch(() => {});
+    const { id } = await this.#here();
+    await unlink(join(this.#pagesDir(id), `${slug}.md`)).catch(() => {});
   }
 
   async listCollectionNames(): Promise<readonly string[]> {
-    const activeId = await this.getActiveInitiativeId();
-    const root = this.#recordsRootDir(activeId);
+    const { id } = await this.#here();
+    const root = this.#recordsRootDir(id);
     if (!existsSync(root) || !statSync(root).isDirectory()) return [];
     const entries = (await readdir(root).catch(() => [] as string[])).sort();
     return entries.filter((e) => {
@@ -770,8 +1044,8 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async listRecords(collection: string): Promise<readonly CollectionRecord[]> {
-    const activeId = await this.getActiveInitiativeId();
-    const dir = this.#collectionDir(activeId, collection);
+    const { id } = await this.#here();
+    const dir = this.#collectionDir(id, collection);
     const files = (await readdir(dir).catch(() => [] as string[]))
       .filter((f) => f.endsWith(".json"))
       .sort();
@@ -790,9 +1064,9 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     collection: string,
     id: string,
   ): Promise<CollectionRecord | null> {
-    const activeId = await this.getActiveInitiativeId();
+    const { id: here } = await this.#here();
     const path = join(
-      this.#collectionDir(activeId, collection),
+      this.#collectionDir(here, collection),
       safeRecordFilename(id),
     );
     const parsed = await this.#readJson<CollectionRecord | null>(path, null);
@@ -805,8 +1079,8 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     collection: string,
     record: CollectionRecord,
   ): Promise<void> {
-    const activeId = await this.getActiveInitiativeId();
-    const dir = this.#collectionDir(activeId, collection);
+    const { id } = await this.#here();
+    const dir = this.#collectionDir(id, collection);
     await mkdir(dir, { recursive: true });
     const { revision: _derived, ...stored } = record;
     await this.#writeJson(join(dir, safeRecordFilename(record.id)), {
@@ -817,108 +1091,114 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
 
   async deleteRecord(collection: string, id: string): Promise<void> {
     await this.#beforeWrite();
-    const activeId = await this.getActiveInitiativeId();
+    const { id: here } = await this.#here();
     const path = join(
-      this.#collectionDir(activeId, collection),
+      this.#collectionDir(here, collection),
       safeRecordFilename(id),
     );
     await unlink(path).catch(() => {});
   }
 
   async listComments(): Promise<readonly Comment[]> {
-    const activeId = await this.getActiveInitiativeId();
-    const items = await this.#readRecordDir<Comment>(
-      this.#commentsDir(activeId),
-    );
+    const { id } = await this.#here();
+    const items = await this.#readRecordDir<Comment>(this.#commentsDir(id));
     return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   async getComment(id: string): Promise<Comment | null> {
-    const activeId = await this.getActiveInitiativeId();
+    const { id: here } = await this.#here();
     return this.#readJson<Comment | null>(
-      join(this.#commentsDir(activeId), safeRecordFilename(id)),
+      join(this.#commentsDir(here), safeRecordFilename(id)),
       null,
     );
   }
 
   async saveComment(comment: Comment): Promise<void> {
-    const activeId = await this.getActiveInitiativeId();
+    const { id } = await this.#here();
     await this.#writeJson(
-      join(this.#commentsDir(activeId), safeRecordFilename(comment.id)),
+      join(this.#commentsDir(id), safeRecordFilename(comment.id)),
       comment,
     );
   }
 
   async deleteComment(id: string): Promise<void> {
     await this.#beforeWrite();
-    const activeId = await this.getActiveInitiativeId();
-    await unlink(
-      join(this.#commentsDir(activeId), safeRecordFilename(id)),
-    ).catch(() => {});
+    const { id: here } = await this.#here();
+    await unlink(join(this.#commentsDir(here), safeRecordFilename(id))).catch(
+      () => {},
+    );
   }
 
   /** The inbox of this initiative. All of them are in one file. */
   async listInbox(): Promise<readonly InboxEntry[]> {
-    const here = await this.getActiveInitiativeId();
-    return (await this.#allInboxes()).filter(
-      (e) => (e.initiativeId ?? here) === here,
-    );
+    const { id } = await this.#here();
+    const { own } = await this.#readOwned<InboxEntry>(this.#inboxPath());
+    return own.filter((e) => e.initiativeId === id);
   }
 
   /** Replaces the inbox of this initiative, and leaves those of others as they are. */
   async saveInbox(entries: readonly InboxEntry[]): Promise<void> {
-    const here = await this.getActiveInitiativeId();
-    const others = (await this.#allInboxes()).filter(
-      (e) => (e.initiativeId ?? here) !== here,
-    );
-    await this.#writeJson(join(this.#localDir(), "inbox.json"), [
+    const { id } = await this.#here();
+    const { own } = await this.#readOwned<InboxEntry>(this.#inboxPath());
+    await this.#saveOwned(this.#inboxPath(), [
       ...entries,
-      ...others,
+      ...own.filter((e) => e.initiativeId !== id),
     ]);
   }
 
-  async #allInboxes(): Promise<readonly InboxEntry[]> {
-    await this.#ensureLocalGitignore();
-    return this.#readJson<InboxEntry[]>(
-      join(this.#localDir(), "inbox.json"),
-      [],
-    );
-  }
-
   async listSignals(): Promise<readonly Signal[]> {
-    await this.#ensureLocalGitignore();
-    return this.#readJson<Signal[]>(join(this.#localDir(), "signals.json"), []);
+    return (await this.#readOwned<Signal>(this.#signalsPath())).own;
   }
 
   async saveSignals(signals: readonly Signal[]): Promise<void> {
-    await this.#ensureLocalGitignore();
-    await this.#writeJson(join(this.#localDir(), "signals.json"), signals);
+    await this.#saveOwned(this.#signalsPath(), signals);
   }
 
-  async getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
+  #readActive(): Promise<Record<string, ActiveAgents>> {
     return this.#readJson(this.#agentsPath("active.json"), {});
   }
 
+  async getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
+    const { usable } = await this.#findInitiatives();
+    const active = await this.#readActive();
+    return Object.fromEntries(
+      usable.flatMap((i) => {
+        const name = findLocalName(localNameOf(i), Object.keys(active));
+        const own = name && active[name];
+        return own ? [[i.id, own]] : [];
+      }),
+    );
+  }
+
+  async getActiveAgentsOf(localName: string): Promise<ActiveAgents | null> {
+    const active = await this.#readActive();
+    const name = findLocalName(localName, Object.keys(active));
+    return (name && active[name]) || null;
+  }
+
   async saveActiveAgents(
-    active: Readonly<Record<string, ActiveAgents>>,
+    localName: string,
+    own: ActiveAgents | null,
   ): Promise<void> {
+    const active = await this.#readActive();
+    const before = findLocalName(localName, Object.keys(active));
+    if (before) delete active[before];
+    if (own) active[localName] = own;
     await this.#writeJson(this.#agentsPath("active.json"), active);
   }
 
   async getExternalAgents(): Promise<readonly ExternalAgent[]> {
-    return this.#readJson(this.#agentsPath("external.json"), []);
+    const path = this.#agentsPath("external.json");
+    return (await this.#readOwned<ExternalAgent>(path)).own;
   }
 
   async saveExternalAgents(agents: readonly ExternalAgent[]): Promise<void> {
-    await this.#writeJson(this.#agentsPath("external.json"), agents);
+    await this.#saveOwned(this.#agentsPath("external.json"), agents);
   }
 
   /** Each role has its own file, so changes to two roles do not conflict in Git. */
   async #sharedRoleSettingsDir(): Promise<string> {
-    return join(
-      this.#initiativeDir(await this.getActiveInitiativeId()),
-      "roles",
-    );
+    return join(this.#initiativeDir(await this.currentInitiativeId()), "roles");
   }
 
   async getSharedRoleSettings(): Promise<
@@ -950,7 +1230,9 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     Readonly<Record<string, PersonalSettings>>
   > {
     const all = await this.#readPersonal();
-    const own = all[await this.getActiveInitiativeId()] ?? {};
+    const { localName } = await this.#here();
+    const name = findLocalName(localName, Object.keys(all));
+    const own = (name && all[name]) || {};
     return Object.fromEntries(
       Object.entries(own).map(([id, data]) => [id, readPersonalSettings(data)]),
     );
@@ -960,11 +1242,13 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     roleId: string,
     settings: PersonalSettings,
   ): Promise<void> {
-    const id = await this.getActiveInitiativeId();
+    const { localName } = await this.#here();
     const all = await this.#readPersonal();
+    const before = findLocalName(localName, Object.keys(all)) ?? localName;
+    const { [before]: own, ...others } = all;
     await this.#writeJson(this.#agentsPath("personal.json"), {
-      ...all,
-      [id]: { ...all[id], [roleId]: settings },
+      ...others,
+      [localName]: { ...own, [roleId]: settings },
     });
   }
 
@@ -998,35 +1282,35 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     return join(this.#localDir(), "agents", name);
   }
 
+  async #baselinePath(): Promise<string> {
+    const { localName } = await this.#here();
+    const dir = await localPath(localInitiativesPlace(this.#dir), localName);
+    return join(dir, "dependencies.json");
+  }
+
   async getDependencyBaseline(): Promise<DependencyBaseline> {
-    const activeId = await this.getActiveInitiativeId();
-    await this.#ensureLocalGitignore();
     return this.#readJson<DependencyBaseline>(
-      join(this.#localInitiativeDir(activeId), "dependencies.json"),
+      await this.#baselinePath(),
       emptyDependencyBaseline(),
     );
   }
 
   async saveDependencyBaseline(baseline: DependencyBaseline): Promise<void> {
-    const activeId = await this.getActiveInitiativeId();
     await this.#ensureLocalGitignore();
-    await this.#writeJson(
-      join(this.#localInitiativeDir(activeId), "dependencies.json"),
-      baseline,
-    );
+    await this.#writeJson(await this.#baselinePath(), baseline);
   }
 
   async getImpact(): Promise<StoredImpact | null> {
-    const activeId = await this.getActiveInitiativeId();
+    const { id } = await this.#here();
     const meta = await this.#readJson<{
       readonly summary: string;
       readonly outcome?: StoredImpact["outcome"];
       readonly updatedAt: string;
-    } | null>(join(this.#impactDir(activeId), "meta.json"), null);
+    } | null>(join(this.#impactDir(id), "meta.json"), null);
     if (!meta) return null;
     const recordedMeasures = await this.#readRecordDir<
       StoredImpact["recordedMeasures"][number]
-    >(this.#measuresDir(activeId));
+    >(this.#measuresDir(id));
     return {
       summary: meta.summary,
       ...(meta.outcome ? { outcome: meta.outcome } : {}),
@@ -1046,34 +1330,34 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
   }
 
   async saveImpact(impact: StoredImpact): Promise<void> {
-    const activeId = await this.getActiveInitiativeId();
-    await this.#saveImpactFor(activeId, impact);
+    const { id } = await this.#here();
+    await this.#saveImpactFor(id, impact);
   }
 
   async listIterations(): Promise<readonly Iteration[]> {
-    const activeId = await this.getActiveInitiativeId();
-    const raw = await this.#readRecordDir<Iteration>(
-      this.#iterationsDir(activeId),
-    );
+    const { id } = await this.#here();
+    const raw = await this.#readRecordDir<Iteration>(this.#iterationsDir(id));
     return raw.sort((a, b) => a.number - b.number);
   }
 
   async saveIteration(iteration: Iteration): Promise<void> {
-    const activeId = await this.getActiveInitiativeId();
-    await mkdir(this.#iterationsDir(activeId), { recursive: true });
+    const { id } = await this.#here();
+    await mkdir(this.#iterationsDir(id), { recursive: true });
     await this.#writeJson(
-      join(this.#iterationsDir(activeId), safeRecordFilename(iteration.id)),
+      join(this.#iterationsDir(id), safeRecordFilename(iteration.id)),
       iteration,
     );
   }
 
-  async getSnapshot(): Promise<WorkspaceSnapshot> {
+  async getSnapshot(): Promise<InitiativeSnapshot> {
     await this.checkVersions();
-    const activeInitiativeId = await this.getActiveInitiativeId();
+    // Fails if there is none, before anything else is read.
+    await this.#here();
     const openInitiativeId = await this.getOpenInitiativeId();
     const [
       initiatives,
-      config,
+      refusedInitiatives,
+      initiative,
       playbooks,
       pages,
       comments,
@@ -1085,8 +1369,9 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       diskCollections,
     ] = await Promise.all([
       this.listInitiatives(),
-      this.getConfig(),
-      this.#listAllPlaybooks(),
+      this.listRefusedInitiatives(),
+      this.getInitiative(),
+      this.listPlaybooks(),
       this.listPages(),
       this.listComments(),
       this.listInbox(),
@@ -1097,7 +1382,7 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       this.listCollectionNames(),
     ]);
 
-    const playbook = resolvePlaybook(config.playbookId, playbooks);
+    const playbook = resolvePlaybook(initiative.playbookId, playbooks);
     const activeBundle = this.#bundles.find(
       (b) => b.manifest.id === playbook.id,
     );
@@ -1147,8 +1432,8 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
       playbook,
     });
 
-    const validation = evaluateWorkspaceValidation({
-      ...missingPlaybook(config, playbook),
+    const validation = evaluateValidation({
+      ...missingPlaybook(initiative, playbook),
       pages,
       templates: playbook.templates,
       playbook,
@@ -1171,10 +1456,10 @@ export class FilesystemWorkspaceRepository implements WorkspaceRepository {
     }));
 
     return {
-      config,
-      activeInitiativeId,
-      openInitiativeId,
+      initiative,
+      openInitiativeId: openInitiativeId ?? initiative.id,
       initiatives,
+      refusedInitiatives,
       playbooks,
       playbook,
       templates: playbook.templates,

@@ -3,7 +3,8 @@ export const INITIATIVE_HEADER = "X-Atelier-Initiative";
 const STORAGE_KEY = "atelier-shown-initiative";
 
 /**
- * The initiative this tab shows. A tab keeps it until the user switches in that tab, so another
+ * The initiative this tab shows, as its local name, because another one can have the same id after
+ * the branch changed. A tab keeps it until the user switches in that tab, so another
  * tab or an agent that opens a different initiative cannot take unsaved text away.
  */
 let shown: string | null = null;
@@ -25,12 +26,12 @@ export function onShownInitiativeChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function setShownInitiative(id: string | null): void {
-  if (shown === id) return;
-  shown = id;
+export function setShownInitiative(name: string | null): void {
+  if (shown === name) return;
+  shown = name;
   for (const listener of listeners) listener();
   try {
-    if (id) globalThis.sessionStorage?.setItem(STORAGE_KEY, id);
+    if (name) globalThis.sessionStorage?.setItem(STORAGE_KEY, name);
     else globalThis.sessionStorage?.removeItem(STORAGE_KEY);
   } catch {
     // See above.

@@ -4,9 +4,9 @@ import type {
   CollectionSpec,
 } from "./collections.ts";
 import { recordArtifactId } from "./collections.ts";
+import type { Page, PageState, PhaseId } from "./initiative.ts";
 import type { AlignmentPolicy, Playbook } from "./playbook.ts";
 import type { PageTemplate } from "./templates.ts";
-import type { Page, PageState, PhaseId } from "./workspace.ts";
 
 export type ArtifactKind = "page" | "record";
 

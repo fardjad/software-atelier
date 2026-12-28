@@ -35,7 +35,7 @@ export function registerRoutes({
     const snap = await service.getSnapshot();
     return c.json({
       namespace,
-      title: snap.config.title,
+      title: snap.initiative.title,
       pages: snap.pages.length,
     });
   });
@@ -132,7 +132,7 @@ upgrades:
     git: |
       - In `initiatives/<id>/records/rfcs/`, rename the field `owner` to `author` in every file.
     local: |
-      - In `.local/agents/personal.json`, under the id of the initiative, rename `writer` to `author`.
+      - In `.local/agents/personal.json`, under the local name of the initiative, rename `writer` to `author`.
 earlierIds:
   - old-rfc
 ```

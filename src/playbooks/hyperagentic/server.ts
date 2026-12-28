@@ -25,7 +25,7 @@ import type {
 
 /**
  * Embedded Hyperagentic Playbook server routes.
- * Core mounts this strictly on an isolated sub-router at `/api/ext/hyperagentic-software/*`
+ * Core mounts this strictly on an isolated sub-router at `/api/ext/hyperagentic/*`
  * and provides only storage-agnostic logical services (never root `app` or workspace paths).
  */
 export function registerHyperagenticServerRoutes(

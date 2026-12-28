@@ -5,7 +5,9 @@ import type {
   ChangeTracker,
   DetectedChanges,
 } from "../../application/ports/change-tracker.ts";
+import type { Repository } from "../../application/ports/repository.ts";
 import { DOTENV_PATH } from "../dotenv.ts";
+import { changesPlace, localPath } from "../persistence/local-files.ts";
 
 /** Larger new files are left out, because each version would be stored. */
 const MAX_NEW_FILE = 5 * 1024 * 1024;
@@ -20,6 +22,8 @@ interface Moment {
   /** Null if the project is not in a Git repository. */
   readonly project: string | null;
   readonly workspace: string;
+  /** The id at that time, because it is in the paths of the workspace. */
+  readonly initiativeId?: string;
 }
 
 interface TaskChanges {
@@ -43,17 +47,16 @@ interface Changed {
 export class GitChangeTracker implements ChangeTracker {
   readonly #workspaceDir: string;
   readonly #dir: string;
-  readonly #checkVersions: () => Promise<void>;
+  readonly #workspace: Pick<Repository, "checkVersions" | "findInitiative">;
   #project:
     | Promise<{ root: string; objects: string; index: string } | null>
     | undefined;
 
   constructor(
     workspaceDir: string,
-    /** Throws if this program must not write into the workspace. */
-    checkVersions: () => Promise<void> = async () => {},
+    workspace: Pick<Repository, "checkVersions" | "findInitiative">,
   ) {
-    this.#checkVersions = checkVersions;
+    this.#workspace = workspace;
     this.#workspaceDir = workspaceDir;
     this.#dir = join(workspaceDir, ".local", "agents", "changes");
   }
@@ -69,13 +72,19 @@ export class GitChangeTracker implements ChangeTracker {
 
   async detect(claimId: string, initiativeId: string, collection?: string) {
     try {
-      const before = await this.#read<Moment>("claims", claimId);
-      if (!before) {
+      const moment = await this.#read<Moment>("claims", claimId);
+      if (!moment) {
         // Claimed before Atelier kept track, so start with the next result.
         await this.remember(claimId, initiativeId);
         return null;
       }
       const after = await this.#capture(initiativeId);
+      const { initiativeId: idBefore = initiativeId } = moment;
+      const before =
+        idBefore === initiativeId
+          ? moment
+          : // With another id, every page and record would look changed. The project is as it was.
+            { ...moment, workspace: after.workspace };
       const task: TaskChanges = {
         before,
         after,
@@ -187,7 +196,7 @@ export class GitChangeTracker implements ChangeTracker {
       this.#captureProject(),
       this.#captureInitiative(initiativeId),
     ]);
-    return { project, workspace };
+    return { project, workspace, initiativeId };
   }
 
   async #captureProject(): Promise<string | null> {
@@ -195,54 +204,68 @@ export class GitChangeTracker implements ChangeTracker {
     if (!project) return null;
     const { root, index } = project;
     const own = relative(root, this.#workspaceDir);
-    return this.#withIndex("project", index, async (env) => {
-      const git = (args: readonly string[], input?: string) =>
-        this.#git([`--work-tree=${root}`, ...args], { cwd: root, env, input });
-      // Git refuses to update an empty index, which a new repository has.
-      if (await git(["ls-files", "-z"])) {
-        await git([
-          "add",
-          "-u",
-          "--",
-          ".",
-          `:(exclude,literal)${own}`,
-          ...NO_DOTENV,
-        ]);
-      }
-      const listed = await git([
-        "ls-files",
-        "-z",
-        "--others",
-        "--exclude-standard",
-      ]);
-      const added: string[] = [];
-      for (const path of listed.split("\0")) {
-        // A path that ends with a slash is another repository.
-        if (!path || path.endsWith("/") || DOTENV_PATH.test(path)) continue;
-        if (path.startsWith(`${own}/`)) continue;
-        const info = await stat(join(root, path)).catch(() => null);
-        if (info && info.size <= MAX_NEW_FILE) added.push(path);
-      }
-      if (added.length > 0) {
-        await git(
-          [
-            "--literal-pathspecs",
+    return this.#withIndex(
+      join(this.#dir, "project.index"),
+      index,
+      async (env) => {
+        const git = (args: readonly string[], input?: string) =>
+          this.#git([`--work-tree=${root}`, ...args], {
+            cwd: root,
+            env,
+            input,
+          });
+        // Git refuses to update an empty index, which a new repository has.
+        if (await git(["ls-files", "-z"])) {
+          await git([
             "add",
-            "--pathspec-from-file=-",
-            "--pathspec-file-nul",
-          ],
-          added.join("\0"),
-        );
-      }
-      return (await git(["write-tree"])).trim();
-    });
+            "-u",
+            "--",
+            ".",
+            `:(exclude,literal)${own}`,
+            ...NO_DOTENV,
+          ]);
+        }
+        const listed = await git([
+          "ls-files",
+          "-z",
+          "--others",
+          "--exclude-standard",
+        ]);
+        const added: string[] = [];
+        for (const path of listed.split("\0")) {
+          // A path that ends with a slash is another repository.
+          if (!path || path.endsWith("/") || DOTENV_PATH.test(path)) continue;
+          if (path.startsWith(`${own}/`)) continue;
+          const info = await stat(join(root, path)).catch(() => null);
+          if (info && info.size <= MAX_NEW_FILE) added.push(path);
+        }
+        if (added.length > 0) {
+          await git(
+            [
+              "--literal-pathspecs",
+              "add",
+              "--pathspec-from-file=-",
+              "--pathspec-file-nul",
+            ],
+            added.join("\0"),
+          );
+        }
+        return (await git(["write-tree"])).trim();
+      },
+    );
   }
 
   async #captureInitiative(initiativeId: string): Promise<string> {
     const paths = ["pages", "records"]
       .map((name) => join("initiatives", initiativeId, name))
       .filter((path) => existsSync(join(this.#workspaceDir, path)));
-    return this.#withIndex(`initiative-${initiativeId}`, null, async (env) => {
+    const found = await this.#workspace.findInitiative(initiativeId);
+    if (!found) throw new Error(`Initiative "${initiativeId}" not found`);
+    const index = await localPath(
+      changesPlace(this.#workspaceDir),
+      found.localName,
+    );
+    return this.#withIndex(index, null, async (env) => {
       const git = (args: readonly string[]) =>
         this.#git([`--work-tree=${this.#workspaceDir}`, ...args], {
           cwd: this.#workspaceDir,
@@ -258,11 +281,10 @@ export class GitChangeTracker implements ChangeTracker {
    * remembers which files are unchanged, so only changed ones are read again.
    */
   async #withIndex<T>(
-    name: string,
+    last: string,
     seed: string | null,
     fn: (env: Record<string, string>) => Promise<T>,
   ): Promise<T> {
-    const last = join(this.#dir, `${name}.index`);
     const own = `${last}.${crypto.randomUUID().slice(0, 8)}.tmp`;
     try {
       const from = existsSync(last) ? last : seed;
@@ -283,7 +305,7 @@ export class GitChangeTracker implements ChangeTracker {
   }
 
   async #ensureRepository(): Promise<void> {
-    await this.#checkVersions();
+    await this.#workspace.checkVersions();
     const repository = join(this.#dir, "git");
     const project = await this.#findProject();
     if (!existsSync(join(repository, "HEAD"))) {
@@ -347,7 +369,7 @@ export class GitChangeTracker implements ChangeTracker {
   }
 
   async #write(kind: "claims" | "tasks", id: string, data: object) {
-    await this.#checkVersions();
+    await this.#workspace.checkVersions();
     await Bun.write(this.#file(kind, id), JSON.stringify(data));
   }
 

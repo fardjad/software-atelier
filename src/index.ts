@@ -7,9 +7,9 @@ export { PlaybookRegistry } from "./application/playbook-registry.ts";
 export type { DiagramSyntaxValidator } from "./application/ports/diagram-validator.ts";
 export type { EventBus, LiveEvent } from "./application/ports/event-bus.ts";
 export type {
+  InitiativeSnapshot,
   WorkspaceRepository,
-  WorkspaceSnapshot,
-} from "./application/ports/workspace-repository.ts";
+} from "./application/ports/repository.ts";
 export { type RunCliOptions, runCli } from "./cli.ts";
 export {
   resolveDocsDir,
@@ -30,7 +30,7 @@ export {
   type WorkspaceServerExtension,
   type WorkspaceServerExtensionContext,
 } from "./infrastructure/extensions/workspace-extensions.ts";
-export { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+export { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 export { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";
 export {
   createAtelierApp,

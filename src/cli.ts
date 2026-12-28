@@ -7,6 +7,11 @@ import {
   AtelierService,
   LISTENING_TTL_MS,
 } from "./application/atelier-service.ts";
+import {
+  InitiativeIdError,
+  InitiativeNotFoundError,
+  NoInitiativeError,
+} from "./application/initiative-errors.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import {
   findSource,
@@ -28,7 +33,7 @@ import {
   loadWorkspaceExtensions,
   registerExtensionPlaybooks,
 } from "./infrastructure/extensions/workspace-extensions.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
 import {
@@ -263,12 +268,12 @@ Core Commands:
   ack <signal-id> --summary <text> [--claim <claim-id>] [--verbose] [--workspace <dir>]
   renew <signal-id> --claim <claim-id> [--lease <minutes>] [--workspace <dir>]
   release <signal-id> [--claim <claim-id>] [--workspace <dir>]
-  init [--title <t>] [--goal <g>] [--playbook <id>] [--workspace <dir>]
+  init --title <t> [--id <initiative-id>] [--goal <g>] [--playbook <id>] [--workspace <dir>]
   update-config [--title <t>] [--goal <g>] [--phases p1,p2] [--workspace <dir>]
   list-playbooks [--workspace <dir>]
   list-templates [--workspace <dir>]
   list-initiatives [--workspace <dir>]
-  new-initiative --title <t> [--goal <g>] [--playbook <id>] [--workspace <dir>]
+  new-initiative --title <t> [--id <initiative-id>] [--goal <g>] [--playbook <id>] [--workspace <dir>]
   use-initiative --id <initiative-id> [--workspace <dir>]
   scaffold-docs [--phase <p>] [--workspace <dir>]
 
@@ -401,24 +406,54 @@ Options:
   const workspaceDir = resolveWorkspaceDir(values.workspace);
   const verbose = Boolean(values.verbose);
   const ifRevision = values["if-revision"];
-  const repo = new FilesystemWorkspaceRepository(workspaceDir, playbooks);
+  const repo = new FilesystemRepository(workspaceDir, playbooks);
   const events = new InMemoryEventBus();
   const service = new AtelierService(repo, events, {
     diagramValidator: new MermaidDiagramValidator(),
     playbooks,
     origin: command === "serve" ? "browser" : "cli",
-    changes: new GitChangeTracker(workspaceDir, () => repo.checkVersions()),
+    changes: new GitChangeTracker(workspaceDir, repo),
   });
 
   const extensions = await loadWorkspaceExtensions(workspaceDir);
   registerExtensionPlaybooks(service, extensions);
   await service.checkVersions();
 
-  if (values.initiative === undefined) return execute();
+  // A listener waits if its initiative is not here, so it looks for it by itself.
+  if (values.initiative === undefined || command === "listen") return execute();
   if (command && WORKSPACE_COMMANDS.has(command)) {
     throw new Error(`"${command}" does not take --initiative.`);
   }
   return service.inInitiative(values.initiative, execute);
+
+  async function listOfInitiatives(): Promise<string> {
+    const [known, refused] = await Promise.all([
+      service.listInitiatives(),
+      service.listRefusedInitiatives(),
+    ]);
+    const names = known.map((i) => `${i.id} (${i.title})`);
+    return [
+      names.length > 0
+        ? `There are: ${names.join(", ")}.`
+        : "This workspace has none.",
+      ...refused.map((r) => r.reason),
+    ].join(" ");
+  }
+
+  async function createInitiative(title: string): Promise<void> {
+    const initiative = await service
+      .createInitiative({
+        title,
+        ...(values.id ? { id: values.id } : {}),
+        ...(values.goal ? { goal: values.goal } : {}),
+        ...(values.playbook ? { playbookId: values.playbook } : {}),
+      })
+      .catch((err: unknown) => {
+        if (!(err instanceof InitiativeIdError)) throw err;
+        throw new Error(`${err.message} Set it with --id.`);
+      });
+    console.log(JSON.stringify(initiative, null, 2));
+  }
 
   async function execute(): Promise<void> {
     switch (command) {
@@ -450,16 +485,12 @@ Options:
           );
         }
         if (!values.initiative) {
-          const known = (await service.listInitiatives()).map(
-            (i) => `${i.id} (${i.title})`,
-          );
           throw new Error(
-            `Say with --initiative for which initiative the agent works: ${known.join(", ")}.`,
+            `Say with --initiative for which initiative the agent works. ${await listOfInitiatives()}`,
           );
         }
         const agent = {
           id: values.agent,
-          initiativeId: values.initiative,
           name: values.name?.trim() || values.agent,
           ...(values.role ? { roles: values.role } : {}),
           ...(target ? { target } : {}),
@@ -468,6 +499,9 @@ Options:
         const warned = new Set<string>();
         const loadedVersion = extensionFilesVersion(workspaceDir);
         let heldBack = false;
+        /** Its local name, so that another initiative with the same id does not get this agent. */
+        let localName: string | undefined;
+        let saidThatItWaits = false;
         for (;;) {
           if (isAbandoned()) return;
           if (
@@ -480,28 +514,69 @@ Options:
           }
           heldBack = false;
           await service.checkVersions();
-          if (Date.now() - announcedAt > LISTENING_TTL_MS / 3) {
-            await service.announceExternalAgent(agent);
-            announcedAt = Date.now();
-          }
-          const claimed = await service.claimNextPendingSignal(
-            target,
-            claimForMs,
-            (initiativeId) => {
-              heldBack = true;
-              if (warned.has(initiativeId)) return;
-              warned.add(initiativeId);
-              console.error(
-                `[atelier] Work from initiative "${initiativeId}" is held back because its Playbook is not loaded. It continues when the extension that provides it is fixed.`,
-              );
-            },
-            {
-              external: true,
-              initiativeId: agent.initiativeId,
-              agent: agent.id,
-              ...(values.role ? { roles: values.role } : {}),
-            },
+          const found = await service.findInitiative(
+            localName ?? values.initiative,
           );
+          if (!found) {
+            const others = await service.listInitiatives();
+            if (!localName && others.length > 0) {
+              throw new Error(
+                `There is no initiative "${values.initiative}". ${await listOfInitiatives()}`,
+              );
+            }
+            if (!saidThatItWaits) {
+              const sameId = others.some((i) => i.id === values.initiative);
+              console.error(
+                !localName
+                  ? `[atelier] This workspace has no initiative yet. Waiting for "${values.initiative}".`
+                  : sameId
+                    ? `[atelier] Another initiative has the id "${values.initiative}" now. Waiting for the one from before. Start the listener again to work for the new one.`
+                    : `[atelier] The initiative "${values.initiative}" is not here now, for example because of another branch. Waiting until it is back.`,
+              );
+            }
+            saidThatItWaits = true;
+            await Bun.sleep(400);
+            continue;
+          }
+          if (saidThatItWaits) {
+            console.error(`[atelier] The initiative "${found.id}" is here.`);
+            saidThatItWaits = false;
+          }
+          localName = found.localName;
+          const own = { ...agent, initiativeId: found.id };
+          const claim = async () => {
+            if (Date.now() - announcedAt > LISTENING_TTL_MS / 3) {
+              await service.announceExternalAgent(own);
+              announcedAt = Date.now();
+            }
+            return service.claimNextPendingSignal(
+              target,
+              claimForMs,
+              (initiativeId) => {
+                heldBack = true;
+                if (warned.has(initiativeId)) return;
+                warned.add(initiativeId);
+                console.error(
+                  `[atelier] Work from initiative "${initiativeId}" is held back because its Playbook is not loaded. It continues when the extension that provides it is fixed.`,
+                );
+              },
+              {
+                external: true,
+                initiativeId: own.initiativeId,
+                agent: agent.id,
+                ...(values.role ? { roles: values.role } : {}),
+              },
+            );
+          };
+          const claimed = await claim().catch((err: unknown) => {
+            // The branch changed just now. The next round says so.
+            if (
+              err instanceof InitiativeNotFoundError ||
+              err instanceof NoInitiativeError
+            )
+              return null;
+            throw err;
+          });
           if (claimed) {
             const { tasks: _tasks, ...signal } = claimed.signal;
             const payload = {
@@ -529,7 +604,7 @@ Options:
                   values.workspace,
                   target,
                   // With what the user changed in the meantime.
-                  await service.announceExternalAgent(agent),
+                  await service.announceExternalAgent(own),
                 ),
               },
             };
@@ -695,17 +770,24 @@ Options:
       }
 
       case "init": {
-        const cfg = await service.ensureInitialized(
-          values.title,
-          values.goal,
-          values.playbook,
-        );
-        console.log(JSON.stringify(cfg, null, 2));
+        const { title } = values;
+        if (!title) {
+          throw new Error(
+            'Usage: atelier init --title "<title>" [--id <id>] [--goal <goal>] [--playbook <id>]',
+          );
+        }
+        const [first] = await service.listInitiatives();
+        if (first) {
+          throw new Error(
+            `This workspace has an initiative already: "${first.id}" (${first.title}). Nothing was changed. To create another one, use atelier new-initiative --title "<title>".`,
+          );
+        }
+        await createInitiative(title);
         break;
       }
 
       case "update-config": {
-        const cfg = await service.updateConfig({
+        const initiative = await service.updateInitiative({
           ...(values.title ? { title: values.title } : {}),
           ...(values.goal ? { goal: values.goal } : {}),
           ...(values.phases
@@ -717,7 +799,7 @@ Options:
               }
             : {}),
         });
-        console.log(JSON.stringify(cfg, null, 2));
+        console.log(JSON.stringify(initiative, null, 2));
         break;
       }
 
@@ -734,27 +816,32 @@ Options:
       }
 
       case "list-initiatives": {
-        const list = await service.listInitiatives();
-        console.log(JSON.stringify({ initiatives: list }, null, 2));
+        const initiatives = await service.listInitiatives();
+        const refusedInitiatives = await service.listRefusedInitiatives();
+        console.log(
+          JSON.stringify(
+            {
+              initiatives,
+              ...(refusedInitiatives.length > 0 ? { refusedInitiatives } : {}),
+            },
+            null,
+            2,
+          ),
+        );
         break;
       }
 
       case "new-initiative": {
         if (!values.title) throw new Error("Required: --title <title>");
-        const cfg = await service.createInitiative({
-          title: values.title,
-          ...(values.goal ? { goal: values.goal } : {}),
-          ...(values.playbook ? { playbookId: values.playbook } : {}),
-        });
-        console.log(JSON.stringify(cfg, null, 2));
+        await createInitiative(values.title);
         break;
       }
 
       case "use-initiative": {
         const id = values.id ?? positionals[0];
         if (!id) throw new Error("Required: --id <initiative-id>");
-        const cfg = await service.switchInitiative(id);
-        console.log(JSON.stringify(cfg, null, 2));
+        const initiative = await service.openInitiative(id);
+        console.log(JSON.stringify(initiative, null, 2));
         break;
       }
 
@@ -1185,7 +1272,7 @@ Options:
       }
 
       case "validate": {
-        const report = await service.validateWorkspace();
+        const report = await service.validateInitiative();
         const failed =
           !report.valid || (values.strict && report.summary.warningCount > 0);
         if (values.format === "json" || failed) {
@@ -1308,7 +1395,7 @@ Options:
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="A read-only Software Atelier workspace for exploring project plans, decisions, and progress." />
-    <title>${snap.config.title} — Software Atelier</title>
+    <title>${snap.initiative.title} — Software Atelier</title>
     <link rel="stylesheet" href="./assets/styles.css" />
     ${extBundle?.css ? '<link rel="stylesheet" href="./assets/extensions.css" />' : ""}
     <script>window.__ATELIER_STATIC__ = ${staticPayload};</script>

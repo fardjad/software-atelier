@@ -177,8 +177,8 @@ export function GlobalSearchModal({
     if (!open) return null;
     const records = buildSearchRecords({
       docs: docsReport,
-      workspace: {
-        initiativeId: snapshot.activeInitiativeId,
+      initiative: {
+        initiativeId: snapshot.initiative.id,
         pages: snapshot.pages,
         records: snapshot.records,
         comments: snapshot.comments,

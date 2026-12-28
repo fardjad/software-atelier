@@ -5,7 +5,7 @@
 import type { DataUpgrade } from "../model/index.ts";
 
 /** The version of the data that Core stores. It does not change with every release. */
-export const CORE_DATA_VERSION = 3;
+export const CORE_DATA_VERSION = 4;
 
 /**
  * `git` is about the files in Git, and `local` about the files in `.local/` that all initiatives
@@ -62,5 +62,34 @@ export const CORE_UPGRADES: readonly CoreUpgrade[] = [
 - Fields of what you read: \`iterationStates\` is now \`pageStates\`, \`staleReasons\` is \`driftReasons\`, \`freshCount\` is \`upToDateCount\`, \`impactReport\` is \`impact\`, \`verdict\` and \`overallVerdict\` of Atelier Impact are \`outcome\`, \`verdictOverridden\` is \`outcomeOverridden\`, \`telemetry\` is \`numbers\`, \`medianPickupMs\` is \`medianTimeToClaimMs\`, \`p90PickupMs\` is \`p90TimeToClaimMs\`, \`pickupMs\` is \`timeToClaimMs\`, \`driftFresh\` is \`upToDateCount\`, \`driftStale\` is \`driftedCount\`, \`metric\` of a measure is \`name\`, and its \`source\` \`auto-telemetry\` is \`calculated\`. In a search result, \`docRelPath\` is \`docsPath\`, and the kind \`doc\` is \`docs\`.
 - Signals: \`emitSignal\` takes no \`mode\` any more. The status \`acknowledged\` is now \`claimed\`, \`acknowledgedAt\` is \`claimedAt\`, and \`leaseMs\` is \`claimForMs\`. Several comments in one signal have the action \`comment\` instead of \`batch-comments\`, also in \`auto\` of the roles. In a source of tasks, \`ackMeansDone\` is \`finishesWithSignal\`.
 - A collection has no \`driftWeight\` any more. Nothing used it.`,
+  },
+  {
+    to: 4,
+    git: `
+- Each initiative gets an id that people can read. The id is the name of its folder in \`initiatives/\`. Change only ids that Atelier chose by itself, such as \`ws-1a2b3c4d\`. Make the new one from the title, such as \`payment-api\` from "Payment API". It has lowercase letters, digits, and single hyphens between them, and at most 50 characters. No other initiative in the workspace may have it.
+  - If the title is \`Untitled Initiative\`, ask the user for an id.
+  - The same initiative can be on several branches, and it needs the same id on all of them. It is the same one if \`createdAt\` in its \`workspace.json\` is the same. So look for it before you choose an id, and use the id that it has already:
+    - In \`.local/versions.json\`, a name can end with this time. \`payment-api-20261219T185606388Z\` is the initiative \`payment-api\` with the \`createdAt\` \`2026-12-19T18:56:06.388Z\`.
+    - On other branches, \`git log --all --format= --name-only -- '<path of this folder>/initiatives/*/initiative.json' | sort -u\` lists the files of initiatives that have a new id. Find the last commit of each with \`git log --all -1 --format=%H -- <file>\`, and compare \`createdAt\` in \`git show <commit>:<file>\`.
+- Rename the folder of the initiative to the new id. Then rename \`workspace.json\` in it to \`initiative.json\`, and remove the field \`id\` from this file. Do not change \`createdAt\`, because it identifies the initiative.
+- Leave old ids in the texts of pages, records, and comments as they are. They are history.`,
+    local: `
+- Everything in \`.local/\` that belongs to an initiative now has a local name instead of the id. It is \`<id>-<time>\`, and the time is \`createdAt\` of the initiative without \`-\`, \`:\`, and \`.\`, such as \`payment-api-20261219T185606388Z\`. First, make a list with the local name for each old id that occurs in \`.local/\`:
+  - If you renamed the initiative above, use its new id.
+  - If the old id is not in \`initiatives/\`, somebody upgraded the initiative on another machine, or it is on another branch. Find its \`createdAt\` in Git: \`git log --all -1 --format=%H -- '<path of this folder>/initiatives/<old id>/workspace.json'\` shows the last commit with this file. Read the file with \`git show <commit>:<file>\`, or with \`git show <commit>^:<file>\` if this commit renamed or deleted it. If an initiative in \`initiatives/\` has the same \`createdAt\`, use its id. Otherwise, use the old id. Atelier changes it later if that is necessary.
+  - If Git does not know the old id at all, leave its data as it is, and tell the user.
+- Rename the folders \`.local/initiatives/<old id>\` and \`.local/agents/runs/<old id>\`, and the files \`.local/agents/usage/<old id>.jsonl\`.
+- In \`.local/signals.json\`, \`.local/inbox.json\`, and \`.local/agents/external.json\`, rename the field \`initiativeId\` of each entry to \`initiative\`, and use the local name as its value. If a signal has no \`initiativeId\`, it belongs to the initiative with the comment that is its \`source\`. If an entry of the inbox has none, it belongs to the initiative of the signal in its \`signalId\`. If there is only one initiative, use that one. Otherwise ask the user.
+- Replace the content of \`.local/agents/active.json\` with \`{}\`. It only says which agents run now.
+- In \`.local/agents/personal.json\`, the keys at the top are old ids. Replace them with local names.
+- Replace the content of \`.local/state.json\` with \`{"openInitiative": "<local name>"}\`, for the initiative that \`activeInitiativeId\` named.
+- In \`.local/agents/changes/\`, delete each \`initiative-<old id>.index\`. For each task in \`.local/signals.json\` with the status \`running\`, add the field \`"initiativeId": "<old id>"\` to \`claims/<claimId of the task>.json\`. Otherwise, all pages and records look changed by that task. Leave \`tasks/\` as it is, because the old ids there are paths in saved states of Git.
+- The names of keys and logins in the password store of the system changed too, and nothing converts them. Do not read them. Tell the user to enter the keys for models and the logins for MCP servers again in Agents > Connections, and that these old entries of the service \`software-atelier\` can be deleted: \`<old id>\`, \`<old id>/<role>\` if a role had a key of its own, and names that start with \`<old id>/mcp/\`.
+- External agents listen for one initiative, so they need its new id. Tell the user to connect them again with the prompt from the page Agents, or to use \`--initiative <new id>\` in the command that they had.`,
+    extensions: `
+- Types: \`WorkspaceConfig\` is now \`Initiative\`, \`WorkspaceSnapshot\` is \`InitiativeSnapshot\`, \`SearchableWorkspaceSnapshot\` is \`SearchableInitiative\`, \`WorkspaceValidationInput\` is \`ValidationInput\`, \`WorkspaceValidationSummary\` is \`ValidationSummary\`, and \`WorkspaceValidationReport\` is \`ValidationReport\`.
+- Functions: \`evaluateWorkspaceValidation\` is now \`evaluateValidation\`, and \`searchWorkspace\` is \`searchInitiative\`. In \`AtelierService\`, \`getConfig\` is \`getInitiative\`, \`updateConfig\` is \`updateInitiative\`, \`switchInitiative\` is \`openInitiative\`, and \`validateWorkspace\` is \`validateInitiative\`. \`ensureInitialized\` is gone, because Atelier does not create an initiative by itself any more.
+- Fields: \`config\` of a snapshot, and of the state that an operation reads, is now \`initiative\`. \`activeInitiativeId\` of a snapshot is \`initiative.id\`.
+- The route \`/api/initiatives/<id>/activate\` is now \`/api/initiatives/<id>/open\`.`,
   },
 ];

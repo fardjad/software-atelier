@@ -16,7 +16,7 @@ import {
 } from "../src/testing/model-service.ts";
 
 interface Snapshot {
-  readonly activeInitiativeId: string;
+  readonly initiative: { readonly id: string };
   readonly signals: readonly {
     readonly tasks?: readonly {
       readonly status: string;
@@ -206,7 +206,7 @@ try {
     const res = await fetch(`${url}/api/snapshot`).catch(() => null);
     return res?.ok ? ((await res.json()) as Snapshot) : undefined;
   };
-  const { activeInitiativeId: id } = await until("the web app", snapshot);
+  const { id } = (await until("the web app", snapshot)).initiative;
   const api = async (method: string, path: string, body: object) => {
     const res = await fetch(`${url}/api/${path}`, {
       method,

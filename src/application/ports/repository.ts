@@ -9,6 +9,7 @@ import type {
   ExternalAgent,
   ExternalAgentState,
   InboxEntry,
+  Initiative,
   InitiativeDriftReport,
   InitiativeSummary,
   Iteration,
@@ -22,18 +23,29 @@ import type {
   RoleSettings,
   Signal,
   StoredImpact,
-  WorkspaceConfig,
-  WorkspaceValidationReport,
+  ValidationReport,
 } from "../../model/index.ts";
 import type { KnownTools } from "../agent-tools.ts";
 
-export interface WorkspaceSnapshot {
-  readonly config: WorkspaceConfig;
-  /** The initiative this snapshot shows. */
-  readonly activeInitiativeId: string;
+/** An initiative that is in the workspace, but cannot be used until somebody changes its files. */
+export interface RefusedInitiative {
+  readonly id: string;
+  readonly reason: string;
+}
+
+/** An initiative, with the name that its data on this machine has. */
+export interface InitiativeRef {
+  readonly id: string;
+  readonly localName: string;
+}
+
+export interface InitiativeSnapshot {
+  /** The initiative that this shows. */
+  readonly initiative: Initiative;
   /** The initiative that is open for everyone who does not name one. */
   readonly openInitiativeId: string;
   readonly initiatives: readonly InitiativeSummary[];
+  readonly refusedInitiatives: readonly RefusedInitiative[];
   readonly playbooks: readonly Playbook[];
   readonly playbook: Playbook;
   readonly templates: readonly PageTemplate[];
@@ -54,7 +66,7 @@ export interface WorkspaceSnapshot {
   readonly pageStates: Readonly<Record<string, PageState>>;
   readonly iterations: readonly Iteration[];
   readonly impact: EvaluatedImpact;
-  readonly validation: WorkspaceValidationReport;
+  readonly validation: ValidationReport;
   /** The built-in agents of this initiative, and which of them run now. */
   readonly agents?: {
     readonly catalog: RoleCatalog;
@@ -66,6 +78,7 @@ export interface WorkspaceSnapshot {
   readonly taskHoldups?: Readonly<Record<string, string>>;
 }
 
+/** What all initiatives share, and which ones there are. */
 export interface WorkspaceRepository {
   /**
    * Runs a read-modify-write sequence while holding the workspace write lock, which excludes
@@ -78,36 +91,70 @@ export interface WorkspaceRepository {
 
   /** Throws a `WorkspaceVersionError` if the stored data is older or newer than this program. */
   checkVersions(): Promise<void>;
-
-  ensureInitialized(
-    title?: string,
-    goal?: string,
-    playbookId?: string,
-  ): Promise<WorkspaceConfig>;
-  getSnapshot(): Promise<WorkspaceSnapshot>;
+  /** The same for the data of one initiative on this machine. Also fails if it was deleted. */
+  checkLocalData(localName: string): Promise<void>;
 
   listInitiatives(): Promise<readonly InitiativeSummary[]>;
-  /** The named initiative inside `runInInitiative`, otherwise the open one. */
-  getActiveInitiativeId(): Promise<string>;
-  getOpenInitiativeId(): Promise<string>;
+  listRefusedInitiatives(): Promise<readonly RefusedInitiative[]>;
+  /** Null if it is not here. Fails if it cannot be used. */
+  findInitiative(idOrName: string): Promise<InitiativeRef | null>;
+  /** Null if there is none. */
+  getOpenInitiativeId(): Promise<string | null>;
   /** Opens an initiative for everyone who does not name one. */
-  setActiveInitiativeId(id: string): Promise<void>;
+  openInitiative(id: string): Promise<void>;
   /** Makes every read and save inside `fn` use this initiative, without opening it. */
-  runInInitiative<T>(id: string, fn: () => Promise<T>): Promise<T>;
+  runInInitiative<T>(idOrName: string, fn: () => Promise<T>): Promise<T>;
   createInitiative(input: {
     readonly title: string;
     readonly goal: string;
-    readonly playbookId: string;
-  }): Promise<WorkspaceConfig>;
-  deleteInitiative(id: string): Promise<void>;
+    readonly playbookId?: string;
+    readonly id?: string;
+  }): Promise<Initiative>;
+  /** Also deletes everything about it on this machine. */
+  deleteInitiative(idOrName: string): Promise<void>;
 
+  listPlaybooks(): Promise<readonly Playbook[]>;
   listExtensionPlaybooks(): Promise<readonly Playbook[]>;
   listExtensionTemplatesByPlaybook(): Promise<
     Readonly<Record<string, readonly PageTemplate[]>>
   >;
 
-  getConfig(): Promise<WorkspaceConfig>;
-  saveConfig(config: WorkspaceConfig): Promise<void>;
+  listSignals(): Promise<readonly Signal[]>;
+  saveSignals(signals: readonly Signal[]): Promise<void>;
+  /** The built-in agents that run, by initiative. An entry can be expired. */
+  getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>>;
+  /** The agents that the user runs, for all initiatives. */
+  getExternalAgents(): Promise<readonly ExternalAgent[]>;
+  saveExternalAgents(agents: readonly ExternalAgent[]): Promise<void>;
+  /** The skills and MCP servers that agents found on this machine. */
+  getKnownTools(): Promise<KnownTools>;
+  saveKnownTools(known: KnownTools): Promise<void>;
+  /** Those of an initiative, which can be on another branch now. */
+  getActiveAgentsOf(localName: string): Promise<ActiveAgents | null>;
+  /** Null means that they stopped. */
+  saveActiveAgents(
+    localName: string,
+    active: ActiveAgents | null,
+  ): Promise<void>;
+
+  /** The names of what controllers saved for an initiative in the password store. */
+  listSavedKeys(localName: string): Promise<readonly string[]>;
+  saveSavedKeys(localName: string, names: readonly string[]): Promise<void>;
+  /** The same for deleted initiatives, by local name. */
+  listKeysOfDeleted(): Promise<Readonly<Record<string, readonly string[]>>>;
+  forgetKeysOfDeleted(
+    localName: string,
+    names: readonly string[],
+  ): Promise<void>;
+}
+
+/** The content of one initiative: the named one inside `runInInitiative`, otherwise the open one. */
+export interface InitiativeRepository {
+  /** Fails if there is no initiative. */
+  currentInitiativeId(): Promise<string>;
+  getSnapshot(): Promise<InitiativeSnapshot>;
+  getInitiative(): Promise<Initiative>;
+  saveInitiative(initiative: Initiative): Promise<void>;
 
   listPages(): Promise<readonly Page[]>;
   savePage(page: Page): Promise<void>;
@@ -128,13 +175,6 @@ export interface WorkspaceRepository {
   listInbox(): Promise<readonly InboxEntry[]>;
   saveInbox(entries: readonly InboxEntry[]): Promise<void>;
 
-  listSignals(): Promise<readonly Signal[]>;
-  saveSignals(signals: readonly Signal[]): Promise<void>;
-  /** The built-in agents that run, by initiative. An entry can be expired. */
-  getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>>;
-  /** The agents that the user runs, for all initiatives. */
-  getExternalAgents(): Promise<readonly ExternalAgent[]>;
-  saveExternalAgents(agents: readonly ExternalAgent[]): Promise<void>;
   /** What the current initiative saved for each agent, without values that are not set. */
   getSharedRoleSettings(): Promise<
     Readonly<Record<string, Partial<RoleSettings>>>
@@ -151,12 +191,6 @@ export interface WorkspaceRepository {
     roleId: string,
     settings: PersonalSettings,
   ): Promise<void>;
-  /** The skills and MCP servers that agents found on this machine. */
-  getKnownTools(): Promise<KnownTools>;
-  saveKnownTools(known: KnownTools): Promise<void>;
-  saveActiveAgents(
-    active: Readonly<Record<string, ActiveAgents>>,
-  ): Promise<void>;
 
   getDependencyBaseline(): Promise<DependencyBaseline>;
   saveDependencyBaseline(baseline: DependencyBaseline): Promise<void>;
@@ -167,5 +201,7 @@ export interface WorkspaceRepository {
   listIterations(): Promise<readonly Iteration[]>;
   saveIteration(iteration: Iteration): Promise<void>;
 }
+
+export type Repository = WorkspaceRepository & InitiativeRepository;
 
 export type { CollectionSpec };

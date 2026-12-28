@@ -33,8 +33,8 @@ export function ConnectAgent({
     name,
     roles: all.filter((r) => chosen.includes(r.id)),
     initiative: {
-      id: snapshot.activeInitiativeId,
-      title: snapshot.config.title,
+      id: snapshot.initiative.id,
+      title: snapshot.initiative.title,
     },
     workspaceDir: snapshot.workspaceDir ?? ".atelier",
     url: window.location.origin,

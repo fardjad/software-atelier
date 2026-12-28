@@ -1,4 +1,7 @@
-import type { WorkspaceSnapshot } from "../../../application/ports/workspace-repository.ts";
+import type {
+  InitiativeSnapshot,
+  RefusedInitiative,
+} from "../../../application/ports/repository.ts";
 import type {
   CollectionRecord,
   Comment,
@@ -18,12 +21,20 @@ import type {
   SearchRecordKind,
   SearchResultGroup,
   SignalAction,
-  WorkspaceValidationReport,
+  ValidationReport,
+} from "../../../model/index.ts";
+import {
+  findLocalName,
+  type Initiative,
+  type InitiativeSummary,
+  localNameOf,
+  type Playbook,
 } from "../../../model/index.ts";
 import type { Entry } from "../../agents/model.ts";
+import { renameDrafts } from "./drafts.ts";
 import { getShownInitiative, setShownInitiative } from "./shown-initiative.ts";
 
-export interface ClientSnapshot extends WorkspaceSnapshot {
+export interface ClientSnapshot extends InitiativeSnapshot {
   readonly selfDev: boolean;
   /** The folder of the workspace on this machine. */
   readonly workspaceDir?: string;
@@ -80,16 +91,29 @@ export class VersionsDiffer extends Error {
   }
 }
 
-function versionsDifferIn(detail: string): VersionsDiffer | null {
+/** There is no initiative to show. */
+export class NoInitiative extends Error {}
+/** The initiative that this tab shows was deleted, or is on another branch. */
+class InitiativeNotFound extends Error {}
+/** The id for a new initiative is taken or not valid. */
+class IdProblem extends Error {}
+
+/** What the server says about a request that failed. */
+function problemIn(detail: string): Error | null {
   try {
     const body = JSON.parse(detail) as {
       readonly error?: string;
       readonly versionsDiffer?: boolean;
       readonly prompt?: string;
+      readonly noInitiative?: boolean;
+      readonly initiativeNotFound?: boolean;
+      readonly idProblem?: boolean;
     };
-    return body.versionsDiffer
-      ? new VersionsDiffer(body.error ?? "", body.prompt)
-      : null;
+    const { error = "" } = body;
+    if (body.versionsDiffer) return new VersionsDiffer(error, body.prompt);
+    if (body.noInitiative) return new NoInitiative(error);
+    if (body.initiativeNotFound) return new InitiativeNotFound(error);
+    return body.idProblem ? new IdProblem(error) : null;
   } catch {
     return null;
   }
@@ -104,8 +128,8 @@ async function requestJson(url: string, init?: RequestInit): Promise<Response> {
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     if (res.status === 409) throw new RevisionConflict(detail);
-    const differ = versionsDifferIn(detail);
-    if (differ) throw differ;
+    const problem = problemIn(detail);
+    if (problem) throw problem;
     throw new Error(
       `Request failed (${res.status}): ${detail || res.statusText}`,
     );
@@ -121,24 +145,41 @@ export async function fetchSnapshot(): Promise<ClientSnapshot> {
   const requested = getShownInitiative();
   const res = await requestJson("/api/snapshot", { cache: "no-store" }).catch(
     (err: unknown) => {
-      // Someone deleted the initiative this tab shows, so show the open one.
-      if (!requested || !/Initiative .* not found/.test(String(err))) throw err;
+      // The initiative that this tab shows is not there any more, so show the open one.
+      if (!requested || !(err instanceof InitiativeNotFound)) throw err;
       if (getShownInitiative() === requested) setShownInitiative(null);
       return requestJson("/api/snapshot", { cache: "no-store" });
     },
   );
   const snapshot = (await res.json()) as ClientSnapshot;
-  if (!getShownInitiative()) setShownInitiative(snapshot.activeInitiativeId);
+  const name = localNameOf(snapshot.initiative);
+  const shown = getShownInitiative();
+  if (!shown) setShownInitiative(name);
+  else if (shown !== name && findLocalName(name, [shown])) {
+    // It has another id now, for example because somebody changed it in Git.
+    renameDrafts(shown, name);
+    setShownInitiative(name);
+  }
   return snapshot;
 }
 
-export async function fetchValidation(): Promise<WorkspaceValidationReport> {
+/** Works without an initiative too. */
+export async function fetchInitiatives(): Promise<{
+  readonly initiatives: readonly InitiativeSummary[];
+  readonly refusedInitiatives: readonly RefusedInitiative[];
+  readonly playbooks: readonly Playbook[];
+}> {
+  const res = await requestJson("/api/initiatives", { cache: "no-store" });
+  return res.json();
+}
+
+export async function fetchValidation(): Promise<ValidationReport> {
   if (isStaticReadOnlyMode()) {
     const snap = await fetchSnapshot();
     return snap.validation;
   }
   const res = await requestJson("/api/validation", { cache: "no-store" });
-  return (await res.json()) as WorkspaceValidationReport;
+  return (await res.json()) as ValidationReport;
 }
 
 export async function fetchDocsExplorer(): Promise<DocsExplorerReport> {
@@ -148,7 +189,7 @@ export async function fetchDocsExplorer(): Promise<DocsExplorerReport> {
   return (await res.json()) as DocsExplorerReport;
 }
 
-export async function searchWorkspace(input: {
+export async function searchInitiative(input: {
   readonly query: string;
   readonly scope?: "all" | "docs" | "workspace";
   readonly path?: string;
@@ -185,7 +226,7 @@ export async function searchWorkspace(input: {
   };
 }
 
-export async function patchConfig(patch: {
+export async function patchInitiative(patch: {
   readonly title?: string;
   readonly goal?: string;
   readonly enabledPhases?: readonly PhaseId[];
@@ -228,6 +269,7 @@ export async function readAgentRecord(
 
 export async function createInitiative(input: {
   readonly title: string;
+  readonly id: string;
   readonly goal?: string;
   readonly playbookId?: string;
 }): Promise<void> {
@@ -236,14 +278,15 @@ export async function createInitiative(input: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  setShownInitiative(((await res.json()) as { readonly id: string }).id);
+  setShownInitiative(localNameOf((await res.json()) as Initiative));
 }
 
-export async function activateInitiative(id: string): Promise<void> {
-  await requestJson(`/api/initiatives/${encodeURIComponent(id)}/activate`, {
-    method: "POST",
-  });
-  setShownInitiative(id);
+export async function openInitiative(
+  initiative: Pick<Initiative, "id" | "createdAt">,
+): Promise<void> {
+  const id = encodeURIComponent(initiative.id);
+  await requestJson(`/api/initiatives/${id}/open`, { method: "POST" });
+  setShownInitiative(localNameOf(initiative));
 }
 
 export async function deleteInitiative(id: string): Promise<void> {

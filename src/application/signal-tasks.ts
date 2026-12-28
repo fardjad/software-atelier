@@ -29,7 +29,7 @@ import {
 } from "../model/index.ts";
 import { earlierChanges } from "./earlier-changes.ts";
 import type { ChangeTracker, DetectedChanges } from "./ports/change-tracker.ts";
-import type { WorkspaceRepository } from "./ports/workspace-repository.ts";
+import type { Repository } from "./ports/repository.ts";
 import { allDependencies, contextText } from "./source-overview.ts";
 import {
   artifactOf,
@@ -58,7 +58,7 @@ const isAwaitedBy = (task: Task, ref: RecordRef): boolean =>
 
 /** What tasks need from the service that owns the workspace. */
 export interface TaskHost {
-  readonly repo: WorkspaceRepository;
+  readonly repo: Repository;
   readonly changes?: ChangeTracker | undefined;
   readonly notify: (reason: string) => void;
   readonly inInitiative: <T>(id: string, fn: () => Promise<T>) => Promise<T>;
@@ -145,7 +145,7 @@ const expiredEdits = (signals: readonly Signal[], now: number) =>
       t.editsProjectFiles &&
       t.claimId &&
       isTaskClaimable(t, now)
-        ? [{ claimId: t.claimId, initiativeId: s.initiativeId ?? "" }]
+        ? [{ claimId: t.claimId, initiativeId: s.initiativeId }]
         : [],
     ),
   );
@@ -190,7 +190,7 @@ export interface FinishOutcome {
 }
 
 const signalGone = (what: string): string =>
-  `${what} is not there any more, for example because its initiative was deleted. Nothing was saved. Stop here.`;
+  `${what} is not there. Its initiative was deleted, or it is on another branch. Nothing was saved. Stop here.`;
 
 /** Hands out the work in signals and saves what came of it. Every method takes the write lock. */
 export class SignalTasks {
@@ -202,7 +202,7 @@ export class SignalTasks {
     this.#host = host;
   }
 
-  get #repo(): WorkspaceRepository {
+  get #repo(): Repository {
     return this.#host.repo;
   }
 
@@ -210,7 +210,7 @@ export class SignalTasks {
     readonly signalTarget?: SignalTarget;
     readonly items: readonly SignalItem[];
   }): Promise<Signal> {
-    const signal = newSignal(input, await this.#repo.getActiveInitiativeId());
+    const signal = newSignal(input, await this.#repo.currentInitiativeId());
     await this.#repo.saveSignals([...(await this.#repo.listSignals()), signal]);
     this.#host.notify("signal-emitted");
     return signal;
@@ -219,7 +219,7 @@ export class SignalTasks {
   /** Sends one request, unless its source already has an unfinished task. */
   async emitOnce(item: SignalItem): Promise<boolean> {
     const input = { items: [item] };
-    const signal = newSignal(input, await this.#repo.getActiveInitiativeId());
+    const signal = newSignal(input, await this.#repo.currentInitiativeId());
     if (isRequested(await this.#repo.listSignals(), signal)) return false;
     await this.emit(input);
     return true;
@@ -227,7 +227,7 @@ export class SignalTasks {
 
   /** True if a task in this initiative continues once an agent receives this record. */
   async isAwaited(ref: RecordRef): Promise<boolean> {
-    const initiativeId = await this.#repo.getActiveInitiativeId();
+    const initiativeId = await this.#repo.currentInitiativeId();
     return (await this.#repo.listSignals()).some(
       (s) =>
         s.initiativeId === initiativeId &&
@@ -240,7 +240,7 @@ export class SignalTasks {
 
   /** The execution that the last task of a source belongs to, if that task was not done. */
   async openExecution({ kind, id }: TaskSource): Promise<string | undefined> {
-    const initiativeId = await this.#repo.getActiveInitiativeId();
+    const initiativeId = await this.#repo.currentInitiativeId();
     for (const signal of (await this.#repo.listSignals()).toReversed()) {
       if (signal.initiativeId !== initiativeId) continue;
       const index = signal.tasks.findIndex(
@@ -256,7 +256,7 @@ export class SignalTasks {
 
   /** Ids of the sources of this kind, in this initiative, that still have an unfinished task. */
   async unfinishedSources(kind: string): Promise<readonly string[]> {
-    const initiativeId = await this.#repo.getActiveInitiativeId();
+    const initiativeId = await this.#repo.currentInitiativeId();
     return (await this.#repo.listSignals()).flatMap((s) =>
       s.initiativeId === initiativeId
         ? s.tasks.flatMap((t) =>
@@ -398,7 +398,7 @@ export class SignalTasks {
         const chosen = await choose(signal);
         if (chosen.size === 0) continue;
         if (!(await this.#in(signal, this.#host.currentPlaybook))) {
-          onSkipped?.(signal.initiativeId ?? "");
+          onSkipped?.(signal.initiativeId);
           continue;
         }
         const answers = signal.tasks.flatMap((t, i) =>
@@ -443,7 +443,7 @@ export class SignalTasks {
         {
           id,
           signalTarget: "workspace",
-          initiativeId: await this.#repo.getActiveInitiativeId(),
+          initiativeId: await this.#repo.currentInitiativeId(),
           items,
           status: "pending",
           createdAt: now,
@@ -969,28 +969,8 @@ export class SignalTasks {
     });
   }
 
-  /**
-   * Finds the initiative of a signal that was sent before signals recorded it: the one that has
-   * its comment, or else the open one.
-   */
-  async initiativeOf(signal: Signal): Promise<string> {
-    if (signal.initiativeId) return signal.initiativeId;
-    const commentIds = signal.tasks.flatMap((t) =>
-      t.source?.kind === "comment" ? [t.source.id] : [],
-    );
-    for (const { id } of await this.#repo.listInitiatives()) {
-      for (const commentId of commentIds) {
-        const comment = await this.#repo.runInInitiative(id, () =>
-          this.#repo.getComment(commentId),
-        );
-        if (comment) return id;
-      }
-    }
-    return this.#repo.getOpenInitiativeId();
-  }
-
   async #in<T>(signal: Signal, fn: () => Promise<T>): Promise<T> {
-    return this.#host.inInitiative(await this.initiativeOf(signal), fn);
+    return this.#host.inInitiative(signal.initiativeId, fn);
   }
 
   #find(signals: readonly Signal[], id: string): Signal {
@@ -1172,7 +1152,7 @@ export class SignalTasks {
       if (!(handler?.overview && result !== "skipped") && !editsProjectFiles) {
         return null;
       }
-      const id = await this.#repo.getActiveInitiativeId();
+      const id = await this.#repo.currentInitiativeId();
       return changes.detect(claimId, id, handler?.collection);
     });
   }
@@ -1255,7 +1235,7 @@ export class SignalTasks {
 
   /** The sources of a kind that agents can read about, or of all kinds, in this initiative. */
   async overview(kind?: string): Promise<readonly SourceOverview[]> {
-    const initiativeId = await this.#repo.getActiveInitiativeId();
+    const initiativeId = await this.#repo.currentInitiativeId();
     const running = new Set(
       (await this.#repo.listSignals())
         .filter((s) => s.initiativeId === initiativeId)
@@ -1322,7 +1302,7 @@ export class SignalTasks {
       }
       await this.#host.changes?.remember(
         work.claimId,
-        await this.#repo.getActiveInitiativeId(),
+        await this.#repo.currentInitiativeId(),
       );
       const records = await this.#records();
       const items: TaskDelivery[] = [];
@@ -1426,9 +1406,6 @@ export class SignalTasks {
   }
 
   async #refresh(signals: readonly Signal[]): Promise<Signal[]> {
-    const known = new Set(
-      (await this.#repo.listInitiatives()).map((i) => i.id),
-    );
     const out: Signal[] = [];
     const replacements: Signal[] = [];
     for (const signal of signals) {
@@ -1437,35 +1414,25 @@ export class SignalTasks {
         out.push(signal);
         continue;
       }
-      const initiativeId = await this.initiativeOf(signal);
-      const next = known.has(initiativeId)
-        ? await this.#host.inInitiative(initiativeId, async () => {
-            if (!(await this.#host.currentPlaybook())) return tasks;
-            const refreshed: Task[] = [];
-            for (const [i, task] of tasks.entries()) {
-              const next = isLostMessage(signal.items[i], task)
-                ? closeTask(task, INSTANCE_GONE)
-                : await this.#refreshTask(task);
-              refreshed.push(next);
-              if (next === task || next.status !== "closed") continue;
-              const item = await this.#replacement(
-                task,
-                signal.items[i]?.agent,
-              );
-              if (item) {
-                replacements.push(newSignal({ items: [item] }, initiativeId));
-              }
-            }
-            return refreshed;
-          })
-        : // It can be on another branch, and its work goes on when it is back.
-          tasks;
-      const changed =
-        signal.initiativeId !== initiativeId ||
-        next.some((t, i) => t !== tasks[i]);
-      out.push(
-        changed ? updateTasks({ ...signal, initiativeId }, next) : signal,
-      );
+      const { initiativeId } = signal;
+      const next = await this.#host.inInitiative(initiativeId, async () => {
+        if (!(await this.#host.currentPlaybook())) return tasks;
+        const refreshed: Task[] = [];
+        for (const [i, task] of tasks.entries()) {
+          const next = isLostMessage(signal.items[i], task)
+            ? closeTask(task, INSTANCE_GONE)
+            : await this.#refreshTask(task);
+          refreshed.push(next);
+          if (next === task || next.status !== "closed") continue;
+          const item = await this.#replacement(task, signal.items[i]?.agent);
+          if (item) {
+            replacements.push(newSignal({ items: [item] }, initiativeId));
+          }
+        }
+        return refreshed;
+      });
+      const changed = next.some((t, i) => t !== tasks[i]);
+      out.push(changed ? updateTasks(signal, next) : signal);
     }
     for (const signal of replacements) {
       if (!isRequested(out, signal)) out.push(signal);
@@ -1522,7 +1489,7 @@ export class SignalTasks {
       }).catch(() => null); // The initiative is gone.
       if (!next) continue;
       const item = { ...next, source: { kind: next.source?.kind ?? kind, id } };
-      signals.push(newSignal({ items: [item] }, signal.initiativeId ?? ""));
+      signals.push(newSignal({ items: [item] }, signal.initiativeId));
       this.#host.notify("signal-emitted");
     }
   }
@@ -1560,7 +1527,6 @@ export class SignalTasks {
   ): Promise<TaskRouting> {
     return new TaskRouting({
       signals,
-      initiatives: (await this.#repo.listInitiatives()).map((i) => i.id),
       now,
       active: await this.#repo.getActiveAgents(),
       external: await this.#repo.getExternalAgents(),
@@ -1585,7 +1551,7 @@ export class SignalTasks {
   async waitingForAgents(): Promise<readonly WaitingTask[]> {
     const signals = await this.#repo.listSignals();
     const routing = await this.#routing(signals);
-    const initiativeId = await this.#repo.getActiveInitiativeId();
+    const initiativeId = await this.#repo.currentInitiativeId();
     const found: WaitingTask[] = [];
     for (const signal of signals) {
       if (signal.initiativeId !== initiativeId) continue;
@@ -1618,7 +1584,7 @@ export class SignalTasks {
   async holdups(): Promise<Readonly<Record<string, string>>> {
     const signals = await this.#repo.listSignals();
     const routing = await this.#routing(signals);
-    const initiativeId = await this.#repo.getActiveInitiativeId();
+    const initiativeId = await this.#repo.currentInitiativeId();
     const reasons: Record<string, string> = {};
     for (const signal of signals) {
       if (signal.initiativeId !== initiativeId) continue;
@@ -1712,7 +1678,7 @@ export class SignalTasks {
       });
       await this.#host.changes?.remember(
         claimId,
-        await this.#repo.getActiveInitiativeId(),
+        await this.#repo.currentInitiativeId(),
       );
       return left;
     });
@@ -1894,7 +1860,7 @@ export class SignalTasks {
         summary: result.summary ?? "Your answer is needed to continue.",
         phase: first?.phase ?? "default",
         ...(first?.target?.id ? { targetId: first.target.id } : {}),
-        initiativeId: await this.#repo.getActiveInitiativeId(),
+        initiativeId: await this.#repo.currentInitiativeId(),
         ...(result.kind === "failed" ||
         result.kind === "skipped" ||
         result.kind === "waiting"

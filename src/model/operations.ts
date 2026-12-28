@@ -1,21 +1,21 @@
 import type { CollectionRecordsMap } from "./collections.ts";
 import type { ArtifactId, InitiativeDriftReport } from "./dependencies.ts";
+import type { Initiative, Iteration, Page, PhaseId } from "./initiative.ts";
 import type { MarkdownPatchHunk } from "./markdown-patch.ts";
 import type { SignalItem } from "./signals.ts";
 import type { PageType } from "./templates.ts";
-import type { WorkspaceValidationReport } from "./validation.ts";
-import type { Iteration, Page, PhaseId, WorkspaceConfig } from "./workspace.ts";
+import type { ValidationReport } from "./validation.ts";
 
 /** A JSON Schema that describes the input or the result of an operation. */
 export type JsonSchema = Readonly<Record<string, unknown>>;
 
 /** What an operation can read. It never receives file paths. */
 export interface OperationState {
-  readonly config: WorkspaceConfig;
+  readonly initiative: Initiative;
   readonly pages: readonly Page[];
   readonly records: CollectionRecordsMap;
   readonly drift: InitiativeDriftReport;
-  readonly validation: WorkspaceValidationReport;
+  readonly validation: ValidationReport;
   readonly iterations: readonly Iteration[];
 }
 

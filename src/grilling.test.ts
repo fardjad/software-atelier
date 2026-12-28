@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import type { Grilling } from "./playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
@@ -21,11 +21,11 @@ async function setup(pageType = "note") {
   dirs.push(dir);
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
   );
-  await service.ensureInitialized("A");
+  await service.createInitiative({ title: "A" });
   const { app } = await createAtelierAppWithExtensions({
     service,
     events,
@@ -45,7 +45,7 @@ async function setup(pageType = "note") {
   await edit("Text");
   const post = async (path: string, body: object = {}) =>
     (
-      await app.request(`/api/ext/hyperagentic-software/${path}`, {
+      await app.request(`/api/ext/hyperagentic/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),

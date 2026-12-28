@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import { registerHyperagenticServerRoutes } from "./playbooks/hyperagentic/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
@@ -19,7 +19,7 @@ afterEach(async () => {
 
 function open(dir: string, playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
   return new AtelierService(
-    new FilesystemWorkspaceRepository(dir, playbooks),
+    new FilesystemRepository(dir, playbooks),
     new InMemoryEventBus(),
     { playbooks },
   );
@@ -29,7 +29,7 @@ async function setup(playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
   const dir = await mkdtemp(join(tmpdir(), "atelier-tasks-"));
   dirs.push(dir);
   const service = open(dir, playbooks);
-  const { id: initiative } = await service.ensureInitialized("A");
+  const { id: initiative } = await service.createInitiative({ title: "A" });
   return { dir, service, initiative };
 }
 type Service = AtelierService;
@@ -370,7 +370,7 @@ test("deleting an initiative removes its signals", async () => {
       result: "done",
       summary: "Did a",
     }),
-  ).rejects.toThrow("because its initiative was deleted");
+  ).rejects.toThrow("Its initiative was deleted");
 });
 
 test("failed work without a comment or step can be sent again once", async () => {
@@ -451,7 +451,7 @@ test("an agent finishes tasks one by one through the CLI", async () => {
   expect(
     (await cli(dir, "listen", "--agent", "tester", "--once")).stderr,
   ).toContain(`Say with --initiative for which initiative`);
-  const { id } = await service.getConfig();
+  const { id } = await service.getInitiative();
   const listen = () =>
     cli(dir, "listen", "--agent", "tester", "--initiative", id, "--once");
   const { json: signal } = await listen();
@@ -505,7 +505,7 @@ test("an initiative with a broken Playbook does not hold back work from others",
     playbookId: "custom",
   });
   await sendComments(service, "in B");
-  await service.switchInitiative(initiative);
+  await service.openInitiative(initiative);
   await sendComments(service, "in A");
 
   const skipped: string[] = [];

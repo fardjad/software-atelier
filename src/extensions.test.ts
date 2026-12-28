@@ -8,7 +8,7 @@ import {
   loadWorkspaceExtensions,
   registerExtensionPlaybooks,
 } from "./infrastructure/extensions/workspace-extensions.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
@@ -52,7 +52,7 @@ async function workspace(extensions: Readonly<Record<string, string>>) {
 async function open(dir: string) {
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
@@ -123,8 +123,8 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
     summary: "",
     body: "text",
   });
-  const config = join(dir, "initiatives", id, "workspace.json");
-  const stored = await readFile(config, "utf8");
+  const settings = join(dir, "initiatives", id, "initiative.json");
+  const stored = await readFile(settings, "utf8");
 
   await rm(join(dir, "extensions", "rfc"), { recursive: true });
   const { service, events } = await open(dir);
@@ -138,7 +138,7 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
   cleanups.push(close);
 
   expect((await service.getPage("p"))?.body).toBe("text");
-  expect((await service.validateWorkspace()).issues).toMatchObject([
+  expect((await service.validateInitiative()).issues).toMatchObject([
     { code: "playbook-not-loaded" },
   ]);
   const message = /"rfc" is not loaded, so "X" can only be read/;
@@ -151,7 +151,7 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
     body: JSON.stringify({ title: "Y" }),
   });
   expect(res.status).toBe(400);
-  expect(await readFile(config, "utf8")).toBe(stored);
+  expect(await readFile(settings, "utf8")).toBe(stored);
 }, 20_000);
 
 test("a running listener continues once a broken extension is fixed", async () => {
@@ -178,7 +178,7 @@ test("a running listener continues once a broken extension is fixed", async () =
       "--agent",
       "tester",
       "--initiative",
-      (await service.getConfig()).id,
+      (await service.getInitiative()).id,
       "--once",
       "--workspace",
       dir,
@@ -231,7 +231,7 @@ test("stopping a listener that restarted itself also stops its new process", asy
         "--agent",
         "tester",
         "--initiative",
-        (await service.getConfig()).id,
+        (await service.getInitiative()).id,
         "--once",
         "--workspace",
         dir,

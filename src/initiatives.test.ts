@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { INITIATIVE_HEADER } from "./infrastructure/web/client/shown-initiative.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
@@ -17,7 +17,7 @@ afterEach(async () => {
 function open(dir: string, origin: "browser" | "cli" = "cli") {
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
   );
@@ -37,7 +37,7 @@ async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-initiatives-"));
   cleanups.push(() => rm(dir, { recursive: true, force: true }));
   const { service } = open(dir);
-  const a = (await service.ensureInitialized("A")).id;
+  const a = (await service.createInitiative({ title: "A" })).id;
   await service.upsertPage(SPEC);
   const comment = await service.addComment({
     phase: "discuss",
@@ -112,15 +112,15 @@ test("a result reaches the initiative the work came from", async () => {
 
   // Nothing is held any more, so commands use the open initiative as before.
   await service.patchPage("spec", [{ find: "15", replace: "20" }]);
-  expect((await service.getSnapshot()).config.id).toBe(b);
+  expect((await service.getSnapshot()).initiative.id).toBe(b);
   expect((await service.getPage("spec"))?.body).toContain("20");
 });
 
 test("opening another initiative does not move work that is in progress", async () => {
   const { service, a, b, bodyIn } = await setup();
-  await service.switchInitiative(a);
+  await service.openInitiative(a);
   await service.inInitiative(a, async () => {
-    await service.switchInitiative(b);
+    await service.openInitiative(b);
     await service.patchPage("spec", [{ find: "15", replace: "10" }]);
   });
   expect(await bodyIn(a)).toContain("10");
@@ -173,7 +173,7 @@ test("a browser tab reads and changes the initiative it shows", async () => {
     });
 
   const shown = (await (await request("snapshot")).json()) as object;
-  expect(shown).toMatchObject({ activeInitiativeId: a, openInitiativeId: b });
+  expect(shown).toMatchObject({ initiative: { id: a }, openInitiativeId: b });
 
   const body = JSON.stringify({ ...SPEC, body: "From the tab" });
   expect((await request("pages", { method: "POST", body })).status).toBe(200);
@@ -181,10 +181,10 @@ test("a browser tab reads and changes the initiative it shows", async () => {
   await service.inInitiative(a, () =>
     service.upsertRecord("questions", { title: "Q" }, "q1"),
   );
-  const answer = await request(
-    "ext/hyperagentic-software/questions/q1/answer",
-    { method: "POST", body: JSON.stringify({ freeText: "Yes" }) },
-  );
+  const answer = await request("ext/hyperagentic/questions/q1/answer", {
+    method: "POST",
+    body: JSON.stringify({ freeText: "Yes" }),
+  });
   expect(answer.status).toBe(200);
 
   expect(await bodyIn(a)).toBe("From the tab");

@@ -4,6 +4,13 @@ import type {
   CollectionSpec,
 } from "./collections.ts";
 import type { ArtifactEdge, InitiativeDriftReport } from "./dependencies.ts";
+import type {
+  Comment,
+  IterationPage,
+  Page,
+  PageState,
+  PhaseId,
+} from "./initiative.ts";
 import type { Operation } from "./operations.ts";
 import {
   CORE_ROLES,
@@ -14,17 +21,7 @@ import {
 import type { TaskSourceHandler } from "./tasks.ts";
 import type { PageTemplate, PageType } from "./templates.ts";
 import { mergePageTemplates } from "./templates.ts";
-import type {
-  ValidationIssue,
-  WorkspaceValidationInput,
-} from "./validation.ts";
-import type {
-  Comment,
-  IterationPage,
-  Page,
-  PageState,
-  PhaseId,
-} from "./workspace.ts";
+import type { ValidationInput, ValidationIssue } from "./validation.ts";
 
 export type PhaseCompletionRule =
   | {
@@ -190,7 +187,7 @@ export interface DataUpgrade {
 }
 
 export type PlaybookValidator = (
-  input: WorkspaceValidationInput,
+  input: ValidationInput,
 ) => readonly ValidationIssue[];
 
 export interface PlaybookSidebarViewManifest {

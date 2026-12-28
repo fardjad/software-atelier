@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { AgentsState, TaskGroup } from "../../../agents/model.ts";
 import { isOverDay, settingsOf } from "../../../agents/model.ts";
-import { patchConfig } from "../api.ts";
+import { patchInitiative } from "../api.ts";
 import { agentName, formatCost, formatTokens } from "./shared.tsx";
 import { agentsSource } from "./source.ts";
 
@@ -149,7 +149,7 @@ function DayLimit({ state }: { readonly state: AgentsState }) {
         onSubmit={(e) => {
           e.preventDefault();
           setProblem("");
-          patchConfig({
+          patchInitiative({
             agentLimitPerDay: value === "" ? null : Number(value),
           }).then(
             () => setTyped(null),

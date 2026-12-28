@@ -14,8 +14,9 @@ import { BUN_OPTIONS } from "./infrastructure/agents/bun-options.ts";
 import { createRunHistory } from "./infrastructure/agents/run-history.ts";
 import { createUsageLog } from "./infrastructure/agents/usage-log.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
+import { localNameOf } from "./model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -30,7 +31,7 @@ const PLAYBOOK_VERSION = PLAYBOOK.dataVersion ?? 1;
 function open(dir: string) {
   const events = new InMemoryEventBus();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
@@ -44,10 +45,10 @@ async function folder() {
 }
 
 /** A workspace with an initiative A that has a comment for an agent. */
-async function workspace() {
+async function workspace(title = "Payments") {
   const dir = await folder();
   const { service } = open(dir);
-  const { id: a } = await service.ensureInitialized("A");
+  const initiative = await service.createInitiative({ title });
   await service.upsertPage({
     slug: "spec",
     phase: "discuss",
@@ -56,7 +57,7 @@ async function workspace() {
     body: "Text",
   });
   await sendComment(service);
-  return { dir, service, a };
+  return { dir, service, a: initiative.id, nameOfA: localNameOf(initiative) };
 }
 
 async function sendComment(service: AtelierService) {
@@ -72,17 +73,22 @@ async function sendComment(service: AtelierService) {
 const read = (path: string) => Bun.file(path).json();
 const write = (path: string, value: unknown) =>
   Bun.write(path, JSON.stringify(value));
-const configOf = (dir: string, id: string) =>
-  join(dir, "initiatives", id, "workspace.json");
+const settingsOf = (dir: string, id: string) =>
+  join(dir, "initiatives", id, "initiative.json");
 
 /** Removes the versions in Git, as in a workspace from version 0.2.0. */
 async function ageGit(dir: string) {
   await rm(join(dir, "workspace.json"), { force: true });
   for (const id of await readdir(join(dir, "initiatives"))) {
-    const { playbookDataVersion: _version, ...config } = await read(
-      configOf(dir, id),
+    const { playbookDataVersion: _version, ...settings } = await read(
+      settingsOf(dir, id),
     );
-    await write(configOf(dir, id), { ...config, playbookVersion: "2.0.0" });
+    await rm(settingsOf(dir, id));
+    await write(join(dir, "initiatives", id, "workspace.json"), {
+      id,
+      ...settings,
+      playbookVersion: "2.0.0",
+    });
   }
 }
 const ageLocal = (dir: string) => rm(join(dir, ".local", "versions.json"));
@@ -141,15 +147,26 @@ async function gateOf(dir: string): Promise<WorkspaceVersionError | null> {
   }
 }
 
-/** Sets the versions as the last section of the prompt says. */
+/** Renames the settings, and sets the versions as the last section of the prompt says. */
 async function setVersions(dir: string, prompt: string) {
+  for (const id of await readdir(join(dir, "initiatives"))) {
+    const old = join(dir, "initiatives", id, "workspace.json");
+    if (!(await Bun.file(old).exists())) continue;
+    const { id: _id, playbookVersion: _old, ...settings } = await read(old);
+    await write(settingsOf(dir, id), settings);
+    await rm(old);
+    prompt = prompt.replaceAll(
+      `\`initiatives/<new id>/initiative.json\` of "${settings.title}"`,
+      `\`initiatives/${id}/initiative.json\``,
+    );
+  }
   const end = prompt.slice(prompt.indexOf("## At the end"));
   for (const [, file, version] of end.matchAll(
     /- `(initiatives\/[^`]+)`: `(\d+)`/g,
   )) {
     const path = join(dir, file ?? "");
-    const { playbookVersion: _old, ...config } = await read(path);
-    await write(path, { ...config, playbookDataVersion: Number(version) });
+    const settings = await read(path);
+    await write(path, { ...settings, playbookDataVersion: Number(version) });
   }
   for (const [, file, json] of end.matchAll(
     /Write this into `([^`]+)`[\s\S]*?```json\n([\s\S]*?)\n```/g,
@@ -207,10 +224,7 @@ describe("an older workspace", () => {
     const { dir, a } = await workspace();
     await ageGit(dir);
     const before = await contentOf(dir);
-    const repo = new FilesystemWorkspaceRepository(
-      dir,
-      EMBEDDED_PLAYBOOK_BUNDLES,
-    );
+    const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
     const page = {
       slug: "x",
       phase: "discuss",
@@ -225,7 +239,7 @@ describe("an older workspace", () => {
       () => repo.savePage(page),
       () => repo.deletePage("spec"),
       () => repo.saveSignals([]),
-      () => repo.setActiveInitiativeId("x"),
+      () => repo.openInitiative("x"),
       () => repo.deleteInitiative(a),
       () => repo.runExclusive(async () => {}),
     ]) {
@@ -244,10 +258,10 @@ describe("an older workspace", () => {
 
 test("a newer workspace asks for a newer Atelier, without a prompt", async () => {
   const { dir, a } = await workspace();
-  const config = await read(configOf(dir, a));
+  const settings = await read(settingsOf(dir, a));
   for (const make of [
     () => write(join(dir, "workspace.json"), { coreDataVersion: 99 }),
-    () => write(configOf(dir, a), { ...config, playbookDataVersion: 99 }),
+    () => write(settingsOf(dir, a), { ...settings, playbookDataVersion: 99 }),
   ]) {
     await make();
     const problem = await gateOf(dir);
@@ -261,16 +275,17 @@ test("a newer workspace asks for a newer Atelier, without a prompt", async () =>
 
 describe("data in Git and on this machine", () => {
   test("a clone opens, and its local data gets the versions", async () => {
-    const { dir, a } = await workspace();
+    const { dir, nameOfA } = await workspace();
     await rm(join(dir, ".local"), { recursive: true });
     // Atelier and a listener create these before there is any data.
     await write(join(dir, ".local", "agents", "external.json"), []);
     await Bun.write(join(dir, ".local", ".gitignore"), "*\n");
-    expect((await cli(dir, "outline")).code).toBe(0);
+    const { code } = await cli(dir, "update-config", "--title", "Payments");
+    expect(code).toBe(0);
     expect(await read(join(dir, ".local", "versions.json"))).toEqual({
       coreDataVersion: CORE_DATA_VERSION,
       initiatives: {
-        [a]: {
+        [nameOfA]: {
           coreDataVersion: CORE_DATA_VERSION,
           playbookDataVersion: PLAYBOOK_VERSION,
         },
@@ -279,8 +294,8 @@ describe("data in Git and on this machine", () => {
   });
 
   test("an initiative that arrives through Git opens next to others", async () => {
-    const { dir, a } = await workspace();
-    const other = await workspace();
+    const { dir, nameOfA } = await workspace();
+    const other = await workspace("Billing");
     await cp(
       join(other.dir, "initiatives", other.a),
       join(dir, "initiatives", other.a),
@@ -290,7 +305,9 @@ describe("data in Git and on this machine", () => {
     const { service } = open(dir);
     await service.inInitiative(other.a, () => sendComment(service));
     const { initiatives } = await read(join(dir, ".local", "versions.json"));
-    expect(Object.keys(initiatives).sort()).toEqual([a, other.a].sort());
+    expect(Object.keys(initiatives).sort()).toEqual(
+      [nameOfA, other.nameOfA].sort(),
+    );
     expect(await gateOf(dir)).toBeNull();
   });
 
@@ -302,7 +319,7 @@ describe("data in Git and on this machine", () => {
     expect(prompt).toContain("`.local/` is current. Do not change it.");
     expect(prompt).toContain("data in Git\n");
     expect(prompt).not.toContain("on this machine\n\n");
-    expect(prompt).not.toContain("versions.json");
+    expect(prompt).not.toContain("Write this into `.local/");
     await setVersions(dir, prompt);
     expect(await gateOf(dir)).toBeNull();
     expect(await contentOf(join(dir, ".local"))).toEqual(local);
@@ -326,12 +343,14 @@ describe("an initiative that is only on another branch", () => {
   /** B is on another branch, and has work, an inbox, costs, and a conversation here. */
   async function away() {
     const { dir, service, a } = await workspace();
-    const { id: b } = await service.createInitiative({ title: "B" });
+    const initiative = await service.createInitiative({ title: "Billing" });
+    const b = initiative.id;
+    const nameOfB = localNameOf(initiative);
     const comment = await sendComment(service);
     await service.inInitiative(b, async () => {
       await service.savePersonalSettings("editor", { model: "m" });
     });
-    await createUsageLog(dir).add(b, {
+    await createUsageLog(dir).add(nameOfB, {
       at: new Date().toISOString(),
       roleId: "editor",
       instanceId: "editor-1",
@@ -342,7 +361,7 @@ describe("an initiative that is only on another branch", () => {
       output: 1,
       cost: 2,
     });
-    await createRunHistory(dir).add(b, "run-1", []);
+    await createRunHistory(dir).add(nameOfB, "run-1", []);
     const folderOfB = join(dir, "initiatives", b);
     const elsewhere = join(dir, "..", b);
     return {
@@ -352,10 +371,14 @@ describe("an initiative that is only on another branch", () => {
       comment,
       leave: () => rename(folderOfB, elsewhere),
       back: () => rename(elsewhere, folderOfB),
+      /** From the file, because nobody sees it while B is away. */
       signalOfB: async () =>
-        (await open(dir).service.getSnapshot()).signals.find(
-          (s) => s.initiativeId === b,
-        ),
+        (
+          (await read(join(dir, ".local", "signals.json"))) as {
+            readonly initiative: string;
+            readonly tasks: readonly { readonly status: string }[];
+          }[]
+        ).find((s) => s.initiative === nameOfB),
     };
   }
 
@@ -366,7 +389,7 @@ describe("an initiative that is only on another branch", () => {
     const claimed = await service.claimNextPendingSignal();
     expect(claimed?.signal.initiativeId).not.toBe(b);
     expect(await service.claimNextPendingSignal()).toBeNull();
-    await service.updateConfig({ title: "A2" });
+    await service.updateInitiative({ title: "A2" });
     expect((await signalOfB())?.tasks[0]?.status).toBe("ready");
     await back();
     await service.inInitiative(b, () => service.deleteComment(comment.id));
@@ -385,11 +408,11 @@ describe("an initiative that is only on another branch", () => {
     await setVersions(dir, first);
     expect(await gateOf(dir)).toBeNull();
     // The upgraded workspace is used before the other branch is.
-    await open(dir).service.updateConfig({ title: "A2" });
+    await open(dir).service.updateInitiative({ title: "A2" });
 
     await back();
     const second = (await gateOf(dir))?.prompt ?? "";
-    expect(second).toContain(`only the data of "B" (\`${b}\`) is old`);
+    expect(second).toContain(`only the data of "Billing" (\`${b}\`) is old`);
     expect(second).toContain("Core: data of single initiatives");
     expect(second).not.toContain("Core: shared data");
     await setVersions(dir, second);
@@ -481,8 +504,9 @@ describe("Playbooks", () => {
   };
   const initiative = (id: string, playbookId: string, version?: number) => ({
     id,
+    localName: `${id}-20261219T185606388Z`,
     title: id.toUpperCase(),
-    file: `initiatives/${id}/workspace.json`,
+    file: `initiatives/${id}/initiative.json`,
     playbookId,
     ...(version ? { playbookDataVersion: version } : {}),
     hasLocalData: false,
@@ -533,20 +557,20 @@ describe("Playbooks", () => {
 
   /** Changes the Playbook of A to one from the extension `x`. */
   async function withExtension(files: Readonly<Record<string, string>>) {
-    const { dir, a } = await workspace();
+    const { dir, a, nameOfA } = await workspace();
     await mkdir(join(dir, "extensions", "x"), { recursive: true });
     for (const [name, text] of Object.entries(files)) {
       await Bun.write(join(dir, "extensions", "x", name), text);
     }
-    const config = await read(configOf(dir, a));
-    await write(configOf(dir, a), {
-      ...config,
+    const settings = await read(settingsOf(dir, a));
+    await write(settingsOf(dir, a), {
+      ...settings,
       playbookId: "x",
       playbookDataVersion: 1,
     });
     const versions = join(dir, ".local", "versions.json");
     const local = await read(versions);
-    local.initiatives[a].playbookDataVersion = 1;
+    local.initiatives[nameOfA].playbookDataVersion = 1;
     await write(versions, local);
     return { dir, a };
   }
@@ -572,6 +596,6 @@ describe("Playbooks", () => {
     const { code, stderr } = await cli(dir, "outline");
     expect(code).toBe(1);
     expect(stderr).toContain("## Extensions");
-    expect(stderr).toContain('The Playbook of "A"');
+    expect(stderr).toContain('The Playbook of "Payments"');
   });
 });

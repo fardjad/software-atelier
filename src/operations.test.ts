@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
@@ -35,11 +35,11 @@ const DECISION = {
 async function open(pages: Readonly<Record<string, readonly string[]>>) {
   const dir = await workspace();
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  await service.ensureInitialized("A");
+  await service.createInitiative({ title: "A" });
   const decide = (id: string, data: object = {}) =>
     service.upsertRecord(
       "decisions",
@@ -120,6 +120,7 @@ test("the CLI runs an operation of an extension, and the agent instructions list
     // A second operation with the same name does not replace the first one.
     second: COUNT.replace("Counts the pages.", "Something else."),
   });
+  await cli(dir, "init", "--title", "Payments");
   const listed = await cli(dir, "operation", "list");
   expect(listed.stderr).toContain('extension "broken" was not loaded');
   expect(listed.stderr).toContain('already an operation named "count-pages"');
@@ -511,11 +512,11 @@ test("the example in the extension guide works", async () => {
   });
   const page = { slug: "a", phase: "discuss", title: "A", summary: "" };
   const service = new AtelierService(
-    new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  await service.ensureInitialized();
+  await service.createInitiative({ title: "A" });
   const { revision } = await service.upsertPage({
     ...page,
     body: "## Review\n\nOpen.\n",

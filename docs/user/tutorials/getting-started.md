@@ -28,14 +28,22 @@ From the root of any git repository, start the local web server:
 atelier serve --workspace .atelier --port 4173
 ```
 
-Open `http://localhost:4173`. Atelier initializes `.atelier/` automatically on first run with the default playbook and seed pages.
+Open `http://localhost:4173`. The workspace is empty, so Atelier asks for your first initiative, which is one piece of work such as a feature. Enter a title, for example "Payment retries", and press **Create initiative**.
+
+The id `payment-retries` comes from the title. It is the name of the folder in `.atelier/initiatives/`, and commands use it. You can change it in the dialog, but not later. Then the first page opens.
+
+You can also do this in a terminal:
+
+```bash
+atelier init --title "Payment retries"
+```
 
 ## 3. Connect an agent listener
 
 Open **Agents** in the browser, and copy the prompt under **Connect an agent**. Give it to your coding agent in the folder of the repository. It then starts a listener like this one, with the id of your initiative:
 
 ```bash
-atelier listen --agent claude-code --initiative <id> --workspace .atelier --once
+atelier listen --agent claude-code --initiative payment-retries --workspace .atelier --once
 ```
 
 `--agent` is the name of your agent, which you can choose in the browser. The command blocks until a signal arrives from there.

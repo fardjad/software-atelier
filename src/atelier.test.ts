@@ -10,7 +10,7 @@ import {
   mountNamespacedExtensionRoutes,
   type PlaybookServerContext,
 } from "./infrastructure/extensions/workspace-extensions.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import {
   applyMarkdownPatches,
@@ -26,10 +26,13 @@ async function makeTempService(
   bundles: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
 ) {
   const dir = await mkdtemp(join(tmpdir(), "atelier-v2-test-"));
-  const repo = new FilesystemWorkspaceRepository(dir, bundles);
+  const repo = new FilesystemRepository(dir, bundles);
   const events = new InMemoryEventBus();
   const service = new AtelierService(repo, events, { playbooks: bundles });
-  await service.ensureInitialized("Test Initiative", "Verify Core v2");
+  await service.createInitiative({
+    title: "Test Initiative",
+    goal: "Verify Core v2",
+  });
   return { dir, repo, events, service };
 }
 
@@ -459,7 +462,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         true,
       );
 
-      const validation = await service.validateWorkspace();
+      const validation = await service.validateInitiative();
       expect(validation.valid).toBe(true);
     } finally {
       await rm(dir, { recursive: true, force: true });

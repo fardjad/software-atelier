@@ -1,4 +1,4 @@
-import type { PhaseId } from "./workspace.ts";
+import type { PhaseId } from "./initiative.ts";
 
 export interface CollectionRecordSummary {
   readonly title: string;

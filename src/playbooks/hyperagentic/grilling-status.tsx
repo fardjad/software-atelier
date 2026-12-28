@@ -26,7 +26,7 @@ import {
 } from "./grilling-state.ts";
 import type { Grilling } from "./schemas.ts";
 
-const PLAYBOOK_ID = "hyperagentic-software";
+const PLAYBOOK_ID = "hyperagentic";
 
 /** Returns what went wrong, or null. */
 async function post(path: string, body: object = {}): Promise<string | null> {

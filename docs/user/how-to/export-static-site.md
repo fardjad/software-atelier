@@ -10,7 +10,7 @@ atelier export-static --workspace .atelier --out dist/pages
 
 The command writes:
 
-- `index.html` (SPA entrypoint with the active initiative snapshot and repo `docs/` index embedded inline as `window.__ATELIER_STATIC__`)
+- `index.html` (SPA entrypoint with the snapshot of the open initiative and repo `docs/` index embedded inline as `window.__ATELIER_STATIC__`)
 - `assets/client.js` and `assets/styles.css` (minified production bundle)
 - `assets/extensions.js` and `assets/extensions.css` (included when workspace extensions are compiled into a standalone export)
 

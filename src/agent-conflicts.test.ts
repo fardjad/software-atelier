@@ -42,7 +42,7 @@ async function start() {
   const accept = async (apply = true) => {
     const revision = (await user.getRecord("decisions", "dec-a"))?.revision;
     const res = await fetch(
-      `${web.url()}/api/ext/hyperagentic-software/decisions/dec-a/accept?initiative=${initiativeId}`,
+      `${web.url()}/api/ext/hyperagentic/decisions/dec-a/accept?initiative=${initiativeId}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

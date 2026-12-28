@@ -1,10 +1,10 @@
 import MiniSearch from "minisearch";
 import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
 import type { DocsExplorerReport } from "./docs.ts";
-import type { Comment, Iteration, Page, PhaseId } from "./workspace.ts";
-import { listIterationPages } from "./workspace.ts";
+import type { Comment, Iteration, Page, PhaseId } from "./initiative.ts";
+import { listIterationPages } from "./initiative.ts";
 
-export interface SearchableWorkspaceSnapshot {
+export interface SearchableInitiative {
   readonly initiativeId: string;
   readonly pages: readonly Page[];
   readonly records?: CollectionRecordsMap;
@@ -146,7 +146,7 @@ function computeAncestorSlugs(
 
 export function buildSearchRecords(input: {
   readonly docs?: DocsExplorerReport | null;
-  readonly workspace?: SearchableWorkspaceSnapshot | null;
+  readonly initiative?: SearchableInitiative | null;
 }): SearchRecord[] {
   const records: SearchRecord[] = [];
 
@@ -170,7 +170,7 @@ export function buildSearchRecords(input: {
     }
   }
 
-  const ws = input.workspace;
+  const ws = input.initiative;
   if (!ws) return records;
 
   // 2. Core Pages

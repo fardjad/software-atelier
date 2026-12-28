@@ -90,16 +90,16 @@ const isWebPage = (address: string) =>
 
 export function createMcpConnections(
   options: {
-    readonly initiativeId: string;
     readonly cwd: string;
     /** The folder where the user keeps servers for Pi. */
     readonly piDir: string;
+    /** Only has what belongs to this initiative. */
     readonly store: SecretStore;
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly log: (text: string) => void;
   } & McpEvents,
 ): McpConnections {
-  const { initiativeId, cwd, piDir, store, onChange, onLogin, log } = options;
+  const { cwd, piDir, store, onChange, onLogin, log } = options;
   const env = withoutModelVariables(options.env ?? process.env);
   const servers = new Map<string, Server>();
   /** They outlive the list of servers, because that is read again on each reload. */
@@ -133,7 +133,7 @@ export function createMcpConnections(
   const createLogin = (name: string, config: McpHttpServerConfig): Login => {
     const { url, oauth } = config;
     const id = createHash("sha256").update(`${name}|${url}`).digest("hex");
-    const secret = `${initiativeId}/mcp/${id.slice(0, 16)}`;
+    const secret = `mcp/${id.slice(0, 16)}`;
     let state: McpOAuthState | undefined;
     const loaded = withStore(() => store.get(secret)).then((text) => {
       if (text) state = JSON.parse(text);

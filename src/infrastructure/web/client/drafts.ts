@@ -22,6 +22,25 @@ function write<T>(key: string, value: T, empty: T): void {
   }
 }
 
+/** Keeps the text of an initiative that has another id than before. Both are local names. */
+export function renameDrafts(before: string, after: string): void {
+  try {
+    const { sessionStorage } = window;
+    const old = `${PREFIX}${before}:`;
+    for (const key of Object.keys(sessionStorage)) {
+      if (!key.startsWith(old)) continue;
+      const text = sessionStorage.getItem(key) ?? "";
+      sessionStorage.setItem(
+        `${PREFIX}${after}:${key.slice(old.length)}`,
+        text,
+      );
+      sessionStorage.removeItem(key);
+    }
+  } catch {
+    // See `write`.
+  }
+}
+
 /**
  * Like `useState`, for text the user has not sent or saved yet. It survives a reload and moving
  * to another page, and it belongs to one tab and one initiative. Set it back to `empty` to

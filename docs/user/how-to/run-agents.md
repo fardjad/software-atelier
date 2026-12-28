@@ -7,7 +7,7 @@ You can still use your own coding agent, also together with the built-in ones. S
 ## Start the agents
 
 1. Start the web app in your project with `atelier serve`.
-2. Open **Agents** in the sidebar. It shows the command that starts the controller for the open initiative, such as `atelier controller --initiative ws-1a2b3c4d`. Run it in a second terminal and leave it running.
+2. Open **Agents** in the sidebar. It shows the command that starts the controller for the open initiative, such as `atelier controller --initiative payment-api`. Run it in a second terminal and leave it running.
 3. Open **Agents > Connections** and enter your key. OpenRouter has a separate address for the EU. Atelier keeps the key in the password store of your system.
 4. Open **Agents > Settings** and choose a model for each role that you want to use. The list shows the price for a million tokens of input and output, and the score for intelligence. Below your choice, you also see the price for large requests, and whether the service keeps prompts. A role without a model does nothing, and its tasks wait. **Agents > Instances** says so too.
 

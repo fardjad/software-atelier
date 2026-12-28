@@ -3,7 +3,8 @@
  * these lines, so they always agree. The files stay on this machine.
  */
 import { appendFile, mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { timeInLocalName } from "../../model/index.ts";
+import { localPath, usagePlace } from "../persistence/local-files.ts";
 import { type AgentsUsage, NO_USAGE, type Totals } from "./model.ts";
 
 export interface UsageEntry {
@@ -32,10 +33,11 @@ interface Allowance {
   readonly allowed: number;
 }
 
+/** Each `initiative` here is a local name. */
 export interface UsageLog {
-  readonly add: (initiativeId: string, entry: UsageEntry) => Promise<void>;
-  readonly allow: (initiativeId: string, amount: number) => Promise<void>;
-  readonly read: (initiativeId: string) => Promise<AgentsUsage>;
+  readonly add: (initiative: string, entry: UsageEntry) => Promise<void>;
+  readonly allow: (initiative: string, amount: number) => Promise<void>;
+  readonly read: (initiative: string) => Promise<AgentsUsage>;
 }
 
 /** The day on the clock of this machine, and not in UTC. */
@@ -52,11 +54,13 @@ const plus = (totals: Totals | undefined, entry: UsageEntry): Totals => ({
 
 export function createUsageLog(
   workspaceDir: string,
-  /** Throws if this program must not write into the workspace. */
-  checkVersions: () => Promise<void> = async () => {},
+  /** Throws if nothing may be saved for this initiative. */
+  mayWrite: (initiative: string) => Promise<void> = async () => {},
 ): UsageLog {
-  const dir = join(workspaceDir, ".local", "agents", "usage");
-  const pathOf = (id: string) => join(dir, `${encodeURIComponent(id)}.jsonl`);
+  const place = usagePlace(workspaceDir);
+  /** By the time in the local name, because an initiative can get another id. */
+  const keyOf = (initiative: string) =>
+    timeInLocalName(initiative) ?? initiative;
   const known = new Map<string, Promise<AgentsUsage>>();
   let writing: Promise<unknown> = Promise.resolve();
 
@@ -85,8 +89,11 @@ export function createUsageLog(
     };
   };
 
-  const load = async (id: string): Promise<AgentsUsage> => {
-    const text = await readFile(pathOf(id), "utf8").catch(() => "");
+  const load = async (initiative: string): Promise<AgentsUsage> => {
+    const text = await readFile(
+      await localPath(place, initiative),
+      "utf8",
+    ).catch(() => "");
     let usage = NO_USAGE;
     for (const line of text.split("\n")) {
       if (!line) continue;
@@ -99,32 +106,35 @@ export function createUsageLog(
     return usage;
   };
 
-  const write = async (id: string, line: UsageEntry | Allowance) => {
-    const before = known.get(id) ?? load(id);
+  const write = async (initiative: string, line: UsageEntry | Allowance) => {
+    const before = known.get(keyOf(initiative)) ?? load(initiative);
     // Count it at once, so that a limit does not depend on the disk.
     known.set(
-      id,
+      keyOf(initiative),
       before.then((usage) => count(usage, line)),
     );
     await before;
     writing = writing
       .catch(() => {})
       .then(async () => {
-        await checkVersions();
-        await mkdir(dir, { recursive: true });
+        await mayWrite(initiative);
+        await mkdir(place.dir, { recursive: true });
         // Starts with a new line, because the last one can be incomplete.
-        await appendFile(pathOf(id), `\n${JSON.stringify(line)}`);
+        await appendFile(
+          await localPath(place, initiative),
+          `\n${JSON.stringify(line)}`,
+        );
       });
     await writing;
   };
 
   return {
     add: write,
-    allow: (id, amount) =>
-      write(id, { at: new Date().toISOString(), allowed: amount }),
-    read: async (id) => {
-      const usage = known.get(id) ?? load(id);
-      known.set(id, usage);
+    allow: (initiative, amount) =>
+      write(initiative, { at: new Date().toISOString(), allowed: amount }),
+    read: async (initiative) => {
+      const usage = known.get(keyOf(initiative)) ?? load(initiative);
+      known.set(keyOf(initiative), usage);
       return onDay(await usage, Date.now());
     },
   };

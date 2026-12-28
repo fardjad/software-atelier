@@ -23,7 +23,7 @@ export function ExternalAgents({
   const agents = snapshot.agents?.external ?? [];
   const workOf = (id: string) => {
     for (const signal of snapshot.signals) {
-      if (signal.initiativeId !== snapshot.activeInitiativeId) continue;
+      if (signal.initiativeId !== snapshot.initiative.id) continue;
       const i = signal.tasks.findIndex(
         (t) => t.status === "running" && t.agent === id && !t.instance,
       );

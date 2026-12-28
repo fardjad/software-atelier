@@ -1,14 +1,14 @@
 import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
-import type { Playbook, PlaybookValidator } from "./playbook.ts";
-import type { RoleCatalog } from "./roles.ts";
-import type { PageTemplate } from "./templates.ts";
 import type {
   Comment,
+  Initiative,
   Iteration,
   Page,
   PhaseId,
-  WorkspaceConfig,
-} from "./workspace.ts";
+} from "./initiative.ts";
+import type { Playbook, PlaybookValidator } from "./playbook.ts";
+import type { RoleCatalog } from "./roles.ts";
+import type { PageTemplate } from "./templates.ts";
 
 export type ValidationSeverity = "error" | "warning";
 
@@ -53,11 +53,11 @@ export interface ExtractedMermaidBlock {
 
 /** Tells validation that `playbook` only stands in for one that is not loaded. */
 export function missingPlaybook(
-  config: Pick<WorkspaceConfig, "playbookId">,
+  initiative: Pick<Initiative, "playbookId">,
   playbook: Pick<Playbook, "id">,
-): Pick<WorkspaceValidationInput, "missingPlaybookId"> {
-  return config.playbookId && config.playbookId !== playbook.id
-    ? { missingPlaybookId: config.playbookId }
+): Pick<ValidationInput, "missingPlaybookId"> {
+  return initiative.playbookId && initiative.playbookId !== playbook.id
+    ? { missingPlaybookId: initiative.playbookId }
     : {};
 }
 
@@ -67,7 +67,7 @@ export interface MermaidParseFailure {
   readonly message: string;
 }
 
-export interface WorkspaceValidationInput {
+export interface ValidationInput {
   /** Set when the Playbook of the initiative could not be loaded. */
   readonly missingPlaybookId?: string;
   readonly pages: readonly Page[];
@@ -84,7 +84,7 @@ export interface WorkspaceValidationInput {
   readonly roles?: RoleCatalog;
 }
 
-export interface WorkspaceValidationSummary {
+export interface ValidationSummary {
   readonly pageCount: number;
   readonly recordCount: number;
   readonly inlineMermaidCount: number;
@@ -92,10 +92,10 @@ export interface WorkspaceValidationSummary {
   readonly warningCount: number;
 }
 
-export interface WorkspaceValidationReport {
+export interface ValidationReport {
   readonly valid: boolean;
   readonly checkedAt: string;
-  readonly summary: WorkspaceValidationSummary;
+  readonly summary: ValidationSummary;
   readonly issues: readonly ValidationIssue[];
 }
 
@@ -234,10 +234,10 @@ export function detectDirectedCycles(
  * Checks universal page integrity, links, cycles, orphan comments, Mermaid syntax,
  * and invokes any registered Playbook validators.
  */
-export function evaluateWorkspaceValidation(
-  input: WorkspaceValidationInput,
+export function evaluateValidation(
+  input: ValidationInput,
   checkedAt = new Date().toISOString(),
-): WorkspaceValidationReport {
+): ValidationReport {
   const issues: ValidationIssue[] = [];
   const validPhases = new Set<PhaseId>(
     (input.playbook?.phases ?? []).map((p) => p.id),

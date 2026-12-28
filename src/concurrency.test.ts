@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { WorkspaceLock } from "./infrastructure/persistence/workspace-lock.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import type { Signal } from "./model/index.ts";
@@ -19,10 +19,7 @@ afterEach(async () => {
 });
 
 function openWorkspace(dir: string) {
-  const repo = new FilesystemWorkspaceRepository(
-    dir,
-    EMBEDDED_PLAYBOOK_BUNDLES,
-  );
+  const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
   const events = new InMemoryEventBus();
   const service = new AtelierService(repo, events, {
     playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
@@ -34,7 +31,7 @@ async function makeWorkspace() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-concurrency-"));
   dirs.push(dir);
   const ws = openWorkspace(dir);
-  await ws.service.ensureInitialized("Test", "Concurrency");
+  await ws.service.createInitiative({ title: "Test", goal: "Concurrency" });
   return ws;
 }
 
@@ -104,7 +101,7 @@ describe("signal claims", () => {
 
   test("listeners in separate processes never claim the same signal", async () => {
     const { dir, service } = await makeWorkspace();
-    const { id } = await service.getConfig();
+    const { id } = await service.getInitiative();
     const listeners = Array.from({ length: 4 }, () =>
       cli(dir, "listen", "--agent", "tester", "--initiative", id, "--once"),
     );

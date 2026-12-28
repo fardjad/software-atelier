@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { AtelierService } from "./application/atelier-service.ts";
 import { PlaybookRegistry } from "./application/playbook-registry.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemWorkspaceRepository } from "./infrastructure/persistence/filesystem-workspace-repository.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import {
   autoRoleFor,
   type PlaybookBundle,
@@ -177,6 +177,7 @@ describe("roles of an initiative", () => {
         }),
       )};`,
     );
+    await cli(dir, "init", "--title", "Payments");
     const text = await cli(dir, "agents", "list");
     expect(text.err).toBe("");
     expect(text.out.trim().split("\n")).toHaveLength(8);
@@ -191,11 +192,11 @@ describe("settings of roles", () => {
     const dir = await mkdtemp(join(tmpdir(), "atelier-settings-"));
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
     const service = new AtelierService(
-      new FilesystemWorkspaceRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+      new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       new InMemoryEventBus(),
       { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
     );
-    const { id } = await service.ensureInitialized("A");
+    const { id } = await service.createInitiative({ title: "A" });
     const editor = async () => {
       const own = (await service.listRoleSettings()).editor;
       if (!own) throw new Error("No editor");
@@ -249,7 +250,7 @@ describe("settings of roles", () => {
     }
     await service.createInitiative({ title: "B" });
     expect((await editor()).settings.additionalInstructions).toBe("");
-    await service.switchInitiative(id);
+    await service.openInitiative(id);
     expect((await editor()).settings.additionalInstructions).toBe(
       additionalInstructions,
     );

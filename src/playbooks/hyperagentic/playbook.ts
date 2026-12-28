@@ -20,10 +20,11 @@ import {
 } from "./upgrades.ts";
 import { HYPERAGENTIC_VALIDATORS } from "./validators.ts";
 
-export const EMBEDDED_PLAYBOOK_ID = "hyperagentic-software";
+export const EMBEDDED_PLAYBOOK_ID = "hyperagentic";
 
 export const DEFAULT_HYPERAGENTIC_PLAYBOOK: Playbook = {
   id: EMBEDDED_PLAYBOOK_ID,
+  earlierIds: ["hyperagentic-software"],
   name: "Hyperagentic Software Playbook",
   description:
     "Opinionated 4-phase engineering playbook combining problem grounding, reversal-cost decision triage, domain modeling, and constraint-first executable plans.",

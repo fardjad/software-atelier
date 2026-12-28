@@ -1,5 +1,5 @@
+import type { PhaseId } from "./initiative.ts";
 import type { SignalAction } from "./signals.ts";
-import type { PhaseId } from "./workspace.ts";
 
 /**
  * Core only knows the universal fallback page type `"note"`.
