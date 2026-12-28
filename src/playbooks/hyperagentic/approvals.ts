@@ -3,6 +3,7 @@ import { answerText } from "./questions.ts";
 import {
   type Approval,
   approvalSchema,
+  chainIdOf,
   type Decision,
   type Question,
   type Replacement,
@@ -10,9 +11,12 @@ import {
 
 type Data = Readonly<Record<string, unknown>>;
 
-/** Applies the rules for approvals, whichever way a decision or question is saved. */
-export function checkApprovals(ctx: RecordSaveContext): Data {
-  if (ctx.collection === "decisions") return checkDecision(ctx);
+/** Applies the rules of the Playbook, whichever way a record is saved. */
+export function checkRecord(ctx: RecordSaveContext): Data {
+  if (ctx.collection === "decisions") {
+    return checkNoWork(ctx, checkDecision(ctx));
+  }
+  if (ctx.collection === "chains") return checkChain(ctx);
   if (ctx.collection === "questions") {
     return recordWhereAsked({ ...ctx, data: recordWhereAnswered(ctx) });
   }
@@ -90,6 +94,71 @@ function checkDecision(ctx: RecordSaveContext): Data {
     );
   }
   return { ...data, status, approval };
+}
+
+/**
+ * Only the user decides that problems need no work. Accepting a decision approves this too, so
+ * only what is added to an accepted decision needs an approval of its own.
+ */
+function checkNoWork(ctx: RecordSaveContext, checked: Data): Data {
+  const { noWorkApproval: _given, ...data } = checked as Data &
+    Partial<Decision>;
+  const previous = ctx.previous?.data as Partial<Decision> | undefined;
+  if (!data.noWork || data.status === "proposed") return data;
+  const kept = {
+    ...data,
+    ...(previous?.noWorkApproval
+      ? { noWorkApproval: previous.noWorkApproval }
+      : {}),
+  };
+  if (data.status === "replaced") return kept;
+  const wasAccepted =
+    previous !== undefined && (previous.status ?? "accepted") === "accepted";
+  if (!wasAccepted || previous.verdict?.trim() !== data.verdict?.trim()) {
+    return data;
+  }
+  const given = (ctx.data as Partial<Decision>).noWorkApproval;
+  const known = new Set(previous.noWork ? previous.problems : []);
+  const added = (data.problems ?? []).filter((slug) => !known.has(slug));
+  if (previous.noWork && added.length === 0) {
+    const before = previous.noWorkApproval;
+    return before && given?.confirmedAt && ctx.origin === "browser"
+      ? {
+          ...data,
+          noWorkApproval: { confirmedAt: new Date().toISOString(), ...before },
+        }
+      : kept;
+  }
+  if (!given) {
+    throw new Error(
+      "Only the user decides that a problem needs no work. Link to what they said about it with `noWorkApproval`, in the same form as `approval`.",
+    );
+  }
+  const noWorkApproval = resolveApproval(given, ctx);
+  const isOld = [previous.approval, previous.noWorkApproval].some(
+    (old) =>
+      noWorkApproval.kind !== "button" &&
+      refersToSame(noWorkApproval, old) &&
+      // A question that was answered again since then approves something new.
+      (noWorkApproval.kind !== "question" || noWorkApproval.at === old?.at),
+  );
+  if (isOld) {
+    throw new Error(
+      "This approval is from before `noWork` or its problems were changed. That needs a new one.",
+    );
+  }
+  return { ...data, noWorkApproval };
+}
+
+/** Two records for one problem could disagree about it, so the id follows from the problem. */
+function checkChain({ id, data }: RecordSaveContext): Data {
+  const expected = chainIdOf(String(data.problem));
+  if (id !== expected || data.id !== expected) {
+    throw new Error(
+      `The record for the problem "${data.problem}" needs the id "${expected}".`,
+    );
+  }
+  return data;
 }
 
 /** Marks an accepted decision as replaced. Only the user decides that, as with accepting one. */

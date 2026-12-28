@@ -176,7 +176,7 @@ export function registerHyperagenticServerRoutes(
     }
     const decision = await service.getRecord("decisions", id);
     if (!decision) return c.json({ error: `Decision "${id}" not found` }, 404);
-    const { status, approval, replacement } =
+    const { status, approval, noWorkApproval, replacement } =
       decision.data as unknown as Decision;
     if (status === "proposed") {
       return c.json({ error: "Accept this decision first" }, 409);
@@ -190,7 +190,12 @@ export function registerHyperagenticServerRoutes(
               approval: { ...replacement.approval, confirmedAt },
             },
           }
-        : { approval: { kind: "button", ...approval, confirmedAt } };
+        : {
+            approval: { kind: "button", ...approval, confirmedAt },
+            ...(noWorkApproval
+              ? { noWorkApproval: { ...noWorkApproval, confirmedAt } }
+              : {}),
+          };
     return c.json(
       await service.upsertRecord(
         "decisions",

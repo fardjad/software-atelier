@@ -77,6 +77,7 @@ import {
   type DecisionCheck,
   doubtAbout,
 } from "./decision-checks.ts";
+import { DecisionProblems } from "./decision-problems.tsx";
 import { groupByTopic, topicOf } from "./decision-topics.ts";
 import {
   GrillDialog,
@@ -2105,15 +2106,20 @@ function DecisionApproval({
   action = "approved",
 }: {
   readonly approval: Approval;
-  readonly action?: "approved" | "replaced";
+  readonly action?: "approved" | "replaced" | "no-work";
 }) {
   const reported = doubtAbout(approval);
+  const what = {
+    approved: approval.kind === "button" ? "accepted this" : "approved this",
+    replaced: "replaced this",
+    "no-work": "decided against work",
+  }[action];
   const label = {
-    comment: `You ${action} this in a comment`,
-    question: `You ${action} this by answering a question`,
-    message: `You ${action} this in a message`,
-    quote: `You ${action} this in a message`,
-    button: `You ${action === "approved" ? "accepted" : action} this in the browser`,
+    comment: `You ${what} in a comment`,
+    question: `You ${what} by answering a question`,
+    message: `You ${what} in a message`,
+    quote: `You ${what} in a message`,
+    button: `You ${what} in the browser`,
   }[approval.kind];
   return (
     <div
@@ -2645,6 +2651,7 @@ function DecisionsView({
                         />
                       </div>
                     )}
+                    <DecisionProblems decision={dec} snapshot={snapshot} />
                     {dec.affectsNoPage ? (
                       <p className="at-text-muted mt-2 text-[11px]">
                         Affects no page.
@@ -2687,6 +2694,12 @@ function DecisionsView({
                     )}
                     {dec.approval && (
                       <DecisionApproval approval={dec.approval} />
+                    )}
+                    {dec.noWorkApproval && (
+                      <DecisionApproval
+                        approval={dec.noWorkApproval}
+                        action="no-work"
+                      />
                     )}
                     {!dec.approval && dec.status === "accepted" && (
                       <p

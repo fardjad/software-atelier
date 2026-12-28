@@ -61,6 +61,12 @@ export interface Decision {
   readonly approval?: Approval;
   /** Only on replaced decisions. */
   readonly replacement?: Replacement;
+  /** The slugs of the problems that this decision is about. */
+  readonly problems?: readonly string[];
+  /** True if these problems need no work, so their chains end with this decision. */
+  readonly noWork?: boolean;
+  /** Only if `noWork` or one of its problems was added after the decision was accepted. */
+  readonly noWorkApproval?: Approval;
   /** Set if no page has to mention this decision. The rationale says why. */
   readonly affectsNoPage?: boolean;
   /** What it is about, such as "Signals and tasks". The list of decisions is grouped by it. */
@@ -79,10 +85,34 @@ export const decisionSchema = z.object({
   status: z.enum(["proposed", "accepted", "replaced"]).default("proposed"),
   approval: approvalSchema.optional(),
   replacement: replacementSchema.optional(),
+  problems: z.array(z.string().trim().min(1)).optional(),
+  noWork: z.boolean().optional(),
+  noWorkApproval: approvalSchema.optional(),
   affectsNoPage: z.boolean().optional(),
   topic: z.string().trim().min(1).optional(),
   dependsOn: z.array(z.string()).default([]),
   linkedPhases: z.array(z.string()).default(["discuss"]),
+  updatedAt: z.string().default(() => new Date().toISOString()),
+});
+
+// --- Chains ---
+/** What only somebody can say about the chain of a problem. Atelier works out everything else. */
+export interface Chain {
+  /** `chain-` and the slug, because a text that names a record by its id depends on it. */
+  readonly id: string;
+  /** The slug of the page that describes the problem. */
+  readonly problem: string;
+  /** Missing as long as nobody said it. */
+  readonly needsModel?: boolean;
+  readonly updatedAt: string;
+}
+
+export const chainIdOf = (problem: string): string => `chain-${problem}`;
+
+export const chainSchema = z.object({
+  id: z.string().min(1),
+  problem: z.string().trim().min(1),
+  needsModel: z.boolean().optional(),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
 
@@ -303,6 +333,8 @@ export interface PlanStep {
   readonly role?: string;
   /** The steps that have to be done first. */
   readonly dependsOn?: readonly string[];
+  /** The slugs of the pages that the step carries out, usually problems. */
+  readonly carriesOut?: readonly string[];
   /** What has to be true when the step is done. Commands are in backticks. */
   readonly acceptance?: readonly string[];
   /** What the last agent left for others. Its summary is the note. */
@@ -392,6 +424,7 @@ export const planSchema = z.looseObject({
           .optional(),
         role: z.string().min(1).optional(),
         dependsOn: z.array(z.string().min(1)).optional(),
+        carriesOut: z.array(z.string().min(1)).optional(),
         acceptance: z.array(z.string().min(1)).optional(),
         result: z
           .looseObject({
@@ -546,6 +579,8 @@ export interface Grilling {
   readonly freshAgent?: string;
   readonly startedAt: string;
   readonly finishedAt?: string;
+  /** Questions of earlier grillings of this page that had no answer when this one started. */
+  readonly earlierQuestions?: readonly string[];
   readonly rounds: readonly GrillingRound[];
 }
 
@@ -564,6 +599,7 @@ export const grillingSchema = z.object({
   freshAgent: z.string().optional(),
   startedAt: z.string(),
   finishedAt: z.string().optional(),
+  earlierQuestions: z.array(z.string()).optional(),
   rounds: z
     .array(
       z.object({

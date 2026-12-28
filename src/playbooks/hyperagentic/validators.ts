@@ -11,6 +11,7 @@ import {
 } from "../../model/index.ts";
 import { PLAYBOOK_ID } from "./id.ts";
 import type {
+  Chain,
   Decision,
   DeclarativeSvgSpec,
   Diagram,
@@ -320,6 +321,106 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
         ];
       },
     );
+  },
+
+  // Warn when the links of a chain lead nowhere, or when they are missing
+  (input) => {
+    const known = new Set([
+      ...input.pages.map((p) => p.slug),
+      ...(input.iterations ?? []).flatMap((it) =>
+        Object.values(it.pagesByPhase).flatMap((list) =>
+          list.map((p) => p.slug),
+        ),
+      ),
+    ]);
+    const warning = (
+      code: string,
+      artifactId: string,
+      message: string,
+      suggestion: string,
+      location = artifactId,
+    ): ValidationIssue => ({
+      severity: "warning",
+      category: "reference",
+      code,
+      artifactId,
+      location,
+      message,
+      suggestion,
+    });
+    const missing = (
+      slugs: readonly string[] | undefined,
+      artifactId: string,
+      what: string,
+      field: string,
+      location?: string,
+    ) =>
+      (slugs ?? [])
+        .filter((slug) => !known.has(slug))
+        .map((slug) =>
+          warning(
+            "chain-missing-page",
+            artifactId,
+            `${what} names the page "${slug}", which does not exist.`,
+            `Correct the slug in \`${field}\`, or remove it.`,
+            location,
+          ),
+        );
+
+    const plans = (input.records?.plan ?? []).flatMap((rec) => {
+      const { title, steps } = rec.data as unknown as ExecutablePlan;
+      const artifactId = recordArtifactId("plan", rec.id);
+      const hasWork = steps.some((s) => s.status !== "done");
+      return [
+        ...steps.flatMap((s) =>
+          missing(
+            s.carriesOut,
+            artifactId,
+            `Step "${s.title}"`,
+            "carriesOut",
+            `${artifactId}:${s.id}`,
+          ),
+        ),
+        ...(hasWork && !steps.some((s) => s.carriesOut?.length)
+          ? [
+              warning(
+                "plan-names-no-page",
+                artifactId,
+                `Plan "${title}" has unfinished steps, but none of its steps says which page it carries out.`,
+                "Name the pages in `carriesOut` of the steps, usually the problems that they solve.",
+              ),
+            ]
+          : []),
+      ];
+    });
+    const decisions = (input.records?.decisions ?? []).flatMap((rec) => {
+      const { title, status, problems, noWork } =
+        rec.data as unknown as Decision;
+      if (status === "replaced") return [];
+      const artifactId = recordArtifactId("decisions", rec.id);
+      return [
+        ...missing(problems, artifactId, `Decision "${title}"`, "problems"),
+        ...(noWork && !problems?.length
+          ? [
+              warning(
+                "no-work-without-problem",
+                artifactId,
+                `Decision "${title}" says that no work is needed, but not for which problem.`,
+                "Name the problems in `problems`, or remove `noWork`.",
+              ),
+            ]
+          : []),
+      ];
+    });
+    const chains = (input.records?.chains ?? []).flatMap((rec) =>
+      missing(
+        [(rec.data as unknown as Chain).problem],
+        recordArtifactId("chains", rec.id),
+        `The record "${rec.id}"`,
+        "problem",
+      ),
+    );
+    return [...plans, ...decisions, ...chains];
   },
 
   // 4. Warn when a plan has work left but no page shows it

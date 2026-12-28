@@ -1,5 +1,5 @@
 import type { Playbook, PlaybookBundle } from "../../model/index.ts";
-import { checkApprovals } from "./approvals.ts";
+import { checkRecord } from "./approvals.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
 import { decisionTasks } from "./decision-tasks.ts";
 import { GRILLING_OPERATIONS, grillingTasks } from "./grilling.ts";
@@ -286,7 +286,8 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
   skillFragment: `## Hyperagentic Software, the embedded Playbook
 
 Its phases are Discover, Discuss, Model, and Plan. Its command is \`atelier hyperagentic\`, and \`atelier hyperagentic --help\` lists everything in it. Its collections, which you reach with \`atelier hyperagentic record <list|get|upsert|delete> <collection>\`:
-- \`decisions\`: choices that the work builds on. The id comes from the title. They have \`topic\`, which groups them in the browser (use one that other decisions already have if it fits), \`reversalCost\` (\`one-way\` or \`cheap\`), \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
+- \`decisions\`: choices that the work builds on. The id comes from the title. They have \`topic\`, which groups them in the browser (use one that other decisions already have if it fits), \`reversalCost\` (\`one-way\` or \`cheap\`), \`verdict\`, \`rationale\`, \`dependsOn\`, \`problems\` (the slugs of the problems that it is about), \`noWork\` (true if the user decided that these problems need no work), \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
+- \`chains\`: whether a problem needs a model (\`needsModel\`). There is one record for each problem, with \`problem\` as the slug of its page and the id \`chain-<slug>\`
 - \`questions\`: what only the user can answer (\`status\` is \`open\` or \`answered\`), with \`options\`. A page shows the one that belongs to it with \`[[hyperagentic:question:<id>]]\` on a line of its own
 - \`grillings\`: the last grilling of a page, with its rounds. Only change it with the operations for it
 - \`glossary\`: terms that everybody uses in the same way (\`area\`, \`term\`, \`definition\`)
@@ -302,7 +303,7 @@ Accepting a decision: only the user can do that. They click Accept in the browse
 - \`"approval": {"kind": "question", "id": "<question-id>"}\` for a question they answered
 - \`"approval": {"kind": "message"}\` for what they last typed in the console of a built-in agent. Only that agent can use it
 - \`"approval": {"kind": "quote", "quote": "<their words>"}\` for a message in the chat. Atelier cannot check a quote and shows it to the user, so copy it literally
-Changing the verdict of an accepted decision needs a new approval. Never treat silence or your own recommendation as one.
+Changing the verdict of an accepted decision needs a new approval. Adding \`noWork\` to an accepted decision, or a problem to one that has it, needs an approval in \`noWorkApproval\`. Never treat silence or your own recommendation as one.
 
 Replacing a decision: before you record a decision, search the accepted ones for the same topic. If the new one contradicts or replaces an old one, tell the user which, and ask. Then save the old one with \`"status": "replaced"\` and \`"replacement": {"by": ["<decision-id>"], "approval": {...}}\`, or with a \`reason\` if nothing replaces it, for example because its work is finished. The approval is what the user said about replacing it. Keep the verdict as it was. Never follow a replaced decision. Pages and decisions that depend on it have to be checked, and \`atelier validate\` lists them.
 
@@ -334,7 +335,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
   validators: HYPERAGENTIC_VALIDATORS,
   taskSources: [planStepTasks, planReportTasks, decisionTasks, grillingTasks],
-  checkRecordSave: checkApprovals,
+  checkRecordSave: checkRecord,
   operations: [
     incorporateDecision,
     requestDecisionTask,

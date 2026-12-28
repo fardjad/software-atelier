@@ -384,6 +384,10 @@
           "Only the finished chain moves into the iteration, and the iteration keeps the earlier text of the shared discussion",
           "All tests pass"
         ],
+        "rounds": {
+          "max": 3,
+          "sent": []
+        },
         "carriesOut": [
           "problem-visible-chain",
           "problem-settled-too-early"
@@ -459,7 +463,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T07:29:52.761Z"
+    "updatedAt": "2026-12-28T09:32:22.722Z"
   },
-  "updatedAt": "2026-12-28T09:19:01.469Z"
+  "updatedAt": "2026-12-28T09:32:22.839Z"
 }

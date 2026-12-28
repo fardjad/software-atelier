@@ -13,6 +13,7 @@ import {
   type TaskSourceHandler,
 } from "../../model/index.ts";
 import {
+  allOpenQuestions,
   correctedPoints,
   DEFAULT_ROUNDS,
   endOf,
@@ -276,9 +277,12 @@ export const startGrilling = define(
     const { pages, records } = await ctx.read();
     const page = pages.find((p) => p.slug === slug);
     if (!page) return conflict(slug, "This page does not exist.");
-    if (grillingOf(records, slug)?.status === "running") {
+    const before = grillingOf(records, slug);
+    if (before?.status === "running") {
       return conflict(slug, "This page is being grilled already.");
     }
+    // The new record replaces the old one, and these questions still belong to the page.
+    const earlierQuestions = before ? allOpenQuestions(before, records) : [];
     const grilling: Grilling = {
       id: grillingIdOf(slug),
       page: slug,
@@ -292,6 +296,7 @@ export const startGrilling = define(
       ...(agent ? { agent } : {}),
       ...(freshAgent ? { freshAgent } : {}),
       startedAt: new Date().toISOString(),
+      ...(earlierQuestions.length > 0 ? { earlierQuestions } : {}),
       rounds: [],
     };
     const conflicts = await save(ctx, grilling);

@@ -6,6 +6,8 @@ import { AtelierService } from "./application/atelier-service.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
+import { checkNeededFor } from "./playbooks/hyperagentic/decision-checks.ts";
+import type { Decision } from "./playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
@@ -333,4 +335,25 @@ test("only the user replaces a decision, and what builds on it is reported", asy
   expect(
     await save({ ...ACCEPTED, approval: quote("Use it again") }),
   ).not.toHaveProperty("replacement");
+});
+
+test("the user confirms both approvals of a decision not to act at once", async () => {
+  const { agent, post, save } = await setup();
+  const accepted = await save({ ...ACCEPTED, approval: quote("Fine") });
+  await save({
+    ...accepted,
+    problems: ["slow"],
+    noWork: true,
+    noWorkApproval: quote("Leave it"),
+  });
+  const revision = (await agent.listRecords("decisions"))[0]?.revision;
+  const { status, body } = await post("decisions/d/confirm", { revision });
+  expect(status).toBe(200);
+  const { data } = body as { data: Decision };
+  expect(data.approval?.confirmedAt).toBeString();
+  expect(data.noWorkApproval).toMatchObject({ quote: "Leave it" });
+  expect(checkNeededFor(data)).toBeNull();
+  expect(
+    checkNeededFor({ ...data, noWorkApproval: { kind: "quote", quote: "x" } }),
+  ).toBe("reported");
 });

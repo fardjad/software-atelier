@@ -19,19 +19,38 @@ export const grillingOf = (
   records.grillings?.find((r) => r.id === grillingIdOf(page))
     ?.data as unknown as Grilling | undefined;
 
-/** The questions of the last round that have no answer yet. */
-export function openQuestions(
-  grilling: Grilling,
+const withoutAnswer = (
+  ids: readonly string[],
   records: CollectionRecordsMap,
-): readonly string[] {
-  const asked = grilling.rounds.at(-1)?.questions ?? [];
-  return asked.filter((id) => {
+): readonly string[] =>
+  ids.filter((id) => {
     const question = records.questions?.find((r) => r.id === id)?.data as
       | Partial<Question>
       | undefined;
     return question?.status === "open";
   });
-}
+
+/** The questions of the last round that have no answer yet. */
+export const openQuestions = (
+  grilling: Grilling,
+  records: CollectionRecordsMap,
+): readonly string[] =>
+  withoutAnswer(grilling.rounds.at(-1)?.questions ?? [], records);
+
+/** All questions without an answer that this grilling or an earlier one of the page asked. */
+export const allOpenQuestions = (
+  grilling: Grilling,
+  records: CollectionRecordsMap,
+): readonly string[] =>
+  withoutAnswer(
+    [
+      ...new Set([
+        ...(grilling.earlierQuestions ?? []),
+        ...grilling.rounds.flatMap((r) => r.questions),
+      ]),
+    ],
+    records,
+  );
 
 /** Who does the next round. A fresh agent checks once the interview has nothing left to ask. */
 export function nextPart({ rounds }: Grilling): GrillingPart {

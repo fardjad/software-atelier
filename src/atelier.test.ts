@@ -418,6 +418,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
 
       const outline = await service.getOutline();
       expect(Object.keys(outline.collections).sort()).toEqual([
+        "chains",
         "decisions",
         "diagrams",
         "glossary",

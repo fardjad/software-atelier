@@ -2,6 +2,8 @@ import type { CollectionSpec } from "../../model/index.ts";
 import { decisionContent } from "./decision-checks.ts";
 import {
   type BuildReport,
+  type Chain,
+  chainSchema,
   type Decision,
   type Diagram,
   decisionSchema,
@@ -48,6 +50,23 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
         dependsOn: d.dependsOn ?? [],
         sectionTitle:
           d.reversalCost === "one-way" ? "One-way door" : "Cheap door",
+      };
+    },
+  },
+  {
+    id: "chains",
+    label: "Chains",
+    cardinality: "list",
+    phase: "discuss",
+    archiveRelevance: "none",
+    validate: (data) =>
+      chainSchema.parse(data) as unknown as Record<string, unknown>,
+    summarize: (raw) => {
+      const { problem } = raw as unknown as Chain;
+      return {
+        title: `Chain of ${problem}`,
+        searchText: problem,
+        phase: "discuss",
       };
     },
   },
@@ -187,12 +206,22 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
       return {
         ...rest,
         steps: steps.map(
-          ({ id, title, description, role, dependsOn, acceptance }) => ({
+          ({
             id,
             title,
             description,
             role,
             dependsOn,
+            carriesOut,
+            acceptance,
+          }) => ({
+            id,
+            title,
+            description,
+            role,
+            dependsOn,
+            // Without it, the step keeps the fingerprint that it had before this field existed.
+            ...(carriesOut?.length ? { carriesOut } : {}),
             acceptance,
           }),
         ),

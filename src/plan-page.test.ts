@@ -10,7 +10,11 @@ import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 function planIssues(pageType: string, stepStatuses: readonly string[]) {
   return issuesOf(
     pageType,
-    stepStatuses.map((status, i) => ({ id: `s${i}`, status })),
+    stepStatuses.map((status, i) => ({
+      id: `s${i}`,
+      status,
+      carriesOut: ["some-page"],
+    })),
   );
 }
 
@@ -79,6 +83,7 @@ test("steps name a role that exists and steps that come first", () => {
     id,
     title: id.toUpperCase(),
     status: "pending",
+    carriesOut: ["some-page"],
     ...rest,
   });
   const issues = (...steps: object[]) =>

@@ -17,17 +17,20 @@ export function doubtAbout(approval: Approval): string | null {
 export function checkNeededFor({
   status,
   approval,
+  noWorkApproval,
   replacement,
 }: Pick<
   Decision,
-  "status" | "approval" | "replacement"
+  "status" | "approval" | "noWorkApproval" | "replacement"
 >): DecisionCheck | null {
   if (status === "proposed") return "proposed";
   if (status === "replaced") {
     return replacement && doubtAbout(replacement.approval) ? "reported" : null;
   }
   if (!approval) return "missing";
-  return doubtAbout(approval) ? "reported" : null;
+  return doubtAbout(approval) || (noWorkApproval && doubtAbout(noWorkApproval))
+    ? "reported"
+    : null;
 }
 
 /**
@@ -37,8 +40,16 @@ export function checkNeededFor({
 export function decisionContent(
   data: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> {
-  const { title, verdict, rationale } = data;
-  return { title, verdict, rationale };
+  const { title, verdict, rationale, problems, noWork } =
+    data as Partial<Decision>;
+  return {
+    title,
+    verdict,
+    rationale,
+    // Without them, a decision keeps the fingerprint that it had before these fields existed.
+    ...(problems?.length ? { problems } : {}),
+    ...(noWork ? { noWork } : {}),
+  };
 }
 
 /** Why a decision cannot be applied, for operations that need an accepted one. */
