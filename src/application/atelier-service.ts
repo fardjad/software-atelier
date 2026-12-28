@@ -660,12 +660,15 @@ export class AtelierService {
     this.#repo.setPlaybookBundles?.(this.#registry.list());
   }
 
+  /** The browser reads the files again when it hears this, so they have to be saved first. */
   #notify(reason: string): void {
-    this.#events.publish({
-      type: "workspace-updated",
-      at: nowIso(),
-      reason,
-    });
+    this.#repo.afterChange(() =>
+      this.#events.publish({
+        type: "workspace-updated",
+        at: nowIso(),
+        reason,
+      }),
+    );
   }
 
   #getActiveBundle(playbookId: string): PlaybookBundle | undefined {

@@ -1,7 +1,8 @@
 /** Files and folders in `.local/` that belong to one initiative. Their names contain its local name. */
-import { readdir, rename, rm } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { findLocalName, idInLocalName } from "../../model/index.ts";
+import type { WorkspaceFiles } from "./workspace-files.ts";
 
 export interface LocalPlace {
   readonly dir: string;
@@ -40,13 +41,19 @@ const places = (workspaceDir: string): readonly LocalPlace[] =>
 const pathIn = ({ dir, prefix = "", suffix = "" }: LocalPlace, name: string) =>
   join(dir, `${prefix}${name}${suffix}`);
 
-/** The names in a place, with the local name of each initiative that has something there. */
-export async function namesIn({
-  dir,
-  prefix = "",
-  suffix = "",
-}: LocalPlace): Promise<readonly string[]> {
-  const files = await readdir(dir).catch(() => [] as string[]);
+type List = (dir: string) => Promise<readonly string[]>;
+
+const onDisk: List = (dir) => readdir(dir).catch(() => [] as string[]);
+
+/**
+ * The names in a place, with the local name of each initiative that has something there. The
+ * repository passes its own `list`, so that it sees what a change wrote.
+ */
+export async function namesIn(
+  { dir, prefix = "", suffix = "" }: LocalPlace,
+  list: List = onDisk,
+): Promise<readonly string[]> {
+  const files = await list(dir);
   return files
     .filter((f) => f.startsWith(prefix) && f.endsWith(suffix))
     .map((f) => f.slice(prefix.length, f.length - suffix.length));
@@ -56,27 +63,33 @@ export async function namesIn({
 export async function localPath(
   place: LocalPlace,
   name: string,
+  list: List = onDisk,
 ): Promise<string> {
-  return pathIn(place, findLocalName(name, await namesIn(place)) ?? name);
+  const found = findLocalName(name, await namesIn(place, list));
+  return pathIn(place, found ?? name);
 }
 
 /** Gives everything of an initiative the name with its id of now. */
 export async function renameLocalFiles(
   workspaceDir: string,
   name: string,
+  files: WorkspaceFiles,
 ): Promise<void> {
+  const list: List = (dir) => files.list(dir);
   for (const place of places(workspaceDir)) {
-    const before = findLocalName(name, await namesIn(place));
+    const before = findLocalName(name, await namesIn(place, list));
     if (!before || idInLocalName(before) === idInLocalName(name)) continue;
-    await rename(pathIn(place, before), pathIn(place, name));
+    await files.move(pathIn(place, before), pathIn(place, name));
   }
 }
 
 export async function deleteLocalFiles(
   workspaceDir: string,
   name: string,
+  files: WorkspaceFiles,
 ): Promise<void> {
+  const list: List = (dir) => files.list(dir);
   for (const place of places(workspaceDir)) {
-    await rm(await localPath(place, name), { recursive: true, force: true });
+    await files.removeTree(await localPath(place, name, list));
   }
 }

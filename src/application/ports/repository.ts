@@ -90,8 +90,17 @@ export interface WorkspaceRepository {
   /**
    * Runs a read-modify-write sequence while holding the workspace write lock, which excludes
    * other processes as well as other callers in this one. Nested calls join the outer lock.
+   *
+   * The outermost call is one change. A repository can collect its files, and only save them once
+   * `fn` returns. Then `fn` reads what it saved, everybody else reads the old files, and nothing is
+   * saved if `fn` throws.
    */
   runExclusive<T>(fn: () => Promise<T>): Promise<T>;
+  /**
+   * Runs `fn` once the files of the current change are saved, and never if it fails. If they are
+   * not collected, `fn` runs now, and this returns what it returns.
+   */
+  afterChange(fn: () => unknown): unknown;
 
   /** Injects registered PlaybookBundles (Embedded + Extensions) so the repository stays Playbook-agnostic. */
   setPlaybookBundles?(bundles: readonly PlaybookBundle[]): void;

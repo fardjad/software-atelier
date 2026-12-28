@@ -697,7 +697,10 @@ export class SignalTasks {
       this.#extend(signals, claimId, input.claimForMs ?? DEFAULT_CLAIM_MS);
       await this.#afterChanges(signals);
       await this.#repo.saveSignals(signals);
-      await detected?.keep(open.map((o) => o.task.id));
+      // Only once the results are saved, so that a failed change can be reported again.
+      await this.#repo.afterChange(() =>
+        detected?.keep(open.map((o) => o.task.id)),
+      );
       this.#host.notify("signal-updated");
       return {
         finished: isAnswered ? [] : open.map((o) => o.task.id),

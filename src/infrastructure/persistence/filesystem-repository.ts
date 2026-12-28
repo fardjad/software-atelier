@@ -1,7 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { existsSync, statSync } from "node:fs";
-import { mkdir, readdir, rename, rm, unlink } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import YAML from "yaml";
 import type { KnownTools } from "../../application/agent-tools.ts";
 import { CORE_DATA_VERSION } from "../../application/core-upgrades.ts";
@@ -80,6 +78,7 @@ import {
 } from "../../model/index.ts";
 import {
   deleteLocalFiles,
+  type LocalPlace,
   localInitiativesPlace,
   localPath,
   namesIn,
@@ -87,24 +86,8 @@ import {
   runsPlace,
   usagePlace,
 } from "./local-files.ts";
+import { WorkspaceFiles } from "./workspace-files.ts";
 import { WorkspaceLock } from "./workspace-lock.ts";
-
-/** Replaces a file in one step so readers never see it empty or half-written. */
-async function writeFileAtomic(path: string, content: string): Promise<void> {
-  const tmp = `${path}.${crypto.randomUUID()}.tmp`;
-  try {
-    await Bun.write(tmp, content);
-    await rename(tmp, path);
-  } catch (err) {
-    await unlink(tmp).catch(() => {});
-    throw err;
-  }
-}
-
-async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFileAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
-}
 
 /** Whether everything has a version. */
 function isComplete({ stored }: { readonly stored: StoredVersions }): boolean {
@@ -193,15 +176,19 @@ const VALID_COLLECTION_RE = /^[a-z0-9][a-z0-9_-]*$/;
 export class FilesystemRepository implements Repository {
   readonly #dir: string;
   #bundles: readonly PlaybookBundle[];
+  readonly #files: WorkspaceFiles;
   #lock: WorkspaceLock | undefined;
   readonly #namedInitiative = new AsyncLocalStorage<string>();
 
   constructor(
     workspaceDir: string,
     playbookBundles: readonly PlaybookBundle[] = [],
+    /** With a `commit` function, the files of each change are collected before they are saved. */
+    files: WorkspaceFiles = new WorkspaceFiles(),
   ) {
     this.#dir = workspaceDir;
     this.#bundles = [...playbookBundles];
+    this.#files = files;
   }
 
   setPlaybookBundles(bundles: readonly PlaybookBundle[]): void {
@@ -267,10 +254,16 @@ export class FilesystemRepository implements Repository {
 
   async runExclusive<T>(fn: () => Promise<T>): Promise<T> {
     await this.checkVersions();
-    return this.#locked(async () => {
-      await this.#beforeWrite();
-      return fn();
-    });
+    return this.#locked(() =>
+      this.#files.collect(async () => {
+        await this.#beforeWrite();
+        return fn();
+      }),
+    );
+  }
+
+  afterChange(fn: () => unknown): unknown {
+    return this.#files.afterChange(fn);
   }
 
   async #locked<T>(fn: () => Promise<T>): Promise<T> {
@@ -317,14 +310,14 @@ export class FilesystemRepository implements Repository {
       if (isComplete(read)) return;
       const { stored, playbooks } = read;
       for (const { localName } of stored.initiatives) {
-        await renameLocalFiles(this.#dir, localName);
+        await renameLocalFiles(this.#dir, localName, this.#files);
       }
       if (stored.coreDataVersion === undefined) {
-        await writeJsonAtomic(this.#versionPath(), {
+        await this.#replaceJson(this.#versionPath(), {
           coreDataVersion: CORE_DATA_VERSION,
         });
       }
-      await writeJsonAtomic(
+      await this.#replaceJson(
         this.#localVersionsPath(),
         completeLocalVersions(stored, playbooks),
       );
@@ -409,9 +402,9 @@ export class FilesystemRepository implements Repository {
       readonly initiativeId?: string;
     };
     const [folders, runs, usage, personal, signals, inbox] = await Promise.all([
-      namesIn(localInitiativesPlace(this.#dir)),
-      namesIn(runsPlace(this.#dir)),
-      namesIn(usagePlace(this.#dir)),
+      namesIn(localInitiativesPlace(this.#dir), this.#list),
+      namesIn(runsPlace(this.#dir), this.#list),
+      namesIn(usagePlace(this.#dir), this.#list),
       inFile<Record<string, unknown>>(this.#agentsPath("personal.json"), {}),
       inFile<Entry[]>(this.#signalsPath(), []),
       inFile<Entry[]>(this.#inboxPath(), []),
@@ -427,14 +420,20 @@ export class FilesystemRepository implements Repository {
     ]);
   }
 
+  readonly #list = (folder: string): Promise<string[]> =>
+    this.#files.list(folder);
+
+  /** Where the data of an initiative is in one of the places in `.local/`. */
+  #localPath(place: LocalPlace, localName: string): Promise<string> {
+    return localPath(place, localName, this.#list);
+  }
+
   // --- Which initiatives there are ---
 
   async #readFolders(file: string): Promise<readonly Initiative[]> {
-    const ids = await readdir(this.#initiativesDir()).catch(
-      () => [] as string[],
-    );
+    const ids = await this.#files.list(this.#initiativesDir());
     const all = await Promise.all(
-      ids.sort().map(async (id) => {
+      ids.map(async (id) => {
         const stored = await this.#readJson<StoredInitiative | null>(
           join(this.#initiativeDir(id), file),
           null,
@@ -607,8 +606,8 @@ export class FilesystemRepository implements Repository {
 
   async #readJson<T>(path: string, fallback: T): Promise<T> {
     // A change of the Git branch can remove it at any time, so there is no check before.
-    const text = await Bun.file(path)
-      .text()
+    const text = await this.#files
+      .read(path)
       .catch((err: NodeJS.ErrnoException) => {
         if (err.code === "ENOENT") return "";
         throw err;
@@ -619,40 +618,43 @@ export class FilesystemRepository implements Repository {
 
   async #writeJson(path: string, value: unknown): Promise<void> {
     await this.#beforeWrite();
-    await writeJsonAtomic(path, value);
+    await this.#replaceJson(path, value);
+  }
+
+  /** Without the checks of `#writeJson`, for the versions themselves. */
+  #replaceJson(path: string, value: unknown): Promise<void> {
+    return this.#files.write(path, `${JSON.stringify(value, null, 2)}\n`);
   }
 
   async #ensureLocalGitignore(): Promise<void> {
-    await mkdir(this.#localDir(), { recursive: true });
-    const gitignorePath = join(this.#localDir(), ".gitignore");
-    if (!(await Bun.file(gitignorePath).exists())) {
-      await Bun.write(gitignorePath, "*\n!.gitignore\n");
-    }
+    // The lock needs this folder, so it cannot wait until a change is saved.
+    await this.#files.createNow(
+      join(this.#localDir(), ".gitignore"),
+      "*\n!.gitignore\n",
+    );
   }
 
   async #writeRecordDir<T extends { readonly id: string }>(
     dir: string,
     items: readonly T[],
   ): Promise<void> {
-    await mkdir(dir, { recursive: true });
     const desired = new Set<string>();
     for (const item of items) {
       const name = safeRecordFilename(item.id);
       desired.add(name);
       await this.#writeJson(join(dir, name), item);
     }
-    const existing = await readdir(dir).catch(() => [] as string[]);
-    for (const file of existing) {
+    for (const file of await this.#files.list(dir)) {
       if (file.endsWith(".json") && !desired.has(file)) {
-        await unlink(join(dir, file)).catch(() => {});
+        await this.#files.remove(join(dir, file));
       }
     }
   }
 
   async #readRecordDir<T>(dir: string): Promise<T[]> {
-    const files = (await readdir(dir).catch(() => [] as string[]))
-      .filter((f) => f.endsWith(".json"))
-      .sort();
+    const files = (await this.#files.list(dir)).filter((f) =>
+      f.endsWith(".json"),
+    );
     const out: T[] = [];
     for (const f of files) {
       const parsed = await this.#readJson<T | null>(join(dir, f), null);
@@ -679,11 +681,11 @@ export class FilesystemRepository implements Repository {
     readonly id?: string;
   }): Promise<Initiative> {
     await this.#beforeWrite();
-    await mkdir(this.#initiativesDir(), { recursive: true });
     const id = input.id ?? initiativeIdFrom(input.title);
     const problem = initiativeIdProblem(id);
     if (problem) throw new InitiativeIdError(problem);
-    if (existsSync(this.#initiativeDir(id))) {
+    // Empty folders can be left over from a deletion.
+    if (await this.#files.holdsFiles(this.#initiativeDir(id))) {
       throw new InitiativeIdError(
         `There is an initiative with the id "${id}" already. Choose another id.`,
       );
@@ -717,7 +719,6 @@ export class FilesystemRepository implements Repository {
       updatedAt: now,
     };
 
-    await mkdir(this.#pagesDir(id), { recursive: true });
     await this.saveInitiative(initiative);
 
     // Auto-scaffold templates from active Playbook for enabled phases
@@ -728,7 +729,7 @@ export class FilesystemRepository implements Repository {
     const slugs = new Set(starting.map((tpl) => tpl.defaultSlug));
     for (const tpl of starting) {
       const page = startingPage(tpl, slugs, now);
-      await Bun.write(
+      await this.#files.write(
         join(this.#pagesDir(id), `${page.slug}.md`),
         formatMarkdownPage(page),
       );
@@ -783,22 +784,22 @@ export class FilesystemRepository implements Repository {
       const { [savedAs]: _own, ...others } = personal;
       await this.#writeJson(this.#agentsPath("personal.json"), others);
     }
-    await deleteLocalFiles(this.#dir, localName);
+    await deleteLocalFiles(this.#dir, localName, this.#files);
     const changes = this.#agentsPath("changes");
     for (const task of own) {
       const claim = task.claimId ? [join("claims", task.claimId)] : [];
       for (const name of [join("tasks", task.id), ...claim]) {
-        await rm(join(changes, `${name}.json`), { force: true });
+        await this.#files.remove(join(changes, `${name}.json`));
       }
     }
-    await rm(this.#initiativeDir(id), { recursive: true, force: true });
+    await this.#files.removeTree(this.#initiativeDir(id));
     const versions = await this.#readJson<LocalVersions | null>(
       this.#localVersionsPath(),
       null,
     );
     if (versions) {
       const { [localName]: _gone, ...initiatives } = versions.initiatives;
-      await writeJsonAtomic(this.#localVersionsPath(), {
+      await this.#replaceJson(this.#localVersionsPath(), {
         ...versions,
         initiatives,
       });
@@ -830,8 +831,8 @@ export class FilesystemRepository implements Repository {
   }
 
   async #savedKeysPath(localName: string): Promise<string> {
-    const dir = await localPath(localInitiativesPlace(this.#dir), localName);
-    return join(dir, "saved-keys.json");
+    const place = localInitiativesPlace(this.#dir);
+    return join(await this.#localPath(place, localName), "saved-keys.json");
   }
 
   async listSavedKeys(localName: string): Promise<readonly string[]> {
@@ -916,18 +917,17 @@ export class FilesystemRepository implements Repository {
    */
   async listExtensionPlaybooks(): Promise<readonly Playbook[]> {
     const root = this.#extensionsDir();
-    if (!existsSync(root) || !statSync(root).isDirectory()) return [];
-    const entries = (await readdir(root).catch(() => [] as string[])).sort();
+    const entries = await this.#files.list(root);
     const out: Playbook[] = [];
 
     for (const entry of entries) {
       if (entry.startsWith(".")) continue;
       const extDir = join(root, entry);
-      if (!existsSync(extDir) || !statSync(extDir).isDirectory()) continue;
+      if (!this.#files.isFolder(extDir)) continue;
 
       const pbPath = join(extDir, "playbook.yaml");
-      if (!(await Bun.file(pbPath).exists())) continue;
-      const raw = await Bun.file(pbPath).text();
+      if (!(await this.#files.exists(pbPath))) continue;
+      const raw = await this.#files.read(pbPath);
       const parsed = YAML.parse(raw) as Partial<Playbook> | null;
       if (!parsed || typeof parsed !== "object") continue;
 
@@ -973,13 +973,12 @@ export class FilesystemRepository implements Repository {
   }
 
   async #readTemplatesDir(dir: string): Promise<PageTemplate[]> {
-    if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
-    const files = (await readdir(dir).catch(() => [] as string[]))
-      .filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"))
-      .sort();
+    const files = (await this.#files.list(dir)).filter(
+      (f) => f.endsWith(".yaml") || f.endsWith(".yml"),
+    );
     const out: PageTemplate[] = [];
     for (const f of files) {
-      const raw = await Bun.file(join(dir, f)).text();
+      const raw = await this.#files.read(join(dir, f));
       const parsed = YAML.parse(raw) as PageTemplate | null;
       if (parsed && typeof parsed.id === "string") {
         out.push(parsed);
@@ -1007,12 +1006,12 @@ export class FilesystemRepository implements Repository {
     const { id } = initiative;
     const defaultPhase = initiative.enabledPhases[0] ?? "default";
     const dir = this.#pagesDir(id);
-    const files = (await readdir(dir).catch(() => [] as string[]))
-      .filter((f) => f.endsWith(".md"))
-      .sort();
+    const files = (await this.#files.list(dir)).filter((f) =>
+      f.endsWith(".md"),
+    );
     const pages: Page[] = [];
     for (const f of files) {
-      const raw = await Bun.file(join(dir, f)).text();
+      const raw = await this.#files.read(join(dir, f));
       const page = parseMarkdownPage(raw, f.replace(/\.md$/, ""), defaultPhase);
       pages.push({ ...page, revision: computePageRevision(page) });
     }
@@ -1024,8 +1023,7 @@ export class FilesystemRepository implements Repository {
   async savePage(page: Page): Promise<void> {
     await this.#beforeWrite();
     const { id } = await this.#here();
-    await mkdir(this.#pagesDir(id), { recursive: true });
-    await writeFileAtomic(
+    await this.#files.write(
       join(this.#pagesDir(id), `${page.slug}.md`),
       formatMarkdownPage(page),
     );
@@ -1034,26 +1032,22 @@ export class FilesystemRepository implements Repository {
   async deletePage(slug: string): Promise<void> {
     await this.#beforeWrite();
     const { id } = await this.#here();
-    await unlink(join(this.#pagesDir(id), `${slug}.md`)).catch(() => {});
+    await this.#files.remove(join(this.#pagesDir(id), `${slug}.md`));
   }
 
   async listCollectionNames(): Promise<readonly string[]> {
     const { id } = await this.#here();
     const root = this.#recordsRootDir(id);
-    if (!existsSync(root) || !statSync(root).isDirectory()) return [];
-    const entries = (await readdir(root).catch(() => [] as string[])).sort();
-    return entries.filter((e) => {
-      const p = join(root, e);
-      return existsSync(p) && statSync(p).isDirectory();
-    });
+    const entries = await this.#files.list(root);
+    return entries.filter((e) => this.#files.isFolder(join(root, e)));
   }
 
   async listRecords(collection: string): Promise<readonly CollectionRecord[]> {
     const { id } = await this.#here();
     const dir = this.#collectionDir(id, collection);
-    const files = (await readdir(dir).catch(() => [] as string[]))
-      .filter((f) => f.endsWith(".json"))
-      .sort();
+    const files = (await this.#files.list(dir)).filter((f) =>
+      f.endsWith(".json"),
+    );
     const out: CollectionRecord[] = [];
     for (const f of files) {
       const rec = await this.#readJson<CollectionRecord | null>(
@@ -1086,7 +1080,6 @@ export class FilesystemRepository implements Repository {
   ): Promise<void> {
     const { id } = await this.#here();
     const dir = this.#collectionDir(id, collection);
-    await mkdir(dir, { recursive: true });
     const { revision: _derived, ...stored } = record;
     await this.#writeJson(join(dir, safeRecordFilename(record.id)), {
       ...stored,
@@ -1101,7 +1094,7 @@ export class FilesystemRepository implements Repository {
       this.#collectionDir(here, collection),
       safeRecordFilename(id),
     );
-    await unlink(path).catch(() => {});
+    await this.#files.remove(path);
   }
 
   async listComments(): Promise<readonly Comment[]> {
@@ -1129,8 +1122,8 @@ export class FilesystemRepository implements Repository {
   async deleteComment(id: string): Promise<void> {
     await this.#beforeWrite();
     const { id: here } = await this.#here();
-    await unlink(join(this.#commentsDir(here), safeRecordFilename(id))).catch(
-      () => {},
+    await this.#files.remove(
+      join(this.#commentsDir(here), safeRecordFilename(id)),
     );
   }
 
@@ -1211,7 +1204,7 @@ export class FilesystemRepository implements Repository {
     Readonly<Record<string, Partial<RoleSettings>>>
   > {
     const dir = await this.#sharedRoleSettingsDir();
-    const names = existsSync(dir) ? await readdir(dir) : [];
+    const names = await this.#files.list(dir);
     const settings: Record<string, Partial<RoleSettings>> = {};
     for (const name of names) {
       if (!name.endsWith(".json")) continue;
@@ -1292,8 +1285,8 @@ export class FilesystemRepository implements Repository {
 
   async #baselinePath(): Promise<string> {
     const { localName } = await this.#here();
-    const dir = await localPath(localInitiativesPlace(this.#dir), localName);
-    return join(dir, "dependencies.json");
+    const place = localInitiativesPlace(this.#dir);
+    return join(await this.#localPath(place, localName), "dependencies.json");
   }
 
   async getDependencyBaseline(): Promise<DependencyBaseline> {
@@ -1328,7 +1321,6 @@ export class FilesystemRepository implements Repository {
   }
 
   async #saveImpactFor(id: string, impact: StoredImpact): Promise<void> {
-    await mkdir(this.#impactDir(id), { recursive: true });
     await this.#writeJson(join(this.#impactDir(id), "meta.json"), {
       summary: impact.summary,
       ...(impact.outcome ? { outcome: impact.outcome } : {}),
@@ -1350,7 +1342,6 @@ export class FilesystemRepository implements Repository {
 
   async saveIteration(iteration: Iteration): Promise<void> {
     const { id } = await this.#here();
-    await mkdir(this.#iterationsDir(id), { recursive: true });
     await this.#writeJson(
       join(this.#iterationsDir(id), safeRecordFilename(iteration.id)),
       iteration,
