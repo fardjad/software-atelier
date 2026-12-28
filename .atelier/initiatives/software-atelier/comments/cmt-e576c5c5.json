@@ -24,5 +24,11 @@
     "targetExcerpt": "Push and publish 0.3.0 after the user's go-ahead"
   },
   "createdAt": "2026-12-28T21:31:23.426Z",
-  "signalId": "sig-d028f894"
+  "signalId": "sig-d028f894",
+  "unfinished": {
+    "kind": "skipped",
+    "reason": "You stopped this. Changes made so far stay, and you can send it again.",
+    "at": "2026-12-28T21:39:12.970Z"
+  },
+  "handledBy": "editor"
 }
