@@ -343,6 +343,8 @@ export interface PlanStep {
   readonly findings?: { readonly from: string; readonly text: string };
   /** Set on an archived step that an iteration already lists. */
   readonly inIteration?: true;
+  /** Set on an archived step whose plan is over, because its page is in an iteration. */
+  readonly planInIteration?: true;
   /** For a review: how often its findings go back by themselves, and each time that they did. */
   readonly rounds?: ReviewRounds;
 }

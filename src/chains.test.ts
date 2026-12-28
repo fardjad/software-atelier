@@ -9,6 +9,7 @@ import { AtelierService } from "./application/atelier-service.ts";
 import type { ClientSnapshot } from "./client.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
+import { PAGE_STATE_HELP } from "./infrastructure/web/client/components/HoverTip.tsx";
 import { HYPERAGENTIC_COLLECTIONS } from "./playbooks/hyperagentic/collections.ts";
 import { DecisionProblems } from "./playbooks/hyperagentic/decision-problems.tsx";
 import {
@@ -79,7 +80,14 @@ async function setup() {
       )
       .map((i) => [i.code, i.location])
       .sort();
-  return { service, browser: open("browser"), page, drifted, warnings };
+  /** Decides about a problem, so that only its steps are left. */
+  const decide = async (name: string, needsModel: boolean) => {
+    const decision = { ...ACCEPTED, problems: [name] };
+    await service.upsertRecord("decisions", decision, `about-it-${name}`);
+    const chain = { problem: name, needsModel };
+    await service.upsertRecord("chains", chain, `chain-${name}`);
+  };
+  return { service, browser: open("browser"), page, drifted, warnings, decide };
 }
 
 const quote = (text: string) => ({ kind: "quote", quote: text });
@@ -195,15 +203,16 @@ describe("the links of a chain", () => {
   });
 
   test("validation does not warn about a page that is in an iteration", async () => {
-    const { service, page, warnings } = await setup();
+    const { service, page, warnings, decide } = await setup();
     await page("the-plan", "plan", "executable-plan");
+    await decide("slow", false);
     const step = { id: "a", title: "A", carriesOut: ["slow"] };
     await service.upsertRecord("plan", {
       title: "P",
       steps: [{ ...step, status: "done" }],
     });
     await service.markArtifactsReconciled();
-    await service.closeIteration("First", ["slow"]);
+    await service.closeIteration("First", ["slow", "about-slow"]);
     expect(await service.getPage("slow")).toBeNull();
     await service.upsertRecord("plan", { title: "P", steps: [step] });
     await service.upsertRecord(
@@ -460,10 +469,13 @@ describe("what drifts", () => {
 });
 
 describe("closing an iteration", () => {
+  const SLOW = ["slow", "about-slow", "slow-model"];
+
   /** A finished plan. Its page names one model, and only `slow` names a source. */
   async function finished() {
     const all = await setup();
-    const { service, page } = all;
+    const { service, page, decide } = all;
+    await decide("slow", true);
     await service.upsertRecord("sources", { title: "Log" }, "log-file");
     await page("slow", "discover", "problem-brief", ["log-file"]);
     await page("slow-model", "model", "note", ["about-slow"]);
@@ -486,7 +498,7 @@ describe("closing an iteration", () => {
     await page("loud", "discover", "problem-brief", [], "Changed");
     const before = ["page:about-loud", "page:index"];
     expect(await drifted()).toEqual(before);
-    await service.closeIteration("First", ["slow", "slow-model"]);
+    await service.closeIteration("First", SLOW);
     expect(await drifted()).toEqual(before);
     // The new dependencies count from now on.
     await service.upsertRecord(
@@ -503,7 +515,8 @@ describe("closing an iteration", () => {
     await service.markArtifactsReconciled();
     await page("slow", "discover", "problem-brief", ["log-file"], "Changed");
     expect(await drifted()).toEqual(["page:about-slow", "page:index"]);
-    await service.closeIteration("First", ["slow"]);
+    await service.markArtifactsReconciled(["page:about-slow"]);
+    await service.closeIteration("First", SLOW);
     expect(await drifted()).toEqual([]);
   });
 
@@ -524,4 +537,154 @@ describe("closing an iteration", () => {
       expect((await drifted()).includes("page:on-plan")).toBe(wasDrifted);
     }
   });
+});
+
+describe("page states", () => {
+  const step = (
+    id: string,
+    carriesOut: readonly string[],
+    status = "done",
+  ) => ({
+    id,
+    title: id,
+    carriesOut,
+    status,
+  });
+
+  /** Both problems have a decision and need no model. */
+  async function decided() {
+    const all = await setup();
+    const { service, page, decide } = all;
+    await decide("slow", false);
+    await decide("loud", false);
+    await page("the-plan", "plan", "executable-plan");
+    await page("idea", "discuss", "note", ["slow", "loud"]);
+    await page("notes", "plan", "note", ["the-plan"]);
+    const plan = (steps: readonly object[], more: object = {}) =>
+      service.upsertRecord("plan", { title: "P", steps, ...more });
+    const states = async () => {
+      await service.markArtifactsReconciled();
+      return (await service.getSnapshot()).pageStates;
+    };
+    return { ...all, plan, states };
+  }
+
+  test("a page in a chain follows its chain, and one in two the slower one", async () => {
+    const { service, page, plan, states } = await decided();
+    expect(await states()).toMatchObject({
+      slow: "open",
+      "about-slow": "open",
+      idea: "open",
+    });
+    await plan([step("a", ["slow"]), step("b", ["loud"], "pending")]);
+    expect(await states()).toMatchObject({
+      slow: "settled",
+      "about-slow": "settled",
+      loud: "aligned",
+      "about-loud": "aligned",
+      idea: "aligned",
+      "the-plan": "aligned",
+    });
+    await service.upsertRecord(
+      "questions",
+      { title: "Which?", phase: "discuss", status: "open" },
+      "q-loud",
+    );
+    const shown = "[[hyperagentic:question:q-loud]]";
+    await page("about-loud", "discuss", "note", ["loud"], shown);
+    expect(await states()).toMatchObject({
+      slow: "settled",
+      loud: "open",
+      idea: "open",
+    });
+  });
+
+  test("a page without a chain follows the steps that name it", async () => {
+    const { page, plan, states } = await decided();
+    await plan([step("a", ["slow", "loud"])]);
+    expect(await states()).toMatchObject({ slow: "settled", notes: "open" });
+    await plan([step("a", ["slow", "loud"]), step("n", ["notes"], "pending")]);
+    expect(await states()).toMatchObject({ slow: "settled", notes: "aligned" });
+    await plan([step("a", ["slow", "loud"]), step("n", ["notes"])]);
+    expect(await states()).toMatchObject({ notes: "settled" });
+    // A review of this work belongs to it.
+    const review = { id: "r", title: "R", role: "reviewer", dependsOn: ["n"] };
+    await plan([step("a", ["slow", "loud"]), step("n", ["notes"]), review]);
+    expect(await states()).toMatchObject({ notes: "aligned" });
+    await plan([step("n", ["notes"])]);
+    await page("notes", "plan", "note", ["the-plan"], " ");
+    expect(await states()).toMatchObject({ notes: "open" });
+  });
+
+  test("a drifted page is open", async () => {
+    const { service, page, plan, states } = await decided();
+    await plan([step("n", ["notes"])]);
+    expect((await states()).notes).toBe("settled");
+    await page("the-plan", "plan", "executable-plan", [], "Changed");
+    expect((await service.getSnapshot()).pageStates.notes).toBe("open");
+  });
+
+  test("the page of the plan waits for its own measures", async () => {
+    const { service, plan, states } = await decided();
+    const page = async () => (await states())["the-plan"];
+    const record = (...ids: string[]) =>
+      service.saveImpact({
+        summary: "",
+        recordedMeasures: ids.map((id) => ({
+          id,
+          name: id,
+          target: "",
+          observed: "Yes",
+          status: "met",
+        })),
+      });
+    expect(await page()).toBe("open");
+    await plan([step("a", ["slow"], "pending")]);
+    expect(await page()).toBe("aligned");
+    const measures = [{ id: "speed", name: "Speed" }];
+    await plan([step("a", ["slow"])], { measures });
+    await record("from-an-older-plan");
+    expect(await page()).toBe("aligned");
+    // The chains do not wait for it.
+    expect((await states()).slow).toBe("settled");
+    await record("from-an-older-plan", "speed");
+    expect(await page()).toBe("settled");
+  });
+
+  test("the page of a new plan does not count the steps of the last one", async () => {
+    const { plan, states } = await decided();
+    const page = async (
+      steps: object[],
+      archivedSteps: object[],
+      measures: object[] = [],
+    ) => {
+      await plan(steps, { archivedSteps, measures });
+      return (await states())["the-plan"];
+    };
+    const old = step("a", ["slow"]);
+    expect(await page([], [old])).toBe("settled");
+    // Older versions only saved this.
+    const measures = [{ id: "speed", name: "Speed" }];
+    expect(await page([], [{ ...old, inIteration: true }], measures)).toBe(
+      "open",
+    );
+    expect(
+      await page(
+        [],
+        [{ ...old, inIteration: true, planInIteration: true }],
+        measures,
+      ),
+    ).toBe("open");
+    // A review opened this step again after it was archived.
+    expect(
+      await page([{ ...old, status: "pending", inIteration: true }], []),
+    ).toBe("aligned");
+  });
+});
+
+test("the help about page states follows the same rules in the words of Core", () => {
+  const help = JSON.stringify(PAGE_STATE_HELP);
+  expect(help).not.toMatch(/chain/i);
+  expect(PAGE_STATE_HELP.aligned.body).toContain("planned, but not done");
+  expect(PAGE_STATE_HELP.settled.body).toContain("is done");
 });

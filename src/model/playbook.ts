@@ -6,6 +6,7 @@ import type {
 import type { ArtifactEdge, InitiativeDriftReport } from "./dependencies.ts";
 import type {
   Comment,
+  Iteration,
   IterationPage,
   Page,
   PageState,
@@ -135,6 +136,9 @@ export interface AlignmentEvalContext {
   readonly drift: InitiativeDriftReport;
   readonly records: CollectionRecordsMap;
   readonly recordedMeasuresCount: number;
+  /** The measures with a result, also those of earlier plans. */
+  readonly recordedMeasureIds: readonly string[];
+  readonly iterations: readonly Iteration[];
   readonly playbook?: Playbook;
 }
 

@@ -192,13 +192,38 @@ function stepsOf(
   return all.filter((step) => counts(step, new Set()));
 }
 
+/** The steps of the plan that no iteration has. */
+const currentSteps = ({
+  records,
+}: Pick<ChainState, "records">): readonly PlanStep[] => {
+  const plan = records.plan?.[0]?.data as unknown as ExecutablePlan | undefined;
+  return [...(plan?.archivedSteps ?? []), ...(plan?.steps ?? [])].filter(
+    (s) => !s.inIteration,
+  );
+};
+
+/** Whether a step carries out this page, and not an archived one that had the same slug. */
+const carriesOut = (
+  step: PlanStep,
+  page: string,
+  kept: readonly IterationArtifacts[],
+): boolean =>
+  Boolean(step.carriesOut?.includes(page)) &&
+  !kept.some((a) => a.pageSteps?.[page]?.includes(step.id));
+
+/** The steps that carry out a page, and their reviews. */
+export const stepsForPage = (
+  page: string,
+  state: Pick<ChainState, "records" | "iterations">,
+): readonly PlanStep[] => {
+  const kept = state.iterations.map(artifactsOf);
+  return stepsOf(currentSteps(state), (step) => carriesOut(step, page, kept));
+};
+
 /** Works out the chain of each problem, in the order of the pages. */
 export function chainsOf(state: ChainState): readonly ProblemChain[] {
   const { pages, records, drift, iterations, templates } = state;
-  const plan = records.plan?.[0]?.data as unknown as ExecutablePlan | undefined;
-  const steps = [...(plan?.archivedSteps ?? []), ...(plan?.steps ?? [])].filter(
-    (s) => !s.inIteration,
-  );
+  const steps = currentSteps(state);
   const kept = iterations.map(artifactsOf);
   const drifted = new Set(
     drift.nodes.filter((n) => n.drifted).map((n) => n.id),
@@ -235,11 +260,7 @@ export function chainsOf(state: ChainState): readonly ProblemChain[] {
         steps,
         (step) =>
           !oldSteps.has(step.id) &&
-          (step.carriesOut ?? []).some(
-            (page) =>
-              slugs.has(page) &&
-              !kept.some((a) => a.pageSteps?.[page]?.includes(step.id)),
-          ),
+          [...slugs].some((page) => carriesOut(step, page, kept)),
       );
     return {
       problem,

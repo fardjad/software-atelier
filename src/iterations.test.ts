@@ -53,7 +53,12 @@ async function setup() {
     parentSlug: "built",
   });
   await add("the-plan", "executable-plan", "plan", "What to do.");
-  const step = (id: string) => ({ id, title: `Step ${id}`, status: "done" });
+  const step = (id: string) => ({
+    id,
+    title: `Step ${id}`,
+    status: "done",
+    carriesOut: ["built", "left"],
+  });
   await service.upsertRecord("plan", {
     title: "P",
     steps: [step("b")],

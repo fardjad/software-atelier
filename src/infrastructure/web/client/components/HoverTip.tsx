@@ -41,14 +41,14 @@ export const PAGE_STATE_HELP: Record<
 > = {
   open: {
     heading: "Open",
-    body: "This page still needs work, for example because it is drifted or there is no plan yet.",
+    body: "This page still needs work. For example, it is drifted, a question about it is open, or no step of the plan carries it out.",
   },
   aligned: {
     heading: "Aligned",
-    body: "This page matches the plan, and the plan is not finished.",
+    body: "The work that this page belongs to is planned, but not done yet.",
   },
   settled: {
     heading: "Settled",
-    body: "This page is carried out. When you close the iteration, it moves into the archive.",
+    body: "The work that this page belongs to is done. When you close the iteration, it moves into the archive.",
   },
 };

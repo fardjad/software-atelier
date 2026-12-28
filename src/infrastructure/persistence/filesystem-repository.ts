@@ -1421,15 +1421,17 @@ export class FilesystemRepository implements Repository {
       baseline,
     );
 
-    const recordedMeasuresCount = (storedImpact?.recordedMeasures ?? []).filter(
-      (m) => m.observed.trim().length > 0,
-    ).length;
+    const recordedMeasureIds = (storedImpact?.recordedMeasures ?? [])
+      .filter((m) => m.observed.trim().length > 0)
+      .map((m) => m.id);
 
     const pageStates = derivePageStates({
       pages,
       drift,
       records: recordsMap,
-      recordedMeasuresCount,
+      recordedMeasuresCount: recordedMeasureIds.length,
+      recordedMeasureIds,
+      iterations,
       playbook,
       ...(alignmentPolicy ? { alignmentPolicy } : {}),
     });

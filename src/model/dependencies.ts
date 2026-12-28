@@ -4,7 +4,7 @@ import type {
   CollectionSpec,
 } from "./collections.ts";
 import { recordArtifactId } from "./collections.ts";
-import type { Page, PageState, PhaseId } from "./initiative.ts";
+import type { Iteration, Page, PageState, PhaseId } from "./initiative.ts";
 import { placeholdersIn, placeholderText } from "./placeholders.ts";
 import type {
   AlignmentPolicy,
@@ -726,6 +726,8 @@ export interface DerivePageStatesInput {
   readonly drift: InitiativeDriftReport;
   readonly records?: CollectionRecordsMap;
   readonly recordedMeasuresCount?: number;
+  readonly recordedMeasureIds?: readonly string[];
+  readonly iterations?: readonly Iteration[];
   readonly playbook?: Playbook;
   readonly alignmentPolicy?: AlignmentPolicy;
 }
@@ -745,6 +747,8 @@ export function derivePageStates(
       drift: input.drift,
       records: input.records ?? {},
       recordedMeasuresCount: input.recordedMeasuresCount ?? 0,
+      recordedMeasureIds: input.recordedMeasureIds ?? [],
+      iterations: input.iterations ?? [],
       ...(input.playbook ? { playbook: input.playbook } : {}),
     });
   }

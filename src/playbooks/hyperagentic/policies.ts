@@ -2,13 +2,13 @@ import {
   type AlignmentPolicy,
   type ArchivePolicy,
   type ArtifactEdge,
-  type PageState,
   pageArtifactId,
   recordArtifactId,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
 import { modelsOf, namedSourcesOf } from "./chains.ts";
 import { grillingIdOf } from "./grilling-state.ts";
+import { evaluatePageStates } from "./page-states.ts";
 import type {
   BuildReport,
   Decision,
@@ -161,44 +161,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
 
     return edges;
   },
-  evaluateAlignment: ({ pages, drift, records, recordedMeasuresCount }) => {
-    const driftByPage = new Map<string, boolean>();
-    for (const node of drift.nodes) {
-      if (node.kind === "page" && node.id.startsWith("page:")) {
-        driftByPage.set(node.id.slice(5), node.drifted);
-      }
-    }
-
-    const plan =
-      (records.plan?.[0]?.data as unknown as ExecutablePlan | undefined) ??
-      null;
-    const report =
-      (records.report?.[0]?.data as unknown as BuildReport | undefined) ?? null;
-    const hasPlan = Boolean(plan && (plan.steps.length > 0 || report));
-    const allStepsDone =
-      Boolean(plan) &&
-      ((plan?.steps.length ?? 0) > 0
-        ? (plan?.steps ?? []).every((s) => s.status === "done")
-        : report?.status === "passed");
-    const definedMeasuresCount = plan?.measures?.length ?? 0;
-    const allMeasuresRecorded =
-      definedMeasuresCount === 0 ||
-      recordedMeasuresCount >= definedMeasuresCount;
-    const cycleSettled = allStepsDone && allMeasuresRecorded;
-
-    const result: Record<string, PageState> = {};
-    for (const page of pages) {
-      const isDrifted = driftByPage.get(page.slug) ?? false;
-      if (isDrifted || !page.body.trim() || !hasPlan) {
-        result[page.slug] = "open";
-      } else if (cycleSettled) {
-        result[page.slug] = "settled";
-      } else {
-        result[page.slug] = "aligned";
-      }
-    }
-    return result;
-  },
+  evaluateAlignment: evaluatePageStates,
 };
 
 export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {
