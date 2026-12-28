@@ -14,6 +14,7 @@ import {
   gapTask,
 } from "./chain-tasks.ts";
 import { chainsOf } from "./chains.ts";
+import { pagesWithEarlierVersion } from "./decision-tasks.ts";
 import { openQuestions, PLAN } from "./grilling-state.ts";
 import { withoutArchivedSteps } from "./needed-steps.ts";
 import { isReview } from "./plan-review.ts";
@@ -143,10 +144,11 @@ export function registerHyperagenticServerRoutes(
   // Accept a decision with the button in the browser
   router.post("/decisions/:id/accept", async (c) => {
     const id = c.req.param("id");
-    const { revision, apply, agent } = (await c.req.json()) as {
+    const { revision, apply, agent, expectedPages } = (await c.req.json()) as {
       revision?: string;
       apply?: boolean;
       agent?: string;
+      expectedPages?: readonly string[];
     };
     if (!revision) {
       return c.json({ error: "Say which revision you accept" }, 400);
@@ -154,6 +156,26 @@ export function registerHyperagenticServerRoutes(
     const decision = await service.getRecord("decisions", id);
     if (!decision) return c.json({ error: `Decision "${id}" not found` }, 404);
     return service.runExclusive(async () => {
+      if (!apply && expectedPages !== undefined) {
+        const snap = await service.getSnapshot();
+        const current = pagesWithEarlierVersion(id, {
+          tasks: snap.signals.flatMap((s) => s.tasks),
+          pages: snap.pages,
+          drift: snap.drift,
+        });
+        const same =
+          current.length === expectedPages.length &&
+          current.every((slug) => expectedPages.includes(slug));
+        if (!same) {
+          return c.json(
+            {
+              error:
+                "The pages that would be corrected changed. Check the updated list before you accept.",
+            },
+            409,
+          );
+        }
+      }
       const saved = await service.upsertRecord(
         "decisions",
         { ...decision.data, status: "accepted", approval: { kind: "button" } },

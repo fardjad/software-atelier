@@ -2383,7 +2383,12 @@ function AcceptDecisionButton({
   const [error, setError] = useState<string | null>(null);
   const accept = async (apply: boolean, agent?: string) => {
     setError(
-      await postDecision(id, "accept", { revision, apply, agent }).then(
+      await postDecision(id, "accept", {
+        revision,
+        apply,
+        agent,
+        ...(!apply ? { expectedPages: pages.map((p) => p.slug) } : {}),
+      }).then(
         () => null,
         (err: Error) => err.message,
       ),

@@ -135,7 +135,10 @@ export function decisionTask(
     message: `${accepted} ${work} ${PROBLEMS}`,
     source: earlierOnly ? correctionSource(decision) : decisionSource(decision),
     ...(agent ? { chosenAgent: agent } : {}),
-    metadata: { decisionId: id },
+    metadata: {
+      decisionId: id,
+      ...(earlierOnly ? { earlierPages: earlier } : {}),
+    },
   };
 }
 

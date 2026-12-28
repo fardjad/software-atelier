@@ -3,6 +3,7 @@ import {
   type ArtifactId,
   type DriftReason,
   isRecordedLink,
+  isTaskFinal,
   type JsonSchema,
   type Operation,
   type OperationConflict,
@@ -164,18 +165,57 @@ export const incorporateDecision: Operation = {
     const version = edited.drift.nodes.find(
       (n) => n.id === decisionId,
     )?.contentHash;
-    for (const source of [decisionSource(record), correctionSource(record)]) {
-      await ctx.noteSaved(
-        source,
-        result.saved.map((s) => s.id),
-      );
+    const full = decisionSource(record);
+    const correction = correctionSource(record);
+    // Record full-application edits on the full task.
+    await ctx.noteSaved(
+      full,
+      result.saved.map((s) => s.id),
+    );
+    await ctx.noteAligned(
+      full,
+      version
+        ? Object.fromEntries(
+            slugs.map((slug) => [pageArtifactId(slug), version]),
+          )
+        : {},
+    );
+    // A correction task only owns its listed pages; do not attribute edits from an overlapping
+    // full-application task to it.
+    const openCorrections = (await ctx.listTasks()).filter(
+      (t) =>
+        t.source?.kind === correction.kind &&
+        t.source.id === correction.id &&
+        !isTaskFinal(t),
+    );
+    const scopedSlugs = openCorrections.some((t) =>
+      Array.isArray(t.metadata?.earlierPages),
+    )
+      ? new Set(
+          openCorrections.flatMap((t) =>
+            Array.isArray(t.metadata?.earlierPages)
+              ? (t.metadata.earlierPages as readonly string[])
+              : [],
+          ),
+        )
+      : null;
+    const correctionSaved = scopedSlugs
+      ? result.saved
+          .filter((s) => scopedSlugs.has(s.id.replace(/^page:/, "")))
+          .map((s) => s.id)
+      : result.saved.map((s) => s.id);
+    const correctionSlugs = scopedSlugs
+      ? slugs.filter((slug) => scopedSlugs.has(slug))
+      : slugs;
+    if (correctionSaved.length > 0) {
+      await ctx.noteSaved(correction, correctionSaved);
+    }
+    if (correctionSlugs.length > 0 && version) {
       await ctx.noteAligned(
-        source,
-        version
-          ? Object.fromEntries(
-              slugs.map((slug) => [pageArtifactId(slug), version]),
-            )
-          : {},
+        correction,
+        Object.fromEntries(
+          correctionSlugs.map((slug) => [pageArtifactId(slug), version]),
+        ),
       );
     }
 

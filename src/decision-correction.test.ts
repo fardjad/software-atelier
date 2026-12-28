@@ -183,6 +183,7 @@ async function setup() {
   };
   return {
     dir,
+    app,
     service,
     record,
     change,
@@ -415,3 +416,63 @@ test("a decision that is saved in the chat sends work only when the agent asks",
   expect(await request()).toContain("sent: true");
   expect((await open()).map((t) => t.correction).sort()).toEqual([false, true]);
 }, 30_000);
+
+test("overlapping correction and full tasks keep their own aligned pages", async () => {
+  const { service, press, change, claim, incorporate, open } = await setup();
+  // Version 1 (30m): applied only to page one, then interrupted
+  await press(true);
+  await claim();
+  await incorporate(["one"]);
+  await change("60 minutes");
+
+  // Version 2 (60m): Accept sends correction for page one, then full application is also requested
+  await press(false);
+  await service.runOperation("request-decision-task", {
+    decision: "claims",
+    earlierOnly: false,
+  });
+  const corrClaim = await claim();
+  const fullClaim = await claim();
+  // Full task writes 60 into page two; correction only updates page one and finishes
+  await incorporate(["two"]);
+  await incorporate(["one"]);
+  await service.finishTasks({
+    ...corrClaim,
+    result: "done",
+    summary: "Applied",
+  });
+
+  // Version 3 (90m) proposed while full task is still unfinished: page two still has 60!
+  await change("90 minutes");
+  await press(false);
+  expect(await open()).toEqual([{ correction: true, names: ["two"] }]);
+  expect(fullClaim).toBeDefined();
+});
+
+test("Accept rejects a stale correction preview when the affected pages changed", async () => {
+  const { service, app, press, change, claim, incorporate } = await setup();
+  await press(true);
+  await claim();
+  await incorporate(["one"]);
+  await change("60 minutes");
+
+  const rec = await service.getRecord("decisions", "claims");
+  // Page one is deleted after the browser rendered the preview listing ["one"]
+  await service.deletePage("one");
+  const res = await app.request(
+    "/api/initiatives/a/playbooks/hyperagentic/decisions/claims/accept",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        revision: rec?.revision,
+        apply: false,
+        expectedPages: ["one"],
+      }),
+    },
+  );
+  expect(res.status).toBe(409);
+  expect((await service.getRecord("decisions", "claims"))?.data.status).toBe(
+    "proposed",
+  );
+});
