@@ -22,7 +22,7 @@
     "phase": "discover",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/pages/discover-storage-optimization-for-collaboration-3o1a",
+    "urlPath": "/initiatives/software-atelier/pages/discover-storage-optimization-for-collaboration-3o1a",
     "targetExcerpt": "How should drift baselines (dependencies.json) behave across branch merges — are they derived/recomputable or committed state?",
     "viewport": {
       "width": 1672,

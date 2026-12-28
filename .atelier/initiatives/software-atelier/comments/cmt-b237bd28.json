@@ -21,7 +21,7 @@
     "architectureLens": "ports-and-adapters",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/",
+    "urlPath": "/initiatives/software-atelier",
     "targetExcerpt": "Skill maintainers: Iterating on an interactive planning tool itself suffers from the same slow, text-only feedback loop unless the tool can also be refined through direct visual feedback.",
     "viewport": {
       "width": 1672,

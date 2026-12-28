@@ -286,7 +286,7 @@ const client: PlaybookClient = {
             className="at-btn-primary px-3 py-1.5 text-xs"
             onClick={onNewPage}
           >
-            New Page
+            New page
           </button>
         )}
       </div>
@@ -324,8 +324,10 @@ Export a `PlaybookClient` if you bring a Playbook, and otherwise a `WorkspaceCli
 
 - `blocks`: parts of a page. A page template names them in `blocks`, and a page can show one with `[[<id>:block:<name>]]`
 - `placeholders`: other things that a page can show with `[[<id>:<kind>:<name>]]`, by their kind
-- `sidebarViews`: collection or artifact views, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`
-- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `archiveStageExtras`, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, and custom `AgentActivityBar` `formatSignalLabel`
+- `sidebarViews`: lists or other screens in the sidebar, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`
+- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `iterationPhaseExtras`, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, and custom `AgentActivityBar` `formatSignalLabel`
+
+`InitiativeLink` is a link to something in the initiative that the tab shows. For example, `<InitiativeLink path="/views/decisions">Decisions</InitiativeLink>` opens `/initiatives/billing/views/decisions`. In the text of a page, write the complete address, or `page:<slug>` for another page.
 
 A placeholder has a line of its own in the page. `<id>` is the id of your extension, such as `[[reviews:reviewer:sam]]`. This way, two extensions can use the same kind.
 

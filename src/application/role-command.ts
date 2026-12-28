@@ -14,7 +14,7 @@ const split = (value: string | undefined) =>
     .map((v) => v.trim())
     .filter(Boolean);
 
-/** Your own agents, such as Claude Code. */
+/** External agents, such as Claude Code. */
 export async function listExternalAgentsText(
   service: AtelierService,
   json: boolean,

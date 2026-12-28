@@ -8,8 +8,9 @@ import {
   type RoleSettings,
   settingsOf,
 } from "../../../agents/model.ts";
-import { saveRoleSettings } from "../api.ts";
+import { type ClientSnapshot, saveRoleSettings } from "../api.ts";
 import { useDraft } from "../drafts.ts";
+import { groupRoles } from "../role-groups.ts";
 import { BulkButtons } from "./BulkButtons.tsx";
 import { LoadProblems } from "./LoadProblems.tsx";
 import { McpToolsSetting } from "./McpToolsSetting.tsx";
@@ -17,51 +18,64 @@ import { AccessSummary } from "./ModelAccess.tsx";
 
 export function RoleSettingsView({
   state,
+  snapshot,
   roleId,
   onSelect,
   onOpenConnections,
 }: {
   readonly state: AgentsState;
+  readonly snapshot: ClientSnapshot;
   readonly roleId: string | undefined;
   readonly onSelect: (roleId: string) => void;
   readonly onOpenConnections: () => void;
 }) {
   const agent = state.roles.find((a) => a.id === roleId) ?? state.roles[0];
   const saved = agent && state.settings[agent.id];
+  const groups = groupRoles(state.roles, snapshot);
   return (
     <div className="space-y-6" data-atelier-component="agents-settings">
       <div className="grid gap-4 md:grid-cols-[13rem_1fr]">
-        <nav aria-label="Agent to set up">
-          <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
-            {state.roles.map((a) => (
-              <li key={a.id}>
-                <button
-                  type="button"
-                  aria-current={a.id === agent?.id ? "true" : undefined}
-                  onClick={() => onSelect(a.id)}
-                  className="w-full px-3 py-2 text-left"
-                  style={
-                    a.id === agent?.id
-                      ? { backgroundColor: "var(--accent-subtle)" }
-                      : undefined
-                  }
-                >
-                  <span className="block text-sm font-semibold">{a.name}</span>
-                  <span className="at-text-muted block truncate text-xs">
-                    {state.settings[a.id]?.active
-                      ? settingsOf(state, a.id)?.model || "No model yet"
-                      : "Off"}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        <nav aria-label="Role to set up">
+          {groups.map(({ from, roles }) => (
+            <div key={from} className="mb-4">
+              <h3 className="at-text-muted mb-1.5 text-xs font-semibold">
+                {from}
+              </h3>
+              <ul className="at-surface divide-y divide-[var(--border-subtle)] border">
+                {roles.map((a) => (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      aria-current={a.id === agent?.id ? "true" : undefined}
+                      onClick={() => onSelect(a.id)}
+                      className="w-full px-3 py-2 text-left"
+                      style={
+                        a.id === agent?.id
+                          ? { backgroundColor: "var(--accent-subtle)" }
+                          : undefined
+                      }
+                    >
+                      <span className="block text-sm font-semibold">
+                        {a.name}
+                      </span>
+                      <span className="at-text-muted block truncate text-xs">
+                        {state.settings[a.id]?.active
+                          ? settingsOf(state, a.id)?.model || "No model yet"
+                          : "Off"}
+                      </span>
+                    </button>
+                  </li>
+                ))}{" "}
+              </ul>{" "}
+            </div>
+          ))}{" "}
         </nav>
         {agent && saved && (
           <AgentForm
             key={agent.id}
             state={state}
             agent={agent}
+            from={groups.find((g) => g.roles.includes(agent))?.from ?? "Core"}
             saved={saved}
             onOpenConnections={onOpenConnections}
           />
@@ -246,11 +260,14 @@ const CHECKBOX = "h-4 w-4 sm:justify-self-end";
 function AgentForm({
   state,
   agent,
+  from,
   saved,
   onOpenConnections,
 }: {
   readonly state: AgentsState;
   readonly agent: Role;
+  /** The Playbook or extension that defines the role, or Core. */
+  readonly from: string;
   readonly saved: RoleSettings;
   readonly onOpenConnections: () => void;
 }) {
@@ -526,8 +543,8 @@ function AgentForm({
               {agent.systemInstructions}
             </p>
             <p className="at-text-support mt-1">
-              The Playbook defines these. The agent also follows the AGENTS.md
-              of your project.
+              {from} defines these. The agent also follows the AGENTS.md of your
+              project.
             </p>
           </details>
         </div>

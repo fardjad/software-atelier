@@ -20,7 +20,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/pages/agent-improvements",
+    "urlPath": "/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/agent-improvements",
     "targetExcerpt": "A setting under Connections that adds this to every request. A model without it is then refused.",
     "viewport": {
       "width": 1264,

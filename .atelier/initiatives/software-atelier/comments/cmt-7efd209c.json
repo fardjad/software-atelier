@@ -21,7 +21,7 @@
     "architectureLens": "ports-and-adapters",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/",
+    "urlPath": "/initiatives/software-atelier",
     "targetExcerpt": "Look & feel: Flat, sharp-corner design (border-radius: 0, zero drop shadows) with light-dark() semantic tokens and System / Light / Dark themes.",
     "viewport": {
       "width": 1672,

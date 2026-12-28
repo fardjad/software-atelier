@@ -21,7 +21,7 @@
     "architectureLens": "ports-and-adapters",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/",
+    "urlPath": "/initiatives/software-atelier",
     "targetExcerpt": "Codebase Reality & Hard Constraints Comment section Stack: Bun all the way (runtime, bundler, dev server, bun test), modern TypeScript, React + Tailwind CSS v4, Zod, Biome + dprint. Look & Feel: Flat, sharp-corner design (border-radius: 0, zero drop shadows) with light-dark() semantic tokens and System / Light / Dark themes. Architecture: Strict hexagonal Ports & Adapters (src",
     "viewport": {
       "width": 1672,

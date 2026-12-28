@@ -14,7 +14,7 @@
     "phase": "discover",
     "selfDev": true,
     "uiFrozen": false,
-    "urlPath": "/agents",
+    "urlPath": "/initiatives/software-atelier/agents",
     "targetExcerpt": "Agents1Assistant1/3Architect0/1Scout0/2Editor0/2Implementer0/1Reviewer0/1",
     "viewport": {
       "width": 1302,

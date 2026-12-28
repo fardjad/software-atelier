@@ -5,12 +5,12 @@
     "kind": "text-selection",
     "id": "sel-my39bkvu",
     "label": "\"What is the acceptable file-count / directory-si…\" (Atelier)",
-    "selector": "[data-atelier-component=\"template-document-view\"]",
+    "selector": "[data-atelier-component=\"page-view\"]",
     "textSelection": {
       "quote": "What is the acceptable file-count / directory-size tradeoff for Git status readability and CLI/UI scan performance?",
       "prefix": "erived/recomputable or committed state?",
       "suffix": "Discovery Input & Sources · 5 capturedO",
-      "containerComponent": "template-document-view",
+      "containerComponent": "page-view",
       "heading": "Atelier"
     }
   },
@@ -21,7 +21,7 @@
     "phase": "discover",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/pages/discover-storage-optimization-for-collaboration-3o1a",
+    "urlPath": "/initiatives/software-atelier/pages/discover-storage-optimization-for-collaboration-3o1a",
     "targetExcerpt": "What is the acceptable file-count / directory-size tradeoff for Git status readability and CLI/UI scan performance?",
     "viewport": {
       "width": 1672,

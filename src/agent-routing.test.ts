@@ -288,7 +288,7 @@ describe("which agent gets a task", () => {
     expect((await service.getSnapshot()).signals[0]?.status).toBe("done");
   });
 
-  test("without a controller, your own agent gets everything", async () => {
+  test("without a controller, the external agent gets everything", async () => {
     const { claim, savePlan, execute, send } = await setup();
     await savePlan(chain);
     await execute();
@@ -307,7 +307,7 @@ describe("which agent gets a task", () => {
     expect(await claim()).not.toBeNull();
   });
 
-  test("your own agent gets what is left while a controller runs", async () => {
+  test("the external agent gets what is left while a controller runs", async () => {
     const { activate, claim, savePlan, execute, send, open, service } =
       await setup();
     await activate(["editor"]);
@@ -818,7 +818,7 @@ describe("the order of steps", () => {
     expect((await claim("implementer"))?.ids).toEqual(["b"]);
   });
 
-  test("no step is stuck if your own agent disappears with a plan", async () => {
+  test("no step is stuck if the external agent disappears with a plan", async () => {
     const { claim, savePlan, execute, steps, service, plan } = await setup();
     await savePlan(chain);
     await execute();
@@ -870,7 +870,7 @@ describe("project files and pages", () => {
     expect((await claim("engineer"))?.ids).toEqual(["b"]);
   });
 
-  test("the place is shared by all initiatives and your own agent", async () => {
+  test("the place is shared by all initiatives and the external agent", async () => {
     const { activate, claim, savePlan, execute, service, send, home } =
       await setup();
     const other = await service.createInitiative({ title: "B" });
@@ -888,7 +888,7 @@ describe("project files and pages", () => {
     await a?.finish();
     const b = await claim("implementer", other.id);
     expect(b?.ids).toEqual(["elsewhere"]);
-    // A step without a role goes to your own agent, which counts as changing files.
+    // A step without a role goes to the external agent, which counts as changing files.
     await savePlan([{ id: "own" }]);
     await execute();
     expect(await claim()).toBeNull();

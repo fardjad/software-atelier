@@ -11,7 +11,7 @@ interface DocsViewProps {
   readonly report: DocsExplorerReport;
   readonly activeDocPath?: string;
   readonly activeHeadingId?: string;
-  readonly onSelectDoc: (docPath: string, headingId?: string) => void;
+  readonly onOpenDocs: (docPath: string, headingId?: string) => void;
   readonly onOpenSearch: (docPathPrefix?: string) => void;
 }
 
@@ -47,7 +47,7 @@ export function DocsView({
   report,
   activeDocPath,
   activeHeadingId,
-  onSelectDoc,
+  onOpenDocs,
   onOpenSearch,
 }: DocsViewProps) {
   const activeDoc: DocsDocument | undefined = useMemo(() => {
@@ -77,8 +77,8 @@ export function DocsView({
         <BookOpen className="at-text-muted mx-auto mb-2 h-6 w-6" />
         <h2 className="text-sm font-semibold">No documentation found</h2>
         <p className="at-text-muted mt-1 text-xs">
-          Add Markdown files under <code>docs/</code> in your repository to
-          browse them here.
+          Atelier shows the Markdown files in the folder <code>docs/</code> of
+          your project here.
         </p>
       </div>
     );
@@ -120,7 +120,10 @@ export function DocsView({
             className="at-btn-secondary inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold"
           >
             <Search className="h-3 w-3" />
-            Search {activeDoc.folderPath ? `${activeDoc.folderPath}/` : "docs"}
+            Search{" "}
+            {activeDoc.folderPath
+              ? `${activeDoc.folderPath}/`
+              : "documentation"}
           </button>
         </div>
       </div>
@@ -137,7 +140,7 @@ export function DocsView({
                 <button
                   key={h.id}
                   type="button"
-                  onClick={() => onSelectDoc(activeDoc.path, h.id)}
+                  onClick={() => onOpenDocs(activeDoc.path, h.id)}
                   className="at-text-support hover:underline"
                   style={{
                     paddingLeft: h.level === 3 ? "8px" : undefined,
@@ -163,7 +166,7 @@ export function DocsView({
           );
           if (!exists) return;
           ev.preventDefault();
-          onSelectDoc(resolved.docPath, resolved.headingId);
+          onOpenDocs(resolved.docPath, resolved.headingId);
         }}
       >
         <MarkdownViewer content={activeDoc.body} />

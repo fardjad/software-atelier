@@ -141,7 +141,7 @@ describe("controller", () => {
     expect(
       Date.parse((await taskOf(sent))?.claimExpiresAt ?? ""),
     ).toBeGreaterThan(Date.now());
-    // The claim and the sign of life end, and your own agent takes the task.
+    // The claim and the sign of life end, and the external agent takes the task.
     const mine = await until("yours", () => user.claimNextSignal());
     await startWeb();
     await until("interrupted", () => editor.has("interrupt"));
@@ -358,7 +358,7 @@ describe("controller", () => {
     first.child.kill("SIGINT");
     expect(await first.child.exited).toBe(0);
     await until("gone", () => !tab.state().connected);
-    // Nothing is left that would keep tasks away from your own agent.
+    // Nothing is left that would keep tasks away from the external agent.
     await until(
       "inactive",
       async () => !(await user.getActiveAgents())[initiativeId],

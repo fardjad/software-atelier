@@ -86,7 +86,7 @@ export interface PlaybookScreens {
     readonly onOpenPage: (slug: string) => void;
     readonly onOpenView: (viewId: string) => void;
     readonly onOpenImpact: () => void;
-    readonly onOpenArchive: () => void;
+    readonly onOpenIterations: () => void;
     readonly onReload: () => void;
   }) => ReactNode;
   /** The cover of a phase. */
@@ -109,7 +109,7 @@ export interface PlaybookScreens {
 
 /** The other parts of the browser that a Playbook can add to. */
 export interface PlaybookViewsSpec extends PlaybookScreens {
-  readonly archiveStageExtras?: (props: {
+  readonly iterationPhaseExtras?: (props: {
     readonly iteration: Iteration;
     readonly phaseId: PhaseId;
     readonly records: CollectionRecordsMap;

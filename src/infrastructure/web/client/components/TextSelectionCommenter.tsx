@@ -6,6 +6,7 @@ import type {
   TextSelectionMetadata,
 } from "../../../../model/index.ts";
 import { type ClientSnapshot, postComment } from "../api.ts";
+import { currentPath } from "../browser-address.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { AgentChoice } from "./AgentChoice.tsx";
 
@@ -318,7 +319,7 @@ export function TextSelectionCommenter({
           phase: activePhase,
           selfDev: targetMode === "self-dev",
           uiFrozen: false,
-          urlPath: window.location.pathname,
+          urlPath: currentPath(),
           targetExcerpt: captured.quote,
           viewport: { width: window.innerWidth, height: window.innerHeight },
         },
@@ -390,7 +391,7 @@ export function TextSelectionCommenter({
             className="at-btn-primary inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-semibold"
           >
             <MessageSquarePlus className="h-3.5 w-3.5" />
-            Add Comment
+            Add comment
           </button>
         </div>
       </>
@@ -426,11 +427,11 @@ export function TextSelectionCommenter({
                 className="h-3.5 w-3.5 shrink-0"
                 style={{ color: "var(--accent-text)" }}
               />
-              <span>Commenting on Selected Text</span>
+              <span>Comment on this text</span>
             </div>
             <div className="at-text-muted mt-0.5 truncate font-mono text-[10px]">
               {captured.metadata.pageSlug
-                ? `doc: ${captured.metadata.pageSlug}`
+                ? `page: ${captured.metadata.pageSlug}`
                 : captured.selector}
               {captured.metadata.heading
                 ? ` › ${captured.metadata.heading}`
@@ -465,7 +466,7 @@ export function TextSelectionCommenter({
                   : "at-btn-secondary"
               }`}
             >
-              Project Agent
+              About the text
             </button>
             <button
               type="button"
@@ -476,7 +477,7 @@ export function TextSelectionCommenter({
                   : "at-btn-secondary"
               }`}
             >
-              Self-Dev UI
+              About Atelier itself
             </button>
           </div>
         )}
@@ -491,7 +492,7 @@ export function TextSelectionCommenter({
               void submit(false);
             }
           }}
-          placeholder="Write feedback for this excerpt… (⌘↵ to add to queue)"
+          placeholder="Write a comment… (⌘↵ to add it to the queue)"
           className="at-input w-full p-2 text-xs"
         />
         <div className="mt-2">
@@ -526,7 +527,7 @@ export function TextSelectionCommenter({
             className="at-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40"
           >
             <ListPlus className="h-3.5 w-3.5" />
-            Add to Queue
+            Add to queue
           </button>
           <button
             type="button"
@@ -535,7 +536,7 @@ export function TextSelectionCommenter({
             className="at-btn-primary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40"
           >
             <Send className="h-3.5 w-3.5" />
-            Send Now
+            Send now
           </button>
         </div>
       </div>

@@ -46,6 +46,7 @@ import {
   deleteRecord,
   emitSignal,
   handledBy,
+  InitiativeLink,
   isStaticReadOnlyMode,
   MarkdownViewer,
   type PlaceholderRenderProps,
@@ -760,7 +761,7 @@ function QuestionCard({
           onChange={(e) =>
             setAnswer((current) => ({ ...current, note: e.target.value }))
           }
-          placeholder="Optional note or custom answer…"
+          placeholder="Add a note, or write your own answer"
           className="at-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
         />
         {!isAwaited && (
@@ -786,7 +787,7 @@ function QuestionCard({
           onClick={() => void submitAnswer()}
           className="at-btn-primary px-3 py-1.5 text-xs font-semibold"
         >
-          Answer &amp; Signal
+          Answer
         </button>
       </div>
     </div>
@@ -802,7 +803,7 @@ function PhaseQuestionsBlock({ page, snapshot, onReload }: BlockRenderProps) {
   return (
     <div className="space-y-3" data-atelier-component="phase-questions-block">
       <h3 className="at-text-muted font-mono text-xs font-bold tracking-wider uppercase">
-        Open Questions ({openQs.length})
+        Open questions ({openQs.length})
       </h3>
       <QuestionCardList
         questions={openQs}
@@ -854,7 +855,7 @@ const PLAN_STEP_BADGE: Record<
     border: "var(--accent-bg)",
   },
   "on-hold": {
-    label: "On Hold",
+    label: "On hold",
     bg: "var(--warn-subtle)",
     fg: "var(--warn-text)",
     border: "var(--warn-border)",
@@ -872,7 +873,7 @@ const PLAN_STEP_BADGE: Record<
     border: "var(--warn-border)",
   },
   pending: {
-    label: "Todo",
+    label: "To do",
     bg: "var(--bg-subtle)",
     fg: "var(--text-muted)",
     border: "var(--border-subtle)",
@@ -919,7 +920,7 @@ function StepRequirements({
             <code style={{ color: "var(--text-default)" }}>{step.role}</code>
           </>
         ) : (
-          "No role, so only your own agents take this step"
+          "No role, so only external agents take this step"
         )}
         {step.dependsOn && step.dependsOn.length > 0 && (
           <> · After {step.dependsOn.map(nameOf).join(", ")}</>
@@ -1090,10 +1091,10 @@ function ExecutablePlanBlock({
   if (!plan) {
     return (
       <div id="section-plan" className="at-surface scroll-mt-20 border p-6">
-        <h3 className="text-sm font-semibold">Executable Plan</h3>
+        <h3 className="text-sm font-semibold">Plan</h3>
         <p className="at-text-support mt-2 text-xs">
-          No executable plan saved yet. Compile the plan via{" "}
-          <code>atelier hyperagentic record upsert plan</code>.
+          There are no steps yet. Choose Write the plan from the pages, or ask
+          an agent for a plan.
         </p>
       </div>
     );
@@ -1228,7 +1229,7 @@ function ExecutablePlanBlock({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="at-text-muted font-mono text-[11px] uppercase tracking-wider">
-              Executable Plan · Implementation Checklist
+              Plan
             </div>
             <h3 className="mt-1 text-base font-bold tracking-tight">
               {plan.title}
@@ -1245,11 +1246,11 @@ function ExecutablePlanBlock({
                 disabled={archiving}
                 onClick={() => void handleArchiveDone()}
                 data-atelier-component="archive-done-btn"
-                title="Move verified completed steps out of the active plan into history"
+                title="Move the finished steps out of the way. They stay at the end of the plan."
                 className="at-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold disabled:opacity-50"
               >
                 <Archive className="h-3.5 w-3.5" />
-                {archiving ? "Archiving…" : `Archive Done (${doneSteps})`}
+                {archiving ? "Archiving…" : `Archive ${doneSteps} done`}
               </button>
             )}
             {!readOnly && actionableSteps.length > 0 && (
@@ -1273,8 +1274,8 @@ function ExecutablePlanBlock({
               >
                 <Play className="h-3.5 w-3.5" />
                 {launching
-                  ? "Signaling Agent…"
-                  : `Execute Actionable (${actionableSteps.length})`}
+                  ? "Sending…"
+                  : `Execute ${actionableSteps.length} ${actionableSteps.length === 1 ? "step" : "steps"}`}
               </button>
             ) : (
               <span
@@ -1287,16 +1288,16 @@ function ExecutablePlanBlock({
               >
                 <Check className="h-3.5 w-3.5" />
                 {totalSteps === 0
-                  ? "Active Queue Clear"
+                  ? "No open steps"
                   : doneSteps === totalSteps
-                    ? `All ${totalSteps} Steps Completed`
+                    ? `All ${totalSteps} steps are done`
                     : stepTasks.size > 0
                       ? "Sent to the agent"
                       : onHoldSteps > 0 && blockedSteps > 0
-                        ? `${onHoldSteps} On Hold · ${blockedSteps} Blocked`
+                        ? `${onHoldSteps} on hold, ${blockedSteps} blocked`
                         : onHoldSteps > 0
-                          ? `${onHoldSteps} On Hold · Queue Clear`
-                          : `${blockedSteps} Blocked · Queue Clear`}
+                          ? `${onHoldSteps} on hold`
+                          : `${blockedSteps} blocked`}
               </span>
             )}
           </div>
@@ -1317,14 +1318,14 @@ function ExecutablePlanBlock({
         <div className="mt-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium">
-              Active Plan · {actionableSteps.length} actionable
+              {actionableSteps.length} to do
               {onHoldSteps > 0 ? ` · ${onHoldSteps} on hold` : ""}
               {stepTasks.size > waitingSteps
                 ? ` · ${stepTasks.size - waitingSteps} with the agent`
                 : ""}
               {waitingSteps > 0 ? ` · ${waitingSteps} waiting for you` : ""}
               {blockedSteps > 0 ? ` · ${blockedSteps} blocked` : ""}
-              {doneSteps > 0 ? ` · ${doneSteps} done (ready to archive)` : ""}
+              {doneSteps > 0 ? ` · ${doneSteps} done` : ""}
               {archivedSteps.length > 0
                 ? ` · ${archivedSteps.length} archived`
                 : ""}
@@ -1351,10 +1352,11 @@ function ExecutablePlanBlock({
         <div id="plan-steps" className="at-surface scroll-mt-20 border p-6">
           <div>
             <h4 className="text-sm font-semibold">
-              Implementation Todo List ({doneSteps}/{totalSteps})
+              Steps ({doneSteps} of {totalSteps} done)
             </h4>
             <p className="at-text-muted mt-0.5 text-xs">
-              Check off manually, hold/resume, or send any step to the agent.
+              Mark a step as done yourself, put it on hold, or send it to an
+              agent.
             </p>
             {!readOnly && grillingNotice && (
               <p
@@ -1606,7 +1608,7 @@ function ExecutablePlanBlock({
                                 className="h-3 w-3"
                                 style={{ color: "var(--accent-text)" }}
                               />
-                              {status === "blocked" ? "Try again" : "Run Step"}
+                              {status === "blocked" ? "Try again" : "Run step"}
                             </button>
                           )}
                         </div>
@@ -1668,7 +1670,7 @@ function ExecutablePlanBlock({
                 <ChevronRight className="at-text-muted h-4 w-4" />
               )}
               <Archive className="at-text-muted h-3.5 w-3.5" />
-              <span>Completed History ({archivedSteps.length})</span>
+              <span>Archived steps ({archivedSteps.length})</span>
             </button>
             {!readOnly && (
               <button
@@ -1676,10 +1678,10 @@ function ExecutablePlanBlock({
                 disabled={archiving}
                 onClick={() => void handleClearArchive()}
                 className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
-                title="Clear archived history (does not affect active steps, checks, or measures)"
+                title="Delete the archived steps for good"
               >
                 <Trash2 className="h-3 w-3" />
-                Clear History
+                Delete archived steps
               </button>
             )}
           </div>
@@ -1728,11 +1730,10 @@ function ExecutablePlanBlock({
               className="h-4 w-4"
               style={{ color: "var(--accent-text)" }}
             />
-            Domain Invariants ({plan.invariants.length})
+            Invariants ({plan.invariants.length})
           </h4>
           <p className="at-text-muted mt-0.5 text-xs">
-            Rules that must always hold true — never break these when
-            implementing or refactoring.
+            What must always be true, whatever the steps change.
           </p>
           <ol className="at-border-subtle mt-4 divide-y">
             {plan.invariants.map((inv, idx) => (
@@ -1763,11 +1764,11 @@ function ExecutablePlanBlock({
               className="h-4 w-4"
               style={{ color: "var(--accent-text)" }}
             />
-            Verification Checks ({plan.checks.length})
+            Checks ({plan.checks.length})
           </h4>
           <p className="at-text-muted mt-0.5 text-xs">
-            Deterministic commands that must pass before the build report can be
-            marked passed.
+            These have to pass, or the build report cannot say that the plan
+            worked.
           </p>
           <div className="at-border-subtle mt-4 divide-y">
             {plan.checks.map((chk) => (
@@ -1823,7 +1824,7 @@ function CollectionLinkStrip({
     <div className="at-surface flex items-center justify-between gap-3 border px-4 py-3 text-xs">
       <span className="at-text-support">
         <strong style={{ color: "var(--text-default)" }}>{label}</strong> ·{" "}
-        {count} recorded
+        {count}
       </span>
       <button
         type="button"
@@ -1841,7 +1842,7 @@ function CollectionLinkStrip({
 const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
   {
     id: "questions",
-    label: "Open Questions",
+    label: "Questions",
     collection: "questions",
     order: 60,
     phaseBadgeCount: (phase, snap) => {
@@ -1858,7 +1859,7 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
       return (
         <div className="mx-auto max-w-4xl space-y-3 pb-8">
           <h2 className="text-base font-bold">
-            Open Questions ({open.length})
+            Open questions ({open.length})
           </h2>
           <QuestionCardList
             questions={open}
@@ -1930,11 +1931,11 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
   },
   {
     id: "decisions",
-    label: "Living Decisions",
+    label: "Decisions",
     phase: "discuss",
     collection: "decisions",
     order: 20,
-    render: LivingDecisionsView,
+    render: DecisionsView,
   },
   {
     id: "diagrams",
@@ -1946,9 +1947,7 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
       const list = records.map((r) => r.data as unknown as Diagram);
       return (
         <div className="mx-auto max-w-5xl space-y-5 pb-8">
-          <h2 className="text-base font-bold">
-            Interactive Diagrams ({list.length})
-          </h2>
+          <h2 className="text-base font-bold">Diagrams ({list.length})</h2>
           {list.map((d) => (
             <HyperagenticDiagramView
               key={d.id}
@@ -1968,15 +1967,15 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
     phase: "model",
     collection: "glossary",
     order: 40,
-    render: LivingGlossaryView,
+    render: GlossaryView,
   },
   {
     id: "sources",
-    label: "Discovery Sources",
+    label: "Sources",
     phase: "discover",
     collection: "sources",
     order: 50,
-    render: DiscoverySourcesView,
+    render: SourcesView,
   },
 ];
 
@@ -2011,12 +2010,12 @@ function DecisionApproval({
       </span>
       {approval.quote && <q>{approval.quote}</q>}
       {approval.kind === "message" && approval.id && (
-        <a
+        <InitiativeLink
           className="ml-1 underline"
-          href={`/agents/tasks/${encodeURIComponent(approval.id.split(".")[0] ?? "")}`}
+          path={`/agents/tasks/${encodeURIComponent(approval.id.split(".")[0] ?? "")}`}
         >
-          Show the conversation
-        </a>
+          Show what you said
+        </InitiativeLink>
       )}
       {reported && (
         <span className="block" style={{ color: "var(--warn-text)" }}>
@@ -2260,7 +2259,7 @@ function FilterButton({
   );
 }
 
-function LivingDecisionsView({
+function DecisionsView({
   records,
   snapshot,
   onNavigatePage,
@@ -2328,7 +2327,7 @@ function LivingDecisionsView({
     <div className="mx-auto max-w-4xl space-y-3 pb-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold">
-          Living Decisions ({filtered.length}/
+          Decisions ({filtered.length}/
           {all.filter((d) => d.status !== "replaced").length})
         </h2>
         <div className="flex flex-wrap items-center gap-1">
@@ -2369,7 +2368,7 @@ function LivingDecisionsView({
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search decisions by ID, title, verdict, or rationale…"
+          placeholder="Search decisions…"
           className="at-input w-full px-3 py-1.5 text-xs"
         />
       )}
@@ -2557,10 +2556,7 @@ function LivingDecisionsView({
   );
 }
 
-function LivingGlossaryView({
-  records,
-  onNavigatePage,
-}: SidebarViewRenderProps) {
+function GlossaryView({ records, onNavigatePage }: SidebarViewRenderProps) {
   const [search, setSearch] = useState("");
   const [areaFilter, setAreaFilter] = useState("all");
   const all = records.map((r) => r.data as unknown as GlossaryTerm);
@@ -2582,7 +2578,7 @@ function LivingGlossaryView({
         <div className="flex items-center gap-2">
           <BookOpen className="at-text-muted h-4 w-4" />
           <h2 className="text-sm font-semibold">
-            Living Glossary ({filtered.length}/{all.length})
+            Glossary ({filtered.length}/{all.length})
           </h2>
         </div>
       </div>
@@ -2592,11 +2588,11 @@ function LivingGlossaryView({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search terms, aliases, or definitions…"
+            placeholder="Search terms…"
             className="at-input min-w-44 flex-1 px-2.5 py-1.5 text-xs"
           />
           <select
-            aria-label="Filter glossary by bounded context area"
+            aria-label="Area"
             value={areaFilter}
             onChange={(e) => setAreaFilter(e.target.value)}
             className="at-input px-2 py-1.5 text-xs"
@@ -2638,7 +2634,7 @@ function LivingGlossaryView({
               </div>
               {t.aliases && t.aliases.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px]">
-                  <span className="at-text-muted">Aliases:</span>
+                  <span className="at-text-muted">Also called:</span>
                   {t.aliases.map((alias) => (
                     <span
                       key={alias}
@@ -2670,7 +2666,7 @@ function LivingGlossaryView({
   );
 }
 
-function DiscoverySourcesView({
+function SourcesView({
   records,
   snapshot,
   onNavigatePage,
@@ -2747,7 +2743,7 @@ function DiscoverySourcesView({
         .find((l) => l.length > 0)
         ?.slice(0, 72) ||
       attachments[0]?.name ||
-      "Discovery note";
+      "Note";
     const derivedKind: Source["kind"] =
       attachments.length > 0 ? "upload" : detectedUrl ? "link" : "note";
 
@@ -2779,7 +2775,7 @@ function DiscoverySourcesView({
             ...(agent ? { chosenAgent: agent } : {}),
             message:
               raw ||
-              `Process discovery source "${derivedTitle}" (${attachments.length} file(s))`,
+              `Read the source "${derivedTitle}" with its ${attachments.length} files, and use it for the pages.`,
             metadata: {
               sourceId: id,
               ...(detectedUrl ? { url: detectedUrl } : {}),
@@ -2855,21 +2851,19 @@ function DiscoverySourcesView({
   return (
     <div
       className="at-surface mx-auto max-w-4xl space-y-5 border p-5"
-      data-atelier-component="discovery-sources-view"
+      data-atelier-component="sources-view"
     >
       <div>
-        <h2 className="text-sm font-semibold">
-          Discovery Sources ({list.length})
-        </h2>
+        <h2 className="text-sm font-semibold">Sources ({list.length})</h2>
         <p className="at-text-muted mt-0.5 text-xs">
-          Drop notes, URLs, issue refs, or files — the agent will process and
-          ground Discover pages automatically.
+          Add a note, a link, or a file as evidence. An agent reads it and uses
+          it for the pages in Discover.
         </p>
       </div>
 
       {!readOnly && (
         <section
-          aria-label="Add discovery source"
+          aria-label="Add a source"
           onDragOver={(e) => {
             e.preventDefault();
             setIsDragging(true);
@@ -2901,7 +2895,7 @@ function DiscoverySourcesView({
                 void handleSend();
               }
             }}
-            placeholder="Write anything, paste URLs, issue/doc refs, or paste/drop images & files…"
+            placeholder="Write a note, or paste a link, an image, or a file"
             className="w-full resize-y bg-transparent text-sm focus:outline-none"
           />
 
@@ -2963,7 +2957,7 @@ function DiscoverySourcesView({
                 Attach files or images
               </button>
               <span className="at-text-muted hidden text-[11px] sm:inline">
-                or drag &amp; drop / paste · ⌘↵ to send
+                or drop or paste them here. ⌘↵ sends.
               </span>
             </div>
 
@@ -2982,7 +2976,7 @@ function DiscoverySourcesView({
                 className="at-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40"
               >
                 <Send className="h-3.5 w-3.5" />
-                Send to Agent
+                Send to an agent
               </button>
             </div>
           </div>
@@ -3048,7 +3042,7 @@ function DiscoverySourcesView({
                           rows={6}
                           value={editContent}
                           onChange={(e) => setEditContent(e.target.value)}
-                          placeholder="Markdown notes…"
+                          placeholder="Text in Markdown"
                           className="at-input w-full p-2.5 font-mono text-xs leading-relaxed"
                         />
                         <div className="flex items-center justify-end gap-2">
@@ -3184,7 +3178,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
       .filter((p) => enabledSet.has(p.id));
     const phaseStats = activePhases.map((ph) => ({
       phase: ph,
-      docs: snapshot.pages.filter((p) => p.phase === ph.id).length,
+      pageCount: snapshot.pages.filter((p) => p.phase === ph.id).length,
       completion: evaluatePhaseCompletion(ph, {
         phase: ph.id,
         pages: snapshot.pages,
@@ -3232,9 +3226,9 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
 
           <div className="mt-5 space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold">Initiative Completion</span>
+              <span className="font-semibold">Completion criteria</span>
               <span className="at-text-muted font-mono">
-                {totalMet}/{totalCriteria} criteria ({overallPct}%)
+                {totalMet} of {totalCriteria} ({overallPct}%)
               </span>
             </div>
             <div className="at-subtle h-2 w-full overflow-hidden">
@@ -3265,22 +3259,22 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
             <div className="flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>
-                Cross-Phase Dependency Drift · {snapshot.drift.driftedCount} of{" "}
-                {snapshot.drift.totalCount} artifacts need alignment
+                {snapshot.drift.driftedCount} of {snapshot.drift.totalCount}{" "}
+                pages and records are drifted
               </span>
             </div>
             <span className="font-mono text-[11px] opacity-85">
-              Use the top-bar Align button to preview &amp; reconcile
+              Choose Reconcile at the top to see them
             </span>
           </div>
         )}
 
         <div>
           <div className="at-text-muted mb-2.5 font-mono text-[10px] font-bold tracking-wider uppercase">
-            Phases in this initiative ({activePhases.length} active)
+            Phases ({activePhases.length})
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {phaseStats.map(({ phase, docs, completion }) => (
+            {phaseStats.map(({ phase, pageCount, completion }) => (
               <button
                 key={phase.id}
                 type="button"
@@ -3304,7 +3298,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
                 </div>
                 <div className="mt-4 flex items-center justify-between text-xs">
                   <span className="at-text-muted font-mono">
-                    {docs} {docs === 1 ? "doc" : "docs"}
+                    {pageCount} {pageCount === 1 ? "page" : "pages"}
                   </span>
                   <span
                     className="inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[11px] font-semibold"
@@ -3334,31 +3328,28 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
 
         <details className="at-surface border px-5 py-3.5 text-xs">
           <summary className="cursor-pointer font-semibold select-none">
-            Playbook &amp; Plan Compilation Rules ({snapshot.playbook.name})
+            How the Playbook {snapshot.playbook.name} works
           </summary>
           <p className="at-text-support mt-2 leading-relaxed">
-            Keep the Executable Plan minimal and strictly focused on unexecuted
-            (actionable or on-hold) work. Frame it around intent, falsifiable
-            domain invariants, explicit constraints, hypothesis measures,
-            deterministic verification checks, and the mandatory post-build
-            report contract.
+            The plan is small and only has work that is not done yet. It says
+            what you want to achieve, what must always be true, how to check the
+            work, and how to measure whether it helped. After the work, a build
+            report says what came of it.
           </p>
           <ul className="at-text-muted mt-2 list-disc space-y-1 pl-4">
             <li>
-              Every proposed solution and decision traces back to a Discover
-              problem.
+              Each solution and decision belongs to a problem from Discover.
             </li>
             <li>
-              Settle hard-to-reverse (one-way door) decisions before compiling
-              the Executable Plan.
+              One-way doors, which are decisions that are hard to reverse, are
+              made before the plan.
             </li>
             <li>
-              Every domain invariant and boundary needs a deterministic,
-              non-vacuous verification check.
+              Each invariant has a check that fails if somebody breaks it.
             </li>
             <li>
-              Archive completed plan steps and close settled iterations to keep
-              active phases crisp.
+              When pages are settled, close the iteration, so that the phases
+              only show open work.
             </li>
           </ul>
         </details>
@@ -3387,7 +3378,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="at-text-muted font-mono text-[10px] tracking-wider uppercase">
-                Phase Cover Page
+                Phase
               </div>
               <h2 className="mt-0.5 text-lg font-bold">{phase.label}</h2>
               <p className="at-text-support mt-1.5 text-sm">
@@ -3401,7 +3392,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
                 className="at-btn-primary inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
               >
                 <Plus className="h-3.5 w-3.5" />
-                New Document
+                New page{" "}
               </button>
             )}
           </div>
@@ -3409,12 +3400,12 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
 
         <div>
           <div className="at-text-muted mb-2 font-mono text-[10px] font-bold tracking-wider uppercase">
-            Documents ({pages.length})
+            Pages ({pages.length})
           </div>
           {pages.length === 0 ? (
             <div className="at-subtle at-text-muted border border-dashed p-5 text-xs">
-              No documents in this phase yet. Click{" "}
-              <strong>New Document</strong> to start.
+              No pages in this phase yet. Choose <strong>New page</strong> to
+              start.
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -3436,7 +3427,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
         {phase.id === "discover" && (
           <div>
             <div className="at-text-muted mb-2 font-mono text-[10px] font-bold tracking-wider uppercase">
-              Artifacts
+              Records{" "}
             </div>
             <button
               type="button"
@@ -3446,11 +3437,11 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
               <div>
                 <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
                   <Inbox className="h-4 w-4 opacity-80" />
-                  Discovery Sources
+                  Sources{" "}
                 </div>
                 <p className="at-text-muted mt-1 text-xs">
-                  {sourcesCount} source{sourcesCount === 1 ? "" : "s"} captured.
-                  Add or remove notes, URLs, and files.
+                  {sourcesCount} source{sourcesCount === 1 ? "" : "s"}. Add
+                  notes, links, and files as evidence.
                 </p>
               </div>
               <ArrowRight className="at-text-muted h-4 w-4 shrink-0" />
@@ -3461,7 +3452,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
         <div className="at-surface border p-5">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="at-text-muted font-mono text-[10px] font-bold tracking-wider uppercase">
-              Completion Criteria
+              Completion criteria
             </span>
             <span className="font-mono font-semibold">
               {completion.metCount}/{completion.totalCount} (
@@ -3510,7 +3501,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
 
   impactView: AtelierImpactView,
 
-  archiveStageExtras: ({
+  iterationPhaseExtras: ({
     iteration,
     phaseId,
     records,
@@ -3588,7 +3579,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
       <div className="space-y-2">
         <div className="at-text-muted inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase">
           <Scale className="h-3 w-3" />
-          Relevant Decisions ({resolved.length})
+          Decisions ({resolved.length})
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {resolved.map(({ d }) => {
@@ -3622,12 +3613,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="font-semibold">
-                      <span className="at-text-muted mr-1 font-mono text-[10px]">
-                        {d.id}
-                      </span>
-                      {d.title}
-                    </div>
+                    <div className="font-semibold">{d.title}</div>
                     {d.reversalCost === "one-way" && (
                       <span
                         className="shrink-0 border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase"
@@ -3715,13 +3701,13 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
       case "grill":
         return `Grilling${targetLabel}`;
       case "fetch-source":
-        return `Grounding source${targetLabel}`;
+        return `Reading a source${targetLabel}`;
       case "answer-question":
-        return `Processing answer${targetLabel}`;
+        return `Working with your answer${targetLabel}`;
       case "execute-plan":
         return `Executing plan${targetLabel}`;
       case "fix-machinery":
-        return `Fixing machinery${targetLabel}`;
+        return `Fixing how agents work${targetLabel}`;
       default:
         return null;
     }
@@ -3735,21 +3721,21 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
     "executable-plan-spec": ExecutablePlanBlock,
     "codebase-explorer": () => (
       <div className="at-subtle border p-3 text-xs">
-        Codebase Explorer (registered by Hyperagentic Playbook).
+        This block has no content yet.
       </div>
     ),
     "decisions-ledger": (props) => (
       <CollectionLinkStrip
-        label="Living Decisions"
+        label="Decisions"
         collection="decisions"
         viewId="decisions"
         snapshot={props.snapshot}
         onNavigateView={props.onNavigateView}
       />
     ),
-    "discovery-input": (props) => (
+    "source-list": (props) => (
       <CollectionLinkStrip
-        label="Discovery Sources"
+        label="Sources"
         collection="sources"
         viewId="sources"
         snapshot={props.snapshot}
@@ -3758,7 +3744,7 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
     ),
     "diagrams-canvas": (props) => (
       <CollectionLinkStrip
-        label="Interactive Diagrams"
+        label="Diagrams"
         collection="diagrams"
         viewId="diagrams"
         snapshot={props.snapshot}
@@ -3767,7 +3753,7 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
     ),
     "glossary-table": (props) => (
       <CollectionLinkStrip
-        label="Living Glossary"
+        label="Glossary"
         collection="glossary"
         viewId="glossary"
         snapshot={props.snapshot}
@@ -3787,7 +3773,7 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
       if (!rec) {
         return (
           <div className="at-subtle at-text-muted border px-3 py-2 font-mono text-xs">
-            Embedded diagram not found: <code>{id}</code>
+            This diagram is not there: <code>{id}</code>
           </div>
         );
       }

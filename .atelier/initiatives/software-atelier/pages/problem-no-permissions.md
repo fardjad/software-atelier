@@ -13,7 +13,7 @@ summary: Atelier does not know which agent is calling, so it cannot limit what
 updatedAt: 2026-12-27T16:56:11.164Z
 ---
 
-You accepted this for now. [Instructions](/archive/iter-2dbfc48b/pages/solution-capabilities) tell each agent the scope of its work. Real limits need agents that run without a shell, together with checks in Atelier. That work comes later and gets its own decision.
+You accepted this for now. [Instructions](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-capabilities) tell each agent the scope of its work. Real limits need agents that run without a shell, together with checks in Atelier. That work comes later and gets its own decision.
 
 ## The problem
 

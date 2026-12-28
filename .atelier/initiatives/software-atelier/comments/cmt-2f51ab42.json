@@ -20,7 +20,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/phases/discuss/questions",
+    "urlPath": "/initiatives/software-atelier/phases/discuss/questions",
     "targetExcerpt": "How should dependency drift baselines (currently a single dependencies.json) be stored for multi-contributor Git collaboration?",
     "viewport": {
       "width": 1672,

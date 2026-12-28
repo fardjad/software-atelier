@@ -19,7 +19,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/decisions",
+    "urlPath": "/initiatives/software-atelier/views/decisions",
     "targetExcerpt": "and minimal fallback views for lightweight playbooks.",
     "viewport": {
       "width": 1520,

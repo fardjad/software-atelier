@@ -36,7 +36,7 @@ import { useDraft } from "../drafts.ts";
 import { AgentChoice, WithAgentChoice } from "./AgentChoice.tsx";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
-import { HoverTip, ITERATION_STATE_HELP } from "./HoverTip.tsx";
+import { HoverTip, PAGE_STATE_HELP } from "./HoverTip.tsx";
 import { LinkedRecords } from "./LinkedRecords.tsx";
 import { MarkdownViewer } from "./MarkdownViewer.tsx";
 
@@ -48,9 +48,9 @@ interface PageDraft {
   readonly revision?: string;
 }
 
-interface DocumentCardProps {
+interface PageCardProps {
   readonly page: Page;
-  readonly iterationState?: PageState;
+  readonly pageState?: PageState;
   readonly template: PageTemplate;
   readonly snapshot?: ClientSnapshot;
   readonly comments: readonly Comment[];
@@ -271,7 +271,7 @@ function renderMarkdownSections(
                           className="at-btn-secondary inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] opacity-0 transition group-hover:opacity-100"
                         >
                           <MessageSquarePlus className="h-3 w-3" />
-                          Comment section
+                          Comment on this section
                         </button>
                       )}
                     </div>
@@ -317,9 +317,9 @@ function awaitedFor(
   return [...found.values()];
 }
 
-export function DocumentCard({
+export function PageCard({
   page,
-  iterationState = "open",
+  pageState = "open",
   template,
   snapshot,
   comments,
@@ -333,7 +333,7 @@ export function DocumentCard({
   onDeleted,
   onReload,
   renderBlock,
-}: DocumentCardProps) {
+}: PageCardProps) {
   const [draft, setDraft] = useDraft<PageDraft | null>(
     `edit-page:${page.slug}`,
     null,
@@ -419,7 +419,7 @@ export function DocumentCard({
   };
 
   return (
-    <div className="space-y-6" data-atelier-component="template-document-view">
+    <div className="space-y-6" data-atelier-component="page-view">
       <article
         id={`page-${page.slug}`}
         className="at-surface scroll-mt-20 border p-6 lg:p-8"
@@ -432,20 +432,20 @@ export function DocumentCard({
                 {template.label}
               </span>
               <HoverTip
-                heading={ITERATION_STATE_HELP[iterationState].heading}
-                body={ITERATION_STATE_HELP[iterationState].body}
+                heading={PAGE_STATE_HELP[pageState].heading}
+                body={PAGE_STATE_HELP[pageState].body}
                 position="bottom"
               >
                 <span
                   className="cursor-help border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
                   style={
-                    iterationState === "settled"
+                    pageState === "settled"
                       ? {
                           backgroundColor: "var(--positive-subtle)",
                           borderColor: "var(--positive-border)",
                           color: "var(--positive-text)",
                         }
-                      : iterationState === "aligned"
+                      : pageState === "aligned"
                         ? {
                             backgroundColor: "var(--accent-subtle)",
                             borderColor: "var(--accent-bg)",
@@ -458,7 +458,7 @@ export function DocumentCard({
                           }
                   }
                 >
-                  {iterationState}
+                  {pageState}
                 </span>
               </HoverTip>
               {openCommentCount > 0 && (
@@ -639,9 +639,9 @@ export function DocumentCard({
                   <div className="flex items-center gap-1.5 font-semibold">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                     <span>
-                      {validationIssues.length} validation{" "}
-                      {validationIssues.length === 1 ? "issue" : "issues"} on
-                      this page
+                      {validationIssues.length}{" "}
+                      {validationIssues.length === 1 ? "problem" : "problems"}{" "}
+                      on this page
                     </span>
                   </div>
                   <WithAgentChoice
@@ -663,7 +663,7 @@ export function DocumentCard({
                                   id: page.slug,
                                   label: page.title,
                                 },
-                                message: `Fix ${validationIssues.length} validation issue(s) on page "${page.slug}" and run atelier validate --strict.`,
+                                message: `Fix the ${validationIssues.length} problems that \`atelier validate --strict\` finds on the page "${page.slug}", and run it again afterwards.`,
                               },
                             ],
                           })
@@ -671,7 +671,7 @@ export function DocumentCard({
                         className="at-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
                       >
                         <Sparkles className="h-3 w-3" />
-                        Fix with Agent
+                        Fix with an agent
                       </button>
                     )}
                   </WithAgentChoice>
@@ -705,8 +705,11 @@ export function DocumentCard({
               <div className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 <span>
-                  Upstream changed ({driftNode.driftReasons.length} dependenc
-                  {driftNode.driftReasons.length === 1 ? "y" : "ies"})
+                  Drifted. {driftNode.driftReasons.length}{" "}
+                  {driftNode.driftReasons.length === 1
+                    ? "page or record"
+                    : "pages or records"}{" "}
+                  that this page depends on changed.
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -729,7 +732,7 @@ export function DocumentCard({
                                 id: page.slug,
                                 label: page.title,
                               },
-                              message: `Reconcile drifted page "${page.slug}" with upstream changes and mark it reconciled via atelier reconcile --id ${driftNode.id}.`,
+                              message: `Reconcile the drifted page "${page.slug}". Compare it with what changed, update it if it does not fit any more, and then run \`atelier reconcile --id ${driftNode.id}\`.`,
                             },
                           ],
                         })
@@ -737,7 +740,7 @@ export function DocumentCard({
                       className="at-btn-primary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
                     >
                       <RefreshCw className="h-3 w-3" />
-                      Reconcile with Agent
+                      Reconcile with an agent
                     </button>
                   )}
                 </WithAgentChoice>
@@ -747,13 +750,14 @@ export function DocumentCard({
                   className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
                 >
                   <Check className="h-3 w-3" />
-                  Mark Synced
+                  Reconcile{" "}
                 </button>
               </div>
             </div>
             <p className="mt-2 text-[11px]">
-              Editing this page does not clear this mark. Choose Mark Synced
-              when the page matches what it depends on.
+              The page stays drifted when you edit it. Choose Reconcile once it
+              fits everything that it depends on, or let an agent check and
+              update it.
             </p>
             <ul className="mt-2 space-y-0.5 text-[11px] opacity-90">
               {driftNode.driftReasons.slice(0, 4).map((r) => (
@@ -763,9 +767,7 @@ export function DocumentCard({
                 </li>
               ))}
               {driftNode.driftReasons.length > 4 && (
-                <li>
-                  • +{driftNode.driftReasons.length - 4} more upstream changes
-                </li>
+                <li>• +{driftNode.driftReasons.length - 4} more</li>
               )}
             </ul>
           </div>
@@ -783,7 +785,7 @@ export function DocumentCard({
           <details className="at-subtle at-border-subtle mb-4 border px-3 py-2 text-xs">
             <summary className="at-text-support flex cursor-pointer items-center gap-1.5 font-medium select-none">
               <Compass className="h-3.5 w-3.5 shrink-0" />
-              <span>Authoring guidance</span>
+              <span>Guidance for the author</span>
             </summary>
             <p className="at-text-support mt-1.5 leading-relaxed">
               {effectiveGuidance}
@@ -821,14 +823,14 @@ export function DocumentCard({
                 type="text"
                 value={draft.title}
                 onChange={(e) => change({ title: e.target.value })}
-                placeholder="Document title"
+                placeholder="Title"
                 className="at-input w-full px-3 py-1.5 text-sm font-semibold"
               />
               <input
                 type="text"
                 value={draft.summary}
                 onChange={(e) => change({ summary: e.target.value })}
-                placeholder="Short summary"
+                placeholder="Summary in one line"
                 className="at-input w-full px-3 py-1.5 text-xs"
               />
               <textarea
@@ -877,7 +879,7 @@ export function DocumentCard({
                   className="at-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  Save Document
+                  Save
                 </button>
               </div>
             </div>
@@ -896,7 +898,7 @@ export function DocumentCard({
           ))}
       </article>
 
-      {/* Template-declared interactive blocks listed after markdown-sections render below the document card */}
+      {/* Template-declared interactive blocks listed after markdown-sections render below the page */}
       {renderBlock &&
         (() => {
           const mdIndex = template.blocks.indexOf("markdown-sections");
@@ -919,8 +921,8 @@ export function DocumentCard({
       <ConfirmDialog
         open={confirmDeleteOpen}
         title={`Delete "${page.title}"?`}
-        description="Permanently deletes this page from the workspace. To preserve settled work in Iteration History, use Archive Iteration instead."
-        confirmLabel="Delete Page"
+        description="This deletes the page for good. To keep finished work, close the iteration instead."
+        confirmLabel="Delete page"
         onCancel={() => setConfirmDeleteOpen(false)}
         onConfirm={() => {
           setConfirmDeleteOpen(false);

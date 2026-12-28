@@ -20,7 +20,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/pages/agent-improvements",
+    "urlPath": "/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/agent-improvements",
     "targetExcerpt": "Also show the higher price for large requests, the scores, and whether data is kept.",
     "viewport": {
       "width": 1264,

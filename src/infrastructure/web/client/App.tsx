@@ -52,6 +52,7 @@ import {
   fetchInitiatives,
   fetchSnapshot,
   fetchValidation,
+  InitiativeNotFound,
   isStaticReadOnlyMode,
   markInboxRead,
   movePage,
@@ -69,6 +70,11 @@ import {
   resolvePlaybookViews,
   resolveSidebarView,
 } from "./block-registry.ts";
+import {
+  currentAddress,
+  currentPath,
+  writeAddress,
+} from "./browser-address.ts";
 import { AgentActivityBar } from "./components/AgentActivityBar.tsx";
 import { AgentChoice, WithAgentChoice } from "./components/AgentChoice.tsx";
 import {
@@ -79,30 +85,33 @@ import { CommentItem } from "./components/CommentItem.tsx";
 import { CommentThread, threadsOf } from "./components/CommentThread.tsx";
 import { ConfirmDialog } from "./components/ConfirmDialog.tsx";
 import { DocsView } from "./components/DocsView.tsx";
-import { DocumentCard } from "./components/DocumentCard.tsx";
-import { DriftPreviewModal } from "./components/DriftPreviewModal.tsx";
 import { GlobalSearchModal } from "./components/GlobalSearchModal.tsx";
 import { InboxItem } from "./components/InboxItem.tsx";
-import { IterationsHistoryView } from "./components/IterationsHistoryView.tsx";
+import {
+  type FoundInitiatives,
+  InitiativeNotFoundScreen,
+} from "./components/InitiativeNotFoundScreen.tsx";
+import { IterationsView } from "./components/IterationsView.tsx";
 import { MissingScreen } from "./components/MissingScreen.tsx";
 import {
   FirstInitiative,
   NewInitiativeDialog,
 } from "./components/NewInitiative.tsx";
+import { PageCard } from "./components/PageCard.tsx";
 import { PhaseOutline } from "./components/PhaseOutline.tsx";
+import { ReconcileDialog } from "./components/ReconcileDialog.tsx";
 import { RegionCommentOverlay } from "./components/RegionCommentOverlay.tsx";
 import { SelfDevInspector } from "./components/SelfDevInspector.tsx";
 import { TextSelectionCommenter } from "./components/TextSelectionCommenter.tsx";
 import { UpgradeScreen } from "./components/UpgradeScreen.tsx";
 import { useDraft, useWarnBeforeLeaving } from "./drafts.ts";
 import {
-  formatNavigationUrl,
+  findPage,
   type NavigationState,
   type PhaseViewTarget,
-  parseNavigationUrl,
   resolveNavigationState,
 } from "./navigation.ts";
-import { getShownInitiative } from "./shown-initiative.ts";
+import { getShownId, getShownInitiative } from "./shown-initiative.ts";
 import { openSocket } from "./socket.ts";
 import { usePersistedState } from "./ui-storage.ts";
 
@@ -119,12 +128,19 @@ export function App() {
     null,
   );
   /** Set if the workspace has no initiative. */
-  const [withoutInitiative, setWithoutInitiative] = useState<Awaited<
-    ReturnType<typeof fetchInitiatives>
-  > | null>(null);
+  const [withoutInitiative, setWithoutInitiative] =
+    useState<FoundInitiatives | null>(null);
+  /** Set if the address names an initiative that is not there. */
+  const [notFound, setNotFound] = useState<{
+    readonly message: string;
+    readonly initiatives: FoundInitiatives["initiatives"];
+  } | null>(null);
   const [docsReport, setDocsReport] = useState<DocsExplorerReport | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [nav, setNav] = useState<NavigationState>(() => ({
+  /** `initiative` is the one that `view` was chosen for. */
+  const [nav, setNav] = useState<
+    NavigationState & { readonly initiative?: string }
+  >(() => ({
     phase: "",
     view: { kind: "initiative-home" },
   }));
@@ -217,7 +233,7 @@ export function App() {
   const [playbookDialog, setPlaybookDialog] = useState<
     ((close: () => void) => ReactNode) | null
   >(null);
-  const [alignPreview, setAlignPreview] = useState<{
+  const [reconcilePreview, setReconcilePreview] = useState<{
     readonly targetLabel: string;
     readonly phase: PhaseId;
     readonly targetId: string;
@@ -230,8 +246,8 @@ export function App() {
     readonly onPrimary?: (agent: string) => Promise<void> | void;
     /** Set if the primary action sends work to an agent. */
     readonly choosesAgent?: boolean;
-    readonly confirmLabel: string;
-    readonly onConfirm: () => Promise<void> | void;
+    readonly confirmLabel?: string;
+    readonly onConfirm?: () => Promise<void> | void;
   } | null>(null);
   const [confirmAgent, setConfirmAgent] = useState("");
 
@@ -294,7 +310,7 @@ export function App() {
   const load = useCallback(async () => {
     try {
       const [snap, docs] = await Promise.all([
-        fetchSnapshot(),
+        fetchSnapshot(currentAddress()?.initiative),
         fetchDocsExplorer().catch(() => null),
       ]);
       // The user switched while this was loading, and a newer load is on its way.
@@ -305,15 +321,16 @@ export function App() {
         return;
       setSnapshot(snap);
       if (docs) setDocsReport(docs);
-      setNav((prev) => {
-        const fromUrl = parseNavigationUrl(
-          window.location.pathname,
-          window.location.hash,
-        );
-        const requested = prev.phase ? prev : fromUrl;
-        return resolveNavigationState(requested, snap);
-      });
+      const { id } = snap.initiative;
+      setNav((prev) => ({
+        ...resolveNavigationState(
+          prev.initiative === id ? prev : currentAddress(),
+          snap,
+        ),
+        initiative: id,
+      }));
       setError(null);
+      setNotFound(null);
       setVersionsDiffer(null);
       setWithoutInitiative(null);
     } catch (err) {
@@ -324,6 +341,17 @@ export function App() {
           setSnapshot(null);
           setVersionsDiffer(null);
         }
+        return;
+      }
+      if (err instanceof InitiativeNotFound) {
+        const found = isStaticReadOnlyMode()
+          ? null
+          : await fetchInitiatives().catch(() => null);
+        setNotFound({
+          message: err.message,
+          initiatives: found?.initiatives ?? [],
+        });
+        setVersionsDiffer(null);
         return;
       }
       if (err instanceof VersionsDiffer) {
@@ -377,19 +405,28 @@ export function App() {
     return socket.close;
   }, [load]);
 
-  // Browser back/forward navigation sync
+  // The back button, and links to addresses of Atelier
   useEffect(() => {
     const onPopState = () => {
-      if (!snapshot) return;
-      const fromUrl = parseNavigationUrl(
-        window.location.pathname,
-        window.location.hash,
-      );
-      setNav(resolveNavigationState(fromUrl, snapshot));
+      const address = currentAddress();
+      const id = snapshot?.initiative.id;
+      if (!id || (address?.initiative && address.initiative !== id)) {
+        void load();
+        return;
+      }
+      setNotFound(null);
+      setNav({ ...resolveNavigationState(address, snapshot), initiative: id });
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [snapshot]);
+  }, [snapshot, load]);
+
+  // The address always names the initiative, also after `/` or if its id changed.
+  useEffect(() => {
+    if (nav.initiative && !notFound) {
+      writeAddress(nav, nav.initiative, "replace");
+    }
+  }, [nav, notFound]);
 
   // Resizable left & right sidebar drag listeners
   useEffect(() => {
@@ -458,15 +495,13 @@ export function App() {
         );
       }
       setNav((prev) => {
-        const next: NavigationState = {
+        const next = {
           phase: phase ?? prev.phase,
           view,
           ...(anchor ? { anchor } : {}),
+          ...(prev.initiative ? { initiative: prev.initiative } : {}),
         };
-        const url = formatNavigationUrl(next);
-        if (window.location.pathname + window.location.hash !== url) {
-          window.history.pushState({}, "", url);
-        }
+        if (prev.initiative) writeAddress(next, prev.initiative);
         return next;
       });
       if (anchor) {
@@ -482,6 +517,15 @@ export function App() {
     },
     [compact],
   );
+
+  /** After the tab got another initiative to show. */
+  const showInitiative = useCallback(async () => {
+    writeAddress(
+      { phase: "", view: { kind: "initiative-home" } },
+      getShownId() ?? "",
+    );
+    await load();
+  }, [load]);
 
   const focusCommentInSidebar = useCallback(
     (commentId: string) => {
@@ -524,13 +568,12 @@ export function App() {
       <FirstInitiative
         playbooks={withoutInitiative.playbooks}
         refused={withoutInitiative.refusedInitiatives}
-        onCreated={async () => {
-          navigate({ kind: "initiative-home" });
-          await load();
-        }}
+        onCreated={showInitiative}
       />
     );
   }
+
+  if (notFound) return <InitiativeNotFoundScreen {...notFound} />;
 
   if (error) {
     return (
@@ -550,7 +593,7 @@ export function App() {
   if (!snapshot) {
     return (
       <div className="at-text-muted flex min-h-screen items-center justify-center p-8 font-mono text-xs">
-        Loading Atelier workspace…
+        Loading…
       </div>
     );
   }
@@ -636,10 +679,13 @@ export function App() {
   };
 
   const switchInitiative = (id: string) => {
-    navigate({ kind: "initiative-home" });
     const next = snapshot.initiatives.find((i) => i.id === id);
-    if (!next || id === snapshot.initiative.id) return;
-    void openInitiative(next).then(() => load());
+    if (!next || id === snapshot.initiative.id) {
+      navigate({ kind: "initiative-home" });
+      return;
+    }
+    setCompactPanel(null);
+    void openInitiative(next).then(showInitiative);
   };
 
   const openElsewhere =
@@ -671,7 +717,7 @@ export function App() {
       context: {
         phase: activePhase,
         selfDev: false,
-        urlPath: window.location.pathname,
+        urlPath: currentPath(),
         ...(target.region?.textExcerpt
           ? { targetExcerpt: target.region.textExcerpt }
           : {}),
@@ -698,18 +744,18 @@ export function App() {
   const locateCommentOnPage = (comment: (typeof snapshot.comments)[number]) => {
     setActiveCommentId(comment.id);
     const t = comment.target;
-    if (t.kind === "text-selection" && t.textSelection?.pageSlug) {
-      navigate({ kind: "page", slug: t.textSelection.pageSlug }, comment.phase);
-    } else if (t.kind === "page") {
-      const targetPage = snapshot.pages.find((p) => p.slug === t.id);
-      if (targetPage) {
-        navigate({ kind: "page", slug: targetPage.slug }, targetPage.phase);
-      } else {
-        navigate({ kind: "phase-cover", phase: comment.phase }, comment.phase);
-      }
-    } else if (t.kind === "section") {
-      const [slug] = t.id.split("#");
-      if (slug) navigate({ kind: "page", slug }, comment.phase);
+    const slug =
+      t.kind === "text-selection"
+        ? t.textSelection?.pageSlug
+        : t.kind === "page" || t.kind === "section"
+          ? t.id.replace(/^page:/, "").split("#")[0]
+          : undefined;
+    if (slug) {
+      const cover = { kind: "phase-cover", phase: comment.phase } as const;
+      const { view, phase } =
+        findPage(slug, snapshot) ??
+        resolveNavigationState({ phase: comment.phase, view: cover }, snapshot);
+      navigate(view, phase || comment.phase);
     } else {
       const matchingView = listSidebarViews().find(
         (v) =>
@@ -829,7 +875,7 @@ export function App() {
     } else if (hit.kind === "iteration" && hit.anchorId) {
       const [iterId, slug] = hit.anchorId.split(":");
       navigate({
-        kind: "archive",
+        kind: "iterations",
         ...(iterId ? { iterationId: iterId } : {}),
         ...(slug ? { pageSlug: slug } : {}),
       });
@@ -941,7 +987,7 @@ export function App() {
                 setSearchDocPrefix(undefined);
                 setSearchOpen(true);
               }}
-              title="Search docs and workspace (⌘K)"
+              title="Search this initiative and the documentation (⌘K)"
               className="at-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
             >
               <Search className="h-3.5 w-3.5" />
@@ -957,10 +1003,10 @@ export function App() {
               onClick={() => setValidationOpen(true)}
               title={
                 valErrors > 0
-                  ? `${valErrors} error(s), ${valWarnings} warning(s)`
+                  ? `${valErrors} errors and ${valWarnings} warnings`
                   : valWarnings > 0
-                    ? `${valWarnings} warning(s)`
-                    : "All pages, links, and records validated cleanly"
+                    ? `Warnings: ${valWarnings}`
+                    : "No problems in the pages, links, and records"
               }
               className="inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-semibold transition hover:opacity-90"
               style={
@@ -990,9 +1036,9 @@ export function App() {
               )}
               <span>
                 {valErrors > 0
-                  ? `${valErrors} Integrity ${valErrors === 1 ? "Error" : "Errors"}`
+                  ? `${valErrors} ${valErrors === 1 ? "error" : "errors"}`
                   : valWarnings > 0
-                    ? `${valWarnings} ${valWarnings === 1 ? "Warning" : "Warnings"}`
+                    ? `${valWarnings} ${valWarnings === 1 ? "warning" : "warnings"}`
                     : "Valid"}
               </span>
             </button>
@@ -1003,14 +1049,14 @@ export function App() {
                 data-atelier-component="header-drift-action"
                 onClick={() => {
                   const drifted = snapshot.drift.nodes.filter((n) => n.drifted);
-                  setAlignPreview({
-                    targetLabel: "Initiative",
+                  setReconcilePreview({
+                    targetLabel: snapshot.initiative.title,
                     phase: activePhase,
                     targetId: "initiative-drift",
                     driftedPages: drifted,
                   });
                 }}
-                title={`${snapshot.drift.driftedCount} page(s) or record(s) drifted`}
+                title={`${snapshot.drift.driftedCount} pages or records are drifted. Reconcile them, or ask an agent to do it.`}
                 className="inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-semibold transition hover:opacity-90"
                 style={{
                   backgroundColor: "var(--warn-subtle)",
@@ -1019,7 +1065,7 @@ export function App() {
                 }}
               >
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                <span>{snapshot.drift.driftedCount} Drifted · Align</span>
+                <span>{snapshot.drift.driftedCount} drifted · Reconcile</span>
               </button>
             )}
 
@@ -1029,10 +1075,10 @@ export function App() {
                 data-atelier-component="header-close-iteration"
                 onClick={() =>
                   setPendingConfirm({
-                    title: `Close Iteration (${settledCount} settled page${settledCount === 1 ? "" : "s"})?`,
+                    title: `Close the iteration with ${settledCount} settled page${settledCount === 1 ? "" : "s"}?`,
                     description:
-                      "Archives all Settled pages into Iterations / History with a lossless phase-by-phase breakdown and clears them from active phases. Open and Aligned pages stay untouched.",
-                    confirmLabel: "Close Iteration",
+                      "This moves all settled pages from their phases into a new iteration. You can still read them there. Open and aligned pages stay where they are.",
+                    confirmLabel: "Close iteration",
                     onConfirm: async () => {
                       await closeIteration();
                       await load();
@@ -1041,7 +1087,7 @@ export function App() {
                 }
                 className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
               >
-                Close Iteration ({settledCount})
+                Close iteration ({settledCount})
               </button>
             )}
 
@@ -1168,10 +1214,10 @@ export function App() {
             onEnablePhase={(phase) => void togglePhase(phase)}
             onRemovePhase={(phase) => {
               setPendingConfirm({
-                title: `Remove "${phaseLabelOf(snapshot, phase)}"?`,
+                title: `Hide "${phaseLabelOf(snapshot, phase)}"?`,
                 description:
-                  "This hides the optional phase from the initiative tree. Its documents remain on disk and you can re-enable the phase anytime.",
-                confirmLabel: "Remove Phase",
+                  "This hides the phase in this initiative. Its pages are kept, and you can show it again at any time.",
+                confirmLabel: "Hide phase",
                 onConfirm: async () => {
                   await togglePhase(phase);
                 },
@@ -1182,8 +1228,8 @@ export function App() {
               setPendingConfirm({
                 title: `Delete "${target?.title ?? slug}"?`,
                 description:
-                  "This permanently deletes the page file. To archive completed work with full history, use Close Iteration instead.",
-                confirmLabel: "Delete Page",
+                  "This deletes the page for good. To keep finished work, close the iteration instead.",
+                confirmLabel: "Delete page",
                 onConfirm: async () => {
                   await deletePage(slug);
                   if (nav.view.kind === "page" && nav.view.slug === slug) {
@@ -1205,25 +1251,25 @@ export function App() {
                     }) ?? [],
                 }
               : {})}
-            onAlignPhase={(phase) => {
+            onReconcilePhase={(phase) => {
               const label = phaseLabelOf(snapshot, phase);
               const driftedPages = snapshot.drift.nodes.filter(
                 (n) => n.kind === "page" && n.phase === phase && n.drifted,
               );
-              setAlignPreview({
+              setReconcilePreview({
                 targetLabel: label,
                 phase,
                 targetId: phase,
                 driftedPages,
               });
             }}
-            onAlignPage={(slug) => {
+            onReconcilePage={(slug) => {
               const page = snapshot.pages.find((p) => p.slug === slug);
               if (!page) return;
               const driftedPages = snapshot.drift.nodes.filter(
                 (n) => n.id === `page:${slug}` && n.drifted,
               );
-              setAlignPreview({
+              setReconcilePreview({
                 targetLabel: page.title,
                 phase: page.phase,
                 targetId: page.slug,
@@ -1234,8 +1280,8 @@ export function App() {
               const first = snapshot.pages.find((p) => p.slug === pages[0]);
               setPendingConfirm({
                 title: `Merge ${pages.length} pages?`,
-                description: `The agent will synthesize and deduplicate the ${pages.length} selected pages into "${first?.title ?? pages[0]}", repoint incoming page links, delete the merged-away pages, and run atelier validate.`,
-                primaryLabel: `Merge ${pages.length} Pages`,
+                description: `An agent puts the ${pages.length} pages together in "${first?.title ?? pages[0]}", without repeating anything. It also changes the links to the other pages, and then deletes those pages.`,
+                primaryLabel: `Merge ${pages.length} pages`,
                 choosesAgent: true,
                 onPrimary: async (agent) => {
                   await emitSignal({
@@ -1250,22 +1296,20 @@ export function App() {
                           id: pages[0] ?? "merge",
                           label: first?.title ?? pages[0] ?? "Merge pages",
                         },
-                        message: `Synthesize and merge pages [${pages.join(", ")}] into "${pages[0]}", repoint incoming page links, delete merged-away pages, and run atelier validate --strict.`,
+                        message: `Merge the pages ${pages.join(", ")} into "${pages[0]}", without repeating anything. Change the links to the other pages, delete those pages, and run \`atelier validate --strict\`.`,
                         metadata: { mergeSlugs: pages },
                       },
                     ],
                   });
                   await load();
                 },
-                confirmLabel: "Cancel",
-                onConfirm: () => {},
               });
             }}
             onBatchDelete={({ pages, phases }) => {
               const parts: string[] = [];
               if (pages.length > 0) {
                 parts.push(
-                  `${pages.length} document${pages.length === 1 ? "" : "s"}`,
+                  `${pages.length} page${pages.length === 1 ? "" : "s"}`,
                 );
               }
               if (phases.length > 0) {
@@ -1277,8 +1321,8 @@ export function App() {
                 title: `Delete ${parts.join(" and ")}?`,
                 description:
                   pages.length > 0
-                    ? "This permanently deletes the selected page files. To archive completed work with full history, use Close Iteration instead."
-                    : "Selected optional phases will be hidden from this initiative (and can be re-enabled anytime).",
+                    ? "This deletes the selected pages for good. To keep finished work, close the iteration instead."
+                    : "This hides the selected phases in this initiative. Their pages are kept, and you can show the phases again at any time.",
                 confirmLabel: `Delete (${pages.length + phases.length})`,
                 onConfirm: async () => {
                   for (const slug of pages) {
@@ -1305,18 +1349,20 @@ export function App() {
               setPendingConfirm({
                 title: `Delete initiative "${target?.title ?? id}"?`,
                 description:
-                  "This permanently deletes the entire initiative and all of its pages, records, and comments, and what Atelier keeps about it on this machine, such as what its agents cost and did. This cannot be undone.",
+                  "This deletes the initiative for good, with all of its pages, records, and comments, and what Atelier keeps about it on this machine, such as what its agents cost and did.",
                 confirmLabel: "Delete initiative",
                 onConfirm: async () => {
                   await deleteInitiative(id);
-                  navigate({ kind: "initiative-home" });
+                  if (id === snapshot.initiative.id) {
+                    window.history.replaceState({}, "", "/");
+                  }
                   await load();
                 },
               });
             }}
           />
 
-          {/* Sidebar Footer: Theme + Pending Signals */}
+          {/* Sidebar Footer: Theme and signals */}
           <div
             className="at-border-subtle shrink-0 border-t p-2.5"
             data-atelier-component="sidebar-footer"
@@ -1350,7 +1396,7 @@ export function App() {
               </button>
               {!sidebarCollapsed && activeSignals.length > 0 && (
                 <span
-                  title="Active agent signals"
+                  title="Signals that are not done yet"
                   className="border px-2 py-1.5 font-mono text-[10px] font-semibold"
                   style={{
                     backgroundColor: "var(--warn-subtle)",
@@ -1358,7 +1404,7 @@ export function App() {
                     color: "var(--warn-text)",
                   }}
                 >
-                  {activeSignals.length} active
+                  {activeSignals.length} not done
                 </span>
               )}
             </div>
@@ -1445,14 +1491,20 @@ export function App() {
                     <ChevronRight className="at-text-muted h-3 w-3 shrink-0" />
                     <span className="font-semibold">
                       {nav.view.instanceId ??
-                        (nav.view.taskId ? "Task" : nav.view.roleId)}
+                        (nav.view.taskId
+                          ? "Task"
+                          : (snapshot.agents?.catalog.roles.find(
+                              (r) =>
+                                nav.view.kind === "agents" &&
+                                r.id === nav.view.roleId,
+                            )?.name ?? nav.view.roleId))}
                     </span>
                   </>
                 ) : (
                   <span className="font-semibold">Agents</span>
                 ))}
-              {nav.view.kind === "archive" && (
-                <span className="font-semibold">Iterations / History</span>
+              {nav.view.kind === "iterations" && (
+                <span className="font-semibold">Iterations</span>
               )}
               {nav.view.kind === "docs" && (
                 <span className="font-semibold">Documentation</span>
@@ -1479,7 +1531,7 @@ export function App() {
                       navigate({ kind: "sidebar-view", viewId }, activePhase)
                     }
                     onOpenImpact={() => navigate({ kind: "impact" })}
-                    onOpenArchive={() => navigate({ kind: "archive" })}
+                    onOpenIterations={() => navigate({ kind: "iterations" })}
                     onReload={() => void load()}
                   />
                 );
@@ -1540,18 +1592,16 @@ export function App() {
             activePage &&
             activePageTemplate &&
             (() => {
-              const activeIterState = snapshot.pageStates[activePage.slug];
+              const activePageState = snapshot.pageStates[activePage.slug];
               const activeDriftNode = snapshot.drift.nodes.find(
                 (n) => n.id === `page:${activePage.slug}`,
               );
               return (
                 <div className="mx-auto max-w-4xl pb-12">
-                  <DocumentCard
+                  <PageCard
                     key={activePage.slug}
                     page={activePage}
-                    {...(activeIterState
-                      ? { iterationState: activeIterState }
-                      : {})}
+                    {...(activePageState ? { pageState: activePageState } : {})}
                     template={activePageTemplate}
                     onOpenView={openView}
                     onReload={() => void load()}
@@ -1623,7 +1673,7 @@ export function App() {
             <DocsView
               report={docsReport}
               {...(nav.view.docPath ? { activeDocPath: nav.view.docPath } : {})}
-              onSelectDoc={(docPath, headingId) =>
+              onOpenDocs={(docPath, headingId) =>
                 navigate({ kind: "docs", docPath }, activePhase, headingId)
               }
               onOpenSearch={(docPrefix) => {
@@ -1662,8 +1712,8 @@ export function App() {
             />
           )}
 
-          {nav.view.kind === "archive" && (
-            <IterationsHistoryView
+          {nav.view.kind === "iterations" && (
+            <IterationsView
               iterations={snapshot.iterations}
               records={snapshot.records}
               playbook={snapshot.playbook}
@@ -1671,17 +1721,17 @@ export function App() {
               {...(nav.view.iterationId
                 ? { selectedIterationId: nav.view.iterationId }
                 : {})}
-              {...(nav.view.archivePhase
-                ? { selectedArchivePhase: nav.view.archivePhase }
+              {...(nav.view.iterationPhase
+                ? { selectedPhase: nav.view.iterationPhase }
                 : {})}
               {...(nav.view.pageSlug
                 ? { selectedPageSlug: nav.view.pageSlug }
                 : {})}
-              onNavigate={(iterationId, pageSlug, archivePhase) =>
+              onNavigate={(iterationId, pageSlug, iterationPhase) =>
                 navigate({
-                  kind: "archive",
+                  kind: "iterations",
                   ...(iterationId ? { iterationId } : {}),
-                  ...(archivePhase ? { archivePhase } : {}),
+                  ...(iterationPhase ? { iterationPhase } : {}),
                   ...(pageSlug ? { pageSlug } : {}),
                 })
               }
@@ -1697,7 +1747,7 @@ export function App() {
         <aside
           id="atelier-collaboration"
           hidden={compact && compactPanel !== "collaboration"}
-          aria-label="Workspace collaboration"
+          aria-label="Comments and inbox"
           data-atelier-component="right-sidebar"
           style={{ width: compact ? "100%" : rightCollapsed ? 52 : rightWidth }}
           className="at-surface relative flex min-h-0 shrink-0 flex-col overflow-hidden border-l text-xs"
@@ -1901,7 +1951,7 @@ export function App() {
                           <button
                             type="button"
                             onClick={() => setRegionCaptureOpen((v) => !v)}
-                            title="Freeze UI and draw a rectangle to select an area (⌘⇧A)"
+                            title="Draw a rectangle to comment on an area of the screen (⌘⇧A)"
                             className="at-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold"
                             style={
                               regionCaptureOpen
@@ -1914,7 +1964,7 @@ export function App() {
                             }
                           >
                             <SquareDashedMousePointer className="h-3 w-3" />
-                            Select Area
+                            Select area
                           </button>
                           {commentTarget && (
                             <button
@@ -1934,7 +1984,7 @@ export function App() {
                         rows={3}
                         value={commentBody}
                         onChange={(e) => setCommentBody(e.target.value)}
-                        placeholder="Write feedback, question, or instruction… (or highlight any text / press ⌘⇧A)"
+                        placeholder="Write feedback, a question, or an instruction. To comment on a part, select its text or press ⌘⇧A."
                         className="at-input mt-2 w-full p-2 text-sm"
                       />
                       <div className="mt-2">
@@ -1952,7 +2002,7 @@ export function App() {
                           onClick={() => void submitComment(false)}
                           className="at-btn-secondary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
                         >
-                          Queue for Batch
+                          Add to queue
                         </button>
                         <button
                           type="button"
@@ -1960,7 +2010,7 @@ export function App() {
                           onClick={() => void submitComment(true)}
                           className="at-btn-primary px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
                         >
-                          Send Now
+                          Send now
                         </button>
                       </div>
                     </>
@@ -1998,7 +2048,7 @@ export function App() {
                             className="at-btn-primary inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold"
                           >
                             <Send className="h-3 w-3" />
-                            Process ({queuedWorkspaceComments.length})
+                            Send queue ({queuedWorkspaceComments.length})
                           </button>
                         )}
                       </div>
@@ -2018,10 +2068,10 @@ export function App() {
                               s === "all" ? "current" : "all",
                             )
                           }
-                          title="Toggle between comments on this view vs entire initiative"
+                          title="Show the comments on this screen, or all in the initiative"
                           className="at-btn-secondary shrink-0 px-2 py-1 text-[10px] font-semibold uppercase"
                         >
-                          {commentScope === "current" ? "This View" : "All"}
+                          {commentScope === "current" ? "This screen" : "All"}
                         </button>
                       </div>
 
@@ -2080,7 +2130,7 @@ export function App() {
                     >
                       <div className="mb-2.5 flex items-center justify-between gap-2">
                         <span className="at-text-support text-xs font-semibold tracking-wide uppercase">
-                          Updates ({unreadInbox} unread)
+                          Messages ({unreadInbox} unread)
                         </span>
                         {!readOnly && snapshot.inbox.length > 0 && (
                           <div className="flex items-center gap-2.5">
@@ -2115,7 +2165,7 @@ export function App() {
                             type="search"
                             value={inboxSearch}
                             onChange={(e) => setInboxSearch(e.target.value)}
-                            placeholder="Filter updates…"
+                            placeholder="Search messages…"
                             className="at-input min-w-0 flex-1 px-2 py-1 text-xs"
                           />
                           <button
@@ -2136,10 +2186,12 @@ export function App() {
                         </div>
                       )}
                       {snapshot.inbox.length === 0 ? (
-                        <p className="at-text-muted text-xs">No updates yet.</p>
+                        <p className="at-text-muted text-xs">
+                          No messages yet.
+                        </p>
                       ) : filteredInbox.length === 0 ? (
                         <p className="at-text-muted text-xs">
-                          No matching updates.
+                          No matching messages.
                         </p>
                       ) : (
                         <ul className="space-y-2">
@@ -2228,36 +2280,37 @@ export function App() {
         onSelectHit={handleSelectSearchHit}
       />
 
-      <DriftPreviewModal
-        open={Boolean(alignPreview)}
+      <ReconcileDialog
+        open={Boolean(reconcilePreview)}
         snapshot={snapshot}
-        targetLabel={alignPreview?.targetLabel ?? ""}
-        driftedPages={alignPreview?.driftedPages ?? []}
-        onCancel={() => setAlignPreview(null)}
+        targetLabel={reconcilePreview?.targetLabel ?? ""}
+        driftedPages={reconcilePreview?.driftedPages ?? []}
+        onCancel={() => setReconcilePreview(null)}
         onConfirm={({ selectedIds, focusNote, agent }) => {
-          if (!alignPreview) return;
+          if (!reconcilePreview) return;
           const scopeText =
             selectedIds.length > 0
-              ? `Target artifacts: ${selectedIds.join(", ")}.`
-              : `Target: "${alignPreview.targetLabel}".`;
-          const focusText = focusNote ? ` Focus: ${focusNote}.` : "";
+              ? `Only these: ${selectedIds.join(", ")}.`
+              : "";
+          const focusText = focusNote ? ` The user adds: ${focusNote}` : "";
           void emitSignal({
             signalTarget: "workspace",
             tasks: [
               {
                 action: "reconcile",
                 ...(agent ? { chosenAgent: agent } : {}),
-                phase: alignPreview.phase,
+                phase: reconcilePreview.phase,
                 target: {
                   kind: "page",
-                  id: alignPreview.targetId,
-                  label: alignPreview.targetLabel,
+                  id: reconcilePreview.targetId,
+                  label: reconcilePreview.targetLabel,
                 },
-                message: `Align "${alignPreview.targetLabel}" with upstream changes. ${scopeText}${focusText} Check \`atelier drift\` first, apply targeted edits only to selected artifacts, and reconcile via \`atelier reconcile\`.`,
+                message:
+                  `Reconcile "${reconcilePreview.targetLabel}". Find out with \`atelier drift\` what changed. Update only what does not fit any more, and then run \`atelier reconcile\`. ${scopeText}${focusText}`.trim(),
               },
             ],
           }).then(() => load());
-          setAlignPreview(null);
+          setReconcilePreview(null);
         }}
       />
 
@@ -2283,11 +2336,14 @@ export function App() {
           setPendingConfirm(null);
           setConfirmAgent("");
         }}
-        onConfirm={() => {
-          const action = pendingConfirm?.onConfirm;
-          setPendingConfirm(null);
-          if (action) void action();
-        }}
+        onConfirm={
+          pendingConfirm?.onConfirm &&
+          (() => {
+            const action = pendingConfirm.onConfirm;
+            setPendingConfirm(null);
+            void action?.();
+          })
+        }
       >
         {pendingConfirm?.choosesAgent && (
           <AgentChoice
@@ -2308,12 +2364,13 @@ export function App() {
           >
             <div className="at-border-subtle flex items-center justify-between border-b px-5 py-3.5">
               <div>
-                <h3 className="text-sm font-bold">Workspace Integrity</h3>
+                <h3 className="text-sm font-bold">Check of the initiative</h3>
                 <p className="at-text-muted text-xs">
                   {activeValidation.summary.pageCount} pages ·{" "}
-                  {activeValidation.summary.recordCount} records ·{" "}
-                  {activeValidation.summary.inlineMermaidCount} inline Mermaid
-                  blocks · {valErrors} errors · {valWarnings} warnings
+                  {activeValidation.summary.recordCount} records · Mermaid
+                  diagrams in pages:{" "}
+                  {activeValidation.summary.inlineMermaidCount} · {valErrors}{" "}
+                  errors · {valWarnings} warnings
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -2326,7 +2383,7 @@ export function App() {
                   <RefreshCw
                     className={`h-3 w-3 ${validating ? "animate-spin" : ""}`}
                   />
-                  Re-validate
+                  Check again
                 </button>
                 {!readOnly && activeValidation.issues.length > 0 && (
                   <WithAgentChoice
@@ -2347,9 +2404,9 @@ export function App() {
                                 target: {
                                   kind: "page",
                                   id: "workspace-validation",
-                                  label: "Workspace Integrity",
+                                  label: "Check of the initiative",
                                 },
-                                message: `Fix ${activeValidation.issues.length} validation issue(s) and verify \`atelier validate --strict\` passes cleanly.`,
+                                message: `Fix the ${activeValidation.issues.length} problems that \`atelier validate --strict\` finds, and run it again afterwards.`,
                               },
                             ],
                           }).then(() => load());
@@ -2358,7 +2415,7 @@ export function App() {
                         className="at-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold"
                       >
                         <Sparkles className="h-3 w-3" />
-                        Fix with Agent
+                        Fix with an agent
                       </button>
                     )}
                   </WithAgentChoice>
@@ -2367,7 +2424,7 @@ export function App() {
                   type="button"
                   onClick={() => setValidationOpen(false)}
                   className="at-btn-secondary p-1"
-                  aria-label="Close validation modal"
+                  aria-label="Close"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -2386,8 +2443,8 @@ export function App() {
                 >
                   <ShieldCheck className="h-4 w-4 shrink-0" />
                   <span>
-                    All pages, cross-document links, templates, records, and
-                    Mermaid diagrams passed integrity validation.
+                    No problems in the pages, links, page templates, records,
+                    and diagrams.
                   </span>
                 </div>
               ) : (
@@ -2440,7 +2497,7 @@ export function App() {
                               }}
                               className="at-btn-secondary px-2 py-0.5 text-[11px] font-semibold"
                             >
-                              Open Page
+                              Open page
                             </button>
                           )}
                         </div>
@@ -2532,21 +2589,22 @@ export function App() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold">
                     {parentPage
-                      ? `New Page under "${parentPage.title}"`
-                      : `New Page in ${phaseLabelOf(snapshot, newPagePhase)}`}
+                      ? `New page under "${parentPage.title}"`
+                      : `New page in ${phaseLabelOf(snapshot, newPagePhase)}`}
                   </h3>
                   <button
                     type="button"
                     onClick={closeNewPageModal}
                     className="at-text-muted p-1 hover:opacity-80"
-                    aria-label="Close new page dialog"
+                    aria-label="Close"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
                 <div className="space-y-2.5">
                   <label className="block text-xs font-semibold">
-                    Template
+                    {" "}
+                    Template of the Playbook {snapshot.playbook.name}{" "}
                     <select
                       value={newPageTemplateId}
                       onChange={(e) => setNewPageTemplateId(e.target.value)}
@@ -2572,7 +2630,7 @@ export function App() {
                           ))}
                         </optgroup>
                       )}
-                      <option value="">Blank note</option>
+                      <option value="">Empty page</option>
                     </select>
                   </label>
                   {selectedTemplate?.description && (
@@ -2589,8 +2647,8 @@ export function App() {
                       onChange={(e) => setNewPageTitle(e.target.value)}
                       placeholder={
                         selectedTemplate
-                          ? `Defaults to "${selectedTemplate.defaultTitle}"`
-                          : "e.g. Working Notes"
+                          ? `Without one: ${selectedTemplate.defaultTitle}`
+                          : "For example: Payment providers"
                       }
                       className="at-input mt-1 w-full px-2.5 py-1.5 text-xs"
                     />
@@ -2601,7 +2659,7 @@ export function App() {
                       type="text"
                       value={newPageSummary}
                       onChange={(e) => setNewPageSummary(e.target.value)}
-                      placeholder="Short one-line summary"
+                      placeholder="One line"
                       className="at-input mt-1 w-full px-2.5 py-1.5 text-xs"
                     />
                   </label>
@@ -2618,7 +2676,7 @@ export function App() {
                     type="submit"
                     className="at-btn-primary px-3 py-1.5 text-xs font-semibold"
                   >
-                    Create Page
+                    Create page
                   </button>
                 </div>
               </form>
@@ -2633,8 +2691,7 @@ export function App() {
           onClose={() => setNewInitiativeOpen(false)}
           onCreated={async () => {
             setNewInitiativeOpen(false);
-            navigate({ kind: "initiative-home" });
-            await load();
+            await showInitiative();
           }}
         />
       )}

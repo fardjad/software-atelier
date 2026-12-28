@@ -21,7 +21,7 @@
     "architectureLens": "ports-and-adapters",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/",
+    "urlPath": "/initiatives/software-atelier",
     "targetExcerpt": "Quantifiable Measures Comment section Metric Baseline (Chat + plan.md) Target (Atelier v1) Timeframe Decision rework from hidden assumptions Frequent mid-build reversals Zero untracked stale one-way doors before Plan handoff Per initiative Human review focus (comment share) Unmeasured / ad-hoc diff comments ≥ 70% of human comments target Discuss, Model & Plan artifacts (derived from comments.json)",
     "viewport": {
       "width": 1672,

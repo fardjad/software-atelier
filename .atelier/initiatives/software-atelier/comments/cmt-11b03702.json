@@ -18,7 +18,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/decisions",
+    "urlPath": "/initiatives/software-atelier/views/decisions",
     "targetExcerpt": "Core knows no templates of a Playbook One-way door Remove BuiltinDocumentType literals from src/model/ so core knows only the fallback \"note\" type and open string DocumentType values; replace hardcoded docType checks in dependencies.ts and playbook.ts with Playbook.templateDependencies, rule parameters, and block capabilities. Core currently hardcodes problem-brief, hypotheses-measures, and decisi",
     "viewport": {
       "width": 1520,

@@ -107,7 +107,7 @@ export function CommentItem({
   const targetSummary =
     comment.target.kind === "text-selection"
       ? comment.target.textSelection?.pageSlug
-        ? `doc: ${comment.target.textSelection.pageSlug}${comment.target.textSelection.heading ? ` › ${comment.target.textSelection.heading}` : ""}`
+        ? `page: ${comment.target.textSelection.pageSlug}${comment.target.textSelection.heading ? ` › ${comment.target.textSelection.heading}` : ""}`
         : (comment.target.selector ?? comment.target.label ?? comment.target.id)
       : (comment.target.label ?? comment.target.selector ?? comment.target.id);
   const excerpt =
@@ -136,9 +136,7 @@ export function CommentItem({
         <div
           className={`min-w-0 flex-1 ${onLocate ? "cursor-pointer" : ""}`}
           onClick={() => onLocate?.(comment)}
-          title={
-            onLocate ? "Click to jump to where this comment applies" : undefined
-          }
+          title={onLocate ? "Show where this comment is" : undefined}
         >
           <div className="at-text-muted flex flex-wrap items-center gap-1.5 text-[10px]">
             {showPhase && !comment.replyTo && (
@@ -190,9 +188,9 @@ export function CommentItem({
             <button
               type="button"
               onClick={() => onLocate(comment)}
-              title="Jump to target & highlight on page"
+              title="Show where this comment is"
               className="at-text-muted p-1 hover:opacity-70"
-              aria-label="Locate comment target"
+              aria-label="Show where this comment is"
             >
               <MapPin className="h-3 w-3" />
             </button>
@@ -216,9 +214,9 @@ export function CommentItem({
               type="button"
               disabled={busy}
               onClick={() => void setStatus("queued")}
-              title="Re-queue comment for agent"
+              title="Put it back into the queue"
               className="at-text-muted p-1 hover:opacity-70 disabled:opacity-40"
-              aria-label="Re-queue comment"
+              aria-label="Put it back into the queue"
             >
               <RotateCcw className="h-3 w-3" />
             </button>
@@ -374,8 +372,8 @@ export function CommentItem({
       <ConfirmDialog
         open={confirmDeleteOpen}
         title="Delete comment?"
-        description="This removes the comment from this initiative's queue/history."
-        confirmLabel="Delete Comment"
+        description="This deletes the comment for good."
+        confirmLabel="Delete comment"
         onCancel={() => setConfirmDeleteOpen(false)}
         onConfirm={() => {
           setConfirmDeleteOpen(false);

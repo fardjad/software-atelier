@@ -328,6 +328,10 @@ export interface PhaseEvaluationContext {
   readonly collections?: readonly CollectionSpec[];
 }
 
+/** For example `0 of 1`, or only `7` if that is enough. */
+const countOf = (n: number, wanted: number): string =>
+  n >= wanted ? String(n) : `${n} of ${wanted}`;
+
 export function evaluatePhaseCompletion(
   playbookPhase: PlaybookPhase,
   ctx: PhaseEvaluationContext,
@@ -347,7 +351,7 @@ export function evaluatePhaseCompletion(
           label: c.label,
           ...(c.description ? { description: c.description } : {}),
           met,
-          detail: `${progressed.length}/${r.minCount} drafted (${matching.length} total)`,
+          detail: countOf(progressed.length, r.minCount),
         };
       }
       case "collection-min-count": {
@@ -368,7 +372,7 @@ export function evaluatePhaseCompletion(
           label: c.label,
           ...(c.description ? { description: c.description } : {}),
           met: scoped.length >= r.minCount,
-          detail: `${scoped.length}/${r.minCount} ${r.collection}`,
+          detail: countOf(scoped.length, r.minCount),
         };
       }
       case "collection-field-zero": {
@@ -388,10 +392,7 @@ export function evaluatePhaseCompletion(
           label: c.label,
           ...(c.description ? { description: c.description } : {}),
           met: matching === 0,
-          detail:
-            scoped.length === 0
-              ? "0 matching"
-              : `${matching} matching / ${scoped.length} total`,
+          detail: matching === 0 ? "" : `${matching} left`,
         };
       }
       case "collection-field-present": {
@@ -399,20 +400,17 @@ export function evaluatePhaseCompletion(
         const first = all[0]?.data;
         const fieldVal = first ? first[r.field] : undefined;
         let met = false;
-        let detail = "not present";
+        let detail = "Not there yet";
         if (r.minArrayLength !== undefined) {
           const len = Array.isArray(fieldVal) ? fieldVal.length : 0;
           met = len >= r.minArrayLength;
-          detail = `${len}/${r.minArrayLength} ${r.field}`;
+          detail = countOf(len, r.minArrayLength);
         } else if (r.equals !== undefined) {
           met = fieldVal === r.equals;
-          detail =
-            fieldVal !== undefined
-              ? `${r.field}: ${String(fieldVal)}`
-              : "not set";
+          detail = fieldVal !== undefined ? String(fieldVal) : "Not there yet";
         } else {
           met = fieldVal !== undefined && fieldVal !== null && fieldVal !== "";
-          detail = met ? `${r.field}: ${String(fieldVal)}` : "not set";
+          detail = met ? String(fieldVal) : "Not there yet";
         }
         return {
           id: c.id,
@@ -448,7 +446,7 @@ export function evaluatePhaseCompletion(
             label: c.label,
             ...(c.description ? { description: c.description } : {}),
             met: false,
-            detail: "0 upstream pages to link to",
+            detail: "There is no page to link to yet",
           };
         }
         if (candidates.length === 0) {
@@ -457,7 +455,7 @@ export function evaluatePhaseCompletion(
             label: c.label,
             ...(c.description ? { description: c.description } : {}),
             met: false,
-            detail: "0 progressed pages yet",
+            detail: "No pages yet",
           };
         }
         const isLinked = (page: Page): boolean => {
@@ -479,8 +477,8 @@ export function evaluatePhaseCompletion(
           met: unlinked.length === 0,
           detail:
             unlinked.length === 0
-              ? `${linkedCount}/${candidates.length} linked upstream`
-              : `${linkedCount}/${candidates.length} linked (missing: ${unlinked.map((p) => p.slug).join(", ")})`,
+              ? `${linkedCount} linked`
+              : `Not linked yet: ${unlinked.map((p) => p.title).join(", ")}`,
         };
       }
       default:
@@ -489,7 +487,7 @@ export function evaluatePhaseCompletion(
           label: c.label,
           ...(c.description ? { description: c.description } : {}),
           met: false,
-          detail: "unsupported rule",
+          detail: "This version of Atelier does not know the rule",
         };
     }
   });

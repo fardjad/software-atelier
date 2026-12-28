@@ -250,6 +250,7 @@ export function AgentsView({ view, snapshot, onNavigate }: AgentsViewProps) {
           {section === "settings" && (
             <RoleSettingsView
               state={state}
+              snapshot={snapshot}
               roleId={view.roleId}
               onSelect={(roleId) =>
                 onNavigate({ kind: "agents", section: "settings", roleId })
@@ -295,7 +296,7 @@ function Header({
           <p className="text-sm font-semibold">No controller is running</p>
           <p className="at-text-support mt-1 text-sm">
             Agents work while a controller runs. Start it in a terminal, and
-            press Ctrl+C there to stop it. Until then, your own agents get the
+            press Ctrl+C there to stop it. Until then, external agents get the
             tasks.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">

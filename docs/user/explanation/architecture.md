@@ -58,7 +58,7 @@ Core computes content-hash baselines, tracks explicit dependency edges, and runs
 
 ### Archive policy
 
-Core snapshots settled pages into generic `pagesByPhase` iteration records and clears archived pages from active phases. Templates declare `archivePolicy` (`archive-on-close` or `keep-living`). Playbooks supply stage connectors, collection snapshots, cleanup hooks, and `archiveStageExtras` renderers (for example, highlighting linked decisions on hover in Iteration History).
+Core snapshots settled pages into generic `pagesByPhase` iteration records and clears archived pages from active phases. Templates declare `archivePolicy` (`archive-on-close` or `keep-living`). Playbooks supply stage connectors, collection snapshots, cleanup hooks, and `iterationPhaseExtras` renderers (for example, highlighting linked decisions if you point at a page under Iterations).
 
 ### Upgrades
 

@@ -1,57 +1,4 @@
 {
-  "Browser": {
-    "Atelier Impact, with an outcome": {
-      "src/infrastructure/web/client/components/PhaseOutline.tsx": 1
-    },
-    "archive": {
-      "src/infrastructure/web/client/components/ConfirmDialog.tsx": 2
-    },
-    "drifted, or up to date": {
-      "src/infrastructure/web/client/App.tsx": 1,
-      "src/infrastructure/web/client/components/DocumentCard.tsx": 3,
-      "src/infrastructure/web/client/components/DriftPreviewModal.tsx": 1,
-      "src/infrastructure/web/client/components/HoverTip.tsx": 1
-    },
-    "iteration": {
-      "src/infrastructure/web/client/App.tsx": 5,
-      "src/infrastructure/web/client/components/CommentItem.tsx": 1,
-      "src/infrastructure/web/client/components/DocumentCard.tsx": 1,
-      "src/infrastructure/web/client/components/IterationsHistoryView.tsx": 8,
-      "src/infrastructure/web/client/components/PhaseOutline.tsx": 5,
-      "src/infrastructure/web/client/navigation.ts": 4
-    },
-    "page": {
-      "src/infrastructure/web/client/App.tsx": 9,
-      "src/infrastructure/web/client/components/CommentItem.tsx": 1,
-      "src/infrastructure/web/client/components/DocsView.tsx": 4,
-      "src/infrastructure/web/client/components/DocumentCard.tsx": 7,
-      "src/infrastructure/web/client/components/GlobalSearchModal.tsx": 1,
-      "src/infrastructure/web/client/components/PhaseOutline.tsx": 2,
-      "src/infrastructure/web/client/components/TextSelectionCommenter.tsx": 1
-    },
-    "page state": {
-      "src/infrastructure/web/client/App.tsx": 1,
-      "src/infrastructure/web/client/components/DocumentCard.tsx": 10,
-      "src/infrastructure/web/client/components/HoverTip.tsx": 1
-    },
-    "queue, or send": {
-      "src/infrastructure/web/client/App.tsx": 1,
-      "src/infrastructure/web/client/components/SelfDevInspector.tsx": 4
-    },
-    "ready, claimed, waiting, or done as the status of a signal": {
-      "src/infrastructure/web/client/App.tsx": 1
-    },
-    "reconcile": {
-      "src/infrastructure/web/client/App.tsx": 20,
-      "src/infrastructure/web/client/components/DocumentCard.tsx": 2,
-      "src/infrastructure/web/client/components/DriftPreviewModal.tsx": 4,
-      "src/infrastructure/web/client/components/HoverTip.tsx": 1,
-      "src/infrastructure/web/client/components/PhaseOutline.tsx": 10
-    },
-    "the new commands, as `atelier --help` lists them": {
-      "src/infrastructure/web/client/components/PhaseOutline.tsx": 1
-    }
-  },
   "Documentation": {
     "Atelier Impact, with an outcome": {
       "docs/user/explanation/architecture.md": 1,
@@ -67,7 +14,7 @@
       "docs/README.md": 1
     },
     "iteration": {
-      "docs/user/explanation/architecture.md": 2,
+      "docs/user/explanation/architecture.md": 1,
       "docs/user/reference/cli.md": 3
     },
     "measure": {
@@ -96,54 +43,6 @@
     },
     "page": {
       "src/infrastructure/agents/atelier-tools.ts": 1
-    }
-  },
-  "Playbook": {
-    "a route that names the initiative, below /api/initiatives/": {
-      "src/playbooks/hyperagentic/server.ts": 1
-    },
-    "decision": {
-      "src/playbooks/hyperagentic/client.tsx": 5,
-      "src/playbooks/hyperagentic/policies.ts": 1
-    },
-    "drifted, or up to date": {
-      "src/playbooks/hyperagentic/grilling-tree.tsx": 1,
-      "src/playbooks/hyperagentic/templates.ts": 1
-    },
-    "glossary": {
-      "src/playbooks/hyperagentic/client.tsx": 4
-    },
-    "hyperagentic as the id of the embedded Playbook": {
-      "src/playbooks/hyperagentic/playbook.ts": 1
-    },
-    "measure": {
-      "src/playbooks/hyperagentic/client.tsx": 1,
-      "src/playbooks/hyperagentic/playbook.ts": 1,
-      "src/playbooks/hyperagentic/templates.ts": 1
-    },
-    "page": {
-      "src/playbooks/hyperagentic/client.tsx": 6,
-      "src/playbooks/hyperagentic/grilling.ts": 1,
-      "src/playbooks/hyperagentic/playbook.ts": 3,
-      "src/playbooks/hyperagentic/policies.ts": 1,
-      "src/playbooks/hyperagentic/templates.ts": 1
-    },
-    "reconcile": {
-      "src/playbooks/hyperagentic/client.tsx": 1,
-      "src/playbooks/hyperagentic/policies.ts": 1,
-      "src/playbooks/hyperagentic/templates.ts": 1
-    },
-    "signal": {
-      "src/playbooks/hyperagentic/playbook.ts": 1
-    },
-    "source": {
-      "src/playbooks/hyperagentic/client.tsx": 11,
-      "src/playbooks/hyperagentic/policies.ts": 1,
-      "src/playbooks/hyperagentic/schemas.ts": 1,
-      "src/playbooks/hyperagentic/templates.ts": 1
-    },
-    "thread": {
-      "src/playbooks/hyperagentic/client.tsx": 1
     }
   },
   "Scripts": {

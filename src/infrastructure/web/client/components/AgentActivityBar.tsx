@@ -34,7 +34,7 @@ function formatSignalSummary(
     case "check-measures":
       return `Checking measures${targetLabel}`;
     case "self-dev-edit":
-      return `Self-Dev UI edit${targetLabel}${extra}`;
+      return `Changing Atelier${targetLabel}${extra}`;
     default:
       return `${first.message.slice(0, 72)}${first.message.length > 72 ? "…" : ""}${extra}`;
   }
@@ -125,7 +125,7 @@ export function AgentActivityBar({
     return (
       <div
         data-atelier-component="agent-activity-bar"
-        className="flex shrink-0 items-center justify-between gap-3 border-b px-5 py-2 text-xs"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-5 py-2 text-xs"
         style={{
           backgroundColor: isWorking
             ? "var(--accent-subtle)"
@@ -134,7 +134,7 @@ export function AgentActivityBar({
           color: isWorking ? "var(--accent-text)" : "var(--warn-text)",
         }}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
           <span className="shrink-0 font-bold tracking-wide uppercase">
             {statusText}

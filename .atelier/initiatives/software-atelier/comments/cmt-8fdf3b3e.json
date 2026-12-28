@@ -14,7 +14,7 @@
     "phase": "discover",
     "selfDev": true,
     "uiFrozen": false,
-    "urlPath": "/agents/settings",
+    "urlPath": "/initiatives/software-atelier/agents/settings",
     "targetExcerpt": "AssistantChat, questions about the project, and small mixed requestsUse this agent in this initiativeEveryoneModelOnly youexample/small ($0.",
     "viewport": {
       "width": 1520,

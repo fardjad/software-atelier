@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from "react";
 import {
-  ASSISTANT_ID,
   autoRoleFor,
   type ExternalAgentStatus,
   isAble,
@@ -12,6 +11,7 @@ import {
   chooseTaskAgent,
   isStaticReadOnlyMode,
 } from "../api.ts";
+import { groupRoles } from "../role-groups.ts";
 
 /**
  * What Auto goes by. `last` is the agent that had the thread before. `external` means that only an
@@ -56,7 +56,7 @@ function resolveAuto(
     builtIn && running.includes(builtIn)
       ? catalog.roles.find((a) => a.id === builtIn)?.name
       : there.find((a) => isAble(a, role))?.name;
-  return { name: name ?? "your own agent", role };
+  return { name: name ?? "an external agent", role };
 }
 
 /** Chooses the agent for a task. An empty value means Auto. */
@@ -105,21 +105,18 @@ export function AgentChoice({
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">{auto ? `Auto (${auto.name})` : "Auto"}</option>
-        <optgroup label="Roles">
-          {[...catalog.roles]
-            .sort(
-              (a, b) =>
-                Number(b.id === ASSISTANT_ID) - Number(a.id === ASSISTANT_ID),
-            )
-            .map((a) => (
+        {groupRoles(catalog.roles, snapshot).map(({ from, roles }) => (
+          <optgroup key={from} label={`Roles of ${from}`}>
+            {roles.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
-                {running.includes(a.id) ? "" : " (does not run)"}
+                {running.includes(a.id) ? "" : " (does not run)"}{" "}
               </option>
-            ))}
-        </optgroup>
+            ))}{" "}
+          </optgroup>
+        ))}
         {external.length > 0 && (
-          <optgroup label="Your own agents">
+          <optgroup label="External agents">
             {external.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name} ({STATUS_LABEL[a.status]}

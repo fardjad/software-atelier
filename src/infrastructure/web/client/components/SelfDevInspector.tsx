@@ -13,6 +13,7 @@ import {
   postComment,
   sendQueuedComments,
 } from "../api.ts";
+import { currentPath } from "../browser-address.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { AgentChoice } from "./AgentChoice.tsx";
 import { CommentItem } from "./CommentItem.tsx";
@@ -416,7 +417,7 @@ export function SelfDevInspector({
           phase: activePhase,
           selfDev: true,
           uiFrozen: frozen,
-          urlPath: window.location.pathname,
+          urlPath: currentPath(),
           ...(excerpt ? { targetExcerpt: excerpt } : {}),
           viewport: { width: window.innerWidth, height: window.innerHeight },
         },
@@ -428,7 +429,7 @@ export function SelfDevInspector({
     }
   };
 
-  const flushBatch = async () => {
+  const sendQueue = async () => {
     if (queuedComments.length === 0) return;
     setSending(true);
     try {
@@ -497,7 +498,7 @@ export function SelfDevInspector({
             <button
               type="button"
               onClick={onToggleFreeze}
-              title="Freeze UI state so open menus/popovers stay open (⌘⇧F)"
+              title="Keep open menus open while you select something (⌘⇧F)"
               className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold ${
                 frozen ? "at-btn-primary" : "at-btn-secondary"
               }`}
@@ -508,7 +509,7 @@ export function SelfDevInspector({
             <button
               type="button"
               onClick={() => setPicking((p) => !p)}
-              title="Toggle element picker (⌘⇧E, Esc to cancel)"
+              title="Choose an element on the screen (⌘⇧E, or Esc to stop)"
               className={`px-2 py-1 text-[11px] font-semibold ${
                 picking ? "at-btn-primary" : "at-btn-secondary"
               }`}
@@ -529,19 +530,19 @@ export function SelfDevInspector({
             <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">
               ⌘⇧A
             </kbd>
-            <span>Pick region</span>
+            <span>Select area</span>
           </span>
           <span className="inline-flex items-center gap-1">
             <kbd className="at-border rounded border px-1 py-0.2 font-mono text-[9px]">
               ⌘⇧F
             </kbd>
-            <span>Freeze UI</span>
+            <span>Freeze the screen</span>
           </span>
         </div>
 
         <div className="at-border-subtle min-h-40 flex-1 overflow-auto border-b p-2">
           <div className="at-text-muted mb-1.5 flex items-center justify-between px-1.5 text-[10px] font-semibold tracking-wide uppercase">
-            <span>Element Tree</span>
+            <span>Elements</span>
             {parentEl && (
               <button
                 type="button"
@@ -549,7 +550,7 @@ export function SelfDevInspector({
                 className="font-medium normal-case hover:underline"
                 style={{ color: "var(--accent-text)" }}
               >
-                Select Parent ↑
+                Select parent ↑
               </button>
             )}
           </div>
@@ -564,7 +565,7 @@ export function SelfDevInspector({
               onHover={(el) => setHoveredBox(el ? measureBox(el) : null)}
             />
           ) : (
-            <p className="at-text-muted px-2 text-xs">No root element found.</p>
+            <p className="at-text-muted px-2 text-xs">Nothing to show.</p>
           )}
         </div>
 
@@ -576,7 +577,7 @@ export function SelfDevInspector({
             rows={3}
             value={instruction}
             onChange={(e) => setInstruction(e.target.value)}
-            placeholder="Describe the UI or behavior change for the agent…"
+            placeholder="What should an agent change in Atelier?"
             className="at-input w-full p-2 text-sm"
           />
           <AgentChoice
@@ -593,7 +594,7 @@ export function SelfDevInspector({
               className="at-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
             >
               <ListPlus className="h-3.5 w-3.5" />
-              Add to Queue
+              Add to queue
             </button>
             <button
               type="button"
@@ -602,7 +603,7 @@ export function SelfDevInspector({
               className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
             >
               <Send className="h-3.5 w-3.5" />
-              Send Now
+              Send now
             </button>
           </div>
 
@@ -610,18 +611,18 @@ export function SelfDevInspector({
             <div className="at-border-subtle border-t pt-3">
               <div className="mb-2 flex items-center justify-between">
                 <span className="at-text-support text-[10px] font-semibold tracking-wide uppercase">
-                  UI Comments ({queuedComments.length} queued /{" "}
+                  Comments on Atelier ({queuedComments.length} queued /{" "}
                   {selfDevComments.length})
                 </span>
                 {queuedComments.length > 0 && (
                   <button
                     type="button"
                     disabled={sending}
-                    onClick={() => void flushBatch()}
+                    onClick={() => void sendQueue()}
                     className="at-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold disabled:opacity-40"
                   >
                     <Send className="h-3 w-3" />
-                    Process All ({queuedComments.length})
+                    Send queue ({queuedComments.length})
                   </button>
                 )}
               </div>

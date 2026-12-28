@@ -49,7 +49,7 @@ function roundOf(sourceId: string, records: CollectionRecordsMap) {
 const PLAN_CHECKS = `This is a plan. Read its steps with \`atelier hyperagentic record get plan\`, and go through them in their order:
 - Does each step have what it needs, or does a later step create it? Compare with \`dependsOn\`.
 - Does everything still work after each step, also for the agent that executes the plan at that moment?
-- Which code, stored data, command, or document is affected, but in no step?
+- Which code, stored data, command, or documentation is affected, but in no step?
 - Can each condition in \`acceptance\` be checked, and could it be true although the goal is missed?
 - Is every decision behind the plan covered, and does a step contradict one?`;
 

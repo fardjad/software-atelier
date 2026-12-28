@@ -36,6 +36,7 @@ import {
   getShownInitiative,
   initiativeUrl,
   setShownInitiative,
+  showNamedInitiative,
 } from "./shown-initiative.ts";
 
 export interface ClientSnapshot extends InitiativeSnapshot {
@@ -97,8 +98,8 @@ export class VersionsDiffer extends Error {
 
 /** There is no initiative to show. */
 export class NoInitiative extends Error {}
-/** The initiative that this tab shows was deleted, or is on another branch. */
-class InitiativeNotFound extends Error {}
+/** The initiative was deleted, is on another branch, or was never there. */
+export class InitiativeNotFound extends Error {}
 /** The id for a new initiative is taken or not valid. */
 class IdProblem extends Error {}
 
@@ -148,27 +149,41 @@ async function showOpenInitiative(): Promise<void> {
   if (!open) throw new NoInitiative("This workspace has no initiative yet.");
 }
 
-export async function fetchSnapshot(): Promise<ClientSnapshot> {
+/**
+ * Without the id of an initiative, it is the one that this tab showed last, or the open one.
+ * With an id, it is that one or an error, and never another one.
+ */
+export async function fetchSnapshot(id?: string): Promise<ClientSnapshot> {
   const staticPayload = getStaticPayload();
   if (staticPayload?.snapshot) {
-    return staticPayload.snapshot;
+    const { snapshot } = staticPayload;
+    if (id && id !== snapshot.initiative.id) {
+      throw new InitiativeNotFound(
+        `This website only shows the initiative "${snapshot.initiative.title}".`,
+      );
+    }
+    return snapshot;
   }
-  if (!getShownInitiative()) await showOpenInitiative();
-  const requested = getShownInitiative();
-  const res = await requestJson(initiativeUrl(), { cache: "no-store" }).catch(
-    async (err: unknown) => {
-      // The initiative that this tab shows is not there any more, so show the open one.
-      if (!(err instanceof InitiativeNotFound)) throw err;
-      if (getShownInitiative() === requested) await showOpenInitiative();
-      return requestJson(initiativeUrl(), { cache: "no-store" });
-    },
-  );
+  if (id) showNamedInitiative(id);
+  else if (!getShownInitiative()) await showOpenInitiative();
+  const load = () => requestJson(initiativeUrl(), { cache: "no-store" });
+  let requested = getShownInitiative();
+  const res = await load().catch(async (err: unknown) => {
+    // The one that this tab showed is not there any more, or it is on another branch.
+    if (!(err instanceof InitiativeNotFound) || requested === id) throw err;
+    if (getShownInitiative() === requested) {
+      if (id) setShownInitiative(id);
+      else await showOpenInitiative();
+    }
+    requested = getShownInitiative();
+    return load();
+  });
   const snapshot = (await res.json()) as ClientSnapshot;
   const name = localNameOf(snapshot.initiative);
-  const shown = getShownInitiative();
-  if (shown && shown !== name && findLocalName(name, [shown])) {
+  // The user can have switched while this was loading.
+  if (requested && requested !== name && getShownInitiative() === requested) {
     // It has another id now, for example because somebody changed it in Git.
-    renameDrafts(shown, name);
+    if (findLocalName(name, [requested])) renameDrafts(requested, name);
     setShownInitiative(name);
   }
   return snapshot;

@@ -22,7 +22,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/pages/02b-tree-grilling-and-phase-alignment",
+    "urlPath": "/initiatives/software-atelier/iterations/iter-ed6638b3/pages/02b-tree-grilling-and-phase-alignment",
     "targetExcerpt": "Should GrillingTreeBlock allow inline status toggling (e.g. clicking a badge to mark settled or parked) directly from the mindmap?",
     "viewport": {
       "width": 1672,

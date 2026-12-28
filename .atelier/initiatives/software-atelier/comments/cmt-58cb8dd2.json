@@ -18,7 +18,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/decisions",
+    "urlPath": "/initiatives/software-atelier/views/decisions",
     "targetExcerpt": "The open initiative is remembered locally Cheap to reverse Move activeInitiativeId (currently .atelier/index.json) and dependency drift baselines (currently initiatives/<id>/dependencies.json) into gitignored .atelier/.local/ alongside signals and inbox. Active initiative selection and drift reconciliation baselines are per-developer working state. Keeping them in .atelier/.local/ eliminates two g",
     "viewport": {
       "width": 1520,

@@ -20,7 +20,7 @@
     "phase": "discover",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/pages/discover-storage-optimization-for-collaboration-3o1a",
+    "urlPath": "/initiatives/software-atelier/pages/discover-storage-optimization-for-collaboration-3o1a",
     "targetExcerpt": "B. Local-only baseline (move dependencies.json into gitignored .atelier/.local/) Nothing shared; each developer's machine tracks drift only from what it saw locally. Zero Git conflicts ever. A teammate pulling a PR where Alice changed an upstream doc without updating downstream sees 0 stale instead of a warning.",
     "viewport": {
       "width": 1672,

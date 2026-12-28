@@ -19,7 +19,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/questions",
+    "urlPath": "/initiatives/software-atelier/views/questions",
     "targetExcerpt": "How do we show that something comes from a Playbook?",
     "viewport": {
       "width": 1302,

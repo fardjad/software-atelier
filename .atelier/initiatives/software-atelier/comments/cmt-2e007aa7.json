@@ -14,7 +14,7 @@
     "phase": "discover",
     "selfDev": true,
     "uiFrozen": false,
-    "urlPath": "/agents/settings",
+    "urlPath": "/initiatives/software-atelier/agents/settings",
     "targetExcerpt": "Minutes to continue a sessionEveryoneA follow-up in the same thread continues its session within this time.",
     "viewport": {
       "width": 1520,

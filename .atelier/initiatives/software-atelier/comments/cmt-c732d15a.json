@@ -20,7 +20,7 @@
     "phase": "plan",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/pages/one-language-plan",
+    "urlPath": "/initiatives/software-atelier/pages/one-language-plan",
     "targetExcerpt": "/api/inbox",
     "viewport": {
       "width": 3056,

@@ -1669,7 +1669,7 @@ export class AtelierService {
       .map((b) => this.#registry.roles(b.manifest.id));
     if (catalogs.some((c) => c.roles.some((r) => r.id === id))) {
       throw new Error(
-        `"${id}" is a role in Atelier. Use another name for your own agent.`,
+        `"${id}" is a role in Atelier. Use another name for the external agent.`,
       );
     }
     this.#checkRoles(roles);

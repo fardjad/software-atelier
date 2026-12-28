@@ -19,7 +19,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/questions",
+    "urlPath": "/initiatives/software-atelier/views/questions",
     "targetExcerpt": "How does Atelier find the local data of an initiative?",
     "viewport": {
       "width": 3056,

@@ -230,7 +230,7 @@ export function RegionCommentOverlay({
           style={{ color: "var(--accent-bg)" }}
         />
         <span className="font-semibold">
-          UI frozen — drag to draw a rectangle over any area (Esc to cancel)
+          Draw a rectangle over an area of the screen, or press Esc to stop
         </span>
         <button
           type="button"

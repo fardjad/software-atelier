@@ -21,7 +21,7 @@
     "architectureLens": "ports-and-adapters",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/",
+    "urlPath": "/initiatives/software-atelier",
     "targetExcerpt": "Environment Reality & External Constraints Comment section Skill packaging: Must live as a self-contained Agent Skill under skills/software-atelier/ in the my-skills repository, following repo conventions (SKILL.md entrypoint, explicit MIT attribution for adapted third-party guides). Harness independence: Must work across different agent harnesses (OMP, Claude Desktop, Claude Code, future MCP or t",
     "viewport": {
       "width": 1672,

@@ -1,4 +1,9 @@
-import type { Page, PhaseId } from "../../../model/index.ts";
+import {
+  type Iteration,
+  listIterationPages,
+  type Page,
+  type PhaseId,
+} from "../../../model/index.ts";
 
 export type PhaseViewTarget =
   | { readonly kind: "initiative-home" }
@@ -16,9 +21,9 @@ export type PhaseViewTarget =
       readonly roleId?: string;
     }
   | {
-      readonly kind: "archive";
+      readonly kind: "iterations";
       readonly iterationId?: string;
-      readonly archivePhase?: PhaseId;
+      readonly iterationPhase?: PhaseId;
       readonly pageSlug?: string;
     };
 
@@ -33,6 +38,7 @@ export interface NavigationSnapshotLike {
     readonly enabledPhases: readonly PhaseId[];
   };
   readonly pages: readonly Page[];
+  readonly iterations: readonly Iteration[];
 }
 
 function safeDecode(segment: string): string {
@@ -43,145 +49,153 @@ function safeDecode(segment: string): string {
   }
 }
 
-export function formatNavigationUrl(state: NavigationState): string {
-  const hash = state.anchor ? `#${encodeURIComponent(state.anchor)}` : "";
-  const v = state.view;
-  switch (v.kind) {
+/** An address of the browser, and the initiative that it names. */
+export interface Address extends NavigationState {
+  /** Missing in `/`, and in the addresses of the documentation, which all initiatives share. */
+  readonly initiative?: string;
+}
+
+const path = (...parts: readonly string[]): string =>
+  parts.map((part) => `/${encodeURIComponent(part)}`).join("");
+
+/** The part of an address after its initiative. */
+function pathInInitiative(view: PhaseViewTarget): string {
+  switch (view.kind) {
     case "initiative-home":
-      return `/${hash}`;
+      return "";
     case "phase-cover":
-      return `/phases/${encodeURIComponent(v.phase)}${hash}`;
+      return path("phases", view.phase);
     case "page":
-      return `/pages/${encodeURIComponent(v.slug)}${hash}`;
+      return path("pages", view.slug);
     case "sidebar-view":
-      return `/views/${encodeURIComponent(v.viewId)}${hash}`;
+      return path("views", view.viewId);
     case "docs":
-      return v.docPath
-        ? `/docs/${v.docPath.split("/").map(encodeURIComponent).join("/")}${hash}`
-        : `/docs${hash}`;
+      return path("docs", ...(view.docPath?.split("/") ?? []));
     case "impact":
-      return `/impact${hash}`;
-    case "agents":
-      if (v.instanceId) {
-        return `/agents/instances/${encodeURIComponent(v.instanceId)}${hash}`;
+      return "/impact";
+    case "agents": {
+      const { instanceId, taskId, section, roleId } = view;
+      if (instanceId) return path("agents", "instances", instanceId);
+      if (taskId) return path("agents", "tasks", taskId);
+      if (section === "settings" && roleId) {
+        return path("agents", "settings", roleId);
       }
-      if (v.taskId) {
-        return `/agents/tasks/${encodeURIComponent(v.taskId)}${hash}`;
-      }
-      if (v.section === "settings" && v.roleId) {
-        return `/agents/settings/${encodeURIComponent(v.roleId)}${hash}`;
-      }
-      if (!v.section && v.roleId) {
-        return `/agents/by-id/${encodeURIComponent(v.roleId)}${hash}`;
-      }
-      return v.section && v.section !== "instances"
-        ? `/agents/${v.section}${hash}`
-        : `/agents${hash}`;
-    case "archive":
-      if (v.iterationId && v.pageSlug) {
-        return `/archive/${encodeURIComponent(v.iterationId)}/pages/${encodeURIComponent(v.pageSlug)}${hash}`;
-      }
-      if (v.iterationId && v.archivePhase) {
-        return `/archive/${encodeURIComponent(v.iterationId)}/phases/${encodeURIComponent(v.archivePhase)}${hash}`;
-      }
-      if (v.iterationId) {
-        return `/archive/${encodeURIComponent(v.iterationId)}${hash}`;
-      }
-      return `/archive${hash}`;
+      if (!section && roleId) return path("agents", "by-id", roleId);
+      return section && section !== "instances"
+        ? path("agents", section)
+        : "/agents";
+    }
+    case "iterations": {
+      const { iterationId, pageSlug, iterationPhase } = view;
+      if (!iterationId) return "/iterations";
+      if (pageSlug) return path("iterations", iterationId, "pages", pageSlug);
+      return iterationPhase
+        ? path("iterations", iterationId, "phases", iterationPhase)
+        : path("iterations", iterationId);
+    }
   }
 }
 
-export function parseNavigationUrl(
-  pathname: string,
-  hash = "",
-): NavigationState | null {
-  const anchor = hash.startsWith("#") ? safeDecode(hash.slice(1)) : "";
+export function formatAddress(
+  { view, anchor }: NavigationState,
+  initiative: string,
+): string {
+  const shared = view.kind === "docs" ? "" : path("initiatives", initiative);
+  const hash = anchor ? `#${encodeURIComponent(anchor)}` : "";
+  return `${shared}${pathInInitiative(view)}${hash}`;
+}
+
+function parseInInitiative(
+  parts: readonly string[],
+): Pick<NavigationState, "phase" | "view"> | null {
+  const [head, first, second, third] = parts;
+  switch (head) {
+    case undefined:
+      return { phase: "", view: { kind: "initiative-home" } };
+    case "phases":
+      return first
+        ? { phase: first, view: { kind: "phase-cover", phase: first } }
+        : null;
+    case "pages":
+      return first ? { phase: "", view: { kind: "page", slug: first } } : null;
+    case "views":
+      return first
+        ? { phase: "", view: { kind: "sidebar-view", viewId: first } }
+        : null;
+    case "impact":
+      return { phase: "", view: { kind: "impact" } };
+    case "agents": {
+      const section =
+        first === "costs" || first === "connections" || first === "settings"
+          ? first
+          : undefined;
+      return {
+        phase: "",
+        view: {
+          kind: "agents",
+          ...(section ? { section } : {}),
+          ...((section === "settings" || first === "by-id") && second
+            ? { roleId: second }
+            : {}),
+          ...(first === "instances" && second ? { instanceId: second } : {}),
+          ...(first === "tasks" && second ? { taskId: second } : {}),
+        },
+      };
+    }
+    case "iterations":
+      return {
+        phase: "",
+        view: {
+          kind: "iterations",
+          ...(first ? { iterationId: first } : {}),
+          ...(second === "phases" && third ? { iterationPhase: third } : {}),
+          ...(second === "pages" && third ? { pageSlug: third } : {}),
+        },
+      };
+    default:
+      return null;
+  }
+}
+
+/** Null if it is not an address of Atelier. */
+export function parseAddress(pathname: string, hash = ""): Address | null {
   const parts = pathname.split("/").filter(Boolean).map(safeDecode);
-
-  if (parts.length === 0) {
-    return {
-      phase: "",
-      view: { kind: "initiative-home" },
-      ...(anchor ? { anchor } : {}),
-    };
-  }
-
-  const head = parts[0];
-  if (head === "phases" && parts[1]) {
-    return {
-      phase: parts[1],
-      view: { kind: "phase-cover", phase: parts[1] },
-      ...(anchor ? { anchor } : {}),
-    };
-  }
-  if (head === "pages" && parts[1]) {
-    return {
-      phase: "",
-      view: { kind: "page", slug: parts[1] },
-      ...(anchor ? { anchor } : {}),
-    };
-  }
-  if (head === "views" && parts[1]) {
-    return {
-      phase: "",
-      view: { kind: "sidebar-view", viewId: parts[1] },
-      ...(anchor ? { anchor } : {}),
-    };
+  const anchor = hash.startsWith("#") ? safeDecode(hash.slice(1)) : "";
+  const withAnchor = anchor ? { anchor } : {};
+  const [head, ...rest] = parts;
+  if (head === undefined) {
+    return { phase: "", view: { kind: "initiative-home" }, ...withAnchor };
   }
   if (head === "docs") {
-    const docPath = parts.length > 1 ? parts.slice(1).join("/") : undefined;
+    const docPath = rest.join("/");
     return {
       phase: "",
-      view: docPath ? { kind: "docs", docPath } : { kind: "docs" },
-      ...(anchor ? { anchor } : {}),
+      view: { kind: "docs", ...(docPath ? { docPath } : {}) },
+      ...withAnchor,
     };
   }
-  if (head === "impact") {
-    return {
-      phase: "",
-      view: { kind: "impact" },
-      ...(anchor ? { anchor } : {}),
-    };
-  }
-  if (head === "agents") {
-    const instanceId = parts[1] === "instances" ? parts[2] : undefined;
-    const taskId = parts[1] === "tasks" ? parts[2] : undefined;
-    const section =
-      parts[1] === "costs" ||
-      parts[1] === "connections" ||
-      parts[1] === "settings"
-        ? parts[1]
-        : undefined;
-    return {
-      phase: "",
-      view: {
-        kind: "agents",
-        ...(section ? { section } : {}),
-        ...((section === "settings" || parts[1] === "by-id") && parts[2]
-          ? { roleId: parts[2] }
-          : {}),
-        ...(instanceId ? { instanceId } : {}),
-        ...(taskId ? { taskId } : {}),
-      },
-      ...(anchor ? { anchor } : {}),
-    };
-  }
-  if (head === "archive") {
-    const iterationId = parts[1];
-    const pageSlug = parts[2] === "pages" ? parts[3] : undefined;
-    const archivePhase = parts[2] === "phases" ? parts[3] : undefined;
-    return {
-      phase: "",
-      view: {
-        kind: "archive",
-        ...(iterationId ? { iterationId } : {}),
-        ...(archivePhase ? { archivePhase } : {}),
-        ...(pageSlug ? { pageSlug } : {}),
-      },
-      ...(anchor ? { anchor } : {}),
-    };
-  }
-  return null;
+  const [initiative, ...inInitiative] = rest;
+  if (head !== "initiatives" || !initiative) return null;
+  const found = parseInInitiative(inInitiative);
+  return found && { ...found, initiative, ...withAnchor };
+}
+
+/** Where a page is: in its phase, or else in the newest iteration that has it. */
+export function findPage(
+  slug: string,
+  { pages, iterations }: NavigationSnapshotLike,
+): NavigationState | null {
+  const page = pages.find((p) => p.slug === slug);
+  if (page) return { phase: page.phase, view: { kind: "page", slug } };
+  const [newest] = iterations
+    .filter((it) => listIterationPages(it).some((p) => p.slug === slug))
+    .sort((a, b) => b.number - a.number);
+  return newest
+    ? {
+        phase: "",
+        view: { kind: "iterations", iterationId: newest.id, pageSlug: slug },
+      }
+    : null;
 }
 
 export function resolveNavigationState(
@@ -196,12 +210,11 @@ export function resolveNavigationState(
     };
   }
   if (requested.view.kind === "page") {
-    const slug = requested.view.slug;
-    const found = snapshot.pages.find((p) => p.slug === slug);
+    const found = findPage(requested.view.slug, snapshot);
     if (found) {
       return {
-        phase: found.phase,
-        view: { kind: "page", slug: found.slug },
+        phase: found.phase || defaultPhase,
+        view: found.view,
         ...(requested.anchor ? { anchor: requested.anchor } : {}),
       };
     }

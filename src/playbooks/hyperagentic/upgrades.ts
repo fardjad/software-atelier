@@ -1,7 +1,7 @@
 /** How a coding agent upgrades the data of this Playbook. Entries for older versions stay. */
 import type { DataUpgrade } from "../../model/index.ts";
 
-export const HYPERAGENTIC_DATA_VERSION = 4;
+export const HYPERAGENTIC_DATA_VERSION = 5;
 
 export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
   {
@@ -29,5 +29,11 @@ export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
     git: `
 - In \`initiatives/<id>/initiative.json\`, change the \`playbookId\` \`hyperagentic-software\` to \`hyperagentic\`.
 - In \`extensions/\`, change \`hyperagentic-software\` to \`hyperagentic\` as well, for example in \`extendsPlaybookId\` and in routes that start with \`/api/ext/hyperagentic-software/\`.`,
+  },
+  {
+    to: 5,
+    git: `
+- The block for the list of sources has a new name. Look at the \`body\` of each page, in \`initiatives/<id>/pages/*.md\` and in \`pagesByPhase\` of \`initiatives/<id>/iterations/*.json\`. If a line there has only \`[[hyperagentic:block:discovery-input]]\` and is not in a block of code, change it to \`[[hyperagentic:block:source-list]]\`.
+- In \`extensions/\`, change \`discovery-input\` to \`source-list\` in \`blocks\` of page templates.`,
   },
 ];

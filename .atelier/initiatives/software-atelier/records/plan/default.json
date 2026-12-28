@@ -9,7 +9,7 @@
       "Ids of pages and records, and the text of archived pages stay the same, except for complete addresses and placeholders for blocks and diagrams.",
       "The code knows no old names and never converts old data. It only compares versions and shows a prompt. Agents do the rest. The only exception is the gate, which has to recognize an old workspace: it knows the old file `workspace.json` of an initiative and the earlier ids of a Playbook.",
       "Stop the controller while the steps run, because the built-in agents would run on the code that they change. If a step tries one, it does so on a copy of the workspace, and asks the user if it needs a key. Before it starts a controller there, it finishes or cancels all open signals in the copy, also the one of this plan. Nobody renews their claims in the copy, so a built-in agent would otherwise start to execute this plan.",
-      "Before you start a step, renew the claim of the plan for a day (`renew <signal> --claim <claim> --lease 1440`, later `signal renew` with `--claim-for`). A claim lasts 30 minutes if you do not renew it, and the listener then gives out the same steps again. Finishing a step never shortens a claim. During a step, the command may not work. After a step that changes stored data, finish it and renew the claim before the listener starts again.",
+      "Before you start a step, renew the claim of the plan for a day (`signal renew <signal> --claim <claim> --claim-for 1440`). A claim lasts 30 minutes if you do not renew it, and the listener then gives out the same steps again. Finishing a step never shortens a claim. During a step, the command may not work. After a step that changes stored data, finish it and renew the claim before the listener starts again.",
       "Stop the web app and the listener while a step changes stored data, and start them again after the workspace is converted. The web app restarts by itself when the code changes, and would then write new data into a workspace that is not converted yet.",
       "A conversion must not hide or cause drift. What was not drifted before a step is not drifted after it, and what was drifted stays so.",
       "If a step edits a page or a record, such as a decision or a glossary term, it then checks everything that drifted because of that, corrects it if needed, and reconciles it. It leaves what was drifted for another reason.",
@@ -894,7 +894,9 @@
         "id": "names-browser",
         "title": "Change the browser",
         "description": "Change labels, tips, messages, empty screens, and dialogs, and the names of components and files. Use Reconcile instead of Align, Queue instead of batch, Iterations, Decisions, Sources, and Glossary. Say page or record instead of artifact. Name the Playbook where you choose or manage something that comes from it. Put the initiative into every address that belongs to one, also in the static export, and let such an address alone decide which initiative the tab shows. Addresses without an initiative stay, such as `/docs`. For them, the tab still remembers which initiative it showed last. Texts can contain complete addresses, such as `/archive/iter-2dbfc48b/pages/solution-capabilities`. Convert the links in pages, archived pages, and records, and the addresses that comments store. Leave examples as they are, such as the column Today in the tables of the proposal. Add this to the instructions for upgrading. They also say to replace the old commands of the CLI in pages that are not archived, in current records such as the plan and open questions, in the messages of open tasks, and in the instructions that the user gave to agents. Answered questions stay as they are. Plan pages from 0.2.0 have such a command from their template. Links also have to work in the published export, which is in a subfolder. Read every screen, because a list of words does not find a sentence that is only odd.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T03:36:43.709Z",
+        "note": "Every address names its initiative, also in the static export, and every screen uses the words of the glossary. Links, comments, and current records of this workspace are converted. Three problems from before are fixed as well: comments on pages that are now in an iteration open the page there, the dialog for merging pages had two Cancel buttons, and the activity bar overlapped on narrow screens.",
         "role": "implementer",
         "dependsOn": [
           "names-cli",
@@ -908,7 +910,95 @@
           "An address with an initiative opens the same one in every tab, also while another initiative is open",
           "If a tab shows an initiative, opens a page of the documentation, and reloads, it still shows the same initiative, also while another one is open. A test checks this",
           "The count for the browser in `src/names.test.ts` is zero"
-        ]
+        ],
+        "result": {
+          "next": "Data versions are now 7 for Core and 5 for the Playbook. An agent that knew nothing else upgraded a workspace from 0.2.0 with the instructions alone, and what was unclear to it is corrected. Addresses are in src/infrastructure/web/client/navigation.ts and browser-address.ts. The names check still has counts for the documentation, the infrastructure, the scripts, and the tests.",
+          "changes": {
+            "files": [
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/export-static-site.md",
+              "docs/user/how-to/extend-atelier.md",
+              "src/agent-access.test.ts",
+              "src/agent-manage.test.ts",
+              "src/agent-routing.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/core-upgrades.ts",
+              "src/application/role-command.ts",
+              "src/application/upgrade-gate.ts",
+              "src/atelier.test.ts",
+              "src/browser-address.test.ts",
+              "src/client.ts",
+              "src/controller.test.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/agents/AgentConnections.tsx",
+              "src/infrastructure/web/client/agents/AgentCosts.tsx",
+              "src/infrastructure/web/client/agents/AgentsView.tsx",
+              "src/infrastructure/web/client/agents/ExternalAgents.tsx",
+              "src/infrastructure/web/client/agents/RoleSettingsView.tsx",
+              "src/infrastructure/web/client/api.ts",
+              "src/infrastructure/web/client/block-registry.ts",
+              "src/infrastructure/web/client/browser-address.ts",
+              "src/infrastructure/web/client/components/AgentActivityBar.tsx",
+              "src/infrastructure/web/client/components/AgentChoice.tsx",
+              "src/infrastructure/web/client/components/AtelierLink.tsx",
+              "src/infrastructure/web/client/components/CommentItem.tsx",
+              "src/infrastructure/web/client/components/ConfirmDialog.tsx"
+            ],
+            "fileCount": 69,
+            "artifacts": [
+              "page:choose-the-agent",
+              "page:grilling-loop",
+              "page:models-for-capabilities",
+              "page:problem-no-permissions",
+              "page:solution-output-guards",
+              "record:decisions:agents-read-only-the-parts-they-need",
+              "record:decisions:agents-use-the-cli-and-listen-for-signals",
+              "record:decisions:edit-a-page-by-section-or-by-text",
+              "record:decisions:one-command-can-make-several-edits",
+              "record:diagrams:diag-signal-sequence"
+            ],
+            "size": 410474
+          },
+          "checks": [
+            {
+              "check": "Every screen was opened and read, in light and dark, and there are screenshots",
+              "result": "passed",
+              "note": "about 45 screens, menus, and dialogs, also with a controller and on a narrow screen. The screenshots are not in the repository"
+            },
+            {
+              "check": "Links between pages work, also in archived pages and old comments, and in the static export in a subfolder",
+              "result": "passed",
+              "note": "tried in a browser with the web app and with the export in a subfolder, and with all 77 resolved comments"
+            },
+            {
+              "check": "In a workspace from 0.2.0 with a plan page, no page that is not archived names an old command after the upgrade",
+              "result": "passed",
+              "note": "in two initiatives from 0.2.0, each with a plan page"
+            },
+            {
+              "check": "No link in this workspace and no address that a comment stores is an old one. The report lists the places that were left because they are examples",
+              "result": "passed",
+              "note": "left as examples are the tables of One language everywhere and of its plan, the plan step for the browser, the question about addresses, and finished signals"
+            },
+            {
+              "check": "An address with an initiative opens the same one in every tab, also while another initiative is open",
+              "result": "passed",
+              "note": "src/browser-address.test.ts"
+            },
+            {
+              "check": "If a tab shows an initiative, opens a page of the documentation, and reloads, it still shows the same initiative, also while another one is open. A test checks this",
+              "result": "passed",
+              "note": "src/browser-address.test.ts, and tried in a browser"
+            },
+            {
+              "check": "The count for the browser in `src/names.test.ts` is zero",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-93a015c2.10"
+        }
       },
       {
         "id": "names-review-code",
@@ -1044,7 +1134,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T03:14:27.520Z"
+    "updatedAt": "2026-12-28T03:36:43.709Z"
   },
-  "updatedAt": "2026-12-28T03:14:27.583Z"
+  "updatedAt": "2026-12-28T03:36:43.795Z"
 }

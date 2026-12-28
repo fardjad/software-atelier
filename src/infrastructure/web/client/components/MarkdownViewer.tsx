@@ -13,6 +13,8 @@ import {
 } from "../../../../model/index.ts";
 import type { ClientSnapshot } from "../api.ts";
 import { resolvePlaceholder } from "../block-registry.ts";
+import { hrefOf, inAtelier, openAddress } from "../browser-address.ts";
+import { AtelierLink } from "./AtelierLink.tsx";
 
 function isDarkModeActive(): boolean {
   const explicit = document.documentElement.dataset.theme;
@@ -77,11 +79,19 @@ function InlineMermaidBlock({
           if (svgEl) {
             fitDiagramToContainer(svgEl);
           }
-          if (onNavigatePage) {
-            const links = containerRef.current.querySelectorAll("a");
-            for (const link of links) {
-              const href =
-                link.getAttribute("href") ?? link.getAttribute("xlink:href");
+          for (const link of containerRef.current.querySelectorAll("a")) {
+            const href =
+              link.getAttribute("href") ?? link.getAttribute("xlink:href");
+            const address = inAtelier(href ?? undefined);
+            if (address) {
+              link.setAttribute("href", hrefOf(address));
+              link.removeAttribute("xlink:href");
+              link.removeAttribute("target");
+              link.addEventListener("click", (ev) => {
+                ev.preventDefault();
+                openAddress(address);
+              });
+            } else if (onNavigatePage) {
               const pageMatch = href?.match(
                 /^(?:page:|#page:)([a-zA-Z0-9._-]+)$/,
               );
@@ -186,6 +196,30 @@ function InlineMermaidBlock({
   );
 }
 
+function TextLink({
+  href,
+  children,
+}: {
+  readonly href?: string | undefined;
+  readonly children?: ReactNode;
+}) {
+  const address = inAtelier(href);
+  return (
+    <span
+      className="underline hover:opacity-80"
+      style={{ color: "var(--accent-text)" }}
+    >
+      {address ? (
+        <AtelierLink address={address}>{children}</AtelierLink>
+      ) : (
+        <a href={href} target="_blank" rel="noreferrer">
+          {children}
+        </a>
+      )}
+    </span>
+  );
+}
+
 const MARKDOWN_COMPONENTS: Components = {
   h1: ({ children }) => (
     <h1 className="mt-5 mb-2.5 text-lg font-bold tracking-tight">{children}</h1>
@@ -215,17 +249,7 @@ const MARKDOWN_COMPONENTS: Components = {
   del: ({ children }) => (
     <del className="line-through opacity-75">{children}</del>
   ),
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="underline hover:opacity-80"
-      style={{ color: "var(--accent-text)" }}
-    >
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) => <TextLink href={href}>{children}</TextLink>,
   ul: ({ children }) => (
     <ul className="at-text-support my-3 list-disc space-y-1.5 pl-5 text-[15px] leading-[1.7] [&_ol]:my-1.5 [&_ul]:my-1.5 [&_ul]:list-[circle] [&_ul_ul]:list-[square]">
       {children}
@@ -462,17 +486,7 @@ export function MarkdownViewer({
               </button>
             );
           }
-          return (
-            <a
-              href={href}
-              target="_blank"
-              rel="noreferrer"
-              className="underline hover:opacity-80"
-              style={{ color: "var(--accent-text)" }}
-            >
-              {children}
-            </a>
-          );
+          return <TextLink href={href}>{children}</TextLink>;
         },
       }
     : MARKDOWN_COMPONENTS;

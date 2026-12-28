@@ -14,7 +14,7 @@
     "phase": "plan",
     "selfDev": true,
     "uiFrozen": false,
-    "urlPath": "/agents/settings",
+    "urlPath": "/initiatives/software-atelier/agents/settings",
     "targetExcerpt": "Agents at onceEveryoneFurther work waits in line.",
     "viewport": {
       "width": 1520,

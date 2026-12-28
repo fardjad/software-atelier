@@ -57,7 +57,7 @@ The dialog has these options. **Grill** for a whole phase and the buttons of pag
 
 A round only counts if the agent looked for something new. Waiting for your answers does not use one up.
 
-Agents have the same options, in the operation `start-grilling`: `atelier operation run start-grilling --json '{"page":"...","maxRounds":5,"note":"...","agent":"...","freshAgent":"..."}'`.
+Agents have the same options, in the operation `start-grilling`: `atelier hyperagentic start-grilling --json '{"page":"...","maxRounds":5,"note":"...","agent":"...","freshAgent":"..."}'`.
 
 **For a plan**, the agent checks more: whether each step can work with what the steps before it leave behind, whether its criteria can be tested, and whether every decision behind the plan is covered.
 

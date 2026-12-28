@@ -17,7 +17,7 @@ dependsOn:
 title: Roles
 summary: What a role is, why it replaced the built-in agents and their
   capabilities, and what changed.
-updatedAt: 2026-12-27T22:56:17.261Z
+updatedAt: 2026-12-28T03:29:47.897Z
 ---
 
 You asked for a model for each capability instead of each agent, and then why there are agents between capabilities and instances at all. The answer is that they are not needed. There are now only roles and instances. This is built.
@@ -67,10 +67,10 @@ atelier listen --agent critic --role reviewer --role researcher --initiative <id
 - `Role`, `RoleContribution`, and `RoleCatalog` are in `src/model/roles.ts`. A Playbook gives its roles as `roles` in its bundle, with the rules for Auto.
 - A plan step has the field `role` instead of `capability`. `TaskRouting` (`src/application/task-routing.ts`) no longer searches an agent for a capability.
 - The settings are in `initiatives/<id>/roles/<role>.json`.
-- `atelier listen` has `--role` instead of `--can`. `atelier agents list` shows the roles and your own agents.
+- `atelier listen` has `--role` instead of `--can`. `atelier role list` shows the roles, and `atelier agent list` the external agents.
 
 ## What happened to your settings
 
-Every role kept the model of its agent. The engineer starts with the model of the architect, which did the hard steps before. You can change it under [Agents, Settings](/agents/settings).
+Every role kept the model of its agent. The engineer starts with the model of the architect, which did the hard steps before. You can change it under [Agents, Settings](/initiatives/software-atelier/agents/settings).
 
 There is no code that converts older workspaces. The upgrade gate from the plan [One language everywhere](page:one-language-plan) does this for others, and nothing is released before.

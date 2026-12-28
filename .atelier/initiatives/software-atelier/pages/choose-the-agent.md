@@ -39,7 +39,7 @@ Most of the parts existed, but only for built-in agents:
 
 ### You connect an agent to an initiative
 
-Under [Agents](/agents), **Connect an agent** has a prompt to copy. You give the agent a name, choose its roles, and give it the prompt. **Example:** The name `Night owl` becomes `--agent night-owl --name 'Night owl'`. The prompt contains the instructions, the id of the initiative, the folder of the workspace, and the command for the listener. It is the same for every agent, because Atelier has no list of known ones. An agent that is told when a background command ends, such as Claude Code, runs the listener in the background. Any other one runs it in the foreground and waits.
+Under [Agents](/initiatives/software-atelier/agents), **Connect an agent** has a prompt to copy. You give the agent a name, choose its roles, and give it the prompt. **Example:** The name `Night owl` becomes `--agent night-owl --name 'Night owl'`. The prompt contains the instructions, the id of the initiative, the folder of the workspace, and the command for the listener. It is the same for every agent, because Atelier has no list of known ones. An agent that is told when a background command ends, such as Claude Code, runs the listener in the background. Any other one runs it in the foreground and waits.
 
 ### An agent says who it is
 
@@ -63,7 +63,7 @@ If two listeners use the same id in one initiative, they count as one agent. Eit
 
 ### You can change a connected agent
 
-The pencil next to an agent under [Agents](/agents) changes its name and its roles at once, without a new connection. The id stays, for example `night-owl`, because threads, waiting tasks, and claims refer to it. Atelier saves the change in `external.json`, together with what the listener said before (`before`). The next command that it prints contains the new values. An agent that repeats its old command does not undo the change, but one that is connected again with different values does.
+The pencil next to an agent under [Agents](/initiatives/software-atelier/agents) changes its name and its roles at once, without a new connection. The id stays, for example `night-owl`, because threads, waiting tasks, and claims refer to it. Atelier saves the change in `external.json`, together with what the listener said before (`before`). The next command that it prints contains the new values. An agent that repeats its old command does not undo the change, but one that is connected again with different values does.
 
 ### Atelier knows who is there
 
@@ -113,7 +113,7 @@ Only one agent at a time may change project files. Before, every task of an exte
 
 ## Decisions that this changes
 
-All three are in [Decisions](/views/decisions).
+All three are in [Decisions](/initiatives/software-atelier/views/decisions).
 
 | Decision | Change |
 | --- | --- |

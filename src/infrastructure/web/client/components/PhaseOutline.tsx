@@ -71,8 +71,8 @@ export interface PhaseOutlineProps {
         }
       | { readonly kind: "page"; readonly page: Page },
   ) => readonly PlaybookContextAction[];
-  readonly onAlignPhase?: (phase: PhaseId) => void;
-  readonly onAlignPage?: (slug: string) => void;
+  readonly onReconcilePhase?: (phase: PhaseId) => void;
+  readonly onReconcilePage?: (slug: string) => void;
   readonly onBatchMerge?: (pages: readonly string[]) => void;
   readonly onBatchDelete?: (input: {
     readonly pages: readonly string[];
@@ -433,8 +433,8 @@ function OutlineRow({
           {isOptionalPhase && (
             <button
               type="button"
-              title={`Remove phase "${node.label}"`}
-              aria-label={`Remove phase ${node.label}`}
+              title={`Hide phase "${node.label}"`}
+              aria-label={`Hide phase ${node.label}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onRemovePhase(node.phase);
@@ -530,8 +530,8 @@ export function PhaseOutline({
   onDeletePage,
   onMovePage,
   getContextActions,
-  onAlignPhase,
-  onAlignPage,
+  onReconcilePhase,
+  onReconcilePage,
   onBatchMerge,
   onBatchDelete,
   onSwitchInitiative,
@@ -918,11 +918,11 @@ export function PhaseOutline({
           onSelect: () => void act.onSelect(),
         });
       }
-      if (onAlignPhase) {
+      if (onReconcilePhase) {
         items.push({
-          label: `Align "${node.label}"`,
+          label: `Reconcile "${node.label}"`,
           icon: <RefreshCw className="h-3.5 w-3.5 shrink-0 opacity-75" />,
-          onSelect: () => onAlignPhase(node.phase),
+          onSelect: () => onReconcilePhase(node.phase),
         });
       }
       items.push({
@@ -938,7 +938,7 @@ export function PhaseOutline({
           onSelect: () => toggleSelection(key),
         });
         items.push({
-          label: `Remove "${node.label}"`,
+          label: `Hide "${node.label}"`,
           icon: <Trash2 className="h-3.5 w-3.5 shrink-0" />,
           danger: true,
           onSelect: () => onRemovePhase(node.phase),
@@ -966,11 +966,11 @@ export function PhaseOutline({
           });
         }
       }
-      if (onAlignPage) {
+      if (onReconcilePage) {
         items.push({
-          label: `Align "${node.label}"`,
+          label: `Reconcile "${node.label}"`,
           icon: <RefreshCw className="h-3.5 w-3.5 shrink-0 opacity-75" />,
-          onSelect: () => onAlignPage(slug),
+          onSelect: () => onReconcilePage(slug),
         });
       }
       items.push({
@@ -1305,7 +1305,7 @@ export function PhaseOutline({
                         ? "font-semibold"
                         : "at-text-support font-medium hover:opacity-80"
                     }`}
-                    data-atelier-component="impact-report-nav"
+                    data-atelier-component="impact-nav"
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="inline-block h-4 w-4 shrink-0" />
@@ -1354,10 +1354,11 @@ export function PhaseOutline({
                     {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner toggle button handles keyboard activation */}
                     <div
                       onClick={() =>
-                        onSelectView({ kind: "archive" }, activePhase)
+                        onSelectView({ kind: "iterations" }, activePhase)
                       }
                       style={
-                        activeView.kind === "archive" && !activeView.iterationId
+                        activeView.kind === "iterations" &&
+                        !activeView.iterationId
                           ? {
                               backgroundColor: "var(--accent-subtle)",
                               color: "var(--text-default)",
@@ -1366,24 +1367,25 @@ export function PhaseOutline({
                           : undefined
                       }
                       className={`flex cursor-pointer items-center justify-between gap-1.5 py-1.5 pr-2 pl-2 text-xs transition ${
-                        activeView.kind === "archive" && !activeView.iterationId
+                        activeView.kind === "iterations" &&
+                        !activeView.iterationId
                           ? "font-semibold"
                           : "at-text-support font-medium hover:opacity-80"
                       }`}
-                      data-atelier-component="iterations-history-nav"
+                      data-atelier-component="iterations-nav"
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            toggleNode("grp-iterations-history");
+                            toggleNode("grp-iterations");
                           }}
                           className="at-text-muted flex h-4 w-4 shrink-0 items-center justify-center hover:opacity-80"
                           aria-label="Toggle iterations"
                         >
                           {snapshot.iterations.length > 0 ? (
-                            collapsedNodes.has("grp-iterations-history") ? (
+                            collapsedNodes.has("grp-iterations") ? (
                               <ChevronRight className="h-3 w-3" />
                             ) : (
                               <ChevronDown className="h-3 w-3" />
@@ -1394,7 +1396,7 @@ export function PhaseOutline({
                           className="h-3.5 w-3.5 shrink-0"
                           style={{ color: "var(--accent-text)" }}
                         />
-                        <span className="truncate">Iterations / History</span>
+                        <span className="truncate">Iterations</span>
                       </div>
                       {snapshot.iterations.length > 0 && (
                         <span className="at-subtle shrink-0 border px-1 py-0.2 font-mono text-[10px]">
@@ -1403,7 +1405,7 @@ export function PhaseOutline({
                       )}
                     </div>
 
-                    {!collapsedNodes.has("grp-iterations-history") &&
+                    {!collapsedNodes.has("grp-iterations") &&
                       snapshot.iterations.length > 0 && (
                         <div className="at-border-subtle ml-4 border-l pl-1">
                           {[...snapshot.iterations]
@@ -1433,9 +1435,9 @@ export function PhaseOutline({
                                       }),
                                     );
                               const isIterActive =
-                                activeView.kind === "archive" &&
+                                activeView.kind === "iterations" &&
                                 activeView.iterationId === iter.id &&
-                                !activeView.archivePhase &&
+                                !activeView.iterationPhase &&
                                 !activeView.pageSlug;
 
                               return (
@@ -1446,7 +1448,7 @@ export function PhaseOutline({
                                     onClick={() =>
                                       onSelectView(
                                         {
-                                          kind: "archive",
+                                          kind: "iterations",
                                           iterationId: iter.id,
                                         },
                                         activePhase,
@@ -1503,10 +1505,10 @@ export function PhaseOutline({
                                           const groupCollapsed =
                                             collapsedNodes.has(groupKey);
                                           const isGroupActive =
-                                            activeView.kind === "archive" &&
+                                            activeView.kind === "iterations" &&
                                             activeView.iterationId ===
                                               iter.id &&
-                                            activeView.archivePhase ===
+                                            activeView.iterationPhase ===
                                               group.id &&
                                             !activeView.pageSlug;
                                           return (
@@ -1517,9 +1519,9 @@ export function PhaseOutline({
                                                 onClick={() =>
                                                   onSelectView(
                                                     {
-                                                      kind: "archive",
+                                                      kind: "iterations",
                                                       iterationId: iter.id,
-                                                      archivePhase: group.id,
+                                                      iterationPhase: group.id,
                                                     },
                                                     activePhase,
                                                   )
@@ -1571,7 +1573,7 @@ export function PhaseOutline({
                                                   {group.pages.map((p) => {
                                                     const isPageActive =
                                                       activeView.kind ===
-                                                        "archive" &&
+                                                        "iterations" &&
                                                       activeView.iterationId ===
                                                         iter.id &&
                                                       activeView.pageSlug ===
@@ -1583,7 +1585,7 @@ export function PhaseOutline({
                                                         onClick={() =>
                                                           onSelectView(
                                                             {
-                                                              kind: "archive",
+                                                              kind: "iterations",
                                                               iterationId:
                                                                 iter.id,
                                                               pageSlug: p.slug,
@@ -1630,6 +1632,12 @@ export function PhaseOutline({
                       )}
                   </div>
 
+                  <div
+                    className="at-text-muted mt-2 truncate px-2 pb-1 font-mono text-[10px] font-bold tracking-wider uppercase"
+                    title="The Playbook of this initiative"
+                  >
+                    {snapshot.playbook.name}
+                  </div>
                   {/* Enabled Playbook Phases */}
                   {enabledPhaseNodes.map((node) => (
                     <OutlineRow
@@ -1687,9 +1695,6 @@ export function PhaseOutline({
                   {/* Global Playbook Views (separate from phases) */}
                   {globalViews.length > 0 && (
                     <div className="at-border-subtle mt-2 border-t pt-2">
-                      <div className="at-text-muted px-2 pb-1 font-mono text-[10px] font-bold tracking-wider uppercase">
-                        Playbook Views
-                      </div>
                       {globalViews.map((view) => {
                         const isActive =
                           activeView.kind === "sidebar-view" &&
@@ -1837,7 +1842,7 @@ export function PhaseOutline({
                 type="button"
                 onClick={triggerBatchMerge}
                 data-atelier-component="sidebar-batch-merge"
-                title="Merge selected pages into one cohesive document with the agent"
+                title="Let an agent put the selected pages together in one page"
                 className="at-btn-primary inline-flex items-center gap-1 px-2 py-0.5 font-semibold"
               >
                 <GitMerge className="h-3 w-3" />

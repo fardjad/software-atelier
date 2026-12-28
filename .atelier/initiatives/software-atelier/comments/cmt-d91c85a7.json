@@ -21,7 +21,7 @@
     "architectureLens": "ports-and-adapters",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/",
+    "urlPath": "/initiatives/software-atelier",
     "targetExcerpt": "Atelier encodes boundary rules as executable fitness tests in src/atelier.test.ts and requires them in every Executable Plan instead of leaving them as prose. We measure this via automated import-boundary assertions in bun test scanning src/model/** and src/application/**. Target: 0 violations on every run.",
     "viewport": {
       "width": 1672,

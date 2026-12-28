@@ -5,10 +5,10 @@
     "id": "diag-signal-sequence",
     "phase": "model",
     "title": "Async Human <-> Agent Signal & Migration Loop (Mermaid)",
-    "description": "End-to-end warm signal handoff, uniform Core CLI updates (patch-page / atelier record), automatic Playbook migration signals, and live SSE refresh.",
+    "description": "End-to-end warm signal handoff, uniform Core CLI updates (page patch and hyperagentic record upsert), automatic Playbook migration signals, and live SSE refresh.",
     "kind": "mermaid",
-    "mermaidSource": "sequenceDiagram\n  participant H as Human (Core Shell + Playbook UI)\n  participant S as Core Server + WorkspaceRepository\n  participant A as Agent (atelier listen --once)\n  opt Workspace playbookVersion < Playbook.version\n    S->>S: Run deterministic Playbook migrations on open\n    S-->>A: Emit migrate signal if LLM step required\n  end\n  H->>S: Comment (selection, region, custom target) or Playbook action\n  S-->>A: Emit warm Signal JSON bundle (context + headings + upstreams)\n  A->>S: atelier patch-page / atelier record upsert --collection <name>\n  A->>S: atelier ack <signal-id> --summary \"...\"\n  S-->>H: Auto-resolve comments + SSE live refresh (or HMR in Self-Dev)",
+    "mermaidSource": "sequenceDiagram\n  participant H as Human (Core Shell + Playbook UI)\n  participant S as Core Server + WorkspaceRepository\n  participant A as Agent (atelier listen --once)\n  opt Workspace playbookVersion < Playbook.version\n    S->>S: Run deterministic Playbook migrations on open\n    S-->>A: Emit migrate signal if LLM step required\n  end\n  H->>S: Comment (selection, region, custom target) or Playbook action\n  S-->>A: Emit warm Signal JSON bundle (context + headings + upstreams)\n  A->>S: atelier page patch / atelier hyperagentic record upsert <collection>\n  A->>S: atelier signal finish <signal-id> --summary \"...\"\n  S-->>H: Auto-resolve comments + SSE live refresh (or HMR in Self-Dev)",
     "updatedAt": "2026-12-26T00:12:11.414Z"
   },
-  "updatedAt": "2026-12-26T00:12:11.414Z"
+  "updatedAt": "2026-12-28T03:29:49.781Z"
 }

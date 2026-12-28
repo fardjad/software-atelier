@@ -210,15 +210,14 @@ const STATUS_STYLE: Record<
   frontier: {
     label: "frontier",
     description:
-      "Frontier: ready to decide right now — all prerequisite decisions are settled.",
+      "Frontier: you can decide this now, because everything before it is settled.",
     bg: "var(--accent-subtle)",
     border: "var(--accent-bg)",
     text: "var(--accent-text)",
   },
   open: {
     label: "open",
-    description:
-      "Open: still needs exploration or depends on an upstream frontier decision first.",
+    description: "Open: something else has to be decided or found out first.",
     bg: "var(--warn-subtle)",
     border: "var(--warn-border)",
     text: "var(--warn-text)",
@@ -226,15 +225,14 @@ const STATUS_STYLE: Record<
   settled: {
     label: "settled",
     description:
-      "Settled: decided and agreed — no further grilling needed unless upstream changes.",
+      "Settled: decided. It only comes back if something that it depends on changes.",
     bg: "var(--positive-subtle)",
     border: "var(--positive-border)",
     text: "var(--positive-text)",
   },
   parked: {
     label: "parked",
-    description:
-      "Parked: intentionally deferred or out of scope for this iteration.",
+    description: "Parked: left for later on purpose.",
     bg: "var(--bg-subtle)",
     border: "var(--border-default)",
     text: "var(--text-muted)",
@@ -359,8 +357,8 @@ export function HyperagenticGrillingTreeBlock({
     try {
       const pathStr = input.node.path.join(" -> ");
       const msg = input.direction
-        ? `Grill and expand the "${input.node.label}" branch (${pathStr}) on page "${page.slug}" with direction: ${input.direction}. Emit structured Open Questions and update the tree.`
-        : `Grill and expand the "${input.node.label}" branch (${pathStr}) on page "${page.slug}". Emit structured Open Questions for unresolved tradeoffs and grow child branches.`;
+        ? `Grill and expand the "${input.node.label}" branch (${pathStr}) on page "${page.slug}" with direction: ${input.direction}. Record what is open as questions, and update the tree.`
+        : `Grill and expand the "${input.node.label}" branch (${pathStr}) on page "${page.slug}". Record what is open as questions, and add branches for them.`;
       await emitSignal({
         signalTarget: "workspace",
         tasks: [
@@ -453,7 +451,7 @@ export function HyperagenticGrillingTreeBlock({
                 heading={badge.label}
                 body={
                   !readOnly && node.lineIndex !== undefined
-                    ? `${badge.description} Click to change status.`
+                    ? `${badge.description} Click to change it.`
                     : badge.description
                 }
               >
@@ -581,12 +579,12 @@ export function HyperagenticGrillingTreeBlock({
       >
         <div className="flex items-center gap-2 font-semibold">
           <GitBranch className="h-4 w-4" />
-          <span>Grilling Tree Canvas</span>
+          <span>Grilling tree</span>
         </div>
         <p className="mt-1">
-          Add top-level Markdown bullet items tagged with{" "}
-          <code>[frontier]</code>, <code>[open]</code>, <code>[settled]</code>,
-          or <code>[parked]</code> to build the horizontal exploration tree.
+          Write a Markdown list, and mark each item with <code>[frontier]</code>
+          , <code>[open]</code>, <code>[settled]</code>, or{" "}
+          <code>[parked]</code> to see it as a tree.
         </p>
       </section>
     );
@@ -604,10 +602,10 @@ export function HyperagenticGrillingTreeBlock({
             style={{ color: "var(--accent-text)" }}
           />
           <h3 className="text-xs font-bold tracking-wider uppercase">
-            Grilling Tree Canvas
+            Grilling tree
           </h3>
           <span className="at-text-muted font-mono text-[11px]">
-            Select a branch to answer its questions or grow the tree
+            Select a branch to answer its questions, or to add to it
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -644,7 +642,7 @@ export function HyperagenticGrillingTreeBlock({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="at-text-muted font-mono text-[10px] uppercase">
-                Selected Branch · {selectedNode.path.join(" → ")}
+                Selected: {selectedNode.path.join(" → ")}
               </div>
               <h4 className="mt-0.5 text-sm font-bold">{selectedNode.label}</h4>
               {selectedNode.note && (
@@ -656,8 +654,8 @@ export function HyperagenticGrillingTreeBlock({
             {!readOnly && (
               <div className="flex shrink-0 items-center gap-1.5">
                 <HoverTip
-                  heading="Grill Branch"
-                  body="Ask the agent to generate structured Open Questions and grow child branches in this direction."
+                  heading="Grill this branch"
+                  body="An agent asks you what is still open here, and adds branches for it."
                   align="right"
                 >
                   <button
@@ -669,7 +667,7 @@ export function HyperagenticGrillingTreeBlock({
                     className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
                   >
                     <Flame className="h-3.5 w-3.5" />
-                    Grill &amp; Expand Branch
+                    Grill this branch
                   </button>
                 </HoverTip>
               </div>
@@ -695,7 +693,7 @@ export function HyperagenticGrillingTreeBlock({
                 type="text"
                 value={direction}
                 onChange={(e) => setDirection(e.target.value)}
-                placeholder={`Steer "${selectedNode.label}" in a specific direction (e.g. "compare CLI vs MCP" or "focus on token budget")…`}
+                placeholder={`What to look at, for example: compare a CLI with an MCP server`}
                 className="at-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
               />
               <AgentChoice
@@ -719,16 +717,16 @@ export function HyperagenticGrillingTreeBlock({
             <div className="space-y-2 pt-1">
               <div className="at-text-muted flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider uppercase">
                 <HelpCircle className="h-3.5 w-3.5" />
-                Open Questions for this Branch ({branchQuestions.length})
+                Open questions in this branch ({branchQuestions.length})
               </div>
               {renderQuestions?.(branchQuestions)}
             </div>
           ) : (
             <p className="at-text-muted text-xs">
-              No open questions yet for this branch — click{" "}
-              <span className="font-semibold">Grill &amp; Expand Branch</span>{" "}
-              or <span className="font-semibold">Steer</span> to generate
-              targeted questions and grow this direction.
+              No open questions in this branch. Choose{" "}
+              <span className="font-semibold">Grill this branch</span> to get
+              some, or say what to look at and choose{" "}
+              <span className="font-semibold">Steer</span>.
             </p>
           )}
         </div>

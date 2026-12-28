@@ -21,18 +21,18 @@ import type { ClientSnapshot } from "../api.ts";
 import { resolvePlaybookViews } from "../block-registry.ts";
 import { MarkdownViewer } from "./MarkdownViewer.tsx";
 
-interface IterationsHistoryViewProps {
+interface IterationsViewProps {
   readonly iterations: readonly Iteration[];
   readonly records: CollectionRecordsMap;
   readonly playbook: Playbook;
   readonly snapshot?: ClientSnapshot;
   readonly selectedIterationId?: string;
-  readonly selectedArchivePhase?: PhaseId;
+  readonly selectedPhase?: PhaseId;
   readonly selectedPageSlug?: string;
   readonly onNavigate?: (
     iterationId?: string,
     pageSlug?: string,
-    archivePhase?: PhaseId,
+    iterationPhase?: PhaseId,
   ) => void;
   readonly settledCount?: number;
   readonly onCloseIteration?: () => void;
@@ -149,18 +149,18 @@ function StageCard({
   );
 }
 
-export function IterationsHistoryView({
+export function IterationsView({
   iterations,
   records,
   playbook,
   snapshot,
   selectedIterationId,
-  selectedArchivePhase,
+  selectedPhase,
   selectedPageSlug,
   onNavigate,
   settledCount = 0,
   onCloseIteration,
-}: IterationsHistoryViewProps) {
+}: IterationsViewProps) {
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
     () =>
       new Set(
@@ -200,7 +200,7 @@ export function IterationsHistoryView({
               className="at-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Iteration #{iter.number}
+              Back to iteration #{iter.number}
             </button>
             <span className="at-subtle border px-1.5 py-0.5 font-mono text-[10px] uppercase">
               {page.phase}
@@ -229,17 +229,17 @@ export function IterationsHistoryView({
   }
 
   // Selected archived phase cover view
-  if (selectedIterationId && selectedArchivePhase && !selectedPageSlug) {
+  if (selectedIterationId && selectedPhase && !selectedPageSlug) {
     const iter = iterations.find((i) => i.id === selectedIterationId);
     if (iter) {
       const phaseSnap = iter.phaseSnapshots?.find(
-        (ph) => ph.id === selectedArchivePhase,
+        (ph) => ph.id === selectedPhase,
       );
       const phaseLabel =
         phaseSnap?.label ??
-        playbook.phases.find((p) => p.id === selectedArchivePhase)?.label ??
-        selectedArchivePhase;
-      const phasePages = iter.pagesByPhase?.[selectedArchivePhase] ?? [];
+        playbook.phases.find((p) => p.id === selectedPhase)?.label ??
+        selectedPhase;
+      const phasePages = iter.pagesByPhase?.[selectedPhase] ?? [];
       const allPages = listIterationPages(iter);
       const connections = buildIterationConnections(allPages);
       const pageBySlug = new Map(allPages.map((p) => [p.slug, p]));
@@ -270,7 +270,7 @@ export function IterationsHistoryView({
               }
             : null,
         );
-      const ArchiveExtras = playbookViews?.archiveStageExtras;
+      const PhaseExtras = playbookViews?.iterationPhaseExtras;
       return (
         <div
           className="mx-auto max-w-4xl space-y-5 pb-8"
@@ -283,18 +283,18 @@ export function IterationsHistoryView({
               className="at-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Iteration #{iter.number}
+              Back to iteration #{iter.number}
             </button>
             <span className="at-subtle border px-1.5 py-0.5 font-mono text-[10px] uppercase">
-              Archived Phase Cover
+              Phase in an iteration
             </span>
           </div>
 
           <div className="at-surface border p-5">
             <h2 className="text-base font-bold tracking-tight">{phaseLabel}</h2>
             <p className="at-text-muted mt-1 font-mono text-[11px]">
-              Iteration #{iter.number} · {phasePages.length} archived page
-              {phasePages.length === 1 ? "" : "s"}
+              Iteration #{iter.number} · {phasePages.length}{" "}
+              {phasePages.length === 1 ? "page" : "pages"}
             </p>
           </div>
 
@@ -314,11 +314,11 @@ export function IterationsHistoryView({
             </div>
           )}
 
-          {ArchiveExtras && (
+          {PhaseExtras && (
             <div className="empty:hidden">
-              <ArchiveExtras
+              <PhaseExtras
                 iteration={iter}
-                phaseId={selectedArchivePhase}
+                phaseId={selectedPhase}
                 records={records}
                 playbook={playbook}
                 allPages={allPages}
@@ -349,7 +349,7 @@ export function IterationsHistoryView({
   return (
     <div
       className="mx-auto max-w-5xl space-y-5 pb-8"
-      data-atelier-component="iterations-history-view"
+      data-atelier-component="iterations-view"
     >
       <div className="at-surface flex flex-wrap items-center justify-between gap-4 border p-5">
         <div>
@@ -358,17 +358,14 @@ export function IterationsHistoryView({
               className="h-4 w-4"
               style={{ color: "var(--accent-text)" }}
             />
-            <h2 className="text-base font-bold tracking-tight">
-              Iterations / History
-            </h2>
+            <h2 className="text-base font-bold tracking-tight">Iterations</h2>
             <span className="at-subtle border px-1.5 py-0.5 font-mono text-[10px] font-semibold">
-              {iterations.length} archived
+              {iterations.length}
             </span>
           </div>
           <p className="at-text-support mt-1 text-xs">
-            Archived iterations organized dynamically by your Playbook&apos;s
-            phases and Archive Policy. Hover any card to highlight connected
-            artifacts.
+            Finished rounds of work, with the pages of each phase. Point at a
+            page to see which others are linked to it.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -389,7 +386,7 @@ export function IterationsHistoryView({
               className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
             >
               <Archive className="h-3.5 w-3.5" />
-              Close Iteration ({settledCount} settled)
+              Close iteration ({settledCount} settled)
             </button>
           )}
         </div>
@@ -398,8 +395,8 @@ export function IterationsHistoryView({
       {sorted.length === 0 ? (
         <div className="at-subtle border p-8 text-center text-xs">
           <p className="at-text-muted">
-            No archived iterations yet. When pages satisfy the Playbook&apos;s
-            settlement policy, close the iteration to snapshot them here.
+            No iterations yet. When pages are settled, close the iteration to
+            move them here.
           </p>
         </div>
       ) : (
@@ -498,14 +495,14 @@ export function IterationsHistoryView({
                 {isOpen && (
                   <div className="at-border-subtle space-y-4 border-t p-5">
                     {stages.map((stage, idx) => {
-                      const ArchiveExtras = playbookViews?.archiveStageExtras;
-                      if (stage.pages.length === 0 && !ArchiveExtras) {
+                      const PhaseExtras = playbookViews?.iterationPhaseExtras;
+                      if (stage.pages.length === 0 && !PhaseExtras) {
                         return null;
                       }
-                      if (stage.pages.length === 0 && ArchiveExtras) {
+                      if (stage.pages.length === 0 && PhaseExtras) {
                         return (
                           <div key={stage.id} className="empty:hidden">
-                            <ArchiveExtras
+                            <PhaseExtras
                               iteration={iter}
                               phaseId={stage.id}
                               records={records}
@@ -553,9 +550,9 @@ export function IterationsHistoryView({
                                 />
                               ))}
                             </div>
-                            {ArchiveExtras && (
+                            {PhaseExtras && (
                               <div className="mt-3 empty:hidden">
-                                <ArchiveExtras
+                                <PhaseExtras
                                   iteration={iter}
                                   phaseId={stage.id}
                                   records={records}
@@ -575,7 +572,7 @@ export function IterationsHistoryView({
                     {iter.impactSummary && (
                       <div className="at-subtle border p-3 text-xs">
                         <span className="at-text-muted font-mono text-[10px] font-semibold uppercase">
-                          Impact Summary:{" "}
+                          Impact:{" "}
                         </span>
                         <span className="at-text-support">
                           {iter.impactSummary}

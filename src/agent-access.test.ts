@@ -431,7 +431,7 @@ ${extra}`,
     await until("says why", () =>
       tab.state().groups[0]?.reason?.includes("does not offer"),
     );
-    // Your own agent does not get it meanwhile.
+    // The external agent does not get it meanwhile.
     expect(await user.claimNextSignal()).toBeNull();
     await user.savePersonalSettings("editor", { model: "other/model" });
     const editor = await instance();

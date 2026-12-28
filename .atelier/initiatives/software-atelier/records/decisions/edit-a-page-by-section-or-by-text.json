@@ -5,7 +5,7 @@
     "id": "edit-a-page-by-section-or-by-text",
     "title": "Edit a page by section or by text",
     "verdict": "An agent can replace one section of a page, or an exact piece of text in it. If the text occurs more than once, the command fails.",
-    "rationale": "The agent does not have to send the whole page for a small change, and cannot hit the wrong place.\n\n**In the code:** Today this is `atelier patch-page <slug>`, with `--section <heading> --replace <text>` or `--find <old> --replace <new>`. Line numbers were not an option, because they shift with every edit, and models often count them wrong.",
+    "rationale": "The agent does not have to send the whole page for a small change, and cannot hit the wrong place.\n\n**In the code:** This is `atelier page patch <slug>`, with `--section <heading> --replace <text>` or `--find <old> --replace <new>`. Line numbers were not an option, because they shift with every edit, and models often count them wrong.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [],
@@ -20,5 +20,5 @@
       "at": "2026-12-27T18:31:01.560Z"
     }
   },
-  "updatedAt": "2026-12-27T18:45:46.609Z"
+  "updatedAt": "2026-12-28T03:29:48.692Z"
 }

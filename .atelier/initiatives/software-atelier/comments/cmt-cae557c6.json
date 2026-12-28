@@ -19,7 +19,7 @@
     "phase": "discover",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/questions",
+    "urlPath": "/initiatives/software-atelier/views/questions",
     "targetExcerpt": "When is your other project upgraded?",
     "viewport": {
       "width": 624,

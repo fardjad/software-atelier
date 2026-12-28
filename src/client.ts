@@ -51,6 +51,7 @@ export {
   TaskAgentChoice,
   WithAgentChoice,
 } from "./infrastructure/web/client/components/AgentChoice.tsx";
+export { InitiativeLink } from "./infrastructure/web/client/components/AtelierLink.tsx";
 export {
   AwaitedRecordLink,
   recordAnchor,

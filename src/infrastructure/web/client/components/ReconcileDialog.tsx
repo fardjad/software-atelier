@@ -5,7 +5,7 @@ import type { ClientSnapshot } from "../api.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";
 import { AgentChoice } from "./AgentChoice.tsx";
 
-export interface DriftPreviewModalProps {
+export interface ReconcileDialogProps {
   readonly open: boolean;
   readonly snapshot: ClientSnapshot;
   readonly targetLabel: string;
@@ -19,14 +19,14 @@ export interface DriftPreviewModalProps {
   }) => void;
 }
 
-export function DriftPreviewModal({
+export function ReconcileDialog({
   open,
   snapshot,
   targetLabel,
   driftedPages,
   onCancel,
   onConfirm,
-}: DriftPreviewModalProps) {
+}: ReconcileDialogProps) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [focusNote, setFocusNote] = useState("");
   const [agent, setAgent] = useState("");
@@ -54,7 +54,7 @@ export function DriftPreviewModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Align ${targetLabel}`}
+      aria-label={`Reconcile ${targetLabel}`}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
       onClick={onCancel}
     >
@@ -72,12 +72,12 @@ export function DriftPreviewModal({
             />
             <div>
               <h3 className="text-sm font-bold">
-                Align &ldquo;{targetLabel}&rdquo;
+                Reconcile &ldquo;{targetLabel}&rdquo;
               </h3>
               <p className="at-text-muted text-xs">
                 {driftedPages.length > 0
-                  ? `${driftedPages.length} drifted page${driftedPages.length === 1 ? "" : "s"} detected. Uncheck any page you want to skip.`
-                  : "All pages in this scope are currently fresh. You can still emit a manual alignment check."}
+                  ? `An agent compares what you select with everything that it depends on, updates it if needed, and reconciles it.`
+                  : "Nothing here is drifted. You can still ask an agent to check it."}
               </p>
             </div>
           </div>
@@ -145,12 +145,12 @@ export function DriftPreviewModal({
         )}
 
         <label className="at-text-support block text-xs font-semibold">
-          <span className="mb-1 block">Optional focus note</span>
+          <span className="mb-1 block">Note for the agent (optional)</span>
           <input
             type="text"
             value={focusNote}
             onChange={(e) => setFocusNote(e.target.value)}
-            placeholder="e.g. Focus only on the new storage invariants…"
+            placeholder="For example: only look at the new storage format"
             className="at-input w-full px-2.5 py-1.5 font-normal text-xs"
           />
         </label>
@@ -184,8 +184,8 @@ export function DriftPreviewModal({
           >
             <RefreshCw className="h-3.5 w-3.5" />
             {driftedPages.length > 0
-              ? `Align Selected (${selected.size})`
-              : "Align Now"}
+              ? `Reconcile ${selected.size} with an agent`
+              : "Check with an agent"}
           </button>
         </div>
       </div>

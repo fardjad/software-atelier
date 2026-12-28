@@ -102,7 +102,7 @@ export function AtelierImpactView({
                   className="at-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
                 >
                   <Pencil className="h-3.5 w-3.5" />
-                  Edit Measures
+                  Edit measures
                 </button>
               )}
             </div>
@@ -162,7 +162,7 @@ export function AtelierImpactView({
             ) : own.length === 0 ? (
               <p className="at-text-muted text-xs">
                 There are no measures yet. Add them to the plan, or with{" "}
-                <strong>Edit Measures</strong>.
+                <strong>Edit measures</strong>.
               </p>
             ) : (
               <MeasureList measures={own} hints={hints} />

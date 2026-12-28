@@ -42,7 +42,7 @@ import {
   mountContributorRoutes,
   registerExtensionPlaybooks,
 } from "../extensions/workspace-extensions.ts";
-import { parseNavigationUrl } from "./client/navigation.ts";
+import { parseAddress } from "./client/navigation.ts";
 import {
   type ClientAssets,
   createLiveClientAssets,
@@ -705,7 +705,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     if (c.req.path.startsWith("/api/")) {
       return c.json({ error: `Not found: ${c.req.path}` }, 404);
     }
-    if (c.req.method === "GET" && parseNavigationUrl(c.req.path)) {
+    if (c.req.method === "GET" && parseAddress(c.req.path)) {
       const nonce = randomBytes(18).toString("base64");
       c.header("Cache-Control", "no-store");
       c.header(

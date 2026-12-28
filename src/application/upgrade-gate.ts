@@ -488,7 +488,7 @@ function finish(
     );
   }
   steps.push(
-    `Run \`atelier validate --strict --workspace ${stored.dir}\`. If it shows a text like this one again, follow it for what is left.`,
+    `Run \`atelier validate --strict --workspace ${stored.dir}\`. ${stored.initiatives.length > 1 ? "It checks the open initiative, so run it once more for each other one, with `--initiative <id>`. " : ""}If it shows a text like this one again, follow it for what is left.`,
   );
   if (drifting.length > 0) {
     steps.push(

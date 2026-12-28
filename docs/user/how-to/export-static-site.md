@@ -16,7 +16,7 @@ The command writes:
 
 If the code of an extension cannot be built, the command stops with the reason.
 
-All asset URLs are relative (`./assets/...`), and static navigation stores the active route in query parameters (`?initiative=...&route=...`), so the bundle works under any repository subpath without server-side routing.
+All asset URLs are relative (`./assets/...`), so the site works in any subfolder. An address in it has the same form as in the web app, but in a parameter, because a static server only knows real files. For example, `/initiatives/billing/pages/goals#scope` is `?route=/initiatives/billing/pages/goals#scope`. Links between pages work in both.
 
 ## Publish with GitHub Pages
 

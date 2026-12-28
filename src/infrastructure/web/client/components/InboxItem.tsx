@@ -121,8 +121,8 @@ export function InboxItem({
         <button
           type="button"
           onClick={onRemove}
-          title="Remove update"
-          aria-label="Remove update"
+          title="Remove message"
+          aria-label="Remove message"
           className="at-text-muted shrink-0 p-0.5 hover:opacity-70"
         >
           <X className="h-3.5 w-3.5" />

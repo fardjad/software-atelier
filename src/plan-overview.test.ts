@@ -384,7 +384,7 @@ describe("a plan that several agents share", () => {
     expect(await plan.reports()).toHaveLength(2);
   });
 
-  test("a single step, and a plan that your own agent does, create no report", async () => {
+  test("a single step, and a plan that the external agent does, create no report", async () => {
     const plan = await share();
     expect(await plan.post("plan/execute", { stepIds: ["a"] })).toBe(201);
     await plan.end("a");

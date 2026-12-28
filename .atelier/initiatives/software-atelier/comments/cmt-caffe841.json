@@ -20,7 +20,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/pages/02-core-vs-playbook-inventory",
+    "urlPath": "/initiatives/software-atelier/iterations/iter-8f727d95/pages/02-core-vs-playbook-inventory",
     "targetExcerpt": "1 4 collection link strips (decisions-ledger, discovery-input, diagrams-canvas, glossary-table) Each renders a 1-line bar jumping to a sidebar view. Replace all 4 with 1 generic Core collection-link block usable by any Playbook collection. Let each Playbook register its own link-strip blocks (or drop them in favor of sidebar nav).",
     "viewport": {
       "width": 1672,

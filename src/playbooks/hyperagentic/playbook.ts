@@ -60,24 +60,23 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
       id: "discover",
       label: "1. Discover",
       shortLabel: "Discover",
-      description:
-        "Problem-only brief, evidence sources, and baseline reality.",
+      description: "What the problem is, and the evidence for it.",
       order: 10,
       defaultEnabled: true,
       cover: {
-        goal: "Establish strictly problem-side clarity: what pain exists, who is affected, current failure modes, and observable baseline reality, without any solution.",
+        goal: "Understand the problem: what is wrong today, who it affects, and how often it happens. Solutions come later.",
         instructions:
-          "Capture sources and ground the problem brief in real repo facts. Move solution bets and design decisions to Discuss & Decide.",
+          "Collect sources, and base the problem brief on facts from the project. Move solutions and decisions to the phase Discuss.",
         outcomes: [
-          "Problem brief grounded in observable current reality (no premature solutions)",
-          "Supporting evidence and codebase references captured in Sources",
-          "All discovery ambiguities resolved via Open Questions",
+          "A problem brief that describes what you can observe today, without solutions",
+          "Evidence and places in the code, saved as sources",
+          "No open questions about the problem",
         ],
       },
       completionCriteria: [
         {
           id: "discover-problem-brief",
-          label: "Problem Brief drafted",
+          label: "There is a problem brief",
           rule: {
             kind: "page-type-progressed",
             pageType: "problem-brief",
@@ -86,7 +85,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "discover-sources",
-          label: "At least 1 evidence source captured",
+          label: "There is at least one source",
           rule: {
             kind: "collection-min-count",
             collection: "sources",
@@ -95,7 +94,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "discover-questions",
-          label: "No open discovery questions remaining",
+          label: "No open questions in this phase",
           rule: {
             kind: "collection-field-zero",
             collection: "questions",
@@ -108,25 +107,26 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
     },
     {
       id: "discuss",
-      label: "2. Discuss & Decide",
+      label: "2. Discuss",
       shortLabel: "Discuss",
-      description: "Ambiguities, grilling, tradeoffs, and decisions.",
+      description: "Questions, grilling, tradeoffs, and decisions.",
       order: 20,
       defaultEnabled: false,
       cover: {
-        goal: "Define solution direction, grill tradeoffs, and settle one-way-door decisions linked back to Discover problem(s).",
+        goal: "Choose the direction of the solution, grill the tradeoffs, and make the decisions that are hard to reverse.",
         instructions:
-          "Link every solution and decision page back to Discover via dependsOn or page:<slug>. Triage by reversal cost.",
+          "Link each page about a solution or decision to its problem in Discover, with dependsOn or page:<slug>. Start with the one-way doors.",
         outcomes: [
-          "Solution direction, constraints, and quantifiable measures linked to Discover problem(s)",
-          "One-way doors explicitly decided with verdict and rationale",
-          "Zero open decision questions remaining",
+          "The direction of the solution, its constraints, and its measures, linked to a problem from Discover",
+          "A verdict and the reasons for each one-way door",
+          "No open questions about decisions",
         ],
       },
       completionCriteria: [
         {
-          id: "discuss-hypotheses",
-          label: "Solution Direction & quantifiable measures defined",
+          id: "discuss-measures",
+          label:
+            "There is a page with the direction of the solution and its measures",
           rule: {
             kind: "page-type-progressed",
             pageType: "solution-measures",
@@ -135,7 +135,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "discuss-log",
-          label: "Decision Log page drafted",
+          label: "There is a decision log",
           rule: {
             kind: "page-type-progressed",
             pageType: "decision-log",
@@ -144,7 +144,8 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "discuss-linked-to-problem",
-          label: "Solutions & decisions connected to a Discover problem",
+          label:
+            "Solutions and decisions are linked to a problem from Discover",
           rule: {
             kind: "linked-to-phase",
             sourcePhases: ["discover"],
@@ -153,7 +154,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "discuss-decisions",
-          label: "Structured verdicts recorded",
+          label: "There is at least one decision",
           rule: {
             kind: "collection-min-count",
             collection: "decisions",
@@ -162,7 +163,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "discuss-questions",
-          label: "No open decision questions remaining",
+          label: "No open questions in this phase",
           rule: {
             kind: "collection-field-zero",
             collection: "questions",
@@ -175,25 +176,25 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
     },
     {
       id: "model",
-      label: "3. Model & Design",
+      label: "3. Model",
       shortLabel: "Model",
-      description: "Ubiquitous language, invariants, diagrams, boundaries.",
+      description: "Terms, invariants, diagrams, and boundaries.",
       order: 30,
       defaultEnabled: false,
       cover: {
-        goal: "Shape the domain model, ubiquitous language, and architectural boundaries.",
+        goal: "Define the terms, the domain model, and the boundaries of the architecture.",
         instructions:
-          "State invariants as falsifiable rules, capture bounded-context terms in Glossary, and add interactive diagrams.",
+          "Write each invariant so that a check can show if it is broken. Add terms to the glossary, and draw diagrams.",
         outcomes: [
-          "Canonical entities, contracts, and falsifiable invariants",
+          "Entities, contracts, and invariants that can be checked",
           "A clear glossary and current diagrams",
-          "Executable architectural fitness functions",
+          "Tests that fail if somebody breaks the architecture",
         ],
       },
       completionCriteria: [
         {
-          id: "model-domain-doc",
-          label: "Domain Model & Invariants drafted",
+          id: "model-domain",
+          label: "There is a domain model with invariants",
           rule: {
             kind: "page-type-progressed",
             pageType: "domain-model",
@@ -201,8 +202,8 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
           },
         },
         {
-          id: "model-boundaries-doc",
-          label: "Use Cases & Boundaries drafted",
+          id: "model-boundaries",
+          label: "There is a page about the architecture and its boundaries",
           rule: {
             kind: "page-type-progressed",
             pageType: "architecture-boundaries",
@@ -211,7 +212,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "model-glossary",
-          label: "Ubiquitous language captured (>= 1 glossary term)",
+          label: "There is at least one term in the glossary",
           rule: {
             kind: "collection-min-count",
             collection: "glossary",
@@ -220,7 +221,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "model-diagrams",
-          label: "At least 1 architecture/domain diagram created",
+          label: "There is at least one diagram",
           rule: {
             kind: "collection-min-count",
             collection: "diagrams",
@@ -234,25 +235,24 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
       id: "plan",
       label: "4. Plan",
       shortLabel: "Plan",
-      description:
-        "Executable specification with invariants, constraints, and checks.",
+      description: "What to build, and how to check it.",
       order: 40,
       defaultEnabled: true,
       cover: {
         goal: "Write a small plan that says what must hold, run its checks, keep the documentation of the project up to date, and record what came of it.",
         instructions:
-          "Keep only unexecuted steps active. Always account for updating affected project documentation (README, docs/, references, API/CLI docs) alongside code changes. Run all checks, submit a build report, and record the measures in Atelier Impact.",
+          "Keep only steps that are not done yet. If the code changes, include the documentation that it affects, such as the README. Run all checks, submit a build report, and record the measures in Atelier Impact.",
         outcomes: [
-          "Plan with invariants, constraints, documentation updates, and deterministic checks",
-          "Affected project documentation updated alongside implementation changes",
+          "A plan with steps, invariants, constraints, and checks",
+          "Documentation that matches the code",
           "A build report with all checks passed",
           "Measures recorded, so that settled pages can be archived",
         ],
       },
       completionCriteria: [
         {
-          id: "plan-doc",
-          label: "Plan page drafted",
+          id: "plan-page",
+          label: "There is a page for the plan",
           rule: {
             kind: "page-type-progressed",
             pageType: "executable-plan",
@@ -261,7 +261,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "plan-checks",
-          label: "Deterministic verification checks defined (>= 1)",
+          label: "The plan has at least one check",
           rule: {
             kind: "collection-field-present",
             collection: "plan",
@@ -271,7 +271,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
         },
         {
           id: "plan-report",
-          label: "Build report submitted, and it passed",
+          label: "There is a build report, and it passed",
           rule: {
             kind: "collection-field-present",
             collection: "report",
@@ -306,7 +306,7 @@ Changing the verdict of an accepted decision needs a new approval. Never treat s
 
 Replacing a decision: before you record a decision, search the accepted ones for the same topic. If the new one contradicts or replaces an old one, tell the user which, and ask. Then save the old one with \`"status": "replaced"\` and \`"replacement": {"by": ["<decision-id>"], "approval": {...}}\`, or with a \`reason\` if nothing replaces it, for example because its work is finished. The approval is what the user said about replacing it. Keep the verdict as it was. Never follow a replaced decision. Pages and decisions that depend on it have to be checked, and \`atelier validate\` lists them.
 
-After a decision is accepted or changed, run \`atelier hyperagentic incorporate-decision\` to change the pages that it affects, or \`atelier hyperagentic request-decision-task\` if another agent should do that. If it changes again during an \`apply-decision\` task, that task is withdrawn and a new one is sent. A built-in agent that records a decision always requests the task. \`atelier artifact get record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
+After a decision is accepted or changed, run \`atelier hyperagentic incorporate-decision\` to change the pages that it affects, or \`atelier hyperagentic request-decision-task\` if another agent should do that. If it changes again during an \`apply-decision\` task, that task is withdrawn and a new one is sent. A built-in agent that records a decision always sends the task. \`atelier artifact get record:decisions:<id>\` returns the decision, its \`revision\`, and the pages that depend on it in \`directDownstreams\`. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
 
 Grilling a page: if the user asks for it, run \`atelier hyperagentic start-grilling\`. Each round is a task with the action \`grill\` and the source \`grilling\`. Do what its message says, then run \`atelier hyperagentic save-grilling-round\` and finish the task. Atelier waits for the answers and sends the next round. It ends when an agent that has not seen the page before finds nothing. If you get that check and know the page already, give it to an agent without your context, such as a subagent. A \`grill\` task without this source is a single round.
 

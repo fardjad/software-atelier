@@ -22,7 +22,7 @@
     "architectureLens": "ports-and-adapters",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/",
+    "urlPath": "/initiatives/software-atelier",
     "targetExcerpt": "Solve the linear-chat planning bottleneck by shipping Software Atelier as a self-contained Bun/TypeScript Agent Skill combining a Playbook-driven Initiative workspace with a receiver-agnostic signal loop",
     "viewport": {
       "width": 2310,

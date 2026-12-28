@@ -181,7 +181,7 @@ export interface Controller {
 
 export function createController(options: {
   readonly app: AppLink;
-  /** Null as long as nothing can run an agent. All tasks then stay with your own agent. */
+  /** Null as long as nothing can run an agent. All tasks then stay with the external agent. */
   readonly startInstance: StartInstance | null;
   readonly access: (setup: ControllerSetup) => ModelAccesses;
   readonly trust?: (setup: ControllerSetup) => Promise<ProjectTrust>;
@@ -278,7 +278,7 @@ export function createController(options: {
     for (const { name, data } of unsent.splice(0)) app.tell(name, data);
   };
 
-  /** The roles that run, so that the web app sends their tasks here and not to your own agent. */
+  /** The roles that run, so that the web app sends their tasks here and not to the external agent. */
   const activeRoles = (): readonly Role[] =>
     startInstance
       ? (setup?.roles ?? []).filter(

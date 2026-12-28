@@ -44,11 +44,11 @@ type ScopePreset =
   | { readonly id: "page"; readonly label: string; readonly slug: string };
 
 const KIND_LABELS: Readonly<Record<string, string>> = {
-  doc: "Docs",
+  docs: "Documentation",
   page: "Pages",
   record: "Records",
   comment: "Comments",
-  iteration: "Archive",
+  iteration: "Iterations",
 };
 
 function kindIcon(kind: SearchRecordKind) {
@@ -115,7 +115,7 @@ export function GlobalSearchModal({
   const presets = useMemo<readonly ScopePreset[]>(() => {
     const list: ScopePreset[] = [{ id: "all", label: "Everything" }];
     if (docsReport?.configured) {
-      list.push({ id: "docs", label: "All docs" });
+      list.push({ id: "docs", label: "Documentation" });
       const folderPrefix =
         initialDocPathPrefix ??
         (selectedView.kind === "docs" && selectedView.docPath
@@ -141,7 +141,7 @@ export function GlobalSearchModal({
     if (selectedView.kind === "page") {
       list.push({
         id: "tree",
-        label: "This page tree",
+        label: "This page and those under it",
         slug: selectedView.slug,
       });
       list.push({
@@ -270,7 +270,7 @@ export function GlobalSearchModal({
             type="text"
             value={query}
             onChange={(ev) => setQuery(ev.target.value)}
-            placeholder="Search docs, pages, records, comments, archive..."
+            placeholder="Search pages, records, comments, iterations, and documentation…"
             className="w-full bg-transparent text-sm outline-none"
           />
           {query && (
@@ -316,7 +316,7 @@ export function GlobalSearchModal({
             </button>
           ))}
           <select
-            aria-label="Filter by artifact kind"
+            aria-label="Kind of result"
             value={selectedKind}
             onChange={(ev) =>
               setSelectedKind(ev.target.value as SearchRecordKind | "all")
@@ -335,12 +335,12 @@ export function GlobalSearchModal({
         <div className="flex-1 overflow-y-auto p-2">
           {!query.trim() ? (
             <div className="at-text-muted px-3 py-8 text-center text-xs">
-              Type to search across docs and workspace artifacts. Use ↑/↓ and
-              Enter to jump directly to a matching section.
+              Type to search. Choose a result with ↑ and ↓, and open it with
+              Enter.
             </div>
           ) : groups.length === 0 ? (
             <div className="at-text-muted px-3 py-8 text-center text-xs">
-              No matches for "{query}" in the current scope.
+              Nothing found for "{query}" here.
             </div>
           ) : (
             <div className="space-y-2">

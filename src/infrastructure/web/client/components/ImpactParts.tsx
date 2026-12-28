@@ -45,25 +45,25 @@ const OUTCOMES: Record<
   }
 > = {
   validated: {
-    label: "It Worked",
+    label: "It worked",
     bg: "var(--positive-subtle)",
     border: "var(--positive-text)",
     fg: "var(--positive-text)",
   },
   partial: {
-    label: "Partly Worked",
+    label: "Partly worked",
     bg: "var(--warn-subtle)",
     border: "var(--warn-border)",
     fg: "var(--warn-text)",
   },
   "not-validated": {
-    label: "It Did Not Work",
+    label: "It did not work",
     bg: "var(--danger-subtle)",
     border: "var(--danger-text)",
     fg: "var(--danger-text)",
   },
   "insufficient-data": {
-    label: "Not Enough Results Yet",
+    label: "Not enough results yet",
     bg: "var(--bg-subtle)",
     border: "var(--border-default)",
     fg: "var(--text-support)",
@@ -204,17 +204,17 @@ export function PhaseCommentsChart({
             className="h-4 w-4"
             style={{ color: "var(--accent-text)" }}
           />
-          Where Feedback Landed
+          Comments in each phase
         </h3>
         <span className="at-text-muted text-xs">
           {highLeverageSharePercent === null
             ? "No comments yet"
-            : `${highLeverageSharePercent}% upstream`}
+            : `${highLeverageSharePercent}% in early phases`}
         </span>
       </div>
       <p className="at-text-muted mt-1 text-xs leading-relaxed">
-        Comments in high-leverage upstream phases catch design issues while they
-        are still cheap to fix.
+        Comments in early phases find problems while they are still cheap to
+        fix.
       </p>
 
       <div className="mt-5 space-y-3.5">
@@ -293,21 +293,21 @@ export function ClaimTimeChart({
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Clock className="h-4 w-4" style={{ color: "var(--accent-text)" }} />
-          Signal Response Speed
+          How long signals waited
         </h3>
         <span className="at-text-muted text-xs tabular-nums">
-          median {formatMs(report.numbers.medianTimeToClaimMs)} · p90{" "}
+          median {formatMs(report.numbers.medianTimeToClaimMs)} · 9 of 10 within{" "}
           {formatMs(report.numbers.p90TimeToClaimMs)}
         </span>
       </div>
       <p className="at-text-muted mt-1 text-xs leading-relaxed">
-        How quickly the listening agent picked up each signal from the UI
-        (dashed line = 5 s target).
+        The time until an agent took each signal. The dashed line is the target
+        of 5 s.
       </p>
 
       {points.length === 0 ? (
         <div className="at-subtle at-text-muted mt-5 border border-dashed p-8 text-center text-xs">
-          No workspace signals recorded yet.
+          No signals yet.
         </div>
       ) : (
         <svg
@@ -463,7 +463,7 @@ export function CheckMeasuresButton({
           className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
         >
           <Sparkles className="h-3.5 w-3.5" />
-          Check Measures with Agent
+          Check measures with an agent
         </button>
       )}
     </WithAgentChoice>
@@ -684,10 +684,10 @@ export function MeasureEditor({
               className="at-input w-full px-2.5 py-2 text-xs"
             >
               <option value="auto">From the measures</option>
-              <option value="validated">It Worked</option>
-              <option value="partial">Partly Worked</option>
-              <option value="not-validated">It Did Not Work</option>
-              <option value="insufficient-data">Not Enough Results Yet</option>
+              <option value="validated">It worked</option>
+              <option value="partial">Partly worked</option>
+              <option value="not-validated">It did not work</option>
+              <option value="insufficient-data">Not enough results yet</option>
             </select>
           </label>
         </div>
@@ -761,7 +761,7 @@ export const impactTilesOf = ({
   numbers,
 }: EvaluatedImpact): readonly ImpactTile[] => [
   {
-    label: "Early Comments",
+    label: "Early comments",
     value:
       numbers.highLeverageSharePercent === null
         ? "—"
@@ -769,12 +769,12 @@ export const impactTilesOf = ({
     detail: `${numbers.highLeverageComments} of ${numbers.humanCommentsTotal} comments`,
   },
   {
-    label: "Usual Wait",
+    label: "Usual wait",
     value: formatMs(numbers.medianTimeToClaimMs),
     detail: `${numbers.signalLatencies.length} signals measured`,
   },
   {
-    label: "Up to Date",
+    label: "Up to date",
     value: `${numbers.upToDateCount}/${numbers.driftTotal}`,
     detail:
       numbers.driftedCount === 0

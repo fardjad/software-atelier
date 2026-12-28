@@ -22,7 +22,7 @@
     "phase": "model",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/pages/05-cli-and-persistence-design",
+    "urlPath": "/initiatives/software-atelier/iterations/iter-8f727d95/pages/05-cli-and-persistence-design",
     "targetExcerpt": "├── playbooks/*.yaml # Project-local declarative playbooks ├── templates/*.yaml # Project-local template overrides",
     "viewport": {
       "width": 1672,

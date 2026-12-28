@@ -5,7 +5,7 @@
 import type { DataUpgrade } from "../model/index.ts";
 
 /** The version of the data that Core stores. It does not change with every release. */
-export const CORE_DATA_VERSION = 6;
+export const CORE_DATA_VERSION = 7;
 
 /**
  * `git` is about the files in Git, and `local` about the files in `.local/` that all initiatives
@@ -136,5 +136,30 @@ export const CORE_UPGRADES: readonly CoreUpgrade[] = [
 - The ids \`core\` and \`atelier\` are not allowed for a Playbook or an extension.
 - The embedded Playbook: \`DEFAULT_HYPERAGENTIC_PLAYBOOK\` is now \`HYPERAGENTIC_PLAYBOOK\`, \`DEFAULT_PAGE_TEMPLATES\` is \`HYPERAGENTIC_PAGE_TEMPLATES\`, and the type \`DiscoverySource\` is \`Source\`.
 - Other types: \`ArchiveCloseContext\` is now \`IterationCloseContext\`, \`ArchiveCloseResult\` is \`IterationCloseResult\`, and \`WorkspaceServerExtensionContext\` is \`PlaybookServerContext\`. The result of \`discoverWorkspaceExtensions\` has no \`serverModules\` any more, but each of its \`entries\` has a \`serverModule\`. \`saveKnownTools\` of \`AtelierService\` is now \`changeKnownTools\`, \`readAnswer\` is \`readAnswers\`, and \`workspaceDirName\` of a \`ClientSnapshot\` is gone.`,
+  },
+  {
+    to: 7,
+    git: `
+- An address of the browser now names its initiative. In \`initiatives/<id>/\`, change addresses that start with \`/pages/\`, \`/phases/\`, \`/views/\`, \`/archive\`, \`/impact\`, or \`/agents\`. Put \`/initiatives/<id>\` in front, and change \`/archive\` to \`/iterations\`. For example, \`/archive/iter-1/pages/goals#scope\` becomes \`/initiatives/<id>/iterations/iter-1/pages/goals#scope\`. Addresses that start with \`/docs\` stay.
+  - \`/pages/<page>\` can lead to a page that is only in an iteration now. If \`pages/<page>.md\` does not exist, use \`/initiatives/<id>/iterations/<iteration>/pages/<page>\`, with the iteration that has this \`slug\` in its \`pagesByPhase\`. If there are several, use the one with the highest \`number\`. If there is none, only put \`/initiatives/<id>\` in front.
+  - Change the links in \`pages/*.md\`, in the \`body\` of the pages in \`iterations/*.json\`, and in \`records/\`, such as \`[Agents](/agents)\`. Leave an address that is not the target of a link, such as an example in a table or in code. Files and routes, such as \`.atelier/initiatives/<id>/pages/\` and \`/api/…\`, are not addresses of the browser.
+  - In \`comments/*.json\`, change every \`urlPath\` by the same rules, also the one for pages that are only in an iteration. There, \`/\` becomes \`/initiatives/<id>\`.
+- In \`comments/*.json\`, a part of the screen can have a new name. Change it in every \`selector\` and \`containerComponent\`: \`template-document-view\` to \`page-view\`, \`iterations-history-view\` to \`iterations-view\`, \`iterations-history-nav\` to \`iterations-nav\`, \`impact-report-nav\` to \`impact-nav\`, \`confirm-absorb-btn\` to \`confirm-primary-btn\`, and \`discovery-sources-view\` to \`sources-view\`.
+- Commands of the CLI have new names. Change the old ones in \`pages/*.md\`, in \`systemInstructions\` and \`additionalInstructions\` in \`roles/*.json\`, and in records that still apply: the plan, open questions, decisions that are not replaced, and diagrams. Answered questions, iterations, and results of finished steps stay, because they tell what happened. Also leave a text that is about the old names, such as a table that compares them with the new ones.
+  - Pages: \`list-pages\`, \`get-page\`, \`upsert-page\`, \`patch-page\`, and \`delete-page\` are \`page list\`, \`page get\`, \`page upsert\`, \`page patch\`, and \`page delete\`. \`scaffold-docs\` is \`page scaffold\`, and \`context --for <id>\` is \`artifact get <id>\`.
+  - Records: \`record <list|get|upsert|delete> --collection <name>\` is \`<playbook> record <list|get|upsert|delete> <name>\`, with the \`playbookId\` that the initiative has after the whole upgrade. For the embedded Playbook that is \`hyperagentic\`. An \`--id\` after \`get\` or \`delete\` has no flag any more. For example, \`atelier record upsert --collection report --id default --json …\` is \`atelier hyperagentic record upsert report --json …\`. The plan and the report need no id.
+  - Operations of a Playbook: \`operation run <name>\` is \`<playbook> <name>\`, and \`operation describe <name>\` is \`<playbook> <name> --help\`. Those of Core, such as \`apply-change-set\`, stay.
+  - Initiatives: \`list-initiatives\`, \`new-initiative\`, and \`use-initiative\` are \`initiative list\`, \`initiative create\`, and \`initiative open\`. \`update-config\` is \`initiative update\`, and \`snapshot\` is \`initiative get\`.
+  - Signals: \`ack\`, \`renew\`, and \`release\` are \`signal finish\`, \`signal renew\`, and \`signal release\`, and \`--lease\` is \`--claim-for\`. \`overview\` is \`result list\`, and \`result <step>\` is \`result get <step>\`.
+  - Others: \`archive close\` is \`iteration close\`. \`list-iterations\` and \`archive list\` are \`iteration list\`. \`impact-report\` and \`save-impact-report\` are \`impact get\` and \`impact save\`. \`list-playbooks\` is \`playbook list\`, and \`list-templates\` is \`<playbook> template list\`. \`agents tools\` and \`agents set-tools\` are \`role tools\` and \`role set-tools\`. \`agents list\` is \`role list\` for the roles, and \`agent list\` for external agents. \`export-static\` is \`export\`. \`migrate\` is gone.
+- Do not change \`updatedAt\` of a page.`,
+    local: `
+- In \`.local/signals.json\`, change every \`urlPath\` in the same way as in the comments. The \`initiative\` of a signal is a local name, such as \`shop-20261219T185606388Z\`. The address only has the id in it, such as \`/initiatives/shop\`. Change the names of parts of the screen as well.
+- In \`.local/signals.json\`, change the old commands and addresses in the \`message\` of tasks that are \`ready\`, \`running\`, or \`waiting\`, as in the pages.
+- In \`.local/agents/personal.json\`, change the old commands in the same two fields, if a role has them.`,
+    extensions: `
+- Addresses: a link in the texts of an extension names the initiative too, such as \`/initiatives/<initiative>/views/decisions\`. In the browser, use the component \`InitiativeLink\`, which adds the initiative that the tab shows: \`<InitiativeLink path="/views/decisions">\`.
+- In the browser, \`onOpenArchive\` is now \`onOpenIterations\` and \`archiveStageExtras\` is \`iterationPhaseExtras\`.
+- Commands in the texts of an extension: use the names from the list above.`,
   },
 ];

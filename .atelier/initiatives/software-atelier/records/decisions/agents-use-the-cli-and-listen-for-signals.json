@@ -5,7 +5,7 @@
     "id": "agents-use-the-cli-and-listen-for-signals",
     "title": "Your own agents use the CLI",
     "verdict": "Agents that you run yourself read and change the workspace only through the `atelier` CLI, and get their work from `atelier listen`. Built-in agents get tools from Atelier that do the same things. There is no MCP server for now.",
-    "rationale": "The CLI works with every coding agent and in scripts, without any setup. Built-in agents run inside Atelier, so they do not need a command for each step. In both cases, the same checks apply.\n\n**In the code:** Your own agent, such as Claude Code, runs commands like `atelier upsert-page` and waits with `atelier listen`. Built-in agents have `atelier_*` tools (`src/application/agent-tools.ts`). Both end in the same service (`src/application/atelier-service.ts`), so validation and approvals are checked in one place.",
+    "rationale": "The CLI works with every coding agent and in scripts, without any setup. Built-in agents run inside Atelier, so they do not need a command for each step. In both cases, the same checks apply.\n\n**In the code:** An external agent, such as Claude Code, runs commands like `atelier page upsert` and waits with `atelier listen`. Built-in agents have `atelier_*` tools (`src/application/agent-tools.ts`). Both end in the same service (`src/application/atelier-service.ts`), so validation and approvals are checked in one place.",
     "reversalCost": "one-way",
     "status": "accepted",
     "dependsOn": [
@@ -22,5 +22,5 @@
       "at": "2026-12-27T18:30:58.738Z"
     }
   },
-  "updatedAt": "2026-12-27T18:42:30.881Z"
+  "updatedAt": "2026-12-28T03:29:48.164Z"
 }

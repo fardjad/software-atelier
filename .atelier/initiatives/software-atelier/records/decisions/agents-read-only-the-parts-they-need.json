@@ -5,7 +5,7 @@
     "id": "agents-read-only-the-parts-they-need",
     "title": "Agents read only the parts they need",
     "verdict": "An agent can read a short outline, a single page or record, or one of them with everything that is linked to it. It never has to read the whole workspace.",
-    "rationale": "The whole workspace was 335 KB for each read. An outline is less than 2 KB.\n\n**In the code:** Today these are `atelier outline`, `get-page` and `record get` for one item, and `context --for <id>` for an item with what is linked to it. The plan One language everywhere renames some of them.",
+    "rationale": "The whole workspace was 335 KB for each read. An outline is less than 2 KB.\n\n**In the code:** These are `atelier outline`, `atelier page get` and `atelier hyperagentic record get` for one page or record, and `atelier artifact get <id>` for one with everything that is linked to it.",
     "reversalCost": "cheap",
     "status": "accepted",
     "dependsOn": [],
@@ -20,5 +20,5 @@
       "at": "2026-12-27T18:31:01.260Z"
     }
   },
-  "updatedAt": "2026-12-27T18:45:17.477Z"
+  "updatedAt": "2026-12-28T03:29:48.419Z"
 }

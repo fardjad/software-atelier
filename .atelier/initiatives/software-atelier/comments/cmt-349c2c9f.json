@@ -12,7 +12,7 @@
   "context": {
     "phase": "plan",
     "selfDev": false,
-    "urlPath": "/agents",
+    "urlPath": "/initiatives/software-atelier/agents",
     "viewport": {
       "width": 1520,
       "height": 860

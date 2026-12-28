@@ -13,11 +13,11 @@ summary: "An idea: store oversized tool results and give the agent a short
 updatedAt: 2026-12-27T22:56:26.745Z
 ---
 
-Addresses large outputs that fill the context, from the list of [what is left](page:open-problems). It only applies to the [built-in agents](/archive/iter-2dbfc48b/pages/solution-agent-workers).
+Addresses large outputs that fill the context, from the list of [what is left](page:open-problems). It only applies to the [built-in agents](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-workers).
 
 ## What is decided
 
-Atelier uses what Pi does and does not shorten outputs itself for now. When an agent expects a lot of output, it sends the [researcher](/archive/iter-2dbfc48b/pages/solution-agent-workers) and gets a short answer.
+Atelier uses what Pi does and does not shorten outputs itself for now. When an agent expects a lot of output, it sends the [researcher](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-workers) and gets a short answer.
 
 ## What Pi already does
 

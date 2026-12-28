@@ -20,7 +20,7 @@
     "phase": "discover",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/decisions",
+    "urlPath": "/initiatives/software-atelier/views/decisions",
     "targetExcerpt": "A Playbook can design three screens itself: the overview of an initiative, the cover of a phase, and Atelier Impact. For each one that its author does not design, Core shows a plain screen of its own. Core always provides everything around them, such as the header, the sidebar, and the addresses.",
     "viewport": {
       "width": 1520,

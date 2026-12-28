@@ -19,7 +19,7 @@
     "architectureLens": "ports-and-adapters",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/",
+    "urlPath": "/initiatives/software-atelier",
     "targetExcerpt": "Hexagonal Architecture & Flat Sharp-Corner Design System NOTE Reference repo hexagonal Bun/TypeScript reference architecture: hexagonal layers (infrastructure -> application -> model), Bun + TypeScript + Tailwind v4 + Biome/dprint, flat sharp-corner UI (border-radius: 0, no drop shadows) with light-dark() semantic tokens and system/light/dark theme switcher.",
     "viewport": {
       "width": 1672,

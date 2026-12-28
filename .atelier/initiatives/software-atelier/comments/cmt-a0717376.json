@@ -20,7 +20,7 @@
     "phase": "discover",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/questions",
+    "urlPath": "/initiatives/software-atelier/views/questions",
     "targetExcerpt": "The check of all decisions already gave many of them clearer texts. About ten are still written for programmers. They are correct, and you have confirmed them, but they are hard to read. **Example:** Dependencies point inward says: Enforce inward-only dependencies: src/infrastructure -> src/application -> src/model, with zero framework or I/O imports in model/.",
     "viewport": {
       "width": 1520,

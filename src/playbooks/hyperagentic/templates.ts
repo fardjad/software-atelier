@@ -8,15 +8,14 @@ export const HYPERAGENTIC_PAGE_TEMPLATES: readonly PageTemplate[] = [
     id: "problem-brief",
     label: "Problem Brief",
     description:
-      "Problem-only brief: concrete pain, affected roles/systems, and current baseline reality, without solution choices.",
+      "What is wrong today, who it affects, and what you can observe. No solutions.",
     defaultPhase: "discover",
     defaultSlug: "01-problem-brief",
     defaultOrder: 10,
     defaultTitle: "Problem Brief & Current Reality",
-    defaultSummary:
-      "What problem is worth solving, who is affected, and today's observable baseline reality (strictly no solution or architecture decisions).",
+    defaultSummary: "What is wrong today, and who it affects.",
     guidance:
-      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here. Use Split Out Solutions to move solution choices to Discuss & Decide linked back to this problem. Save questions for the user with `atelier hyperagentic record upsert questions`, so that the page shows them, and do not write them into the text.",
+      "Strictly problem-only: describe the pain, who is affected, current failure modes, and observable baseline facts. Prefer an inline ```mermaid``` current-state failure flow or table over long prose. Do NOT put tech stack, architecture, packaging, design decisions, or v1 scoping/non-goals here. Use Split Out Solutions to move solution choices to Discuss linked back to this problem. Save questions for the user with `atelier hyperagentic record upsert questions`, so that the page shows them, and do not write them into the text.",
     initialBody: `## Problem Statement
 
 Describe the concrete pain, failure mode, or opportunity, without prescribing a fix or architecture.
@@ -32,27 +31,27 @@ Describe the concrete pain, failure mode, or opportunity, without prescribing a 
     blocks: [
       "guidance-banner",
       "markdown-sections",
-      "discovery-input",
+      "source-list",
       "phase-questions",
     ],
     actions: [
       {
         id: "ground-in-repo",
-        label: "Ground in Repo",
+        label: "Find evidence",
         description:
-          "Inspect relevant repo files and attach verified path:line baseline evidence.",
+          "An agent looks for evidence in the files of the project and adds it.",
         signalAction: "fetch-source",
         prompt:
           "Inspect the repository to ground this Problem Brief's Current Reality & Evidence section with verified `path:line` citations and concrete baseline facts (no solution choices).",
       },
       {
         id: "separate-problem-from-solutions",
-        label: "Split Out Solutions",
+        label: "Move solutions out",
         description:
-          "Keep problems & baseline reality in Discover; move solution direction, constraints, and decisions to Discuss & Decide linked back to this problem.",
+          "An agent moves solutions and decisions from this page to the phase Discuss, and links them to this problem.",
         signalAction: "update-page",
         prompt:
-          "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss & Decide (`solution-measures` or `decision-log` pages) with explicit `dependsOn` and `page:<problem-slug>` links back to the Discover problem page(s). Run `atelier validate` when done.",
+          "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss (`solution-measures` or `decision-log` pages) with explicit `dependsOn` and `page:<problem-slug>` links back to the Discover problem page(s). Run `atelier validate` when done.",
       },
     ],
     capabilities: {
@@ -64,15 +63,15 @@ Describe the concrete pain, failure mode, or opportunity, without prescribing a 
     id: "solution-measures",
     label: "Solution Direction & Measures",
     description:
-      "Chosen solution direction, design constraints, scope/non-goals, and measures that show later whether it worked, linked to the problems from Discover.",
+      "The direction of the solution, its constraints, what it leaves out, and how to measure whether it worked.",
     defaultPhase: "discuss",
-    defaultSlug: "02-hypotheses-and-measures",
+    defaultSlug: "02-solution-and-measures",
     defaultOrder: 20,
     defaultTitle: "Solution Direction & Measures",
     defaultSummary:
-      "Chosen solution bet, design constraints, non-goals, and quantifiable measures, linked to the Discover problem(s) it solves.",
+      "What we want to do about the problem, and how we measure whether it worked.",
     guidance:
-      "Solution-side framing lives in Discuss & Decide (never mixed into Discover's Problem Brief). Explicitly link this page to the Discover problem(s) it solves via `dependsOn` or `[Problem Brief](page:01-problem-brief)` links, and define measures that the plan takes over.",
+      "Solution-side framing lives in Discuss (never mixed into Discover's Problem Brief). Explicitly link this page to the Discover problem(s) it solves via `dependsOn` or `[Problem Brief](page:01-problem-brief)` links, and define measures that the plan takes over.",
     initialBody: `## Problem(s) Solved
 
 - Addresses [Problem Brief](page:01-problem-brief). Say which failures this solution fixes.
@@ -101,16 +100,16 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     actions: [
       {
         id: "check-problem-alignment",
-        label: "Verify Problem Link",
+        label: "Check links to problems",
         description:
-          "Check that every proposed solution & decision traces back to a Discover problem.",
+          "An agent checks whether each solution and decision here belongs to a problem in Discover.",
         signalAction: "grill",
         prompt:
           "Verify that every solution bet, scope item, and measure on this page directly addresses a documented problem in Discover, with explicit `dependsOn` / `page:<slug>` links; flag any solution-in-search-of-a-problem.",
       },
       {
-        id: "sync-measures-to-plan",
-        label: "Carry Measures to Plan",
+        id: "add-measures-to-plan",
+        label: "Add measures to the plan",
         signalAction: "update-page",
         prompt:
           "Add the constraints and measures of this page to the plan, so that the work includes what it takes to measure them.",
@@ -125,13 +124,12 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     id: "decision-log",
     label: "Decision Log",
     description:
-      "Triage one-way doors and cheap defaults, and see which ones are drifted.",
+      "The decisions of this initiative, with the tradeoffs behind them.",
     defaultPhase: "discuss",
     defaultSlug: "03-decisions-and-tradeoffs",
     defaultOrder: 30,
     defaultTitle: "Tradeoffs & Decisions",
-    defaultSummary:
-      "One-way and cheap-to-reverse choices, edited in place. Shows which ones are drifted.",
+    defaultSummary: "The decisions, and the tradeoffs behind them.",
     guidance:
       "Sort decisions by what it costs to reverse them. Do not spend much time on cheap ones. Show one-way doors, such as schemas, external contracts, and access, to the user and let them decide. Use comparison tables for multi-option tradeoffs and ```mermaid``` dependency graphs for coupled decisions.",
     initialBody: `## Problems Addressed
@@ -159,23 +157,23 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     actions: [
       {
         id: "verify-problem-traceability",
-        label: "Check Problem Links",
+        label: "Check links to problems",
         description:
-          "Verify every decision and proposed change actually solves a Discover problem.",
+          "An agent checks whether each decision solves a problem from Discover.",
         signalAction: "grill",
         prompt:
-          "Check every decision and solution option in Discuss & Decide against the Discover Problem Brief(s): ensure each links explicitly (`dependsOn` or `page:<slug>`) to a concrete problem it solves, and challenge any decision that does not address a real problem.",
+          "Check every decision and solution option in Discuss against the Discover Problem Brief(s): ensure each links explicitly (`dependsOn` or `page:<slug>`) to a concrete problem it solves, and challenge any decision that does not address a real problem.",
       },
       {
         id: "grill-decisions",
-        label: "Grill Tradeoffs",
+        label: "Grill the tradeoffs",
         signalAction: "grill",
         prompt:
           "Grill open tradeoffs in this Decision Log; say for each if it is cheap or a one-way door, and ask the user to decide. Record what they decide.",
       },
       {
-        id: "reconcile-stale",
-        label: "Reconcile Drifted Decisions",
+        id: "reconcile-drifted",
+        label: "Reconcile drifted decisions",
         signalAction: "update-page",
         prompt:
           "Check the drifted decisions against what changed. Reconcile those that still fit, and propose a new decision for the others.",
@@ -190,13 +188,12 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     id: "tree-grilling",
     label: "Tree Grilling",
     description:
-      "Collapsible design-tree mindmap of open topics; grill or steer any branch in a chosen direction.",
+      "A tree of topics that are still open. You can grill each branch.",
     defaultPhase: "discuss",
     defaultSlug: "03b-tree-grilling",
     defaultOrder: 35,
     defaultTitle: "Tree Grilling",
-    defaultSummary:
-      "Collapsible mindmap of design-tree topics, frontiers, and settled branches.",
+    defaultSummary: "The topics that are open, and those that are settled.",
     guidance:
       "Start with a flat list of top-level branches tagged with `[frontier]`, `[open]`, `[settled]`, or `[parked]`. Never pre-populate nested sub-branches initially. Grow child branches only as the user selects, grills, or steers a direction, and save the questions for each active branch with `atelier hyperagentic record upsert questions`. Every question needs the problem and an example from before and after, so that the user can decide without asking back.",
     initialBody: `## Problem & Scope
@@ -215,18 +212,18 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     actions: [
       {
         id: "map-design-tree",
-        label: "Map Design Tree",
+        label: "Draw the tree",
         description:
-          "Populate or refresh this topic tree from the pages of the phase, the decisions, and what is still open.",
+          "An agent builds or updates the tree from the pages of the phase, the decisions, and what is still open.",
         signalAction: "grill",
         prompt:
           "Inspect the current initiative pages and decisions, then update this Tree Grilling page with a structured nested Markdown topic tree tagged `[frontier]`, `[open]`, `[settled]`, and `[parked]`.",
       },
       {
         id: "grill-frontier",
-        label: "Grill Frontier",
+        label: "Grill the frontier",
         description:
-          "Publish structured questions for every [frontier] branch whose prerequisites are settled.",
+          "An agent asks you about each branch that can be decided now.",
         signalAction: "grill",
         prompt:
           "Grill every `[frontier]` branch in this Tree Grilling page: investigate facts in the repo first, save questions with `atelier hyperagentic record upsert questions` for real decisions, and update the tags once they are decided.",
@@ -241,13 +238,13 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
     id: "c4-architecture",
     label: "C4 Architecture",
     description:
-      "Optional C4 architecture section parent: system context (C1), containers (C2), and components (C3) as needed.",
+      "An overview of the architecture with the C4 model. Its pages show the context (C1), the containers (C2), and the components (C3).",
     defaultPhase: "model",
     defaultSlug: "04-c4-architecture",
     defaultOrder: 35,
     defaultTitle: "C4 Architecture",
     defaultSummary:
-      "Zoomable system architecture across Context (C1), Containers (C2), and Components (C3). Create child pages only for the levels you need.",
+      "The architecture, from the context to its components. Add only the levels that you need.",
     guidance:
       "Keep this page as the C4 index linking to child `c4-view` pages (C1 System Context, C2 Containers, C3 Components if needed). Use visual diagrams (`[[hyperagentic:diagram:<id>]]` or inline ```mermaid```) instead of prose.",
     initialBody: `## C4 views
@@ -262,7 +259,7 @@ Create only the levels that clarify boundaries for this initiative:
     actions: [
       {
         id: "draft-c4",
-        label: "Draft C1/C2 Views",
+        label: "Draft C1 and C2",
         signalAction: "update-page",
         prompt:
           "Draft or refresh C1 System Context and C2 Container child pages (`c4-view`) with focused Mermaid or interactive SVG diagrams.",
@@ -277,14 +274,14 @@ Create only the levels that clarify boundaries for this initiative:
     id: "c4-view",
     label: "C4 View (C1 / C2 / C3)",
     description:
-      "Individual C4 level page (System Context, Container, or Component) nested under C4 Architecture.",
+      "One level of the C4 model, such as the context or the containers.",
     defaultPhase: "model",
     defaultSlug: "04-c4-c1-context",
     defaultOrder: 36,
     defaultParentSlug: "04-c4-architecture",
     defaultTitle: "C1: System Context",
     defaultSummary:
-      "Focused C4 view showing boundaries, actors/containers, and protocols.",
+      "One level of the architecture: its parts, who uses them, and how they talk to each other.",
     guidance:
       "Lead with a clean diagram (`[[hyperagentic:diagram:<id>]]` or inline ```mermaid```). Follow only with boundary responsibilities and protocol constraints not already visible in the diagram.",
     initialBody: `## Diagram
@@ -311,13 +308,13 @@ flowchart LR
     id: "domain-model",
     label: "DDD (Domain Model)",
     description:
-      "Domain-Driven Design section parent: bounded contexts, ubiquitous language, aggregate map, and links to per-model child pages.",
+      "The domain model: its areas, terms, and entities. Each larger entity can have its own page.",
     defaultPhase: "model",
     defaultSlug: "04-domain-model-and-invariants",
     defaultOrder: 40,
     defaultTitle: "DDD: Domain Model & Invariants",
     defaultSummary:
-      "Entities, aggregates, value objects, state transitions, and rules that must always hold.",
+      "Entities, value objects, how they change, and what must always be true.",
     guidance:
       "A review by the user helps most here. Keep this page as the domain index: show the aggregate map (`[[hyperagentic:diagram:<id>]]` or ```mermaid```), compact data shapes in the repository's language or pseudocode, and `[Model Name](page:<slug>)` links to a dedicated `domain-entity` page per core model so each model's schema, invariants, and snippets are easy to review and edit.",
     initialBody: `## Aggregate map
@@ -343,7 +340,7 @@ Link each core model to its own \`domain-entity\` page (e.g. \`[Model Name](page
     actions: [
       {
         id: "grill-domain",
-        label: "Challenge Invariants & Edge Cases",
+        label: "Grill the invariants",
         signalAction: "grill",
         prompt:
           "Stress-test this Domain Model: find missing invariants, ambiguous glossary terms, and illegal state transitions.",
@@ -358,14 +355,13 @@ Link each core model to its own \`domain-entity\` page (e.g. \`[Model Name](page
     id: "domain-entity",
     label: "Domain Entity / Aggregate",
     description:
-      "Dedicated page for a single domain model: purpose, schema in the repo's language or pseudocode, invariants, state transitions, and editable snippets.",
+      "One entity: what it is for, its fields, what must always be true, and how it changes.",
     defaultPhase: "model",
     defaultSlug: "04a-model-entity",
     defaultOrder: 45,
     defaultParentSlug: "04-domain-model-and-invariants",
     defaultTitle: "Model: Entity Name",
-    defaultSummary:
-      "Schema, invariants, state transitions, and usage snippets for one core domain model.",
+    defaultSummary: "One entity, with its fields, invariants, and changes.",
     guidance:
       "Keep one page per core domain model so reviewers can read and edit its schema, invariants, and code snippets in isolation using the repository's native language (or pseudocode). Link back to the main Domain Model index via `[Domain Model](page:04-domain-model-and-invariants)`.",
     initialBody: `## Purpose
@@ -399,7 +395,7 @@ Use the repository's language and idioms (or pseudocode) for fields, value types
     actions: [
       {
         id: "grill-entity",
-        label: "Challenge Model & Invariants",
+        label: "Grill the model",
         signalAction: "grill",
         prompt:
           "Stress-test this domain entity's schema, field types, invariants, and illegal state transitions.",
@@ -414,13 +410,13 @@ Use the repository's language and idioms (or pseudocode) for fields, value types
     id: "architecture-boundaries",
     label: "Code Layout & Architecture",
     description:
-      "Architecture-agnostic code layout, module/component responsibilities, dependency rules, and repo-native fitness checks (without implementation code).",
+      "How the code is organized, what each part is responsible for, and which part may use which.",
     defaultPhase: "model",
     defaultSlug: "05-use-cases-and-boundaries",
     defaultOrder: 50,
     defaultTitle: "Code Layout & Architecture",
     defaultSummary:
-      "Codebase structure, module/component responsibilities, dependency rules, and repo-native fitness checks tailored to the chosen architecture style.",
+      "The parts of the code, what they are responsible for, and which may use which.",
     guidance:
       "Adapt this page to the repository's chosen architecture style (vertical slices, modular monolith, CUPID, Ports & Adapters, component-based, functional core, or repo-native conventions). Describe each module/component's responsibility, contracts, and allowed dependencies without dumping implementation code. Optionally add specialized templates (`cupid-architecture`, `ports-and-adapters`, `c4-architecture`, or child `layer-responsibility` pages) when helpful.",
     initialBody: `## Architecture style & rationale
@@ -450,7 +446,7 @@ flowchart LR
     actions: [
       {
         id: "verify-boundaries",
-        label: "Draft Fitness Functions",
+        label: "Draft tests for the boundaries",
         signalAction: "update-page",
         prompt:
           "Add checks for the boundaries on this page to the plan, using the repository's own language and tooling.",
@@ -465,13 +461,12 @@ flowchart LR
     id: "cupid-architecture",
     label: "CUPID Architecture",
     description:
-      "Optional CUPID architecture template evaluating Composable, Unix philosophy, Predictable, Idiomatic, and Domain-based properties.",
+      "A review of a design with the CUPID properties: composable, Unix philosophy, predictable, idiomatic, and domain-based.",
     defaultPhase: "model",
     defaultSlug: "05-cupid-architecture",
     defaultOrder: 50,
     defaultTitle: "CUPID Architecture",
-    defaultSummary:
-      "Optional CUPID design review covering Composable, Unix philosophy, Predictable, Idiomatic, and Domain-based properties for the chosen language and repo.",
+    defaultSummary: "How well the design fits the five CUPID properties.",
     guidance:
       "Add this optional template when designing or reviewing a system with CUPID properties rather than rigid layering. Ground each property in concrete modules, components, and the idioms of the repository's language and ecosystem.",
     initialBody: `## Composable
@@ -502,7 +497,7 @@ flowchart LR
     actions: [
       {
         id: "grill-cupid",
-        label: "Review CUPID Properties",
+        label: "Grill the CUPID properties",
         signalAction: "grill",
         prompt:
           "Evaluate this design against CUPID (Composable, Unix philosophy, Predictable, Idiomatic, Domain-based) in the context of the repository's native language and conventions, and flag where unnecessary ceremony or coupling crept in.",
@@ -517,13 +512,13 @@ flowchart LR
     id: "ports-and-adapters",
     label: "Ports & Adapters (Hexagonal)",
     description:
-      "Optional hexagonal architecture template defining inward-only layers (infrastructure -> application/ports -> model) and repo-native boundary fitness rules.",
+      "An architecture in layers, where the infrastructure depends on the application, and the application on the model.",
     defaultPhase: "model",
     defaultSlug: "05-ports-and-adapters",
     defaultOrder: 50,
     defaultTitle: "Ports & Adapters (Hexagonal Architecture)",
     defaultSummary:
-      "Optional hexagonal layer hierarchy (infrastructure -> application/ports -> model), outbound port contracts, and repo-native boundary fitness checks.",
+      "The layers, their ports, and the tests that protect the boundaries.",
     guidance:
       "Optional template for initiatives that explicitly choose Ports & Adapters (Hexagonal) architecture. Adapt directory and module names to the repository's language idioms; keep the core domain free of framework/I/O imports and encode dependency rules as repo-native fitness tests.",
     initialBody: `## Layering and dependency direction
@@ -559,7 +554,7 @@ Dependencies point strictly inward: adapters -> application/ports -> domain mode
     actions: [
       {
         id: "draft-hexagonal-fitness",
-        label: "Draft Boundary Fitness Tests",
+        label: "Draft tests for the boundaries",
         signalAction: "update-page",
         prompt:
           "Add checks for these rules about imports to the plan, using the repository's own language and toolchain.",
@@ -574,14 +569,14 @@ Dependencies point strictly inward: adapters -> application/ports -> domain mode
     id: "layer-responsibility",
     label: "Module / Component / Layer",
     description:
-      "Child page under Code Layout & Architecture describing one module, component, slice, or layer's structure, contracts, and responsibilities (without code).",
+      "One module, component, or layer: its folders, what it is responsible for, and what it offers to others.",
     defaultPhase: "model",
     defaultSlug: "05a-module-overview",
     defaultOrder: 51,
     defaultParentSlug: "05-use-cases-and-boundaries",
     defaultTitle: "Module / Component: Name",
     defaultSummary:
-      "Folder/package structure, owned responsibilities, and contracts (no implementation code).",
+      "What this part is responsible for, and what it offers to others.",
     guidance:
       "Do NOT paste implementation code here. Show only the folder/module/component hierarchy, what each part is responsible for, and the domain models, interfaces, or contracts it owns.",
     initialBody: `## Structure
@@ -610,13 +605,12 @@ module/
     id: "adr-index",
     label: "Decisions & ADRs (Model)",
     description:
-      "Optional section parent under Model & Design collecting Architecture Decision Records (ADRs) for hard-to-reverse design choices.",
+      "An overview of the architecture decision records (ADRs), for choices that are hard to reverse.",
     defaultPhase: "model",
     defaultSlug: "05d-decisions-and-adrs",
     defaultOrder: 55,
     defaultTitle: "Decisions & ADRs",
-    defaultSummary:
-      "Index of architectural decision records (ADRs) capturing hard-to-reverse design choices, tradeoffs, and consequences.",
+    defaultSummary: "The architecture decisions that are hard to reverse.",
     guidance:
       "Keep this page as the ADR index linking to child `adr-record` pages and the list of decisions. Add an ADR child page only when a choice is hard to reverse and involves real tradeoffs.",
     initialBody: `## Architecture decisions
@@ -631,7 +625,7 @@ Link each ADR child page (\`[ADR-001: Title](page:05d-adr-001)\`) below with sta
     actions: [
       {
         id: "grill-adrs",
-        label: "Challenge ADRs",
+        label: "Grill the ADRs",
         signalAction: "grill",
         prompt:
           "Review architectural decisions and flag missing ADRs for boundaries that are hard to reverse, and consequences that are drifted.",
@@ -646,14 +640,14 @@ Link each ADR child page (\`[ADR-001: Title](page:05d-adr-001)\`) below with sta
     id: "adr-record",
     label: "Architecture Decision (ADR)",
     description:
-      "Optional ADR / Design Decision page under Model & Design for a hard-to-reverse architectural choice.",
+      "One architecture decision that is hard to reverse, with its options and consequences.",
     defaultPhase: "model",
     defaultSlug: "05d-adr-record",
     defaultOrder: 56,
     defaultParentSlug: "05d-decisions-and-adrs",
     defaultTitle: "ADR: Decision Title",
     defaultSummary:
-      "Context, options compared, chosen verdict, and consequences for an architectural decision.",
+      "The context, the options, the verdict, and the consequences.",
     guidance:
       "Create an ADR page only when a decision is hard to reverse, surprising without context, and a genuine tradeoff between viable options.",
     initialBody: `## Context
@@ -705,7 +699,7 @@ State the exact outcome and why it matters.
 
 ## Documentation Impact
 
-- List every project doc affected by this change (or explicitly note why no docs need updating).
+- List the documentation of the project that this change affects, or say why it affects none.
 
 ## Deterministic Verification Checks
 
@@ -727,7 +721,7 @@ When the checks ran and the documentation is up to date, submit the build report
     actions: [
       {
         id: "synthesize-plan",
-        label: "Write Plan from Pages",
+        label: "Write the plan from the pages",
         signalAction: "update-page",
         prompt:
           "Write or update the plan (intent, invariants, constraints, steps, checks, and measures) from the pages and decisions of Discover, Discuss, and Model. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes.",

@@ -5,11 +5,12 @@ export interface ConfirmDialogProps {
   readonly open: boolean;
   readonly title: string;
   readonly description: string;
-  /** Optional safe primary action (e.g. "Absorb & Remove") shown as the default choice. */
+  /** Shown as the default choice, such as "Merge 3 pages". */
   readonly primaryLabel?: string;
   readonly onPrimary?: () => void;
   readonly confirmLabel?: string;
-  readonly onConfirm: () => void;
+  /** Without it, the only choice is the primary one. */
+  readonly onConfirm?: (() => void) | undefined;
   readonly onCancel: () => void;
   /** Something to choose before the primary action. */
   readonly children?: ReactNode;
@@ -74,24 +75,26 @@ export function ConfirmDialog({
           >
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            data-atelier-component="confirm-discard-btn"
-            className="border px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
-            style={{
-              backgroundColor: "var(--danger-subtle)",
-              borderColor: "var(--danger-text)",
-              color: "var(--danger-text)",
-            }}
-          >
-            {confirmLabel}
-          </button>
+          {onConfirm && (
+            <button
+              type="button"
+              onClick={onConfirm}
+              data-atelier-component="confirm-discard-btn"
+              className="border px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
+              style={{
+                backgroundColor: "var(--danger-subtle)",
+                borderColor: "var(--danger-text)",
+                color: "var(--danger-text)",
+              }}
+            >
+              {confirmLabel}
+            </button>
+          )}
           {primaryLabel && onPrimary && (
             <button
               type="button"
               onClick={onPrimary}
-              data-atelier-component="confirm-absorb-btn"
+              data-atelier-component="confirm-primary-btn"
               className="at-btn-primary px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
             >
               {primaryLabel}

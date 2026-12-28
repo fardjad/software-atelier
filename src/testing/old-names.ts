@@ -44,7 +44,12 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "The document of a browser",
       },
       {
-        text: /\b(docs? (path|paths|prefix|dirs?|folders?|segment|tree|explorer|file|files|entry|root|link|links|report|kind|title|view)|(docs|active|explorer|docs report|initial|index|collapsed) (doc|documents?)( \w+)?|report documents?)\b/g,
+        text: /^document$/g,
+        files: /App\.tsx$/,
+        why: "The document of a browser",
+      },
+      {
+        text: /\b(docs? (path|paths|prefix|dirs?|folders?|segment|tree|explorer|file|files|entry|root|link|links|report(?! documents?)|kind|title|view)|(docs|active|explorer|docs report|initial|index|collapsed) (doc|documents?)( \w+)?|report documents?)\b/g,
         why: "The documentation of the project",
       },
       {
@@ -201,6 +206,10 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "What an instance did",
       },
       {
+        files: /\/browser-address\.test\.ts$/,
+        why: "The test asks for an address that does not exist any more",
+      },
+      {
         text: /\b(completed|clear|step|whole|set) history\b|\bhistory (open|save|add|list)\b|\b(into|in the) history\b|\barchived history\b/g,
         why: "Finished steps of a plan, and results of tasks",
       },
@@ -252,7 +261,7 @@ export const OLD_NAMES: readonly OldName[] = [
     exact: /\bhyperagentic-software\b/g,
     keep: [
       {
-        text: /^earlier ids hyperagentic software$/,
+        text: /earlierIds: \["hyperagentic-software"\]/,
         why: "Its id in older data",
       },
     ],

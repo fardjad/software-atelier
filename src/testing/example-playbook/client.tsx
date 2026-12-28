@@ -46,7 +46,7 @@ const client: PlaybookClient = {
             className="at-btn-primary px-3 py-1.5 text-xs"
             onClick={onNewPage}
           >
-            New Page
+            New page
           </button>
         )}
       </div>

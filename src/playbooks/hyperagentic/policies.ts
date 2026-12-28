@@ -15,24 +15,24 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
     {
       from: "discover",
       to: "discuss",
-      reason: "Discover problem framing feeds Discuss tradeoffs",
+      reason: "Decisions build on the problem",
     },
     {
       from: "discuss",
       to: "model",
-      reason: "Discuss decisions & bets shape Model & Design",
+      reason: "The model follows the decisions",
     },
     {
       from: "model",
       to: "plan",
-      reason: "Model & Architecture boundaries compile into Plan",
+      reason: "The plan follows the model",
     },
   ],
   templateDependencies: [
     {
       fromPageType: "solution-measures",
       dependsOnPageType: "problem-brief",
-      reason: "Solution direction & measures build on Problem Brief",
+      reason: "The solution builds on the problem brief",
     },
   ],
   computeExtraEdges: ({ pages, records }) => {
@@ -58,7 +58,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
           from,
           to: pageArtifactId(p.slug),
           kind: "phase-flow",
-          reason: "Discovery source informs discovery document",
+          reason: "The page builds on this source",
         });
       }
     }
@@ -78,7 +78,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
             from,
             to: pageArtifactId(dst.slug),
             kind: "phase-flow",
-            reason: "Living decision reflected in Decision Log",
+            reason: "The decision log contains this decision",
           });
         }
       }
@@ -88,7 +88,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
             from,
             to: pageArtifactId(dst.slug),
             kind: "phase-flow",
-            reason: `One-way decision ${rec.id} constrains Model & Design`,
+            reason: "The model has to follow this one-way door",
           });
         }
         for (const dst of planRoots) {
@@ -96,7 +96,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
             from,
             to: pageArtifactId(dst.slug),
             kind: "phase-flow",
-            reason: `One-way decision ${rec.id} constrains Executable Plan`,
+            reason: "The plan has to follow this one-way door",
           });
         }
         if (hasPlan) {
@@ -104,7 +104,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
             from,
             to: planArtId,
             kind: "phase-flow",
-            reason: `One-way decision ${rec.id} constrains Executable Plan`,
+            reason: "The plan has to follow this one-way door",
           });
         }
       }
@@ -117,7 +117,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
           from: pageArtifactId(m.slug),
           to: planArtId,
           kind: "phase-flow",
-          reason: "Model & Design compiles into structured Plan",
+          reason: "The steps follow the model",
         });
       }
       for (const p of planRoots) {
@@ -125,7 +125,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
           from: pageArtifactId(p.slug),
           to: planArtId,
           kind: "phase-flow",
-          reason: "Executable Plan page syncs with structured Plan",
+          reason: "The steps have to match the page of the plan",
         });
       }
     }
@@ -135,7 +135,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
           from: planArtId,
           to: reportArtId,
           kind: "phase-flow",
-          reason: "Build report evaluates Executable Plan",
+          reason: "The build report is about these steps",
         });
       }
       for (const p of planRoots) {
@@ -143,7 +143,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
           from: pageArtifactId(p.slug),
           to: reportArtId,
           kind: "phase-flow",
-          reason: "Build report evaluates Plan page",
+          reason: "The build report is about this plan",
         });
       }
     }
@@ -192,9 +192,9 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
 
 export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {
   stageConnectors: {
-    discuss: "shaped into solutions & bets",
-    model: "modeled & designed into architecture",
-    plan: "compiled into executable work & verified",
+    discuss: "leads to decisions",
+    model: "leads to a model",
+    plan: "leads to a plan",
   },
   snapshotCollections: ["decisions", "diagrams"],
   onCloseIteration: async ({

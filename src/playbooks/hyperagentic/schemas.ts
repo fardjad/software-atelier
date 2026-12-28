@@ -249,7 +249,7 @@ export const diagramSchema = z.object({
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
 
-// --- Discovery Sources ---
+// --- Sources ---
 export interface SourceAttachment {
   readonly id: string;
   readonly name: string;

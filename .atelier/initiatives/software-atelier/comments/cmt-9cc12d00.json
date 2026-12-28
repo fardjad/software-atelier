@@ -18,7 +18,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/decisions",
+    "urlPath": "/initiatives/software-atelier/views/decisions",
     "targetExcerpt": "Old files are converted when they are saved Cheap to reverse FilesystemWorkspaceRepository transparently reads both legacy monolithic files (.atelier/index.json, initiatives/<id>/*.json) and the new per-record + .atelier/.local/ layout, automatically migrating each touched collection/state to the new layout on write and removing the superseded legacy file.",
     "viewport": {
       "width": 1520,

@@ -793,7 +793,7 @@ export function createAgentHub(options: {
       await service.setActiveAgents(localName, null);
       return;
     }
-    // It may come back, so your own agent gets nothing until then. Another one can take over.
+    // It may come back, so the external agent gets nothing until then. Another one can take over.
     const { expiresAt, controllerId: _gone, ...rest } = active;
     await service.setActiveAgents(
       localName,

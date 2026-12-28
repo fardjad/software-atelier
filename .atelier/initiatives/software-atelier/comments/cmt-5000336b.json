@@ -18,7 +18,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/decisions",
+    "urlPath": "/initiatives/software-atelier/views/decisions",
     "targetExcerpt": "There are six agents Cheap to reverse The first version has an assistant, an architect, a scout, an editor, an implementer, and a reviewer. The architect also takes code steps that the plan marks as hard. Checks such as tests run as commands, without an agent.",
     "viewport": {
       "width": 1520,

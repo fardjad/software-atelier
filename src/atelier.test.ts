@@ -320,16 +320,15 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         port: 0,
         selfDev: false,
       });
-      const phasePage = await app.request("/phases/draft");
+      const page = `/initiatives/${id}/phases/draft`;
+      const phasePage = await app.request(page);
       expect(phasePage.status).toBe(200);
       const policy = phasePage.headers.get("Content-Security-Policy");
       const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
       expect(nonce).toBeTruthy();
       expect(await phasePage.text()).toContain(`nonce="${nonce}"`);
       expect(
-        (await app.request("/phases/draft")).headers.get(
-          "Content-Security-Policy",
-        ),
+        (await app.request(page)).headers.get("Content-Security-Policy"),
       ).not.toBe(policy);
       expect(
         (await app.request("/robots.txt")).headers.get("Content-Type"),

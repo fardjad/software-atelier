@@ -26,9 +26,8 @@ export function AgentConnections({ state }: { readonly state: AgentsState }) {
       <section data-atelier-component="agents-mcp-servers">
         <h3 className="text-sm font-semibold">MCP servers</h3>
         <p className="at-text-support mb-2 text-xs">
-          Found in your setup of Pi. You sign in once here, for all agents.
-          Which agent uses which server and tools is in the settings of each
-          agent.
+          Found in your setup of Pi. You sign in once here, for all roles. The
+          settings of each role say which servers and tools it uses.
         </p>
         {state.mcpServers.length === 0 && (
           <p className="at-text-muted text-xs">None were found.</p>

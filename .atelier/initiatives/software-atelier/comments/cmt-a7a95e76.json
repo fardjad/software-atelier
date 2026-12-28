@@ -23,7 +23,7 @@
     "architectureLens": "ports-and-adapters",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/",
+    "urlPath": "/initiatives/software-atelier",
     "targetExcerpt": "export type ArchitectureLens = \"none\" | \"ports-and-adapters\";",
     "viewport": {
       "width": 1672,

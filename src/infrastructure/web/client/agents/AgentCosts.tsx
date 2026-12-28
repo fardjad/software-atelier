@@ -121,8 +121,7 @@ export function AgentCosts({
         </ul>
       </section>
       <p className="at-text-support text-xs">
-        Agents that you run yourself do not report their cost, so they are not
-        included.
+        External agents do not report their cost, so they are not included.
       </p>
     </div>
   );

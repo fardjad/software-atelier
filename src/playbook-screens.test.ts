@@ -85,7 +85,7 @@ test("the example shows its three screens", async () => {
 });
 
 /** Texts of the example, which have to be in the code for the browser. */
-const TEXTS = ["Did the meetings help?", "New Page"];
+const TEXTS = ["Did the meetings help?", "New page"];
 
 test("the web app and an export have the code of the example", async () => {
   const live = await createLiveClientAssets(

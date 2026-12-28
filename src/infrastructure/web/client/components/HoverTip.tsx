@@ -35,20 +35,20 @@ export function HoverTip({
   );
 }
 
-export const ITERATION_STATE_HELP: Record<
+export const PAGE_STATE_HELP: Record<
   "open" | "aligned" | "settled",
   { readonly heading: string; readonly body: string }
 > = {
   open: {
     heading: "Open",
-    body: "Active work or upstream changed — not yet aligned across dependencies.",
+    body: "This page still needs work, for example because it is drifted or there is no plan yet.",
   },
   aligned: {
     heading: "Aligned",
-    body: "Synced with upstream dependencies, awaiting completion criteria for settlement.",
+    body: "This page matches the plan, and the plan is not finished.",
   },
   settled: {
     heading: "Settled",
-    body: "Aligned and satisfies the Playbook's settlement policy — ready to archive via Close Iteration.",
+    body: "This page is carried out. When you close the iteration, it moves into the archive.",
   },
 };

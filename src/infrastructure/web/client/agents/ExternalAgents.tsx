@@ -32,7 +32,7 @@ export function ExternalAgents({
   };
   return (
     <section data-atelier-component="external-agents">
-      <h3 className="mb-1.5 text-sm font-semibold">Your own agents</h3>
+      <h3 className="mb-1.5 text-sm font-semibold">External agents</h3>
       {agents.length === 0 ? (
         <p className="at-text-support text-sm">
           An agent that you run yourself, such as Claude Code, appears here when

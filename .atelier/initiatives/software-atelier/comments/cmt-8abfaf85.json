@@ -18,7 +18,7 @@
     "phase": "discuss",
     "selfDev": false,
     "uiFrozen": false,
-    "urlPath": "/views/decisions",
+    "urlPath": "/initiatives/software-atelier/views/decisions",
     "targetExcerpt": "Measures come from workspace data Cheap to reverse Derive review-focus and signal-latency measures deterministically from local workspace JSON (comment-by-phase share and signal createdAt -> acknowledgedAt timestamps) instead of unmeasured subjective time-% targets. Zero external analytics or manual stopwatches; every metric in 02-hypotheses-and-measures becomes verifiable directly from workspace ",
     "viewport": {
       "width": 1520,
