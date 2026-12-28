@@ -22,7 +22,8 @@
       "Core contains nothing that belongs to one Playbook.",
       "The glossary decides. If a better word turns up, ask the user and change the glossary first."
     ],
-    "steps": [
+    "steps": [],
+    "archivedSteps": [
       {
         "id": "names-check",
         "title": "Add a check for old names",
@@ -1141,7 +1142,6 @@
         }
       }
     ],
-    "archivedSteps": [],
     "checks": [
       {
         "id": "check-names",
@@ -1210,7 +1210,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T04:57:01.753Z"
+    "updatedAt": "2026-12-28T05:04:12.589Z"
   },
-  "updatedAt": "2026-12-28T04:57:01.841Z"
+  "updatedAt": "2026-12-28T05:04:12.629Z"
 }
