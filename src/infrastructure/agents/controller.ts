@@ -164,7 +164,7 @@ type Instance = Mutable<AgentInstance> & {
   /** What it still has in its context, for replies and bounded warm reuse. */
   context?: {
     readonly threads: Set<string>;
-    /** The model, instructions, and capabilities that it was made with. */
+    /** The model, instructions, and tool settings that it was made with. */
     readonly key: string;
     /** What it read, with the revisions. */
     readonly seen: Map<string, string>;
@@ -1413,7 +1413,7 @@ export function createController(options: {
     });
   };
 
-  /** What a context depends on. With another model, instructions, or capabilities, it is of no use. */
+  /** What a context depends on. With another model, instructions, or tool settings, it is of no use. */
   const contextKey = (roleId: string) => {
     const agent = setup?.roles.find((a) => a.id === roleId);
     const settings = setup?.settings[roleId]?.settings;

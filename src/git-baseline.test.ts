@@ -77,7 +77,7 @@ test("diffGitBaseline invalidates on branch switch at same SHA and detects same-
   expect(base).not.toBeNull();
   if (!base) return;
 
-  // Branch switch at the exact same SHA -> invalid (must fall back to fresh)
+  // Branch switch at the exact same SHA -> invalid (must fall back to empty context)
   await git(dir, "checkout", "-b", "other");
   expect(await diffGitBaseline(dir, base)).toEqual({ valid: false });
 
