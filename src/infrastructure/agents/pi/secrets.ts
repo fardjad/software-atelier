@@ -4,6 +4,7 @@
  */
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { isSecretDotenv } from "../../dotenv.ts";
 
@@ -12,8 +13,23 @@ const REASON =
 
 const FILE_TOOLS = new Set(["read", "edit", "write", "grep", "find", "ls"]);
 
+/** Turns a `file://` URL (including percent-encoded characters) into a filesystem path. */
+const normalizePath = (raw: string): string => {
+  if (!/^file:/i.test(raw)) return raw;
+  try {
+    return fileURLToPath(raw);
+  } catch {
+    try {
+      return decodeURIComponent(raw.replace(/^file:\/\//i, ""));
+    } catch {
+      return raw;
+    }
+  }
+};
+
 /** A link with another name can lead to such a file. */
-const leadsToSecret = (path: string, cwd: string): boolean => {
+const leadsToSecret = (rawPath: string, cwd: string): boolean => {
+  const path = normalizePath(rawPath);
   if (isSecretDotenv(path)) return true;
   try {
     return isSecretDotenv(realpathSync(resolve(cwd, path)));
