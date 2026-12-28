@@ -160,6 +160,8 @@ The file tools of agents refuse to open `.env` files, except templates such as `
 - **Accept and apply** sends one task for all pages that the decision affects, which also names these.
 - An agent that saves a decision for you [requests the task itself](cli.md#decisions).
 
+The card of the decision under **Decisions** names these pages next to **Accept**, such as "One page already has the earlier version". If the decision is accepted, no task is on the way, and a page still has the earlier version, the card says that too, and **Correct this page** or **Correct these pages** sends the task.
+
 **Plans.** Each step is a task of its own and starts with an empty context, also if the same instance did the step before it. It gets the results of the steps that it depends on. An agent checks the acceptance criteria of a step before it finishes the step, and reports each result. A step with a failed check cannot be finished as done, and a criterion that nobody reported is shown as not run. Before an agent runs checks, it takes the project files, so that nobody changes them in the meantime.
 
 **Reviews.** If a review finds a problem in an earlier step, the review fails, and the steps after it do not start. The findings go to the agent that had that step, also if it is an external one. Afterwards the review runs again, and the rest of the plan follows once it passes.

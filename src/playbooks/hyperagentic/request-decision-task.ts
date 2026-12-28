@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  isTaskFinal,
   type JsonSchema,
   type Operation,
   operationText,
@@ -10,6 +9,7 @@ import { whyNotAccepted } from "./decision-checks.ts";
 import {
   decisionSource,
   decisionTask,
+  hasOpenTask,
   pagesWithEarlierVersion,
 } from "./decision-tasks.ts";
 
@@ -58,16 +58,8 @@ export const requestDecisionTask: Operation = {
     }
     const tasks = await ctx.listTasks();
     const earlier = pagesWithEarlierVersion(decision, { tasks, pages, drift });
-    const all = decisionSource(record);
     // The task for all pages also corrects these.
-    const covered =
-      earlierOnly &&
-      tasks.some(
-        (t) =>
-          t.source?.kind === all.kind &&
-          t.source.id === all.id &&
-          !isTaskFinal(t),
-      );
+    const covered = earlierOnly && hasOpenTask(tasks, decisionSource(record));
     const task = covered
       ? null
       : decisionTask(record, { earlier, earlierOnly, agent });

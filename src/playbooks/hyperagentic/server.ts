@@ -119,7 +119,7 @@ export function registerHyperagenticServerRoutes(
     });
   });
 
-  const grill = async (c: Context, name: string, input: unknown) => {
+  const run = async (c: Context, name: string, input: unknown) => {
     try {
       const { conflicts } = await service.runOperation(name, input);
       const [first] = conflicts;
@@ -134,10 +134,10 @@ export function registerHyperagenticServerRoutes(
     }
   };
   router.post("/grillings", async (c) =>
-    grill(c, "start-grilling", await c.req.json()),
+    run(c, "start-grilling", await c.req.json()),
   );
   router.post("/grillings/:page/stop", (c) =>
-    grill(c, "stop-grilling", { page: c.req.param("page") }),
+    run(c, "stop-grilling", { page: c.req.param("page") }),
   );
 
   // Accept a decision with the button in the browser
@@ -167,6 +167,16 @@ export function registerHyperagenticServerRoutes(
         ...(agent ? { agent } : {}),
       });
       return c.json(saved);
+    });
+  });
+
+  // Send the correction that nobody sent for an accepted decision
+  router.post("/decisions/:id/correct", async (c) => {
+    const { agent } = (await c.req.json()) as { agent?: string };
+    return run(c, "request-decision-task", {
+      decision: c.req.param("id"),
+      earlierOnly: true,
+      ...(agent ? { agent } : {}),
     });
   });
 

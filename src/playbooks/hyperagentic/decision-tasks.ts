@@ -2,6 +2,7 @@ import {
   type CollectionRecord,
   type CollectionRecordsMap,
   type InitiativeDriftReport,
+  isTaskFinal,
   type NewTask,
   type Page,
   pageArtifactId,
@@ -24,7 +25,10 @@ const decisionIdOf = (sourceId: string): string =>
   sourceId.slice(0, sourceId.lastIndexOf("@"));
 
 /** The source of the task that applies this version of a decision. */
-export const decisionSource = ({ id, data }: CollectionRecord): TaskSource => ({
+export const decisionSource = ({
+  id,
+  data,
+}: Pick<CollectionRecord, "id" | "data">): TaskSource => ({
   kind: DECISION_SOURCE,
   id: sourceIdOf(id, data),
 });
@@ -33,10 +37,19 @@ export const decisionSource = ({ id, data }: CollectionRecord): TaskSource => ({
 export const correctionSource = ({
   id,
   data,
-}: CollectionRecord): TaskSource => ({
+}: Pick<CollectionRecord, "id" | "data">): TaskSource => ({
   kind: CORRECTION_SOURCE,
   id: sourceIdOf(id, data),
 });
+
+/** True if a task of this source is not finished yet. */
+export const hasOpenTask = (
+  tasks: readonly Task[],
+  { kind, id }: TaskSource,
+): boolean =>
+  tasks.some(
+    (t) => t.source?.kind === kind && t.source.id === id && !isTaskFinal(t),
+  );
 
 /**
  * The slugs of the pages that still have an earlier version of a decision, which work put there
@@ -59,6 +72,8 @@ export function pagesWithEarlierVersion(
         source?.kind === CORRECTION_SOURCE) &&
       decisionIdOf(source.id) === decision,
   );
+  // Most decisions have no tasks, and the list of decisions asks this for each one.
+  if (work.length === 0) return [];
   return state.pages.flatMap(({ slug }) => {
     const page = pageArtifactId(slug);
     const has = state.drift.nodes

@@ -221,6 +221,8 @@ An iteration keeps the decisions and finished steps of its chains as they were, 
 
 Only you accept a decision. The Playbook checks this each time a decision is saved, no matter whether an agent, an operation, or the browser does it. The approval links to a comment, an answered question, a message in the console of an agent, or a quote, and keeps a copy of the words.
 
+Accepting and applying are separate, so that you can accept several related decisions before any work starts. **Accept** only saves the decision, and **Accept and apply** also sends a task to update the pages that the decision affects. There is one exception. If you change a decision while an agent applies it, some pages can keep the earlier version, and **Accept** then sends a task to correct only these pages. So that this does not surprise you, the card of the proposed decision names them next to the button. An agent that saves the new version for you has to send the task itself. If it did not, the card of the accepted decision still names the pages, and has a button that sends the task.
+
 A decision that no longer applies gets the status `replaced`. It names the decisions that apply instead, or says why it no longer applies. This needs an approval as well. The browser hides replaced decisions until you select their filter, and links to them still open them. `atelier validate` warns about pages and accepted decisions that depend on one.
 
 This prevents mistakes and does not stop an agent that wants to get around it. An agent with a shell runs as the same user as you, so it could write the files directly.

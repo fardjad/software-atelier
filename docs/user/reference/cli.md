@@ -276,7 +276,7 @@ Saving a decision sends no task. If you change its verdict while a task applies 
 | `atelier hyperagentic request-decision-task --json '{"decision": "<id>"}'`                      | A task to update all pages that the decision affects. It names the pages that can still contain an earlier version |
 | `atelier hyperagentic request-decision-task --json '{"decision": "<id>", "earlierOnly": true}'` | A task to correct only those pages. It sends nothing and says so if there are none                                 |
 
-A page counts as long as the work that wrote it was stopped, it is still drifted because of the decision, and nobody has applied a later version to it or reconciled it since. In the browser, **Accept** sends the second kind of task and **Accept and apply** the first.
+A page counts as long as the work that wrote it was stopped, it is still drifted because of the decision, and nobody has applied a later version to it or reconciled it since. In the browser, **Accept** sends the second kind of task and **Accept and apply** the first. The card of a decision names the pages, and [has a button](built-in-agents.md#work-of-the-embedded-playbook) if the task was not sent or did not get done.
 
 If a decision no longer applies, save it with the status `replaced` and `"replacement": {"by": ["<decision-id>"], "approval": {...}}`, or with a `reason` instead of `by`.
 

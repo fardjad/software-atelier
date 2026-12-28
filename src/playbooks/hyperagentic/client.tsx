@@ -33,7 +33,13 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type DragEvent,
+  Fragment,
+  useRef,
+  useState,
+} from "react";
 import {
   AgentChoice,
   AwaitedRecordLink,
@@ -67,6 +73,7 @@ import {
   evaluatePhaseCompletion,
   isRecordedLink,
   isTaskFinal,
+  type Page,
   pageArtifactId,
   recordArtifactId,
   selectRelevantCollectionRecords,
@@ -86,6 +93,12 @@ import {
   doubtAbout,
 } from "./decision-checks.ts";
 import { DecisionProblems } from "./decision-problems.tsx";
+import {
+  correctionSource,
+  decisionSource,
+  hasOpenTask,
+  pagesWithEarlierVersion,
+} from "./decision-tasks.ts";
 import { groupByTopic, topicOf } from "./decision-topics.ts";
 import {
   GrillDialog,
@@ -2250,37 +2263,120 @@ function DecisionPages({
   );
 }
 
+/**
+ * Says which pages have an earlier version of a decision, so that the correction of them does not
+ * surprise anybody.
+ */
+function EarlierVersionNote({
+  pages,
+  accepted,
+}: {
+  readonly pages: readonly Page[];
+  readonly accepted: boolean;
+}) {
+  if (pages.length === 0) return null;
+  const one = pages.length === 1;
+  return (
+    <p
+      data-atelier-component="decision-earlier-version"
+      className="at-text-support mb-2 text-xs"
+    >
+      {one ? "One page" : `${pages.length} pages`}{" "}
+      {accepted ? "still" : "already"} {one ? "has" : "have"} the earlier
+      version:{" "}
+      {pages.map((p, i) => (
+        <Fragment key={p.slug}>
+          {i > 0 && (i === pages.length - 1 ? " and " : ", ")}
+          <InitiativeLink
+            path={`/pages/${p.slug}`}
+            className="underline [color:var(--accent-text)]"
+          >
+            {p.title}
+          </InitiativeLink>
+        </Fragment>
+      ))}
+      .
+      {!accepted &&
+        ` An agent corrects ${one ? "it" : "them"} after you accept.`}
+    </p>
+  );
+}
+
+/** For an accepted decision whose correction nobody asked for, or whose task did not get done. */
+function CorrectPagesButton({
+  id,
+  pages,
+  snapshot,
+  onSent,
+}: {
+  readonly id: string;
+  readonly pages: readonly Page[];
+  readonly snapshot: ClientSnapshot;
+  readonly onSent: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  if (pages.length === 0) return null;
+  const send = async (agent?: string) => {
+    setError(
+      await postDecision(id, "correct", { agent }).then(
+        () => null,
+        (err: Error) => err.message,
+      ),
+    );
+    onSent();
+  };
+  return (
+    <div className="mt-2">
+      <EarlierVersionNote pages={pages} accepted />
+      <WithAgentChoice snapshot={snapshot} auto={{ action: "apply-decision" }}>
+        {({ chosenAgent }) => (
+          <button
+            type="button"
+            onClick={() => void send(chosenAgent)}
+            data-atelier-component="correct-pages-btn"
+            title="Ask an agent to correct only these pages"
+            className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
+          >
+            {pages.length === 1 ? "Correct this page" : "Correct these pages"}
+          </button>
+        )}
+      </WithAgentChoice>
+      {error && (
+        <p className="mt-1 text-xs" style={{ color: "var(--danger-text)" }}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function AcceptDecisionButton({
   id,
   revision,
+  pages,
   snapshot,
   onAccepted,
 }: {
   readonly snapshot: ClientSnapshot;
   readonly id: string;
   readonly revision: string | undefined;
+  /** The pages with an earlier version, which an agent corrects after this. */
+  readonly pages: readonly Page[];
   readonly onAccepted: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const accept = async (apply: boolean, agent?: string) => {
-    const res = await fetch(
-      contributorUrl(PLAYBOOK, `decisions/${encodeURIComponent(id)}/accept`),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision, apply, agent }),
-      },
+    setError(
+      await postDecision(id, "accept", { revision, apply, agent }).then(
+        () => null,
+        (err: Error) => err.message,
+      ),
     );
-    if (res.ok) {
-      setError(null);
-    } else {
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      setError(body.error ?? "This could not be saved.");
-    }
     onAccepted();
   };
   return (
     <div className="mt-2">
+      <EarlierVersionNote pages={pages} accepted={false} />
       <button
         type="button"
         onClick={() => void accept(false)}
@@ -2359,18 +2455,23 @@ function ConfirmDecisionButton({
   );
 }
 
-async function confirmDecision(id: string, revision: string | undefined) {
+/** Does what a button of a decision says, and throws why it could not. */
+async function postDecision(
+  id: string,
+  action: "accept" | "confirm" | "correct",
+  body: object,
+) {
   const res = await fetch(
-    contributorUrl(PLAYBOOK, `decisions/${encodeURIComponent(id)}/confirm`),
+    contributorUrl(PLAYBOOK, `decisions/${encodeURIComponent(id)}/${action}`),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ revision }),
+      body: JSON.stringify(body),
     },
   );
   if (res.ok) return;
-  const body = (await res.json().catch(() => ({}))) as { error?: string };
-  throw new Error(body.error ?? "This could not be saved.");
+  const failure = (await res.json().catch(() => ({}))) as { error?: string };
+  throw new Error(failure.error ?? "This could not be saved.");
 }
 
 type DecisionFilter = DecisionCheck | "replaced" | "drifted";
@@ -2484,6 +2585,21 @@ function DecisionsView({
       ? !isReplaced && changedFor(dec.id) !== undefined
       : checkNeededFor(dec) === wanted;
   };
+  const tasks = snapshot.signals
+    .filter((s) => s.initiativeId === snapshot.initiative.id)
+    .flatMap((s) => s.tasks);
+  /** The same pages that the route behind **Accept** has corrected. */
+  const withEarlierVersion = (id: string) => {
+    const slugs = pagesWithEarlierVersion(id, {
+      tasks,
+      pages: snapshot.pages,
+      drift: snapshot.drift,
+    });
+    return snapshot.pages.filter((p) => slugs.includes(p.slug));
+  };
+  const isCorrectionOnTheWay = ({ id, ...data }: Decision) =>
+    hasOpenTask(tasks, decisionSource({ id, data })) ||
+    hasOpenTask(tasks, correctionSource({ id, data }));
   const showDecision = (id: string) => {
     setCheck(null);
     setCost(null);
@@ -2768,7 +2884,9 @@ function DecisionsView({
                         <ConfirmDecisionButton
                           label="Confirm"
                           onConfirm={() =>
-                            confirmDecision(dec.id, revisions.get(dec.id))
+                            postDecision(dec.id, "confirm", {
+                              revision: revisions.get(dec.id),
+                            })
                           }
                           onConfirmed={onReload}
                         />
@@ -2803,10 +2921,21 @@ function DecisionsView({
                       <AcceptDecisionButton
                         id={dec.id}
                         revision={revisions.get(dec.id)}
+                        pages={withEarlierVersion(dec.id)}
                         snapshot={snapshot}
                         onAccepted={onReload}
                       />
                     )}
+                    {dec.status === "accepted" &&
+                      !readOnly &&
+                      !isCorrectionOnTheWay(dec) && (
+                        <CorrectPagesButton
+                          id={dec.id}
+                          pages={withEarlierVersion(dec.id)}
+                          snapshot={snapshot}
+                          onSent={onReload}
+                        />
+                      )}
                   </div>
                 ))}
             </section>

@@ -3,10 +3,14 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { AtelierService } from "./application/atelier-service.ts";
+import type { ClientSnapshot, SidebarViewRenderProps } from "./client.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
+import { HYPERAGENTIC_CLIENT } from "./playbooks/hyperagentic/client.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
@@ -56,6 +60,49 @@ async function setup() {
       },
     );
     expect(res.status).toBe(200);
+  };
+
+  /** The list of decisions as the browser shows it. */
+  const show = async () => {
+    const snapshot = (await service.getSnapshot()) as unknown as ClientSnapshot;
+    const view = HYPERAGENTIC_CLIENT.sidebarViews?.find(
+      (v) => v.id === "decisions",
+    );
+    const before = Reflect.get(globalThis, "window");
+    // The list looks for a link to one decision in the address.
+    Reflect.set(globalThis, "window", {
+      location: new URL("http://localhost"),
+    });
+    const html = renderToStaticMarkup(
+      createElement(view?.render ?? (() => null), {
+        snapshot,
+        records: snapshot.records.decisions ?? [],
+        onReload: () => {},
+        onNavigatePage: () => {},
+      } as unknown as SidebarViewRenderProps),
+    );
+    Reflect.set(globalThis, "window", before);
+    const text = (part: string) => part.replace(/<[^>]*>/g, "");
+    return {
+      note: text(
+        html.match(
+          /<p data-atelier-component="decision-earlier-version".*?<\/p>/,
+        )?.[0] ?? "",
+      ),
+      links: [...html.matchAll(/href="[^"]*\/pages\/([^"]+)"/g)].map(
+        (m) => m[1],
+      ),
+      button: text(
+        html.match(/<button[^>]*"correct-pages-btn".*?<\/button>/)?.[0] ?? "",
+      ),
+    };
+  };
+  const correct = async () => {
+    const res = await app.request(
+      "/api/initiatives/a/playbooks/hyperagentic/decisions/claims/correct",
+      { method: "POST", body: "{}" },
+    );
+    expect(res.status).toBe(201);
   };
 
   await change("30 minutes");
@@ -147,8 +194,64 @@ async function setup() {
     finish,
     drifted,
     stopped,
+    show,
+    correct,
   };
 }
+
+const NOTHING = { note: "", links: [], button: "" };
+
+test("the card of a proposed decision says which pages Accept corrects", async () => {
+  const { show, stopped, press, change, incorporate } = await setup();
+  expect(await show()).toEqual(NOTHING);
+  await stopped();
+  expect(await show()).toEqual({
+    note: "One page already has the earlier version: one. An agent corrects it after you accept.",
+    links: ["one"],
+    button: "",
+  });
+  await press(true);
+  expect(await show()).toEqual(NOTHING);
+  await incorporate(["two", "three"]);
+  await change("90 minutes");
+  expect((await show()).note).toBe(
+    "3 pages already have the earlier version: one, three and two. An agent corrects them after you accept.",
+  );
+  await press(false);
+  expect(await show()).toEqual(NOTHING);
+});
+
+test("an accepted decision offers the correction that nobody asked for", async () => {
+  const { show, correct, stopped, open, claim, service, record } =
+    await setup();
+  await stopped();
+  await service.upsertRecord(
+    "decisions",
+    {
+      ...(await record()).data,
+      status: "accepted",
+      approval: { kind: "quote", quote: "Make it 60" },
+    },
+    "claims",
+  );
+  const offer = {
+    note: "One page still has the earlier version: one.",
+    links: ["one"],
+    button: "Correct this page",
+  };
+  expect(await show()).toEqual(offer);
+  await correct();
+  expect(await open()).toEqual([{ correction: true, names: ["one"] }]);
+  expect(await show()).toEqual(NOTHING);
+
+  // A task that failed is not on the way any more.
+  await service.finishTasks({
+    ...(await claim()),
+    result: "failed",
+    summary: "No",
+  });
+  expect(await show()).toEqual(offer);
+});
 
 test("Accept sends nothing without an earlier version, and Accept and apply one task", async () => {
   const { press, change, open } = await setup();
