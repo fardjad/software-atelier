@@ -29,7 +29,7 @@ import {
 } from "../model/index.ts";
 import { earlierChanges } from "./earlier-changes.ts";
 import type { ChangeTracker, DetectedChanges } from "./ports/change-tracker.ts";
-import type { Repository } from "./ports/repository.ts";
+import type { InitiativeSnapshot, Repository } from "./ports/repository.ts";
 import { allDependencies, contextText } from "./source-overview.ts";
 import {
   artifactOf,
@@ -1662,20 +1662,28 @@ export class SignalTasks {
   }
 
   /** Why tasks of this initiative cannot start yet. */
-  async holdups(): Promise<Readonly<Record<string, string>>> {
+  async holdups(): Promise<
+    Pick<InitiativeSnapshot, "taskHoldups" | "taskMissingRoles">
+  > {
     const signals = await this.#repo.listSignals();
     const routing = await this.#routing(signals);
     const initiativeId = await this.#repo.currentInitiativeId();
     const reasons: Record<string, string> = {};
+    const roles: Record<string, string> = {};
     for (const signal of signals) {
       if (signal.initiativeId !== initiativeId) continue;
       for (const task of signal.tasks) {
         if (!isTaskClaimable(task, Date.now())) continue;
         const reason = await routing.reasonToWait(signal, task);
-        if (reason) reasons[task.id] = reason;
+        if (!reason) continue;
+        reasons[task.id] = reason.reason;
+        if (reason.missingRole) roles[task.id] = reason.missingRole;
       }
     }
-    return reasons;
+    return {
+      ...(Object.keys(reasons).length ? { taskHoldups: reasons } : {}),
+      ...(Object.keys(roles).length ? { taskMissingRoles: roles } : {}),
+    };
   }
 
   /**

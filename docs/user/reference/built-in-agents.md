@@ -50,6 +50,8 @@ If an agent needs something from you, it asks a question. You can answer in its 
 
 ## Replies to a comment
 
+When no available agent has the role a task needs, the notice on the activity bar, the comment, or the plan step tells you which role is missing. Use **Choose another agent** to give the existing task to someone else, or use **Open Agents** to connect an agent, change its roles, or start the controller. An agent that becomes available for the missing role can take the same task as soon as it listens. If nobody is listening, the activity bar also links to **Agents**.
+
 With **Auto**, a reply goes to the role or agent that handled the thread last. If one of its instances still has the thread in its context, it continues there and learns which pages and records changed since then. An instance keeps its context for the idle time in the settings of its role, unless another task needs the instance. Otherwise the task starts with an empty context and gets the earlier comments with their results. Changing the model or the instructions of a role also empties the context.
 
 Comments about the same page that you send together go to one instance, and each gets its own result.

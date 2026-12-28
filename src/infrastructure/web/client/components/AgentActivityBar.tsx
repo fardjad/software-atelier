@@ -6,7 +6,7 @@ import {
   type Signal,
 } from "../../../../model/index.ts";
 import { type ClientSnapshot, cancelSignal, releaseSignal } from "../api.ts";
-import { TaskAgentChoice } from "./AgentChoice.tsx";
+import { TaskWaitNotice } from "./TaskWaitNotice.tsx";
 
 interface AgentActivityBarProps {
   readonly activeSignals: readonly Signal[];
@@ -136,9 +136,18 @@ export function AgentActivityBar({
       >
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-          <span className="shrink-0 font-bold tracking-wide uppercase">
-            {statusText}
-          </span>
+          {isWorking ? (
+            <span className="shrink-0 font-bold tracking-wide uppercase">
+              {statusText}
+            </span>
+          ) : (
+            <TaskWaitNotice
+              snapshot={snapshot}
+              task={held}
+              message={statusText}
+              waitingForListener={!holdup && !isExpired}
+            />
+          )}
           <span className="truncate opacity-90">
             {formatSignalSummary(primary, formatSignalLabel)}
           </span>
@@ -158,9 +167,6 @@ export function AgentActivityBar({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
-          {!isWorking && held && (
-            <TaskAgentChoice key={held.id} snapshot={snapshot} task={held} />
-          )}
           {error?.id === primary.id && <span role="alert">{error.text}</span>}
           <span className="font-mono text-[11px] opacity-80">
             {primary.id} · {elapsedSec}s

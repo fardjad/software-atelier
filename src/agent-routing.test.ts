@@ -502,6 +502,46 @@ describe("agents that the user runs", () => {
     expect((await claimAs("critic", ["reviewer"]))?.ids).toEqual(["chosen"]);
   });
 
+  test("a missing role clears when you choose an agent or give an agent the role", async () => {
+    const { claimAs, listen, send, service } = await setupOwn();
+    await listen("claude", ["engineer"]);
+    const chosen = await send({
+      action: "comment",
+      message: "Choose an agent",
+    });
+    const [chosenTask] = chosen.tasks;
+    if (!chosenTask) throw new Error("Missing comment task");
+    expect((await service.getSnapshot()).taskMissingRoles).toEqual({
+      [chosenTask.id]: "editor",
+    });
+    expect(await claimAs("claude", ["engineer"])).toBeNull();
+    await service.chooseTaskAgent(chosen.id, chosenTask.id, "claude");
+    expect((await service.getSnapshot()).taskMissingRoles).toBeUndefined();
+    const first = await claimAs("claude", ["engineer"]);
+    expect(first?.ids).toEqual(["Choose an agent"]);
+    await first?.finish();
+
+    const reassigned = await send({
+      action: "comment",
+      message: "Give the role",
+    });
+    const [reassignedTask] = reassigned.tasks;
+    if (!reassignedTask) throw new Error("Missing comment task");
+    expect((await service.getSnapshot()).taskMissingRoles).toEqual({
+      [reassignedTask.id]: "editor",
+    });
+    await service.changeExternalAgent("claude", {
+      name: "CLAUDE",
+      roles: ["editor"],
+    });
+    const listener = await listen("claude", ["engineer"]);
+    expect(listener.roles).toEqual(["editor"]);
+    expect((await service.getSnapshot()).taskMissingRoles).toBeUndefined();
+    expect((await claimAs("claude", listener.roles))?.ids).toEqual([
+      "Give the role",
+    ]);
+  });
+
   test("agents share a plan, and a step waits for the one before it", async () => {
     const { claimAs, listen, savePlan, plan, holdups } = await setupOwn();
     await savePlan(chain);

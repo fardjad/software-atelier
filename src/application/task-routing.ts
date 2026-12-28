@@ -72,6 +72,14 @@ export interface Holdup {
   readonly reason: string;
 }
 
+interface WaitReason {
+  readonly reason: string;
+  readonly missingRole?: string;
+}
+
+const waitReason = (reason: string | null | undefined): WaitReason | null =>
+  reason ? { reason } : null;
+
 export interface InitiativeRules {
   readonly catalog: RoleCatalog;
   readonly needsOf: (source: TaskSource) => TaskNeeds | null;
@@ -414,13 +422,13 @@ export class TaskRouting {
    * Why a task cannot start yet, for the user. If external agents could do it, it only waits if it
    * does for each of them.
    */
-  async reasonToWait(signal: Signal, task: Task): Promise<string | null> {
+  async reasonToWait(signal: Signal, task: Task): Promise<WaitReason | null> {
     const assignment = await this.assign(signal, task);
     if (assignment.active || assignment.away) {
       const holdup = await this.holdup(signal, task, assignment, {
         instance: task.instance,
       });
-      return holdup?.reason ?? null;
+      return waitReason(holdup?.reason);
     }
     const there = this.#external.filter(
       (a) =>
@@ -433,10 +441,15 @@ export class TaskRouting {
     );
     if (able.length === 0) {
       if (assignment.role && (there.length > 0 || this.activeIn(signal))) {
-        return `No agent with the role ${assignment.role} is there`;
+        return {
+          reason: `No agent with the role ${assignment.role} is there`,
+          missingRole: assignment.role,
+        };
       }
       if (!this.anyActive) return null;
-      return (await this.holdup(signal, task, assignment, {}))?.reason ?? null;
+      return waitReason(
+        (await this.holdup(signal, task, assignment, {}))?.reason,
+      );
     }
     let first: string | null = null;
     for (const { id, initiativeId, roles } of able) {
@@ -450,7 +463,7 @@ export class TaskRouting {
       if (!holdup) return null;
       first ??= holdup.reason;
     }
-    return first;
+    return waitReason(first);
   }
 
   /**

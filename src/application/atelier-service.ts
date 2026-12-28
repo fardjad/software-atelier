@@ -679,14 +679,15 @@ export class AtelierService {
   }
 
   async getSnapshot(): Promise<InitiativeSnapshot> {
-    const [snapshot, taskHoldups, active, external, playbookOf] =
-      await Promise.all([
+    const [snapshot, holdups, active, external, playbookOf] = await Promise.all(
+      [
         this.#repo.getSnapshot(),
         this.#tasks.holdups(),
         this.#repo.getActiveAgents(),
         this.listExternalAgents(),
         this.#actionOwners(),
-      ]);
+      ],
+    );
     const entry = active[snapshot.initiative.id];
     return {
       ...snapshot,
@@ -708,7 +709,7 @@ export class AtelierService {
           (a) => a.initiativeId === snapshot.initiative.id,
         ),
       },
-      ...(Object.keys(taskHoldups).length > 0 ? { taskHoldups } : {}),
+      ...holdups,
     };
   }
 

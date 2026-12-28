@@ -171,9 +171,11 @@ export function WithAgentChoice({
 export function TaskAgentChoice({
   snapshot,
   task,
+  label,
 }: {
   readonly snapshot: ClientSnapshot;
   readonly task: Task;
+  readonly label?: string;
 }) {
   const [error, setError] = useState<string | null>(null);
   const signal = snapshot.signals.find((s) =>
@@ -183,7 +185,8 @@ export function TaskAgentChoice({
   return (
     <>
       <AgentChoice
-        compact
+        compact={!label}
+        {...(label ? { label } : {})}
         snapshot={snapshot}
         value={task.chosenAgent ?? ""}
         onChange={(agent) => {

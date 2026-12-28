@@ -71,6 +71,7 @@ export {
   PhaseCommentsChart,
 } from "./infrastructure/web/client/components/ImpactParts.tsx";
 export { MarkdownViewer } from "./infrastructure/web/client/components/MarkdownViewer.tsx";
+export { TaskWaitNotice } from "./infrastructure/web/client/components/TaskWaitNotice.tsx";
 export {
   useDraft,
   useWarnBeforeLeaving,

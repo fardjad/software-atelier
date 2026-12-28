@@ -54,7 +54,7 @@ import {
   recordAnchor,
   type SidebarViewRenderProps,
   type SidebarViewSpec,
-  TaskAgentChoice,
+  TaskWaitNotice,
   upsertRecord,
   useDraft,
   useWarnBeforeLeaving,
@@ -1648,13 +1648,14 @@ function ExecutablePlanBlock({
                               {handledBy(snapshot, PLAN_STEP_SOURCE, step.id)}
                             </span>
                           )}
-                        {task && snapshot.taskHoldups?.[task.id] && (
+                        {task && (
                           <span className="at-text-muted text-[11px]">
-                            {snapshot.taskHoldups[task.id]}
+                            <TaskWaitNotice
+                              snapshot={snapshot}
+                              task={task}
+                              readOnly={readOnly}
+                            />
                           </span>
-                        )}
-                        {task && !readOnly && (
-                          <TaskAgentChoice snapshot={snapshot} task={task} />
                         )}
                       </div>
 

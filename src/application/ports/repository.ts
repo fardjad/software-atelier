@@ -81,6 +81,8 @@ export interface InitiativeSnapshot {
   };
   /** Why tasks cannot start yet, by task id. */
   readonly taskHoldups?: Readonly<Record<string, string>>;
+  /** Roles with no available agent, by task id. */
+  readonly taskMissingRoles?: Readonly<Record<string, string>>;
 }
 
 /** What all initiatives share, and which ones there are. */

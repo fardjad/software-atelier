@@ -20,15 +20,11 @@ import {
   updateComment,
 } from "../api.ts";
 import { useDraft } from "../drafts.ts";
-import {
-  AgentChoice,
-  agentNameOf,
-  handledBy,
-  TaskAgentChoice,
-} from "./AgentChoice.tsx";
+import { AgentChoice, agentNameOf, handledBy } from "./AgentChoice.tsx";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { SendAgainButton } from "./SendAgainButton.tsx";
+import { TaskWaitNotice } from "./TaskWaitNotice.tsx";
 
 interface CommentItemProps {
   readonly comment: Comment;
@@ -311,8 +307,7 @@ export function CommentItem({
           data-atelier-component="comment-waits"
           className="at-text-support mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]"
         >
-          <span>{holdup}</span>
-          {!readOnly && <TaskAgentChoice snapshot={snapshot} task={task} />}
+          <TaskWaitNotice snapshot={snapshot} task={task} readOnly={readOnly} />
         </div>
       )}
 
