@@ -350,7 +350,7 @@ describe("a collected change", () => {
 
 test("without a way to commit, every file is saved at once", async () => {
   const { dir } = await setup();
-  const { service, published } = open(dir);
+  const { service, published } = open(dir, new WorkspaceFiles());
   await service.runExclusive(async () => {
     await service.upsertPage(page("new", "New."));
     const saved = join(dir, "initiatives", "other", "pages", "new.md");

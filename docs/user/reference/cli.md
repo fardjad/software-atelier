@@ -208,6 +208,22 @@ atelier role set-tools researcher --disable mcp:docs --enable "mcp:docs/get_*"
 
 If a name matches nothing, the command changes nothing and fails.
 
+### Crash recovery
+
+Once recovery is active in a workspace, Atelier writes a change of several files into `.local/unfinished-change.json` before it replaces the files. If a process is killed or the power goes out, the next command, or the web app, finishes the change.
+
+| Command             | What it does                                       | Options                       |
+| ------------------- | -------------------------------------------------- | ----------------------------- |
+| `recovery activate` | Turn recovery on for a workspace from this machine | `--stop`, `--wait`, `--force` |
+
+A new workspace has recovery from the first change. For one that an earlier version used, see [Turn on crash recovery](../how-to/upgrade-a-workspace.md#turn-on-crash-recovery). An earlier version that still runs would write without looking for an unfinished change, so the command refuses while other Atelier processes use the workspace, and it names them.
+
+- `--stop` pauses new work, waits for built-in agents to finish their tasks, waits for the process that is saving, and stops the others.
+- `--wait <minutes>` is how long it waits for built-in agents. The default is 60.
+- `--force` says that you stopped everything yourself. Only Windows and other systems where Atelier cannot list processes need it.
+
+`serve` turns recovery on by itself if no other Atelier process uses the workspace. It does not do this with `--self-dev`, or under `bun --watch`.
+
 ## Commands of Playbooks and extensions
 
 Each Playbook and each extension has a command with its id. It reaches everything that the Playbook or the extension registers:

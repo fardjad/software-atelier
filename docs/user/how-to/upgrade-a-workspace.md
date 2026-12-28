@@ -20,6 +20,27 @@ The agent starts with a copy of the whole folder, and tells you where it is. Kee
 
 The text has the instructions for all versions in between, so you do not have to install the releases that you skipped. Only a workspace from before 0.2.0 has to be opened with 0.2.0 first. The text says how.
 
+## Turn on crash recovery
+
+With crash recovery, Atelier finishes a change of several files if a process is killed or the power goes out while it saves. A workspace that an earlier version used on this machine does not have it at once, because a process of that version that still runs could overwrite a half-saved change. Each machine turns it on for itself.
+
+1. Open a terminal of your own, in the folder of the project. Do not let a built-in agent do this, because its controller stops too.
+2. Run `atelier recovery activate --stop`. It pauses new work, waits for built-in agents to finish their tasks, and stops the web app, the controllers, and the listeners of this workspace.
+3. Start them again.
+
+Atelier finds processes that run `atelier`. A program of your own that imports Atelier and saves in the workspace has to be stopped by you. A workspace in a folder that several machines or users share needs everything stopped everywhere first.
+
+### In a script that updates Atelier
+
+A script or a service that installs a new version does the same, in this order:
+
+1. Install the new version. The processes that run keep the old code.
+2. Make sure that nothing starts them again for now, for example by stopping their service units.
+3. Run `atelier recovery activate --stop --workspace <folder>` with the new version, from a process that no controller started. If it fails, nothing changed, so leave the processes as they are or try again later.
+4. Start the web app, the controllers, and the listeners, and check that an agent can claim a task.
+
+On Windows, the script has to stop the processes itself, and then run the command with `--force`.
+
 ## If other people use the workspace
 
 The data in Git has to be upgraded once. Everybody else pulls the change and updates Atelier. They get a shorter text for the data on their own machine, such as signals and costs, which is not in Git.

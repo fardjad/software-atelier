@@ -189,6 +189,7 @@ test("every command that printed JSON prints all of it with --format json", asyn
     ...["--json", '{"summary":"Good","recordedMeasures":[]}'],
   );
   await keys("ok outDir", "export", "--out", join(dir, "site"));
+  await keys("ok message", "recovery activate");
   covered.add("init");
   const second = await run("init", "--title", "No", "--format", "json");
   expect([second.code, second.out]).toEqual([1, ""]);

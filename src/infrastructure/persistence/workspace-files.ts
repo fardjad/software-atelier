@@ -63,10 +63,16 @@ const isRemoved = (change: Change, folder: string): boolean =>
  */
 export class WorkspaceFiles {
   readonly #commit: CommitChange | undefined;
+  readonly #isActive: () => Promise<boolean>;
   readonly #change = new AsyncLocalStorage<Change>();
 
-  constructor(commit?: CommitChange) {
+  constructor(
+    commit?: CommitChange,
+    /** Asked before each change. If it says no, the change is not collected. */
+    isActive: () => Promise<boolean> = async () => true,
+  ) {
     this.#commit = commit;
+    this.#isActive = isActive;
   }
 
   #current(): Change | undefined {
@@ -80,7 +86,7 @@ export class WorkspaceFiles {
    */
   async collect<T>(fn: () => Promise<T>): Promise<T> {
     const commit = this.#commit;
-    if (!commit || this.#current()) return fn();
+    if (!commit || this.#current() || !(await this.#isActive())) return fn();
     const change: Change = {
       files: new Map(),
       folders: new Set(),

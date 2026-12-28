@@ -369,6 +369,16 @@ export const operationTool = (operation: Operation): ToolInfo => ({
   },
 });
 
+/** These only read, and what they say has to fit together. */
+const READING_TOOLS: ReadonlySet<string> = new Set([
+  "atelier_outline",
+  "atelier_read",
+  "atelier_records",
+  "atelier_search",
+  "atelier_overview",
+  "atelier_result",
+]);
+
 export const ATELIER_TOOLS: readonly ToolInfo[] = TOOLS.map(
   ({ run: _run, ...info }) => info,
 );
@@ -380,5 +390,7 @@ export async function runAtelierTool(
 ): Promise<ToolResult> {
   const found = TOOLS.find((t) => t.name === name);
   if (!found) throw new Error(`There is no tool "${name}".`);
-  return found.run(input, context);
+  return READING_TOOLS.has(name)
+    ? context.service.readTogether(() => found.run(input, context))
+    : found.run(input, context);
 }

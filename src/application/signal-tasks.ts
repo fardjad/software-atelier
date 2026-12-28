@@ -281,12 +281,15 @@ export class SignalTasks {
     readonly work: ClaimedWork;
     readonly together: readonly ClaimedWork[];
   } | null> {
+    if (await this.#repo.areClaimsPaused()) return null;
     const by = await this.#asSaved(claimant);
     // Listeners poll, so look before taking the write lock.
     const stored = await this.#repo.listSignals();
     if (!(await this.#hasWork(stored, target, by))) return null;
 
     const claimed = await this.#repo.runExclusive(async () => {
+      // It can have begun while this waited for the lock.
+      if (await this.#repo.areClaimsPaused()) return null;
       const before = await this.#repo.listSignals();
       const signals = await this.#refresh(before);
       const now = Date.now();
@@ -432,6 +435,11 @@ export class SignalTasks {
     by: Pick<InstanceClaimant, "agent" | "instance">,
   ): Promise<ClaimedWork> {
     return this.#repo.runExclusive(async () => {
+      if (await this.#repo.areClaimsPaused()) {
+        throw new Error(
+          "Atelier is about to restart and takes no new work. Send the message again after that.",
+        );
+      }
       const id = makeId("sig");
       const claimId = makeId("clm");
       const now = nowIso();

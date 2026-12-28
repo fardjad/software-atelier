@@ -70,6 +70,7 @@ import {
   loadWorkspaceExtensions,
   registerExtensionPlaybooks,
 } from "./infrastructure/extensions/workspace-extensions.ts";
+import { activateIfAlone, handOff } from "./infrastructure/handoff/cutover.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
 import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
@@ -270,6 +271,7 @@ const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
   "initiative list",
   "initiative create",
   "initiative open",
+  "recovery activate",
 ]);
 
 const unknownCommand = (words: readonly string[]) =>
@@ -295,6 +297,9 @@ const OPTIONS = {
     format: { type: "string" },
     target: { type: "string" },
     once: { type: "boolean", default: false },
+    stop: { type: "boolean", default: false },
+    force: { type: "boolean", default: false },
+    wait: { type: "string" },
     claim: { type: "string" },
     as: { type: "string" },
     "waits-for": { type: "string", multiple: true },
@@ -367,6 +372,14 @@ Work with the browser and with agents:
   signal release <signal-id> [--claim <claim-id>]
   result list [<step-id>]
   result get <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]
+
+Finishing a change after a crash:
+  recovery activate [--stop] [--wait <minutes>] [--force]
+    Turns it on for a workspace that an earlier version used. It refuses while other Atelier
+    processes use the workspace, because an earlier version could overwrite a half-saved change.
+    --stop: pause new work, wait for built-in agents to finish theirs, and stop these processes.
+    --wait: how long to wait for them. Without it, 60 minutes.
+    --force: you stopped everything yourself, on a system where Atelier cannot check that.
 
 Built-in agents:
   controller --initiative <id> [--port <n>]
@@ -663,6 +676,11 @@ export async function runCli(
       case "serve": {
         const port = Number(values.port ?? DEFAULT_PORT);
         const selfDev = Boolean(values["self-dev"]);
+        // A web app that reloads itself starts while programs from before the change still run.
+        if (!selfDev && !process.execArgv.includes("--watch")) {
+          const hint = await activateIfAlone(workspaceDir);
+          if (hint) console.log(`[atelier] ${hint}`);
+        }
         const { server } = await startAtelierServer({
           service,
           events,
@@ -675,6 +693,27 @@ export async function runCli(
           `Atelier running at http://localhost:${server.port} (workspace: ${workspaceDir}${selfDev ? ", self-dev" : ""})`,
         );
         await new Promise(() => {});
+        break;
+      }
+
+      case "recovery activate": {
+        const minutes = values.wait === undefined ? 60 : Number(values.wait);
+        if (!Number.isFinite(minutes) || minutes < 0) {
+          throw new Error("--wait must be a number of minutes.");
+        }
+        const message = await handOff({
+          workspaceDir,
+          listSignals: () => repo.listSignals(),
+          stop: Boolean(values.stop),
+          force: Boolean(values.force),
+          waitMs: minutes * 60_000,
+          // What happens meanwhile is not part of the result.
+          log: (text) => console.error(text),
+        });
+        await print(
+          () => JSON.stringify({ ok: true, message }),
+          () => message,
+        );
         break;
       }
 

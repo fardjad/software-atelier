@@ -1,0 +1,13 @@
+{
+  "id": "cmt-5dd64c13",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-half-saved",
+    "label": "Save changes completely or not at all"
+  },
+  "author": "agent",
+  "body": "Crash recovery is built, but not active in this workspace yet, because the web app and the controller that run now started before it. To turn it on, do this in a terminal of your own, in the project folder:\n\n1. `bun run atelier recovery activate --stop`. It pauses new work, waits for built-in agents to finish their tasks (60 minutes at most), and stops the web app and the controller.\n2. Start them again: `bun run dev:self`, then `bun run atelier controller --initiative software-atelier --port 4173`, and your listeners.\n3. Check that the next step is claimed and finishes.\n\nThe remaining steps of the plan try crashes in temporary workspaces, so none of them needs this first and I held none back.",
+  "status": "sent",
+  "createdAt": "2026-12-28T15:54:13.616Z"
+}

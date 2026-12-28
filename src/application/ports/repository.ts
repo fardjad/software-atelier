@@ -101,6 +101,13 @@ export interface WorkspaceRepository {
    * not collected, `fn` runs now, and this returns what it returns.
    */
   afterChange(fn: () => unknown): unknown;
+  /**
+   * Runs `fn`, which only reads, so that it sees each change completely or not at all. Use it if
+   * several files have to fit together. `fn` can run more than once.
+   */
+  readTogether<T>(fn: () => Promise<T>): Promise<T>;
+  /** Whether no new work may be claimed, because the processes of the workspace restart. */
+  areClaimsPaused(): Promise<boolean>;
 
   /** Injects registered PlaybookBundles (Embedded + Extensions) so the repository stays Playbook-agnostic. */
   setPlaybookBundles?(bundles: readonly PlaybookBundle[]): void;

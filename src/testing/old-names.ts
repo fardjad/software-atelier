@@ -130,7 +130,7 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "The layout of a screen",
       },
       {
-        text: /\b(exists|stat|lstat|file|readdir|mkdir|mkdtemp|rm|unlink|rename|copy|cp|realpath|chmod|open|close|read|write|spawn|exec|resolve|symlink|append|access|utimes|fsync|gzip|gunzip|transform|build|scan|readlink|deflate|inflate) sync\b|\buse sync external\b/g,
+        text: /\b(exists|stat|lstat|file|readdir|mkdir|mkdtemp|rm|unlink|rename|copy|cp|realpath|chmod|open|close|handle|read|write|spawn|exec|resolve|symlink|append|access|utimes|fsync|gzip|gunzip|transform|build|scan|readlink|deflate|inflate) sync\b|\buse sync external\b/g,
         why: "Functions of Bun, Node.js, and React",
       },
       {

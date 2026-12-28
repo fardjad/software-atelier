@@ -15,21 +15,36 @@ function isBusy(err: unknown): boolean {
 export class WorkspaceLock {
   readonly #path: string;
   readonly #timeoutMs: number;
+  readonly #whenAcquired: () => Promise<void>;
   readonly #held = new AsyncLocalStorage<{ active: boolean }>();
 
-  constructor(path: string, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  constructor(
+    path: string,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    /** Runs right after the lock is taken, before anything else. */
+    whenAcquired: () => Promise<void> = async () => {},
+  ) {
     this.#path = path;
     this.#timeoutMs = timeoutMs;
+    this.#whenAcquired = whenAcquired;
+  }
+
+  /** Whether the code that asks runs while it holds the lock. */
+  get isHeld(): boolean {
+    return this.#held.getStore()?.active ?? false;
   }
 
   async run<T>(fn: () => Promise<T>): Promise<T> {
     // `active` guards against work that outlives the lock but inherited its async context.
-    if (this.#held.getStore()?.active) return fn();
+    if (this.isHeld) return fn();
 
     const db = await this.#acquire();
     const holder = { active: true };
     try {
-      return await this.#held.run(holder, fn);
+      return await this.#held.run(holder, async () => {
+        await this.#whenAcquired();
+        return fn();
+      });
     } finally {
       holder.active = false;
       db.close();

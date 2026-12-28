@@ -27,6 +27,7 @@ export const CORE_COMMANDS = {
   agent: ["list"],
   playbook: ["list"],
   operation: ["list", "describe", "run"],
+  recovery: ["activate"],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
 const ACTIONS: ReadonlyMap<string, readonly string[]> = new Map(

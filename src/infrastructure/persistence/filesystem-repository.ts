@@ -86,6 +86,17 @@ import {
   runsPlace,
   usagePlace,
 } from "./local-files.ts";
+import {
+  activateRecovery,
+  areClaimsPaused,
+  changeState,
+  commitChange,
+  DISK,
+  type Disk,
+  finishUnfinishedChange,
+  hasUnfinishedChange,
+  isRecoveryActive,
+} from "./unfinished-change.ts";
 import { WorkspaceFiles } from "./workspace-files.ts";
 import { WorkspaceLock } from "./workspace-lock.ts";
 
@@ -173,22 +184,37 @@ function safeRecordFilename(id: string): string {
 
 const VALID_COLLECTION_RE = /^[a-z0-9][a-z0-9_-]*$/;
 
+/** How often a reader tries again before it waits for the writers to finish. */
+const READ_ATTEMPTS = 3;
+
 export class FilesystemRepository implements Repository {
   readonly #dir: string;
   #bundles: readonly PlaybookBundle[];
   readonly #files: WorkspaceFiles;
+  readonly #disk: Disk;
   #lock: WorkspaceLock | undefined;
   readonly #namedInitiative = new AsyncLocalStorage<string>();
+  readonly #reading = new AsyncLocalStorage<{ active: boolean }>();
 
   constructor(
     workspaceDir: string,
     playbookBundles: readonly PlaybookBundle[] = [],
-    /** With a `commit` function, the files of each change are collected before they are saved. */
-    files: WorkspaceFiles = new WorkspaceFiles(),
+    /**
+     * With a `commit` function, the files of each change are collected before they are saved.
+     * Without this argument, that is so once recovery is active in the workspace.
+     */
+    files?: WorkspaceFiles,
+    disk: Disk = DISK,
   ) {
     this.#dir = workspaceDir;
     this.#bundles = [...playbookBundles];
-    this.#files = files;
+    this.#disk = disk;
+    this.#files =
+      files ??
+      new WorkspaceFiles(
+        (change) => commitChange(workspaceDir, change, disk),
+        () => isRecoveryActive(workspaceDir),
+      );
   }
 
   setPlaybookBundles(bundles: readonly PlaybookBundle[]): void {
@@ -254,12 +280,57 @@ export class FilesystemRepository implements Repository {
 
   async runExclusive<T>(fn: () => Promise<T>): Promise<T> {
     await this.checkVersions();
-    return this.#locked(() =>
-      this.#files.collect(async () => {
+    return this.#locked(async () => {
+      await this.#activateIfUnused();
+      return this.#files.collect(async () => {
         await this.#beforeWrite();
         return fn();
-      }),
-    );
+      });
+    });
+  }
+
+  /**
+   * Where nothing was ever saved on this machine, no older program can be writing, so recovery is
+   * active from the start. Elsewhere, `atelier recovery activate` does this.
+   */
+  async #activateIfUnused(): Promise<void> {
+    if (
+      !(await Bun.file(this.#localVersionsPath()).exists()) &&
+      !(await isRecoveryActive(this.#dir))
+    ) {
+      await activateRecovery(this.#dir, this.#disk);
+    }
+  }
+
+  async readTogether<T>(fn: () => Promise<T>): Promise<T> {
+    // Under the lock nobody else writes, and an outer call checks already.
+    if (this.#lock?.isHeld || this.#reading.getStore()?.active) return fn();
+    const reader = { active: true };
+    try {
+      return await this.#reading.run(reader, async () => {
+        for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
+          const before = await changeState(this.#dir);
+          if (before.unfinished) break;
+          const read = await fn().then(
+            (value) => ({ ok: true as const, value }),
+            (error: unknown) => ({ ok: false as const, error }),
+          );
+          const after = await changeState(this.#dir);
+          if (!after.unfinished && after.generation === before.generation) {
+            if (!read.ok) throw read.error;
+            return read.value;
+          }
+        }
+        // Waits for the writer, or finishes what a crashed one left.
+        return this.#locked(fn);
+      });
+    } finally {
+      reader.active = false;
+    }
+  }
+
+  areClaimsPaused(): Promise<boolean> {
+    return areClaimsPaused(this.#dir);
   }
 
   afterChange(fn: () => unknown): unknown {
@@ -268,7 +339,11 @@ export class FilesystemRepository implements Repository {
 
   async #locked<T>(fn: () => Promise<T>): Promise<T> {
     await this.#ensureLocalGitignore();
-    this.#lock ??= new WorkspaceLock(join(this.#localDir(), "write.lock"));
+    this.#lock ??= new WorkspaceLock(
+      join(this.#localDir(), "write.lock"),
+      undefined,
+      () => finishUnfinishedChange(this.#dir, this.#disk),
+    );
     return this.#lock.run(fn);
   }
 
@@ -283,6 +358,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async checkVersions(): Promise<void> {
+    // The versions can be a part of the change that is not finished.
+    if (!this.#lock?.isHeld && (await hasUnfinishedChange(this.#dir))) {
+      await this.#locked(async () => {});
+    }
     await this.#readVersions();
   }
 
@@ -291,12 +370,14 @@ export class FilesystemRepository implements Repository {
     readonly stored: StoredVersions;
     readonly playbooks: readonly GatePlaybook[];
   }> {
-    const [stored, playbooks] = await Promise.all([
-      this.#storedVersions(),
-      this.#gatePlaybooks(),
-    ]);
-    assertCurrentVersions(stored, playbooks);
-    return { stored, playbooks };
+    return this.readTogether(async () => {
+      const [stored, playbooks] = await Promise.all([
+        this.#storedVersions(),
+        this.#gatePlaybooks(),
+      ]);
+      assertCurrentVersions(stored, playbooks);
+      return { stored, playbooks };
+    });
   }
 
   /**
@@ -517,10 +598,18 @@ export class FilesystemRepository implements Repository {
   }
 
   async listRefusedInitiatives(): Promise<readonly RefusedInitiative[]> {
+    return this.readTogether(() => this.#listRefused());
+  }
+
+  async #listRefused(): Promise<readonly RefusedInitiative[]> {
     return (await this.#findInitiatives()).refused;
   }
 
   async findInitiative(idOrName: string): Promise<InitiativeRef | null> {
+    return this.readTogether(() => this.#find(idOrName));
+  }
+
+  async #find(idOrName: string): Promise<InitiativeRef | null> {
     const { usable, refused } = await this.#findInitiatives();
     const time = timeInLocalName(idOrName);
     const found = usable.find((i) =>
@@ -849,6 +938,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async listInitiatives(): Promise<readonly InitiativeSummary[]> {
+    return this.readTogether(() => this.#listUsable());
+  }
+
+  async #listUsable(): Promise<readonly InitiativeSummary[]> {
     return (await this.#findInitiatives()).usable.map((i) => ({
       id: i.id,
       title: i.title,
@@ -883,6 +976,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async getOpenInitiativeId(): Promise<string | null> {
+    return this.readTogether(() => this.#openId());
+  }
+
+  async #openId(): Promise<string | null> {
     return (await this.#openInitiative())?.id ?? null;
   }
 
@@ -894,7 +991,11 @@ export class FilesystemRepository implements Repository {
     await this.#writeJson(this.#localStatePath(), state);
   }
 
-  async getInitiative(): Promise<Initiative> {
+  getInitiative(): Promise<Initiative> {
+    return this.readTogether(() => this.#readInitiative());
+  }
+
+  async #readInitiative(): Promise<Initiative> {
     const { id } = await this.#here();
     const stored = await this.#readJson<StoredInitiative | null>(
       join(this.#initiativeDir(id), INITIATIVE_FILE),
@@ -1002,6 +1103,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async listPages(): Promise<readonly Page[]> {
+    return this.readTogether(() => this.#readPages());
+  }
+
+  async #readPages(): Promise<readonly Page[]> {
     const initiative = await this.getInitiative();
     const { id } = initiative;
     const defaultPhase = initiative.enabledPhases[0] ?? "default";
@@ -1043,6 +1148,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async listRecords(collection: string): Promise<readonly CollectionRecord[]> {
+    return this.readTogether(() => this.#readRecords(collection));
+  }
+
+  async #readRecords(collection: string): Promise<readonly CollectionRecord[]> {
     const { id } = await this.#here();
     const dir = this.#collectionDir(id, collection);
     const files = (await this.#files.list(dir)).filter((f) =>
@@ -1060,6 +1169,13 @@ export class FilesystemRepository implements Repository {
   }
 
   async getRecord(
+    collection: string,
+    id: string,
+  ): Promise<CollectionRecord | null> {
+    return this.readTogether(() => this.#readRecord(collection, id));
+  }
+
+  async #readRecord(
     collection: string,
     id: string,
   ): Promise<CollectionRecord | null> {
@@ -1098,6 +1214,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async listComments(): Promise<readonly Comment[]> {
+    return this.readTogether(() => this.#readComments());
+  }
+
+  async #readComments(): Promise<readonly Comment[]> {
     const { id } = await this.#here();
     const items = await this.#readRecordDir<Comment>(this.#commentsDir(id));
     return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -1129,6 +1249,10 @@ export class FilesystemRepository implements Repository {
 
   /** The inbox of this initiative. All of them are in one file. */
   async listInbox(): Promise<readonly InboxEntry[]> {
+    return this.readTogether(() => this.#readInbox());
+  }
+
+  async #readInbox(): Promise<readonly InboxEntry[]> {
     const { id } = await this.#here();
     const { own } = await this.#readOwned<InboxEntry>(this.#inboxPath());
     return own.filter((e) => e.initiativeId === id);
@@ -1145,6 +1269,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async listSignals(): Promise<readonly Signal[]> {
+    return this.readTogether(() => this.#readSignals());
+  }
+
+  async #readSignals(): Promise<readonly Signal[]> {
     const { own } = await this.#readOwned<StoredSignal>(this.#signalsPath());
     return own.map((signal) => withTasks(signal));
   }
@@ -1158,6 +1286,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
+    return this.readTogether(() => this.#readActiveAgents());
+  }
+
+  async #readActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
     const { usable } = await this.#findInitiatives();
     const active = await this.#readActive();
     return Object.fromEntries(
@@ -1187,6 +1319,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async getExternalAgents(): Promise<readonly ExternalAgent[]> {
+    return this.readTogether(() => this.#readExternalAgents());
+  }
+
+  async #readExternalAgents(): Promise<readonly ExternalAgent[]> {
     const path = this.#agentsPath("external.json");
     return (await this.#readOwned<ExternalAgent>(path)).own;
   }
@@ -1201,6 +1337,12 @@ export class FilesystemRepository implements Repository {
   }
 
   async getSharedRoleSettings(): Promise<
+    Readonly<Record<string, Partial<RoleSettings>>>
+  > {
+    return this.readTogether(() => this.#readSharedRoleSettings());
+  }
+
+  async #readSharedRoleSettings(): Promise<
     Readonly<Record<string, Partial<RoleSettings>>>
   > {
     const dir = await this.#sharedRoleSettingsDir();
@@ -1226,6 +1368,12 @@ export class FilesystemRepository implements Repository {
   }
 
   async getPersonalRoleSettings(): Promise<
+    Readonly<Record<string, PersonalSettings>>
+  > {
+    return this.readTogether(() => this.#readPersonalRoleSettings());
+  }
+
+  async #readPersonalRoleSettings(): Promise<
     Readonly<Record<string, PersonalSettings>>
   > {
     const all = await this.#readPersonal();
@@ -1302,6 +1450,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async getImpact(): Promise<StoredImpact | null> {
+    return this.readTogether(() => this.#readImpact());
+  }
+
+  async #readImpact(): Promise<StoredImpact | null> {
     const { id } = await this.#here();
     const meta = await this.#readJson<{
       readonly summary: string;
@@ -1335,6 +1487,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async listIterations(): Promise<readonly Iteration[]> {
+    return this.readTogether(() => this.#readIterations());
+  }
+
+  async #readIterations(): Promise<readonly Iteration[]> {
     const { id } = await this.#here();
     const raw = await this.#readRecordDir<Iteration>(this.#iterationsDir(id));
     return raw.sort((a, b) => a.number - b.number);
@@ -1349,6 +1505,10 @@ export class FilesystemRepository implements Repository {
   }
 
   async getSnapshot(): Promise<InitiativeSnapshot> {
+    return this.readTogether(() => this.#readSnapshot());
+  }
+
+  async #readSnapshot(): Promise<InitiativeSnapshot> {
     await this.checkVersions();
     // Fails if there is none, before anything else is read.
     await this.#here();

@@ -327,6 +327,14 @@ export class AtelierService {
   }
 
   /**
+   * Runs `fn`, which only reads, so that it sees each change completely or not at all. Use it if
+   * several reads have to fit together. `fn` can run more than once.
+   */
+  readTogether<T>(fn: () => Promise<T>): Promise<T> {
+    return this.#repo.readTogether(fn);
+  }
+
+  /**
    * Runs a change to the content of an initiative. Without its Playbook, Core does not know the
    * rules for that content, so nothing is saved.
    */
@@ -457,9 +465,11 @@ export class AtelierService {
   }
 
   /** The settings of every role, with your own choices and where each value comes from. */
-  async listRoleSettings(): Promise<
-    Readonly<Record<string, EffectiveSettings>>
-  > {
+  listRoleSettings(): Promise<Readonly<Record<string, EffectiveSettings>>> {
+    return this.readTogether(() => this.#roleSettings());
+  }
+
+  async #roleSettings(): Promise<Readonly<Record<string, EffectiveSettings>>> {
     const { roles } = await this.listRoles();
     const [shared, personal] = await Promise.all([
       this.#repo.getSharedRoleSettings(),
@@ -729,7 +739,11 @@ export class AtelierService {
     return this.#repo.checkLocalData(localName);
   }
 
-  async getSnapshot(): Promise<InitiativeSnapshot> {
+  getSnapshot(): Promise<InitiativeSnapshot> {
+    return this.readTogether(() => this.#snapshot());
+  }
+
+  async #snapshot(): Promise<InitiativeSnapshot> {
     const [snapshot, holdups, active, external, playbookOf] = await Promise.all(
       [
         this.#repo.getSnapshot(),
@@ -1730,7 +1744,11 @@ export class AtelierService {
   }
 
   /** The agents that the user runs in any initiative, with those that are not there now. */
-  async listExternalAgents(): Promise<readonly ExternalAgentState[]> {
+  listExternalAgents(): Promise<readonly ExternalAgentState[]> {
+    return this.readTogether(() => this.#externalAgents());
+  }
+
+  async #externalAgents(): Promise<readonly ExternalAgentState[]> {
     const agents = await this.#repo.getExternalAgents();
     if (agents.length === 0) return [];
     const signals = await this.#repo.listSignals();
@@ -2078,8 +2096,8 @@ export class AtelierService {
   }
 
   /** What others did or do, for the sources that agents can read about. */
-  async listSourceOverview(): Promise<readonly SourceOverview[]> {
-    return this.#tasks.overview();
+  listSourceOverview(): Promise<readonly SourceOverview[]> {
+    return this.readTogether(() => this.#tasks.overview());
   }
 
   /** The changes of a source, or of one file, page, or record. Null if they are not here. */

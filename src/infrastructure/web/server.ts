@@ -323,12 +323,14 @@ export function createAtelierApp(options: ServerOptions): Hono {
   app.get("/api/docs", (c) => c.json(scanDocsExplorer(workspaceDir)));
 
   app.get("/api/initiatives", async (c) =>
-    c.json({
-      openInitiativeId: await service.getOpenInitiativeId(),
-      initiatives: await service.listInitiatives(),
-      refusedInitiatives: await service.listRefusedInitiatives(),
-      playbooks: await service.listPlaybooks(),
-    }),
+    c.json(
+      await service.readTogether(async () => ({
+        openInitiativeId: await service.getOpenInitiativeId(),
+        initiatives: await service.listInitiatives(),
+        refusedInitiatives: await service.listRefusedInitiatives(),
+        playbooks: await service.listPlaybooks(),
+      })),
+    ),
   );
 
   app.post("/api/initiatives", async (c) => {
