@@ -73,7 +73,7 @@ async function setup({ inGit = true } = {}) {
   });
   const send = (...ids: readonly string[]) =>
     service.emitSignal({
-      items: ids.map((id) => ({
+      tasks: ids.map((id) => ({
         action: "execute-plan",
         phase: "plan",
         source: { kind: "plan-step", id },
@@ -81,11 +81,11 @@ async function setup({ inGit = true } = {}) {
       })),
     });
   const claim = async () => {
-    const work = await service.claimNextPendingSignal();
+    const work = await service.claimNextSignal();
     if (!work) throw new Error("Nothing to claim");
     const finish = (index: number, summary: string, next?: string) =>
       service.finishTasks({
-        taskIds: [work.items[index]?.taskId ?? ""],
+        taskIds: [work.tasks[index]?.id ?? ""],
         claimId: work.signal.tasks[index]?.claimId ?? "",
         result: "done",
         summary,
@@ -136,7 +136,7 @@ describe("the work of others", () => {
     const { project, service, write, send, claim, step } = await setup();
     await send("a");
     const first = await claim();
-    expect(first.items[0]?.context).toBeUndefined();
+    expect(first.tasks[0]?.context).toBeUndefined();
     await write("src/old.ts", "two\n");
     await write("src/new file.ts", "new\n");
     await write("ignored/big.log", "log\n");
@@ -162,7 +162,7 @@ describe("the work of others", () => {
 
     await send("b");
     const second = await claim();
-    const context = second.items[0]?.context ?? "";
+    const context = second.tasks[0]?.context ?? "";
     expect(context).toContain("Built the first part");
     expect(context).toContain("For the next agent: Call it with care");
     expect(context).toContain("todo c: Third");
@@ -316,7 +316,7 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
   };
   const reports = async () =>
     (await user.getSnapshot()).signals.filter(
-      (s) => s.items[0]?.action === "report-plan",
+      (s) => s.tasks[0]?.action === "report-plan",
     );
   const { instances } = web.connect();
   /** The instance that has a task for this step now. */
@@ -380,7 +380,7 @@ describe("a plan that several agents share", () => {
     await plan.end("d");
     await plan.reporting();
     const [first, second] = await plan.reports();
-    expect(second?.items[0]?.source).toEqual(first?.items[0]?.source);
+    expect(second?.tasks[0]?.source).toEqual(first?.tasks[0]?.source);
     expect(await plan.reports()).toHaveLength(2);
   });
 
@@ -393,7 +393,7 @@ describe("a plan that several agents share", () => {
 
     const own = await setup();
     await own.service.emitSignal({
-      items: ["a", "b"].map((id) => ({
+      tasks: ["a", "b"].map((id) => ({
         action: "execute-plan",
         source: { kind: "plan-step", id },
         execution: "exe-1",

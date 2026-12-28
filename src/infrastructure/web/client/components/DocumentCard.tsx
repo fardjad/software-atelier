@@ -299,14 +299,13 @@ function renderMarkdownSections(
 /** The records that agents need before they can finish a page. */
 function awaitedFor(
   slug: string,
-  { signals, initiative }: ClientSnapshot,
+  { signals }: ClientSnapshot,
 ): readonly RecordRef[] {
   const found = new Map<string, RecordRef>();
   for (const signal of signals) {
-    if (signal.initiativeId !== initiative.id) continue;
-    for (const [i, task] of signal.tasks.entries()) {
+    for (const task of signal.tasks) {
       if (task.status !== "waiting") continue;
-      const target = signal.items[i]?.target;
+      const { target } = task;
       const isAbout =
         (target?.kind === "page" && target.id === slug) ||
         target?.textSelection?.pageSlug === slug;
@@ -404,10 +403,10 @@ export function DocumentCard({
     try {
       await emitSignal({
         signalTarget: "workspace",
-        items: [
+        tasks: [
           {
             action: action.signalAction,
-            ...(actionAgent ? { agent: actionAgent } : {}),
+            ...(actionAgent ? { chosenAgent: actionAgent } : {}),
             phase: page.phase,
             target: { kind: "page", id: page.slug, label: page.title },
             message: action.prompt,
@@ -485,10 +484,10 @@ export function DocumentCard({
             <div className="flex flex-wrap items-center gap-1.5">
               {template.actions.map((act) => {
                 const activeForAction = activeSignals.find((s) =>
-                  s.items.some(
-                    (it) =>
-                      it.metadata?.templateActionId === act.id &&
-                      it.target?.id === page.slug,
+                  s.tasks.some(
+                    (t) =>
+                      t.metadata?.templateActionId === act.id &&
+                      t.target?.id === page.slug,
                   ),
                 );
                 const busy =
@@ -648,16 +647,16 @@ export function DocumentCard({
                   </div>
                   <WithAgentChoice
                     snapshot={snapshot}
-                    auto={{ action: "comment" }}
+                    auto={{ action: "update-page" }}
                   >
                     {(choice) => (
                       <button
                         type="button"
                         onClick={() =>
                           void emitSignal({
-                            items: [
+                            tasks: [
                               {
-                                action: "comment",
+                                action: "update-page",
                                 ...choice,
                                 phase: page.phase,
                                 target: {
@@ -714,16 +713,16 @@ export function DocumentCard({
               <div className="flex items-center gap-1.5">
                 <WithAgentChoice
                   snapshot={snapshot}
-                  auto={{ action: "update-downstream" }}
+                  auto={{ action: "reconcile" }}
                 >
                   {(choice) => (
                     <button
                       type="button"
                       onClick={() =>
                         void emitSignal({
-                          items: [
+                          tasks: [
                             {
-                              action: "update-downstream",
+                              action: "reconcile",
                               ...choice,
                               phase: page.phase,
                               target: {

@@ -47,7 +47,7 @@ async function setup() {
   await service.sendQueuedComments();
   const b = (await service.createInitiative({ title: "B" })).id;
   await service.upsertPage(SPEC);
-  const claimed = await service.claimNextPendingSignal();
+  const claimed = await service.claimNextSignal();
   if (!claimed) throw new Error("Nothing to claim");
   const bodyIn = (id: string) =>
     service.inInitiative(id, async () => (await service.getPage("spec"))?.body);
@@ -127,25 +127,10 @@ test("opening another initiative does not move work that is in progress", async 
   expect(await bodyIn(b)).toBe(SPEC.body);
 });
 
-test("a signal without an initiative finds it through its comment", async () => {
-  const { dir, service, a, comment } = await setup();
-  const path = join(dir, ".local", "signals.json");
-  const [stored] = (await Bun.file(path).json()) as Record<string, unknown>[];
-  const {
-    initiativeId: _initiative,
-    claimId: _claim,
-    tasks,
-    ...rest
-  } = stored ?? {};
-  const ready = (tasks as { id: string; source: unknown }[]).map(
-    ({ id, source }) => ({ id, source, status: "ready" }),
-  );
-  await Bun.write(
-    path,
-    JSON.stringify([{ ...rest, tasks: ready, status: "pending" }]),
-  );
-
-  const claimed = await service.claimNextPendingSignal();
+test("an agent gets a signal with the page of its initiative", async () => {
+  const { service, a, comment, signal } = await setup();
+  await service.releaseSignal(signal.id);
+  const claimed = await service.claimNextSignal();
   expect(claimed?.signal.initiativeId).toBe(a);
   expect(claimed?.contextBundle?.targetSlug).toBe("spec");
   await service.finishSignal(claimed?.signal.id ?? "", "Done");
@@ -189,4 +174,50 @@ test("a browser tab reads and changes the initiative it shows", async () => {
 
   expect(await bodyIn(a)).toBe("From the tab");
   expect(await bodyIn(b)).toBe(SPEC.body);
+});
+
+test("an initiative neither shows nor counts the signals of another one", async () => {
+  const { service, a, b } = await setup();
+  for (const [id, count] of [
+    [a, 1],
+    [b, 2],
+  ] as const) {
+    await service.inInitiative(id, async () => {
+      for (let i = 0; i < count; i++) {
+        await service.emitSignal({
+          tasks: [{ action: "tidy", message: `${id} ${i}` }],
+        });
+      }
+    });
+  }
+  const of = (id: string) =>
+    service.inInitiative(id, () => service.getSnapshot());
+  const [inA, inB] = [await of(a), await of(b)];
+  // The setup sends a comment too.
+  expect(inA.signals).toHaveLength(2);
+  expect(inA.impact.numbers.workspaceSignalsTotal).toBe(2);
+  expect(inB.signals.map((s) => s.tasks[0]?.message)).toEqual([
+    `${b} 0`,
+    `${b} 1`,
+  ]);
+  expect(inB.impact.numbers.workspaceSignalsTotal).toBe(2);
+});
+
+test("a saved signal has one list, and its status follows from it", async () => {
+  const { dir, service, a, signal } = await setup();
+  const [stored] = await Bun.file(join(dir, ".local", "signals.json")).json();
+  expect(Object.keys(stored).sort()).toEqual([
+    "claimedAt",
+    "createdAt",
+    "id",
+    "initiative",
+    "signalTarget",
+    "tasks",
+  ]);
+  expect(signal.status).toBe("claimed");
+  await service.finishSignal(signal.id, "Done");
+  const { signals } = await service.inInitiative(a, () =>
+    service.getSnapshot(),
+  );
+  expect(signals[0]).toMatchObject({ status: "done", summary: "Done" });
 });

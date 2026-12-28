@@ -266,8 +266,8 @@ describe("a reply", () => {
       return !agents?.running.includes("editor");
     });
     await web.reply(root.id, "One more");
-    expect(await web.user.claimNextPendingSignal()).toMatchObject({
-      items: [
+    expect(await web.user.claimNextSignal()).toMatchObject({
+      tasks: [
         { thread: { earlier: expect.stringContaining("Weigh the options") } },
       ],
     });

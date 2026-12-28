@@ -32,11 +32,7 @@ export function InboxItem({
   const tasks = (signal?.tasks ?? []).filter((t) =>
     item.taskIds?.includes(t.id),
   );
-  const labels = (signal?.items ?? []).flatMap((it, i) =>
-    item.taskIds?.includes(signal?.tasks?.[i]?.id ?? "") && it.target?.label
-      ? [it.target.label]
-      : [],
-  );
+  const labels = tasks.flatMap((t) => t.target?.label ?? []);
   const again = tasks.filter(
     (t) => (t.status === "failed" || t.skipped) && !t.sentAgainAs,
   );
@@ -44,9 +40,7 @@ export function InboxItem({
   const agents = [
     ...new Set(tasks.flatMap((t) => agentNameOf(snapshot, t.agent) ?? [])),
   ];
-  const sentItem = signal?.items.find(
-    (_, i) => signal.tasks[i]?.id === again[0]?.id,
-  );
+  const [sent] = again;
   const [agent, setAgent] = useState<string | null>(null);
 
   return (
@@ -114,10 +108,10 @@ export function InboxItem({
             <AgentChoice
               compact
               snapshot={snapshot}
-              value={agent ?? sentItem?.agent ?? ""}
+              value={agent ?? sent?.chosenAgent ?? ""}
               onChange={setAgent}
-              {...(sentItem && !sentItem.source
-                ? { auto: { action: sentItem.action } }
+              {...(sent && !sent.source
+                ? { auto: { action: sent.action } }
                 : {})}
             />
           </SendAgainButton>

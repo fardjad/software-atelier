@@ -432,7 +432,7 @@ ${extra}`,
       tab.state().groups[0]?.reason?.includes("does not offer"),
     );
     // Your own agent does not get it meanwhile.
-    expect(await user.claimNextPendingSignal()).toBeNull();
+    expect(await user.claimNextSignal()).toBeNull();
     await user.savePersonalSettings("editor", { model: "other/model" });
     const editor = await instance();
     expect(editor.setup.settings.model).toBe("other/model");

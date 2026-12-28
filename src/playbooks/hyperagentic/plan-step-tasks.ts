@@ -1,6 +1,6 @@
 import {
   awaitedRecords,
-  type SignalItem,
+  type NewTask,
   type TaskResult,
   type TaskSourceHandler,
   waitingFor,
@@ -13,7 +13,7 @@ export const PLAN_REPORT_SOURCE = "plan-report";
 /** Saves what came of the work on a plan step in the plan. */
 export const planStepTasks: TaskSourceHandler = {
   kind: PLAN_STEP_SOURCE,
-  // Acknowledging a whole request does not say that each of its steps is done.
+  // Finishing a whole signal does not say that each of its steps is done.
   finishesWithSignal: false,
   collection: "plan",
 
@@ -75,7 +75,7 @@ export const planReportTasks: TaskSourceHandler = {
   saveResult: async () => {},
 };
 
-function reportTask(plan: ExecutablePlan): SignalItem {
+function reportTask(plan: ExecutablePlan): NewTask {
   const checks = plan.checks.map(({ id, description, label, command }) =>
     [
       `- ${id}`,

@@ -18,13 +18,13 @@ import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
 import { getEmbeddedAssets } from "../../embedded-assets.ts";
 import {
   type CommentTarget,
+  type NewTask,
   type PageType,
   type PhaseId,
   type RecordedMeasure,
   RevisionConflictError,
   type SearchRecordKind,
   type SearchScopeFilter,
-  type SignalItem,
   type SignalTarget,
 } from "../../model/index.ts";
 import { type AgentsSocketData, createAgentHub } from "../agents/hub.ts";
@@ -154,7 +154,7 @@ const commentPatchSchema = z.object({
 
 const signalEmitSchema = z.object({
   signalTarget: z.enum(["workspace", "self-dev"]).default("workspace"),
-  items: z.array(
+  tasks: z.array(
     z.looseObject({
       action: z.string().min(1),
       phase: phaseSchema.optional(),
@@ -639,7 +639,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     const parsed = signalEmitSchema.parse(await c.req.json());
     const sig = await service.emitSignal({
       signalTarget: parsed.signalTarget as SignalTarget,
-      items: parsed.items as readonly SignalItem[],
+      tasks: parsed.tasks as unknown as readonly NewTask[],
     });
     return c.json(sig, 201);
   });

@@ -145,7 +145,7 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
   await expect(
     service.patchPage("p", [{ find: "text", replace: "new" }]),
   ).rejects.toThrow(message);
-  await expect(service.emitSignal({ items: [] })).rejects.toThrow(message);
+  await expect(service.emitSignal({ tasks: [] })).rejects.toThrow(message);
   const res = await fetch(`http://localhost:${server.port}/api/config`, {
     method: "PATCH",
     body: JSON.stringify({ title: "Y" }),
@@ -206,7 +206,7 @@ test("a running listener continues once a broken extension is fixed", async () =
   await Bun.write(helper, RFC);
 
   const signal = JSON.parse(await new Response(listener.stdout).text());
-  expect(signal.items[0].message).toBe("Do this");
+  expect(signal.tasks[0].message).toBe("Do this");
   expect(await listener.exited).toBe(0);
 }, 20_000);
 

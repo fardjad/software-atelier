@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
 import { describeTask } from "../../application/signal-tasks.ts";
 import type { InstanceClaimant } from "../../application/task-routing.ts";
-import { threadOfItem } from "../../application/threads.ts";
+import { threadOf } from "../../application/threads.ts";
 import {
   MESSAGE_ACTION,
   type Role,
@@ -121,7 +121,7 @@ interface Work {
   };
   claimId: string;
   signalIds: readonly string[];
-  items: readonly TaskDelivery[];
+  tasks: readonly TaskDelivery[];
   /** What the user typed while it worked on this. */
   readonly messages: UserMessage[];
   /** What its requests cost so far, as far as that is known, in dollars. */
@@ -726,7 +726,7 @@ export function createController(options: {
   /** For these, the end of the turn is the result. */
   const areMessages = (work: Work, taskIds: readonly string[]) =>
     taskIds.every((id) =>
-      work.items.some((i) => i.taskId === id && i.action === MESSAGE_ACTION),
+      work.tasks.some((t) => t.id === id && t.action === MESSAGE_ACTION),
     );
 
   const openTasks = (work: Work): string[] =>
@@ -827,7 +827,7 @@ export function createController(options: {
     // Withdrawn tasks keep the project files until the agent has really stopped.
     await callUntilAnswered(
       "free",
-      work.items.map((i) => i.taskId),
+      work.tasks.map((t) => t.id),
     ).catch(report);
     const { tasks } = work.group;
     if (waitingTasks(work).length > 0) {
@@ -994,11 +994,11 @@ export function createController(options: {
     const { group } = beginWork(instance, {
       claimId: "",
       signalIds: [],
-      items: [],
+      tasks: [],
       claimUntil: Number.MAX_SAFE_INTEGER,
       sentBy: { parent, ...settle },
       group: { title, source, parentId: parent.group.id },
-      tasks: [{ label: title, status: "open" }],
+      steps: [{ label: title, status: "open" }],
     });
     delete instance.context;
     record(group.id, { kind: "task", title, source, text: question });
@@ -1050,7 +1050,7 @@ export function createController(options: {
     const dirs = new Set([setup.cwd]);
     if (
       setup.sourceDir &&
-      instance.work?.items.some((i) => i.action === SELF_DEV)
+      instance.work?.tasks.some((t) => t.action === SELF_DEV)
     ) {
       dirs.add(setup.sourceDir);
     }
@@ -1146,19 +1146,19 @@ export function createController(options: {
 
   const newWork = (instance: Instance, claimed: Claimed): Work => {
     const works = [claimed, ...claimed.together];
-    const items = works.flatMap((w) => w.items);
-    const titles = items.map(describeTask);
+    const tasks = works.flatMap((w) => w.tasks);
+    const titles = tasks.map(describeTask);
     return beginWork(instance, {
       claimId: claimed.claimId,
       signalIds: works.map((w) => w.signal.id),
-      items,
+      tasks,
       claimUntil: claimEnd(claimed),
       group: {
         title: titles[0]?.title ?? "",
         source: titles[0]?.source ?? "",
       },
-      tasks: items.map((item, i) => ({
-        id: item.taskId,
+      steps: tasks.map(({ id }, i) => ({
+        id,
         label: titles[i]?.title ?? "",
         status: "open",
       })),
@@ -1169,14 +1169,14 @@ export function createController(options: {
     instance: Instance,
     {
       group,
-      tasks,
+      steps,
       ...own
     }: Pick<
       Work,
-      "claimId" | "signalIds" | "items" | "claimUntil" | "sentBy"
+      "claimId" | "signalIds" | "tasks" | "claimUntil" | "sentBy"
     > & {
       readonly group: Pick<TaskGroup, "title" | "source" | "parentId">;
-      readonly tasks: Mutable<GroupTask>[];
+      readonly steps: Mutable<GroupTask>[];
     },
   ): Work => {
     const now = Date.now();
@@ -1193,7 +1193,7 @@ export function createController(options: {
         roleId: instance.roleId,
         status: "running",
         instanceId: instance.id,
-        tasks,
+        tasks: steps,
         startedAt: now,
         tokens: { input: 0, cached: 0, output: 0 },
         cost: 0,
@@ -1212,25 +1212,25 @@ export function createController(options: {
   const assign = async (instance: Instance, claimed: Claimed) => {
     const { context } = instance;
     const threads = [claimed, ...claimed.together]
-      .flatMap((w) => w.items)
-      .flatMap((i) => threadOfItem(i) ?? []);
+      .flatMap((w) => w.tasks)
+      .flatMap((t) => threadOf(t) ?? []);
     const known =
       hasContext(instance) && threads.some((t) => context?.threads.has(t))
         ? context
         : undefined;
     const work = newWork(instance, claimed);
-    const { items, group } = work;
+    const { tasks, group } = work;
     instance.context = known ?? {
       threads: new Set(),
       key: contextKey(instance.roleId),
       seen: new Map(),
     };
     for (const thread of threads) instance.context.threads.add(thread);
-    for (const item of items) {
+    for (const task of tasks) {
       record(group.id, {
         kind: "task",
-        ...describeTask(item),
-        text: item.message,
+        ...describeTask(task),
+        text: task.message,
       });
     }
     let before = "";
@@ -1248,7 +1248,7 @@ export function createController(options: {
       if (instance.work !== work || work.stopping) return;
     }
     instance.process.tell("task", {
-      prompt: before + promptFor(items, aboutSelfDev(), known !== undefined),
+      prompt: before + promptFor(tasks, aboutSelfDev(), known !== undefined),
       fresh: !known,
     });
   };
@@ -1340,11 +1340,11 @@ export function createController(options: {
     work.claimUntil = claimEnd(claimed);
     work.renewedAt = now;
     work.signalIds = [...work.signalIds, claimed.signal.id];
-    work.items = [...work.items, ...claimed.items];
+    work.tasks = [...work.tasks, ...claimed.tasks];
     work.group.tasks.push(
-      ...claimed.items.map((item) => ({
-        id: item.taskId,
-        label: describeTask(item).title,
+      ...claimed.tasks.map((task) => ({
+        id: task.id,
+        label: describeTask(task).title,
         status: "open" as const,
       })),
     );
@@ -1791,7 +1791,7 @@ export function createController(options: {
           });
           await app.call(
             "free",
-            work.items.map((i) => i.taskId),
+            work.tasks.map((t) => t.id),
           );
         }),
       ).catch(report);
@@ -1833,17 +1833,17 @@ const reminder = (taskIds: readonly string[]) =>
 
 /** What the agent gets to read about its tasks. */
 function promptFor(
-  items: readonly TaskDelivery[],
+  tasks: readonly TaskDelivery[],
   selfDev: string,
   /** Whether the agent still knows the thread. */
   knowsThread = false,
 ): string {
-  return items
-    .map((item) => {
-      const { title, source } = describeTask(item);
-      const { target, answer, dependsOn, context, thread, metadata } = item;
-      const answers = item.answers ?? (answer ? [answer] : []);
-      const checks = item.checks?.map((check, i) => `${i + 1}. ${check}`);
+  return tasks
+    .map((task) => {
+      const { title, source } = describeTask(task);
+      const { target, answer, dependsOn, context, thread, metadata } = task;
+      const answers = task.answers ?? (answer ? [answer] : []);
+      const checks = task.checks?.map((check, i) => `${i + 1}. ${check}`);
       const selected = target?.textSelection?.quote;
       const facts = [
         `From: ${source}`,
@@ -1853,10 +1853,10 @@ function promptFor(
         ...(metadata ? [`Details: ${JSON.stringify(metadata)}`] : []),
       ];
       return [
-        `## Task ${item.taskId}: ${title}`,
+        `## Task ${task.id}: ${title}`,
         facts.join("\n"),
-        item.message,
-        ...(item.action === SELF_DEV ? [selfDev] : []),
+        task.message,
+        ...(task.action === SELF_DEV ? [selfDev] : []),
         ...(checks
           ? [
               `### Checks\n\nThis has to be true when the task is done. Check each one before you finish, fix what fails, and report each result with its number.\n${checks.join("\n")}`,

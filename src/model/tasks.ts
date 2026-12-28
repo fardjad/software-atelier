@@ -1,5 +1,6 @@
 import type { CollectionRecord, CollectionRecordsMap } from "./collections.ts";
-import type { Signal, SignalItem } from "./signals.ts";
+import type { CommentTarget, PhaseId } from "./initiative.ts";
+import type { Signal, SignalAction, StoredSignal } from "./signals.ts";
 
 /**
  * A task is ready until an agent claims it, and ready again when the claim expires or is
@@ -52,15 +53,37 @@ export const waitingFor = (
   };
 };
 
-/** The work for one item of a signal, and what came of it. */
-export interface Task {
-  readonly id: string;
+/** A task that was not sent yet. It says what an agent has to do. */
+export interface NewTask {
+  readonly action: SignalAction;
+  readonly phase?: PhaseId;
+  readonly target?: CommentTarget;
+  readonly message: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
+  /** The agent that the user chose. Without it, fixed rules decide. */
+  readonly chosenAgent?: string;
+  /** What the work is for, such as a comment or a plan step. */
   readonly source?: TaskSource;
+  /** Set for a reply: the first comment, and the built-in agent that handled the thread last. */
+  readonly thread?: TaskThread;
+  /** Tasks with the same value were sent to get one thing done, such as a whole plan. */
+  readonly execution?: string;
+  /** The settled record this reports, so a task that waits for it does not get it twice. */
+  readonly announces?: RecordRef;
+  /** Built-in agents leave it to an agent that the user runs, unless the user chose one of them. */
+  readonly forExternalAgent?: boolean;
+  /** The rule of Auto to use, if it is not the one for the action. */
+  readonly autoRule?: string;
+}
+
+/** One thing that an agent is asked to do, and what came of it. */
+export interface Task extends NewTask {
+  readonly id: string;
   readonly status: TaskStatus;
   /** The current claim, or the last one if the task is no longer running. */
   readonly claimId?: string;
   readonly claimExpiresAt?: string;
-  /** The agent that has or had this task. */
+  /** The agent that has or had this task. It can be another one than `chosenAgent`. */
   readonly agent?: string;
   /** Which instance of a built-in agent. External agents have none. */
   readonly instance?: string;
@@ -190,7 +213,7 @@ export interface TaskSourceHandler {
   readonly replacement?: (
     sourceId: string,
     records: CollectionRecordsMap,
-  ) => SignalItem | null;
+  ) => NewTask | null;
   readonly saveResult: (
     sourceId: string,
     result: TaskResult,
@@ -205,7 +228,7 @@ export interface TaskSourceHandler {
   ) => Promise<void>;
   /** The collection that the sources are in. Saving a result changes it. */
   readonly collection?: string;
-  /** What a source needs. Without this, Auto chooses the agent by the kind of request. */
+  /** What a source needs. Without this, Auto chooses the agent by the action. */
   readonly needs?: (
     sourceId: string,
     records: CollectionRecordsMap,
@@ -221,14 +244,14 @@ export interface TaskSourceHandler {
   readonly afterExecution?: (
     execution: string,
     records: CollectionRecordsMap,
-  ) => SignalItem | null;
+  ) => NewTask | null;
   /** Set to false if finishing the whole signal says nothing about a single source. */
   readonly finishesWithSignal?: boolean;
 }
 
-/** One item of a claimed signal, as an agent receives it. */
-export interface TaskDelivery extends SignalItem {
-  readonly taskId: string;
+/** A claimed task, as an agent receives it. */
+export interface TaskDelivery extends NewTask {
+  readonly id: string;
   /** The settled record this task waited for. */
   readonly answer?: CollectionRecord;
   /** All of them, if it waited for several. */
@@ -261,42 +284,51 @@ export function isTaskClaimable(task: Task, nowMs: number): boolean {
   );
 }
 
-export function taskSourceOf(item: SignalItem): TaskSource | undefined {
-  if (item.source) return item.source;
-  const commentId = item.metadata?.commentId;
-  return typeof commentId === "string"
-    ? { kind: "comment", id: commentId }
-    : undefined;
+/** What was asked for, without what came of it. Unknown fields are left out. */
+export function asNewTask(task: NewTask): NewTask {
+  return {
+    action: task.action,
+    message: task.message,
+    ...(task.phase ? { phase: task.phase } : {}),
+    ...(task.target ? { target: task.target } : {}),
+    ...(task.metadata ? { metadata: task.metadata } : {}),
+    ...(task.chosenAgent ? { chosenAgent: task.chosenAgent } : {}),
+    ...(task.source ? { source: task.source } : {}),
+    ...(task.thread ? { thread: task.thread } : {}),
+    ...(task.execution ? { execution: task.execution } : {}),
+    ...(task.announces ? { announces: task.announces } : {}),
+    ...(task.forExternalAgent ? { forExternalAgent: true } : {}),
+    ...(task.autoRule ? { autoRule: task.autoRule } : {}),
+  };
 }
 
-/** Creates one ready task for each item. */
+/** Gives new tasks their ids. They are ready then. */
 export function createTasks(
   signalId: string,
-  items: readonly SignalItem[],
+  tasks: readonly NewTask[],
 ): readonly Task[] {
-  return items.map((item, i) => {
-    const source = taskSourceOf(item);
-    return {
-      id: `${signalId}.${i + 1}`,
-      ...(source ? { source } : {}),
-      status: "ready",
-    };
-  });
+  return tasks.map((task, i) => ({
+    id: `${signalId}.${i + 1}`,
+    ...asNewTask(task),
+    status: "ready",
+  }));
 }
 
-/** Stores new tasks in a signal and derives everything the signal says about its progress. */
-export function updateTasks(
-  signal: Omit<Signal, "tasks">,
-  tasks: readonly Task[],
+/** The part of a signal that is saved. The rest follows from its tasks. */
+export const storedSignal = (signal: StoredSignal): StoredSignal => ({
+  id: signal.id,
+  signalTarget: signal.signalTarget,
+  initiativeId: signal.initiativeId,
+  createdAt: signal.createdAt,
+  ...(signal.claimedAt ? { claimedAt: signal.claimedAt } : {}),
+  tasks: signal.tasks,
+});
+
+/** Puts tasks in a signal and works out what the signal says about its progress. */
+export function withTasks(
+  signal: StoredSignal,
+  tasks: readonly Task[] = signal.tasks,
 ): Signal {
-  const {
-    claimId: _claimId,
-    claimExpiresAt: _claimExpiresAt,
-    completedAt: _completedAt,
-    agentSummary: _agentSummary,
-    waitedMs: _waitedMs,
-    ...rest
-  } = signal;
   const running = tasks
     .filter((t) => t.status === "running")
     .sort((a, b) =>
@@ -306,18 +338,18 @@ export function updateTasks(
   const status = running
     ? "claimed"
     : tasks.some((t) => t.status === "ready")
-      ? "pending"
+      ? "ready"
       : tasks.some((t) => t.status === "waiting")
         ? "waiting"
-        : "completed";
+        : "done";
   const summaries = new Set(tasks.flatMap((t) => t.summary ?? []));
   const waitedMs = Math.max(0, ...tasks.map((t) => t.waitedMs ?? 0));
-  const completedAt = tasks
+  const finishedAt = tasks
     .flatMap((t) => t.finishedAt ?? [])
     .sort()
     .at(-1);
   return {
-    ...rest,
+    ...storedSignal(signal),
     tasks,
     status,
     ...(running?.claimId ? { claimId: running.claimId } : {}),
@@ -325,12 +357,10 @@ export function updateTasks(
       ? { claimExpiresAt: running.claimExpiresAt }
       : {}),
     ...(waitedMs > 0 ? { waitedMs } : {}),
-    ...(status === "completed"
+    ...(status === "done"
       ? {
-          completedAt: completedAt ?? new Date().toISOString(),
-          ...(summaries.size > 0
-            ? { agentSummary: [...summaries].join("\n") }
-            : {}),
+          ...(finishedAt ? { finishedAt } : {}),
+          ...(summaries.size > 0 ? { summary: [...summaries].join("\n") } : {}),
         }
       : {}),
   };

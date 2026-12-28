@@ -5,7 +5,7 @@
 import type { DataUpgrade } from "../model/index.ts";
 
 /** The version of the data that Core stores. It does not change with every release. */
-export const CORE_DATA_VERSION = 4;
+export const CORE_DATA_VERSION = 5;
 
 /**
  * `git` is about the files in Git, and `local` about the files in `.local/` that all initiatives
@@ -91,5 +91,20 @@ export const CORE_UPGRADES: readonly CoreUpgrade[] = [
 - Functions: \`evaluateWorkspaceValidation\` is now \`evaluateValidation\`, and \`searchWorkspace\` is \`searchInitiative\`. In \`AtelierService\`, \`getConfig\` is \`getInitiative\`, \`updateConfig\` is \`updateInitiative\`, \`switchInitiative\` is \`openInitiative\`, and \`validateWorkspace\` is \`validateInitiative\`. \`ensureInitialized\` is gone, because Atelier does not create an initiative by itself any more.
 - Fields: \`config\` of a snapshot, and of the state that an operation reads, is now \`initiative\`. \`activeInitiativeId\` of a snapshot is \`initiative.id\`.
 - The route \`/api/initiatives/<id>/activate\` is now \`/api/initiatives/<id>/open\`.`,
+  },
+  {
+    to: 5,
+    local: `
+- In \`.local/signals.json\`, a signal now has only one list, \`tasks\`. Change every signal, also the finished ones. The entry of \`items\` at a position belongs to the task at the same position:
+  - Copy these fields of the item to its task: \`action\`, \`phase\`, \`target\`, \`message\`, \`metadata\`, \`source\`, \`thread\`, \`execution\`, \`announces\`, \`forExternalAgent\`, and \`autoRule\`. Its field \`agent\` becomes \`chosenAgent\` in the task, because it is the agent that the user chose. The field \`agent\` of the task stays as it is.
+  - If \`metadata\` has a \`commentId\`, the task needs the \`source\` \`{"kind": "comment", "id": <the commentId>}\`, unless it has a source already. Then remove \`commentId\` and \`commentStatus\` from \`metadata\`, and remove \`metadata\` if it is empty.
+  - Change the action \`update-downstream\`. It becomes \`check-measures\` if the message asks to verify measures, \`update-page\` if \`metadata\` has a \`templateActionId\` or if the message asks to merge pages or to fix problems of the validation, and \`reconcile\` otherwise.
+  - If no task of a signal has a \`finishedAt\`, but the signal has a \`completedAt\`, use that time in its tasks with the status \`done\`, \`failed\`, or \`closed\`. In the same way, use \`agentSummary\` as \`summary\` if no task has one, and copy \`waitedMs\` to the first task if no task has it.
+  - Remove \`items\`, \`status\`, \`claimId\`, \`claimExpiresAt\`, \`completedAt\`, \`agentSummary\`, and \`waitedMs\` from the signal itself. Atelier calculates them from the tasks. Keep these fields in the tasks.`,
+    extensions: `
+- Signals: \`SignalItem\` is now \`NewTask\`, and it has \`chosenAgent\` instead of \`agent\`. \`emitSignal\` gets \`tasks\` instead of \`items\`, also in the browser and in \`POST /api/signals\`. A signal has no \`items\` any more, because each of its \`tasks\` has these fields too. A claimed task has \`id\` instead of \`taskId\`. What belongs to a comment has it as \`source\` instead of a \`commentId\` in \`metadata\`.
+- The \`status\` of a signal is \`ready\` instead of \`pending\`, and \`done\` instead of \`completed\`. Its \`completedAt\` is now \`finishedAt\`, and \`agentSummary\` is \`summary\`. In the numbers of Atelier Impact, \`completedSignalsTotal\` is \`doneSignalsTotal\`. The data of an initiative contains only its own signals.
+- The action \`update-downstream\` is gone, also in \`signalAction\` of a page template, in \`playbook.yaml\`, and in \`auto\` of the roles. Use \`reconcile\` to reconcile a page or a record, \`update-page\` for the button of a page template and other changes of pages, and \`check-measures\` for the measures of Atelier Impact.
+- Functions: in \`AtelierService\`, \`claimNextPendingSignal\` is now \`claimNextSignal\`. In the model, \`updateTasks\` is \`withTasks\`, and \`taskSourceOf\` is gone, because each task has its \`source\`. In the browser, \`WithAgentChoice\` gives its children \`chosenAgent\` instead of \`agent\`.`,
   },
 ];

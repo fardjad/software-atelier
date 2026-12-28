@@ -8,15 +8,14 @@ import {
   isAble,
   isTaskClaimable,
   isTaskFinal,
+  type NewTask,
   type RoleCatalog,
   type Signal,
-  type SignalItem,
   type Task,
   type TaskNeeds,
   type TaskSource,
-  taskSourceOf,
 } from "../model/index.ts";
-import { threadOfItem } from "./threads.ts";
+import { threadOf } from "./threads.ts";
 
 /** An instance of a built-in agent that asks for work. */
 export interface InstanceClaimant {
@@ -78,8 +77,8 @@ export interface InitiativeRules {
   readonly needsOf: (source: TaskSource) => TaskNeeds | null;
 }
 
-export const nameOf = (item: SignalItem | undefined): string =>
-  item?.target?.label ?? item?.message.split("\n")[0]?.slice(0, 60) ?? "a task";
+export const nameOf = ({ target, message }: NewTask): string =>
+  target?.label ?? message.split("\n")[0]?.slice(0, 60) ?? "a task";
 
 const SCREEN_TARGETS: ReadonlySet<string> = new Set([
   "section",
@@ -90,10 +89,9 @@ const SCREEN_TARGETS: ReadonlySet<string> = new Set([
 ]);
 
 /** The page or record that a task is about, if that is known before it starts. */
-export function artifactOf(item: SignalItem | undefined): string | null {
-  const target = item?.target;
+export function artifactOf({ action, target }: NewTask): string | null {
   // A Self-Dev comment is about the screen and not about the page on it.
-  if (!target || item?.action === "self-dev-edit") return null;
+  if (!target || action === "self-dev-edit") return null;
   const page =
     target.textSelection?.pageSlug ?? (target.kind === "page" && target.id);
   if (page) return `page:${page}`;
@@ -102,12 +100,8 @@ export function artifactOf(item: SignalItem | undefined): string | null {
 }
 
 /** Whether a task is about this page or record, or changed it along the way. */
-export function touches(
-  artifact: string,
-  item: SignalItem | undefined,
-  task: Task,
-): boolean {
-  if (artifactOf(item) === artifact) return true;
+export function touches(artifact: string, task: Task): boolean {
+  if (artifactOf(task) === artifact) return true;
   if (artifact.startsWith("page:")) {
     return task.changed?.includes(artifact) ?? false;
   }
@@ -155,8 +149,7 @@ export class TaskRouting {
     return this.#active[signal.initiativeId];
   }
 
-  async assign(signal: Signal, index: number): Promise<Assignment> {
-    const item = signal.items[index];
+  async assign(signal: Signal, task: Task): Promise<Assignment> {
     const rules = await this.#rulesOf(signal);
     const none = {
       agent: null,
@@ -165,20 +158,19 @@ export class TaskRouting {
       role: null,
       needs: null,
     };
-    if (!item || !rules) return none;
-    if (item.forExternalAgent && !item.agent) return none;
+    if (!rules) return none;
+    if (task.forExternalAgent && !task.chosenAgent) return none;
     const { catalog } = rules;
-    const source = taskSourceOf(item);
-    const needs = source ? rules.needsOf(source) : null;
+    const needs = task.source ? rules.needsOf(task.source) : null;
     const running = new Set(this.activeIn(signal)?.roles.map((a) => a.id));
 
     // The agent that asked still knows what the answer is for.
-    const asked = this.askerOf(signal, index);
-    if (asked && !signal.tasks[index]?.instance) {
+    const asked = this.askerOf(signal, task);
+    if (asked && !task.instance) {
       return { ...none, needs, external: asked };
     }
 
-    const chosen = asked ?? item.agent;
+    const chosen = asked ?? task.chosenAgent;
     if (chosen && !catalog.roles.some((a) => a.id === chosen)) {
       return {
         ...none,
@@ -191,7 +183,7 @@ export class TaskRouting {
             }),
       };
     }
-    const last = chosen ? undefined : this.#lastInThread(signal, item);
+    const last = chosen ? undefined : this.#lastInThread(signal, task);
     if (last && !needs && !running.has(last) && this.#isThere(last, signal)) {
       return { ...none, external: last };
     }
@@ -204,9 +196,9 @@ export class TaskRouting {
         : ((last && running.has(last) ? last : undefined) ??
           autoRoleFor(
             catalog,
-            item.autoRule && catalog.auto[item.autoRule]
-              ? item.autoRule
-              : item.action,
+            task.autoRule && catalog.auto[task.autoRule]
+              ? task.autoRule
+              : task.action,
           )));
     const definition = catalog.roles.find((r) => r.id === agent);
     const role = (needs ? needs.role : definition?.id) ?? null;
@@ -227,9 +219,8 @@ export class TaskRouting {
   }
 
   /** The agent that asked the question of an answered task, as long as it is there. */
-  askerOf(signal: Signal, index: number): string | undefined {
-    const task = signal.tasks[index];
-    if (!task?.answerPending || !task.agent) return undefined;
+  askerOf(signal: Signal, task: Task): string | undefined {
+    if (!task.answerPending || !task.agent) return undefined;
     const isThere = task.instance
       ? this.activeIn(signal)?.instances.includes(task.instance)
       : this.#isThere(task.agent, signal);
@@ -254,11 +245,11 @@ export class TaskRouting {
   }
 
   /** The agent that handled the thread last. It knows it best, even if its context is gone. */
-  #lastInThread(signal: Signal, item: SignalItem): string | undefined {
-    if (!item.thread) return undefined;
-    let last: { readonly agent?: string | undefined } = item.thread;
-    for (const { item: other, task } of this.#tasksIn(signal, item.thread.id)) {
-      if (other !== item && task.claimId) last = { agent: task.agent };
+  #lastInThread(signal: Signal, own: Task): string | undefined {
+    if (!own.thread) return undefined;
+    let last: { readonly agent?: string | undefined } = own.thread;
+    for (const { task } of this.#tasksIn(signal, own.thread.id)) {
+      if (task.id !== own.id && task.claimId) last = { agent: task.agent };
     }
     return last.agent;
   }
@@ -267,9 +258,8 @@ export class TaskRouting {
   *#tasksIn({ initiativeId }: Signal, thread: string) {
     for (const signal of this.#signals) {
       if (signal.initiativeId !== initiativeId) continue;
-      for (const [i, task] of signal.tasks.entries()) {
-        const item = signal.items[i];
-        if (threadOfItem(item) === thread) yield { signal, item, task };
+      for (const task of signal.tasks) {
+        if (threadOf(task) === thread) yield { signal, task };
       }
     }
   }
@@ -277,13 +267,12 @@ export class TaskRouting {
   /** Whether this claimant gets the task now. */
   async mayTake(
     signal: Signal,
-    index: number,
+    task: Task,
     /** Without one, it is an agent that can do everything and has no name. */
     by: Claimant | undefined,
     visited: ReadonlySet<string> = new Set(),
   ): Promise<boolean> {
-    const task = signal.tasks[index];
-    if (!task || !isTaskClaimable(task, this.#now)) return false;
+    if (!isTaskClaimable(task, this.#now)) return false;
     const external = by && "external" in by ? by : undefined;
     const instance = by && !("external" in by) ? by : undefined;
     if (by && signal.initiativeId !== by.initiativeId) return false;
@@ -296,7 +285,7 @@ export class TaskRouting {
     ) {
       return false;
     }
-    const assignment = await this.assign(signal, index);
+    const assignment = await this.assign(signal, task);
     if (instance) {
       if (!assignment.active || assignment.agent !== instance.agent)
         return false;
@@ -308,13 +297,13 @@ export class TaskRouting {
       return false;
     }
     if (!by && !this.anyActive) return true;
-    return !(await this.holdup(signal, index, assignment, by ?? {}, visited));
+    return !(await this.holdup(signal, task, assignment, by ?? {}, visited));
   }
 
   /** Why a task cannot start yet, or null if it can. */
   async holdup(
     signal: Signal,
-    index: number,
+    task: Task,
     assignment: Assignment,
     by: Holder | Claimant = {},
     visited: ReadonlySet<string> = new Set(),
@@ -333,13 +322,12 @@ export class TaskRouting {
       if (done) continue;
       // Without a controller, an agent that gets several steps follows their order itself.
       const own =
-        !entry && (await this.#getsToo(signal, index, id, by, visited));
+        !entry && (await this.#getsToo(signal, task, id, by, visited));
       if (!own) return { kind: "dependency", reason: `After "${title}"` };
     }
 
-    const item = signal.items[index];
-    if (item?.thread) {
-      for (const other of this.#tasksIn(signal, item.thread.id)) {
+    if (task.thread) {
+      for (const other of this.#tasksIn(signal, task.thread.id)) {
         // Comments that were sent together go to one instance, in their order.
         if (other.signal.id === signal.id) break;
         if (isTaskFinal(other.task)) continue;
@@ -353,33 +341,32 @@ export class TaskRouting {
       }
     }
 
-    const artifact = artifactOf(item);
+    const artifact = artifactOf(task);
     const editsFiles =
       "external" in by
         ? await this.editsAsExternal(signal, assignment, by)
         : !assignment.active || assignment.editsProjectFiles;
     for (const other of this.#signals) {
-      for (const [i, task] of other.tasks.entries()) {
-        if (!this.#holds(other, task)) continue;
+      for (const held of other.tasks) {
+        if (!this.#holds(other, held)) continue;
         // Another initiative can have an agent of the same name.
         const here = other.initiativeId === signal.initiativeId;
-        if (here && isSame(by, task)) continue;
-        const item = other.items[i];
+        if (here && isSame(by, held)) continue;
         const waits =
-          task.status === "waiting" ? ", which waits for your answer" : "";
+          held.status === "waiting" ? ", which waits for your answer" : "";
         const hasFiles =
-          task.editsProjectFiles ||
-          (!task.instance && !task.leavesProjectFiles);
+          held.editsProjectFiles ||
+          (!held.instance && !held.leavesProjectFiles);
         if (editsFiles && hasFiles) {
           return {
             kind: "project-files",
-            reason: `Project files are in use by "${nameOf(item)}"${waits}`,
+            reason: `Project files are in use by "${nameOf(held)}"${waits}`,
           };
         }
-        if (artifact && here && touches(artifact, item, task)) {
+        if (artifact && here && touches(artifact, held)) {
           return {
             kind: "artifact",
-            reason: `Another agent is changing the same page or record for "${nameOf(item)}"${waits}`,
+            reason: `Another agent is changing the same page or record for "${nameOf(held)}"${waits}`,
           };
         }
       }
@@ -403,20 +390,19 @@ export class TaskRouting {
   /** Whether this agent also has the task for a step, or gets it now. */
   async #getsToo(
     signal: Signal,
-    index: number,
+    own: Task,
     step: string,
     by: Holder | Claimant,
     visited: ReadonlySet<string>,
   ): Promise<boolean> {
-    const kind = signal.tasks[index]?.source?.kind;
+    const kind = own.source?.kind;
     // Nobody is going to do it. `unreachable` closes the task.
     const next = kind && this.#unfinished(signal, { kind, id: step });
     if (!next || visited.has(step)) return true;
-    const task = next.signal.tasks[next.index];
-    if (!task || isSame(by, task)) return true;
+    if (isSame(by, next.task)) return true;
     return this.mayTake(
       next.signal,
-      next.index,
+      next.task,
       "external" in by ? by : undefined,
       new Set([...visited, step]),
     );
@@ -426,12 +412,11 @@ export class TaskRouting {
    * Why a task cannot start yet, for the user. If external agents could do it, it only waits if it
    * does for each of them.
    */
-  async reasonToWait(signal: Signal, index: number): Promise<string | null> {
-    const assignment = await this.assign(signal, index);
-    const task = signal.tasks[index];
+  async reasonToWait(signal: Signal, task: Task): Promise<string | null> {
+    const assignment = await this.assign(signal, task);
     if (assignment.active || assignment.away) {
-      const holdup = await this.holdup(signal, index, assignment, {
-        instance: task?.instance,
+      const holdup = await this.holdup(signal, task, assignment, {
+        instance: task.instance,
       });
       return holdup?.reason ?? null;
     }
@@ -449,7 +434,7 @@ export class TaskRouting {
         return `No agent with the role ${assignment.role} is there`;
       }
       if (!this.anyActive) return null;
-      return (await this.holdup(signal, index, assignment, {}))?.reason ?? null;
+      return (await this.holdup(signal, task, assignment, {}))?.reason ?? null;
     }
     let first: string | null = null;
     for (const { id, initiativeId, roles } of able) {
@@ -459,7 +444,7 @@ export class TaskRouting {
         agent: id,
         ...(roles ? { roles } : {}),
       };
-      const holdup = await this.holdup(signal, index, assignment, by);
+      const holdup = await this.holdup(signal, task, assignment, by);
       if (!holdup) return null;
       first ??= holdup.reason;
     }
@@ -472,11 +457,10 @@ export class TaskRouting {
    */
   async unreachable(
     signal: Signal,
-    index: number,
+    task: Task,
     visited: ReadonlySet<string> = new Set(),
   ): Promise<string | null> {
-    const task = signal.tasks[index];
-    if (!task?.source || !isTaskClaimable(task, this.#now)) return null;
+    if (!task.source || !isTaskClaimable(task, this.#now)) return null;
     const rules = await this.#rulesOf(signal);
     for (const { id, title, done } of rules?.needsOf(task.source)
       ?.dependencies ?? []) {
@@ -486,7 +470,7 @@ export class TaskRouting {
       if (!next) return title;
       const reason = await this.unreachable(
         next.signal,
-        next.index,
+        next.task,
         new Set([...visited, task.source.id]),
       );
       if (reason) return reason;
@@ -497,13 +481,13 @@ export class TaskRouting {
   #unfinished(signal: Signal, source: TaskSource) {
     for (const other of this.#signals) {
       if (other.initiativeId !== signal.initiativeId) continue;
-      const index = other.tasks.findIndex(
+      const task = other.tasks.find(
         (t) =>
           !isTaskFinal(t) &&
           t.source?.kind === source.kind &&
           t.source.id === source.id,
       );
-      if (index >= 0) return { signal: other, index };
+      if (task) return { signal: other, task };
     }
     return null;
   }

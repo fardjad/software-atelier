@@ -67,7 +67,10 @@ import {
   roleCatalogOf,
   type Signal,
   type StoredImpact,
+  type StoredSignal,
+  storedSignal,
   timeInLocalName,
+  withTasks,
 } from "../../model/index.ts";
 import {
   deleteLocalFiles,
@@ -1147,11 +1150,12 @@ export class FilesystemRepository implements Repository {
   }
 
   async listSignals(): Promise<readonly Signal[]> {
-    return (await this.#readOwned<Signal>(this.#signalsPath())).own;
+    const { own } = await this.#readOwned<StoredSignal>(this.#signalsPath());
+    return own.map((signal) => withTasks(signal));
   }
 
   async saveSignals(signals: readonly Signal[]): Promise<void> {
-    await this.#saveOwned(this.#signalsPath(), signals);
+    await this.#saveOwned(this.#signalsPath(), signals.map(storedSignal));
   }
 
   #readActive(): Promise<Record<string, ActiveAgents>> {
@@ -1362,7 +1366,7 @@ export class FilesystemRepository implements Repository {
       pages,
       comments,
       inbox,
-      signals,
+      allSignals,
       baseline,
       storedImpact,
       iterations,
@@ -1382,6 +1386,7 @@ export class FilesystemRepository implements Repository {
       this.listCollectionNames(),
     ]);
 
+    const signals = allSignals.filter((s) => s.initiativeId === initiative.id);
     const playbook = resolvePlaybook(initiative.playbookId, playbooks);
     const activeBundle = this.#bundles.find(
       (b) => b.manifest.id === playbook.id,

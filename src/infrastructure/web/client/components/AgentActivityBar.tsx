@@ -10,7 +10,7 @@ import { TaskAgentChoice } from "./AgentChoice.tsx";
 
 interface AgentActivityBarProps {
   readonly activeSignals: readonly Signal[];
-  readonly latestCompleted: Signal | null;
+  readonly latestDone: Signal | null;
   readonly formatSignalLabel?: (signal: Signal) => string | null;
   readonly onCancelled?: () => void;
   readonly snapshot: ClientSnapshot;
@@ -22,13 +22,17 @@ function formatSignalSummary(
 ): string {
   const custom = customFormatter?.(sig);
   if (custom) return custom;
-  const [first] = sig.items;
+  const [first] = sig.tasks;
   if (!first) return sig.id;
   const targetLabel = first.target?.label ? ` · ${first.target.label}` : "";
-  const extra = sig.items.length > 1 ? ` (+${sig.items.length - 1} more)` : "";
+  const extra = sig.tasks.length > 1 ? ` (+${sig.tasks.length - 1} more)` : "";
   switch (first.action) {
-    case "update-downstream":
-      return `Aligning downstream${targetLabel}`;
+    case "reconcile":
+      return `Reconciling${targetLabel}`;
+    case "update-page":
+      return `Updating${targetLabel}`;
+    case "check-measures":
+      return `Checking measures${targetLabel}`;
     case "self-dev-edit":
       return `Self-Dev UI edit${targetLabel}${extra}`;
     default:
@@ -56,7 +60,7 @@ function finishedLabel(signal: Signal): string {
 
 export function AgentActivityBar({
   activeSignals,
-  latestCompleted,
+  latestDone,
   formatSignalLabel,
   onCancelled,
   snapshot,
@@ -64,10 +68,8 @@ export function AgentActivityBar({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [dismissedCompletedId, setDismissedCompletedId] = useState<
-    string | null
-  >(null);
-  const [showCompleted, setShowCompleted] = useState<Signal | null>(null);
+  const [dismissedDoneId, setDismissedDoneId] = useState<string | null>(null);
+  const [shownDone, setShownDone] = useState<Signal | null>(null);
 
   // What an agent works on now says more than what is still waiting in front of it.
   const primary =
@@ -92,21 +94,19 @@ export function AgentActivityBar({
 
   // Briefly display a completion confirmation banner whenever a signal finishes
   useEffect(() => {
-    if (!latestCompleted || latestCompleted.id === dismissedCompletedId) return;
-    if (!latestCompleted.completedAt) return;
-    const ageMs = Date.now() - new Date(latestCompleted.completedAt).getTime();
+    if (!latestDone || latestDone.id === dismissedDoneId) return;
+    if (!latestDone.finishedAt) return;
+    const ageMs = Date.now() - new Date(latestDone.finishedAt).getTime();
     if (ageMs > 8000) return;
-    setShowCompleted(latestCompleted);
+    setShownDone(latestDone);
     const timer = setTimeout(
       () => {
-        setShowCompleted((cur) =>
-          cur?.id === latestCompleted.id ? null : cur,
-        );
+        setShownDone((cur) => (cur?.id === latestDone.id ? null : cur));
       },
       Math.max(1500, 7000 - ageMs),
     );
     return () => clearTimeout(timer);
-  }, [latestCompleted, dismissedCompletedId]);
+  }, [latestDone, dismissedDoneId]);
 
   if (primary) {
     const isClaimed = primary.status === "claimed";
@@ -204,7 +204,7 @@ export function AgentActivityBar({
     );
   }
 
-  if (showCompleted) {
+  if (shownDone) {
     return (
       <div
         data-atelier-component="agent-activity-bar"
@@ -218,18 +218,18 @@ export function AgentActivityBar({
         <div className="flex min-w-0 items-center gap-2">
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
           <span className="shrink-0 font-bold uppercase">
-            {finishedLabel(showCompleted)}
+            {finishedLabel(shownDone)}
           </span>
           <span className="truncate">
-            {showCompleted.agentSummary ??
-              formatSignalSummary(showCompleted, formatSignalLabel)}
+            {shownDone.summary ??
+              formatSignalSummary(shownDone, formatSignalLabel)}
           </span>
         </div>
         <button
           type="button"
           onClick={() => {
-            setDismissedCompletedId(showCompleted.id);
-            setShowCompleted(null);
+            setDismissedDoneId(shownDone.id);
+            setShownDone(null);
           }}
           className="shrink-0 p-0.5 hover:opacity-75"
           aria-label="Dismiss"

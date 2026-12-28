@@ -53,9 +53,9 @@ async function setup(pageType = "note") {
     ).status;
   /** Does the next round like an agent, and returns what it was asked to do. */
   const round = async (input: object = {}, save = true) => {
-    const claimed = await service.claimNextPendingSignal();
+    const claimed = await service.claimNextSignal();
     if (!claimed) return null;
-    const item = claimed.items[0];
+    const item = claimed.tasks[0];
     if (save) {
       const { conflicts } = await service.runOperation("save-grilling-round", {
         page: "login",
@@ -65,7 +65,7 @@ async function setup(pageType = "note") {
       expect(conflicts).toEqual([]);
     }
     await service.finishTasks({
-      taskIds: claimed.items.map((i) => i.taskId),
+      taskIds: claimed.tasks.map((t) => t.id),
       claimId: claimed.claimId,
       result: "done",
       summary: "Done",
@@ -222,7 +222,7 @@ test("you choose an agent for the rounds and one for the check", async () => {
   const { service, post, round } = await setup();
   await post("grillings", { page: "login", agent: "a", freshAgent: "b" });
   const chosen = async () =>
-    (await service.getSnapshot()).signals.at(-1)?.items[0]?.agent;
+    (await service.getSnapshot()).signals.at(-1)?.tasks[0]?.chosenAgent;
   expect(await chosen()).toBe("a");
   expect(await round()).toBeNull();
   for (const id of ["a", "b"]) {

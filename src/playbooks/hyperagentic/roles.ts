@@ -59,7 +59,9 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
   ],
   auto: {
     comment: "editor",
-    "update-downstream": "editor",
+    reconcile: "editor",
+    "update-page": "editor",
+    "check-measures": "editor",
     "apply-decision": "editor",
     "self-dev-edit": "implementer",
     grill: "architect",

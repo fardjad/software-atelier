@@ -2,7 +2,7 @@ import type { CollectionRecordsMap } from "./collections.ts";
 import type { ArtifactId, InitiativeDriftReport } from "./dependencies.ts";
 import type { Initiative, Iteration, Page, PhaseId } from "./initiative.ts";
 import type { MarkdownPatchHunk } from "./markdown-patch.ts";
-import type { SignalItem } from "./signals.ts";
+import type { NewTask } from "./tasks.ts";
 import type { PageType } from "./templates.ts";
 import type { ValidationReport } from "./validation.ts";
 
@@ -71,7 +71,7 @@ export interface OperationContext {
     alignments: Readonly<Record<ArtifactId, readonly ArtifactId[]>>,
   ) => Promise<void>;
   /** Asks for more work. False if its source already has an unfinished task. */
-  readonly sendTask: (item: SignalItem) => Promise<boolean>;
+  readonly sendTask: (task: NewTask) => Promise<boolean>;
 }
 
 /** A reason why an operation changed nothing. */

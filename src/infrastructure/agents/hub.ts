@@ -488,17 +488,12 @@ export function createAgentHub(options: {
       claim: async (input) => {
         const { agent, instance, claimForMs } = claimSchema.parse(input);
         if (await overDay(localName)) return null;
-        return service.claimNextPendingSignal(
-          undefined,
-          claimForMs,
-          undefined,
-          {
-            agent,
-            instance,
-            initiativeId,
-            ...threadsSchema.parse(input),
-          },
-        );
+        return service.claimNextSignal(undefined, claimForMs, undefined, {
+          agent,
+          instance,
+          initiativeId,
+          ...threadsSchema.parse(input),
+        });
       },
       /** Which of these pages and records are not what an instance has read any more. */
       changed: async (input) =>
@@ -591,7 +586,7 @@ export function createAgentHub(options: {
       continue: async (input) => {
         const { agent, instance, claimForMs, taskIds } =
           continueSchema.parse(input);
-        const work = await service.claimNextPendingSignal(
+        const work = await service.claimNextSignal(
           undefined,
           claimForMs,
           undefined,
@@ -599,8 +594,8 @@ export function createAgentHub(options: {
           taskIds,
         );
         if (!work) return { withdrawn: await service.whyGone(taskIds) };
-        const item = work.items.find((i) => i.answer);
-        const answers = item?.answers ?? (item?.answer ? [item.answer] : []);
+        const task = work.tasks.find((t) => t.answer);
+        const answers = task?.answers ?? (task?.answer ? [task.answer] : []);
         return {
           work,
           answer:

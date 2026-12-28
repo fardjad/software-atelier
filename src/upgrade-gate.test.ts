@@ -386,9 +386,9 @@ describe("an initiative that is only on another branch", () => {
     const { dir, b, comment, leave, back, signalOfB } = await away();
     await leave();
     const { service } = open(dir);
-    const claimed = await service.claimNextPendingSignal();
+    const claimed = await service.claimNextSignal();
     expect(claimed?.signal.initiativeId).not.toBe(b);
-    expect(await service.claimNextPendingSignal()).toBeNull();
+    expect(await service.claimNextSignal()).toBeNull();
     await service.updateInitiative({ title: "A2" });
     expect((await signalOfB())?.tasks[0]?.status).toBe("ready");
     await back();
@@ -425,13 +425,13 @@ describe("an initiative that is only on another branch", () => {
 test("a branch that is not upgraded stops programs that run", async () => {
   const { dir, a } = await workspace();
   const { service, events } = open(dir);
-  const { claimId } = (await service.claimNextPendingSignal())?.signal ?? {};
+  const { claimId } = (await service.claimNextSignal())?.signal ?? {};
   await service.releaseSignal(
     (await service.getSnapshot()).signals[0]?.id ?? "",
     claimId,
   );
   // Another agent has it, so that the listener waits.
-  await service.claimNextPendingSignal();
+  await service.claimNextSignal();
   const { server, close } = await startAtelierServer({
     service,
     events,

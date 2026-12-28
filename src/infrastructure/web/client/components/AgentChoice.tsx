@@ -59,7 +59,7 @@ function resolveAuto(
   return { name: name ?? "your own agent", role };
 }
 
-/** Chooses the agent for a request. An empty value means Auto. */
+/** Chooses the agent for a task. An empty value means Auto. */
 export function AgentChoice({
   snapshot,
   value,
@@ -151,7 +151,7 @@ export function WithAgentChoice({
 }: {
   readonly snapshot: ClientSnapshot | undefined;
   readonly auto: AutoRule;
-  readonly children: (choice: { readonly agent?: string }) => ReactNode;
+  readonly children: (choice: { readonly chosenAgent?: string }) => ReactNode;
 }) {
   const [agent, setAgent] = useState("");
   return (
@@ -165,7 +165,7 @@ export function WithAgentChoice({
           auto={auto}
         />
       )}
-      {children(agent ? { agent } : {})}
+      {children(agent ? { chosenAgent: agent } : {})}
     </span>
   );
 }
@@ -182,14 +182,13 @@ export function TaskAgentChoice({
   const signal = snapshot.signals.find((s) =>
     s.tasks.some((t) => t.id === task.id),
   );
-  const item = signal?.items[signal.tasks.indexOf(task) ?? -1];
-  if (!signal || !item || !isTaskClaimable(task, Date.now())) return null;
+  if (!signal || !isTaskClaimable(task, Date.now())) return null;
   return (
     <>
       <AgentChoice
         compact
         snapshot={snapshot}
-        value={item.agent ?? ""}
+        value={task.chosenAgent ?? ""}
         onChange={(agent) => {
           setError(null);
           chooseTaskAgent(signal.id, task.id, agent).catch((err) =>
@@ -209,7 +208,6 @@ export function handledBy(
   id: string,
 ): string | undefined {
   const task = snapshot?.signals
-    .filter((s) => s.initiativeId === snapshot.initiative.id)
     .flatMap((s) => s.tasks)
     .filter((t) => t.source?.kind === kind && t.source.id === id)
     .filter((t) => t.agent && t.finishedAt)

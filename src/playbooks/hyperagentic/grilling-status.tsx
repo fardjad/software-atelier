@@ -250,13 +250,13 @@ export function GrillPhaseDialog({
     try {
       await emitSignal({
         signalTarget: "workspace",
-        items: [
+        tasks: [
           {
             action: "grill",
             phase,
             target: { kind: "page", id: phase, label },
             message: `Grill the "${label}" phase to surface hidden assumptions, contradictions, gaps, and edge cases.`,
-            ...(agent ? { agent } : {}),
+            ...(agent ? { chosenAgent: agent } : {}),
             metadata: { scope: "phase", phase },
           },
         ],

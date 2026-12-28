@@ -8,7 +8,7 @@ import { FilesystemRepository } from "./infrastructure/persistence/filesystem-re
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import {
   localNameOf,
-  type SignalItem,
+  type NewTask,
   type TaskResultKind,
 } from "./model/index.ts";
 import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
@@ -75,7 +75,7 @@ async function setup() {
     initiative = home,
     claimForMs?: number,
   ) => {
-    const work = await service.claimNextPendingSignal(
+    const work = await service.claimNextSignal(
       undefined,
       claimForMs,
       undefined,
@@ -84,16 +84,16 @@ async function setup() {
     if (!work) return null;
     return {
       ...work,
-      ids: work.items.map((i) => i.source?.id ?? i.message),
+      ids: work.tasks.map(nameOf),
       finish: (
         result: TaskResultKind = "done",
         index?: number,
         waitsFor?: string,
       ) =>
         service.finishTasks({
-          taskIds: work.items
+          taskIds: work.tasks
             .filter((_, i) => index === undefined || i === index)
-            .map((i) => i.taskId),
+            .map((t) => t.id),
           claimId: work.claimId,
           result,
           summary: "Because",
@@ -103,13 +103,13 @@ async function setup() {
         }),
     };
   };
-  const send = (...items: readonly (Partial<SignalItem> & object)[]) =>
+  const send = (...tasks: readonly (Partial<NewTask> & object)[]) =>
     service.emitSignal({
-      items: items.map((item, i) => ({
+      tasks: tasks.map((task, i) => ({
         action: "comment",
         phase: "plan",
         message: `m${i}`,
-        ...item,
+        ...task,
       })),
     });
   const savePlan = (steps: readonly object[], archivedSteps: object[] = []) =>
@@ -172,12 +172,21 @@ const chain = [
   { id: "c", role: "reviewer", dependsOn: ["b"] },
 ];
 
+/** What the tests know a task by. */
+const nameOf = ({ source, message }: NewTask) =>
+  source && source.kind !== "comment" ? source.id : message;
+
 describe("which agent gets a task", () => {
   test("follows the rules for Auto, and a choice wins", async () => {
     const { activate, claim, send } = await setup();
     await activate();
     for (const [action, agent] of [
       ["comment", "editor"],
+      ["reconcile", "editor"],
+      ["update-page", "editor"],
+      ["check-measures", "editor"],
+      ["apply-decision", "editor"],
+      ["record-choice", "editor"],
       ["self-dev-edit", "implementer"],
       ["grill", "architect"],
       ["answer-question", "architect"],
@@ -191,7 +200,7 @@ describe("which agent gets a task", () => {
       expect(await claim()).toBeNull();
       await (await claim(agent))?.finish();
     }
-    await send({ action: "comment", agent: "architect" });
+    await send({ action: "comment", chosenAgent: "architect" });
     expect(await claim("editor")).toBeNull();
     expect(await claim("architect")).not.toBeNull();
   });
@@ -214,13 +223,13 @@ describe("which agent gets a task", () => {
     await answer("from-outside");
     expect(await claim("architect")).toBeNull();
     const own = await claim();
-    expect(own?.items[0]?.target?.id).toBe("from-outside");
+    expect(own?.tasks[0]?.target?.id).toBe("from-outside");
     await own?.finish();
 
     await answer("from-inside");
     expect(await claim()).toBeNull();
     const architect = await claim("architect");
-    expect(architect?.items[0]?.target?.id).toBe("from-inside");
+    expect(architect?.tasks[0]?.target?.id).toBe("from-inside");
   });
 
   test("an answer that only selects an option goes to a cheaper agent", async () => {
@@ -253,7 +262,7 @@ describe("which agent gets a task", () => {
     await send({
       action: "answer-question",
       forExternalAgent: true,
-      agent: "editor",
+      chosenAgent: "editor",
     });
     expect(await claim()).toBeNull();
     expect(await claim("editor")).not.toBeNull();
@@ -276,7 +285,7 @@ describe("which agent gets a task", () => {
     expect(await claim("editor")).toBeNull();
     await editor?.finish();
     await architect?.finish();
-    expect((await service.getSnapshot()).signals[0]?.status).toBe("completed");
+    expect((await service.getSnapshot()).signals[0]?.status).toBe("done");
   });
 
   test("without a controller, your own agent gets everything", async () => {
@@ -285,7 +294,7 @@ describe("which agent gets a task", () => {
     await execute();
     const work = await claim();
     expect(work?.ids).toEqual(["a", "b", "c"]);
-    expect(work?.items.map((i) => i.dependsOn)).toEqual([
+    expect(work?.tasks.map((i) => i.dependsOn)).toEqual([
       undefined,
       ["a"],
       ["b"],
@@ -312,7 +321,7 @@ describe("which agent gets a task", () => {
 
     // The web app restarts, and the entry it saved is still valid.
     const restarted = open();
-    expect(await restarted.claimNextPendingSignal()).toBeNull();
+    expect(await restarted.claimNextSignal()).toBeNull();
     const { initiative } = await service.getSnapshot();
     await restarted.setActiveAgents(localNameOf(initiative), null);
     expect((await claim())?.ids).toEqual(["for the editor"]);
@@ -366,7 +375,7 @@ describe("agents that the user runs", () => {
       claimForMs?: number,
       initiativeId = home,
     ) => {
-      const work = await service.claimNextPendingSignal(
+      const work = await service.claimNextSignal(
         undefined,
         claimForMs,
         undefined,
@@ -379,10 +388,10 @@ describe("agents that the user runs", () => {
       );
       if (!work) return null;
       return {
-        ids: work.items.map((i) => i.source?.id ?? i.message),
+        ids: work.tasks.map(nameOf),
         finish: (options: { waitsFor?: string } = {}) =>
           service.finishTasks({
-            taskIds: work.items.map((i) => i.taskId),
+            taskIds: work.tasks.map((t) => t.id),
             claimId: work.claimId,
             result: options.waitsFor ? "waiting" : "done",
             summary: "Because",
@@ -403,7 +412,7 @@ describe("agents that the user runs", () => {
     await activate();
     await listen("claude");
     await listen("other");
-    await send({ message: "for claude", agent: "claude" });
+    await send({ message: "for claude", chosenAgent: "claude" });
     expect(await claim("editor")).toBeNull();
     expect(await claimAs("other")).toBeNull();
     expect(await holdups()).toEqual([]);
@@ -418,7 +427,7 @@ describe("agents that the user runs", () => {
       await setupOwn();
     await listen("claude", undefined, -1);
     await listen("other");
-    const signal = await send({ agent: "claude" });
+    const signal = await send({ chosenAgent: "claude" });
     const waits = ["Waits for CLAUDE, which is not listening"];
     expect(await holdups()).toEqual(waits);
     await activate();
@@ -438,7 +447,7 @@ describe("agents that the user runs", () => {
     const { activate, claim, claimAs, listen, send, holdups } =
       await setupOwn();
     await listen("claude");
-    await send({ agent: "architect" });
+    await send({ chosenAgent: "architect" });
     expect(await claimAs("claude")).toBeNull();
     expect(await holdups()).toEqual([
       "Waits for the Architect, which does not run",
@@ -465,7 +474,7 @@ describe("agents that the user runs", () => {
     await send({ message: "a comment" });
     expect(await claimAs("critic", ["reviewer"])).toBeNull();
     // It chose itself what it lists, so your choice counts more.
-    await send({ message: "chosen", agent: "critic" });
+    await send({ message: "chosen", chosenAgent: "critic" });
     expect((await claimAs("critic", ["reviewer"]))?.ids).toEqual(["chosen"]);
   });
 
@@ -497,14 +506,14 @@ describe("agents that the user runs", () => {
     await listen("claude");
     await listen("other");
     await listen("critic", ["reviewer"]);
-    await send({ message: "one", agent: "claude" });
+    await send({ message: "one", chosenAgent: "claude" });
     const one = await claimAs("claude");
     expect(await statusOf("claude")).toBe("working");
-    await send({ message: "two", agent: "other" });
+    await send({ message: "two", chosenAgent: "other" });
     expect(await claimAs("other")).toBeNull();
     expect(await holdups()).toEqual(['Project files are in use by "one"']);
     // A reviewer changes no files, so it does not have to wait.
-    await send({ message: "three", agent: "critic" });
+    await send({ message: "three", chosenAgent: "critic" });
     expect((await claimAs("critic", ["reviewer"]))?.ids).toEqual(["three"]);
     await one?.finish();
     expect((await claimAs("other"))?.ids).toEqual(["two"]);
@@ -571,7 +580,7 @@ describe("agents that the user runs", () => {
 
   test("you can choose another agent if the one you chose dies", async () => {
     const { claimAs, listen, send, service, holdups } = await setupOwn();
-    const signal = await send({ agent: "claude" });
+    const signal = await send({ chosenAgent: "claude" });
     expect(await claimAs("claude", undefined, -1)).not.toBeNull();
     await listen("other");
     expect(await holdups()).toEqual([
@@ -585,7 +594,7 @@ describe("agents that the user runs", () => {
   test("a listener for Self-Dev does not count for other signals", async () => {
     const { listen, send, holdups } = await setupOwn();
     await listen("claude", undefined, undefined, "self-dev");
-    await send({ agent: "claude" });
+    await send({ chosenAgent: "claude" });
     expect(await holdups()).toEqual([
       "Waits for CLAUDE, which is not listening for this kind of signal",
     ]);
@@ -641,7 +650,7 @@ describe("agents that the user runs", () => {
     await change("Critic", []);
     expect((await agent())?.roles).toBeUndefined();
     await listen("critic", ["editor"], -1);
-    await send({ agent: "critic" });
+    await send({ chosenAgent: "critic" });
     expect(await holdups()).toEqual([
       "Waits for CRITIC, which is not listening",
     ]);
@@ -652,7 +661,7 @@ describe("agents that the user runs", () => {
     const other = await service.createInitiative({ title: "B" });
     await service.openInitiative(home);
     await listen("claude", undefined, undefined, undefined, other.id);
-    await send({ agent: "claude" });
+    await send({ chosenAgent: "claude" });
     expect(await holdups()).toEqual([
       "Waits for claude, which is not listening",
     ]);
@@ -684,8 +693,8 @@ describe("agents that the user runs", () => {
     await listen("claude");
     await listen("other", ["reviewer"]);
     const signal = await send(
-      { message: "one", agent: "claude" },
-      { message: "two", agent: "other" },
+      { message: "one", chosenAgent: "claude" },
+      { message: "two", chosenAgent: "other" },
     );
     await claimAs("claude");
     await service.finishSignal(signal.id, "Done");
@@ -896,12 +905,12 @@ describe("project files and pages", () => {
     await send({ target: { ...target, id: "other" }, action: "grill" });
     const editor = await claim("editor");
     const architect = await claim("architect");
-    expect(architect?.items[0]?.target?.id).toBe("other");
+    expect(architect?.tasks[0]?.target?.id).toBe("other");
     expect(await holdups()).toEqual([
       'Another agent is changing the same page or record for "Goals"',
     ]);
     await editor?.finish();
-    expect((await claim("architect"))?.items[0]?.target?.id).toBe("goals");
+    expect((await claim("architect"))?.tasks[0]?.target?.id).toBe("goals");
   });
 
   test("two comments about a view do not wait for each other", async () => {
@@ -939,7 +948,7 @@ describe("project files and pages", () => {
     await execute();
     await activate();
     expect(await claim("implementer")).toBeNull();
-    await service.freePlaces(b?.items.map((i) => i.taskId) ?? []);
+    await service.freePlaces(b?.tasks.map((t) => t.id) ?? []);
     expect((await claim("implementer"))?.ids).toEqual(["c"]);
   });
 });
@@ -1032,7 +1041,7 @@ describe("choosing an agent", () => {
     expect(res.status).toBe(200);
     expect((await service.getSnapshot()).signals).toHaveLength(1);
     const work = await claim("editor");
-    expect(work?.items[0]?.target).toMatchObject({
+    expect(work?.tasks[0]?.target).toMatchObject({
       kind: "decision",
       id: "d2",
     });

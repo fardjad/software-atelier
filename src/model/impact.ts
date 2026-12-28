@@ -63,7 +63,7 @@ export interface ImpactNumbers {
   readonly highLeverageSharePercent: number | null;
   readonly commentsByPhase: readonly PhaseReviewBucket[];
   readonly workspaceSignalsTotal: number;
-  readonly completedSignalsTotal: number;
+  readonly doneSignalsTotal: number;
   readonly medianTimeToClaimMs: number | null;
   readonly p90TimeToClaimMs: number | null;
   readonly medianTurnaroundMs: number | null;
@@ -157,7 +157,7 @@ function computeNumbers(input: ImpactEvaluationInput): ImpactNumbers {
       : Math.round((highLeverageComments / humanTotal) * 100);
 
   const wsSignals = input.signals.filter((s) => s.signalTarget === "workspace");
-  const completedSignals = wsSignals.filter((s) => s.status === "completed");
+  const doneSignals = wsSignals.filter((s) => s.status === "done");
   const signalLatencies: SignalLatencyPoint[] = [];
   const timesToClaim: number[] = [];
   const turnaroundValues: number[] = [];
@@ -171,8 +171,8 @@ function computeNumbers(input: ImpactEvaluationInput): ImpactNumbers {
     timesToClaim.push(timeToClaimMs);
 
     let turnaroundMs: number | null = null;
-    if (s.completedAt) {
-      const done = Date.parse(s.completedAt);
+    if (s.finishedAt) {
+      const done = Date.parse(s.finishedAt);
       if (Number.isFinite(done)) {
         turnaroundMs = Math.max(0, done - created - (s.waitedMs ?? 0));
         turnaroundValues.push(turnaroundMs);
@@ -195,7 +195,7 @@ function computeNumbers(input: ImpactEvaluationInput): ImpactNumbers {
     highLeverageSharePercent,
     commentsByPhase,
     workspaceSignalsTotal: wsSignals.length,
-    completedSignalsTotal: completedSignals.length,
+    doneSignalsTotal: doneSignals.length,
     medianTimeToClaimMs: median(timesToClaim),
     p90TimeToClaimMs: percentile(sortedTimesToClaim, 0.9),
     medianTurnaroundMs: median(turnaroundValues),

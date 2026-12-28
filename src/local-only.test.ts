@@ -32,7 +32,7 @@ test("the server only accepts requests made on this machine by its own page", as
         method: "POST",
         headers: { Host: host, "Content-Type": "text/plain", ...headers },
         body: JSON.stringify({
-          items: [{ action: "comment", message: "Hi" }],
+          tasks: [{ action: "comment", message: "Hi" }],
         }),
       })
     ).status;

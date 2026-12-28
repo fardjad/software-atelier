@@ -52,7 +52,7 @@ async function openEditor(
   const message = (text: string) =>
     until(`the task for "${text}"`, async () => {
       const { signals } = await web.user.getSnapshot();
-      const found = signals.find((s) => s.items[0]?.message === text);
+      const found = signals.find((s) => s.tasks[0]?.message === text);
       return found?.tasks?.[0]?.finishedAt ? found.tasks[0] : null;
     });
   return { ...web, service, controller, crash, console, type, message };
@@ -228,7 +228,7 @@ describe("typing to an agent", () => {
       expect(await file.exists()).toBe(false);
       await user.finishTasks({
         claimId: other.claimId,
-        taskIds: other.items.map((i) => i.taskId),
+        taskIds: other.tasks.map((t) => t.id),
         result: "done",
         summary: "Rebuilt",
       });
@@ -288,9 +288,9 @@ describe("typing to an agent", () => {
       await until("asked", () => service.requests.length === 2);
       await controller.stop();
       const { signals } = await user.getSnapshot();
-      const signal = signals.find((s) => s.items[0]?.message === "Please wait");
+      const signal = signals.find((s) => s.tasks[0]?.message === "Please wait");
       // Your own listener must not get what was meant for this instance.
-      expect(await user.claimNextPendingSignal()).toBeNull();
+      expect(await user.claimNextSignal()).toBeNull();
       const now = (await user.getSnapshot()).signals.find(
         (s) => s.id === signal?.id,
       );
@@ -395,7 +395,7 @@ describe("typing to an agent", () => {
       });
       await until("next", async () => (await taskOf(next))?.finishedAt);
       expect(
-        (await signals()).some((s) => s.items[0]?.action === "answer-question"),
+        (await signals()).some((s) => s.tasks[0]?.action === "answer-question"),
       ).toBe(false);
       expect(
         service.requests.filter((r) => r.request.includes("Ten euros")),
@@ -454,7 +454,7 @@ describe("typing to an agent", () => {
       await until("done", async () => (await taskOf(sent))?.finishedAt);
       expect((await taskOf(sent))?.summary).toContain("Ten euros");
       expect(
-        (await signals()).some((s) => s.items[0]?.action === "answer-question"),
+        (await signals()).some((s) => s.tasks[0]?.action === "answer-question"),
       ).toBe(false);
       // The editor of Pi is back, so what is typed now is a message.
       await type("Thanks");

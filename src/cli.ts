@@ -549,7 +549,7 @@ Options:
               await service.announceExternalAgent(own);
               announcedAt = Date.now();
             }
-            return service.claimNextPendingSignal(
+            return service.claimNextSignal(
               target,
               claimForMs,
               (initiativeId) => {
@@ -578,16 +578,16 @@ Options:
             throw err;
           });
           if (claimed) {
-            const { tasks: _tasks, ...signal } = claimed.signal;
             const payload = {
-              ...signal,
+              ...claimed.signal,
               claimId: claimed.claimId,
-              items: claimed.items,
+              // Other agents can have the rest of the signal.
+              tasks: claimed.tasks,
               ...(claimed.together.length > 0
                 ? {
                     together: claimed.together.map((work) => ({
                       id: work.signal.id,
-                      items: work.items,
+                      tasks: work.tasks,
                     })),
                   }
                 : {}),
@@ -596,8 +596,8 @@ Options:
                 : {}),
               nextStep: {
                 initiative: `Add --initiative ${claimed.signal.initiativeId} to every command that reads or changes this initiative.`,
-                finish: `atelier finish <taskId>... --claim ${claimed.claimId} --as done|failed|skipped --summary "..."`,
-                waitForUser: `atelier finish <taskId>... --claim ${claimed.claimId} --waits-for questions/<id> (repeat it for several questions)`,
+                finish: `atelier finish <task-id>... --claim ${claimed.claimId} --as done|failed|skipped --summary "..."`,
+                waitForUser: `atelier finish <task-id>... --claim ${claimed.claimId} --waits-for questions/<id> (repeat it for several questions)`,
                 ack: `atelier ack ${claimed.signal.id} --claim ${claimed.claimId} --summary "..."`,
                 renew: `atelier renew ${claimed.signal.id} --claim ${claimed.claimId}`,
                 rearm: buildRearmListenerCommand(

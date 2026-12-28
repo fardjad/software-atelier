@@ -52,11 +52,11 @@ atelier listen --agent claude-code --initiative payment-retries --workspace .ate
 
 1. Open any page in the browser UI.
 2. Highlight a sentence or open the comment box, write a short note, and submit it to the agent.
-3. Watch the listener terminal print a JSON payload containing the signal `id`, `claimId`, `mode`, `signalTarget`, and `items[]`.
+3. Watch the listener terminal print a JSON payload containing the signal `id`, `claimId`, `signalTarget`, and `tasks[]`.
 
-## 5. Update the workspace and acknowledge
+## 5. Update the workspace and finish the task
 
-Agents update workspace state through CLI subcommands rather than editing `.atelier/` files by hand. After making the requested change, acknowledge the signal and re-arm the listener:
+Agents update workspace state through CLI subcommands rather than editing `.atelier/` files by hand. After making the change, finish the task and start the listener again:
 
 ```bash
 atelier finish <task-id> --claim <claim-id> --as done --summary "Updated the problem brief" --workspace .atelier

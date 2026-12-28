@@ -2,8 +2,8 @@ import type { Context } from "hono";
 import type { PlaybookServerContext } from "../../index.ts";
 import {
   awaitedRecords,
+  type NewTask,
   type Signal,
-  type SignalItem,
   waitingFor,
 } from "../../model/index.ts";
 import { decisionTask } from "./decision-tasks.ts";
@@ -75,7 +75,7 @@ export function registerHyperagenticServerRoutes(
       ) {
         await service.emitSignal({
           signalTarget: "workspace",
-          items: [
+          tasks: [
             {
               action: "answer-question",
               phase: q.phase,
@@ -83,7 +83,7 @@ export function registerHyperagenticServerRoutes(
               announces: { collection: "questions", id },
               // An agent that the user runs knows why it asked. A built-in one would start over.
               ...(q.askedIn === "cli" ? { forExternalAgent: true } : {}),
-              ...(body.agent ? { agent: body.agent } : {}),
+              ...(body.agent ? { chosenAgent: body.agent } : {}),
               // Only recording a choice is simple. Own words can need more thought.
               ...(body.selectedOptionIds?.length && !body.freeText?.trim()
                 ? { autoRule: "record-choice" }
@@ -149,15 +149,15 @@ export function registerHyperagenticServerRoutes(
         { ifRevision: revision },
       );
       if (apply) {
-        const item = decisionTask(saved, agent);
+        const task = decisionTask(saved, agent);
         const busy = await service.listUnfinishedSources(
-          item.source?.kind ?? "",
+          task.source?.kind ?? "",
         );
         // If the earlier version was being applied, saving it already sent the task again.
-        if (!busy.includes(item.source?.id ?? "")) {
+        if (!busy.includes(task.source?.id ?? "")) {
           await service.emitSignal({
             signalTarget: "workspace",
-            items: [item],
+            tasks: [task],
           });
         }
       }
@@ -447,17 +447,17 @@ async function sendSteps(
       "default",
     );
   }
-  const items: SignalItem[] = [];
+  const tasks: NewTask[] = [];
   for (const s of steps) {
     const execution = await options.executionOf(s.id);
     const reviewed = plan.steps.find((r) => r.id === s.findings?.from);
-    items.push({
+    tasks.push({
       action: "execute-plan",
       phase: "plan",
       target: { kind: "plan-step", id: s.id, label: s.title },
       source: { kind: PLAN_STEP_SOURCE, id: s.id },
       ...(execution ? { execution } : {}),
-      ...(agents[s.id] ? { agent: agents[s.id] as string } : {}),
+      ...(agents[s.id] ? { chosenAgent: agents[s.id] as string } : {}),
       message: [
         `Execute this step of the plan "${plan.title}": ${s.title}`,
         ...(s.description ? [s.description] : []),
@@ -473,7 +473,7 @@ async function sendSteps(
   }
   const signal = await service.emitSignal({
     signalTarget: "workspace",
-    items,
+    tasks,
   });
   return { signal, missing };
 }

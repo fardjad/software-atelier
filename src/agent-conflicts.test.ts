@@ -53,7 +53,7 @@ async function start() {
   };
   const signals = async () =>
     (await user.getSnapshot()).signals.filter(
-      (s) => s.items[0]?.action === "apply-decision",
+      (s) => s.tasks[0]?.action === "apply-decision",
     );
   const holdups = async () =>
     Object.values((await user.getSnapshot()).taskHoldups ?? {});

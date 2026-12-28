@@ -49,15 +49,15 @@ async function sendComments(service: Service, ...texts: readonly string[]) {
 }
 
 async function claim(service: Service, claimForMs?: number) {
-  const claimed = await service.claimNextPendingSignal(undefined, claimForMs);
+  const claimed = await service.claimNextSignal(undefined, claimForMs);
   if (!claimed) throw new Error("Nothing to claim");
-  const { signal, items, together } = claimed;
+  const { signal, tasks, together } = claimed;
   return {
     signal,
-    items,
+    tasks,
     together,
     claimId: signal.claimId ?? "",
-    ids: items.map((i) => i.taskId),
+    ids: tasks.map((t) => t.id),
   };
 }
 
@@ -120,7 +120,7 @@ test("each comment gets its own result", async () => {
     undefined,
     undefined,
   ]);
-  expect((await signalById(service, id)).status).toBe("completed");
+  expect((await signalById(service, id)).status).toBe("done");
 });
 
 test("after a claim expires, the next agent gets only unfinished work", async () => {
@@ -135,11 +135,11 @@ test("after a claim expires, the next agent gets only unfinished work", async ()
     result: "done",
     summary: "Did a",
   });
-  expect(await service.claimNextPendingSignal()).toBeNull();
+  expect(await service.claimNextSignal()).toBeNull();
 
   await service.releaseSignal(first.signal.id);
   const second = await claim(service);
-  expect(second.items.map((i) => i.message)).toEqual(["b"]);
+  expect(second.tasks.map((i) => i.message)).toEqual(["b"]);
   const late = { taskIds: second.ids, result: "done", summary: "x" } as const;
   for (const claimId of [first.claimId, ""]) {
     await expect(service.finishTasks({ ...late, claimId })).rejects.toThrow(
@@ -191,7 +191,7 @@ test("a waiting task continues with its answer, which a plain ack leaves alone",
 
   await service.finishSignal(id, "Did b", claimId);
   expect((await signalById(service, id)).status).toBe("waiting");
-  expect(await service.claimNextPendingSignal()).toBeNull();
+  expect(await service.claimNextSignal()).toBeNull();
   expect((await commentsByBody(service)).a?.unfinished?.waitsFor).toEqual(
     waitsFor,
   );
@@ -202,13 +202,13 @@ test("a waiting task continues with its answer, which a plain ack leaves alone",
   expect((await commentsByBody(service)).a?.status).toBe("sent");
 
   const next = await claim(service);
-  expect(next.items).toMatchObject([
+  expect(next.tasks).toMatchObject([
     { message: "a", answer: { data: { answer: { freeText: "10" } } } },
   ]);
   expect(await service.isAwaited("questions", "q1")).toBe(false);
   await service.finishSignal(id, "Did a", next.claimId);
   const done = await signalById(service, id);
-  expect(done.status).toBe("completed");
+  expect(done.status).toBe("done");
   expect(done.waitedMs).toBeGreaterThan(0);
 });
 
@@ -257,12 +257,12 @@ test("a task that waits for several questions continues once, with all answers",
   expect(await service.isAwaited("questions", "q2")).toBe(true);
 
   await answer("q2");
-  expect(await service.claimNextPendingSignal()).toBeNull();
+  expect(await service.claimNextSignal()).toBeNull();
   // A deleted question holds nothing up.
   await service.deleteRecord("questions", "q3");
   const next = await claim(service);
-  expect(next.items[0]?.answers?.map((r) => r.id)).toEqual(["q1", "q2"]);
-  expect(await service.claimNextPendingSignal()).toBeNull();
+  expect(next.tasks[0]?.answers?.map((r) => r.id)).toEqual(["q1", "q2"]);
+  expect(await service.claimNextSignal()).toBeNull();
 
   // Everything is settled now, so the task does not have to wait again.
   const again = await service.finishTasks({
@@ -299,7 +299,7 @@ test("tasks that wait for the same question are delivered together", async () =>
   }
   await answerQuestion(service);
   const { claimId, ids, together } = await claim(service);
-  const otherIds = together.flatMap((w) => w.items.map((i) => i.taskId));
+  const otherIds = together.flatMap((w) => w.tasks.map((t) => t.id));
   expect(otherIds).toHaveLength(1);
   const { remaining } = await service.finishTasks({
     taskIds: [...ids, ...otherIds],
@@ -319,8 +319,8 @@ test("withdrawn work is not delivered, and its result is not saved", async () =>
   await service.updateComment(comments.resolved?.id ?? "", {
     status: "resolved",
   });
-  const { claimId, items, ids } = await claim(service);
-  expect(items.map((i) => i.message)).toEqual(["kept", "late"]);
+  const { claimId, tasks, ids } = await claim(service);
+  expect(tasks.map((i) => i.message)).toEqual(["kept", "late"]);
 
   await service.deleteComment(comments.late?.id ?? "");
   const { finished, withdrawn } = await service.finishTasks({
@@ -349,9 +349,9 @@ test("deleting a waiting comment closes its task, and deleting its question cont
   await service.deleteComment((await commentsByBody(service)).a?.id ?? "");
   expect((await signalById(service, id)).tasks?.[0]?.status).toBe("closed");
   await service.deleteRecord("questions", "q1");
-  const { items } = await claim(service);
-  expect(items.map((i) => i.message)).toEqual(["b"]);
-  expect(items[0]?.answer).toBeUndefined();
+  const { tasks } = await claim(service);
+  expect(tasks.map((i) => i.message)).toEqual(["b"]);
+  expect(tasks[0]?.answer).toBeUndefined();
 });
 
 test("deleting an initiative removes its signals", async () => {
@@ -362,7 +362,7 @@ test("deleting an initiative removes its signals", async () => {
   await service.inInitiative(b, () => sendComments(service, "in B"));
   await service.deleteInitiative(initiative);
   const { signals } = await service.getSnapshot();
-  expect(signals.map((s) => s.items[0]?.message)).toEqual(["in B"]);
+  expect(signals.map((s) => s.tasks[0]?.message)).toEqual(["in B"]);
   await expect(
     service.finishTasks({
       taskIds: ids,
@@ -376,7 +376,7 @@ test("deleting an initiative removes its signals", async () => {
 test("failed work without a comment or step can be sent again once", async () => {
   const { service } = await setup();
   const { id } = await service.emitSignal({
-    items: [{ action: "tidy", message: "Tidy up" }],
+    tasks: [{ action: "tidy", message: "Tidy up" }],
   });
   const { claimId, ids } = await claim(service);
   await expect(
@@ -412,7 +412,7 @@ test("a failed comment is sent again, also without its old task", async () => {
     signalId: again.id,
   });
   expect((await commentsByBody(service)).a?.unfinished).toBeUndefined();
-  expect((await claim(service)).items[0]?.message).toBe("a");
+  expect((await claim(service)).tasks[0]?.message).toBe("a");
 });
 
 async function cli(dir: string, ...args: readonly string[]) {
@@ -456,8 +456,7 @@ test("an agent finishes tasks one by one through the CLI", async () => {
     cli(dir, "listen", "--agent", "tester", "--initiative", id, "--once");
   const { json: signal } = await listen();
   expect(signal.nextStep.rearm).toContain(`--agent tester --initiative ${id}`);
-  expect(signal.tasks).toBeUndefined();
-  const [a, b, c] = signal.items.map((i: { taskId: string }) => i.taskId);
+  const [a, b, c] = signal.tasks.map((t: { id: string }) => t.id);
   const finish = (...args: readonly string[]) =>
     cli(dir, "finish", ...args, "--claim", signal.claimId);
 
@@ -470,9 +469,9 @@ test("an agent finishes tasks one by one through the CLI", async () => {
   await finish(c, "--waits-for", "questions/q1");
   await answerInBrowser(service);
   const { json: next } = await listen();
-  expect(next.items).toMatchObject([{ taskId: c, answer: { id: "q1" } }]);
-  // The answer came with the task, so no separate request was sent.
-  expect(await service.claimNextPendingSignal()).toBeNull();
+  expect(next.tasks).toMatchObject([{ id: c, answer: { id: "q1" } }]);
+  // The answer came with the task, so no separate signal was sent.
+  expect(await service.claimNextSignal()).toBeNull();
 }, 20_000);
 
 test("an answer that came early is delivered once", async () => {
@@ -488,7 +487,7 @@ test("an answer that came early is delivered once", async () => {
     waitsFor,
   });
   expect(answer?.id).toBe("q1");
-  expect(await service.claimNextPendingSignal()).toBeNull();
+  expect(await service.claimNextSignal()).toBeNull();
 });
 
 test("an initiative with a broken Playbook does not hold back work from others", async () => {
@@ -510,12 +509,12 @@ test("an initiative with a broken Playbook does not hold back work from others",
 
   const skipped: string[] = [];
   const broken = open(dir);
-  const next = await broken.claimNextPendingSignal(undefined, undefined, (i) =>
+  const next = await broken.claimNextSignal(undefined, undefined, (i) =>
     skipped.push(i),
   );
-  expect(next?.items[0]?.message).toBe("in A");
+  expect(next?.tasks[0]?.message).toBe("in A");
   expect(skipped).toEqual([id]);
-  expect((await claim(open(dir, all))).items[0]?.message).toBe("in B");
+  expect((await claim(open(dir, all))).tasks[0]?.message).toBe("in B");
 });
 
 test("the user can cancel work that no agent has started, and send it again", async () => {
@@ -531,7 +530,7 @@ test("the user can cancel work that no agent has started, and send it again", as
     app.request(`/api/signals/${id}/cancel`, { method: "POST" });
   const signal = await sendComments(service, "one", "two");
   expect((await cancel(signal.id)).status).toBe(200);
-  expect(await service.claimNextPendingSignal()).toBeNull();
+  expect(await service.claimNextSignal()).toBeNull();
   const [first] = (await service.getSnapshot()).comments;
   expect(first).toMatchObject({
     status: "sent",
@@ -540,7 +539,7 @@ test("the user can cancel work that no agent has started, and send it again", as
 
   await service.sendCommentAgain(first?.id ?? "");
   const again = await claim(service);
-  expect(again.items.map((i) => i.message)).toEqual(["one"]);
+  expect(again.tasks.map((i) => i.message)).toEqual(["one"]);
   // An agent works on it now, so it is too late.
   expect((await cancel(again.signal.id)).ok).toBe(false);
   await service.finishTasks({
@@ -565,7 +564,7 @@ test("cancelling leaves work that waits for an answer alone", async () => {
   await service.releaseSignal(id);
   await service.cancelSignal(id);
   await answerQuestion(service);
-  expect((await claim(service)).items.map((i) => i.message)).toEqual(["one"]);
+  expect((await claim(service)).tasks.map((i) => i.message)).toEqual(["one"]);
 });
 
 test("comments that are written in the same moment keep their order", async () => {
@@ -574,5 +573,5 @@ test("comments that are written in the same moment keep their order", async () =
   const { id } = await sendComments(service, ...texts);
   const { signal } = await claim(service);
   expect(signal.id).toBe(id);
-  expect(signal.items.map((i) => i.message)).toEqual(texts);
+  expect(signal.tasks.map((i) => i.message)).toEqual(texts);
 });

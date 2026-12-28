@@ -142,7 +142,7 @@ describe("controller", () => {
       Date.parse((await taskOf(sent))?.claimExpiresAt ?? ""),
     ).toBeGreaterThan(Date.now());
     // The claim and the sign of life end, and your own agent takes the task.
-    const mine = await until("yours", () => user.claimNextPendingSignal());
+    const mine = await until("yours", () => user.claimNextSignal());
     await startWeb();
     await until("interrupted", () => editor.has("interrupt"));
     await Bun.sleep(100);
@@ -160,7 +160,7 @@ describe("controller", () => {
     const first = connect();
     const editor = await first.instance();
     await until("task", () => editor.taskIds().length === 1);
-    expect(await user.claimNextPendingSignal()).toBeNull();
+    expect(await user.claimNextSignal()).toBeNull();
     await first.controller.stop();
     expect(editor.stopped).toBe(true);
     expect((await taskOf(sent))?.status).toBe("ready");
@@ -175,10 +175,8 @@ describe("controller", () => {
     const again = await second.instance();
     await until("task", () => again.taskIds().length === 1);
     second.crash();
-    const mine = await until("after the claim", () =>
-      user.claimNextPendingSignal(),
-    );
-    expect(mine.items.map((i) => i.message)).toEqual(["Shorten the goals"]);
+    const mine = await until("after the claim", () => user.claimNextSignal());
+    expect(mine.tasks.map((i) => i.message)).toEqual(["Shorten the goals"]);
   });
 
   test("stops a task that you stop or withdraw", async () => {

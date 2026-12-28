@@ -475,14 +475,14 @@ describe("instances", () => {
         instances: [next],
       });
       const mine = await until("the task", () =>
-        user.claimNextPendingSignal(undefined, undefined, undefined, {
+        user.claimNextSignal(undefined, undefined, undefined, {
           agent: "implementer",
           instance: next,
           initiativeId,
         }),
       );
-      expect(mine.items[0]?.taskId).toBe((await taskOf(sent))?.id);
-      expect(mine.items[0]?.context).toContain("- half.txt");
+      expect(mine.tasks[0]?.id).toBe((await taskOf(sent))?.id);
+      expect(mine.tasks[0]?.context).toContain("- half.txt");
     },
     LIMIT,
   );

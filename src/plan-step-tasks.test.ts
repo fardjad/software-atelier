@@ -57,16 +57,14 @@ async function setup() {
     return Object.fromEntries((data?.steps ?? []).map((s) => [s.id, s]));
   };
   const claim = async () => {
-    const claimed = await service.claimNextPendingSignal();
+    const claimed = await service.claimNextSignal();
     if (!claimed) return null;
-    const { signal, items } = claimed;
+    const { signal, tasks } = claimed;
     return {
       signal,
-      items,
+      tasks,
       claimId: signal.claimId ?? "",
-      task: Object.fromEntries(
-        items.map((i) => [i.target?.id ?? "", i.taskId]),
-      ),
+      task: Object.fromEntries(tasks.map((i) => [i.target?.id ?? "", i.id])),
     };
   };
   const start = async (...stepIds: readonly string[]) => {
@@ -106,7 +104,7 @@ test("a step and one that depends on it wait for an answer while another finishe
 
   await answer();
   const next = await claim();
-  expect(next?.items.map((i) => [i.target?.id, i.answer?.id])).toEqual([
+  expect(next?.tasks.map((i) => [i.target?.id, i.answer?.id])).toEqual([
     ["a", "q1"],
     ["b", "q1"],
   ]);
@@ -145,7 +143,7 @@ test("a failed step shows its reason and runs again, and a dependent step is ski
   await again.finish(["a"], "done", "Built a");
   expect((await steps()).a).toMatchObject({ status: "done", note: "Built a" });
   // Executing everything takes only what is left.
-  expect((await start()).items.map((i) => i.target?.id)).toEqual(["b"]);
+  expect((await start()).tasks.map((i) => i.target?.id)).toEqual(["b"]);
   expect(await execute()).toBe(400);
 });
 
@@ -159,7 +157,7 @@ test("a plain ack leaves unfinished steps open", async () => {
     b: { status: "pending" },
     c: { status: "pending" },
   });
-  expect((await start()).items).toHaveLength(2);
+  expect((await start()).tasks).toHaveLength(2);
 });
 
 test("holding or removing a step wins over the result of the agent", async () => {

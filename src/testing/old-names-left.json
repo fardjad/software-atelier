@@ -1,18 +1,5 @@
 {
   "Application": {
-    "ready, claimed, waiting, or done as the status of a signal": {
-      "src/application/atelier-service.ts": 1
-    },
-    "signal": {
-      "src/application/signal-tasks.ts": 4
-    },
-    "task": {
-      "src/application/atelier-service.ts": 4,
-      "src/application/earlier-changes.ts": 2,
-      "src/application/signal-tasks.ts": 35,
-      "src/application/task-routing.ts": 13,
-      "src/application/threads.ts": 3
-    },
     "the new commands, as `atelier --help` lists them": {
       "src/application/agent-tools.ts": 1,
       "src/application/agents-command.ts": 6,
@@ -82,33 +69,15 @@
       "src/infrastructure/web/client/components/SelfDevInspector.tsx": 6
     },
     "ready, claimed, waiting, or done as the status of a signal": {
-      "src/infrastructure/web/client/App.tsx": 3,
-      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 1
+      "src/infrastructure/web/client/App.tsx": 1
     },
     "reconcile": {
       "src/infrastructure/web/client/App.tsx": 20,
-      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 1,
       "src/infrastructure/web/client/components/DocumentCard.tsx": 2,
       "src/infrastructure/web/client/components/DriftPreviewModal.tsx": 4,
       "src/infrastructure/web/client/components/HoverTip.tsx": 1,
       "src/infrastructure/web/client/components/ImpactReportView.tsx": 2,
       "src/infrastructure/web/client/components/PhaseOutline.tsx": 10
-    },
-    "signal": {
-      "src/infrastructure/web/client/components/AgentChoice.tsx": 1
-    },
-    "task": {
-      "src/infrastructure/web/client/agents/ExternalAgents.tsx": 1,
-      "src/infrastructure/web/client/components/AgentChoice.tsx": 2,
-      "src/infrastructure/web/client/components/DocumentCard.tsx": 1,
-      "src/infrastructure/web/client/components/InboxItem.tsx": 2
-    },
-    "the new actions: comment, reconcile, update-page, or check-measures": {
-      "src/infrastructure/web/client/App.tsx": 5,
-      "src/infrastructure/web/client/components/AgentActivityBar.tsx": 1,
-      "src/infrastructure/web/client/components/DocumentCard.tsx": 2,
-      "src/infrastructure/web/client/components/DriftPreviewModal.tsx": 1,
-      "src/infrastructure/web/client/components/ImpactReportView.tsx": 2
     },
     "the new commands, as `atelier --help` lists them": {
       "src/infrastructure/web/client/components/ImpactReportView.tsx": 2,
@@ -126,12 +95,6 @@
       "src/cli.ts": 2
     },
     "iteration": {
-      "src/cli.ts": 1
-    },
-    "ready, claimed, waiting, or done as the status of a signal": {
-      "src/cli.ts": 1
-    },
-    "task": {
       "src/cli.ts": 1
     },
     "the new commands, as `atelier --help` lists them": {
@@ -152,9 +115,8 @@
       "docs/user/how-to/extend-atelier.md": 2
     },
     "claim": {
-      "docs/user/explanation/architecture.md": 3,
-      "docs/user/reference/cli.md": 4,
-      "docs/user/tutorials/getting-started.md": 2
+      "docs/user/explanation/architecture.md": 1,
+      "docs/user/reference/cli.md": 4
     },
     "initiative": {
       "docs/README.md": 1,
@@ -213,16 +175,8 @@
       "src/infrastructure/extensions/standalone-extension-builder.ts": 1,
       "src/infrastructure/web/server.ts": 1
     },
-    "ready, claimed, waiting, or done as the status of a signal": {
-      "src/infrastructure/agents/hub.ts": 2
-    },
     "researcher": {
       "src/infrastructure/agents/pi/tools.ts": 1
-    },
-    "task": {
-      "src/infrastructure/agents/controller.ts": 6,
-      "src/infrastructure/agents/hub.ts": 1,
-      "src/infrastructure/web/server.ts": 2
     }
   },
   "Instructions": {
@@ -268,21 +222,6 @@
     },
     "cover": {
       "src/model/playbook.ts": 3
-    },
-    "ready, claimed, waiting, or done as the status of a signal": {
-      "src/model/impact.ts": 4
-    },
-    "signal": {
-      "src/model/roles.ts": 2,
-      "src/model/tasks.ts": 1
-    },
-    "task": {
-      "src/model/operations.ts": 2,
-      "src/model/signals.ts": 2,
-      "src/model/tasks.ts": 6
-    },
-    "the new actions: comment, reconcile, update-page, or check-measures": {
-      "src/model/signals.ts": 1
     }
   },
   "Playbook": {
@@ -297,9 +236,6 @@
     },
     "a route that names the initiative, below /api/initiatives/": {
       "src/playbooks/hyperagentic/server.ts": 1
-    },
-    "claim": {
-      "src/playbooks/hyperagentic/plan-step-tasks.ts": 1
     },
     "cover": {
       "src/playbooks/hyperagentic/client.tsx": 2,
@@ -345,8 +281,6 @@
       "src/playbooks/hyperagentic/templates.ts": 1
     },
     "signal": {
-      "src/playbooks/hyperagentic/decision-tasks.ts": 1,
-      "src/playbooks/hyperagentic/plan-step-tasks.ts": 1,
       "src/playbooks/hyperagentic/playbook.ts": 1
     },
     "source": {
@@ -355,16 +289,6 @@
       "src/playbooks/hyperagentic/policies.ts": 1,
       "src/playbooks/hyperagentic/schemas.ts": 2,
       "src/playbooks/hyperagentic/templates.ts": 1
-    },
-    "task": {
-      "src/playbooks/hyperagentic/decision-tasks.ts": 2,
-      "src/playbooks/hyperagentic/grilling.ts": 2,
-      "src/playbooks/hyperagentic/plan-step-tasks.ts": 2,
-      "src/playbooks/hyperagentic/server.ts": 2
-    },
-    "the new actions: comment, reconcile, update-page, or check-measures": {
-      "src/playbooks/hyperagentic/roles.ts": 1,
-      "src/playbooks/hyperagentic/templates.ts": 7
     },
     "the new commands, as `atelier --help` lists them": {
       "src/playbooks/hyperagentic/client.tsx": 2,
@@ -394,9 +318,6 @@
     },
     "researcher": {
       "scripts/measurements/agent-models.json": 2
-    },
-    "task": {
-      "scripts/measure-agent-workflow.ts": 1
     },
     "the new commands, as `atelier --help` lists them": {
       "package.json": 1,
@@ -446,32 +367,8 @@
     "queue, or send": {
       "src/agent-routing.test.ts": 1
     },
-    "ready, claimed, waiting, or done as the status of a signal": {
-      "src/agent-access.test.ts": 1,
-      "src/agent-chat.test.ts": 1,
-      "src/agent-instances.test.ts": 1,
-      "src/agent-routing.test.ts": 3,
-      "src/agent-sessions.test.ts": 1,
-      "src/concurrency.test.ts": 6,
-      "src/controller.test.ts": 3,
-      "src/grilling.test.ts": 1,
-      "src/initiative-names.test.ts": 3,
-      "src/initiatives.test.ts": 2,
-      "src/live-updates.test.ts": 1,
-      "src/plan-overview.test.ts": 1,
-      "src/plan-step-tasks.test.ts": 1,
-      "src/tasks.test.ts": 9
-    },
     "reconcile": {
       "src/operations.test.ts": 1
-    },
-    "task": {
-      "src/agent-routing.test.ts": 8,
-      "src/extensions.test.ts": 1,
-      "src/initiative-names.test.ts": 3,
-      "src/plan-overview.test.ts": 1,
-      "src/plan-step-tasks.test.ts": 1,
-      "src/tasks.test.ts": 3
     },
     "the new commands, as `atelier --help` lists them": {
       "src/agent-tools.test.ts": 10,

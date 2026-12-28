@@ -39,6 +39,7 @@ import {
   isSignalClaimExpired,
   type MarkdownPatchHunk,
   missingPlaybook,
+  type NewTask,
   normalizeEnabledPhases,
   type Operation,
   type OperationConflict,
@@ -64,7 +65,6 @@ import {
   type SearchResultGroup,
   type SearchScopeFilter,
   type Signal,
-  type SignalItem,
   type SignalTarget,
   type SourceOverview,
   type StoredImpact,
@@ -1341,18 +1341,15 @@ export class AtelierService {
 
       const signal = await this.emitSignal({
         signalTarget: target,
-        items: queued.map((c) => ({
+        tasks: queued.map((c) => ({
           action: target === "self-dev" ? "self-dev-edit" : "comment",
           phase: c.phase,
           target: c.target,
           message: c.body,
-          ...(c.agent ? { agent: c.agent } : {}),
+          ...(c.agent ? { chosenAgent: c.agent } : {}),
           ...threadFor(comments, c),
-          metadata: {
-            commentId: c.id,
-            commentStatus: "sent",
-            ...(c.context ? { context: c.context } : {}),
-          },
+          source: { kind: "comment", id: c.id },
+          ...(c.context ? { metadata: { context: c.context } } : {}),
         })),
       });
 
@@ -1372,7 +1369,7 @@ export class AtelierService {
 
   async emitSignal(input: {
     readonly signalTarget?: SignalTarget;
-    readonly items: readonly SignalItem[];
+    readonly tasks: readonly NewTask[];
   }): Promise<Signal> {
     return this.#change(() => this.#tasks.emit(input));
   }
@@ -1396,7 +1393,7 @@ export class AtelierService {
    * Claims everything an agent can do now in the next signal: tasks that are ready, and tasks
    * whose claim expired because the agent holding them went away.
    */
-  async claimNextPendingSignal(
+  async claimNextSignal(
     target?: SignalTarget,
     claimForMs: number = DEFAULT_CLAIM_MS,
     onSkipped?: (initiativeId: string) => void,
@@ -1424,13 +1421,13 @@ export class AtelierService {
     const { together } = claimed;
     const contextBundle = await this.inInitiative(
       work.signal.initiativeId,
-      () => this.#buildWarmSignalContext(work.items[0]),
+      () => this.#buildWarmSignalContext(work.tasks[0]),
     );
     return { ...work, together, ...(contextBundle ? { contextBundle } : {}) };
   }
 
   async #buildWarmSignalContext(
-    first: SignalItem | undefined,
+    first: NewTask | undefined,
   ): Promise<SignalContextBundle | undefined> {
     if (!first) return undefined;
     const slug =

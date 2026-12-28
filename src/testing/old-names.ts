@@ -143,12 +143,6 @@ export const OLD_NAMES: readonly OldName[] = [
     use: "task",
     term: "Task",
     words: /\b(signal|work) items?\b/g,
-    keep: [
-      {
-        text: /\b(emit|new) signal items\b/g,
-        why: "Two words of a call that stand next to each other",
-      },
-    ],
   },
   {
     use: "ready, claimed, waiting, or done as the status of a signal",
@@ -349,14 +343,16 @@ export function oldNamesIn(file: string, text: string): Place[] {
     if (NAMES_THE_PAST.test(file)) return [];
     return OLD_NAMES.flatMap(({ use, words: old, exact, keep = [] }) => {
       let rest = words;
+      let restOfLine = line;
       for (const kept of keep) {
         if (kept.files && !kept.files.test(file)) continue;
         // The mark keeps the words around it apart.
         rest = kept.text ? rest.replace(kept.text, " | ") : "";
+        restOfLine = kept.text ? restOfLine.replace(kept.text, " | ") : "";
       }
       return [
         ...(old ? (rest.match(old) ?? []) : []),
-        ...(exact ? (line.match(exact) ?? []) : []),
+        ...(exact ? (restOfLine.match(exact) ?? []) : []),
       ].map((found) => ({ file, line: i, old: found, use }));
     });
   });

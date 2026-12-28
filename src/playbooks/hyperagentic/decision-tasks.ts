@@ -1,7 +1,7 @@
 import type {
   CollectionRecord,
   CollectionRecordsMap,
-  SignalItem,
+  NewTask,
   TaskSourceHandler,
 } from "../../model/index.ts";
 import type { Decision } from "./schemas.ts";
@@ -20,11 +20,11 @@ const decisionOf = (
   return records.decisions?.find((r) => r.id === id);
 };
 
-/** The request to apply an accepted decision to the pages that it affects. */
+/** The task to apply an accepted decision to the pages that it affects. */
 export function decisionTask(
   { id, data }: CollectionRecord,
   agent?: string,
-): SignalItem {
+): NewTask {
   const { title = id } = data as Partial<Decision>;
   return {
     action: "apply-decision",
@@ -32,7 +32,7 @@ export function decisionTask(
     target: { kind: "decision", id, label: title },
     message: `The user accepted the decision "${title}". Update the pages that it affects, for example with the operation incorporate-decision. Do not change the decision.`,
     source: { kind: DECISION_SOURCE, id: sourceIdOf(id, data) },
-    ...(agent ? { agent } : {}),
+    ...(agent ? { chosenAgent: agent } : {}),
     metadata: { decisionId: id },
   };
 }

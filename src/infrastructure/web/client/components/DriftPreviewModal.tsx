@@ -159,7 +159,7 @@ export function DriftPreviewModal({
           snapshot={snapshot}
           value={agent}
           onChange={setAgent}
-          auto={{ action: "update-downstream" }}
+          auto={{ action: "reconcile" }}
         />
 
         <div className="flex items-center justify-end gap-2">

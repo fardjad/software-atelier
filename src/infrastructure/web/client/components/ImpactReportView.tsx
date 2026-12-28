@@ -618,7 +618,7 @@ export function ImpactReportView({
           <div className="flex flex-wrap items-center gap-2">
             <WithAgentChoice
               snapshot={snapshot}
-              auto={{ action: "update-downstream" }}
+              auto={{ action: "check-measures" }}
             >
               {(choice) => (
                 <button
@@ -626,9 +626,9 @@ export function ImpactReportView({
                   onClick={() =>
                     void emitSignal({
                       signalTarget: "workspace",
-                      items: [
+                      tasks: [
                         {
-                          action: "update-downstream",
+                          action: "check-measures",
                           ...choice,
                           target: {
                             kind: "page",

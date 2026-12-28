@@ -480,7 +480,9 @@
         "id": "names-signal",
         "title": "Give signals only tasks",
         "description": "Merge the items of a signal into its tasks. A task contains what was asked for, the agent that you chose for it, the agent that has or had it, its source, its status, and its result. Today, the first is `agent` of the item and the second `agent` of the task. They need two names, because a task with Auto that an agent gives back must not look as if you chose that agent. The status of a signal follows from its tasks: ready, claimed, waiting, or done. Give the actions of signals their new names in the same step, because they are stored in every signal. The table on the plan page has them. Page templates also contain them (`signalAction`), and the rules of Auto. An old `update-downstream` becomes `reconcile`, unless its message asks for something else in the table. The guess for messages in the inbox without an initiative (`listInbox` and `saveInbox`) goes away too: write the initiative of their signal into them, or the one that is open if there is none. Remove acknowledging a signal, and let an agent finish everything that is left in it instead. The signal that executes this plan is open during this step. Finish or cancel all other open ones. Old signals do not all name their initiative, which is 28 here, and the code for guessing it is removed. So write the initiative into them first, as the old code would have found it (`initiativeOf` in `src/application/signal-tasks.ts`). Then convert every signal in `.atelier/.local/signals.json`, also the finished ones, because Atelier Impact calculates from them. Now that every signal names its initiative, the data of one initiative and its Atelier Impact only use its own signals. Today they count those of all. Add the change to the instructions for upgrading.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T02:35:04.779Z",
+        "note": "A saved signal contains only tasks. Each task has what was asked for, the agent that you chose (chosenAgent), and the agent that has or had it (agent). The status of a signal is calculated: ready, claimed, waiting, or done. The actions have their new names: reconcile, update-page, and check-measures. An initiative only shows and counts its own signals. All 154 signals were converted, and their statuses, times, and results, and the numbers of Atelier Impact are the same as before. The only difference: 26 finished signals no longer keep the id of an old claim.",
         "role": "engineer",
         "dependsOn": [
           "names-initiative"
@@ -494,7 +496,82 @@
           "The signal of this plan still has all its steps, with their status, claim, and dependencies",
           "The tests for two agents at once and for lost claims still pass: `bun test src/concurrency.test.ts src/agent-routing.test.ts`",
           "There are as many signals as before, each one names an initiative that exists or is only missing on this branch, and Atelier Impact shows the same times here, because there is one initiative"
-        ]
+        ],
+        "result": {
+          "next": "The listener prints tasks[] with id instead of items[] with taskId. Core data is version 5, the Playbook stays at 4. The command ack still exists: the next step turns it into signal finish. A request over HTTP or from an extension only keeps the fields in asNewTask, so a new field of a task has to be added there too. Fields that are only spread into an object are not checked by the compiler, so search for them by hand.",
+          "changes": {
+            "files": [
+              "SKILL.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/tutorials/getting-started.md",
+              "scripts/measure-agent-workflow.ts",
+              "src/agent-access.test.ts",
+              "src/agent-chat.test.ts",
+              "src/agent-conflicts.test.ts",
+              "src/agent-instances.test.ts",
+              "src/agent-manage.test.ts",
+              "src/agent-routing.test.ts",
+              "src/agent-sessions.test.ts",
+              "src/agent-tools.test.ts",
+              "src/application/atelier-service.ts",
+              "src/application/core-upgrades.ts",
+              "src/application/earlier-changes.ts",
+              "src/application/signal-tasks.ts",
+              "src/application/task-routing.ts",
+              "src/application/threads.ts",
+              "src/cli.ts",
+              "src/concurrency.test.ts",
+              "src/controller.test.ts",
+              "src/extensions.test.ts",
+              "src/grilling.test.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/hub.ts",
+              "src/infrastructure/persistence/filesystem-repository.ts",
+              "src/infrastructure/web/client/App.tsx",
+              "src/infrastructure/web/client/agents/ExternalAgents.tsx",
+              "src/infrastructure/web/client/api.ts"
+            ],
+            "fileCount": 61,
+            "artifacts": [],
+            "size": 201689
+          },
+          "checks": [
+            {
+              "check": "`bun test` and `bun run typecheck` pass",
+              "result": "passed"
+            },
+            {
+              "check": "In a workspace with two initiatives, neither shows or counts the signals of the other. A test checks this",
+              "result": "passed"
+            },
+            {
+              "check": "There is one list in a stored signal, and the status is not stored next to it",
+              "result": "passed"
+            },
+            {
+              "check": "No stored signal and no code uses an old action name, and every kind of request still reaches the same role with Auto",
+              "result": "passed"
+            },
+            {
+              "check": "A task for an agent that you chose still waits for it, and you can still give it to another one",
+              "result": "passed"
+            },
+            {
+              "check": "The signal of this plan still has all its steps, with their status, claim, and dependencies",
+              "result": "passed"
+            },
+            {
+              "check": "The tests for two agents at once and for lost claims still pass: `bun test src/concurrency.test.ts src/agent-routing.test.ts`",
+              "result": "passed"
+            },
+            {
+              "check": "There are as many signals as before, each one names an initiative that exists or is only missing on this branch, and Atelier Impact shows the same times here, because there is one initiative",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-93a015c2.5"
+        }
       },
       {
         "id": "names-cli",
@@ -728,7 +805,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T00:48:30.879Z"
+    "updatedAt": "2026-12-28T02:35:04.779Z"
   },
-  "updatedAt": "2026-12-28T00:48:30.950Z"
+  "updatedAt": "2026-12-28T02:35:04.844Z"
 }

@@ -2127,10 +2127,10 @@ function AcceptDecisionButton({
           snapshot={snapshot}
           auto={{ action: "apply-decision" }}
         >
-          {({ agent }) => (
+          {({ chosenAgent }) => (
             <button
               type="button"
-              onClick={() => void accept(true, agent)}
+              onClick={() => void accept(true, chosenAgent)}
               data-atelier-component="accept-and-apply-btn"
               title="Also ask an agent to update the pages that this decision affects"
               className="at-btn-secondary px-3 py-1.5 text-xs font-semibold"
@@ -2780,12 +2780,12 @@ function DiscoverySourcesView({
 
       await emitSignal({
         signalTarget: "workspace",
-        items: [
+        tasks: [
           {
             action: "fetch-source",
             phase: "discover",
             target: { kind: "source", id, label: derivedTitle },
-            ...(agent ? { agent } : {}),
+            ...(agent ? { chosenAgent: agent } : {}),
             message:
               raw ||
               `Process discovery source "${derivedTitle}" (${attachments.length} file(s))`,
@@ -3758,8 +3758,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
 
   formatSignalLabel: (sig) => {
     // Name what is being worked on now, not what is already finished.
-    const current = sig.tasks.findIndex((t) => t.status === "running") ?? -1;
-    const first = sig.items[Math.max(0, current)];
+    const first = sig.tasks.find((t) => t.status === "running") ?? sig.tasks[0];
     if (!first) return null;
     const targetLabel = first.target?.label ? ` · ${first.target.label}` : "";
     switch (first.action) {

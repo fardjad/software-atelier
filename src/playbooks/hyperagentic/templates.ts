@@ -50,7 +50,7 @@ Describe the concrete pain, failure mode, or opportunity — without prescribing
         label: "Split Out Solutions",
         description:
           "Keep problems & baseline reality in Discover; move solution direction, constraints, and decisions to Discuss & Decide linked back to this problem.",
-        signalAction: "update-downstream",
+        signalAction: "update-page",
         prompt:
           "Separate problem framing from solution choices on this page: keep strictly problem statements, affected roles, failure modes, and observable baseline evidence in Discover (`problem-brief`), and move any solution bets, design constraints, stack choices, scope/non-goals, or decisions into Discuss & Decide (`solution-measures` or `decision-log` pages) with explicit `dependsOn` and `page:<problem-slug>` links back to the Discover problem page(s). Run `atelier validate` when done.",
       },
@@ -112,7 +112,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
       {
         id: "sync-measures-to-plan",
         label: "Carry Measures to Plan",
-        signalAction: "update-downstream",
+        signalAction: "update-page",
         prompt:
           "Propagate these solution constraints, hypotheses, and quantifiable measures into the Executable Plan so instrumentation is built in.",
       },
@@ -178,7 +178,7 @@ Explain each measure in a short subsection covering baseline behavior, why it hu
       {
         id: "reconcile-stale",
         label: "Reconcile Drifted Decisions",
-        signalAction: "update-downstream",
+        signalAction: "update-page",
         prompt:
           "Review any drifted decisions whose upstream dependencies changed and propose updated verdicts.",
       },
@@ -267,7 +267,7 @@ Create only the levels that clarify boundaries for this initiative:
       {
         id: "draft-c4",
         label: "Draft C1/C2 Views",
-        signalAction: "update-downstream",
+        signalAction: "update-page",
         prompt:
           "Draft or refresh C1 System Context and C2 Container child pages (`c4-view`) with focused Mermaid or interactive SVG diagrams.",
       },
@@ -459,7 +459,7 @@ flowchart LR
       {
         id: "verify-boundaries",
         label: "Draft Fitness Functions",
-        signalAction: "update-downstream",
+        signalAction: "update-page",
         prompt:
           "Turn the architectural boundaries in this document into concrete repo-native executable fitness checks in the Executable Plan using the repository's own language and tooling.",
       },
@@ -570,7 +570,7 @@ Dependencies point strictly inward: adapters -> application/ports -> domain mode
       {
         id: "draft-hexagonal-fitness",
         label: "Draft Boundary Fitness Tests",
-        signalAction: "update-downstream",
+        signalAction: "update-page",
         prompt:
           "Turn these Ports & Adapters layering rules into concrete repo-native import-boundary fitness checks in the Executable Plan using the repository's own language and toolchain.",
       },
@@ -744,7 +744,7 @@ After all verification checks pass and affected project docs are updated, submit
       {
         id: "synthesize-plan",
         label: "Synthesize Plan from Upstream Docs",
-        signalAction: "update-downstream",
+        signalAction: "update-page",
         prompt:
           "Synthesize and update the structured Executable Plan (intent, invariants, steps, documentation updates, deterministic checks, hypothesis measures) from all upstream Discover, Discuss, and Model documents. Explicitly include updating affected project documentation (README, docs/, references, CLI/API docs) whenever behavior or architecture changes. Add a step with the role `reviewer` after risky or larger code changes.",
         style: "primary",

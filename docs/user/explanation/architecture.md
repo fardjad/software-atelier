@@ -81,7 +81,7 @@ Programs that run already compare the versions again before each write, because 
 ```mermaid
 sequenceDiagram
   accTitle: Human-agent signal loop
-  accDescr: The human submits feedback, the server writes a signal, and the agent claims it and updates the workspace. The server refreshes the browser and the agent acknowledges the signal before listening again.
+  accDescr: The human submits feedback, the server writes a signal, and the agent claims it and updates the workspace. The server refreshes the browser, and the agent finishes the tasks before it listens again.
   participant Human as Human (Browser)
   participant Server as Core Server + Scoped Playbook Routes
   participant Store as Core WorkspaceRepository
@@ -98,11 +98,11 @@ sequenceDiagram
   Agent->>Store: Re-arm atelier listen --agent <name> --initiative <id> --once
 ```
 
-If the agent stops before acknowledging, its claim expires after 30 minutes and the signal is offered again. You can also choose **Send again** in the browser. **Cancel** withdraws a signal that no agent has claimed yet. Its comments stay open, and you can send them again later.
+If the agent stops before it finishes the tasks, its claim expires after 30 minutes and the signal is offered again. You can also choose **Send again** in the browser. **Cancel** withdraws a signal that no agent has claimed yet. Its comments stay open, and you can send them again later.
 
 ## Tracked tasks
 
-Every item in a signal is a task with its own status and result. An agent can finish three of four comments and report that the last one failed, and only that comment stays open. A Playbook can connect its own records to tasks. In the Embedded Playbook, each step of a plan is one. A task can also list checks. Its agent reports the result of each, and a task with a failed one cannot be done. If tasks were sent as one execution and several agents shared them, the handler can add a last task, such as one for the build report.
+A signal contains one or more tasks, each with its own status and result. A task has what was asked for, the agent that you chose for it (`chosenAgent`), and the agent that has or had it (`agent`). The status of a signal is not saved, because it follows from its tasks: ready, claimed, waiting, or done. An agent can finish three of four comments and report that the last one failed, and only that comment stays open. A Playbook can connect its own records to tasks. In the Embedded Playbook, each step of a plan is one. A task can also list checks. Its agent reports the result of each, and a task with a failed one cannot be done. If tasks were sent as one execution and several agents shared them, the handler can add a last task, such as one for the build report.
 
 A task can wait for a record, such as an open question. The claim is given back, and the task returns with the answer once the record is settled. Atelier then sends one signal for everything that waited for it.
 

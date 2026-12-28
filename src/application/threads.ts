@@ -2,7 +2,7 @@
 import {
   type Comment,
   commentsIn,
-  type SignalItem,
+  type NewTask,
   threadAgent,
 } from "../model/index.ts";
 
@@ -13,17 +13,16 @@ const cut = (text: string) =>
   text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH - 1)}…` : text;
 
 /** The thread that a task belongs to. A comment without a reply is a thread as well. */
-export function threadOfItem(item: SignalItem | undefined): string | undefined {
-  if (item?.thread) return item.thread.id;
-  const id = item?.metadata?.commentId;
-  return typeof id === "string" ? id : undefined;
+export function threadOf({ thread, source }: NewTask): string | undefined {
+  if (thread) return thread.id;
+  return source?.kind === "comment" ? source.id : undefined;
 }
 
 /** What a signal has to say about the thread of its comment. */
 export function threadFor(
   comments: readonly Comment[],
   comment: Comment,
-): Pick<SignalItem, "thread"> {
+): Pick<NewTask, "thread"> {
   if (!comment.replyTo) return {};
   const agent = threadAgent(comments, comment.replyTo);
   return { thread: { id: comment.replyTo, ...(agent ? { agent } : {}) } };

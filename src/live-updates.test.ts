@@ -62,11 +62,11 @@ test("the server announces changes written by another process, and reading cause
       await announcedAfter(() => agent.upsertPage({ ...page, body: "one" })),
     ).toBeGreaterThan(0);
     const { id } = await agent.emitSignal({
-      items: [{ action: "comment", message: "Fix this" }],
+      tasks: [{ action: "comment", message: "Fix this" }],
     });
-    expect(
-      await announcedAfter(() => agent.claimNextPendingSignal()),
-    ).toBeGreaterThan(0);
+    expect(await announcedAfter(() => agent.claimNextSignal())).toBeGreaterThan(
+      0,
+    );
     expect(
       await announcedAfter(() => agent.finishSignal(id, "done")),
     ).toBeGreaterThan(0);

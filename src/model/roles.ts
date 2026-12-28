@@ -39,7 +39,7 @@ export interface Role {
 /** What a Playbook adds. */
 export interface RoleContribution {
   readonly roles?: readonly Role[];
-  /** The rules for Auto: which role gets which kind of request. The assistant gets the rest. */
+  /** The rules for Auto: which role gets which kind of task. The assistant gets the rest. */
   readonly auto?: Readonly<Partial<Record<SignalAction, string>>>;
 }
 
@@ -174,7 +174,7 @@ export function extendRoleCatalog(
   return { roles, auto };
 }
 
-/** The role that Auto chooses for a request. Plan steps name their role instead. */
+/** The role that Auto chooses for a task. Plan steps name their role instead. */
 export const autoRoleFor = (
   catalog: RoleCatalog,
   action: SignalAction,

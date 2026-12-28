@@ -363,7 +363,7 @@ export function HyperagenticGrillingTreeBlock({
         : `Grill and expand the "${input.node.label}" branch (${pathStr}) on page "${page.slug}". Emit structured Open Questions for unresolved tradeoffs and grow child branches.`;
       await emitSignal({
         signalTarget: "workspace",
-        items: [
+        tasks: [
           {
             action: "grill",
             phase: page.phase,
@@ -373,7 +373,7 @@ export function HyperagenticGrillingTreeBlock({
               label: `${page.title} -> ${input.node.label}`,
             },
             message: msg,
-            ...(agent ? { agent } : {}),
+            ...(agent ? { chosenAgent: agent } : {}),
             metadata: {
               pageSlug: page.slug,
               branchPath: input.node.path,

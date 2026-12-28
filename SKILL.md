@@ -34,7 +34,7 @@ atelier listen --agent claude-code --initiative <id> --workspace /path/to/repo/.
 
 When a signal arrives:
 
-1. Inspect the signal JSON (`signalTarget`, `items[]`, `together[]`, and `contextBundle`). Add `--initiative <initiativeId>` from the signal to every command that reads or changes that initiative, because the user can open another one while you work.
+1. Inspect the signal JSON (`signalTarget`, `tasks[]`, `together[]`, and `contextBundle`). Add `--initiative <initiativeId>` from the signal to every command that reads or changes that initiative, because the user can open another one while you work.
 2. Perform the requested work (codebase inspection, grilling, domain modeling, diagram or plan updates).
 3. Read context with token-efficient CLI commands. Prefer `atelier outline` (<3 KB map), `atelier get-page <slug> --no-guidance`, `atelier list-pages`, `atelier record list --collection <name>`, and `atelier context --for <artifact>` over monolithic `atelier snapshot`.
 4. Write updates via Core CLI primitives. Prefer `atelier patch-page <slug>` (`--find`/`--replace`, `--section`, or atomic `--json` multi-hunk) for targeted edits, alongside `upsert-page`, `record upsert --collection <name>`, `save-impact-report`, and `archive close`. All write commands return compact JSON acks by default (`--verbose` for full objects).
@@ -48,7 +48,7 @@ atelier listen --agent claude-code --initiative <id> --workspace /path/to/repo/.
 
 ### Finish each task with its own result
 
-Every item has a `taskId`. Finish tasks as soon as their result is known. Pass several ids only if one summary is true for all of them.
+Every entry of `tasks[]` has an `id`, which `finish` needs. Finish tasks as soon as their result is known. Pass several ids only if one summary is true for all of them.
 
 | Result                     | Command                             | What happens                                   |
 | -------------------------- | ----------------------------------- | ---------------------------------------------- |
@@ -58,7 +58,7 @@ Every item has a `taskId`. Finish tasks as soon as their result is known. Pass s
 | The user must decide first | `--waits-for questions/<id>`        | The task pauses and comes back with the answer |
 
 - Save the question first with `record upsert --collection questions`, then let the task wait for it. If you need several answers, repeat `--waits-for` for each question. The task comes back once, when all of them are answered, with all records in `answers`. Do not guess, and do not keep the claim while you wait. If the question is already answered, the command returns the answer and the task stays yours.
-- An item that comes back has the settled record in `answer`. `together[]` lists work from other signals that waited for the same answer. It is under the same claim.
+- A task that comes back has the settled record in `answer`. `together[]` lists work from other signals that waited for the same answer. It is under the same claim.
 - `withdrawn` in the response lists tasks that the user deleted or resolved in the meantime. Their result was not saved. Check whether your change is still wanted.
 - `atelier ack <signal-id> --claim <claim-id> --summary "..."` marks everything that is left in a signal as done. Use it only if that is true.
 

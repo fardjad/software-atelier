@@ -560,13 +560,13 @@ export async function flushComments(
 
 export async function emitSignal(input: {
   readonly signalTarget?: "workspace" | "self-dev";
-  readonly items: readonly {
+  readonly tasks: readonly {
     readonly action: SignalAction;
     readonly phase?: PhaseId;
     readonly target?: CommentTarget;
     readonly message: string;
     /** The agent that the user chose. Leave it out for Auto. */
-    readonly agent?: string;
+    readonly chosenAgent?: string;
     readonly metadata?: Readonly<Record<string, unknown>>;
   }[];
 }): Promise<void> {

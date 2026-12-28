@@ -50,7 +50,7 @@ async function cli(dir: string, ...args: string[]) {
 
 const target = { kind: "page", id: "p", label: "P" } as const;
 const signalInput = {
-  items: [{ action: "comment", message: "Fix this" }],
+  tasks: [{ action: "comment", message: "Fix this" }],
 } as const;
 const pageInput = {
   slug: "p",
@@ -64,12 +64,12 @@ describe("signal claims", () => {
     const { service } = await makeWorkspace();
     const { id } = await service.emitSignal(signalInput);
 
-    const first = await service.claimNextPendingSignal(undefined, 400);
+    const first = await service.claimNextSignal(undefined, 400);
     expect(first?.signal.id).toBe(id);
-    expect(await service.claimNextPendingSignal()).toBeNull();
+    expect(await service.claimNextSignal()).toBeNull();
 
     await Bun.sleep(450);
-    const second = await service.claimNextPendingSignal();
+    const second = await service.claimNextSignal();
     expect(second?.signal.id).toBe(id);
     expect(second?.signal.claimId).not.toBe(first?.signal.claimId as string);
     expect(second?.signal.claimedAt).toBe(first?.signal.claimedAt as string);
@@ -78,25 +78,25 @@ describe("signal claims", () => {
       service.finishSignal(id, "late", first?.signal.claimId),
     ).rejects.toThrow("no longer valid");
     const done = await service.finishSignal(id, "done", second?.signal.claimId);
-    expect(done.status).toBe("completed");
-    expect(done.agentSummary).toBe("done");
+    expect(done.status).toBe("done");
+    expect(done.summary).toBe("done");
   });
 
   test("renewing keeps a claim, releasing returns it, and ack still works without a claim", async () => {
     const { service } = await makeWorkspace();
     const { id } = await service.emitSignal(signalInput);
-    const first = await service.claimNextPendingSignal(undefined, 20);
+    const first = await service.claimNextSignal(undefined, 20);
     await service.renewSignalClaim(id, first?.signal.claimId as string);
     await Bun.sleep(40);
-    expect(await service.claimNextPendingSignal()).toBeNull();
+    expect(await service.claimNextSignal()).toBeNull();
 
     await service.releaseSignal(id);
     await expect(
       service.renewSignalClaim(id, first?.signal.claimId as string),
     ).rejects.toThrow("no longer valid");
-    expect((await service.claimNextPendingSignal())?.signal.id).toBe(id);
-    expect((await service.finishSignal(id, "ok")).status).toBe("completed");
-    await expect(service.releaseSignal(id)).rejects.toThrow("completed");
+    expect((await service.claimNextSignal())?.signal.id).toBe(id);
+    expect((await service.finishSignal(id, "ok")).status).toBe("done");
+    await expect(service.releaseSignal(id)).rejects.toThrow("already done");
   });
 
   test("listeners in separate processes never claim the same signal", async () => {

@@ -116,14 +116,14 @@ async function use(dir: string, initiative: Initiative) {
       });
       await service.sendQueuedComments();
       if (!result) continue;
-      const work = await service.claimNextPendingSignal(
+      const work = await service.claimNextSignal(
         undefined,
         undefined,
         undefined,
         { external: true, agent: "t", initiativeId: initiative.id },
       );
       await service.finishTasks({
-        taskIds: (work?.items ?? []).map((item) => item.taskId),
+        taskIds: (work?.tasks ?? []).map((t) => t.id),
         claimId: work?.claimId ?? "",
         result,
         summary: "Did it",
@@ -302,8 +302,8 @@ describe("a workspace without an initiative", () => {
     expect((await fetch(`${url}/api/snapshot`)).status).toBe(200);
     // The listener waited for it.
     const { service } = open(dir);
-    await service.emitSignal({ items: [{ action: "x", message: "Go" }] });
-    expect(JSON.parse(await heard).items[0].message).toBe("Go");
+    await service.emitSignal({ tasks: [{ action: "x", message: "Go" }] });
+    expect(JSON.parse(await heard).tasks[0].message).toBe("Go");
   }, 20_000);
 
   test("gets the first one from the command once", async () => {
@@ -348,9 +348,7 @@ describe("the data of an initiative on this machine", () => {
     // Also after something was saved, which renames the files.
     await open(dir).service.updateInitiative({ goal: "New" });
     expect(await localDataOf(dir, now)).toEqual(EVERYTHING);
-    expect(
-      (await open(dir).service.claimNextPendingSignal())?.claimId,
-    ).toBeString();
+    expect((await open(dir).service.claimNextSignal())?.claimId).toBeString();
     const files = await readdir(join(dir, ".local", "agents"), {
       recursive: true,
     });
@@ -421,7 +419,7 @@ describe("the data of an initiative on this machine", () => {
       const first = await service.createInitiative({ title: "Payments" });
       await use(dir, first);
       // It is busy, so that the listener has nothing to do yet.
-      const busy = await service.claimNextPendingSignal();
+      const busy = await service.claimNextSignal();
       const other = hasOther
         ? await service.createInitiative({ title: "Billing" })
         : null;
@@ -455,10 +453,10 @@ describe("the data of an initiative on this machine", () => {
       if (other && second) {
         const { service: there } = open(dir);
         await there.inInitiative(other.id, () =>
-          there.emitSignal({ items: [{ action: "x", message: "For B" }] }),
+          there.emitSignal({ tasks: [{ action: "x", message: "For B" }] }),
         );
         const work = JSON.parse(await second.out);
-        expect(work.items[0].message).toBe("For B");
+        expect(work.tasks[0].message).toBe("For B");
         // Only one agent at a time may change files of the project.
         await there.finishSignal(work.id, "Did it", work.claimId);
         const { signals } = await there.getSnapshot();
@@ -481,7 +479,7 @@ describe("the data of an initiative on this machine", () => {
         busy?.claimId ?? "",
       );
       const work = JSON.parse(await listener.out);
-      expect(work.items[0].message).toContain("For Payments");
+      expect(work.tasks[0].message).toContain("For Payments");
       expect(await listener.err).toContain("Waiting until it is back");
     },
     20_000,

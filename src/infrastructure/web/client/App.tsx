@@ -682,13 +682,13 @@ export function App() {
   const unreadInbox = snapshot.inbox.filter((i) => !i.read).length;
 
   const activeSignals = snapshot.signals.filter(
-    (s) => s.status === "pending" || s.status === "claimed",
+    (s) => s.status === "ready" || s.status === "claimed",
   );
-  const latestCompletedSignal =
+  const latestDoneSignal =
     [...snapshot.signals]
-      .filter((s) => s.status === "completed" && s.completedAt)
+      .filter((s) => s.status === "done" && s.finishedAt)
       .sort((a, b) =>
-        (b.completedAt ?? "").localeCompare(a.completedAt ?? ""),
+        (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""),
       )[0] ?? null;
 
   const commentBelongsToCurrentView = (
@@ -1231,7 +1231,7 @@ export function App() {
       {/* Live Agent Activity Bar */}
       <AgentActivityBar
         activeSignals={activeSignals}
-        latestCompleted={latestCompletedSignal}
+        latestDone={latestDoneSignal}
         snapshot={snapshot}
         {...(playbookViews?.formatSignalLabel
           ? { formatSignalLabel: playbookViews.formatSignalLabel }
@@ -1344,10 +1344,10 @@ export function App() {
                 onPrimary: async (agent) => {
                   await emitSignal({
                     signalTarget: "workspace",
-                    items: [
+                    tasks: [
                       {
-                        action: "update-downstream",
-                        ...(agent ? { agent } : {}),
+                        action: "update-page",
+                        ...(agent ? { chosenAgent: agent } : {}),
                         phase: first?.phase ?? activePhase,
                         target: {
                           kind: "page",
@@ -2357,10 +2357,10 @@ export function App() {
           const focusText = focusNote ? ` Focus: ${focusNote}.` : "";
           void emitSignal({
             signalTarget: "workspace",
-            items: [
+            tasks: [
               {
-                action: "update-downstream",
-                ...(agent ? { agent } : {}),
+                action: "reconcile",
+                ...(agent ? { chosenAgent: agent } : {}),
                 phase: alignPreview.phase,
                 target: {
                   kind: "page",
@@ -2408,7 +2408,7 @@ export function App() {
             snapshot={snapshot}
             value={confirmAgent}
             onChange={setConfirmAgent}
-            auto={{ action: "update-downstream" }}
+            auto={{ action: "update-page" }}
           />
         )}
       </ConfirmDialog>
@@ -2445,7 +2445,7 @@ export function App() {
                 {!readOnly && activeValidation.issues.length > 0 && (
                   <WithAgentChoice
                     snapshot={snapshot}
-                    auto={{ action: "update-downstream" }}
+                    auto={{ action: "update-page" }}
                   >
                     {(choice) => (
                       <button
@@ -2453,9 +2453,9 @@ export function App() {
                         onClick={() => {
                           void emitSignal({
                             signalTarget: "workspace",
-                            items: [
+                            tasks: [
                               {
-                                action: "update-downstream",
+                                action: "update-page",
                                 ...choice,
                                 phase: activePhase,
                                 target: {

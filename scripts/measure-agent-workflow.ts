@@ -129,8 +129,8 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
   ) as {
     readonly id: string;
     readonly claimId: string;
-    readonly items: readonly {
-      readonly taskId: string;
+    readonly tasks: readonly {
+      readonly id: string;
       readonly message: string;
     }[];
   };
@@ -150,7 +150,7 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
   );
   // Comments from the same millisecond have no fixed order, so look at the text.
   const tasksFor = (message: string) =>
-    signal.items.filter((i) => i.message === message).map((i) => i.taskId);
+    signal.tasks.filter((t) => t.message === message).map((t) => t.id);
   const claim = ["--claim", signal.claimId];
   await agent.run(
     "finish",

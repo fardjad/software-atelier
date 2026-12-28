@@ -180,7 +180,7 @@ const extension: WorkspaceClientExtension = {
   },
   views: {
     formatSignalLabel: (sig) =>
-      sig.items[0]?.action === "custom-run" ? "Running custom check" : null,
+      sig.tasks[0]?.action === "custom-run" ? "Running custom check" : null,
   },
 };
 

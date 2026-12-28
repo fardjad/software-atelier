@@ -3,13 +3,13 @@ import { z } from "zod";
 import {
   type CollectionRecordsMap,
   type JsonSchema,
+  type NewTask,
   type Operation,
   type OperationContext,
   type OperationResult,
   type Page,
   pageArtifactId,
   recordArtifactId,
-  type SignalItem,
   type TaskSourceHandler,
 } from "../../model/index.ts";
 import {
@@ -99,10 +99,7 @@ const reportOf = (grilling: Grilling): string => {
     : "List in `found` what was wrong or missing, also if you corrected it, and put the questions in `questions` instead of saving them yourself. If you found nothing, leave both empty. Atelier sends the next round.";
 };
 
-function roundTask(
-  grilling: Grilling,
-  records: CollectionRecordsMap,
-): SignalItem {
+function roundTask(grilling: Grilling, records: CollectionRecordsMap): NewTask {
   const { page, title, phase, note, rounds } = grilling;
   const scope = nextScope(grilling);
   const part = nextPart(grilling);
@@ -148,7 +145,7 @@ function roundTask(
       kind: GRILLING_SOURCE,
       id: sourceIdOf(grilling, rounds.length + 1),
     },
-    ...(agent ? { agent } : {}),
+    ...(agent ? { chosenAgent: agent } : {}),
     metadata: { scope: "page", pageSlug: page, round: rounds.length + 1 },
   };
 }
