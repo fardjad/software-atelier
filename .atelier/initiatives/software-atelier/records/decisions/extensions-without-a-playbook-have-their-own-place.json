@@ -8,6 +8,7 @@
     "rationale": "The address says what something is, and an extension without a Playbook is not called one.\n\n**Example:** The extension in `.atelier/extensions/jira-sync/` adds the operation `import-tickets` and a route for a webhook. The command is `atelier jira-sync import-tickets`, and the route starts with `/api/initiatives/software-atelier/extensions/jira-sync/`.\n\n**In the code:** `extensionId` in `src/infrastructure/extensions/workspace-extensions.ts` finds the id once, and routes, commands, and screens all use it.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Playbooks and extensions",
     "dependsOn": [
       "what-a-playbook-adds-is-recognizable"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T04:25:21.339Z"
+  "updatedAt": "2026-12-28T05:30:13.828Z"
 }

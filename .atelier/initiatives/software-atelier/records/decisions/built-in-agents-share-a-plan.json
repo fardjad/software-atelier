@@ -8,6 +8,7 @@
     "rationale": "The main benefit of several agents is that each step runs with the role and model that suit it. An agent that continues the work of another has to know what was done, and what others are changing at that moment. Repeating the full context would cost more than sharing the work saves. The first part was approved in the answer to question q-agents-4-plans.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "each-plan-step-names-one-role",
       "built-in-agents-go-first",
@@ -25,5 +26,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:56:17.781Z"
+  "updatedAt": "2026-12-28T05:30:06.998Z"
 }

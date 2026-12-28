@@ -8,6 +8,7 @@
     "rationale": "Atelier has always left integrations to the agent layer, and built-in agents must not weaken that. Requested by the user in chat on 2026-12-26. See [Agent controller](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-controller).",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Models, keys, and tools",
     "dependsOn": [
       "built-in-agents-embed-the-pi-sdk",
       "core-runs-agents-and-playbooks-define-them"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T04:25:17.256Z"
+  "updatedAt": "2026-12-28T05:30:10.991Z"
 }

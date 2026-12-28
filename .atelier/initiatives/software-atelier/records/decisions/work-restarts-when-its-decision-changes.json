@@ -8,6 +8,7 @@
     "rationale": "Outdated text does not spread further, and no work is finished only to be redone. Approved in the answer to question q-agentic-superseded on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Decisions",
     "dependsOn": [
       "work-is-tracked-as-tasks"
     ],
@@ -21,5 +22,5 @@
       "at": "2026-12-27T18:16:06.508Z"
     }
   },
-  "updatedAt": "2026-12-27T18:16:06.508Z"
+  "updatedAt": "2026-12-28T05:29:55.585Z"
 }

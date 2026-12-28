@@ -8,6 +8,7 @@
     "rationale": "Two people can work on different records at the same time without a conflict in Git.\n\n**In the code:** Pages are in `pages/<slug>.md`, records in `records/<collection>/<id>.json`, and comments in `comments/<id>.json`, all in `.atelier/initiatives/<id>/`. If all decisions were in one JSON array, two branches that each add one would both change its end, and Git would report a conflict. With a file for each, it merges them. The plan is the exception that remains: it is one file, `records/plan/default.json`, so two people who edit different steps can still get a conflict.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Pages and records",
     "dependsOn": [
       "pages-are-markdown-and-records-are-json",
       "share-knowledge-and-keep-signals-local"
@@ -23,5 +24,5 @@
       "at": "2026-12-27T18:30:58.882Z"
     }
   },
-  "updatedAt": "2026-12-27T18:43:23.776Z"
+  "updatedAt": "2026-12-28T05:29:59.352Z"
 }

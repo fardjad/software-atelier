@@ -8,6 +8,7 @@
     "rationale": "A team gets the same starting point, and each person can use the models they have. Credentials always stay on the machine that runs the controller.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "watch-and-configure-agents-in-the-browser"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:08.863Z"
+  "updatedAt": "2026-12-28T05:30:06.082Z"
 }

@@ -8,6 +8,7 @@
     "rationale": "Core defines only the assistant. The embedded Hyperagentic Playbook defines the other five. Another Playbook would have the assistant and its own agents instead.\n\nEach kind of work can use a model that suits it. An agent is a set of instructions and a model, so six agents can run on three models. The model levels are a judgment and have not been measured. You chose the six agents in the answer to question q-agents-5-types, where the scout was still called researcher.",
     "reversalCost": "cheap",
     "status": "replaced",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "built-in-agents-share-a-plan",
       "core-includes-one-general-assistant",
@@ -37,5 +38,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-27T22:55:06.388Z"
+  "updatedAt": "2026-12-28T05:30:05.026Z"
 }

@@ -1,0 +1,27 @@
+{
+  "id": "current-work-comes-first",
+  "collection": "decisions",
+  "data": {
+    "id": "current-work-comes-first",
+    "title": "Current work comes first",
+    "verdict": "The sidebar shows the phases with their pages first, then Agents, Atelier Impact, and Iterations. Iterations start folded. The start page of an initiative shows what waits for you, the current pages, and the last iteration. It only shows the completion criteria while a plan is in progress.",
+    "rationale": "Finished work took the best places. **Example:** 66 pages of old iterations came before the three current ones. The start page said 67%, although no work was unfinished.\n\nIt affects no page, because it describes how Atelier itself looks.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "affectsNoPage": true,
+    "topic": "Workspace and initiatives",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T05:30:19.242Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-easier-to-navigate",
+      "quote": "Current work first in the sidebar. A start page that says where you are. Decisions in groups. A title and a goal in plain words",
+      "at": "2026-12-28T05:24:51.694Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T05:30:19.242Z"
+}

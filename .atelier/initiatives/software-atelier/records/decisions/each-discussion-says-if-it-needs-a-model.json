@@ -1,0 +1,26 @@
+{
+  "id": "each-discussion-says-if-it-needs-a-model",
+  "collection": "decisions",
+  "data": {
+    "id": "each-discussion-says-if-it-needs-a-model",
+    "title": "Each discussion says if it needs a model",
+    "verdict": "The discussion of a problem says whether the problem needs a model: yes or no. Until it does, the chain of the problem shows a gap. If the answer is yes, the gap stays until there is a model.",
+    "rationale": "Not every problem needs a model, so Atelier cannot know by itself whether one is missing. An explicit answer means that nobody forgets it.\n\n**Example:** \"A notice does not say what to do\" needs no model, and its discussion says so. \"Limit what an agent can change\" probably needs one, because it changes how roles work.\n\nThe price is one more thing to say for each small problem. An agent can propose the answer when it writes the discussion.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T05:50:02.536Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-chain-model",
+      "quote": "Each discussion has to say it",
+      "at": "2026-12-28T05:49:44.132Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T05:50:02.536Z"
+}

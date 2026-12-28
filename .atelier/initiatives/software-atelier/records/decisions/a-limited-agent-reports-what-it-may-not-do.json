@@ -8,6 +8,7 @@
     "rationale": "This needs almost nothing new. You can do the missing part yourself or ask another agent.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "instructions-set-the-scope-of-an-agent"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-26T20:12:26.329Z"
+  "updatedAt": "2026-12-28T05:29:52.773Z"
 }

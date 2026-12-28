@@ -8,6 +8,7 @@
     "rationale": "Each step can be reviewed or undone separately. This applies to the first plan only and does not change the commit policy of the project. Approved in the answer to question q-plan-build-commits on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "replaced",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "projects-decide-when-agents-commit",
       "the-first-plan-is-built-in-the-main-folder"
@@ -34,5 +35,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-27T18:45:35.022Z"
+  "updatedAt": "2026-12-28T05:30:01.225Z"
 }

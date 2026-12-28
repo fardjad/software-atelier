@@ -8,6 +8,7 @@
     "rationale": "Almost every built-in agent had exactly one capability, so the two lists repeated each other. The architect was the exception, and it did hard code steps mainly because it had the strong model. The word role fits a setup with instructions and a model better than capability. Two setups for the same kind of work need two roles. Checks such as tests run as commands, without a role of their own.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -21,5 +22,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:05.760Z"
+  "updatedAt": "2026-12-28T05:30:04.411Z"
 }

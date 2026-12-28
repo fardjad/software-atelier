@@ -8,6 +8,7 @@
     "rationale": "This is closer to what you described at the start. It takes longer before you can try anything than a version that is set up in a file. You approved chat and the settings screen in the answer to question q-agents-1-first-version.",
     "reversalCost": "cheap",
     "status": "replaced",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "one-controller-runs-the-agents-of-an-initiative",
       "watch-and-configure-agents-in-the-browser",
@@ -39,5 +40,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-27T18:46:18.094Z"
+  "updatedAt": "2026-12-28T05:30:02.454Z"
 }

@@ -1,0 +1,35 @@
+{
+  "id": "q-unanchored-only-in-page",
+  "collection": "questions",
+  "data": {
+    "id": "q-unanchored-only-in-page",
+    "phase": "discuss",
+    "title": "Where Atelier says that a comment lost its text",
+    "prompt": "A comment quotes a sentence, and somebody rewrites it.\n\n**Example:** you see no badge until you open the page, and the agent that gets the comment looks for a sentence that is gone.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "saved",
+        "label": "Everywhere",
+        "description": "The list of comments, `atelier validate`, and the task of the agent all say that the text is gone.",
+        "recommended": true
+      },
+      {
+        "id": "agent",
+        "label": "Only for the agent",
+        "description": "The agent reads that the sentence was rewritten. Your list stays as it is."
+      },
+      {
+        "id": "leave",
+        "label": "Leave it",
+        "description": "You see the badge when you open the page."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:24.447Z",
+    "updatedAt": "2026-12-28T05:37:24.445Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:24.445Z"
+}

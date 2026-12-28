@@ -1,0 +1,35 @@
+{
+  "id": "q-windows-commands",
+  "collection": "questions",
+  "data": {
+    "id": "q-windows-commands",
+    "phase": "discuss",
+    "title": "How far Atelier supports agents on Windows",
+    "prompt": "On Windows, commands in the background keep running after an agent stops.\n\n**Example:** a development server keeps its port, and the next agent cannot start its own.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "say",
+        "label": "Say that it is not tested",
+        "description": "The documentation names the limit. We solve it when somebody needs it.",
+        "recommended": true
+      },
+      {
+        "id": "solve",
+        "label": "Solve it now",
+        "description": "Windows ends all commands of an agent together. This needs a machine with Windows for the tests."
+      },
+      {
+        "id": "leave",
+        "label": "Leave it",
+        "description": "Nothing changes, and the documentation does not mention it."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:24.681Z",
+    "updatedAt": "2026-12-28T05:37:24.679Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:24.679Z"
+}

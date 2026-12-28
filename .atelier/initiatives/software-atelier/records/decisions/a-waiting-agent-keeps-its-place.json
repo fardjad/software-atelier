@@ -8,6 +8,7 @@
     "rationale": "Nobody builds on half-finished code. Research and edits to other pages continue.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [
       "one-task-edits-project-files-at-a-time",
       "tasks-that-change-the-same-page-wait",
@@ -25,5 +26,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T01:56:39.983Z"
+  "updatedAt": "2026-12-28T05:29:49.278Z"
 }

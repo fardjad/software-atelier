@@ -8,6 +8,7 @@
     "rationale": "One word for one thing. It already matches the command `atelier drift` and the code.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Drift and iterations",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -21,5 +22,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:00:57.523Z"
+  "updatedAt": "2026-12-28T05:29:49.649Z"
 }

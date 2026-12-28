@@ -8,6 +8,7 @@
     "rationale": "Core is the part of Atelier that every Playbook shares. It used to contain rules for the pages of one Playbook.\n\n**Example:** hypotheses build on the problem. When the problem brief changes, the page with the hypotheses drifts. Before, the code of Core said this and named both kinds of pages. Now the Hyperagentic Playbook says it: hypotheses and measures depend on the problem brief. Core only knows that one kind of page can depend on another.\n\n**What it means for you:** somebody can write a Playbook for something else, for example for research, with an interview page and a findings page. They say that findings depend on interviews, and drift works without a change to Core.\n\nThis is already built. It is hard to undo, because Playbooks rely on it.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Playbooks and extensions",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -18,5 +19,5 @@
       "at": "2026-12-27T18:21:28.110Z"
     }
   },
-  "updatedAt": "2026-12-27T18:31:03.505Z"
+  "updatedAt": "2026-12-28T05:29:57.869Z"
 }

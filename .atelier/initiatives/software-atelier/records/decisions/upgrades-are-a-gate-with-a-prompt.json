@@ -8,6 +8,7 @@
     "rationale": "An agent can convert data with written instructions. The code only has to compare versions.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Commands and upgrades",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -20,5 +21,5 @@
       "at": "2026-12-27T17:27:57.951Z"
     }
   },
-  "updatedAt": "2026-12-27T18:31:03.653Z"
+  "updatedAt": "2026-12-28T05:29:58.043Z"
 }

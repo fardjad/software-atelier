@@ -1,0 +1,35 @@
+{
+  "id": "q-reload-misses-skill",
+  "collection": "questions",
+  "data": {
+    "id": "q-reload-misses-skill",
+    "phase": "discuss",
+    "title": "What to do about reloads that miss a skill",
+    "prompt": "In 2 of 36 reloads under heavy load, a new skill or server was missing.\n\n**Example:** you add a skill for commit messages and reload the agent, but it works on without it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "cause",
+        "label": "Find the cause",
+        "description": "I repeat the test under load with a log until it fails, and then correct it.",
+        "recommended": true
+      },
+      {
+        "id": "check",
+        "label": "Check after each reload",
+        "description": "Atelier notices that the skill is missing and reloads once more. The cause stays unknown."
+      },
+      {
+        "id": "leave",
+        "label": "Leave it for now",
+        "description": "It was never seen in normal use."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:24.338Z",
+    "updatedAt": "2026-12-28T05:37:24.336Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:24.336Z"
+}

@@ -8,6 +8,7 @@
     "rationale": "An agent already knows what it sent, so repeating it only costs tokens.\n\n**In the code:** The answer is one line of JSON, such as `{\"ok\":true,\"collection\":\"decisions\",\"id\":\"...\"}`. Before that, each save returned the complete page or record, which was 4 to 50 KB.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Commands and upgrades",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -20,5 +21,5 @@
       "at": "2026-12-27T18:31:01.404Z"
     }
   },
-  "updatedAt": "2026-12-27T18:45:26.362Z"
+  "updatedAt": "2026-12-28T05:30:01.037Z"
 }

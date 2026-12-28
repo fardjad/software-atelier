@@ -8,6 +8,7 @@
     "rationale": "There is nothing to build, and cost tracking will show whether long results matter. See [Large output handling](page:solution-output-guards) for the idea that goes further.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "built-in-agents-are-optional-and-use-pi"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-26T21:45:12.372Z"
+  "updatedAt": "2026-12-28T05:29:48.865Z"
 }

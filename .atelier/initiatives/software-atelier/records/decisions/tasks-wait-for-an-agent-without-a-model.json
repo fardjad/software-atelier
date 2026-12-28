@@ -8,6 +8,7 @@
     "rationale": "There is one simple rule: an active role keeps its tasks. The browser shows what is missing. If you turn a role off, an external agent can get its tasks, except those that you chose this role for.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [
       "built-in-agents-go-first",
       "you-can-choose-the-agent-for-a-task"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:09.147Z"
+  "updatedAt": "2026-12-28T05:30:06.257Z"
 }

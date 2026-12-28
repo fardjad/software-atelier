@@ -8,6 +8,7 @@
     "rationale": "Tasks of an agent that crashed are not lost.\n\n**In the code:** The id, such as `clm-7b1e13b1`, shows which agent has the claim. Without it, an agent that hung for an hour could finish a task that another one is already working on. The limit is `DEFAULT_CLAIM_MS`.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [
       "agents-use-the-cli-and-listen-for-signals"
     ],
@@ -22,5 +23,5 @@
       "at": "2026-12-27T18:31:00.912Z"
     }
   },
-  "updatedAt": "2026-12-28T04:25:19.034Z"
+  "updatedAt": "2026-12-28T05:30:12.386Z"
 }

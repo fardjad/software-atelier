@@ -8,6 +8,7 @@
     "rationale": "You can then predict which model does the work and what it costs. An external agent that can do everything would otherwise take all tasks while it listens.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [
       "you-can-choose-the-agent-for-a-task",
       "one-controller-runs-the-agents-of-an-initiative"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T21:53:58.585Z"
+  "updatedAt": "2026-12-28T05:30:03.997Z"
 }

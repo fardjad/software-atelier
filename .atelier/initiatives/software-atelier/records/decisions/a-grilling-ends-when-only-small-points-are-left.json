@@ -8,6 +8,7 @@
     "rationale": "Before, a grilling only ended well if a check found nothing at all. An agent that reads a long page for the first time nearly always finds something, so this was rare.\n\n**Example:** The plan One language everywhere had three grillings in a row with five rounds each. All six checks in them found something, from a step that would have run twice to a missing row in a table. Round 5 always corrected what round 4 had found, and nobody checked those corrections. The plan said each time that its grilling had stopped.\n\nA point is serious if someone who follows the page would get a wrong result, lose data, or get stuck, or if it contradicts a decision. The agent that checks decides this, and a doubtful point counts as serious. The last check happens only once, so a grilling always ends, at most a few rounds after its limit.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -20,5 +21,5 @@
       "at": "2026-12-27T23:20:39.370Z"
     }
   },
-  "updatedAt": "2026-12-28T04:14:44.062Z"
+  "updatedAt": "2026-12-28T05:30:09.864Z"
 }

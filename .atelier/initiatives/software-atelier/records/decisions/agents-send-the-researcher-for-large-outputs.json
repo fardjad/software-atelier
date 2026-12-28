@@ -8,6 +8,7 @@
     "rationale": "Large outputs then stay out of the context of expensive models. The researcher can miss something, so the full output stays available. The saving has not been measured. The researcher was called scout before.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "roles-replace-built-in-agents"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:06.129Z"
+  "updatedAt": "2026-12-28T05:30:04.838Z"
 }

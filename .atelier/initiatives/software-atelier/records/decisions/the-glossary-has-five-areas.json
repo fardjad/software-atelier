@@ -8,6 +8,7 @@
     "rationale": "The area shows who owns a term. All terms of the earlier area Decisions and plans belong to the Playbook, so Hyperagentic replaces it.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Names and glossary",
     "dependsOn": [
       "we-say-signal-everywhere"
     ],
@@ -22,5 +23,5 @@
       "at": "2026-12-27T17:06:32.996Z"
     }
   },
-  "updatedAt": "2026-12-27T18:20:17.998Z"
+  "updatedAt": "2026-12-28T05:29:56.890Z"
 }

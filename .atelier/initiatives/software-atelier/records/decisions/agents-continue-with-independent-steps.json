@@ -8,6 +8,7 @@
     "rationale": "More work gets done than when everything stops, and nothing is built on a step that is missing.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "each-plan-step-has-its-own-task"
     ],
@@ -22,5 +23,5 @@
       "at": "2026-12-27T18:30:59.579Z"
     }
   },
-  "updatedAt": "2026-12-27T18:45:09.528Z"
+  "updatedAt": "2026-12-28T05:30:00.655Z"
 }

@@ -8,6 +8,7 @@
     "rationale": "Agents currently rebuild common sequences and can skip steps. See [Shared operations](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-operations). Approved in the answer to question q-agentic-proposals on 2026-12-26. A command of the Playbook shows where an operation comes from.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Playbooks and extensions",
     "dependsOn": [
       "changes-to-an-old-revision-are-rejected",
       "core-stores-all-records-the-same-way",
@@ -25,5 +26,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T04:25:19.534Z"
+  "updatedAt": "2026-12-28T05:30:12.768Z"
 }

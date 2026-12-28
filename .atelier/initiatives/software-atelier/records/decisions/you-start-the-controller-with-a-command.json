@@ -8,6 +8,7 @@
     "rationale": "This is the smallest amount of work, and opening an initiative never starts paid models. In return, you manage one more terminal for each initiative. Approved in the answer to question q-agentic-controller-start on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "one-controller-runs-the-agents-of-an-initiative"
     ],
@@ -21,5 +22,5 @@
       "at": "2026-12-27T18:16:08.624Z"
     }
   },
-  "updatedAt": "2026-12-27T18:16:08.624Z"
+  "updatedAt": "2026-12-28T05:29:55.760Z"
 }

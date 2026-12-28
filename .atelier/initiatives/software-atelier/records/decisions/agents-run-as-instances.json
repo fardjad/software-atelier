@@ -8,6 +8,7 @@
     "rationale": "The comparison is Kubernetes: a role is like a deployment, an instance is like a pod, and a task is like a request. It is only a comparison. A task can also wait for a plan step or for another change to the code, and an instance clears its context between unrelated tasks. There is no separate way to start a chat, because you write to an instance.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "one-controller-runs-the-agents-of-an-initiative",
       "you-can-choose-the-agent-for-a-task"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:08.545Z"
+  "updatedAt": "2026-12-28T05:30:05.847Z"
 }

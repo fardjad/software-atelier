@@ -1,0 +1,43 @@
+{
+  "id": "q-settled-too-early",
+  "collection": "questions",
+  "data": {
+    "id": "q-settled-too-early",
+    "phase": "discuss",
+    "title": "What makes a page settled",
+    "prompt": "A finished plan makes all pages settled, also those about other work.\n\n**Example:** the twelve problems in this list count as settled, and Close iteration would archive them.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "plan",
+        "label": "Only the pages of the plan",
+        "description": "The plan names its pages. When it is finished, only these are settled, and the twelve problems stay open.",
+        "recommended": true
+      },
+      {
+        "id": "questions",
+        "label": "Questions keep a page open",
+        "description": "The twelve problems stay open until you answer. After that, they are settled again."
+      },
+      {
+        "id": "leave",
+        "label": "Leave it",
+        "description": "You clear them in the dialog each time."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "plan"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T05:39:03.169Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:37:24.097Z",
+    "updatedAt": "2026-12-28T05:39:03.169Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:39:03.261Z"
+}

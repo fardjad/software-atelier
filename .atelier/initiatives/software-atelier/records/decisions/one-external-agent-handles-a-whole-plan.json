@@ -8,6 +8,7 @@
     "rationale": "You decide who does which step. A step still waits for the steps that it depends on if another agent does them, and only one agent at a time changes project files. An agent that has the whole plan follows the order itself. The first version gave the whole plan to one external agent, because that was simpler.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "each-plan-step-names-one-role"
     ],
@@ -22,5 +23,5 @@
       "at": "2026-12-27T21:52:52.443Z"
     }
   },
-  "updatedAt": "2026-12-27T22:56:17.954Z"
+  "updatedAt": "2026-12-28T05:30:07.206Z"
 }

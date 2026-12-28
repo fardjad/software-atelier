@@ -8,6 +8,7 @@
     "rationale": "Playbooks stay small, and every collection works the same. The earlier version of this decision had no commands for a single Playbook, to avoid names that collide. Core now refuses a Playbook whose id is the name of a command.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Pages and records",
     "dependsOn": [
       "the-embedded-playbook-has-no-privileges",
       "decisions-and-plans-belong-to-the-playbook"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:42:55.165Z"
+  "updatedAt": "2026-12-28T05:29:49.464Z"
 }

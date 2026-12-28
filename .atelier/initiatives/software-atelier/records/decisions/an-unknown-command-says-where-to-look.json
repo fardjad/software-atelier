@@ -8,6 +8,7 @@
     "rationale": "Otherwise the code would need a list of all old commands. The general message also helps with typing mistakes. An agent that remembers `get-page` needs one more call to find `page get`.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Commands and upgrades",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -21,5 +22,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T19:59:46.542Z"
+  "updatedAt": "2026-12-28T05:30:03.415Z"
 }

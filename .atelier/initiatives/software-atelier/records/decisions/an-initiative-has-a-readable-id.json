@@ -8,6 +8,7 @@
     "rationale": "You see at once which initiative is meant, and there is no second name to store or to look up.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Workspace and initiatives",
     "dependsOn": [
       "addresses-contain-the-initiative"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:43:52.117Z"
+  "updatedAt": "2026-12-28T05:29:51.753Z"
 }

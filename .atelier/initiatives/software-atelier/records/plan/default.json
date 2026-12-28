@@ -2,27 +2,193 @@
   "id": "default",
   "collection": "plan",
   "data": {
-    "title": "One language everywhere",
-    "intent": "The code, the stored files, every interface, the agent instructions, and the documentation use the words of the glossary. Whoever knows a word from the browser finds the same thing under the same name everywhere else.",
+    "title": "Show the chain of each problem",
+    "intent": "You see for each problem what belongs to it, from the discussion to the steps of the plan, and which part is missing. When all its steps are done, you archive the whole chain.",
     "constraints": [
-      "This plan changes names and the two models that the proposal describes, and replaces migrations with the upgrade gate. Beyond that, it only requires a Playbook to bring its own screens, no longer creates an initiative by itself, and fixes small differences between the code and accepted decisions.",
-      "Ids of pages and records, and the text of archived pages stay the same, except for complete addresses and placeholders for blocks and diagrams.",
-      "The code knows no old names and never converts old data. It only compares versions and shows a prompt. Agents do the rest. The only exception is the gate, which has to recognize an old workspace: it knows the old file `workspace.json` of an initiative and the earlier ids of a Playbook.",
-      "Stop the controller while the steps run, because the built-in agents would run on the code that they change. If a step tries one, it does so on a copy of the workspace, and asks the user if it needs a key. Before it starts a controller there, it finishes or cancels all open signals in the copy, also the one of this plan. Nobody renews their claims in the copy, so a built-in agent would otherwise start to execute this plan.",
-      "Before you start a step, renew the claim of the plan for a day (`signal renew <signal> --claim <claim> --claim-for 1440`). A claim lasts 30 minutes if you do not renew it, and the listener then gives out the same steps again. Finishing a step never shortens a claim. During a step, the command may not work. After a step that changes stored data, finish it and renew the claim before the listener starts again.",
-      "Stop the web app and the listener while a step changes stored data, and start them again after the workspace is converted. The web app restarts by itself when the code changes, and would then write new data into a workspace that is not converted yet.",
-      "A conversion must not hide or cause drift. What was not drifted before a step is not drifted after it, and what was drifted stays so.",
-      "If a step edits a page or a record, such as a decision or a glossary term, it then checks everything that drifted because of that, corrects it if needed, and reconciles it. It leaves what was drifted for another reason.",
-      "Each step that changes stored data raises the version of Core or of the Playbook, and that of the local data if it changes this. The gate then refuses the workspace as it was before the step, and a test shows it.",
+      "Atelier works out the state of a chain. Nobody sets it.",
+      "The new fields are optional, so a workspace does not need an upgrade.",
+      "Core does not know what a chain is. It belongs to the embedded Playbook.",
+      "Try changes to this workspace on a copy first.",
+      "If a step edits a page or a record, it then checks what drifted because of that, and reconciles it.",
       "Commit each step separately. Do not push, and do not publish a version."
     ],
     "invariants": [
       "Every step ends with all tests passing and a workspace that opens.",
-      "No content is lost. Before an agent converts a workspace, its state is in Git or in a copy, and the numbers of pages, records, comments, and iterations are compared afterwards.",
-      "Core contains nothing that belongs to one Playbook.",
-      "The glossary decides. If a better word turns up, ask the user and change the glossary first."
+      "Each chain has at most one next action, and every place that shows the chain names the same one.",
+      "A page about open work is never settled."
     ],
-    "steps": [],
+    "steps": [
+      {
+        "id": "chain-links",
+        "title": "Save what connects a chain",
+        "description": "Add the links that are missing today. They are optional, so old data stays valid and nobody has to upgrade.\n\n- `PlanStep.solves`: the slugs of the problems that a step solves. The steps of this plan already have it.\n- A collection `chains` of the embedded Playbook, with one record for each problem and the slug as its id. `needsModel` is true or false, and missing as long as the discussion has not said it.\n- `Decision.noWork`: true if the decision ends a chain without steps.\n\n`atelier validate` warns if a step or a record names a problem that does not exist. A page in an iteration exists.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [],
+        "acceptance": [
+          "A plan, a decision, and a chain without the new fields are still valid",
+          "A test shows each warning, and none for a problem that is in an iteration",
+          "`atelier hyperagentic record upsert chains` saves whether a problem needs a model",
+          "`bun run typecheck` passes"
+        ],
+        "solves": [
+          "problem-visible-chain"
+        ]
+      },
+      {
+        "id": "chain-state",
+        "title": "Work out the state of each chain",
+        "description": "A pure function in the embedded Playbook takes the pages, the records, and the drift, and returns the chains. Each one has its problem, discussions, models, and steps, the state of each part, and the first gap.\n\nA problem is a page of the type problem brief. The gaps, in this order: no discussion, an open question, no accepted decision, nothing said about the model, no model although one is needed, no steps, steps that are not done. A chain is finished if there is no gap, or if an accepted decision has `noWork`. A drifted page is a gap as well.\n\nThen `evaluateAlignment` uses it: the pages of a finished chain are settled. Pages that belong to several chains are settled when all of these are finished. The page of the plan is settled when all steps are done. All other pages are never settled by a plan that does not name them.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "chain-links"
+        ],
+        "acceptance": [
+          "A test covers each gap, a chain without work, a page in two chains, and a step that solves two problems",
+          "A finished plan does not settle a page about another problem",
+          "A chain can be settled while the plan still has other steps",
+          "`bun test` passes"
+        ],
+        "solves": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ]
+      },
+      {
+        "id": "chain-list",
+        "title": "Show the list of all chains",
+        "description": "A view **Chains** of the embedded Playbook at the top of Discover. It has a row for each problem and the columns Problem, Discuss, Model, Plan, and Next, as in the table of the discussion. **Next** names the first gap and opens the right place: the question, the page, or the plan. For a missing discussion or missing steps, it sends the work to an agent, with the usual menu to choose one. Whether a model is needed can be answered in the row.\n\nThe start page shows how many chains have a gap and links to the list. An operation `list-chains` returns the same for agents.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "chain-state"
+        ],
+        "acceptance": [
+          "Each gap leads to the place where it can be closed",
+          "The list, the start page, and `atelier hyperagentic list-chains` agree with each other",
+          "A person can use the list with the keyboard, and the state is not shown by color alone",
+          "A test covers the operation"
+        ],
+        "solves": [
+          "problem-visible-chain"
+        ]
+      },
+      {
+        "id": "chain-strip",
+        "title": "Show the chain on each page",
+        "description": "A line at the top of each page that belongs to a chain, with the parts Problem, Discuss, Model, and Plan. The current part stands out, a gap is marked, and each part is a link. A page in several chains shows one line for each. A plan step shows the problems that it solves, as links.\n\nUse `pageStatus` of the Playbook, which already puts something above the text of each page.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "chain-state"
+        ],
+        "acceptance": [
+          "A problem, a discussion, a model, and a step of the plan each lead to the other parts of their chain",
+          "A page without a chain shows no line"
+        ],
+        "solves": [
+          "problem-visible-chain"
+        ]
+      },
+      {
+        "id": "chain-sidebar",
+        "title": "Group the sidebar by chain",
+        "description": "A switch in the sidebar: by phase or by problem. By problem, each problem has its discussion, its model, and its steps under it. Pages without a chain come last, under \"Other pages\". Atelier remembers the choice for each initiative on this machine.\n\nCore must not know what a chain is. It gets one new extension point, with which a Playbook supplies named groups of pages. Without it, there is no switch.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "chain-state"
+        ],
+        "acceptance": [
+          "Core has no import and no word from the embedded Playbook",
+          "Dragging, selecting several pages, and the menu of a page work in both groupings, or are switched off where they make no sense",
+          "A Playbook without groups shows no switch"
+        ],
+        "solves": [
+          "problem-visible-chain"
+        ]
+      },
+      {
+        "id": "chain-iteration",
+        "title": "Archive whole chains",
+        "description": "**Close iteration** lists the finished chains, each with its pages, and not single pages. All are selected at first. Settled pages without a chain, such as the page of the plan, are listed below them. A page that a chain left out still needs stays.\n\nThe finished steps of an archived chain move into the iteration, also if the page of the plan stays. A step that solves several problems moves with the last of them. `--keep` still takes the slug of a page, and keeps the whole chain of this page. The iteration shows its chains.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "chain-state",
+          "chain-sidebar"
+        ],
+        "acceptance": [
+          "A test closes an iteration with one finished chain while the plan has other steps, and nothing of the others moves",
+          "A chain that ended without work moves together with its decision",
+          "A page in two chains stays until both are archived",
+          "Links to pages in the iteration still work"
+        ],
+        "solves": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ]
+      },
+      {
+        "id": "chain-agents",
+        "title": "Teach the agents",
+        "description": "The instructions of the roles and of the Playbook explain chains: whoever writes a discussion says if it needs a model, the architect names the problems in each step, and a decision not to act gets `noWork`. An agent that gets a step also gets a link to its problem and to the decision behind it. The guide for extensions explains the new extension point.\n\nThe documentation explains chains, with one example from a problem to the iteration. The glossary gets the term Chain, and the term Page state says when a page is settled.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "chain-list",
+          "chain-strip",
+          "chain-iteration"
+        ],
+        "acceptance": [
+          "The agent with a step sees its problem without reading the whole workspace",
+          "`bun test src/names.test.ts src/docs.test.ts` passes",
+          "The documentation shows the same names as the browser"
+        ],
+        "solves": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ]
+      },
+      {
+        "id": "chain-ours",
+        "title": "Put our own problems into chains",
+        "description": "Try this on a copy of the workspace first. The pages of the open problems become problem briefs. What is left becomes a note without the list, because the list of chains replaces it. For each discussion, propose if it needs a model, and ask the user to confirm the proposals in one question. Then save the answers.\n\nCorrect the accepted decision \"A finished plan settles only the pages it names\", if the user agrees that the steps name the problems and not the pages.",
+        "status": "pending",
+        "role": "engineer",
+        "dependsOn": [
+          "chain-agents"
+        ],
+        "acceptance": [
+          "Each open problem is in the list of chains, with the right gap",
+          "`bun run src/bin.ts validate --strict --workspace .atelier` finds nothing, and nothing new is drifted",
+          "No text of a problem or discussion is lost"
+        ],
+        "solves": [
+          "problem-visible-chain"
+        ]
+      },
+      {
+        "id": "chain-review",
+        "title": "Review the whole chain",
+        "description": "Follow one problem from Discover to the iteration on a copy of the workspace: write a problem, a discussion, and a step, finish the step, and close the iteration. Look at each gap on the way, in the browser and in the CLI. Then read the code and the documentation. Change nothing in the project. If something is wrong, name the step that has to correct it.",
+        "status": "pending",
+        "role": "reviewer",
+        "dependsOn": [
+          "chain-ours"
+        ],
+        "acceptance": [
+          "At each point, the list, the line on the page, the sidebar, and the CLI name the same gap",
+          "Only the finished chain moves into the iteration",
+          "All tests pass"
+        ],
+        "solves": [
+          "problem-visible-chain",
+          "problem-settled-too-early"
+        ]
+      }
+    ],
     "archivedSteps": [
       {
         "id": "names-check",
@@ -1165,13 +1331,6 @@
         "kind": "fitness-function"
       },
       {
-        "id": "check-gate",
-        "label": "Upgrade gate",
-        "description": "A workspace with an older version of Core or of a Playbook is refused with a prompt, and is not changed. A current one opens.",
-        "command": "bun test src/upgrade-gate.test.ts",
-        "kind": "invariant"
-      },
-      {
         "id": "check-tests",
         "label": "All tests",
         "description": "Everything that worked before still works.",
@@ -1209,11 +1368,18 @@
     ],
     "measures": [
       {
-        "id": "m-names-left",
-        "name": "Old words in code, interfaces, and documentation without a written reason",
+        "id": "m-chain-gaps",
+        "name": "Open problems without a visible next action",
         "target": "0",
         "timeframe": "At the end of this plan",
-        "dataSource": "src/names.test.ts"
+        "dataSource": "atelier hyperagentic list-chains"
+      },
+      {
+        "id": "m-chain-keep",
+        "name": "Pages that you clear by hand when you close an iteration",
+        "target": "0",
+        "timeframe": "At the next iteration",
+        "dataSource": "The dialog Close iteration"
       },
       {
         "id": "m-names-corrections",
@@ -1223,8 +1389,8 @@
         "dataSource": "Comments in this workspace"
       }
     ],
-    "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T05:19:39.982Z"
+    "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change.",
+    "updatedAt": "2026-12-28T05:52:07.027Z"
   },
-  "updatedAt": "2026-12-28T05:19:40.026Z"
+  "updatedAt": "2026-12-28T05:52:07.027Z"
 }

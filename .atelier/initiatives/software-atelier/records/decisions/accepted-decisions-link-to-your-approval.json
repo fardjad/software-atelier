@@ -8,6 +8,7 @@
     "rationale": "This keeps approval traceable without an extra click for each decision. External agents have shell access, so for them it is a recorded rule and not a hard barrier. Approved in the answer to question q-agentic-approval on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Decisions",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -19,5 +20,5 @@
       "at": "2026-12-27T18:09:13.611Z"
     }
   },
-  "updatedAt": "2026-12-27T18:09:13.611Z"
+  "updatedAt": "2026-12-28T05:29:53.905Z"
 }

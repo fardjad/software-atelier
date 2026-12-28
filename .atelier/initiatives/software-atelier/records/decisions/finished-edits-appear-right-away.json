@@ -8,6 +8,7 @@
     "rationale": "Progress stays visible, and one open question does not hold back finished work. Related pages can disagree until the question is answered. Approved in the answer to question q-agentic-partial-edits on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -19,5 +20,5 @@
       "at": "2026-12-27T18:11:12.107Z"
     }
   },
-  "updatedAt": "2026-12-27T18:11:12.107Z"
+  "updatedAt": "2026-12-28T05:29:54.742Z"
 }

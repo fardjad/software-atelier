@@ -8,6 +8,7 @@
     "rationale": "Exact in one click without overshooting, while keeping Markdown as the single source of truth.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -19,5 +20,5 @@
       "at": "2026-12-27T18:09:53.881Z"
     }
   },
-  "updatedAt": "2026-12-27T18:09:53.881Z"
+  "updatedAt": "2026-12-28T05:29:54.135Z"
 }

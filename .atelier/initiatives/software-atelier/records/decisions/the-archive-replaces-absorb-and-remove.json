@@ -8,6 +8,7 @@
     "rationale": "Eliminates duplicate cleanup flows (Absorb vs. Archive) and keeps archive side effects strictly under Playbook control.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Drift and iterations",
     "dependsOn": [
       "playbooks-define-what-the-archive-keeps"
     ],
@@ -21,5 +22,5 @@
       "at": "2026-12-27T18:08:42.274Z"
     }
   },
-  "updatedAt": "2026-12-27T18:08:42.274Z"
+  "updatedAt": "2026-12-28T05:29:53.660Z"
 }

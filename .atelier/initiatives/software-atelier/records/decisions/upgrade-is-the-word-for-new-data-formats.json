@@ -8,6 +8,7 @@
     "rationale": "People search for this word. Migration stood for code that runs by itself, and Atelier has none any more.\n\n**In the code:** `src/application/upgrade-gate.ts` compares the versions and writes the prompt. The instructions of Core are in `src/application/core-upgrades.ts`, and a Playbook brings its own in `upgrades`. The earlier `migrationPolicy` and the command `migrate` are gone.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Names and glossary",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -21,5 +22,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T04:25:25.746Z"
+  "updatedAt": "2026-12-28T05:30:16.682Z"
 }

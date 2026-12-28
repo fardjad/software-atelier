@@ -8,6 +8,7 @@
     "rationale": "The agent does not have to send the whole page for a small change, and cannot hit the wrong place.\n\n**In the code:** This is `atelier page patch <slug>`, with `--section <heading> --replace <text>` or `--find <old> --replace <new>`. Line numbers were not an option, because they shift with every edit, and models often count them wrong.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Pages and records",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -20,5 +21,5 @@
       "at": "2026-12-27T18:31:01.560Z"
     }
   },
-  "updatedAt": "2026-12-28T03:29:48.692Z"
+  "updatedAt": "2026-12-28T05:30:09.456Z"
 }

@@ -8,6 +8,7 @@
     "rationale": "You can accept several related decisions before any work starts, and today's workflow does not change.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Decisions",
     "dependsOn": [
       "you-can-choose-the-agent-for-a-task",
       "accepted-decisions-link-to-your-approval"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T01:54:28.081Z"
+  "updatedAt": "2026-12-28T05:29:48.509Z"
 }

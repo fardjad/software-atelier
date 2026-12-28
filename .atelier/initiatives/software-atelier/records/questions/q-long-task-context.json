@@ -1,0 +1,35 @@
+{
+  "id": "q-long-task-context",
+  "collection": "questions",
+  "data": {
+    "id": "q-long-task-context",
+    "phase": "discuss",
+    "title": "How agents handle long tasks",
+    "prompt": "The context of an agent grows with each turn.\n\n**Example:** for the last of 80 files, the agent still sends everything about the first 79.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "measure",
+        "label": "Measure it first",
+        "description": "I compare the cost of long and short steps in the next plan. Until then, Pi summarizes when the context is full.",
+        "recommended": true
+      },
+      {
+        "id": "clear",
+        "label": "Let the agent start over",
+        "description": "After a part of the files, it writes down what is left and continues with an empty context."
+      },
+      {
+        "id": "split",
+        "label": "Write smaller steps",
+        "description": "The architect makes four steps with 20 files each."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:25.095Z",
+    "updatedAt": "2026-12-28T05:37:25.094Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:25.094Z"
+}

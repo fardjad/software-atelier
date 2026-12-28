@@ -8,6 +8,7 @@
     "rationale": "The check is only worth something if whoever does it did not write the page. With one menu, an agent would check its own work even if a reviewer runs.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "a-grilling-ends-when-only-small-points-are-left",
       "you-can-choose-the-agent-for-a-task"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T23:21:09.895Z"
+  "updatedAt": "2026-12-28T05:30:08.831Z"
 }

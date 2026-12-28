@@ -8,6 +8,7 @@
     "rationale": "Atelier can store its data in another way later, for example in a database, without changing a single Playbook. A Playbook has no code for upgrades any more, only instructions for an agent.\n\n**In the code:** This is the hexagonal design of Atelier. Core defines a port, `src/application/ports/repository.ts`, and the adapter for files implements it. An adapter for SQLite or Postgres could replace it. A Playbook that read `.atelier/` itself would break then.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Playbooks and extensions",
     "dependsOn": [
       "dependencies-point-inward",
       "the-embedded-playbook-has-no-privileges",
@@ -25,5 +26,5 @@
       "at": "2026-12-27T18:30:59.236Z"
     }
   },
-  "updatedAt": "2026-12-28T04:25:23.279Z"
+  "updatedAt": "2026-12-28T05:30:15.147Z"
 }

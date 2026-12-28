@@ -8,6 +8,7 @@
     "rationale": "Fixed rules are cheap and predictable, because no model has to read a signal to decide who gets it. You can still choose a stronger or cheaper one when you know better. A reply is an exception: it goes to the role or agent of its thread. Simple answers first went to the architect too, which was expensive.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [
       "built-in-agents-are-optional-and-use-pi",
       "core-includes-one-general-assistant"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:09.682Z"
+  "updatedAt": "2026-12-28T05:30:06.626Z"
 }

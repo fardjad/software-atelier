@@ -8,6 +8,7 @@
     "rationale": "Large outputs then stay out of the context of expensive agents. The scout can miss something, so the full output stays available. The saving has not been measured.",
     "reversalCost": "cheap",
     "status": "replaced",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "there-are-six-agents",
       "pi-handles-large-outputs"
@@ -36,5 +37,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-27T22:55:06.922Z"
+  "updatedAt": "2026-12-28T05:30:05.231Z"
 }

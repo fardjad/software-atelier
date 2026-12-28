@@ -8,6 +8,7 @@
     "rationale": "A small edit cannot hide that a page still has to be checked. It takes one more action after updating a page. Approved in the answer to question q-plan-edit-clears-outdated on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Drift and iterations",
     "dependsOn": [],
     "linkedPhases": [
       "plan"
@@ -20,5 +21,5 @@
       "at": "2026-12-27T18:31:00.412Z"
     }
   },
-  "updatedAt": "2026-12-27T18:45:48.951Z"
+  "updatedAt": "2026-12-28T05:30:01.430Z"
 }

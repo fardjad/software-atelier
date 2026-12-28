@@ -8,6 +8,7 @@
     "rationale": "Without this, an agent can edit a page in the wrong initiative. Controllers need it too, because each initiative has its own. Approved in the answer to question q-plan-initiatives on 2026-12-26.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Your own agents",
     "dependsOn": [
       "one-controller-runs-the-agents-of-an-initiative"
     ],
@@ -21,5 +22,5 @@
       "at": "2026-12-27T17:56:02.860Z"
     }
   },
-  "updatedAt": "2026-12-27T18:31:02.700Z"
+  "updatedAt": "2026-12-28T05:29:57.320Z"
 }

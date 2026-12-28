@@ -8,6 +8,7 @@
     "rationale": "You decide if a plan needs grilling. A small plan often does not, so blocking it would only be in the way.\n\n**Example:** You grill a plan, and a day later somebody adds a step. The plan then says: This plan changed after it was grilled. It looks like the notice that a plan without a review step already has.\n\nAtelier notices the change because the record of the grilling depends on the plan and drifts with it.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -21,5 +22,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T18:59:26.272Z"
+  "updatedAt": "2026-12-28T05:30:02.644Z"
 }

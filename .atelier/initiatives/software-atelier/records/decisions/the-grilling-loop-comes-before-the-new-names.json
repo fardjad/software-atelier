@@ -8,6 +8,7 @@
     "rationale": "The big plan can then be grilled with it. The price is some extra work: the plan changes the commands, routes, and signals that the loop uses.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -21,5 +22,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T19:00:47.373Z"
+  "updatedAt": "2026-12-28T05:30:02.826Z"
 }

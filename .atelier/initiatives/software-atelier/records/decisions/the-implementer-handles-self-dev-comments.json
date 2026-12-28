@@ -8,6 +8,7 @@
     "rationale": "Self-Dev also works without an agent of your own. A change can restart the web app while other agents work, and they continue when it is back.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [
       "you-can-choose-the-agent-for-a-task",
       "roles-replace-built-in-agents"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:56:18.306Z"
+  "updatedAt": "2026-12-28T05:30:07.601Z"
 }

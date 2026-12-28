@@ -8,6 +8,7 @@
     "rationale": "No later step builds on a problem that is already known, and you decide what is worth fixing.",
     "reversalCost": "cheap",
     "status": "replaced",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "built-in-agents-share-a-plan",
       "roles-replace-built-in-agents"
@@ -37,5 +38,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-28T04:18:17.157Z"
+  "updatedAt": "2026-12-28T05:30:10.415Z"
 }

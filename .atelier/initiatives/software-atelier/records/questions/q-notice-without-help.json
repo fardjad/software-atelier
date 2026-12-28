@@ -1,0 +1,35 @@
+{
+  "id": "q-notice-without-help",
+  "collection": "questions",
+  "data": {
+    "id": "q-notice-without-help",
+    "phase": "discuss",
+    "title": "What the notice about a missing role offers",
+    "prompt": "A task waits, because no connected agent has its role.\n\n**Example:** you comment on a page, and only Claude Code is connected, as engineer. Comments need an editor.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "buttons",
+        "label": "Buttons in the notice",
+        "description": "You choose Claude Code for this one comment, or open Agents and give it the role editor.",
+        "recommended": true
+      },
+      {
+        "id": "text",
+        "label": "Only a better text",
+        "description": "The notice says what you can do, and you go there yourself."
+      },
+      {
+        "id": "anyone",
+        "label": "Give the task to another agent",
+        "description": "Claude Code gets the comment after a while, although it is only an engineer."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:24.206Z",
+    "updatedAt": "2026-12-28T05:37:24.204Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:24.204Z"
+}

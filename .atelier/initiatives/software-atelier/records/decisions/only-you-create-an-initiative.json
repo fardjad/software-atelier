@@ -8,6 +8,7 @@
     "rationale": "An initiative that Atelier created would be called `untitled-initiative` for good, because its id comes from the title and does not change with it. It could also be created again on a branch without initiatives. The local data of the real one would then be removed, because the id would seem to belong to a new initiative. The first start has one more step.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Workspace and initiatives",
     "dependsOn": [
       "an-initiative-has-a-readable-id"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T20:35:02.168Z"
+  "updatedAt": "2026-12-28T05:30:03.596Z"
 }

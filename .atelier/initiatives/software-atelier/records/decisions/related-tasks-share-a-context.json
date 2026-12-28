@@ -8,6 +8,7 @@
     "rationale": "The page is read once, and a recent session is probably still in the cache of the provider. An older or unrelated session would resend a long history and may rely on old content. An earlier proposal, which was never accepted, wanted to wait for measurements.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [
       "built-in-agents-are-optional-and-use-pi"
     ],
@@ -22,5 +23,5 @@
       "at": "2026-12-26T22:18:48.207Z"
     }
   },
-  "updatedAt": "2026-12-27T18:19:55.502Z"
+  "updatedAt": "2026-12-28T05:29:56.704Z"
 }

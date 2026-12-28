@@ -1,0 +1,28 @@
+{
+  "id": "the-chain-of-a-problem-is-visible-in-three-places",
+  "collection": "decisions",
+  "data": {
+    "id": "the-chain-of-a-problem-is-visible-in-three-places",
+    "title": "The chain of a problem is visible in three places",
+    "verdict": "A chain is a problem with everything that belongs to it: its discussion, its model if it needs one, and its steps in the plan. You see it in a list of all chains with the next action for each, in a line at the top of each of its pages, and in the sidebar, which can group the pages by problem. When all its steps are done, the chain is finished, and you can archive it as a whole.",
+    "rationale": "Atelier showed problems, discussions, and the plan, but not which of them belong together or what is missing. **Example:** a problem was decided, and nobody noticed that no step in the plan solves it.\n\nThe list shows what to do next, the line shows where a page belongs, and the sidebar shows the parts of one problem together. The list replaces the one in What is left, which was written by hand.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
+    "dependsOn": [
+      "you-choose-the-pages-of-an-iteration"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T05:52:32.848Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-chain-where",
+      "quote": "A line at the top of each page. The sidebar in chains. A list of all chains",
+      "at": "2026-12-28T05:48:54.630Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T05:52:32.848Z"
+}

@@ -8,6 +8,7 @@
     "rationale": "Each kind of rule has one place: what an agent is for, what is special about this initiative, and what applies to the whole project. The general assistant is part of Core, so Core defines its system instructions.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "instructions-set-the-scope-of-an-agent",
       "core-runs-agents-and-playbooks-define-them",
@@ -26,5 +27,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:57:03.585Z"
+  "updatedAt": "2026-12-28T05:30:07.792Z"
 }

@@ -8,6 +8,7 @@
     "rationale": "Keeps Atelier's core domain methodology-agnostic so teams can author custom Playbooks with their own phases, dependency flows, and templates without modifying src/model/, while keeping ExecutablePlan and BuildReport as first-class core types for software engineering handoff.",
     "reversalCost": "one-way",
     "status": "replaced",
+    "topic": "Playbooks and extensions",
     "dependsOn": [
       "dependencies-point-inward",
       "a-workspace-has-many-initiatives"
@@ -37,5 +38,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-27T18:31:04.146Z"
+  "updatedAt": "2026-12-28T05:29:58.606Z"
 }

@@ -8,6 +8,7 @@
     "rationale": "Core used to have the type `PhaseId = \"discover\" | \"discuss\" | \"model\" | \"plan\"`, so every Playbook had to have these four phases. Now `PhaseId` is a string.\n\n**Example:** A Playbook for incident reviews can have `timeline`, `causes`, and `actions`. By default, each phase feeds the next one. So a page in `causes` drifts if a page in `timeline` changes. The archive groups the pages by these three phases.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Playbooks and extensions",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -20,5 +21,5 @@
       "at": "2026-12-27T18:42:39.052Z"
     }
   },
-  "updatedAt": "2026-12-27T18:44:30.781Z"
+  "updatedAt": "2026-12-28T05:29:59.714Z"
 }

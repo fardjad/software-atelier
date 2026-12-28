@@ -8,6 +8,7 @@
     "rationale": "An agent does not spend work on drift that you do not care about.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Drift and iterations",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -20,5 +21,5 @@
       "at": "2026-12-27T18:31:00.592Z"
     }
   },
-  "updatedAt": "2026-12-27T18:46:08.649Z"
+  "updatedAt": "2026-12-28T05:30:02.025Z"
 }

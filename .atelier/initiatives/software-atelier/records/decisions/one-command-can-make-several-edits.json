@@ -8,6 +8,7 @@
     "rationale": "Several small edits need only one command and one check.\n\n**In the code:** This is `atelier page patch <slug> --json '[{\"find\":\"...\",\"replace\":\"...\"},{\"section\":\"...\",\"body\":\"...\"}]'`. Separate commands would start a process and validate the workspace for each edit.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Pages and records",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -20,5 +21,5 @@
       "at": "2026-12-27T18:31:01.739Z"
     }
   },
-  "updatedAt": "2026-12-28T03:29:49.169Z"
+  "updatedAt": "2026-12-28T05:30:09.679Z"
 }

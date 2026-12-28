@@ -1,0 +1,46 @@
+{
+  "id": "q-chain-where",
+  "collection": "questions",
+  "data": {
+    "id": "q-chain-where",
+    "phase": "discuss",
+    "title": "Where you see the chain of a problem",
+    "prompt": "You can choose several.\n\n**Example:** \"A crash can save half a change\" has a discussion with an open question, and nothing in the plan yet.",
+    "kind": "multi-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "board",
+        "label": "A list of all chains",
+        "description": "One row for each problem and one column for each phase, as in the table under \"What you would see\". It replaces the list in What is left, which is written by hand today. The row of the example ends with \"Answer the question\".",
+        "recommended": true
+      },
+      {
+        "id": "strip",
+        "label": "A line at the top of each page",
+        "description": "Each page of a chain shows where it belongs. On the discussion of the example, you see: Problem, **Discussion**, Model (none), Plan (missing). Each part is a link.",
+        "recommended": true
+      },
+      {
+        "id": "sidebar",
+        "label": "The sidebar in chains",
+        "description": "A switch in the sidebar groups the pages by problem and not by phase. Under the example, you see its discussion, and later its model and its steps."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "strip",
+        "sidebar",
+        "board"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T05:48:54.630Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:46:38.449Z",
+    "updatedAt": "2026-12-28T05:48:54.630Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:48:54.678Z"
+}

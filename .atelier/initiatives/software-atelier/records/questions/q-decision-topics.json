@@ -1,0 +1,38 @@
+{
+  "id": "q-decision-topics",
+  "collection": "questions",
+  "data": {
+    "id": "q-decision-topics",
+    "phase": "discuss",
+    "title": "Whether the twelve topics fit",
+    "prompt": "You chose to group the decisions by topic. The end of the page [Find your way in the workspace](page:find-your-way) lists twelve topics and the decisions in each.\n\n**Example:** \"Keys stay in the password store of the system\" and \"A key belongs to one initiative\" are both under Models, keys, and tools.\n\nIf you want to rename, merge, or split a topic, or move a decision, choose the second option and write what to change.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "fits",
+        "label": "Use these twelve topics",
+        "description": "Each of the 143 decisions gets its topic as listed. The largest group has 20 decisions, and the smallest has 6.",
+        "recommended": true
+      },
+      {
+        "id": "change",
+        "label": "Change something first",
+        "description": "Write it in the note, for example: \"Put Your own agents into Roles and running agents\"."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "fits"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T05:25:07.619Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:24:44.239Z",
+    "updatedAt": "2026-12-28T05:25:07.619Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:25:07.753Z"
+}

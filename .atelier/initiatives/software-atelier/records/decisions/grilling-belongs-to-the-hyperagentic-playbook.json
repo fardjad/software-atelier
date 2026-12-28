@@ -8,6 +8,7 @@
     "rationale": "Grilling is a way of working, and Core does not prescribe one. A Playbook for incident reviews might want something different.\n\n**In the code:** The Playbook already has the action `grill`, and a test keeps that word out of Core (`src/atelier.test.ts`). A task can wait for several records, and continues once when all of them are settled (`waitsFor` and `alsoWaitsFor` in `src/application/signal-tasks.ts`). Every Playbook can use this. The grilling itself sends each round as a new task, so it does not need it.\n\n**The price:** Another Playbook has no Grill button unless its author adds one.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "questions-and-diagrams-belong-to-the-playbook"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T19:15:52.003Z"
+  "updatedAt": "2026-12-28T05:30:03.192Z"
 }

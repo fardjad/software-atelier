@@ -9,6 +9,7 @@
     "reversalCost": "cheap",
     "status": "accepted",
     "affectsNoPage": true,
+    "topic": "Drift and iterations",
     "dependsOn": [
       "closing-an-iteration-archives-settled-pages",
       "playbooks-define-what-the-archive-keeps"
@@ -25,5 +26,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T05:16:22.315Z"
+  "updatedAt": "2026-12-28T05:30:18.815Z"
 }

@@ -1,0 +1,35 @@
+{
+  "id": "q-large-outputs",
+  "collection": "questions",
+  "data": {
+    "id": "q-large-outputs",
+    "phase": "discuss",
+    "title": "Whether Atelier shortens outputs itself",
+    "prompt": "Pi keeps up to 50 KB of each output in the context.\n\n**Example:** a test run with three failures leaves 2,000 lines there, and each further turn pays for them.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "measure",
+        "label": "Measure it first",
+        "description": "I check in the next plan how much of the cost comes from outputs. Until then, Pi handles them.",
+        "recommended": true
+      },
+      {
+        "id": "build",
+        "label": "Build the idea",
+        "description": "The agent gets the three failures and a reference to the full log."
+      },
+      {
+        "id": "drop",
+        "label": "Drop the idea",
+        "description": "Pi and the researcher are enough, and this page goes away."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:24.987Z",
+    "updatedAt": "2026-12-28T05:37:24.985Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:24.985Z"
+}

@@ -8,6 +8,7 @@
     "rationale": "Everything else in the browser belongs to one initiative already. You do not see from one initiative that another one has news.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -18,5 +19,5 @@
       "at": "2026-12-27T22:24:13.891Z"
     }
   },
-  "updatedAt": "2026-12-27T22:24:13.880Z"
+  "updatedAt": "2026-12-28T05:30:04.228Z"
 }

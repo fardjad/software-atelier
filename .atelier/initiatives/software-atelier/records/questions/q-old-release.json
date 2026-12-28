@@ -1,0 +1,35 @@
+{
+  "id": "q-old-release",
+  "collection": "questions",
+  "data": {
+    "id": "q-old-release",
+    "phase": "discuss",
+    "title": "When to release version 0.3.0",
+    "prompt": "Version 0.2.0 on npm still has the old names. A release pushes all local commits to GitHub and publishes the package.\n\n**Example:** somebody who installs Atelier today gets the command `atelier migrate`, which no longer exists here.",
+    "kind": "single-choice",
+    "reversalCost": "one-way",
+    "options": [
+      {
+        "id": "now",
+        "label": "Release now",
+        "description": "I check for sensitive data, try the upgrade, write the release notes, and ask you once more before I push.",
+        "recommended": true
+      },
+      {
+        "id": "data-first",
+        "label": "Solve the data problems first",
+        "description": "First \"A crash can save half a change\" and \"Pages can keep an old decision\", then the release."
+      },
+      {
+        "id": "push-only",
+        "label": "Only push",
+        "description": "All commits go to GitHub, and the version stays 0.2.0. Nothing is published."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:24.844Z",
+    "updatedAt": "2026-12-28T05:37:24.842Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:24.842Z"
+}

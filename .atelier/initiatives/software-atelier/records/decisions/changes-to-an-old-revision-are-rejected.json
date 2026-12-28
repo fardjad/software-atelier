@@ -8,6 +8,7 @@
     "rationale": "Before this, the last writer won without a warning, and a comment added during an acknowledgment could be deleted. The behavior is described in docs/user/explanation/architecture.md. Approved in chat on 2026-12-26 with the request to fix stuck signals and lost edits.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Pages and records",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -19,5 +20,5 @@
       "at": "2026-12-27T18:10:22.865Z"
     }
   },
-  "updatedAt": "2026-12-27T18:10:22.865Z"
+  "updatedAt": "2026-12-28T05:29:54.319Z"
 }

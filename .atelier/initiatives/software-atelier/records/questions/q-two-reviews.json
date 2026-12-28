@@ -1,0 +1,35 @@
+{
+  "id": "q-two-reviews",
+  "collection": "questions",
+  "data": {
+    "id": "q-two-reviews",
+    "phase": "discuss",
+    "title": "How the findings of two reviews go back",
+    "prompt": "Two reviews run at the same time and both find something in the same step.\n\n**Example:** one finds a problem in the code of \"Rename the commands\", and the other one in its documentation.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "together",
+        "label": "Send them together",
+        "description": "The implementer gets both findings at once, and it counts as one round.",
+        "recommended": true
+      },
+      {
+        "id": "after",
+        "label": "One after the other",
+        "description": "The step runs once for the code and once for the documentation."
+      },
+      {
+        "id": "leave",
+        "label": "Leave it",
+        "description": "You send the second findings with a click, as today."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:24.578Z",
+    "updatedAt": "2026-12-28T05:37:24.577Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:24.577Z"
+}

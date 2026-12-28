@@ -8,6 +8,7 @@
     "rationale": "Otherwise an agent could write new data into an old workspace by accident.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Commands and upgrades",
     "dependsOn": [
       "upgrades-are-a-gate-with-a-prompt"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:45:43.825Z"
+  "updatedAt": "2026-12-28T05:29:50.814Z"
 }

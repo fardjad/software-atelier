@@ -1,0 +1,43 @@
+{
+  "id": "q-chain-no-work",
+  "collection": "questions",
+  "data": {
+    "id": "q-chain-no-work",
+    "phase": "discuss",
+    "title": "What happens to a problem that you decide not to solve",
+    "prompt": "Some questions have an answer such as \"Leave it for now\". Such a chain never gets steps in the plan.\n\n**Example:** for commands on Windows, you decide to leave it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "ends",
+        "label": "The decision ends the chain",
+        "description": "The chain shows \"Decided: no work\", and goes into the next iteration with its decision. The search still finds it, and you can take the problem up again.",
+        "recommended": true
+      },
+      {
+        "id": "waits",
+        "label": "It waits in its own group",
+        "description": "The chain stays in Discover, in a group \"Later\". Nothing gets lost, but the group grows."
+      },
+      {
+        "id": "ask",
+        "label": "You choose it each time",
+        "description": "The answer has two forms: \"not now\" keeps the chain under Later, and \"never\" ends it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "ends"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T05:50:03.873Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:46:38.844Z",
+    "updatedAt": "2026-12-28T05:50:03.873Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:50:03.987Z"
+}

@@ -1,0 +1,28 @@
+{
+  "id": "a-decision-not-to-act-ends-the-chain",
+  "collection": "decisions",
+  "data": {
+    "id": "a-decision-not-to-act-ends-the-chain",
+    "title": "A decision not to act ends the chain",
+    "verdict": "If you decide not to solve a problem, its chain is finished without steps in the plan. It shows \"Decided: no work\" and goes into the next iteration together with its decision. You can take the problem up again later.",
+    "rationale": "Otherwise such a chain would show a gap in the plan forever, or a group for later would grow.\n\n**Example:** if you leave the commands on Windows as they are, the problem and its discussion move into the iteration. The search still finds them.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Drift and iterations",
+    "dependsOn": [
+      "you-choose-the-pages-of-an-iteration"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T05:50:24.305Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-chain-no-work",
+      "quote": "The decision ends the chain",
+      "at": "2026-12-28T05:50:03.873Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T05:50:24.305Z"
+}

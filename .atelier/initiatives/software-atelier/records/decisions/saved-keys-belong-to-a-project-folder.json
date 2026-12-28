@@ -8,6 +8,7 @@
     "rationale": "All projects on a machine share the password store, under the service `software-atelier`. With readable ids, two projects can both have an initiative called `api`, and they would share a key if the name only had the id.\n\n**In the code:** A name looks like `api-20261219T185606388Z/<what it is for> in <folder>` (`entryName` in `src/infrastructure/agents/project-keys.ts`). The time is when the initiative was created. Without it, a new initiative with the id of a deleted one would get its keys.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Models, keys, and tools",
     "dependsOn": [
       "an-initiative-has-a-readable-id",
       "a-key-belongs-to-one-initiative"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T04:25:23.839Z"
+  "updatedAt": "2026-12-28T05:30:15.337Z"
 }

@@ -7,52 +7,43 @@ dependsOn:
   - instructions-set-the-scope-of-an-agent
   - pi-handles-large-outputs
 title: What is left
-summary: Open problems, missing tests, and ideas that remain after the first
-  built-in agents.
-updatedAt: 2026-12-28T05:16:12.395Z
+summary: The open problems, each with its own page and discussion.
+updatedAt: 2026-12-28T05:46:39.518Z
 ---
 
-## Problem statement
+Each open problem has a page of its own, and a page in Discuss with the options and one question for you. Nothing here has a plan yet. What is solved is in the iterations.
 
-The first built-in agents work, and everything that is solved is in the archive. This page lists what is left. Nothing here has a plan yet.
+**To continue:** open a discussion, and answer its question. The work starts from your answer.
 
-## Problems
+## Do first
 
-| Problem | What goes wrong |
-| --- | --- |
-| [Every agent can do everything](page:problem-no-permissions) | Instructions tell an agent what its work is, but nothing stops it from doing something else |
-| [Large outputs fill the context](page:solution-output-guards) | Pi shortens long output, but up to 50 KB of each result stays in the context. There is an idea for this |
-| A crash can save half a change | If Atelier crashes while it writes several changes that belong together, a part of them can be saved |
-| Pages can keep an old decision | If you change a decision while an agent applies it, and then accept it without applying it, the pages that were already changed are only marked as drifted |
-| Commands keep running on Windows | Atelier does not find commands that an agent left running in the background |
-| A reload of agents sometimes misses a new skill | In a test under heavy load, the skill or the tools of a new server were missing after a reload in 2 of 36 runs. The cause is not known. The test is `a reload keeps the context and finds a new skill and server` in `src/agent-manage.test.ts` |
-| The badge Unanchored needs the page | If somebody rewrites the text of an open comment, the comment only says so while its page or record is on the screen. The CLI and `atelier validate` do not say it |
+| Problem | In short | Discussion |
+| --- | --- | --- |
+| [The way from a problem to its solution is not visible](page:problem-visible-chain) | You cannot see what belongs to a problem, or what is missing. | [Show the chain of each problem](page:solution-visible-chain) |
+| [The published version is old](page:problem-old-release) | Version 0.2.0 on npm has the old names and commands. | [When to release version 0.3.0](page:solution-old-release) |
+| [A crash can save half a change](page:problem-half-saved) | Changes that belong together are saved one file after the other. | [Save changes completely or not at all](page:solution-half-saved) |
+| [Pages can keep an old decision](page:problem-old-decision) | If a decision changes while it is applied, some pages can keep the earlier version. | [Correct pages after a decision changed](page:solution-old-decision) |
+| [Every agent can do everything](page:problem-no-permissions) | Only instructions keep an agent to its work. | [Limit what an agent can change](page:solution-no-permissions) |
 
-## What can stay
+## Smaller problems
 
-The review of the code found these, and they are right as they are:
+| Problem | In short | Discussion |
+| --- | --- | --- |
+| [Pages about open work count as settled](page:problem-settled-too-early) | The state comes from the last plan, and not from what is still open. | [When a page is settled](page:solution-settled-too-early) |
+| [A notice does not say what to do](page:problem-notice-without-help) | "No agent with the role editor is there" leaves you alone. | [Say what you can do when a task waits](page:solution-notice-without-help) |
+| [Two reviews at the same time](page:problem-two-reviews) | Only the findings of the first review go back by themselves. | [Send the findings of several reviews](page:solution-two-reviews) |
+| [A reload sometimes misses a new skill](page:problem-reload-misses-skill) | Seen in 2 of 36 reloads under heavy load. The cause is not known. | [Make a reload reliable](page:solution-reload-misses-skill) |
+| [Lost comments are only visible on their page](page:problem-unanchored-only-in-page) | The badge Unanchored needs the page to be open. | [Find lost comments everywhere](page:solution-unanchored-only-in-page) |
+| [Commands keep running on Windows](page:problem-windows-commands) | Atelier does not find commands that an agent left in the background. | [Support for agents on Windows](page:solution-windows-commands) |
 
-| What | Why |
-| --- | --- |
-| An agent can renew a claim that ran out, for example after your computer was asleep | This only works while nobody else has the task. If it was given to somebody else, the old claim ends |
-| Finished signals from the time of the command `migrate` keep their old action | They only count in Atelier Impact. No agent gets them again |
-| `fresh`, `archive`, and `document` are still in the code | They mean something else there: a grilling by an agent without earlier context, the saved copy of an iteration, and the document of the browser |
+## Cost of agents
 
-## Not tested yet
+| Problem | In short | Discussion |
+| --- | --- | --- |
+| [Large outputs fill the context](page:problem-large-outputs) | Up to 50 KB of each command output stay in the context of an agent. | [Shorter outputs for agents](page:solution-output-guards) |
+| [A long task gets slow and expensive](page:problem-long-task-context) | The context of an agent grows during a long task. | [A fresh context during a long task](page:solution-long-task-context) |
 
-- Agents on macOS and Windows
-- The login to a real MCP server
-- With real models: the shorter summaries of a large context, simple answers that go to the editor, and the newest instructions for reviews and plans
+## Without a discussion
 
-## Not measured yet
-
-- Whether it saves money when an instance keeps its context for a follow-up. Add no more rules for this before it is measured.
-- The cost with a model for each agent. It was less than half in the last comparison, but that was one small run.
-
-## Ideas
-
-- An agent clears its own context during a long task and continues with the original task.
-- A plan step goes to the instance that did the step before it.
-- More shared operations, such as validating and repairing a workspace, or publishing questions.
-- A smaller npm package. A file that only helps with debugging takes 17 of its 23 MB.
-- Tests that delete their folders in `/tmp`.
+- [Small jobs](page:small-jobs) need no decision and can be done at any time.
+- [Not tested or measured yet](page:not-known-yet) lists what we do not know.

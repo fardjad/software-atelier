@@ -8,6 +8,7 @@
     "rationale": "A strong model can hand routine edits to a cheaper one. The saving has not been measured, so a baseline of the current workflow is needed for comparison. Approved in the answer to question q-agentic-runtime on 2026-12-26. See [Built-in agent workers](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-workers).",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "work-is-tracked-as-tasks",
       "core-and-playbooks-register-operations",
@@ -23,5 +24,5 @@
       "at": "2026-12-27T17:56:30.942Z"
     }
   },
-  "updatedAt": "2026-12-28T04:25:18.554Z"
+  "updatedAt": "2026-12-28T05:30:12.026Z"
 }

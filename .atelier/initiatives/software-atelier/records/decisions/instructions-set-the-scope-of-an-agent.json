@@ -8,6 +8,7 @@
     "rationale": "This is much simpler, and an agent with shell access could get around checks in Atelier anyway. It replaces the earlier decision that operations check capabilities. The check that an accepted decision links to your approval stays.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "core-and-playbooks-register-operations"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:09.406Z"
+  "updatedAt": "2026-12-28T05:30:06.443Z"
 }

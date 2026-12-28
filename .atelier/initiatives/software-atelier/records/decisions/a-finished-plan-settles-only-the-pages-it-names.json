@@ -1,0 +1,29 @@
+{
+  "id": "a-finished-plan-settles-only-the-pages-it-names",
+  "collection": "decisions",
+  "data": {
+    "id": "a-finished-plan-settles-only-the-pages-it-names",
+    "title": "A finished plan settles only the pages it names",
+    "verdict": "Each plan names the pages it carries out. When the plan is finished, only those pages can become settled. Unrelated pages stay open.",
+    "rationale": "Closing an iteration should not offer to archive unrelated work. Answering a question about a problem still leaves the work to do.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Drift and iterations",
+    "dependsOn": [
+      "pages-are-open-or-aligned-or-settled",
+      "playbooks-define-when-a-page-is-aligned"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T05:39:28.946Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-settled-too-early",
+      "quote": "Only the pages of the plan",
+      "at": "2026-12-28T05:39:03.169Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T05:39:28.946Z"
+}

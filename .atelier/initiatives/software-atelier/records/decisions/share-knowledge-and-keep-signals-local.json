@@ -8,6 +8,7 @@
     "rationale": "Prevents noisy git diffs on every comment/signal ack when a team opts into committing an initiative while keeping local-first zero-ops filesystem persistence.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Workspace and initiatives",
     "dependsOn": [
       "pages-are-markdown-and-records-are-json"
     ],
@@ -21,5 +22,5 @@
       "at": "2026-12-27T18:08:37.877Z"
     }
   },
-  "updatedAt": "2026-12-27T18:08:37.877Z"
+  "updatedAt": "2026-12-28T05:29:53.462Z"
 }

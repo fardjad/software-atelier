@@ -1,0 +1,43 @@
+{
+  "id": "q-decision-groups",
+  "collection": "questions",
+  "data": {
+    "id": "q-decision-groups",
+    "phase": "discuss",
+    "title": "How the decisions are grouped",
+    "prompt": "This only matters if you want decisions in groups. Each decision then gets one group. An agent assigns the 143 decisions once, and later each new decision gets its group when it is written.\n\n**Example:** \"Keys stay in the password store of the system\" could be under Agents, or under a finer topic such as Models and keys.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "topics",
+        "label": "By topic",
+        "description": "About ten to twelve groups, such as Models and keys, Tasks and signals, Drift and iterations, Plans and reviews, and Commands. They are small enough to read in one go. I would propose the list first, and you could change it.",
+        "recommended": true
+      },
+      {
+        "id": "areas",
+        "label": "By the five areas of the glossary",
+        "description": "Workspace, Signals, Agents, Hyperagentic, and Extending Atelier. You know these already, and nothing new has to be maintained. But some groups are large, because many decisions are about agents."
+      },
+      {
+        "id": "iteration",
+        "label": "By iteration",
+        "description": "Each decision is under the iteration in which it was made. This shows the history and needs little work, but decisions about one topic stay apart."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "topics"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T05:23:53.372Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:23:01.293Z",
+    "updatedAt": "2026-12-28T05:23:53.372Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:23:53.463Z"
+}

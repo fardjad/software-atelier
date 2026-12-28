@@ -8,6 +8,7 @@
     "rationale": "A readable id can occur twice, for example on two branches, or after you delete an initiative and create a new one. The creation time is saved in each initiative and never changes, so each one keeps its own costs, conversations, open tasks, and keys, also when you switch the branch.\n\nIf an initiative gets another id, for example because it was upgraded on another machine, Atelier finds the data by the time and changes the name. A copy with the same creation time as an existing initiative is refused.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Workspace and initiatives",
     "dependsOn": [
       "an-initiative-has-a-readable-id",
       "saved-keys-belong-to-a-project-folder"
@@ -25,5 +26,5 @@
       "answeredIn": "cli"
     }
   },
-  "updatedAt": "2026-12-28T04:15:20.987Z"
+  "updatedAt": "2026-12-28T05:30:10.229Z"
 }

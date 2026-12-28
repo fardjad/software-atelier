@@ -8,6 +8,7 @@
     "rationale": "Steps can then be offered to suitable agents, and the models can change without changing the plan. See [Plan steps with a capability](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-plan-routing). Approved in the answer to question q-agentic-proposals on 2026-12-26.",
     "reversalCost": "one-way",
     "status": "replaced",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "work-is-tracked-as-tasks",
       "instructions-set-the-scope-of-an-agent"
@@ -36,5 +37,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-28T04:25:20.854Z"
+  "updatedAt": "2026-12-28T05:30:13.457Z"
 }

@@ -8,6 +8,7 @@
     "rationale": "Zero setup, works with every coding agent and CI script, and enables direct before/after byte and token benchmarks.",
     "reversalCost": "one-way",
     "status": "replaced",
+    "topic": "Your own agents",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -31,5 +32,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-27T18:44:49.225Z"
+  "updatedAt": "2026-12-28T05:30:00.286Z"
 }

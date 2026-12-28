@@ -8,6 +8,7 @@
     "rationale": "Only two workspaces exist, so code for this would be used twice and stay forever.",
     "reversalCost": "cheap",
     "status": "replaced",
+    "topic": "Commands and upgrades",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -32,5 +33,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-27T18:45:13.589Z"
+  "updatedAt": "2026-12-28T05:30:00.853Z"
 }

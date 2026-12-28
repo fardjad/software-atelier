@@ -1,0 +1,35 @@
+{
+  "id": "q-half-saved",
+  "collection": "questions",
+  "data": {
+    "id": "q-half-saved",
+    "phase": "discuss",
+    "title": "What happens after a crash during a change",
+    "prompt": "An agent changes several files together, and Atelier crashes in between.\n\n**Example:** a decision is accepted, but two of the three pages that it changes still have the old text.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "finish",
+        "label": "Finish the change at the next start",
+        "description": "Atelier writes down the whole change before it starts. In the example, it replaces the other two pages when you start it again.",
+        "recommended": true
+      },
+      {
+        "id": "report",
+        "label": "Only report it",
+        "description": "`atelier validate` lists the two pages. You or an agent corrects them."
+      },
+      {
+        "id": "leave",
+        "label": "Leave it for now",
+        "description": "The page of the problem stays as a known limit."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:23.994Z",
+    "updatedAt": "2026-12-28T05:37:23.991Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:23.991Z"
+}

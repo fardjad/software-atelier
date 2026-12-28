@@ -8,6 +8,7 @@
     "rationale": "A limit for each task group does not stop many small tasks from becoming expensive while you are away.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Models, keys, and tools",
     "dependsOn": [
       "track-agent-cost-and-use-caching",
       "agent-defaults-are-shared-and-personal-settings-are-local"
@@ -24,5 +25,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:57:04.860Z"
+  "updatedAt": "2026-12-28T05:30:08.619Z"
 }

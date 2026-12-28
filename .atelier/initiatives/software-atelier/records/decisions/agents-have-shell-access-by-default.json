@@ -8,6 +8,7 @@
     "rationale": "Every skill works right away, including skills that run scripts. In return, an agent has the same access as your account. Atelier does not limit what it does with it. Approved in the answer to question q-agentic-agent-reach on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "agents-bring-their-own-integrations"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:57:04.117Z"
+  "updatedAt": "2026-12-28T05:30:07.992Z"
 }

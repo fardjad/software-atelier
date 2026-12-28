@@ -8,6 +8,7 @@
     "rationale": "One form is easier to guess and to remember, for you and for agents.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Commands and upgrades",
     "dependsOn": [
       "old-names-are-removed-at-once"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:22:37.890Z"
+  "updatedAt": "2026-12-28T05:29:50.450Z"
 }

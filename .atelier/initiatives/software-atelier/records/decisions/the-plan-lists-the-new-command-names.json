@@ -8,6 +8,7 @@
     "rationale": "They follow the rule that the thing comes first, and they use words from the glossary.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Commands and upgrades",
     "dependsOn": [
       "commands-start-with-the-thing"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:40:47.637Z"
+  "updatedAt": "2026-12-28T05:29:50.634Z"
 }

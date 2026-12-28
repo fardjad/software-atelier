@@ -1,0 +1,17 @@
+---
+slug: small-jobs
+type: note
+phase: discover
+order: 40
+title: Small jobs
+summary: Work that needs no decision.
+updatedAt: 2026-12-28T05:37:26.820Z
+---
+
+These need no decision. Each can be done at any time, also together with other work.
+
+| Job | Why |
+| --- | --- |
+| Run the checks of a plan once | The final review and the build report both run all checks, although nothing changed in between |
+| Make the npm package smaller | `client.js.map`, a file that only helps with debugging, takes 17 of its 23 MB |
+| Delete the folders of tests | Tests leave folders in `/tmp`, by now more than 2,000 |

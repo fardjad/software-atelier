@@ -8,6 +8,7 @@
     "rationale": "Keeps Core free of legacy Playbook dual-read branches (such as old 4-bucket iteration layouts) while ensuring existing projects upgrade seamlessly without manual CLI steps.",
     "reversalCost": "one-way",
     "status": "replaced",
+    "topic": "Commands and upgrades",
     "dependsOn": [
       "the-embedded-playbook-has-no-privileges"
     ],
@@ -33,5 +34,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-27T18:31:03.807Z"
+  "updatedAt": "2026-12-28T05:29:58.239Z"
 }

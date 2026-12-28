@@ -8,6 +8,7 @@
     "rationale": "Preserves start-to-finish traceability (Problem -> Decisions -> Model & Design -> Execution -> Results) while keeping active phases clean.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Drift and iterations",
     "dependsOn": [
       "pages-are-open-or-aligned-or-settled"
     ],
@@ -21,5 +22,5 @@
       "at": "2026-12-27T17:56:51.324Z"
     }
   },
-  "updatedAt": "2026-12-27T17:56:51.323Z"
+  "updatedAt": "2026-12-28T05:29:53.236Z"
 }

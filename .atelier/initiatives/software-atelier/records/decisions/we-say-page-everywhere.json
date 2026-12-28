@@ -8,6 +8,7 @@
     "rationale": "Page and document were two words for the same thing.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Names and glossary",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -21,5 +22,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:22:09.379Z"
+  "updatedAt": "2026-12-28T05:29:51.938Z"
 }

@@ -8,6 +8,7 @@
     "rationale": "Ensures anyone can author an equally capable Playbook (RFC, incident review, migration, custom DDD) without forking Core or hitting hidden internal hooks.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Playbooks and extensions",
     "dependsOn": [
       "core-knows-no-templates-of-a-playbook",
       "playbooks-define-their-own-phases"
@@ -22,5 +23,5 @@
       "at": "2026-12-27T18:08:47.087Z"
     }
   },
-  "updatedAt": "2026-12-27T18:31:03.363Z"
+  "updatedAt": "2026-12-28T05:29:57.694Z"
 }

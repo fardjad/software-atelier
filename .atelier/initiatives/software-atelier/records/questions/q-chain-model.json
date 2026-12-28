@@ -1,0 +1,43 @@
+{
+  "id": "q-chain-model",
+  "collection": "questions",
+  "data": {
+    "id": "q-chain-model",
+    "phase": "discuss",
+    "title": "When a missing model counts as a gap",
+    "prompt": "Not every problem needs a model. Atelier has to know whether a model is missing or not needed.\n\n**Example:** \"A notice does not say what to do\" needs no model. \"Limit what an agent can change\" probably does, because it changes how roles work.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "on-request",
+        "label": "Only if the discussion asks for one",
+        "description": "Without a word about it, the chain shows \"none\" and goes on. If the discussion says that it needs a model, the chain shows a gap until there is one.",
+        "recommended": true
+      },
+      {
+        "id": "always-ask",
+        "label": "Each discussion has to say it",
+        "description": "The chain shows a gap until the discussion says yes or no. Nothing is forgotten, but you decide it for each small problem as well."
+      },
+      {
+        "id": "never",
+        "label": "Never",
+        "description": "A model appears in the chain if there is one. A missing one is never shown as a gap."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "always-ask"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T05:49:44.132Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:46:38.649Z",
+    "updatedAt": "2026-12-28T05:49:44.132Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:49:44.229Z"
+}

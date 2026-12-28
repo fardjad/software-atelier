@@ -8,6 +8,7 @@
     "rationale": "You see in every command and address whether something belongs to Atelier or to the Playbook, and everything from the Playbook is in one place.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Playbooks and extensions",
     "dependsOn": [
       "what-a-playbook-adds-is-recognizable"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:42:55.306Z"
+  "updatedAt": "2026-12-28T05:29:51.348Z"
 }

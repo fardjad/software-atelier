@@ -8,6 +8,7 @@
     "rationale": "Checks are still commands, and no separate agent exists for them. An agent could report a wrong result, but the checks run again for the build report.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "roles-replace-built-in-agents",
       "each-plan-step-names-one-role",
@@ -25,5 +26,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:56:18.137Z"
+  "updatedAt": "2026-12-28T05:30:07.415Z"
 }

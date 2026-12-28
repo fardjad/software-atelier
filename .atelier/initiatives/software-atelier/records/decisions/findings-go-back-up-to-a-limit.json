@@ -9,6 +9,7 @@
     "reversalCost": "cheap",
     "status": "accepted",
     "affectsNoPage": true,
+    "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "built-in-agents-share-a-plan",
       "roles-replace-built-in-agents"
@@ -25,5 +26,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T05:06:38.529Z"
+  "updatedAt": "2026-12-28T05:30:18.638Z"
 }

@@ -8,6 +8,7 @@
     "rationale": "There is one way to do it, and the command always shows where the records come from.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Commands and upgrades",
     "dependsOn": [
       "a-playbook-has-its-own-commands-and-routes"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:44:34.575Z"
+  "updatedAt": "2026-12-28T05:29:52.341Z"
 }

@@ -8,6 +8,7 @@
     "rationale": "You see in one place which account pays and where requests go. See [Model access and connections](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-access).",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Models, keys, and tools",
     "dependsOn": [
       "atelier-manages-the-access-to-models"
     ],
@@ -24,5 +25,5 @@
       "answeredIn": "cli"
     }
   },
-  "updatedAt": "2026-12-28T04:25:17.535Z"
+  "updatedAt": "2026-12-28T05:30:11.201Z"
 }

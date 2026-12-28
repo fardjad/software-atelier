@@ -1,0 +1,54 @@
+{
+  "id": "q-easier-to-navigate",
+  "collection": "questions",
+  "data": {
+    "id": "q-easier-to-navigate",
+    "phase": "discuss",
+    "title": "Which changes make the workspace easier to navigate",
+    "prompt": "The page [Find your way in the workspace](page:find-your-way) shows what is hard to find today, and has an example for each change. You can choose several. If something else bothers you more, write it below.",
+    "kind": "multi-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "sidebar",
+        "label": "Current work first in the sidebar",
+        "description": "The phases with their pages come first, and Iterations are last and folded. In this workspace, you would see What is left at the top, and not after 66 archived pages.",
+        "recommended": true
+      },
+      {
+        "id": "start",
+        "label": "A start page that says where you are",
+        "description": "It shows what waits for you, the current pages, and the last iteration. For example, it would show these two questions now. The completion criteria only appear while a plan is in progress.",
+        "recommended": true
+      },
+      {
+        "id": "decisions",
+        "label": "Decisions in groups",
+        "description": "The 143 decisions get headings that fold. For example, all decisions about keys are close together.",
+        "recommended": true
+      },
+      {
+        "id": "goal",
+        "label": "A title and a goal in plain words",
+        "description": "The title becomes Software Atelier. The goal says what Atelier is, without words such as receiver-agnostic.",
+        "recommended": true
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "sidebar",
+        "start",
+        "decisions",
+        "goal"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T05:24:51.694Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:23:06.779Z",
+    "updatedAt": "2026-12-28T05:24:51.694Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:24:51.856Z"
+}

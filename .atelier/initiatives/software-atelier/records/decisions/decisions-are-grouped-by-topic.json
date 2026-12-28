@@ -1,0 +1,27 @@
+{
+  "id": "decisions-are-grouped-by-topic",
+  "collection": "decisions",
+  "data": {
+    "id": "decisions-are-grouped-by-topic",
+    "title": "Decisions are grouped by topic",
+    "verdict": "Each decision can have a topic, such as \"Signals and tasks\". The list of decisions has a heading for each topic, which folds, and a menu to show only one. An agent sets the topic when it writes a decision, and uses one that is already there if it fits.",
+    "rationale": "One list of 143 decisions was too long to read. **Example:** \"A key belongs to one initiative\" and \"Keys stay in the password store of the system\" were far apart, and are now both under Models, keys, and tools.\n\nIt affects no page, because it describes how Atelier itself works.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "affectsNoPage": true,
+    "topic": "Decisions",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T05:30:19.495Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-decision-topics",
+      "quote": "Use these twelve topics",
+      "at": "2026-12-28T05:25:07.619Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T05:30:19.495Z"
+}

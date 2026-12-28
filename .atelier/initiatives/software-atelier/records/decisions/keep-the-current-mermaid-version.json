@@ -9,6 +9,7 @@
     "reversalCost": "cheap",
     "status": "accepted",
     "affectsNoPage": true,
+    "topic": "Pages and records",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -22,5 +23,5 @@
       "at": "2026-12-26T18:17:20.398Z"
     }
   },
-  "updatedAt": "2026-12-27T18:19:39.235Z"
+  "updatedAt": "2026-12-28T05:29:56.307Z"
 }

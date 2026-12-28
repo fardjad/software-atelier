@@ -8,6 +8,7 @@
     "rationale": "Atelier does not have to rebuild and maintain commands, menus, and skills, and gets later additions of Pi. The cost is about 100 to 120 MB for each instance, text that is harder to use with a screen reader and on a phone, and a console that only works for Pi. See [Agent controller](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-controller).",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "built-in-agents-embed-the-pi-sdk",
       "agents-run-as-instances"
@@ -25,5 +26,5 @@
       "answeredIn": "cli"
     }
   },
-  "updatedAt": "2026-12-28T04:25:24.921Z"
+  "updatedAt": "2026-12-28T05:30:16.122Z"
 }

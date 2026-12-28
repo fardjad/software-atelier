@@ -8,6 +8,7 @@
     "rationale": "A signal that asks the agent to connect again would also work, but only when the agent has time for it, and it costs tokens. Atelier decides who gets a task, so the agent does not have to know. If you connect the agent again with another name or other roles than before, the new command counts.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Your own agents",
     "dependsOn": [
       "an-external-agent-works-for-one-initiative"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:08.255Z"
+  "updatedAt": "2026-12-28T05:30:05.634Z"
 }

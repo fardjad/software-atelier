@@ -1,0 +1,35 @@
+{
+  "id": "q-old-decision",
+  "collection": "questions",
+  "data": {
+    "id": "q-old-decision",
+    "phase": "discuss",
+    "title": "What happens to pages with the earlier version of a decision",
+    "prompt": "You change a decision while an agent applies it, and then only accept it.\n\n**Example:** one page already says that a claim ends after 30 minutes. The decision now says 60.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "say",
+        "label": "Say it when you accept",
+        "description": "Next to the buttons, you read that one page already has the earlier version, with a link to it. You choose Accept or Accept and apply.",
+        "recommended": true
+      },
+      {
+        "id": "correct",
+        "label": "Always correct the pages",
+        "description": "An agent corrects the page after Accept as well. Accept then no longer means that nothing starts."
+      },
+      {
+        "id": "leave",
+        "label": "Leave it",
+        "description": "The page is only marked as drifted, as today."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:23.867Z",
+    "updatedAt": "2026-12-28T05:37:23.865Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:23.865Z"
+}

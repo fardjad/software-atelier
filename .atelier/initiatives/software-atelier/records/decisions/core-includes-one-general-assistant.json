@@ -8,6 +8,7 @@
     "rationale": "Chat then works even if a Playbook defines no roles. Approved in the answer to question q-agentic-general-assistant on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Roles and running agents",
     "dependsOn": [
       "core-runs-agents-and-playbooks-define-them"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:09.946Z"
+  "updatedAt": "2026-12-28T05:30:06.818Z"
 }

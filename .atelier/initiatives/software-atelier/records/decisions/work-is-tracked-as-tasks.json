@@ -8,6 +8,7 @@
     "rationale": "A signal can then be partly done, and plan steps can go to separate agents.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Signals and tasks",
     "dependsOn": [
       "changes-to-an-old-revision-are-rejected",
       "claims-expire-after-thirty-minutes",
@@ -24,5 +25,5 @@
       "at": "2026-12-27T18:31:00.760Z"
     }
   },
-  "updatedAt": "2026-12-27T18:45:03.443Z"
+  "updatedAt": "2026-12-28T05:30:00.478Z"
 }

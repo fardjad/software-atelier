@@ -8,6 +8,7 @@
     "rationale": "No initiative uses an account by accident, so costs and accounts stay separate. In return, you enter a key again for each initiative and replace it in each one when it changes.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Models, keys, and tools",
     "dependsOn": [
       "keys-stay-in-the-password-store-of-the-system",
       "an-agent-can-have-its-own-model-access",
@@ -25,5 +26,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T02:21:22.111Z"
+  "updatedAt": "2026-12-28T05:29:48.687Z"
 }

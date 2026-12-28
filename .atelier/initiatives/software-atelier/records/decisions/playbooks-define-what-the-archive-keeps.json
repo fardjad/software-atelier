@@ -8,6 +8,7 @@
     "rationale": "Core cannot know what is finished. A plan belongs to one iteration, but a glossary is used in the next one as well.\n\n**Example:** Decisions stay in the initiative, because they still apply. The archive gets a copy of those that its pages refer to, so that an old iteration shows them as they were, even if they change later. `onCloseIteration` can delete records that only made sense in that iteration.\n\nA Playbook can state the templates and collections in a file, and only needs code for a special cleanup or its own view.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Playbooks and extensions",
     "dependsOn": [
       "the-embedded-playbook-has-no-privileges",
       "playbooks-define-their-own-phases"
@@ -23,5 +24,5 @@
       "at": "2026-12-27T18:42:39.225Z"
     }
   },
-  "updatedAt": "2026-12-27T18:44:37.442Z"
+  "updatedAt": "2026-12-28T05:29:59.894Z"
 }

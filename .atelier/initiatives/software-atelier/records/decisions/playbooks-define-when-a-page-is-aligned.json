@@ -8,6 +8,7 @@
     "rationale": "Drift works the same everywhere, but what counts as finished does not.\n\n**Example of a simple rule:** `{ kind: \"collection-min-count\", collection: \"sources\", minCount: 3 }` means that pages are only settled if there are at least three sources. No code is needed.\n\n**Example of code:** In the Hyperagentic Playbook, every one-way decision also feeds the plan, even if the plan does not name it. `computeExtraEdges` in `src/playbooks/hyperagentic/policies.ts` adds these dependencies. The interface is `AlignmentPolicy` in `src/model/playbook.ts`, and it is the same for every Playbook.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Playbooks and extensions",
     "dependsOn": [
       "the-embedded-playbook-has-no-privileges",
       "playbooks-define-their-own-phases"
@@ -23,5 +24,5 @@
       "at": "2026-12-27T18:42:39.388Z"
     }
   },
-  "updatedAt": "2026-12-27T18:44:40.498Z"
+  "updatedAt": "2026-12-28T05:30:00.078Z"
 }

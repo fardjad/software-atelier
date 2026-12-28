@@ -8,6 +8,7 @@
     "rationale": "Applying a decision with one command is only safe if you approved the decision. Approved in the answer to question q-plan-approval-check on 2026-12-26.",
     "reversalCost": "cheap",
     "status": "replaced",
+    "topic": "Decisions",
     "dependsOn": [
       "accepted-decisions-link-to-your-approval",
       "tasks-and-operations-are-built-first"
@@ -35,5 +36,5 @@
       }
     }
   },
-  "updatedAt": "2026-12-27T18:31:04.608Z"
+  "updatedAt": "2026-12-28T05:29:58.800Z"
 }

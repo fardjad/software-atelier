@@ -8,6 +8,7 @@
     "rationale": "You and agents understand a link to a decision without opening it, and all names follow one rule.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Decisions",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -20,5 +21,5 @@
       "at": "2026-12-27T17:48:04.546Z"
     }
   },
-  "updatedAt": "2026-12-27T18:19:34.302Z"
+  "updatedAt": "2026-12-28T05:29:56.123Z"
 }

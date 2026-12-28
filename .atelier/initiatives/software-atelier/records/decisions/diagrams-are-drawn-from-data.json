@@ -9,6 +9,7 @@
     "reversalCost": "cheap",
     "status": "accepted",
     "affectsNoPage": true,
+    "topic": "Pages and records",
     "dependsOn": [
       "pages-are-markdown-and-records-are-json"
     ],
@@ -22,5 +23,5 @@
       "at": "2026-12-27T18:10:39.757Z"
     }
   },
-  "updatedAt": "2026-12-27T18:10:39.757Z"
+  "updatedAt": "2026-12-28T05:29:54.502Z"
 }

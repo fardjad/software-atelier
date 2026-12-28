@@ -8,6 +8,7 @@
     "rationale": "You then always see who has a task, and can choose the agent. Several agents without a name would look like one.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Your own agents",
     "dependsOn": [
       "agents-use-the-cli-and-listen-for-signals"
     ],
@@ -23,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T22:55:07.749Z"
+  "updatedAt": "2026-12-28T05:30:05.427Z"
 }

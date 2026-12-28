@@ -1,0 +1,35 @@
+{
+  "id": "q-no-permissions",
+  "collection": "questions",
+  "data": {
+    "id": "q-no-permissions",
+    "phase": "discuss",
+    "title": "When and how to limit agents",
+    "prompt": "Today, only instructions keep an agent to its work. You accepted that for now.\n\n**Example:** an editor with a small model misreads \"remove this section\" and deletes the whole page.",
+    "kind": "single-choice",
+    "reversalCost": "one-way",
+    "options": [
+      {
+        "id": "later",
+        "label": "Keep it as it is for now",
+        "description": "Instructions stay the only limit, and this page keeps the options for later.",
+        "recommended": true
+      },
+      {
+        "id": "tools",
+        "label": "Give each role only its tools",
+        "description": "An editor has no shell and no tool to delete pages, so the example cannot happen. Roles that work on code keep the shell."
+      },
+      {
+        "id": "claims",
+        "label": "Check each change by its claim",
+        "description": "This also covers your own agents, as long as they use the CLI. An agent with a shell can go around it."
+      }
+    ],
+    "status": "open",
+    "createdAt": "2026-12-28T05:37:23.729Z",
+    "updatedAt": "2026-12-28T05:37:23.727Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:37:23.727Z"
+}

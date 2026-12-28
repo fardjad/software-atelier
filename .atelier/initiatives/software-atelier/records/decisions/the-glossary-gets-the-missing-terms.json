@@ -8,6 +8,7 @@
     "rationale": "A term belongs in the glossary if it means something special in Atelier, or if people could understand it differently.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Names and glossary",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -21,5 +22,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T17:10:13.553Z"
+  "updatedAt": "2026-12-28T05:29:50.044Z"
 }

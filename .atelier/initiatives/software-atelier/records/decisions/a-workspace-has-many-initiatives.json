@@ -8,6 +8,7 @@
     "rationale": "A team can use the Hyperagentic Playbook, or write one that fits its own way of working.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "topic": "Workspace and initiatives",
     "dependsOn": [
       "dependencies-point-inward"
     ],
@@ -22,5 +23,5 @@
       "at": "2026-12-27T18:31:00.260Z"
     }
   },
-  "updatedAt": "2026-12-27T18:42:08.658Z"
+  "updatedAt": "2026-12-28T05:29:58.985Z"
 }

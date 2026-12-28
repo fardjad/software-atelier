@@ -8,6 +8,7 @@
     "rationale": "The workspace in Git can be upgraded on another machine. Without a separate version, the gate would let you in after you pull, although signals still have the old format and costs belong to an initiative that does not exist any more. This way, costs, conversations, and the inbox are kept on every machine.\n\n**Example:** You upgrade on your laptop and push. On your desktop you pull and start Atelier. It prints a short prompt for the local data there, and your agent converts it.\n\n**The price:** There is one more number to compare, and each machine needs the step once.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "topic": "Commands and upgrades",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
@@ -21,5 +22,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-27T19:05:12.795Z"
+  "updatedAt": "2026-12-28T05:30:03.012Z"
 }
