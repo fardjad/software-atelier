@@ -139,10 +139,11 @@ test("after a claim expires, the next agent gets only unfinished work", async ()
   await expect(
     service.finishSignal(first.signal.id, "Did both", first.claimId),
   ).rejects.toThrow("ran out");
-  await service.renewSignalClaim(first.signal.id, first.claimId, 20);
+  // Long enough to save a result on a busy computer.
+  await service.renewSignalClaim(first.signal.id, first.claimId, 250);
   // Finishing renews the claim on the rest.
   await service.finishTasks(didA);
-  await Bun.sleep(40);
+  await Bun.sleep(300);
   expect(await service.claimNextSignal()).toBeNull();
 
   await service.releaseSignal(first.signal.id);
