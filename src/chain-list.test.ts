@@ -13,6 +13,10 @@ import { buildPhaseChildren } from "./infrastructure/web/client/components/Phase
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
 import type { PlaybookBundle, Task } from "./model/index.ts";
 import { ChainList, gapPath } from "./playbooks/hyperagentic/chain-list.tsx";
+import {
+  CarriesOut,
+  ChainStrip,
+} from "./playbooks/hyperagentic/chain-strip.tsx";
 import { gapTask, gapTaskLabel } from "./playbooks/hyperagentic/chain-tasks.ts";
 import {
   CHAIN_GAPS,
@@ -288,6 +292,64 @@ test("a page with the text of a replaced template is not described yet", async (
   const { data } = await service.runOperation("list-chains", {});
   expect(data).toMatchObject({ chains: [{ gap: { kind: "not-described" } }] });
   expect(await show()).toContain("Problem not described yet");
+});
+
+describe("the line on a page", () => {
+  const strip = async (slug: string, snapshot: ClientSnapshot) => {
+    const page = snapshot.pages.find((p) => p.slug === slug);
+    return page
+      ? renderToStaticMarkup(createElement(ChainStrip, { page, snapshot }))
+      : null;
+  };
+  const linksIn = (html: string | null) =>
+    [...(html ?? "").matchAll(/href="[^"]*?(\/(?:pages|views)\/[^"]*)"/g)].map(
+      (m) => m[1],
+    );
+
+  test("each page of a chain leads to its other parts", async () => {
+    const { service, page, decide, needsModel, snapshot } = await setup();
+    await page("talk", "note", "discuss", ["slow"]);
+    await page("shape", "note", "model", ["talk"]);
+    await page("the-plan", "executable-plan", "plan");
+    await page("other", "note", "discuss");
+    await decide();
+    await needsModel(true);
+    const step = { id: "a", title: "A", carriesOut: ["slow", "gone"] };
+    await service.upsertRecord("plan", { title: "P", steps: [step] });
+    await service.markArtifactsReconciled();
+    const snap = await snapshot();
+    const plan = "/pages/the-plan#plan-step-a";
+    const parts = {
+      slow: ["/pages/talk", "/pages/shape", plan],
+      talk: ["/pages/slow", "/pages/shape", plan],
+      shape: ["/pages/slow", "/pages/talk", plan],
+    };
+    for (const [slug, others] of Object.entries(parts)) {
+      const html = await strip(slug, snap);
+      expect(linksIn(html)).toEqual([...others, "/pages/the-plan"]);
+      expect(html).toContain('aria-current="page"');
+      expect(html).toContain("0 of 1 step done");
+    }
+    expect(await strip("other", snap)).toBe("");
+    expect(await strip("the-plan", snap)).toBe("");
+
+    const pages = renderToStaticMarkup(
+      createElement(CarriesOut, { step, snapshot: snap }),
+    );
+    expect(linksIn(pages)).toEqual(["/pages/slow"]);
+    expect(pages).toContain("gone (not there any more)");
+  });
+
+  test("a missing part leads to the list, and a page in two chains has two lines", async () => {
+    const { page, snapshot } = await setup();
+    await page("loud", "problem-brief", "discover");
+    await page("talk", "note", "discuss", ["slow", "loud"]);
+    const html = await strip("talk", await snapshot());
+    expect(html?.match(/<nav/g)).toHaveLength(2);
+    expect(html).toContain("The page slow · ");
+    expect(html).toContain("The page loud · ");
+    expect(linksIn(html)).toContain("/views/chains");
+  });
 });
 
 test("the sidebar shows the list above the pages of Discover", async () => {

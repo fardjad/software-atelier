@@ -73,6 +73,7 @@ import {
 } from "../../model/index.ts";
 import { AtelierImpactView } from "./AtelierImpactView.tsx";
 import { ChainList } from "./chain-list.tsx";
+import { CarriesOut, ChainStrip, stepAnchor } from "./chain-strip.tsx";
 import { chainsOf, openQuestionsOn } from "./chains.ts";
 import {
   checkNeededFor,
@@ -1528,7 +1529,8 @@ function ExecutablePlanBlock({
               return (
                 <div
                   key={step.id}
-                  className="at-border-subtle flex items-start gap-3 py-3.5 first:pt-0 last:pb-0"
+                  id={stepAnchor(step.id)}
+                  className="at-border-subtle flex scroll-mt-20 items-start gap-3 py-3.5 first:pt-0 last:pb-0"
                 >
                   <button
                     type="button"
@@ -1731,6 +1733,7 @@ function ExecutablePlanBlock({
                         </div>
                       )}
                     </div>
+                    <CarriesOut step={step} snapshot={snapshot} />
                     {step.description && (
                       <div className="mt-1">
                         <RecordText text={step.description} size="detail" />
@@ -1829,6 +1832,7 @@ function ExecutablePlanBlock({
                     <div className="font-medium line-through opacity-75">
                       {step.title}
                     </div>
+                    <CarriesOut step={step} snapshot={snapshot} />
                     {step.description && (
                       <div className="mt-0.5 opacity-75">
                         <RecordText text={step.description} size="detail" />
@@ -3716,7 +3720,12 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
     );
   },
 
-  pageStatus: GrillingStatus,
+  pageStatus: (props) => (
+    <>
+      <ChainStrip page={props.page} snapshot={props.snapshot} />
+      <GrillingStatus {...props} />
+    </>
+  ),
 
   contextActions: ({ scope, snapshot, onReload, openDialog }) => {
     if (scope.kind === "phase") {

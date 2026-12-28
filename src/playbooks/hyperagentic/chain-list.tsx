@@ -41,8 +41,19 @@ const STATE_COLORS: Readonly<Record<ChainPartState, string>> = {
   "not-needed": "var(--text-muted)",
 };
 
-/** A state as an icon and a text, so that nobody has to tell colors apart. */
-export function PartState({
+/** Each state has its own shape, so that nobody has to tell colors apart. */
+export function PartIcon({ state }: { readonly state: ChainPartState }) {
+  const Icon = STATE_ICONS[state];
+  return (
+    <Icon
+      aria-hidden
+      className="h-3.5 w-3.5 shrink-0"
+      style={{ color: STATE_COLORS[state] }}
+    />
+  );
+}
+
+function PartState({
   chain,
   part,
 }: {
@@ -50,13 +61,12 @@ export function PartState({
   readonly part: ChainPart;
 }) {
   const state = chain.parts[part];
-  const Icon = STATE_ICONS[state];
   return (
     <span
       className="inline-flex items-center gap-1.5"
       style={{ color: STATE_COLORS[state] }}
     >
-      <Icon aria-hidden className="h-3.5 w-3.5 shrink-0" />
+      <PartIcon state={state} />
       {partText(chain, part)}
     </span>
   );
