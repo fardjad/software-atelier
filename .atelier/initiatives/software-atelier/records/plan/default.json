@@ -65,7 +65,8 @@
             }
           ],
           "taskId": "sig-93a015c2.1"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-gate",
@@ -198,7 +199,8 @@
             }
           ],
           "taskId": "sig-d4f1c9e6.1"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-model",
@@ -240,7 +242,8 @@
             }
           ],
           "taskId": "sig-9a440112.2"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-initiative",
@@ -392,7 +395,8 @@
             }
           ],
           "taskId": "sig-93a015c2.4"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-signal",
@@ -464,7 +468,8 @@
             }
           ],
           "taskId": "sig-944d606d.1"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-cli",
@@ -564,7 +569,8 @@
             }
           ],
           "taskId": "sig-944d606d.2"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-extension",
@@ -617,7 +623,8 @@
             }
           ],
           "taskId": "sig-9a440112.5"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-agents",
@@ -674,7 +681,8 @@
             }
           ],
           "taskId": "sig-93a015c2.8"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-screens",
@@ -753,7 +761,8 @@
             }
           ],
           "taskId": "sig-93a015c2.9"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-browser",
@@ -863,7 +872,8 @@
             }
           ],
           "taskId": "sig-93a015c2.10"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-review-code",
@@ -907,7 +917,8 @@
             }
           ],
           "taskId": "sig-944d606d.3"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-decisions",
@@ -983,7 +994,8 @@
             }
           ],
           "taskId": "sig-944d606d.4"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-docs",
@@ -1094,7 +1106,8 @@
             }
           ],
           "taskId": "sig-944d606d.5"
-        }
+        },
+        "inIteration": true
       },
       {
         "id": "names-review-final",
@@ -1139,7 +1152,8 @@
             }
           ],
           "taskId": "sig-d4f1c9e6.2"
-        }
+        },
+        "inIteration": true
       }
     ],
     "checks": [
@@ -1210,7 +1224,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T05:04:12.589Z"
+    "updatedAt": "2026-12-28T05:19:39.982Z"
   },
-  "updatedAt": "2026-12-28T05:04:12.629Z"
+  "updatedAt": "2026-12-28T05:19:40.026Z"
 }
