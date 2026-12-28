@@ -7,6 +7,7 @@ import {
   QUESTION_RULE,
 } from "./chain-rules.ts";
 import { REVIEW_ORDER_RULE } from "./plan-review.ts";
+import { STEP_SIZE_RULE } from "./plan-rules.ts";
 
 /**
  * The page templates of the four phases. Agents read the guidance and the prompts.
@@ -697,6 +698,8 @@ What forced this decision.
     guidance:
       "Keep the plan small: only steps that are not done yet, and the constraints and checks that still apply. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes. " +
       REVIEW_ORDER_RULE +
+      " " +
+      STEP_SIZE_RULE +
       " Set steps for later to `on-hold`, so that agents skip them. When all steps are done and checked, submit the build report with `atelier hyperagentic record upsert report`. " +
       PLAN_RULE,
     initialBody: `## Intent & Scope
@@ -743,6 +746,8 @@ When the checks ran and the documentation is up to date, submit the build report
         prompt:
           "Write or update the plan (intent, invariants, constraints, steps, checks, and measures) from the pages and decisions of Discover, Discuss, and Model. Add a step for the documentation if the work changes how something behaves. Add a step with the role `reviewer` after risky or larger code changes. " +
           REVIEW_ORDER_RULE +
+          " " +
+          STEP_SIZE_RULE +
           " " +
           PLAN_RULE,
         style: "primary",

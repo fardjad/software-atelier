@@ -1,6 +1,7 @@
 /** Which tasks an instance gets together, and when it keeps its context. */
 import { afterEach, describe, expect, test } from "bun:test";
 import type { RoleSettings } from "./model/index.ts";
+import type { ExecutablePlan } from "./playbooks/hyperagentic/schemas.ts";
 import {
   accessTo,
   cleanUpAgents,
@@ -304,4 +305,41 @@ test("Pi keeps the context for a reply, and empties it for something else", asyn
   );
   expect(second?.messages.length).toBeGreaterThan(2);
   expect(third?.messages).toHaveLength(1);
+}, 20_000);
+
+test("a plan step starts with an empty context after the step before it", async () => {
+  const service = modelService(({ taskIds }) =>
+    finishCall(taskIds, "done", "Renamed them"),
+  );
+  const web = await setUpAgents();
+  const { controller } = web.connect(
+    SLOWER,
+    accessTo(service.address),
+    await realInstances(),
+  );
+  const step = (id: string, dependsOn: string[] = []) => ({
+    id,
+    title: `Rename part ${id}`,
+    role: "implementer",
+    dependsOn,
+  });
+  await web.user.upsertRecord("plan", {
+    title: "Rename a word",
+    steps: [step("first"), step("second", ["first"])],
+  });
+  await fetch(
+    `${web.url()}/api/initiatives/${web.initiativeId}/playbooks/hyperagentic/plan/execute`,
+    { method: "POST", body: "{}" },
+  );
+  await until("both steps done", async () => {
+    const plan = await web.user.getRecord("plan", "default");
+    const data = plan?.data as unknown as ExecutablePlan | undefined;
+    return data?.steps.every((s) => s.status === "done");
+  });
+  // The same instance did both.
+  expect(controller.state().instances).toHaveLength(1);
+  const second = service.requests.find((r) =>
+    r.last.includes("Rename part second"),
+  );
+  expect(second?.messages).toHaveLength(1);
 }, 20_000);

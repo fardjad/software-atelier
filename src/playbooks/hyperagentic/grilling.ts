@@ -23,6 +23,7 @@ import {
   nextScope,
   openQuestions,
 } from "./grilling-state.ts";
+import { STEP_SIZE_RULE } from "./plan-rules.ts";
 import { answerText } from "./questions.ts";
 import {
   type Grilling,
@@ -52,7 +53,8 @@ const PLAN_CHECKS = `This is a plan. Read its steps with \`atelier hyperagentic 
 - Does everything still work after each step, also for the agent that executes the plan at that moment?
 - Which code, stored data, command, or documentation is affected, but in no step?
 - Can each condition in \`acceptance\` be checked, and could it be true although the goal is missed?
-- Is every decision behind the plan covered, and does a step contradict one?`;
+- Is every decision behind the plan covered, and does a step contradict one?
+- Is a step too large? Judge it by this rule for plans: ${STEP_SIZE_RULE}`;
 
 const SERIOUS_OR_MINOR =
   "Put a point in `found` if someone who follows the page would get a wrong result, lose data, or get stuck, or if it contradicts a decision. Put it in `minor` if a careful person would settle it correctly anyway. If you are not sure, it belongs in `found`.";

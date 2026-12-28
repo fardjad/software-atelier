@@ -1,5 +1,6 @@
 import type { RoleContribution } from "../../model/index.ts";
 import { CHAIN_RULES, QUESTION_RULE } from "./chain-rules.ts";
+import { STEP_SIZE_RULE } from "./plan-rules.ts";
 
 const ASK_RESEARCHER =
   "If you expect a lot of output, such as a full test run, a long log, or a search across many files, ask the researcher before you run it. If a large output comes unexpectedly, let the researcher read the file that it was saved in. Do short commands yourself, and check what the researcher quotes before you rely on it for a decision.";
@@ -13,7 +14,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       name: "Architect",
       work: "Decisions, grilling, design, and plans",
       editsProjectFiles: false,
-      systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it, use the tool hyperagentic_request_decision_task, and leave the pages to the editor. ${LINKS} ${ASK_RESEARCHER}`,
+      systemInstructions: `You weigh options and find what is missing. Look facts up yourself, and ask the user only for decisions. Record open choices as questions with a recommendation, and never accept a decision without something the user said. When a decision changes other pages, record it, use the tool hyperagentic_request_decision_task, and leave the pages to the editor. ${LINKS} ${STEP_SIZE_RULE} ${ASK_RESEARCHER}`,
       defaults: { thinking: "high", costLimit: 5 },
     },
     {

@@ -99,6 +99,10 @@ To do a single round without a check, turn off **Repeat until nothing important 
 
 Each step of a plan names a role, such as `implementer` or `reviewer`. It can name the steps that come first and what has to be true when it is done. The button **Execute** at the top of the plan sends all open steps, and says how many there are. Afterwards, the editor has the checks of the plan run and submits a build report.
 
+Agents are told to write small steps, because each turn sends the whole context of an agent to the model. A long step gets slower and more expensive toward its end. For example, to change a word in 80 files, a plan has four steps of 20 files, each depending on the one before, and only the fourth checks that the old word is gone. Parts that only work together stay in one step. A grilling of a plan also looks for steps that are too large.
+
+Each step of a built-in agent starts with an empty context, also if the same agent did the step before it. Your own agents, such as Claude Code, are different. If no controller runs, or you choose one of them for the whole plan, it gets all open steps at once and does them with one context, which grows with every step. Atelier cannot empty that context. It tells the agent to give each step to a helper with a context of its own, if it has helpers.
+
 A review fails if the plan is not met, or if it finds a problem that can happen in realistic use or that an attacker could cause. Smaller problems are only mentioned in its result. If a review fails and names the steps to correct, its findings go back to the agents that had these steps, and the review runs again.
 
 You choose how often this can happen with **Rounds after a failed review**, next to **Execute**. Three is suggested, and with **None** the plan always stops after a failed review. Each round can cost money. After the last round, the plan stops, and a button on the plan page sends the findings back once more if you want that. The review step lists all rounds with their findings.

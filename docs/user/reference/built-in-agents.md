@@ -72,7 +72,7 @@ The file tools of agents refuse to open `.env` files, except templates such as `
 
 **Decisions.** An agent can accept a decision if you tell it to, and the decision then shows your message. If a decision changes while an agent applies it, Atelier refuses the next save of that agent, closes the task, and sends a new one for the new version. The new task also names the pages that were already changed.
 
-**Plans.** An agent checks the acceptance criteria of a step before it finishes the step, and reports each result. A step with a failed check cannot be finished as done, and a criterion that nobody reported is shown as not run. Before an agent runs checks, it takes the project files, so that nobody changes them in the meantime.
+**Plans.** Each step is a task of its own and starts with an empty context, also if the same instance did the step before it. It gets the results of the steps that it depends on. An agent checks the acceptance criteria of a step before it finishes the step, and reports each result. A step with a failed check cannot be finished as done, and a criterion that nobody reported is shown as not run. Before an agent runs checks, it takes the project files, so that nobody changes them in the meantime.
 
 **Reviews.** If a review finds a problem in an earlier step, the review fails, and the steps after it do not start. The findings go to the agent that had that step, also if it is an external one. Afterwards the review runs again, and the rest of the plan follows once it passes.
 

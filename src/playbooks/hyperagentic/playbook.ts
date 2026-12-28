@@ -10,6 +10,7 @@ import { incorporateDecision } from "./incorporate-decision.ts";
 import { listChains } from "./list-chains.ts";
 import { checkPlanDelete } from "./needed-steps.ts";
 import { REVIEW_ORDER_RULE } from "./plan-review.ts";
+import { STEP_SIZE_RULE } from "./plan-rules.ts";
 import { planReportTasks, planStepTasks } from "./plan-step-tasks.ts";
 import {
   HYPERAGENTIC_ALIGNMENT_POLICY,
@@ -306,6 +307,8 @@ ${CHAIN_RULES.map((rule) => `- ${rule}`).join("\n")}
 
 Making a plan: if the work changes how something behaves for users or maintainers, the plan also needs a step for the documentation that describes it, such as \`README.md\` and \`docs/\`. A plan with risky or larger code changes also needs a step with the role \`reviewer\` that depends on the steps it reviews. Nobody reviews the code otherwise. Leave it out for small changes. The plan page then says that there is no review, and the user decides. ${REVIEW_ORDER_RULE} \`atelier validate\` warns about a plan that does it differently.
 
+${STEP_SIZE_RULE}
+
 Accepting a decision: only the user can do that. They click Accept in the browser, or you save the decision with \`"status": "accepted"\` and link to what they said:
 - \`"approval": {"kind": "comment", "id": "<comment-id>"}\` for a comment that asks for exactly this
 - \`"approval": {"kind": "question", "id": "<question-id>"}\` for a question they answered
@@ -321,6 +324,7 @@ Grilling a page: if the user asks for it, run \`atelier hyperagentic start-grill
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
 - A step can name its \`role\`, the steps it depends on (\`dependsOn\`), and when it is done (\`acceptance\`). Start it only after the steps it depends on are done.
+- If you got several steps at once and have helpers, such as subagents, give each step to a helper with a context of its own, one after the other as \`dependsOn\` says. Atelier cannot empty your context, so it grows with every step that you do yourself.
 - Read the constraints, checks, and report instruction with \`atelier hyperagentic record get plan\` before you start.
 - A step comes with the results of the steps it depends on (\`context\`), if they have any. \`atelier result list\` shows one line for each step, and \`atelier result get <step-id>\` what came of one. Add \`--changes --file <name>\` only if you need to see a change, for example because your step touches the same file.
 - When you finish a step, tell the next agent with \`--next\` what it could not see in the changes, in a few sentences. Atelier lists the changed files itself.
