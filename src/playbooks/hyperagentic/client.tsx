@@ -798,6 +798,44 @@ function QuestionCard({
   );
 }
 
+/** One question, on the page that it is about. After the answer, the page still says what it was. */
+function QuestionPlaceholder({ id, snapshot }: PlaceholderRenderProps) {
+  const found = snapshot?.records.questions?.find((r) => r.id === id);
+  if (!snapshot || !found) {
+    return (
+      <div className="at-subtle at-text-muted border px-3 py-2 font-mono text-xs">
+        This question is not there: <code>{id}</code>
+      </div>
+    );
+  }
+  const question = found.data as unknown as Question;
+  if (question.status === "open") {
+    // The page loads again by itself when the answer is saved.
+    return (
+      <QuestionCard
+        question={question}
+        snapshot={snapshot}
+        onReload={() => {}}
+      />
+    );
+  }
+  const { selectedOptionIds = [], freeText = "" } = question.answer ?? {};
+  const chosen = question.options
+    .filter((o) => selectedOptionIds.includes(o.id))
+    .map((o) => o.label);
+  return (
+    <div
+      id={recordAnchor(question.id)}
+      className="at-subtle scroll-mt-20 border p-4 text-xs"
+    >
+      <div className="font-semibold">{question.title}</div>
+      <p className="mt-1">
+        You answered: {[...chosen, freeText].filter(Boolean).join(". ")}
+      </p>
+    </div>
+  );
+}
+
 function PhaseQuestionsBlock({ page, snapshot, onReload }: BlockRenderProps) {
   const openQs = (snapshot.records.questions ?? [])
     .map((r) => r.data as unknown as Question)
@@ -3868,6 +3906,7 @@ export const HYPERAGENTIC_CLIENT: PlaybookClient = {
     ),
   },
   placeholders: {
+    question: QuestionPlaceholder,
     diagram: ({
       id,
       snapshot,

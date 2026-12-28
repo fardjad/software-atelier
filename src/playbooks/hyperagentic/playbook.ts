@@ -287,7 +287,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
 
 Its phases are Discover, Discuss, Model, and Plan. Its command is \`atelier hyperagentic\`, and \`atelier hyperagentic --help\` lists everything in it. Its collections, which you reach with \`atelier hyperagentic record <list|get|upsert|delete> <collection>\`:
 - \`decisions\`: choices that the work builds on. The id comes from the title. They have \`reversalCost\` (\`one-way\` or \`cheap\`), \`verdict\`, \`rationale\`, \`dependsOn\`, \`affectsNoPage\`, \`status\` (\`proposed\` unless you say otherwise), \`approval\`, and \`replacement\` for one that no longer applies
-- \`questions\`: what only the user can answer (\`status\` is \`open\` or \`answered\`), with \`options\`
+- \`questions\`: what only the user can answer (\`status\` is \`open\` or \`answered\`), with \`options\`. A page shows the one that belongs to it with \`[[hyperagentic:question:<id>]]\` on a line of its own
 - \`grillings\`: the last grilling of a page, with its rounds. Only change it with the operations for it
 - \`glossary\`: terms that everybody uses in the same way (\`area\`, \`term\`, \`definition\`)
 - \`diagrams\`: interactive \`svg-declarative\` or \`mermaid\` diagrams. A page shows one with \`[[hyperagentic:diagram:<id>]]\` on a line of its own

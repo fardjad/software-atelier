@@ -144,11 +144,14 @@ export function validateDeclarativeSvgSpec(
 }
 
 export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
-  // 1. Validate diagrams collection + the placeholders for diagrams in pages
+  // 1. Validate diagrams collection + the placeholders for diagrams and questions in pages
   (input) => {
     const issues: ValidationIssue[] = [];
     const diagramRecs = input.records?.diagrams ?? [];
     const diagramIds = new Set(diagramRecs.map((r) => r.id));
+    const questionIds = new Set(
+      (input.records?.questions ?? []).map((r) => r.id),
+    );
 
     for (const rec of diagramRecs) {
       const diag = rec.data as unknown as Diagram;
@@ -177,6 +180,20 @@ export const HYPERAGENTIC_VALIDATORS: readonly PlaybookValidator[] = [
         }
         if (inFence) continue;
         const placeholder = parsePlaceholder(line);
+        if (
+          placeholder?.playbook === PLAYBOOK_ID &&
+          placeholder.kind === "question" &&
+          !questionIds.has(placeholder.id)
+        ) {
+          issues.push({
+            severity: "error",
+            category: "reference",
+            code: "page-broken-question-embed",
+            artifactId: `page:${page.slug}`,
+            location: `page:${page.slug}:L${i + 1}`,
+            message: `Page "${page.slug}" shows a question that does not exist: ${placeholderText(placeholder)}.`,
+          });
+        }
         if (
           placeholder?.playbook === PLAYBOOK_ID &&
           placeholder.kind === "diagram" &&

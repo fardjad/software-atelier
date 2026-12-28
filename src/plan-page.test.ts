@@ -130,3 +130,20 @@ test("a plan says when nobody reviews its code", () => {
   expect(lacksReview([step("implementer", "done")])).toBe(false);
   expect(lacksReview([step("editor"), step()])).toBe(false);
 });
+
+test("a page cannot show a question that does not exist", () => {
+  const page = (id: string) => ({
+    slug: "crash",
+    body: `Text\n\n[[hyperagentic:question:${id}]]`,
+  });
+  const codes = (id: string) =>
+    HYPERAGENTIC_VALIDATORS.flatMap((validate) =>
+      validate({
+        templates: [],
+        pages: [page(id)],
+        records: { questions: [{ id: "q-crash", data: { id: "q-crash" } }] },
+      } as unknown as Parameters<typeof validate>[0]),
+    ).map((issue) => issue.code);
+  expect(codes("q-crash")).not.toContain("page-broken-question-embed");
+  expect(codes("q-gone")).toContain("page-broken-question-embed");
+});
