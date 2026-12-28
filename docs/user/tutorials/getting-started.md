@@ -32,7 +32,7 @@ Open `http://localhost:4173`. The workspace is empty, so Atelier asks for your f
 
 Atelier makes the id `payment-retries` from the title. It is the name of the folder in `.atelier/initiatives/`, and commands use it. You can change it in the dialog, but not later.
 
-You see the overview of the initiative. The Playbook that comes with Atelier has four phases: Discover, Discuss, Model, and Plan. A new initiative starts with Discover and Plan, each with a page to fill in. The sidebar lists the others, and a click adds one.
+You see the overview of the initiative. It says what waits for you, such as open questions, and lists the current pages and the last iteration. The Playbook that comes with Atelier has four phases: Discover, Discuss, Model, and Plan. A new initiative starts with Discover and Plan, each with a page to fill in. The sidebar lists the others, and a click adds one.
 
 ## 3. Connect your agent
 

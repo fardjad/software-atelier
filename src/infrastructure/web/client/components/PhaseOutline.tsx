@@ -6,6 +6,9 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
+  Circle,
+  CircleCheck,
+  CircleDot,
   FileText,
   Folder,
   FolderOpen,
@@ -32,6 +35,7 @@ import {
   listIterationPages,
   localNameOf,
   type Page,
+  type PageState,
   type PhaseId,
   type PlaybookPhase,
 } from "../../../../model/index.ts";
@@ -44,6 +48,7 @@ import {
 } from "../block-registry.ts";
 import type { PhaseViewTarget } from "../navigation.ts";
 import { readUiState, usePersistedState, writeUiState } from "../ui-storage.ts";
+import { PAGE_STATE_HELP } from "./HoverTip.tsx";
 
 export interface PhaseOutlineProps {
   readonly snapshot: ClientSnapshot;
@@ -458,27 +463,31 @@ function OutlineRow({
               <Trash2 className="h-3 w-3" />
             </button>
           )}
-          {node.badge && (
-            <span
-              className="at-subtle border px-1 py-0.2 font-mono text-[10px]"
-              style={
-                node.badgePositive
-                  ? {
-                      backgroundColor: "var(--positive-subtle)",
-                      borderColor: "var(--positive-border)",
-                      color: "var(--positive-text)",
-                    }
-                  : node.badgeWarning
+          {node.kind === "page" && node.badge ? (
+            <PageStateIcon state={node.badge as PageState} />
+          ) : (
+            node.badge && (
+              <span
+                className="at-subtle border px-1 py-0.2 font-mono text-[10px]"
+                style={
+                  node.badgePositive
                     ? {
-                        backgroundColor: "var(--warn-subtle)",
-                        borderColor: "var(--warn-border)",
-                        color: "var(--warn-text)",
+                        backgroundColor: "var(--positive-subtle)",
+                        borderColor: "var(--positive-border)",
+                        color: "var(--positive-text)",
                       }
-                    : undefined
-              }
-            >
-              {node.badge}
-            </span>
+                    : node.badgeWarning
+                      ? {
+                          backgroundColor: "var(--warn-subtle)",
+                          borderColor: "var(--warn-border)",
+                          color: "var(--warn-text)",
+                        }
+                      : undefined
+                }
+              >
+                {node.badge}
+              </span>
+            )
           )}
         </div>
       </div>
@@ -516,6 +525,27 @@ function OutlineRow({
     </div>
   );
 }
+
+const STATE_ICONS = {
+  open: { Icon: CircleDot, color: "var(--warn-text)" },
+  aligned: { Icon: Circle, color: "var(--text-muted)" },
+  settled: { Icon: CircleCheck, color: "var(--positive-text)" },
+} as const;
+
+/** An icon and not a word, because titles need the space in the sidebar. */
+function PageStateIcon({ state }: { readonly state: PageState }) {
+  const { Icon, color } = STATE_ICONS[state];
+  const { heading, body } = PAGE_STATE_HELP[state];
+  return (
+    <span role="img" aria-label={heading} title={`${heading}: ${body}`}>
+      <Icon className="h-3.5 w-3.5" style={{ color }} />
+    </span>
+  );
+}
+
+/** Iterations are finished work, so they start folded. The saved list says which ones are open. */
+const UNFOLDED_ITERATIONS = "unfolded-iterations";
+const unfoldedIteration = (id: string) => `unfolded-iter-${id}`;
 
 export function PhaseOutline({
   snapshot,
@@ -591,6 +621,20 @@ export function PhaseOutline({
       return next;
     });
   }, [activeView, snapshot.pages]);
+
+  const shownIteration =
+    activeView.kind === "iterations" ? activeView.iterationId : undefined;
+  useEffect(() => {
+    if (!shownIteration) return;
+    setCollapsedNodes(
+      (prev) =>
+        new Set([
+          ...prev,
+          UNFOLDED_ITERATIONS,
+          unfoldedIteration(shownIteration),
+        ]),
+    );
+  }, [shownIteration]);
 
   const [shownExpanded, setShownExpanded] = usePersistedState<boolean>(
     "initiative-expanded",
@@ -1285,355 +1329,8 @@ export function PhaseOutline({
 
               {isShown && shownExpanded && (
                 <div className="at-border-subtle ml-3 border-l pl-0.5">
-                  {/* Atelier Impact */}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onSelectView({ kind: "impact" }, activePhase)
-                    }
-                    style={
-                      activeView.kind === "impact"
-                        ? {
-                            backgroundColor: "var(--accent-subtle)",
-                            color: "var(--text-default)",
-                            boxShadow: "inset 2px 0 0 var(--accent-bg)",
-                          }
-                        : undefined
-                    }
-                    className={`flex w-full cursor-pointer items-center justify-between gap-1.5 py-1.5 pr-2 pl-2 text-left text-xs transition ${
-                      activeView.kind === "impact"
-                        ? "font-semibold"
-                        : "at-text-support font-medium hover:opacity-80"
-                    }`}
-                    data-atelier-component="impact-nav"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="inline-block h-4 w-4 shrink-0" />
-                      <BarChart3
-                        className="h-3.5 w-3.5 shrink-0"
-                        style={{ color: "var(--accent-text)" }}
-                      />
-                      <span className="truncate">Atelier Impact</span>
-                    </span>
-                    {snapshot.impact && (
-                      <span
-                        className="at-subtle shrink-0 border px-1 py-0.2 font-mono text-[10px]"
-                        style={
-                          snapshot.impact.outcome === "validated"
-                            ? {
-                                backgroundColor: "var(--positive-subtle)",
-                                color: "var(--positive-text)",
-                              }
-                            : snapshot.impact.outcome === "partial"
-                              ? {
-                                  backgroundColor: "var(--warn-subtle)",
-                                  borderColor: "var(--warn-border)",
-                                  color: "var(--warn-text)",
-                                }
-                              : undefined
-                        }
-                      >
-                        {snapshot.impact.metCount}/
-                        {snapshot.impact.evaluatedCount}
-                      </span>
-                    )}
-                  </button>
-
-                  {!isStaticReadOnlyMode() && (
-                    <AgentsNav
-                      activeView={activeView}
-                      onSelect={(v) => onSelectView(v, activePhase)}
-                      collapsedNodes={collapsedNodes}
-                      onToggle={toggleNode}
-                    />
-                  )}
-
-                  {/* Archive / Iterations expandable hierarchy */}
-                  <div>
-                    {/* biome-ignore lint/a11y/noStaticElementInteractions: expandable archive root row */}
-                    {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner toggle button handles keyboard activation */}
-                    <div
-                      onClick={() =>
-                        onSelectView({ kind: "iterations" }, activePhase)
-                      }
-                      style={
-                        activeView.kind === "iterations" &&
-                        !activeView.iterationId
-                          ? {
-                              backgroundColor: "var(--accent-subtle)",
-                              color: "var(--text-default)",
-                              boxShadow: "inset 2px 0 0 var(--accent-bg)",
-                            }
-                          : undefined
-                      }
-                      className={`flex cursor-pointer items-center justify-between gap-1.5 py-1.5 pr-2 pl-2 text-xs transition ${
-                        activeView.kind === "iterations" &&
-                        !activeView.iterationId
-                          ? "font-semibold"
-                          : "at-text-support font-medium hover:opacity-80"
-                      }`}
-                      data-atelier-component="iterations-nav"
-                    >
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleNode("grp-iterations");
-                          }}
-                          className="at-text-muted flex h-4 w-4 shrink-0 items-center justify-center hover:opacity-80"
-                          aria-label="Toggle iterations"
-                        >
-                          {snapshot.iterations.length > 0 ? (
-                            collapsedNodes.has("grp-iterations") ? (
-                              <ChevronRight className="h-3 w-3" />
-                            ) : (
-                              <ChevronDown className="h-3 w-3" />
-                            )
-                          ) : null}
-                        </button>
-                        <Archive
-                          className="h-3.5 w-3.5 shrink-0"
-                          style={{ color: "var(--accent-text)" }}
-                        />
-                        <span className="truncate">Iterations</span>
-                      </div>
-                      {snapshot.iterations.length > 0 && (
-                        <span className="at-subtle shrink-0 border px-1 py-0.2 font-mono text-[10px]">
-                          {snapshot.iterations.length}
-                        </span>
-                      )}
-                    </div>
-
-                    {!collapsedNodes.has("grp-iterations") &&
-                      snapshot.iterations.length > 0 && (
-                        <div className="at-border-subtle ml-4 border-l pl-1">
-                          {[...snapshot.iterations]
-                            .sort((a, b) => b.number - a.number)
-                            .map((iter) => {
-                              const iterKey = `iter-${iter.id}`;
-                              const iterCollapsed = collapsedNodes.has(iterKey);
-                              const allIterPages = listIterationPages(iter);
-                              const phaseGroups =
-                                iter.phaseSnapshots &&
-                                iter.phaseSnapshots.length > 0
-                                  ? [...iter.phaseSnapshots]
-                                      .sort((a, b) => a.order - b.order)
-                                      .map((ph) => ({
-                                        id: ph.id,
-                                        label: ph.label,
-                                        pages: iter.pagesByPhase?.[ph.id] ?? [],
-                                      }))
-                                  : Object.entries(iter.pagesByPhase ?? {}).map(
-                                      ([phId, pgs]) => ({
-                                        id: phId,
-                                        label:
-                                          snapshot.playbook.phases.find(
-                                            (p) => p.id === phId,
-                                          )?.label ?? phId,
-                                        pages: pgs,
-                                      }),
-                                    );
-                              const isIterActive =
-                                activeView.kind === "iterations" &&
-                                activeView.iterationId === iter.id &&
-                                !activeView.iterationPhase &&
-                                !activeView.pageSlug;
-
-                              return (
-                                <div key={iter.id}>
-                                  {/* biome-ignore lint/a11y/noStaticElementInteractions: expandable iteration row */}
-                                  {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner toggle button handles keyboard activation */}
-                                  <div
-                                    onClick={() =>
-                                      onSelectView(
-                                        {
-                                          kind: "iterations",
-                                          iterationId: iter.id,
-                                        },
-                                        activePhase,
-                                      )
-                                    }
-                                    style={
-                                      isIterActive
-                                        ? {
-                                            backgroundColor:
-                                              "var(--accent-subtle)",
-                                            color: "var(--text-default)",
-                                            boxShadow:
-                                              "inset 2px 0 0 var(--accent-bg)",
-                                          }
-                                        : undefined
-                                    }
-                                    className={`flex cursor-pointer items-center justify-between gap-1 py-1 pr-2 pl-1 text-xs transition ${
-                                      isIterActive
-                                        ? "font-semibold"
-                                        : "at-text-support hover:opacity-80"
-                                    }`}
-                                  >
-                                    <div className="flex min-w-0 items-center gap-1">
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          toggleNode(iterKey);
-                                        }}
-                                        className="at-text-muted flex h-3.5 w-3.5 shrink-0 items-center justify-center"
-                                        aria-label={`Toggle Iteration #${iter.number}`}
-                                      >
-                                        {iterCollapsed ? (
-                                          <ChevronRight className="h-3 w-3" />
-                                        ) : (
-                                          <ChevronDown className="h-3 w-3" />
-                                        )}
-                                      </button>
-                                      <span className="truncate font-mono text-[11px]">
-                                        Iteration #{iter.number}
-                                      </span>
-                                    </div>
-                                    <span className="at-text-muted shrink-0 font-mono text-[10px]">
-                                      {allIterPages.length}
-                                    </span>
-                                  </div>
-
-                                  {!iterCollapsed && (
-                                    <div className="at-border-subtle ml-3.5 border-l pl-1">
-                                      {phaseGroups
-                                        .filter((g) => g.pages.length > 0)
-                                        .map((group) => {
-                                          const groupKey = `${iterKey}-${group.id}`;
-                                          const groupCollapsed =
-                                            collapsedNodes.has(groupKey);
-                                          const isGroupActive =
-                                            activeView.kind === "iterations" &&
-                                            activeView.iterationId ===
-                                              iter.id &&
-                                            activeView.iterationPhase ===
-                                              group.id &&
-                                            !activeView.pageSlug;
-                                          return (
-                                            <div key={group.id}>
-                                              {/* biome-ignore lint/a11y/noStaticElementInteractions: expandable archived phase row */}
-                                              {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner toggle button handles keyboard activation */}
-                                              <div
-                                                onClick={() =>
-                                                  onSelectView(
-                                                    {
-                                                      kind: "iterations",
-                                                      iterationId: iter.id,
-                                                      iterationPhase: group.id,
-                                                    },
-                                                    activePhase,
-                                                  )
-                                                }
-                                                style={
-                                                  isGroupActive
-                                                    ? {
-                                                        backgroundColor:
-                                                          "var(--accent-subtle)",
-                                                        color:
-                                                          "var(--text-default)",
-                                                        boxShadow:
-                                                          "inset 2px 0 0 var(--accent-bg)",
-                                                      }
-                                                    : undefined
-                                                }
-                                                className={`flex cursor-pointer items-center justify-between gap-1 py-1 pr-2 pl-1 text-[11px] transition ${
-                                                  isGroupActive
-                                                    ? "font-semibold"
-                                                    : "at-text-muted font-medium hover:opacity-80"
-                                                }`}
-                                              >
-                                                <div className="flex min-w-0 items-center gap-1">
-                                                  <button
-                                                    type="button"
-                                                    onClick={(e) => {
-                                                      e.stopPropagation();
-                                                      toggleNode(groupKey);
-                                                    }}
-                                                    className="flex h-3.5 w-3.5 shrink-0 items-center justify-center"
-                                                    aria-label={`Toggle ${group.label}`}
-                                                  >
-                                                    {groupCollapsed ? (
-                                                      <ChevronRight className="h-3 w-3 shrink-0" />
-                                                    ) : (
-                                                      <ChevronDown className="h-3 w-3 shrink-0" />
-                                                    )}
-                                                  </button>
-                                                  <span className="truncate">
-                                                    {group.label}
-                                                  </span>
-                                                </div>
-                                                <span className="shrink-0 font-mono text-[10px]">
-                                                  {group.pages.length}
-                                                </span>
-                                              </div>
-                                              {!groupCollapsed && (
-                                                <div className="at-border-subtle ml-3 border-l pl-1">
-                                                  {group.pages.map((p) => {
-                                                    const isPageActive =
-                                                      activeView.kind ===
-                                                        "iterations" &&
-                                                      activeView.iterationId ===
-                                                        iter.id &&
-                                                      activeView.pageSlug ===
-                                                        p.slug;
-                                                    return (
-                                                      <button
-                                                        key={p.slug}
-                                                        type="button"
-                                                        onClick={() =>
-                                                          onSelectView(
-                                                            {
-                                                              kind: "iterations",
-                                                              iterationId:
-                                                                iter.id,
-                                                              pageSlug: p.slug,
-                                                            },
-                                                            activePhase,
-                                                          )
-                                                        }
-                                                        style={
-                                                          isPageActive
-                                                            ? {
-                                                                backgroundColor:
-                                                                  "var(--accent-subtle)",
-                                                                color:
-                                                                  "var(--text-default)",
-                                                                boxShadow:
-                                                                  "inset 2px 0 0 var(--accent-bg)",
-                                                              }
-                                                            : undefined
-                                                        }
-                                                        className={`flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 pl-2 text-left text-[11px] transition ${
-                                                          isPageActive
-                                                            ? "font-semibold"
-                                                            : "at-text-support hover:opacity-80"
-                                                        }`}
-                                                      >
-                                                        <FileText className="at-text-muted h-3 w-3 shrink-0" />
-                                                        <span className="truncate">
-                                                          {p.title}
-                                                        </span>
-                                                      </button>
-                                                    );
-                                                  })}
-                                                </div>
-                                              )}
-                                            </div>
-                                          );
-                                        })}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                        </div>
-                      )}
-                  </div>
-
                   <div
-                    className="at-text-muted mt-2 truncate px-2 pb-1 font-mono text-[10px] font-bold tracking-wider uppercase"
+                    className="at-text-muted mt-1 truncate px-2 pb-1 font-mono text-[10px] font-bold tracking-wider uppercase"
                     title="The Playbook of this initiative"
                   >
                     {snapshot.playbook.name}
@@ -1743,6 +1440,363 @@ export function PhaseOutline({
                       })}
                     </div>
                   )}
+
+                  <div className="at-border-subtle mt-2 border-t pt-2">
+                    {!isStaticReadOnlyMode() && (
+                      <AgentsNav
+                        activeView={activeView}
+                        onSelect={(v) => onSelectView(v, activePhase)}
+                        collapsedNodes={collapsedNodes}
+                        onToggle={toggleNode}
+                      />
+                    )}
+
+                    {/* Atelier Impact */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSelectView({ kind: "impact" }, activePhase)
+                      }
+                      style={
+                        activeView.kind === "impact"
+                          ? {
+                              backgroundColor: "var(--accent-subtle)",
+                              color: "var(--text-default)",
+                              boxShadow: "inset 2px 0 0 var(--accent-bg)",
+                            }
+                          : undefined
+                      }
+                      className={`flex w-full cursor-pointer items-center justify-between gap-1.5 py-1.5 pr-2 pl-2 text-left text-xs transition ${
+                        activeView.kind === "impact"
+                          ? "font-semibold"
+                          : "at-text-support font-medium hover:opacity-80"
+                      }`}
+                      data-atelier-component="impact-nav"
+                    >
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="inline-block h-4 w-4 shrink-0" />
+                        <BarChart3
+                          className="h-3.5 w-3.5 shrink-0"
+                          style={{ color: "var(--accent-text)" }}
+                        />
+                        <span className="truncate">Atelier Impact</span>
+                      </span>
+                      {snapshot.impact && (
+                        <span
+                          className="at-subtle shrink-0 border px-1 py-0.2 font-mono text-[10px]"
+                          style={
+                            snapshot.impact.outcome === "validated"
+                              ? {
+                                  backgroundColor: "var(--positive-subtle)",
+                                  color: "var(--positive-text)",
+                                }
+                              : snapshot.impact.outcome === "partial"
+                                ? {
+                                    backgroundColor: "var(--warn-subtle)",
+                                    borderColor: "var(--warn-border)",
+                                    color: "var(--warn-text)",
+                                  }
+                                : undefined
+                          }
+                        >
+                          {snapshot.impact.metCount}/
+                          {snapshot.impact.evaluatedCount}
+                        </span>
+                      )}
+                    </button>
+
+                    {/* Archive / Iterations expandable hierarchy */}
+                    <div>
+                      {/* biome-ignore lint/a11y/noStaticElementInteractions: expandable archive root row */}
+                      {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner toggle button handles keyboard activation */}
+                      <div
+                        onClick={() =>
+                          onSelectView({ kind: "iterations" }, activePhase)
+                        }
+                        style={
+                          activeView.kind === "iterations" &&
+                          !activeView.iterationId
+                            ? {
+                                backgroundColor: "var(--accent-subtle)",
+                                color: "var(--text-default)",
+                                boxShadow: "inset 2px 0 0 var(--accent-bg)",
+                              }
+                            : undefined
+                        }
+                        className={`flex cursor-pointer items-center justify-between gap-1.5 py-1.5 pr-2 pl-2 text-xs transition ${
+                          activeView.kind === "iterations" &&
+                          !activeView.iterationId
+                            ? "font-semibold"
+                            : "at-text-support font-medium hover:opacity-80"
+                        }`}
+                        data-atelier-component="iterations-nav"
+                      >
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleNode(UNFOLDED_ITERATIONS);
+                            }}
+                            className="at-text-muted flex h-4 w-4 shrink-0 items-center justify-center hover:opacity-80"
+                            aria-label="Toggle iterations"
+                          >
+                            {snapshot.iterations.length > 0 ? (
+                              collapsedNodes.has(UNFOLDED_ITERATIONS) ? (
+                                <ChevronDown className="h-3 w-3" />
+                              ) : (
+                                <ChevronRight className="h-3 w-3" />
+                              )
+                            ) : null}
+                          </button>
+                          <Archive
+                            className="h-3.5 w-3.5 shrink-0"
+                            style={{ color: "var(--accent-text)" }}
+                          />
+                          <span className="truncate">Iterations</span>
+                        </div>
+                        {snapshot.iterations.length > 0 && (
+                          <span className="at-subtle shrink-0 border px-1 py-0.2 font-mono text-[10px]">
+                            {snapshot.iterations.length}
+                          </span>
+                        )}
+                      </div>
+
+                      {collapsedNodes.has(UNFOLDED_ITERATIONS) &&
+                        snapshot.iterations.length > 0 && (
+                          <div className="at-border-subtle ml-4 border-l pl-1">
+                            {[...snapshot.iterations]
+                              .sort((a, b) => b.number - a.number)
+                              .map((iter) => {
+                                const iterKey = `iter-${iter.id}`;
+                                const iterCollapsed = !collapsedNodes.has(
+                                  unfoldedIteration(iter.id),
+                                );
+                                const allIterPages = listIterationPages(iter);
+                                const phaseGroups =
+                                  iter.phaseSnapshots &&
+                                  iter.phaseSnapshots.length > 0
+                                    ? [...iter.phaseSnapshots]
+                                        .sort((a, b) => a.order - b.order)
+                                        .map((ph) => ({
+                                          id: ph.id,
+                                          label: ph.label,
+                                          pages:
+                                            iter.pagesByPhase?.[ph.id] ?? [],
+                                        }))
+                                    : Object.entries(
+                                        iter.pagesByPhase ?? {},
+                                      ).map(([phId, pgs]) => ({
+                                        id: phId,
+                                        label:
+                                          snapshot.playbook.phases.find(
+                                            (p) => p.id === phId,
+                                          )?.label ?? phId,
+                                        pages: pgs,
+                                      }));
+                                const isIterActive =
+                                  activeView.kind === "iterations" &&
+                                  activeView.iterationId === iter.id &&
+                                  !activeView.iterationPhase &&
+                                  !activeView.pageSlug;
+
+                                return (
+                                  <div key={iter.id}>
+                                    {/* biome-ignore lint/a11y/noStaticElementInteractions: expandable iteration row */}
+                                    {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner toggle button handles keyboard activation */}
+                                    <div
+                                      onClick={() =>
+                                        onSelectView(
+                                          {
+                                            kind: "iterations",
+                                            iterationId: iter.id,
+                                          },
+                                          activePhase,
+                                        )
+                                      }
+                                      style={
+                                        isIterActive
+                                          ? {
+                                              backgroundColor:
+                                                "var(--accent-subtle)",
+                                              color: "var(--text-default)",
+                                              boxShadow:
+                                                "inset 2px 0 0 var(--accent-bg)",
+                                            }
+                                          : undefined
+                                      }
+                                      className={`flex cursor-pointer items-center justify-between gap-1 py-1 pr-2 pl-1 text-xs transition ${
+                                        isIterActive
+                                          ? "font-semibold"
+                                          : "at-text-support hover:opacity-80"
+                                      }`}
+                                    >
+                                      <div className="flex min-w-0 items-center gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            toggleNode(
+                                              unfoldedIteration(iter.id),
+                                            );
+                                          }}
+                                          className="at-text-muted flex h-3.5 w-3.5 shrink-0 items-center justify-center"
+                                          aria-label={`Toggle Iteration #${iter.number}`}
+                                        >
+                                          {iterCollapsed ? (
+                                            <ChevronRight className="h-3 w-3" />
+                                          ) : (
+                                            <ChevronDown className="h-3 w-3" />
+                                          )}
+                                        </button>
+                                        <span className="truncate font-mono text-[11px]">
+                                          Iteration #{iter.number}
+                                        </span>
+                                      </div>
+                                      <span className="at-text-muted shrink-0 font-mono text-[10px]">
+                                        {allIterPages.length}
+                                      </span>
+                                    </div>
+
+                                    {!iterCollapsed && (
+                                      <div className="at-border-subtle ml-3.5 border-l pl-1">
+                                        {phaseGroups
+                                          .filter((g) => g.pages.length > 0)
+                                          .map((group) => {
+                                            const groupKey = `${iterKey}-${group.id}`;
+                                            const groupCollapsed =
+                                              collapsedNodes.has(groupKey);
+                                            const isGroupActive =
+                                              activeView.kind ===
+                                                "iterations" &&
+                                              activeView.iterationId ===
+                                                iter.id &&
+                                              activeView.iterationPhase ===
+                                                group.id &&
+                                              !activeView.pageSlug;
+                                            return (
+                                              <div key={group.id}>
+                                                {/* biome-ignore lint/a11y/noStaticElementInteractions: expandable archived phase row */}
+                                                {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner toggle button handles keyboard activation */}
+                                                <div
+                                                  onClick={() =>
+                                                    onSelectView(
+                                                      {
+                                                        kind: "iterations",
+                                                        iterationId: iter.id,
+                                                        iterationPhase:
+                                                          group.id,
+                                                      },
+                                                      activePhase,
+                                                    )
+                                                  }
+                                                  style={
+                                                    isGroupActive
+                                                      ? {
+                                                          backgroundColor:
+                                                            "var(--accent-subtle)",
+                                                          color:
+                                                            "var(--text-default)",
+                                                          boxShadow:
+                                                            "inset 2px 0 0 var(--accent-bg)",
+                                                        }
+                                                      : undefined
+                                                  }
+                                                  className={`flex cursor-pointer items-center justify-between gap-1 py-1 pr-2 pl-1 text-[11px] transition ${
+                                                    isGroupActive
+                                                      ? "font-semibold"
+                                                      : "at-text-muted font-medium hover:opacity-80"
+                                                  }`}
+                                                >
+                                                  <div className="flex min-w-0 items-center gap-1">
+                                                    <button
+                                                      type="button"
+                                                      onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        toggleNode(groupKey);
+                                                      }}
+                                                      className="flex h-3.5 w-3.5 shrink-0 items-center justify-center"
+                                                      aria-label={`Toggle ${group.label}`}
+                                                    >
+                                                      {groupCollapsed ? (
+                                                        <ChevronRight className="h-3 w-3 shrink-0" />
+                                                      ) : (
+                                                        <ChevronDown className="h-3 w-3 shrink-0" />
+                                                      )}
+                                                    </button>
+                                                    <span className="truncate">
+                                                      {group.label}
+                                                    </span>
+                                                  </div>
+                                                  <span className="shrink-0 font-mono text-[10px]">
+                                                    {group.pages.length}
+                                                  </span>
+                                                </div>
+                                                {!groupCollapsed && (
+                                                  <div className="at-border-subtle ml-3 border-l pl-1">
+                                                    {group.pages.map((p) => {
+                                                      const isPageActive =
+                                                        activeView.kind ===
+                                                          "iterations" &&
+                                                        activeView.iterationId ===
+                                                          iter.id &&
+                                                        activeView.pageSlug ===
+                                                          p.slug;
+                                                      return (
+                                                        <button
+                                                          key={p.slug}
+                                                          type="button"
+                                                          onClick={() =>
+                                                            onSelectView(
+                                                              {
+                                                                kind: "iterations",
+                                                                iterationId:
+                                                                  iter.id,
+                                                                pageSlug:
+                                                                  p.slug,
+                                                              },
+                                                              activePhase,
+                                                            )
+                                                          }
+                                                          style={
+                                                            isPageActive
+                                                              ? {
+                                                                  backgroundColor:
+                                                                    "var(--accent-subtle)",
+                                                                  color:
+                                                                    "var(--text-default)",
+                                                                  boxShadow:
+                                                                    "inset 2px 0 0 var(--accent-bg)",
+                                                                }
+                                                              : undefined
+                                                          }
+                                                          className={`flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 pl-2 text-left text-[11px] transition ${
+                                                            isPageActive
+                                                              ? "font-semibold"
+                                                              : "at-text-support hover:opacity-80"
+                                                          }`}
+                                                        >
+                                                          <FileText className="at-text-muted h-3 w-3 shrink-0" />
+                                                          <span className="truncate">
+                                                            {p.title}
+                                                          </span>
+                                                        </button>
+                                                      );
+                                                    })}
+                                                  </div>
+                                                )}
+                                              </div>
+                                            );
+                                          })}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        )}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

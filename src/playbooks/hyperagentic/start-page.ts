@@ -1,0 +1,118 @@
+import type { ClientSnapshot } from "../../client.ts";
+import { recordAnchor } from "../../client.ts";
+import {
+  type Iteration,
+  type Page,
+  type PlaybookPhase,
+  placeholdersIn,
+} from "../../model/index.ts";
+import { checkNeededFor } from "./decision-checks.ts";
+import type { Decision, ExecutablePlan, Question } from "./schemas.ts";
+
+/** Something that only the user can do. */
+export interface WaitingItem {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  /** Where to do it, inside the initiative. */
+  readonly path: string;
+}
+
+type StartPageData = Pick<
+  ClientSnapshot,
+  "initiative" | "playbook" | "pages" | "records" | "iterations"
+>;
+
+function recordsOf<T>(snapshot: StartPageData, collection: string): T[] {
+  return (snapshot.records[collection] ?? []).map((r) => r.data as T);
+}
+
+function planOf(snapshot: StartPageData): ExecutablePlan | undefined {
+  return recordsOf<ExecutablePlan>(snapshot, "plan")[0];
+}
+
+export function whatWaits(snapshot: StartPageData): readonly WaitingItem[] {
+  const decisions = recordsOf<Decision>(snapshot, "decisions");
+  const toCheck = decisions.filter((d) =>
+    ["reported", "missing"].includes(checkNeededFor(d) ?? ""),
+  ).length;
+  /** The page that shows a question, in the order of the pages. */
+  const pages = pagesByPhase(snapshot).flatMap((g) => g.pages);
+  const placeOf = (id: string) =>
+    pages.findIndex((p) =>
+      placeholdersIn(p.body).some((h) => h.kind === "question" && h.id === id),
+    );
+  const planPage = snapshot.pages.find((p) => p.pageType === "executable-plan");
+  return [
+    ...recordsOf<Question>(snapshot, "questions")
+      .filter((q) => q.status === "open")
+      .map((q) => ({ q, place: placeOf(q.id) }))
+      .sort((a, b) => a.place - b.place)
+      .map(({ q, place }) => ({
+        id: `question:${q.id}`,
+        kind: "Question",
+        title: q.title,
+        path: `${pages[place] ? `/pages/${pages[place].slug}` : "/views/questions"}#${recordAnchor(q.id)}`,
+      })),
+    ...(planOf(snapshot)?.steps ?? [])
+      .filter((s) => s.status === "blocked")
+      .map((s) => ({
+        id: `step:${s.id}`,
+        kind: "Failed step",
+        title: s.title,
+        path: planPage ? `/pages/${planPage.slug}` : "/phases/plan",
+      })),
+    ...decisions
+      .filter((d) => d.status === "proposed")
+      .map((d) => ({
+        id: `decision:${d.id}`,
+        kind: "Decision to accept",
+        title: d.title,
+        path: `/views/decisions#${recordAnchor(d.id)}`,
+      })),
+    ...(toCheck > 0
+      ? [
+          {
+            id: "decisions-to-check",
+            kind: "Decisions",
+            title: `${toCheck} without an approval that you confirmed`,
+            path: "/views/decisions",
+          },
+        ]
+      : []),
+  ];
+}
+
+/** Null if no plan has work left. */
+export function planInProgress(snapshot: StartPageData): {
+  readonly title: string;
+  readonly done: number;
+  readonly total: number;
+} | null {
+  const plan = planOf(snapshot);
+  const steps = plan?.steps ?? [];
+  const done = steps.filter((s) => s.status === "done").length;
+  return plan && done < steps.length
+    ? { title: plan.title, done, total: steps.length }
+    : null;
+}
+
+/** The enabled phases in their order, each with its pages. */
+export function pagesByPhase(snapshot: StartPageData): readonly {
+  readonly phase: PlaybookPhase;
+  readonly pages: readonly Page[];
+}[] {
+  return [...snapshot.playbook.phases]
+    .sort((a, b) => a.order - b.order)
+    .filter((p) => snapshot.initiative.enabledPhases.includes(p.id))
+    .map((phase) => ({
+      phase,
+      pages: snapshot.pages
+        .filter((p) => p.phase === phase.id)
+        .sort((a, b) => a.order - b.order),
+    }));
+}
+
+export function lastIteration(snapshot: StartPageData): Iteration | undefined {
+  return [...snapshot.iterations].sort((a, b) => b.number - a.number)[0];
+}

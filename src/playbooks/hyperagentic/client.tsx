@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   Archive,
   ArrowRight,
-  BarChart3,
   BookOpen,
   Check,
   CheckCircle2,
@@ -12,7 +11,6 @@ import {
   Clock,
   FileText,
   Flame,
-  Folder,
   Inbox,
   Link2,
   Maximize2,
@@ -89,6 +87,7 @@ import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
 import { PLAYBOOK_ID } from "./id.ts";
 import { isReview, lacksReview } from "./plan-review.ts";
 import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
+import { StartPage } from "./StartPage.tsx";
 import type {
   Approval,
   BuildReport,
@@ -3294,191 +3293,7 @@ function SourcesView({
 // --- 7. Playbook-Owned Top-Level Views (`playbooks-bring-their-own-views`) ---
 
 const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
-  initiativeHome: ({ snapshot, onOpenPhase, onOpenImpact }) => {
-    const enabledSet = new Set(snapshot.initiative.enabledPhases);
-    const activePhases = [...snapshot.playbook.phases]
-      .sort((a, b) => a.order - b.order)
-      .filter((p) => enabledSet.has(p.id));
-    const phaseStats = activePhases.map((ph) => ({
-      phase: ph,
-      pageCount: snapshot.pages.filter((p) => p.phase === ph.id).length,
-      completion: evaluatePhaseCompletion(ph, {
-        phase: ph.id,
-        pages: snapshot.pages,
-        records: snapshot.records,
-      }),
-    }));
-    const totalMet = phaseStats.reduce(
-      (sum, s) => sum + s.completion.metCount,
-      0,
-    );
-    const totalCriteria = phaseStats.reduce(
-      (sum, s) => sum + s.completion.totalCount,
-      0,
-    );
-    const overallPct =
-      totalCriteria === 0 ? 0 : Math.round((totalMet / totalCriteria) * 100);
-
-    return (
-      <div className="mx-auto max-w-4xl space-y-5 pb-8">
-        <div className="at-surface border p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <div className="at-text-muted font-mono text-[10px] tracking-wider uppercase">
-                Initiative · {snapshot.playbook.name}
-              </div>
-              <h1 className="mt-1 text-xl font-bold tracking-tight">
-                {snapshot.initiative.title}
-              </h1>
-              {snapshot.initiative.goal && (
-                <p className="at-text-support mt-2 text-sm leading-relaxed">
-                  {snapshot.initiative.goal}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={onOpenImpact}
-              className="at-btn-primary inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
-            >
-              <BarChart3 className="h-3.5 w-3.5" />
-              Atelier Impact ({snapshot.impact.metCount}/
-              {snapshot.impact.evaluatedCount})
-            </button>
-          </div>
-
-          <div className="mt-5 space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold">Completion criteria</span>
-              <span className="at-text-muted font-mono">
-                {totalMet} of {totalCriteria} ({overallPct}%)
-              </span>
-            </div>
-            <div className="at-subtle h-2 w-full overflow-hidden">
-              <div
-                className="h-full transition-all"
-                style={{
-                  width: `${overallPct}%`,
-                  backgroundColor:
-                    overallPct === 100
-                      ? "var(--positive-text)"
-                      : "var(--accent-bg)",
-                }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {snapshot.drift.driftedCount > 0 && (
-          <div
-            data-atelier-component="initiative-drift-panel"
-            className="flex flex-wrap items-center justify-between gap-3 border p-4 text-xs"
-            style={{
-              backgroundColor: "var(--warn-subtle)",
-              borderColor: "var(--warn-border)",
-              color: "var(--warn-text)",
-            }}
-          >
-            <div className="flex items-center gap-2 font-semibold">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>
-                {snapshot.drift.driftedCount} of {snapshot.drift.totalCount}{" "}
-                pages and records are drifted
-              </span>
-            </div>
-            <span className="font-mono text-[11px] opacity-85">
-              Choose Reconcile at the top to see them
-            </span>
-          </div>
-        )}
-
-        <div>
-          <div className="at-text-muted mb-2.5 font-mono text-[10px] font-bold tracking-wider uppercase">
-            Phases ({activePhases.length})
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {phaseStats.map(({ phase, pageCount, completion }) => (
-              <button
-                key={phase.id}
-                type="button"
-                onClick={() => onOpenPhase(phase.id)}
-                className="at-surface flex cursor-pointer flex-col justify-between border p-5 text-left transition hover:opacity-90"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 text-sm font-bold">
-                      <Folder
-                        className="h-4 w-4"
-                        style={{ color: "var(--accent-text)" }}
-                      />
-                      {phase.label}
-                    </span>
-                    <ArrowRight className="at-text-muted h-3.5 w-3.5 shrink-0" />
-                  </div>
-                  <p className="at-text-support mt-2 text-xs leading-relaxed">
-                    {phase.cover.goal}
-                  </p>
-                </div>
-                <div className="mt-4 flex items-center justify-between text-xs">
-                  <span className="at-text-muted font-mono">
-                    {pageCount} {pageCount === 1 ? "page" : "pages"}
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[11px] font-semibold"
-                    style={
-                      completion.percent === 100
-                        ? {
-                            backgroundColor: "var(--positive-subtle)",
-                            borderColor: "var(--positive-border)",
-                            color: "var(--positive-text)",
-                          }
-                        : {
-                            backgroundColor: "var(--bg-subtle)",
-                            borderColor: "var(--border-default)",
-                            color: "var(--text-support)",
-                          }
-                    }
-                  >
-                    <CheckCircle2 className="h-3 w-3" />
-                    {completion.metCount}/{completion.totalCount} (
-                    {completion.percent}%)
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <details className="at-surface border px-5 py-3.5 text-xs">
-          <summary className="cursor-pointer font-semibold select-none">
-            How the Playbook {snapshot.playbook.name} works
-          </summary>
-          <p className="at-text-support mt-2 leading-relaxed">
-            The plan is small and only has work that is not done yet. It says
-            what you want to achieve, what must always be true, how to check the
-            work, and how to measure whether it helped. After the work, a build
-            report says what came of it.
-          </p>
-          <ul className="at-text-muted mt-2 list-disc space-y-1 pl-4">
-            <li>
-              Each solution and decision belongs to a problem from Discover.
-            </li>
-            <li>
-              One-way doors, which are decisions that are hard to reverse, are
-              made before the plan.
-            </li>
-            <li>
-              Each invariant has a check that fails if somebody breaks it.
-            </li>
-            <li>
-              When pages are settled, close the iteration, so that the phases
-              only show open work.
-            </li>
-          </ul>
-        </details>
-      </div>
-    );
-  },
+  initiativeHome: StartPage,
 
   phaseCover: ({
     phase,
