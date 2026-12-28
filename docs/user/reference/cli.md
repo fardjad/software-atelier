@@ -214,6 +214,8 @@ If a name matches nothing, the command changes nothing and fails.
 
 Once recovery is active in a workspace, Atelier writes a change of several files into `.local/unfinished-change.json` before it replaces the files. If a process is killed or the power goes out, the next command, or the web app, finishes the change.
 
+If a disk error interrupts replacement, fix the error and run an Atelier command again to finish the save. Keep `.local/unfinished-change.json` for this. Once Atelier sets a conflict aside under `.local/unfinished/`, run `atelier validate` to see which files were saved, which are pending, and which no longer match. Compare them with the saved contents before removing the file from `unfinished/`.
+
 | Command             | What it does                                       | Options                       |
 | ------------------- | -------------------------------------------------- | ----------------------------- |
 | `recovery activate` | Turn recovery on for a workspace from this machine | `--stop`, `--wait`, `--force` |

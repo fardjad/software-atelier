@@ -10,7 +10,7 @@ dependsOn:
   - changes-to-an-old-revision-are-rejected
 title: Save changes completely or not at all
 summary: How Atelier can finish a change after a crash.
-updatedAt: 2026-12-28T11:34:24.591Z
+updatedAt: 2026-12-28T16:25:02.644Z
 ---
 
 Solves [A crash can save half a change](page:problem-half-saved).
@@ -37,3 +37,9 @@ Whoever plans it has to cover one more case: somebody changes a file, for exampl
 | Leave it | Nothing changes | None, but a half-saved change stays unnoticed |
 
 The files are only replaced in one place, so the first option covers all callers.
+
+## What is built
+
+Recovery is active in this workspace. Before Atelier replaces several files, it saves the whole change in one file. When an interrupted save is safe to finish, the next command or the web app finishes it.
+
+If somebody changed a file in between, Atelier keeps the prepared save in `.atelier/.local/unfinished/` and leaves the workspace files as they are. Validation names which files were saved, which are still pending, and which changed. Compare them with the saved contents and remove the saved change file after you resolve it. A saved change from a format Atelier cannot read is kept in the same folder.

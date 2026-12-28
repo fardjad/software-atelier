@@ -40,6 +40,11 @@ Pages are Markdown files, and records are JSON files. Each one has a file of its
     ├── signals.json               # signals with their tasks
     ├── inbox.json                 # messages from agents to you
     ├── write.lock
+    ├── recovery.json              # whether this machine has turned on recovery
+    ├── generation                 # changes when a multi-file save finishes or is set aside
+    ├── unfinished-change.json     # the prepared save, present while recovery may be needed
+    ├── unfinished/                # prepared saves set aside for manual repair
+    ├── handoff.json               # pauses new claims during recovery activation
     ├── agents/                    # your own settings, costs, and what agents did
     └── initiatives/<local name>/dependencies.json
 ```
@@ -111,14 +116,20 @@ Saving a drifted page does not clear the mark, because the new text can be about
 
 The web app, the controller, and each command are separate processes. Two things keep them from overwriting each other:
 
-- Every change takes a lock, `.local/write.lock`, so that one change finishes before the next one reads. The operating system releases it if a process crashes. A file is replaced in one step, so nobody reads half of it.
+- Every change takes a lock, `.local/write.lock`. The operating system releases it when the process exits.
 - Pages and records have a revision, which is made from their content. An agent sends the revision that it read when it saves (`--if-revision`), and the browser always does. If somebody else saved in between, Atelier refuses the change. A command without `--if-revision` replaces what is there.
+
+With recovery active, Atelier collects the files for a change before replacing any of them. A multi-file save prepares all the replacements and deletions in `.local/unfinished-change.json`. After the replacements reach disk, Atelier updates the generation and removes the prepared file. Readers that need several files check the generation and prepared file before and after the read. If a save overlaps the read, Atelier waits or retries.
+
+An error before preparation finishes leaves the workspace files as they were. An I/O error during replacement leaves the prepared file available so the next command or the web app can finish the save once the cause is fixed. The same recovery runs after a crash. If someone changed a file in the meantime, for example by switching branches, Atelier leaves the remaining files alone and sets the prepared change aside. [Validation explains what to check](../reference/cli.md#crash-recovery).
+
+Older processes write without checking for a prepared change. [Turn on crash recovery](../how-to/upgrade-a-workspace.md#turn-on-crash-recovery) from outside the controller so running work can finish and the old processes can stop before the new write path starts.
 
 ### Operations
 
 An operation is a complete piece of work that an agent does with one call. Core has `apply-change-set`, which saves edits to several pages and records together. Playbooks and extensions add their own in the same way.
 
-An operation can read the current state, apply a change set, and reconcile artifacts with what they depend on. It holds the lock from start to end, and checks a change set completely before it writes the first file. The files are still replaced one after the other, so a crash at that moment can leave only a part of them saved.
+An operation can read the current state, apply a change set, and reconcile artifacts with what they depend on. It holds the lock from start to end. With recovery active, reads inside the operation see its collected edits, and Atelier commits the whole operation when it returns. The same recovery rules apply if the process stops during replacement.
 
 ### Iterations
 
