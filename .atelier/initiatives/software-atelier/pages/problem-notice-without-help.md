@@ -1,11 +1,11 @@
 ---
 slug: problem-notice-without-help
-type: note
+type: problem-brief
 phase: discover
 order: 16
 title: A notice does not say what to do
 summary: '"No agent with the role editor is there" leaves you alone.'
-updatedAt: 2026-12-28T05:37:25.774Z
+updatedAt: 2026-12-28T10:17:48.799Z
 ---
 
 If no agent has the role that a task needs, the task waits, and Atelier says: "No agent with the role editor is there". You asked about this notice twice, because it does not say what you can do.
@@ -21,4 +21,4 @@ You comment on a page. The controller is stopped. Claude Code is connected, but 
 
 ## Continue
 
-The options and the open question are in [Say what you can do when a task waits](page:solution-notice-without-help).
+The options and the decision are in [Say what you can do when a task waits](page:solution-notice-without-help).

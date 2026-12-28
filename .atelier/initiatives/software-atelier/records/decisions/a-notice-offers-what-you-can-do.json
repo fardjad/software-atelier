@@ -8,6 +8,9 @@
     "rationale": "A notice that only names the problem leaves you alone with it.\n\n**Example:** you comment on a page, and only Claude Code is connected, as engineer. You choose Claude Code for this one comment, or open Agents and give it the role editor.\n\nAtelier does not give the task to somebody else by itself, because that would ignore the roles that you chose.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-notice-without-help"
+    ],
     "topic": "Signals and tasks",
     "dependsOn": [
       "tasks-wait-for-the-agent-you-chose",
@@ -26,5 +29,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:03:56.254Z"
+  "updatedAt": "2026-12-28T10:17:49.035Z"
 }

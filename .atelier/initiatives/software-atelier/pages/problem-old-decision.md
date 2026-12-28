@@ -1,12 +1,12 @@
 ---
 slug: problem-old-decision
-type: note
+type: problem-brief
 phase: discover
 order: 13
 title: Pages can keep an old decision
 summary: If a decision changes while it is applied, some pages can keep the
   earlier version.
-updatedAt: 2026-12-28T05:37:25.283Z
+updatedAt: 2026-12-28T10:17:47.585Z
 ---
 
 If you change a decision while an agent applies it, the agent stops at the next safe point. If you then choose **Accept and apply**, a new task corrects the pages that were already changed. If you only choose **Accept**, nobody corrects them.
@@ -22,4 +22,4 @@ A decision says that a claim ends after 30 minutes. An agent has already written
 
 ## Continue
 
-The options and the open question are in [Correct pages after a decision changed](page:solution-old-decision).
+The options and the decision are in [Correct pages after a decision changed](page:solution-old-decision).

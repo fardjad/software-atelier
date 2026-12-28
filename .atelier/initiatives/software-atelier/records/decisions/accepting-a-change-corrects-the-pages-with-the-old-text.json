@@ -8,6 +8,9 @@
     "rationale": "A page should never keep a version of a decision that nobody accepted.\n\n**Example:** one page already says that a claim ends after 30 minutes. You change the decision to 60 and choose Accept. An agent corrects this one page. Two other pages that the decision affects stay as they are until you apply it.\n\nThe price is that Accept starts work in this one case. Atelier knows the pages, because each task records what it changed.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-old-decision"
+    ],
     "topic": "Decisions",
     "dependsOn": [
       "work-restarts-when-its-decision-changes",
@@ -25,5 +28,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:04:42.081Z"
+  "updatedAt": "2026-12-28T10:17:47.787Z"
 }

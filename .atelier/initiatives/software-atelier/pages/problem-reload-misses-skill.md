@@ -1,11 +1,11 @@
 ---
 slug: problem-reload-misses-skill
-type: note
+type: problem-brief
 phase: discover
 order: 18
 title: A reload sometimes misses a new skill
 summary: Seen in 2 of 36 reloads under heavy load. The cause is not known.
-updatedAt: 2026-12-28T05:37:26.261Z
+updatedAt: 2026-12-28T10:17:49.790Z
 ---
 
 You can reload an agent so that it finds new skills and servers and keeps its context. Under heavy load, the skill or the tools of a new server were missing after 2 of 36 reloads.
@@ -22,4 +22,4 @@ You add a skill for commit messages and click **Reload**. The agent works on wit
 
 ## Continue
 
-The options and the open question are in [Make a reload reliable](page:solution-reload-misses-skill).
+The options and the decision are in [Make a reload reliable](page:solution-reload-misses-skill).

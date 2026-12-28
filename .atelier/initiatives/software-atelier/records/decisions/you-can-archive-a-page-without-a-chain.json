@@ -8,6 +8,9 @@
     "rationale": "Such a page would otherwise stay open forever, because only a finished chain or a finished step settles a page.\n\n**Example:** everything on \"Find your way\" is built, but it was never in a plan. You add it with one click. A button that marks a page as done would be one more state that somebody sets by hand.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-visible-chain"
+    ],
     "topic": "Drift and iterations",
     "dependsOn": [
       "you-choose-the-pages-of-an-iteration",
@@ -25,5 +28,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:00:48.110Z"
+  "updatedAt": "2026-12-28T10:17:45.591Z"
 }

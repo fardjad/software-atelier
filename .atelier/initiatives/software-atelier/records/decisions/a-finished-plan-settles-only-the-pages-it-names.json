@@ -8,6 +8,9 @@
     "rationale": "Closing an iteration should not offer to archive unrelated work. Answering a question about a problem still leaves the work to do.\n\n**Example:** a plan solves two problems. The steps of the first one are done, so you can archive it, while the second one is still in work.\n\nAt first, the pages had to wait for the whole plan. You changed that when you asked for chains.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-settled-too-early"
+    ],
     "topic": "Drift and iterations",
     "dependsOn": [
       "pages-are-open-or-aligned-or-settled",
@@ -24,5 +27,5 @@
       "at": "2026-12-28T06:08:08.704Z"
     }
   },
-  "updatedAt": "2026-12-28T06:11:24.283Z"
+  "updatedAt": "2026-12-28T10:17:46.277Z"
 }

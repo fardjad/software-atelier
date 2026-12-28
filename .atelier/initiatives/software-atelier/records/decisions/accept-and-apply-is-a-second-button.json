@@ -8,6 +8,9 @@
     "rationale": "You can accept several related decisions before any work starts, and today's workflow does not change.\n\nThe exception came later, with your answer about pages that keep an old decision. See [Accepting a change corrects the pages with the old text](/initiatives/software-atelier/views/decisions#record-accepting-a-change-corrects-the-pages-with-the-old-text).",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-old-decision"
+    ],
     "topic": "Decisions",
     "dependsOn": [
       "you-can-choose-the-agent-for-a-task",
@@ -25,5 +28,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:04:42.414Z"
+  "updatedAt": "2026-12-28T10:17:48.043Z"
 }

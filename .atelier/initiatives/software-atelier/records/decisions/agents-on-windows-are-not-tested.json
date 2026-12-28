@@ -8,6 +8,9 @@
     "rationale": "A solution needs native calls and a machine with Windows for the tests.\n\n**Example:** a development server that an agent started keeps its port on Windows. The documentation now warns about it.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-windows-commands"
+    ],
     "topic": "Roles and running agents",
     "dependsOn": [
       "built-in-agents-embed-the-pi-sdk"
@@ -24,5 +27,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:07:24.730Z"
+  "updatedAt": "2026-12-28T10:17:50.916Z"
 }

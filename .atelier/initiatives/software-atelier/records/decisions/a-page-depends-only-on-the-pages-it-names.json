@@ -8,6 +8,9 @@
     "rationale": "A changed problem should mark its own chain as drifted, and no other.\n\n**Example:** there are ten problems with ten discussions, and you correct a sentence in one problem. Only its discussion is drifted. Before, all ten were, because `phaseFlow` connects every top page of a phase with every top page of the next.\n\nThe price: if a discussion builds on a second problem, it has to name that one too.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-visible-chain"
+    ],
     "topic": "Drift and iterations",
     "dependsOn": [
       "playbooks-define-when-a-page-is-aligned"
@@ -24,5 +27,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:00:48.377Z"
+  "updatedAt": "2026-12-28T10:17:45.311Z"
 }

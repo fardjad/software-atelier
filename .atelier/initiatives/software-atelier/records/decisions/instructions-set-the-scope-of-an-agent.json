@@ -8,6 +8,10 @@
     "rationale": "This is much simpler, and an agent with shell access could get around checks in Atelier anyway. It replaces the earlier decision that operations check capabilities. The check that an accepted decision links to your approval stays.",
     "reversalCost": "one-way",
     "status": "accepted",
+    "problems": [
+      "problem-no-permissions"
+    ],
+    "noWork": true,
     "topic": "Roles and running agents",
     "dependsOn": [
       "core-and-playbooks-register-operations"
@@ -22,7 +26,14 @@
       "quote": "No, only capabilities and instances",
       "at": "2026-12-27T22:38:29.187Z",
       "answeredIn": "browser"
+    },
+    "noWorkApproval": {
+      "kind": "question",
+      "id": "q-models-and-work",
+      "quote": "Save all proposals",
+      "at": "2026-12-28T11:04:57.413Z",
+      "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T05:30:06.443Z"
+  "updatedAt": "2026-12-28T11:05:22.721Z"
 }

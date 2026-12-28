@@ -8,6 +8,9 @@
     "rationale": "Atelier showed problems, discussions, and the plan, but not which of them belong together or what is missing. **Example:** a problem was decided, and nobody noticed that no step in the plan solves it.\n\nThe list shows what to do next, the line shows where a page belongs, and the sidebar shows the parts of one problem together. The list replaces the one in What is left, which was written by hand.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-visible-chain"
+    ],
     "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "you-choose-the-pages-of-an-iteration"
@@ -24,5 +27,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T05:52:32.848Z"
+  "updatedAt": "2026-12-28T10:17:44.518Z"
 }

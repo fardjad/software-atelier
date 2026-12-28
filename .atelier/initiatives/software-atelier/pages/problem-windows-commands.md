@@ -1,11 +1,11 @@
 ---
 slug: problem-windows-commands
-type: note
+type: problem-brief
 phase: discover
 order: 20
 title: Commands keep running on Windows
 summary: Atelier does not find commands that an agent left in the background.
-updatedAt: 2026-12-28T05:37:26.136Z
+updatedAt: 2026-12-28T10:17:50.713Z
 ---
 
 When an agent stops, Atelier ends the commands that it started. On Windows, it does not find those that run in the background.
@@ -22,4 +22,4 @@ An agent starts a development server in the background to try a change. You stop
 
 ## Continue
 
-The options and the open question are in [Support for agents on Windows](page:solution-windows-commands).
+The options and the decision are in [Support for agents on Windows](page:solution-windows-commands).

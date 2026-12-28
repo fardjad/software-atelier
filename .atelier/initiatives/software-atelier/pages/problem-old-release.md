@@ -1,11 +1,11 @@
 ---
 slug: problem-old-release
-type: note
+type: problem-brief
 phase: discover
 order: 11
 title: The published version is old
 summary: Version 0.2.0 on npm has the old names and commands.
-updatedAt: 2026-12-28T06:06:55.751Z
+updatedAt: 2026-12-28T10:17:46.586Z
 ---
 
 Version 0.2.0 on npm still has the old names, commands, and data format. The work since then is on GitHub, but not in a release.
@@ -22,4 +22,4 @@ Version 0.2.0 on npm still has the old names, commands, and data format. The wor
 
 ## Continue
 
-The options and the open question are in [When to release version 0.3.0](page:solution-old-release).
+The options and the decision are in [When to release version 0.3.0](page:solution-old-release).

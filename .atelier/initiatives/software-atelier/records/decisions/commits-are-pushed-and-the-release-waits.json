@@ -8,6 +8,9 @@
     "rationale": "The work is safe on GitHub, and the version can wait.\n\n**Example:** the release workflow starts, finds that the tag for 0.2.0 exists, and publishes nothing.\n\nThis is about these commits only. A later push needs its own request.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-old-release"
+    ],
     "affectsNoPage": false,
     "topic": "Commands and upgrades",
     "dependsOn": [
@@ -25,5 +28,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:06:54.608Z"
+  "updatedAt": "2026-12-28T10:17:46.834Z"
 }

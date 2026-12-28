@@ -1,6 +1,6 @@
 ---
 slug: problem-no-permissions
-type: note
+type: problem-brief
 phase: discover
 order: 14
 dependsOn:
@@ -8,7 +8,7 @@ dependsOn:
   - instructions-set-the-scope-of-an-agent
 title: Every agent can do everything
 summary: Only instructions keep an agent to its work.
-updatedAt: 2026-12-28T05:37:25.658Z
+updatedAt: 2026-12-28T10:17:48.331Z
 ---
 
 Any agent that can run the CLI can use every command. An agent that should correct a word can also delete a page, change a plan, or close an iteration. Only its instructions stop it.
@@ -24,4 +24,4 @@ This matters more when a smaller model does routine work, because it is more lik
 
 ## Continue
 
-The options and the open question are in [Limit what an agent can change](page:solution-no-permissions).
+The options and the decision are in [Limit what an agent can change](page:solution-no-permissions).

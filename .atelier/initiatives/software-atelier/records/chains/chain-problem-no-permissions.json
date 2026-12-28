@@ -1,0 +1,11 @@
+{
+  "id": "chain-problem-no-permissions",
+  "collection": "chains",
+  "data": {
+    "id": "chain-problem-no-permissions",
+    "problem": "problem-no-permissions",
+    "needsModel": false,
+    "updatedAt": "2026-12-28T11:05:20.481Z"
+  },
+  "updatedAt": "2026-12-28T11:05:20.481Z"
+}

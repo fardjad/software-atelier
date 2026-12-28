@@ -1,11 +1,11 @@
 ---
 slug: problem-grilling-visibility
-type: note
+type: problem-brief
 phase: discover
 order: 23
 title: Grilling results are easy to miss
 summary: The agents look finished even when the grilling needs your answer.
-updatedAt: 2026-12-28T06:43:13.504Z
+updatedAt: 2026-12-28T10:17:52.253Z
 ---
 
 When the agents stop working, you should be able to tell what they found, what they changed and whether they need you. Today you can miss all three.

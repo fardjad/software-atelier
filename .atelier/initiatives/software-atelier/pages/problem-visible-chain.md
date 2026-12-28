@@ -1,11 +1,11 @@
 ---
 slug: problem-visible-chain
-type: note
+type: problem-brief
 phase: discover
 order: 10
 title: The way from a problem to its solution is not visible
 summary: You cannot see what belongs to a problem, or what is missing.
-updatedAt: 2026-12-28T05:46:46.013Z
+updatedAt: 2026-12-28T10:17:44.326Z
 ---
 
 You can see all problems, all discussions, and the plan. But you cannot see which of them belong together, or what is missing on the way from a problem to finished work.
@@ -23,4 +23,4 @@ You can see all problems, all discussions, and the plan. But you cannot see whic
 
 ## Continue
 
-The proposal and three open questions are in [Show the chain of each problem](page:solution-visible-chain).
+The proposal and the decisions are in [Show the chain of each problem](page:solution-visible-chain).

@@ -8,6 +8,9 @@
     "rationale": "A change that belongs together should never stay half saved without anybody noticing.\n\n**Example:** you accept a decision that changes three pages, and the power goes out after the first page. At the next start, Atelier replaces the other two.\n\nThe price is that each change of several files writes its data twice. Only reporting it would leave the repair to you or an agent.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-half-saved"
+    ],
     "topic": "Pages and records",
     "dependsOn": [
       "one-command-can-make-several-edits"
@@ -24,5 +27,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:01:18.569Z"
+  "updatedAt": "2026-12-28T10:17:47.337Z"
 }

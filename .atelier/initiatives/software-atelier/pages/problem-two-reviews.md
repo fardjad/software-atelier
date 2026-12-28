@@ -1,11 +1,11 @@
 ---
 slug: problem-two-reviews
-type: note
+type: problem-brief
 phase: discover
 order: 17
 title: Two reviews at the same time
 summary: Only the findings of the first review go back by themselves.
-updatedAt: 2026-12-28T05:37:26.515Z
+updatedAt: 2026-12-28T10:17:49.273Z
 ---
 
 The findings of a review go back to the agents that did the steps. If two reviews find something in the same step at the same time, only the findings of the first go back. The second waits for your click.
@@ -21,4 +21,4 @@ One review checks the code, and another one the documentation. Both find a probl
 
 ## Continue
 
-The options and the open question are in [Send the findings of several reviews](page:solution-two-reviews).
+The options and the decision are in [Send the findings of several reviews](page:solution-two-reviews).

@@ -1,13 +1,13 @@
 ---
 slug: problem-settled-too-early
-type: note
+type: problem-brief
 phase: discover
 order: 15
 dependsOn:
   - a-finished-plan-settles-only-the-pages-it-names
 title: Pages about open work count as settled
 summary: The state comes from the last plan, and not from what is still open.
-updatedAt: 2026-12-28T05:39:39.066Z
+updatedAt: 2026-12-28T10:17:46.068Z
 ---
 
 A page is settled when the last plan is finished, whatever the page says. This also applies to pages that were written after the plan, and to pages with an open question.

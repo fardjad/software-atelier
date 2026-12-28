@@ -1,0 +1,38 @@
+{
+  "id": "q-models-and-work",
+  "collection": "questions",
+  "data": {
+    "id": "q-models-and-work",
+    "phase": "discuss",
+    "title": "Which problems need a model, and which end without work",
+    "prompt": "Each problem now has a chain, and two facts are missing in most of them. Nobody has said yet if the problem needs a model, and if your decision ends the chain without work.\n\n**A model** describes the parts, terms, or states of a solution before somebody builds it. If a problem needs one, its chain shows a gap until the model exists. **Example:** for large outputs, a diagram would show where Atelier cuts the output, removes secrets, and stores the full text. For the notice, two buttons need no diagram.\n\n**No work** means that you decided to change nothing. The chain is then finished, and the next iteration takes it. You can take the problem up again later.\n\nThis is what I propose:\n\n| Problem | Model | Ends without work | Why |\n| --- | --- | --- | --- |\n| The way from a problem to its solution is not visible | No | No | The plan is almost done, and it did not need one |\n| The published version is old | No | No | npm still has the old names. If the chain ended, the problem would move into the archive although it is only half solved |\n| A crash can save half a change | No | No | It changes one place: write the whole change into one file first, then replace the files |\n| Pages can keep an old decision | No | No | The stopped task already records which pages it changed |\n| Every agent can do everything | No | **Yes** | You kept instructions as the only limit for now, so nothing changes |\n| Pages about open work count as settled | No | No | It is part of the plan that is almost done |\n| A notice does not say what to do | No | No | Two buttons that open what exists already |\n| Two reviews at the same time | No | No | One more rule for when findings go back |\n| A reload sometimes misses a new skill | No | No | The cause has to be found first |\n| Lost comments are only visible on their page | No | No | One search, used in three places |\n| Commands keep running on Windows | No | No | A sentence in the documentation is still missing |\n| Large outputs fill the context | **Yes** | No | It has several new parts, and four points are still open |\n| A long task gets slow and expensive | No | No | Only the instructions of the architect change |\n\n\"Grilling results are easy to miss\" is not in the table, because it has no discussion yet.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "all",
+        "label": "Save all proposals",
+        "description": "The chain of \"Large outputs fill the context\" then says that a model is missing. \"Every agent can do everything\" is finished and can go into the next iteration. For the other open problems, steps in the plan come next.",
+        "recommended": true
+      },
+      {
+        "id": "change",
+        "label": "Save them with changes",
+        "description": "Write what should be different, for example: \"A crash can save half a change needs a model\". I save the rest as proposed."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T11:04:57.413Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T10:17:53.182Z",
+    "updatedAt": "2026-12-28T11:04:57.413Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T11:04:57.581Z"
+}

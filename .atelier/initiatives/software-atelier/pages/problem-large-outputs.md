@@ -1,11 +1,11 @@
 ---
 slug: problem-large-outputs
-type: note
+type: problem-brief
 phase: discover
 order: 21
 title: Large outputs fill the context
 summary: Up to 50 KB of each command output stay in the context of an agent.
-updatedAt: 2026-12-28T05:37:26.637Z
+updatedAt: 2026-12-28T10:17:51.164Z
 ---
 
 A long command output stays in the context of the agent. Each further turn sends it to the model again, so it costs money and leaves less room for the work.
@@ -22,4 +22,4 @@ A test run prints 40,000 lines with three failures. The agent needs three names 
 
 ## Continue
 
-The options and the open question are in [Shorter outputs for agents](page:solution-output-guards).
+The options and the decision are in [Shorter outputs for agents](page:solution-output-guards).

@@ -1,11 +1,11 @@
 ---
 slug: problem-long-task-context
-type: note
+type: problem-brief
 phase: discover
 order: 22
 title: A long task gets slow and expensive
 summary: The context of an agent grows during a long task.
-updatedAt: 2026-12-28T05:37:26.370Z
+updatedAt: 2026-12-28T10:17:51.725Z
 ---
 
 Each turn of an agent sends its whole context to the model. In a long task, most of it is about work that is already done.
@@ -22,4 +22,4 @@ A plan step renames a word in 80 files. For the last file, the agent still sends
 
 ## Continue
 
-The options and the open question are in [A fresh context during a long task](page:solution-long-task-context).
+The options and the decision are in [A fresh context during a long task](page:solution-long-task-context).

@@ -8,6 +8,9 @@
     "rationale": "The context of an agent grows with each turn, and each turn sends all of it to the model.\n\n**Example:** a word has to change in 80 files. The architect writes four steps with 20 files each. For the last file, the agent then sends what it read for 19 files, and not for 79.\n\nThe price is more steps in the plan and more handovers. An agent that clears its own context could forget something that it did not write down.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-long-task-context"
+    ],
     "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "each-plan-step-has-its-own-task",
@@ -25,5 +28,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:02:50.073Z"
+  "updatedAt": "2026-12-28T10:17:51.961Z"
 }

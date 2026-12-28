@@ -5,7 +5,7 @@ phase: discuss
 order: 5
 title: Find your way in the workspace
 summary: Why the workspace is hard to navigate, and how to put current work first.
-updatedAt: 2026-12-28T05:30:19.983Z
+updatedAt: 2026-12-28T10:17:52.956Z
 ---
 
 **Everything on this page is built.** You chose all four changes and the twelve topics. The text below describes the state before that.
@@ -46,7 +46,7 @@ You said that the content is hard to navigate and to understand. I looked at eac
 ## What stays
 
 - All pages, decisions, and iterations keep their text and their address.
-- The page [What is left](page:open-problems) stays the one list of open work.
+- The page [What is left](page:open-problems) stays the one list of open work. Since each problem has a chain, the view **Chains** in Discover is this list.
 - The first two changes also apply to other initiatives. The sidebar belongs to Core. The start page and the list of decisions belong to the embedded Playbook.
 
 ## The topics

@@ -8,6 +8,9 @@
     "rationale": "Otherwise such a chain would show a gap in the plan forever, or a group for later would grow.\n\n**Example:** if you leave the commands on Windows as they are, the problem and its discussion move into the iteration. The search still finds them.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-visible-chain"
+    ],
     "topic": "Drift and iterations",
     "dependsOn": [
       "you-choose-the-pages-of-an-iteration"
@@ -24,5 +27,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T05:50:24.305Z"
+  "updatedAt": "2026-12-28T10:17:45.034Z"
 }

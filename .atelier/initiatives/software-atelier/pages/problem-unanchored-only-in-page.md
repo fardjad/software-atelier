@@ -1,11 +1,11 @@
 ---
 slug: problem-unanchored-only-in-page
-type: note
+type: problem-brief
 phase: discover
 order: 19
 title: Lost comments are only visible on their page
 summary: The badge Unanchored needs the page to be open.
-updatedAt: 2026-12-28T05:37:26.016Z
+updatedAt: 2026-12-28T10:17:50.256Z
 ---
 
 A comment belongs to the text that it quotes. If somebody rewrites that text, the comment gets the badge **Unanchored**. But you only see this while the page or record is open. The CLI and `atelier validate` do not say it.
@@ -21,4 +21,4 @@ You comment on a sentence. Before an agent reads the comment, another one rewrit
 
 ## Continue
 
-The options and the open question are in [Find lost comments everywhere](page:solution-unanchored-only-in-page).
+The options and the decision are in [Find lost comments everywhere](page:solution-unanchored-only-in-page).

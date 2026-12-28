@@ -1,11 +1,11 @@
 ---
 slug: problem-half-saved
-type: note
+type: problem-brief
 phase: discover
 order: 12
 title: A crash can save half a change
 summary: Changes that belong together are saved one file after the other.
-updatedAt: 2026-12-28T05:37:25.521Z
+updatedAt: 2026-12-28T10:17:47.130Z
 ---
 
 An agent often changes several pages and records together. Atelier checks all of them first, so a conflict saves nothing. But then it replaces the files one after the other. If it crashes in between, only a part is saved.
@@ -22,4 +22,4 @@ An agent accepts a decision and changes three pages with it. The power goes out 
 
 ## Continue
 
-The options and the open question are in [Save changes completely or not at all](page:solution-half-saved).
+The options and the decision are in [Save changes completely or not at all](page:solution-half-saved).

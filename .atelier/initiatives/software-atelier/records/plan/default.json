@@ -1128,7 +1128,9 @@
         "id": "chain-docs",
         "title": "Document chains",
         "description": "The documentation explains chains, with one example from a problem to the iteration, and the tutorial follows it. It says when a page is settled, what drifts, how to archive a page without a chain, and that an iteration gets a copy of a page that another chain still needs. The CLI reference (`docs/user/reference/cli.md`) explains `--keep` and `--add` of `iteration close`, and `list-chains`. The guide for extensions explains the groups, the first place for a view, the function that opens the dialog, the place for a whole iteration, the check before a record is deleted, and the new field of templates.\n\nThe glossary gets the term Chain, in the workspace and in the documentation. The terms Page state and Iteration say what is settled and archived now.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T10:16:00.031Z",
+        "note": "The documentation explains chains with one example from a problem to the iteration. The tutorial follows a problem to an archived chain, and a test runs its commands. The glossary has the term Chain, and Page state and Iteration say what applies now.",
         "role": "engineer",
         "dependsOn": [
           "chain-agents"
@@ -1143,13 +1145,59 @@
           "Somebody who follows the tutorial in an empty folder ends with an archived chain",
           "The CLI reference describes `--keep`, `--add`, and `list-chains` as `atelier --help` and the operation do",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        ],
+        "result": {
+          "next": "The section \"The chain of a problem\" is in docs/user/explanation/architecture.md. The glossary page is made from the records of the workspace.",
+          "changes": {
+            "files": [
+              "docs/README.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "docs/user/reference/cli.md",
+              "docs/user/reference/glossary.md",
+              "docs/user/tutorials/getting-started.md",
+              "src/docs.test.ts"
+            ],
+            "fileCount": 7,
+            "artifacts": [
+              "record:glossary:term-chain",
+              "record:glossary:term-iteration",
+              "record:glossary:term-page-state",
+              "record:glossary:term-plan-step"
+            ],
+            "size": 34939
+          },
+          "checks": [
+            {
+              "check": "`bun test src/names.test.ts src/docs.test.ts` passes",
+              "result": "passed"
+            },
+            {
+              "check": "The documentation shows the same names as the browser",
+              "result": "passed"
+            },
+            {
+              "check": "Somebody who follows the tutorial in an empty folder ends with an archived chain",
+              "result": "passed"
+            },
+            {
+              "check": "The CLI reference describes `--keep`, `--add`, and `list-chains` as `atelier --help` and the operation do",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.13"
+        }
       },
       {
         "id": "chain-ours",
         "title": "Put our own problems into chains",
         "description": "Try this on a copy of the workspace first. The pages of the open problems become problem briefs. What is left becomes a note without the list, because the list of chains replaces it. The accepted decisions about these problems name them in `problems`. All questions of their discussions are answered, so the problems no longer say that there is an open question. Pages and decisions that build on a changed decision are drifted because of this. Check and reconcile them.\n\nThere are 14 problems. The discussion of each is the page `solution-…` with the same ending, except for large outputs, where it is `solution-output-guards`. If there are more problems by then, treat them in the same way.\n\n| Problem (`problem-…`) | Decisions that name it |\n| --- | --- |\n| `visible-chain` | `the-chain-of-a-problem-is-visible-in-three-places`, `each-discussion-says-if-it-needs-a-model`, `a-decision-not-to-act-ends-the-chain`, `a-page-depends-only-on-the-pages-it-names`, `you-can-archive-a-page-without-a-chain`, `an-iteration-keeps-a-copy-of-a-shared-page` |\n| `settled-too-early` | `a-finished-plan-settles-only-the-pages-it-names` |\n| `old-release` | `commits-are-pushed-and-the-release-waits` |\n| `half-saved` | `atelier-finishes-a-change-after-a-crash` |\n| `old-decision` | `accepting-a-change-corrects-the-pages-with-the-old-text`, `accept-and-apply-is-a-second-button` |\n| `no-permissions` | `instructions-set-the-scope-of-an-agent`, which the answer to `q-no-permissions` kept |\n| `notice-without-help` | `a-notice-offers-what-you-can-do` |\n| `two-reviews` | `findings-of-parallel-reviews-go-back-together` |\n| `reload-misses-skill` | `find-the-cause-of-reloads-that-miss-a-skill` |\n| `unanchored-only-in-page` | `everybody-sees-that-a-comment-lost-its-text` |\n| `windows-commands` | `agents-on-windows-are-not-tested` |\n| `large-outputs` | `atelier-shortens-large-outputs` |\n| `long-task-context` | `the-architect-writes-small-steps` |\n| `grilling-visibility` | None. It has no discussion yet, becomes a problem brief too, and shows that gap |\n\nThen ask the user one question with two proposals for each problem that has a discussion, and save the answers. A `noWork` takes the answer as its approval.\n\n- Does it need a model?\n- Did the decision end the chain without work? Propose yes for \"Every agent can do everything\", because nothing changes for now. For \"The published version is old\", say that the problem would move into the archive although npm still has the old names, and propose no.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
         "status": "pending",
+        "note": "The 14 problems have chains now, and their decisions name them. Your answer is missing: which problems need a model, and which end without work.",
         "role": "engineer",
         "dependsOn": [
           "chain-docs"
@@ -1257,7 +1305,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T10:13:42.662Z"
+    "updatedAt": "2026-12-28T11:04:57.696Z"
   },
-  "updatedAt": "2026-12-28T10:13:42.778Z"
+  "updatedAt": "2026-12-28T11:04:57.802Z"
 }

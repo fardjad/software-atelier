@@ -8,6 +8,9 @@
     "rationale": "The agent sees everything at once and does not correct the same step twice.\n\n**Example:** one review finds a problem in the code of \"Rename the commands\", and the other one in its documentation. The implementer gets both at once.\n\nThe price is that the first findings wait until the other review is done.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-two-reviews"
+    ],
     "topic": "Plans, grillings, and reviews",
     "dependsOn": [
       "findings-go-back-up-to-a-limit"
@@ -24,5 +27,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:07:23.202Z"
+  "updatedAt": "2026-12-28T10:17:49.498Z"
 }

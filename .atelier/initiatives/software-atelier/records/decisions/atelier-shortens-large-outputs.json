@@ -8,6 +8,9 @@
     "rationale": "An output stays in the context, and each further turn pays for it. Pi alone still leaves up to 2,000 lines or 50 KB there.\n\n**Example:** a test run prints 40,000 lines with three failures. The agent gets the three names, the first relevant stack frame of each, the exit code, and a reference to the log.\n\nThe short version can miss the line that matters, so the full text always stays available.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
     "topic": "Roles and running agents",
     "dependsOn": [
       "built-in-agents-are-optional-and-use-pi",
@@ -25,5 +28,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:01:54.862Z"
+  "updatedAt": "2026-12-28T10:17:51.393Z"
 }
