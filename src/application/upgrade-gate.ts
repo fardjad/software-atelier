@@ -179,6 +179,8 @@ function versionInGit(stored: StoredVersions): number {
   const { coreDataVersion, isNew, initiatives } = stored;
   const version =
     coreDataVersion ?? (isNew ? CORE_DATA_VERSION : OLDEST_DATA_VERSION);
+  // Next to newer data, an older initiative cannot be upgraded by this program.
+  if (version > CORE_DATA_VERSION) return version;
   return Math.min(
     version,
     ...initiatives.flatMap((i) => {
@@ -266,6 +268,18 @@ const json = (value: unknown): string =>
 const named = (list: readonly StoredInitiativeVersion[]): string =>
   list.map((i) => `"${i.title}" (\`${i.id}\`)`).join(", ");
 
+/** A Playbook can get another id in the upgrade of its own data, which comes after that of Core. */
+const playbookIdsAfter = (
+  initiatives: readonly (StoredInitiativeVersion & {
+    readonly playbook: GatePlaybook | undefined;
+  })[],
+): string =>
+  `If a change needs the id of the Playbook of an initiative, use the one that it has after the whole upgrade: ${initiatives
+    .map((i) => `\`${i.playbook?.id ?? i.playbookId}\` for ${named([i])}`)
+    .join(
+      ", ",
+    )}. Do not change \`playbookId\` itself before a section below says so.`;
+
 /** The instructions for older versions are from before local names existed. */
 const LOCAL_NAMES_NOTE =
   "In the paths and values below, the id of an initiative means the local name that its data has now, such as `payment-api-20261219T185606388Z`, and the field `initiativeId` can be called `initiative`.";
@@ -329,7 +343,7 @@ function promptFor(input: PromptInput): string {
   );
   if (coreGit.length > 0) {
     sections.push(
-      `## Core: data in Git\n\nThis applies to all initiatives in \`initiatives/\`.\n\n${coreGit.join("\n\n")}`,
+      `## Core: data in Git\n\nThis applies to all initiatives in \`initiatives/\`. ${playbookIdsAfter(initiatives)}\n\n${coreGit.join("\n\n")}`,
     );
   }
   if (coreLocal.length > 0) {
@@ -488,7 +502,7 @@ function finish(
     );
   }
   steps.push(
-    `Run \`atelier validate --strict --workspace ${stored.dir}\`. ${stored.initiatives.length > 1 ? "It checks the open initiative, so run it once more for each other one, with `--initiative <id>`. " : ""}If it shows a text like this one again, follow it for what is left.`,
+    `Run \`atelier validate --strict --workspace ${stored.dir}\`. ${stored.initiatives.length > 1 ? "It checks the open initiative, so run it once more for each other one, with `--initiative <id>`. " : ""}If it shows a text like this one again, follow it for what is left. If it shows other problems, such as a diagram that does not exist, they can be from before the upgrade. Compare them with the copy, correct only what the upgrade broke, and tell the user about the rest.`,
   );
   if (drifting.length > 0) {
     steps.push(

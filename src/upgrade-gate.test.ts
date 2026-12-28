@@ -558,6 +558,46 @@ describe("Playbooks", () => {
     expect(prompt).not.toContain('"A" (`a`)');
   });
 
+  test("newer data next to an older initiative asks for a newer Atelier", () => {
+    // A merge can bring back an initiative with its old file.
+    const old = { ...initiative("a", PLAYBOOK.id), hasOldFile: true };
+    const stored = {
+      ...CURRENT,
+      coreDataVersion: CORE_DATA_VERSION + 1,
+      initiatives: [old],
+    };
+    expect(() => assertCurrentVersions(stored, [PLAYBOOK])).toThrow(
+      "saved by a newer version",
+    );
+    expect(promptOf(stored, [PLAYBOOK])).toBeUndefined();
+    expect(promptOf({ ...CURRENT, initiatives: [old] }, [PLAYBOOK])).toContain(
+      "## Before you change anything",
+    );
+  });
+
+  test("the changes of Core already name the later id of a Playbook", () => {
+    const stored = {
+      dir: "/w",
+      isNew: false,
+      initiatives: [
+        { ...initiative("a", "hyperagentic-software"), hasLocalData: true },
+        initiative("b", "rfc", 3),
+      ],
+      local: { isNew: false },
+    };
+    const prompt = String(promptOf(stored, [PLAYBOOK, rfc]));
+    const ids = prompt.indexOf('`hyperagentic` for "A" (`a`), `rfc` for "B"');
+    expect(ids).toBeGreaterThan(0);
+    const placeholders = prompt.indexOf("A placeholder in a page now has");
+    expect(placeholders).toBeGreaterThan(ids);
+    // The Playbook has its turn after Core, so it finds the agent under its new name.
+    const chosen = prompt.indexOf("Its field `agent` becomes");
+    const renamed = prompt.indexOf("fields `agent` and `chosenAgent`");
+    expect(chosen).toBeGreaterThan(0);
+    expect(renamed).toBeGreaterThan(chosen);
+    expect(prompt).toContain("A task with the action `migrate`");
+  });
+
   test("a Playbook without a version never asks for an upgrade", () => {
     const stored = { ...CURRENT, initiatives: [initiative("a", "plain")] };
     expect(promptOf(stored, [{ id: "plain", name: "Plain" }])).toBeNull();

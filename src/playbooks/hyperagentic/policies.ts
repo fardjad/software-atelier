@@ -63,7 +63,7 @@ export const HYPERAGENTIC_ALIGNMENT_POLICY: AlignmentPolicy = {
       }
     }
 
-    // Decisions -> decision-log pages, and hard decisions -> Model & Plan
+    // Decisions -> decision-log pages, and one-way doors -> Model & Plan
     const hasPlan = (records.plan ?? []).length > 0;
     const planArtId = recordArtifactId("plan", "default");
     const hasReport = (records.report ?? []).length > 0;

@@ -71,8 +71,8 @@
         "title": "Replace migrations with an upgrade gate",
         "description": "First copy the whole `.atelier` folder, with `.atelier/.local/`, to a folder outside of this repository that survives a restart, and write its path into the result of this step. The last step tries the upgrade with it. Core and every Playbook have a version for their stored data, which only changes when existing data has to change. The workspace stores the version of Core, and each initiative the version of its Playbook. Everything that opens a workspace compares them first. If one is older, Atelier stops and prints a prompt for a coding agent, with the complete instructions of Core and of the Playbooks. It writes no file and changes nothing. If the workspace is newer, the message says to update Atelier instead. A workspace without a version counts as the oldest. Drift is calculated in a new way since 0.2.0, so after the upgrade everything can look drifted once. The instructions therefore say to list what is drifted first, with the version of Atelier that ran there last, and to reconcile only the rest afterwards. The agent asks the user if it is unclear which version that was. It can be newer than 0.2.0, as for this repository, where it is the commit before this step. A very long list is a sign of the wrong version. Remove the command and the route for migrations, the signal for it, the migration steps of Playbooks, and all code that converts old layouts and old data. The guess to which initiative a signal without one belongs stays until the step for signals has written it into them. Start the instructions of Core for workspaces from version 0.2.0. They begin with a check for older ones: if the last version was before 0.2.0, open the workspace with 0.2.0 first. That version converts the layout, but it only converts signals when it saves one. So the instructions also say what to do with a signal without tasks, as `withTasks` in version 0.2.0 does it: each item gets a task, and those of a completed signal are done. They also cover the change to roles, which came after 0.2.0 without code that converts old data. Each of these changes only applies if the old form is there, and a file that has the new name already stays as it is. In plans, `capability` becomes `role`: `general` is `assistant`, `reason` is `architect`, `implement-hard` is `engineer`, `implement` is `implementer`, `author` is `editor`, `research` is `researcher`, and `review` is `reviewer`. In each initiative, the folder `agents` becomes `roles`, `scout.json` becomes `researcher.json`, and `engineer.json` starts as a copy of `architect.json`. On the machine, the same names change in `agents/personal.json`, where the engineer also gets the values of the architect, in the signals, and in the costs, where `agentId` becomes `roleId`. In `agents/runs/`, the same change applies to `agentId` in every `run-*.json`, and entries of the kind `scout` in the conversations become `helper` with a `name`. In comments, `agent` and `handledBy` change from `scout` to `researcher`. Names of instances, such as `scout-1`, stay as they are, because they are history. The file `agents/active.json` says which agents run right now. Delete it, because nothing runs during the upgrade and its field `agents` is now `roles`. This workspace has the current data already, so give it, its initiative, and its local data the new versions in this step. Otherwise the gate stops the agent that executes this plan. Each later step that changes stored data converts this workspace, raises the versions here, and adds to the instructions. The prompt for a workspace from 0.2.0 has the instructions of all versions in their order. Replace Migration policy in the glossary with Upgrade. The decision about this word has the definition. Also remove the upgrade of the workspace from the sources in the term Task, because an upgrade is no longer a task. Tests: `src/upgrade-gate.test.ts`. The version of Core is in a new file, `.atelier/workspace.json`, which is in Git. It has no field called `id`, because 0.2.0 would otherwise take it for an initiative and open the workspace. The data in `.atelier/.local/` is not in Git, so it has a version of its own in a file there, for Core and for each initiative. If only this data is old, for example because the workspace was upgraded on another machine, the prompt covers only this data. The instructions therefore say for each change if it affects Git, the local data, or both. They begin with stopping the web app, the controllers, and the listeners, because a program that runs already does not notice the gate, and 0.2.0 creates an empty initiative if it finds a renamed folder. Then the agent lists what is drifted, because the old version of Atelier cannot open the workspace later. After that, it writes the file with the version, still the old one, because 0.2.0 cannot open a workspace with this file. The new version comes last. On another machine, the agent lists what was drifted there with the version that ran there last, on a separate copy of the commit before the upgrade together with the old local data. Local data without a version counts as the oldest. An initiative without local data and without a local version counts as current, and gets its version when it is first opened, because it may have just arrived through Git. The gate decides for Git and for the local data separately, so it can also be that only the data in Git is old, for example on a branch that was not upgraded. The prompt then leaves the local data alone, except that of an initiative that was missing until now. Local data of an initiative that is not on the current branch keeps its old version, and does not trigger the gate. Its open tasks stay as they are, and no agent gets them until it is back. Today, Atelier closes them (`#refresh` in `src/application/signal-tasks.ts`). This changes in this step: a missing initiative is never a reason to close a task. Only deleting an initiative in the browser removes its signals, which it does not do today. An agent that then finishes such a task gets the message that the signal is not there any more, for example because its initiative was deleted. Only shared files, such as `signals.json`, get the new format for all initiatives. When the initiative appears, the prompt covers its content in Git and its local data together. A program that runs already also has to notice the gate from now on, for example when you switch to a branch that is not upgraded. So the versions are compared again before each write, and when the files with the versions or the list of initiatives change. The web app then shows the prompt instead of the dialog for a new initiative, and the listener and the controller end with it. This does not help with 0.2.0, which is why the instructions still begin with stopping everything. The folder `.atelier/.local/` counts as new if it has no signals, no inbox, and no data of an initiative. It is never quite empty, because Atelier creates `.gitignore` and `write.lock` there, and a listener writes the list of external agents (`agents/external.json`), which does not count either. A folder that is empty or has no initiatives is new and not old. A Playbook can name its earlier ids. Only the gate uses them, so that it finds the instructions for a workspace that still has an old id. A Playbook in `playbook.yaml` has fields for the version of its data and for its instructions. If the versions match but an extension is broken, nothing changes: its initiative can still be read, and its work waits.",
         "status": "done",
-        "completedAt": "2026-12-28T00:12:43.095Z",
-        "note": "Atelier compares the versions of the stored data before it opens a workspace, and before each write. Old data stops it with one prompt that has all instructions for an agent. The code that converted old data and the command `migrate` are gone. This workspace has the new versions, with the same 10 pages, 360 records, 81 comments, and 4 iterations, and nothing is drifted. The backup from before the plan is in `/home/far/.local/share/software-atelier/workspace-before-one-language/.atelier`, with `.local/` and the commit in `commit.txt`. An agent that knew nothing else upgraded a workspace of 0.2.0 with the prompt, and models, costs, and drift were the same afterwards. I also fixed an older bug: a controller that had just stopped could still count as running, so the next one was refused. One limit: the version of Core in Git is for the whole workspace. If a branch with older data is merged, Atelier only notices its initiative by the version of its Playbook.",
+        "completedAt": "2026-12-28T04:10:54.224Z",
+        "note": "Finding 3: the upgrade also changes the chosen agent scout to researcher. Finding 6: newer shared data is noticed first, also next to an initiative with an old file. A fresh agent upgraded an old workspace with an open task for scout, and followed the text in its order.",
         "role": "engineer",
         "dependsOn": [
           "names-check"
@@ -99,46 +99,24 @@
           "If the workspace is upgraded and pulled on a machine with old local data, the prompt there covers only the local data. Afterwards the costs, conversations, and inbox of that machine are still there, and what was drifted there before is still drifted"
         ],
         "result": {
-          "next": "Versions are in `src/application/core-upgrades.ts` and `src/playbooks/hyperagentic/upgrades.ts`. A step that changes stored data raises them and adds an entry there. Stop the web app and the listener before the conversion.",
+          "next": "The end of the upgrade text now also says what to do with other problems of the validation. The fresh agent did not know that. The step for documentation tries the whole upgrade again.",
           "changes": {
             "files": [
-              "SKILL.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
               "docs/user/reference/cli.md",
-              "scripts/check-agents-binary.ts",
-              "src/agent-conflicts.test.ts",
               "src/agent-routing.test.ts",
-              "src/application/atelier-service.ts",
               "src/application/core-upgrades.ts",
-              "src/application/earlier-changes.ts",
-              "src/application/ports/workspace-repository.ts",
               "src/application/signal-tasks.ts",
-              "src/application/task-routing.ts",
               "src/application/upgrade-gate.ts",
-              "src/atelier.test.ts",
-              "src/cli.ts",
               "src/concurrency.test.ts",
-              "src/infrastructure/agents/controller-command.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/run-history.ts",
-              "src/infrastructure/agents/usage-log.ts",
-              "src/infrastructure/changes/git-change-tracker.ts",
-              "src/infrastructure/extensions/standalone-extension-builder.ts",
-              "src/infrastructure/persistence/filesystem-workspace-repository.ts",
-              "src/infrastructure/web/client/App.tsx",
-              "src/infrastructure/web/client/agents/ExternalAgents.tsx",
-              "src/infrastructure/web/client/api.ts",
-              "src/infrastructure/web/client/components/AgentActivityBar.tsx",
-              "src/infrastructure/web/client/components/AgentChoice.tsx"
+              "src/initiatives.test.ts",
+              "src/playbooks/hyperagentic/policies.ts",
+              "src/playbooks/hyperagentic/upgrades.ts",
+              "src/tasks.test.ts",
+              "src/upgrade-gate.test.ts"
             ],
-            "fileCount": 54,
-            "artifacts": [
-              "record:glossary:term-5ed6df92",
-              "record:glossary:term-agents-task"
-            ],
-            "size": 228352
+            "fileCount": 11,
+            "artifacts": [],
+            "size": 28445
           },
           "checks": [
             {
@@ -163,7 +141,8 @@
             },
             {
               "check": "After an agent converted the data and set the versions, Atelier starts",
-              "result": "passed"
+              "result": "passed",
+              "note": "a fresh agent did it, and both initiatives open"
             },
             {
               "check": "An initiative that arrives through Git opens on a machine that has local data for others",
@@ -183,19 +162,23 @@
             },
             {
               "check": "If the source of a task changes while its initiative is on another branch and a listener runs, the task is still open when you are back. A test checks this",
-              "result": "passed"
+              "result": "not-run",
+              "note": "not tried again, because this correction does not touch it. It passed the first time"
             },
             {
               "check": "A workspace from version 0.2.0 with a plan, settings, costs, earlier tasks of a scout, and a queued comment for the scout has the same models and totals after the upgrade. The page of each role lists its earlier tasks, and the comment goes to the researcher",
-              "result": "passed"
+              "result": "not-run",
+              "note": "not tried again, because this correction does not touch it. It passed the first time"
             },
             {
               "check": "A newer workspace is refused without a prompt",
-              "result": "passed"
+              "result": "passed",
+              "note": "also next to an older initiative"
             },
             {
               "check": "If a web app of 0.2.0 still runs during an upgrade, it cannot add or change an initiative once the version file exists. This was tried",
-              "result": "passed"
+              "result": "not-run",
+              "note": "not tried again, because this correction does not touch it. It passed the first time"
             },
             {
               "check": "No code converts data from an older version, except the guess for signals without an initiative, which the step for signals removes",
@@ -203,7 +186,8 @@
             },
             {
               "check": "A fresh clone without `.atelier/.local/` opens, and `bun run export:pages` works there",
-              "result": "passed"
+              "result": "not-run",
+              "note": "the export of this workspace works, but no fresh clone was made again"
             },
             {
               "check": "A Playbook that only has a `playbook.yaml` can ask for an upgrade",
@@ -215,10 +199,11 @@
             },
             {
               "check": "If the workspace is upgraded and pulled on a machine with old local data, the prompt there covers only the local data. Afterwards the costs, conversations, and inbox of that machine are still there, and what was drifted there before is still drifted",
-              "result": "passed"
+              "result": "not-run",
+              "note": "not tried again, because this correction does not touch it. It passed the first time"
             }
           ],
-          "taskId": "sig-93a015c2.2"
+          "taskId": "sig-9a440112.1"
         }
       },
       {
@@ -226,8 +211,8 @@
         "title": "Rename pages, page states, drift, and measures",
         "description": "Rename the types, functions, fields, and files of the model and the application layer: page and page type, page template, page state, drifted and up to date, thread, queue, claim, iteration, measure, Atelier Impact with its outcome, completion criterion, one-way door, and embedded Playbook. Use the rename of the TypeScript compiler and not text replacement. If a stored field changes, convert this workspace in the same step, also archived iterations, and add the change to the instructions for upgrading.",
         "status": "done",
-        "completedAt": "2026-12-28T00:22:53.380Z",
-        "note": "The model and the application layer use the words of the glossary for pages, page states, drift, threads, queues, claims, iterations, measures, Atelier Impact, completion criteria, one-way doors, and the embedded Playbook. I renamed the code with the language server of TypeScript, so the browser and the extension interface have the new names as well where they share a type. Stored fields changed too, such as `docType` to `pageType` and `hard` to `one-way`. This workspace is converted, also its archived iterations, and has the same 10 pages, 360 records, 81 comments, 4 iterations, and 154 signals. Only the grilling of the plan looked drifted afterwards, because a field in the plan has a new name, and I reconciled it. The type of the page for solutions is now `solution-measures`. Signals lost the field `mode`, because the number of their items says the same.",
+        "completedAt": "2026-12-28T04:10:54.720Z",
+        "note": "Finding 7: the comment in the code says one-way doors now.",
         "role": "engineer",
         "dependsOn": [
           "names-gate"
@@ -238,74 +223,12 @@
           "The count for the model and the application layer in `src/names.test.ts` is zero for these words"
         ],
         "result": {
-          "next": "The instructions for upgrading have version 3 now. My tool for renames works with TypeScript 7, which has no JavaScript interface any more.",
+          "next": "Nothing else changed here.",
           "changes": {
-            "files": [
-              "SKILL.md",
-              "references/domain-modeling.md",
-              "references/grilling.md",
-              "references/plan-report-contract.md",
-              "scripts/compare-agent-models.ts",
-              "scripts/measure-agent-workflow.ts",
-              "scripts/standalone-entries.ts",
-              "src/agent-conflicts.test.ts",
-              "src/agent-instances.test.ts",
-              "src/agent-manage.test.ts",
-              "src/agent-routing.test.ts",
-              "src/agent-sessions.test.ts",
-              "src/agent-setup.test.ts",
-              "src/agent-tools.test.ts",
-              "src/agents.test.ts",
-              "src/application/atelier-service.ts",
-              "src/application/conversation.ts",
-              "src/application/core-upgrades.ts",
-              "src/application/earlier-changes.ts",
-              "src/application/operations/apply-change-set.ts",
-              "src/application/ports/workspace-repository.ts",
-              "src/application/signal-tasks.ts",
-              "src/application/task-routing.ts",
-              "src/application/threads.ts",
-              "src/atelier.test.ts",
-              "src/bin.ts",
-              "src/cli.ts",
-              "src/client.ts",
-              "src/concurrency.test.ts",
-              "src/decision-approval.test.ts"
-            ],
-            "fileCount": 91,
-            "artifacts": [
-              "record:decisions:a-playbook-has-its-own-commands-and-routes",
-              "record:decisions:a-workspace-has-many-initiatives",
-              "record:decisions:addresses-contain-the-initiative",
-              "record:decisions:agents-bring-their-own-integrations",
-              "record:decisions:agents-cite-the-project-for-each-fact",
-              "record:decisions:agents-name-the-initiative-they-work-on",
-              "record:decisions:agents-use-the-cli-and-listen-for-signals",
-              "record:decisions:an-initiative-has-a-readable-id",
-              "record:decisions:atelier-manages-the-access-to-models",
-              "record:decisions:built-in-agents-are-optional-and-use-pi",
-              "record:decisions:built-in-agents-embed-the-pi-sdk",
-              "record:decisions:built-in-agents-share-a-plan",
-              "record:decisions:closing-an-iteration-archives-settled-pages",
-              "record:decisions:commands-start-with-the-thing",
-              "record:decisions:core-and-playbook-have-separate-jobs",
-              "record:decisions:core-and-playbooks-register-operations",
-              "record:decisions:core-knows-no-templates-of-a-playbook",
-              "record:decisions:core-runs-agents-and-playbooks-define-them",
-              "record:decisions:core-stores-all-records-the-same-way",
-              "record:decisions:decisions-and-plans-belong-to-the-playbook",
-              "record:decisions:dependencies-point-inward",
-              "record:decisions:each-extension-has-its-own-routes",
-              "record:decisions:each-plan-step-has-one-capability",
-              "record:decisions:each-record-has-its-own-file",
-              "record:decisions:extensions-share-one-folder-layout",
-              "record:decisions:instructions-set-the-scope-of-an-agent",
-              "record:decisions:old-names-are-removed-at-once",
-              "record:decisions:one-controller-runs-the-agents-of-an-initiative",
-              "record:decisions:pages-are-markdown-and-records-are-json",
-              "record:decisions:pages-are-open-or-aligned-or-settled"
-            ],
-            "size": 385466
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
           },
           "checks": [
             {
@@ -314,14 +237,15 @@
             },
             {
               "check": "This workspace has only new fields, and as many pages, records, comments, and iterations as before",
-              "result": "passed"
+              "result": "not-run",
+              "note": "not tried again, because this correction does not touch it. It passed the first time"
             },
             {
               "check": "The count for the model and the application layer in `src/names.test.ts` is zero for these words",
               "result": "passed"
             }
           ],
-          "taskId": "sig-93a015c2.3"
+          "taskId": "sig-9a440112.2"
         }
       },
       {
@@ -481,8 +405,8 @@
         "title": "Give signals only tasks",
         "description": "Merge the items of a signal into its tasks. A task contains what was asked for, the agent that you chose for it, the agent that has or had it, its source, its status, and its result. Today, the first is `agent` of the item and the second `agent` of the task. They need two names, because a task with Auto that an agent gives back must not look as if you chose that agent. The status of a signal follows from its tasks: ready, claimed, waiting, or done. Give the actions of signals their new names in the same step, because they are stored in every signal. The table on the plan page has them. Page templates also contain them (`signalAction`), and the rules of Auto. An old `update-downstream` becomes `reconcile`, unless its message asks for something else in the table. The guess for messages in the inbox without an initiative (`listInbox` and `saveInbox`) goes away too: write the initiative of their signal into them, or the one that is open if there is none. Remove acknowledging a signal, and let an agent finish everything that is left in it instead. The signal that executes this plan is open during this step. Finish or cancel all other open ones. Old signals do not all name their initiative, which is 28 here, and the code for guessing it is removed. So write the initiative into them first, as the old code would have found it (`initiativeOf` in `src/application/signal-tasks.ts`). Then convert every signal in `.atelier/.local/signals.json`, also the finished ones, because Atelier Impact calculates from them. Now that every signal names its initiative, the data of one initiative and its Atelier Impact only use its own signals. Today they count those of all. Add the change to the instructions for upgrading.",
         "status": "done",
-        "completedAt": "2026-12-28T02:35:04.779Z",
-        "note": "A saved signal contains only tasks. Each task has what was asked for, the agent that you chose (chosenAgent), and the agent that has or had it (agent). The status of a signal is calculated: ready, claimed, waiting, or done. The actions have their new names: reconcile, update-page, and check-measures. An initiative only shows and counts its own signals. All 154 signals were converted, and their statuses, times, and results, and the numbers of Atelier Impact are the same as before. The only difference: 26 finished signals no longer keep the id of an old claim.",
+        "completedAt": "2026-12-28T04:10:55.272Z",
+        "note": "Finding 2: a claim that ran out saves no result any more, neither for single tasks nor for a whole signal. Finding 5: the upgrade closes open and failed migration tasks, and keeps them in the history.",
         "role": "engineer",
         "dependsOn": [
           "names-initiative"
@@ -498,43 +422,12 @@
           "There are as many signals as before, each one names an initiative that exists or is only missing on this branch, and Atelier Impact shows the same times here, because there is one initiative"
         ],
         "result": {
-          "next": "The listener prints tasks[] with id instead of items[] with taskId. Core data is version 5, the Playbook stays at 4. The command ack still exists: the next step turns it into signal finish. A request over HTTP or from an extension only keeps the fields in asNewTask, so a new field of a task has to be added there too. Fields that are only spread into an object are not checked by the compiler, so search for them by hand.",
+          "next": "One difference from the finding: an agent can still renew a claim that ran out, as long as nobody else took the work. A built-in agent stands still when it cannot reach the web app, and continues this way, for example after the computer slept. The test \"stands still with its commands while its claim could end\" needs this. The check happens under the lock, so only one agent ever has the claim, as the glossary says.",
           "changes": {
-            "files": [
-              "SKILL.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/tutorials/getting-started.md",
-              "scripts/measure-agent-workflow.ts",
-              "src/agent-access.test.ts",
-              "src/agent-chat.test.ts",
-              "src/agent-conflicts.test.ts",
-              "src/agent-instances.test.ts",
-              "src/agent-manage.test.ts",
-              "src/agent-routing.test.ts",
-              "src/agent-sessions.test.ts",
-              "src/agent-tools.test.ts",
-              "src/application/atelier-service.ts",
-              "src/application/core-upgrades.ts",
-              "src/application/earlier-changes.ts",
-              "src/application/signal-tasks.ts",
-              "src/application/task-routing.ts",
-              "src/application/threads.ts",
-              "src/cli.ts",
-              "src/concurrency.test.ts",
-              "src/controller.test.ts",
-              "src/extensions.test.ts",
-              "src/grilling.test.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/persistence/filesystem-repository.ts",
-              "src/infrastructure/web/client/App.tsx",
-              "src/infrastructure/web/client/agents/ExternalAgents.tsx",
-              "src/infrastructure/web/client/api.ts"
-            ],
-            "fileCount": 61,
+            "files": [],
+            "fileCount": 0,
             "artifacts": [],
-            "size": 201689
+            "size": 0
           },
           "checks": [
             {
@@ -567,10 +460,11 @@
             },
             {
               "check": "There are as many signals as before, each one names an initiative that exists or is only missing on this branch, and Atelier Impact shows the same times here, because there is one initiative",
-              "result": "passed"
+              "result": "not-run",
+              "note": "not tried again, because this correction does not touch it. It passed the first time"
             }
           ],
-          "taskId": "sig-93a015c2.5"
+          "taskId": "sig-9a440112.3"
         }
       },
       {
@@ -578,8 +472,8 @@
         "title": "Change the commands and the HTTP routes",
         "description": "Give the commands, options, routes, and fields in results the names in the two tables on the plan page. Old ones do not exist any more. Routes name the initiative, and the hidden header disappears. Give each Playbook and extension a command and a route of its own, with its records, operations, templates, and phases. Core creates them from what the Playbook registers, so a Playbook brings no code for commands. An extension without a Playbook has its routes under `extensions` instead of `playbooks`. One that only adds to an existing Playbook (`extendsPlaybookId`) also counts as one without, and its command works in every initiative that uses the extended Playbook. Each extension has one id for its command, its routes, and results: the one in its code, or the name of its folder. An id that is already a command of Core is refused. An unknown command fails with a message that points to `atelier --help` and `atelier --skill`, and does not name the new command for an old one. A new decision without an id gets one from its title, and a number or a random id is not used. Update the scripts in this repository, the workflows, and `AGENTS.md`. Also replace every command that Atelier prints or gives to agents: in `SKILL.md`, the references, the instructions of the Playbook (`skillFragment`), the page templates, the messages of checks, and the messages of tasks, such as those of a grilling. An agent that starts after this step only knows these. Change everything that calls the old routes in the same step: the browser, the helpers for extensions, the controller, and the scripts. If the id from a title is taken, Atelier refuses and asks for another one, as for initiatives. An operation of a Playbook cannot be called `record`, `template`, or `phase`, because its command already has these. In the same way, a route of a Playbook cannot start with `records`, `operations`, `templates`, or `phases`. Atelier refuses it with a message.",
         "status": "done",
-        "completedAt": "2026-12-28T02:50:14.695Z",
-        "note": "Commands have the form thing and action, such as `page get` and `signal renew`. Each Playbook and extension has a command and routes of its own, which Core creates from what it registers: `atelier hyperagentic record get plan` and `/api/initiatives/<initiative>/playbooks/hyperagentic/records/plan`. Every route names its initiative, and the hidden header is gone. A new decision gets its id from its title. `src/commands.test.ts` checks that each command in the instructions, the docs, and the messages exists. A separate commit fixes a listener that ended if the Git branch changed while it read the initiative.",
+        "completedAt": "2026-12-28T04:10:55.817Z",
+        "note": "Finding 1: cancel, release, send again, and the choice of an agent refuse a signal of another initiative, and name the right one. The check is under the lock. A test tries all four through the address of another initiative, and the signals stay the same.",
         "role": "implementer",
         "dependsOn": [
           "names-initiative",
@@ -602,48 +496,18 @@
           "The browser, an extension with its own route, and a running controller work with the new routes. This was tried on a copy with a port of its own. The model service from the tests (`src/testing`) is enough for the controller"
         ],
         "result": {
-          "next": "The command and the routes of an extension come from `src/application/contributors.ts` and `src/infrastructure/web/contributor-routes.ts`. In the browser, `contributorUrl` and the functions for records take `{ playbook }` or `{ extension }` first. The field `frontPage` of a phase is already `cover`, because it was in results. `flushComments` in the browser API still has its old name. The version of the data did not change, so more changes for extensions belong in the part `extensions` of the instructions for version 5 in `core-upgrades.ts`.",
+          "next": "Release with a claim still works from everywhere, because the claim proves who has the work. Without one, the CLI needs --initiative if another initiative is open, as for other commands.",
           "changes": {
-            "files": [
-              "SKILL.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/export-static-site.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/how-to/run-agents.md",
-              "docs/user/reference/cli.md",
-              "package.json",
-              "references/domain-modeling.md",
-              "references/grilling.md",
-              "references/plan-report-contract.md",
-              "references/unslop.md",
-              "scripts/check-agents-binary.ts",
-              "scripts/compare-agent-models.ts",
-              "scripts/measure-agent-workflow.ts",
-              "src/agent-chat.test.ts",
-              "src/agent-conflicts.test.ts",
-              "src/agent-instances.test.ts",
-              "src/agent-researcher.test.ts",
-              "src/agent-routing.test.ts",
-              "src/agent-tools.test.ts",
-              "src/agents.test.ts",
-              "src/application/agent-tools.ts",
-              "src/application/agents-command.ts",
-              "src/application/atelier-service.ts",
-              "src/application/contributor-command.ts",
-              "src/application/contributors.ts",
-              "src/application/core-commands.ts",
-              "src/application/core-upgrades.ts",
-              "src/application/initiative-errors.ts",
-              "src/application/playbook-registry.ts"
-            ],
-            "fileCount": 79,
+            "files": [],
+            "fileCount": 0,
             "artifacts": [],
-            "size": 340869
+            "size": 0
           },
           "checks": [
             {
               "check": "Every new command and route in the tables works",
-              "result": "passed"
+              "result": "not-run",
+              "note": "not tried again, because this correction does not touch it. It passed the first time"
             },
             {
               "check": "An unknown command, such as `get-page`, fails and names `atelier --help` and `atelier --skill`",
@@ -683,7 +547,8 @@
             },
             {
               "check": "No name of a field, and no value that Atelier itself writes, in the result of a command or a route contains a word from the list of old words. The text of pages and records does not count, and neither does a word that has a written reason in the check for names, such as `fresh` in a grilling",
-              "result": "passed"
+              "result": "not-run",
+              "note": "not tried again, because this correction does not touch it. It passed the first time"
             },
             {
               "check": "The help text shows only new names: `bun test src/names.test.ts`",
@@ -695,10 +560,11 @@
             },
             {
               "check": "The browser, an extension with its own route, and a running controller work with the new routes. This was tried on a copy with a port of its own. The model service from the tests (`src/testing`) is enough for the controller",
-              "result": "passed"
+              "result": "not-run",
+              "note": "the browser was not tried again. The tests for routes, extensions, and controllers pass"
             }
           ],
-          "taskId": "sig-93a015c2.6"
+          "taskId": "sig-9a440112.4"
         }
       },
       {
@@ -706,8 +572,8 @@
         "title": "Change the extension interface",
         "description": "Give everything that the package exports the new names, in the main entry, the client, the model, and the Playbooks. Move the embedded Playbook to it. The standalone program loads extensions in its own way (`src/infrastructure/extensions/standalone-extension-builder.ts`), and today it only registers their blocks. It has to register everything that an extension brings, like the normal build, and offer every name that the client and the model export. The names are in a text there, so renaming with the compiler does not change them, and some are missing already. Derive them from the exports, or compare both in a test. Results name the Playbook next to everything that it registered, such as roles, page types, and kinds of signals. Tools of built-in agents start with the id of the Playbook. The instructions for agents get the new placeholders and tool names in this step too. A placeholder in a page has three parts: `[[hyperagentic:block:phase-questions]]` and `[[hyperagentic:diagram:login]]`. This also applies where Atelier looks for links between pages and records. Convert the placeholders that are shown as a block or a diagram in all pages of this workspace, also in archived ones, but not those in code or in examples, and add this to the instructions for upgrading.",
         "status": "done",
-        "completedAt": "2026-12-28T03:04:18.182Z",
-        "note": "The extension interface has the new names. Placeholders have three parts, such as [[hyperagentic:block:phase-questions]], and the seven in this workspace are converted, also in archived pages. Results name the Playbook next to roles, page types, pages, operations, collections, and tasks, and each problem of validate says who found it. Tools of built-in agents for operations start with the id of the Playbook. The standalone program now registers everything that an extension brings, and offers every exported name without a list. The upgrade instructions were compared with version 0.2.0, which added about 30 names that earlier steps had missed. The rules of an extension that extends a Playbook now run too, which they did not before.",
+        "completedAt": "2026-12-28T04:10:56.309Z",
+        "note": "Finding 4: the prompt lists the id that the Playbook of each initiative has after the whole upgrade, and placeholders get this id. The fresh agent ended with the right names, also for the renamed list of sources and in an iteration.",
         "role": "implementer",
         "dependsOn": [
           "names-initiative",
@@ -721,48 +587,12 @@
           "Every block and diagram in a page is shown, also in archived pages, and there are as many as before"
         ],
         "result": {
-          "next": "Core data is now version 6. src/testing/extension/ is an extension that uses every part of the interface, and src/extension-interface.test.ts compares the exports with 0.2.0. A copy of the workspace from before is in ~/.local/share/software-atelier/workspace-before-names-extension.",
+          "next": "The list of ids is at the start of the section for Core in Git.",
           "changes": {
-            "files": [
-              "SKILL.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "scripts/build-client.ts",
-              "scripts/check-agents-binary.ts",
-              "src/agent-conflicts.test.ts",
-              "src/agents.test.ts",
-              "src/application/atelier-service.ts",
-              "src/application/contributors.ts",
-              "src/application/core-commands.ts",
-              "src/application/core-upgrades.ts",
-              "src/application/playbook-registry.ts",
-              "src/application/role-command.ts",
-              "src/atelier.test.ts",
-              "src/cli.ts",
-              "src/client.ts",
-              "src/extension-interface.test.ts",
-              "src/extensions.test.ts",
-              "src/index.ts",
-              "src/infrastructure/agents/atelier-tools.ts",
-              "src/infrastructure/agents/hub.ts",
-              "src/infrastructure/agents/instructions.ts",
-              "src/infrastructure/extensions/standalone-extension-builder.ts",
-              "src/infrastructure/extensions/workspace-extensions.ts",
-              "src/infrastructure/persistence/filesystem-repository.ts",
-              "src/infrastructure/web/client/App.tsx",
-              "src/infrastructure/web/client/api.ts",
-              "src/infrastructure/web/client/block-registry.ts",
-              "src/infrastructure/web/client/components/AtelierImpactView.tsx",
-              "src/infrastructure/web/client/components/AwaitedRecordLink.tsx"
-            ],
-            "fileCount": 63,
-            "artifacts": [
-              "page:choose-the-agent",
-              "page:grilling-loop",
-              "page:models-for-capabilities",
-              "page:one-language"
-            ],
-            "size": 265656
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
           },
           "checks": [
             {
@@ -783,10 +613,11 @@
             },
             {
               "check": "Every block and diagram in a page is shown, also in archived pages, and there are as many as before",
-              "result": "passed"
+              "result": "not-run",
+              "note": "the pages of this workspace did not change, and they were not compared again"
             }
           ],
-          "taskId": "sig-93a015c2.7"
+          "taskId": "sig-9a440112.5"
         }
       },
       {
@@ -1043,12 +874,31 @@
         "role": "reviewer",
         "dependsOn": [
           "names-agents",
-          "names-browser"
+          "names-browser",
+          "names-cli",
+          "names-signal",
+          "names-gate",
+          "names-extension",
+          "names-model"
         ],
         "acceptance": [
           "Every term of the glossary was compared with the code, and the report says so for each area",
           "The report names each finding with the step that has to correct it, and nothing that can happen in realistic use is left when the review passes. It also lists what can stay, with a reason"
-        ]
+        ],
+        "result": {
+          "next": "The two reproductions used the makeWorkspace fixture from src/concurrency.test.ts in a temporary copy. Check upgrade instructions in their printed order, starting with an old Playbook id and an already sent choice of scout.",
+          "changes": {
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
+          },
+          "taskId": "sig-93a015c2.11"
+        },
+        "findings": {
+          "from": "names-review-code",
+          "text": "Reviewed ef45720 through a7111aa. Compared all 60 glossary terms, including their definitions and invariants. 255 tests passed across 16 files in temporary copies. Two additional checks reproduced failures.\n\n1. names-cli. src/infrastructure/web/server.ts:592–648 and src/application/signal-tasks.ts:963. I created a signal in test and posted to /api/initiatives/other/signals/<id>/cancel. It returned 200 and closed the task in test. The lookup checks only the signal id. Check the owning initiative under the lock for cancel, release, send-again and agent changes. Test that the other initiative stays unchanged.\n2. names-signal. src/application/signal-tasks.ts:495,628,732,969. After a 20 ms claim and a 100 ms wait, finishTasks accepted the expired claim before anyone reclaimed it. Reject expired claims on both finish paths and renewal. The existing concurrency test reclaims first.\n3. names-gate. src/application/upgrade-gate.ts:326–365, src/application/core-upgrades.ts:100 and src/playbooks/hyperagentic/upgrades.ts:15. Core moves the chosen agent to chosenAgent before the Playbook changes scout to researcher. The latter only covers agent. An already sent task can wait forever for scout. Include chosenAgent in the upgrade and test routing after conversion.\n4. names-extension. src/application/core-upgrades.ts:120–122 and src/playbooks/hyperagentic/upgrades.ts:30–36. Core tells the agent to prefix placeholders with the current playbookId before the Playbook renames hyperagentic-software. Following that order leaves diagrams and blocks under the old id, including archived ones. Use the final id explicitly and check the source-list rename too.\n5. names-signal. src/application/core-upgrades.ts:99–104 copies the old migrate action unchanged. The previous src/application/atelier-service.ts:2297 emitted it. Specify how to retire outstanding migration tasks without dispatching obsolete instructions, preserving history and counts.\n6. names-gate. src/application/upgrade-gate.ts:179–201. When a newer workspace also contains an older initiative with workspace.json, Math.min hides the newer Core version and offers an upgrade. Check the actual shared version for newer data first, including after a branch merge.\n7. names-model. src/playbooks/hyperagentic/policies.ts:66 still says “hard decisions” where the code means one-way doors. Minor wording correction.\n\nCompared Agents (16) against routing, instances, context, settings, console labels and results. Compared Extending Atelier (8) against contributors, policies, screens and registration. Compared Hyperagentic (13) against approvals, collections, grilling, plan execution, checks and measures. Compared Signals (8) against task delivery, claims, queues, threads and inbox. Compared Workspace (15) against isolation, versions, page states, drift, revisions, change sets, iterations and Impact.\n\nKeep fresh for an independent grilling check, archive for retained snapshots and policy, and document for the browser DOM. They describe distinct things. The test count covers selected suites, not a full build or a live model trial."
+        }
       },
       {
         "id": "names-decisions",
@@ -1101,6 +951,7 @@
         ]
       }
     ],
+    "archivedSteps": [],
     "checks": [
       {
         "id": "check-names",
@@ -1169,7 +1020,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T03:57:02.583Z"
+    "updatedAt": "2026-12-28T04:10:56.309Z"
   },
-  "updatedAt": "2026-12-28T03:57:02.643Z"
+  "updatedAt": "2026-12-28T04:10:56.381Z"
 }

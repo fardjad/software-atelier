@@ -12,7 +12,7 @@ export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
 - In \`initiatives/<id>/comments/\`, change the value \`scout\` of the fields \`agent\` and \`handledBy\` to \`researcher\`, also in replies.`,
     local: `
 - In \`.local/agents/personal.json\`, under the id of the initiative, rename \`scout\` to \`researcher\`. If there is an \`architect\` but no \`engineer\`, add \`engineer\` with the same values.
-- In \`.local/signals.json\`, in the signals with the \`initiativeId\` of the initiative, change the value \`scout\` of the field \`agent\` to \`researcher\`. The field can be in an item, in its \`thread\`, and in a task.
+- In \`.local/signals.json\`, in the signals with the \`initiativeId\` of the initiative, change the value \`scout\` of the fields \`agent\` and \`chosenAgent\` to \`researcher\`. Look at each task and at its \`thread\`.
 - In \`.local/agents/usage/<id>.jsonl\`, change the \`roleId\` \`scout\` to \`researcher\`.
 - In \`.local/agents/runs/<id>/\`, change the \`roleId\` \`scout\` to \`researcher\` in every \`run-*.json\`. In every \`run-*.jsonl\`, change entries of the kind \`scout\` to the kind \`helper\`, and add \`"name": "Researcher"\` to them.
 - Leave the names of instances, such as \`scout-1\`, as they are. They are history.`,
