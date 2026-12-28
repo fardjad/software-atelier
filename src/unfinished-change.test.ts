@@ -13,6 +13,7 @@ import {
   journalPath,
 } from "./infrastructure/persistence/unfinished-change.ts";
 import { startAtelierServer } from "./infrastructure/web/server.ts";
+import { exportStaticSite } from "./infrastructure/web/static-export.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 import { MANY, manyPage } from "./testing/many-pages.ts";
 
@@ -165,6 +166,109 @@ async function replacementsOf(action: string): Promise<number> {
 }
 
 describe("a killed process", () => {
+  test("sets aside an interrupted change when Git supplies different content", async () => {
+    const dir = await workspace();
+    const git = (...args: readonly string[]) => {
+      const result = Bun.spawnSync(
+        [
+          "git",
+          "-c",
+          "user.name=Atelier test",
+          "-c",
+          "user.email=atelier@example.invalid",
+          ...args,
+        ],
+        { cwd: dir },
+      );
+      expect(result.exitCode).toBe(0);
+    };
+    const two = "initiatives/a/pages/two.md";
+    git("init", "-q", "-b", "before");
+    git("add", "--", two);
+    git("commit", "-qm", "Before");
+    git("switch", "-q", "-c", "other");
+    await Bun.write(
+      join(dir, two),
+      (await Bun.file(join(dir, two)).text()).replace("Old.", "From Git."),
+    );
+    git("commit", "-qam", "Change a page");
+    git("switch", "-q", "before");
+    expect((await run("save", dir, 1)).signal).toBe("SIGKILL");
+    const original = await Bun.file(journalPath(dir)).text();
+    git("switch", "-q", "other");
+
+    expect(await bodiesOf(dir)).toMatchObject({
+      one: "New.",
+      two: "From Git.",
+      three: "Old.",
+    });
+    const archive = join(dir, ".local", "unfinished");
+    const [saved] = await readdir(archive);
+    if (!saved) throw new Error("Missing saved change");
+    expect(await Bun.file(join(archive, saved)).text()).toBe(original);
+    expect(existsSync(journalPath(dir))).toBe(false);
+    const { service } = open(dir);
+    const report = await service.validateInitiative();
+    const warning = report.issues.find(
+      ({ code }) => code === "unfinished-change",
+    );
+    if (!warning) throw new Error("Missing recovery warning");
+    expect(warning.severity).toBe("warning");
+    expect(warning.message).toContain(
+      "Already saved: initiatives/a/pages/one.md",
+    );
+    expect(warning.message).toContain(
+      "Changed since preparation: initiatives/a/pages/two.md",
+    );
+    expect(warning.message).toContain("initiatives/a/pages/three.md");
+    expect((await service.getSnapshot()).validation.issues).toContainEqual(
+      warning,
+    );
+    const printed = JSON.parse(await cli(dir, "validate", "--format", "json"));
+    expect(printed.issues).toContainEqual(warning);
+    const outDir = await temporary();
+    await exportStaticSite({ service, workspaceDir: dir, outDir });
+    expect(await Bun.file(join(outDir, "index.html")).text()).not.toContain(
+      "unfinished-change",
+    );
+    await service.inInitiative("a", () =>
+      service.upsertPage(page("four", "Another change.")),
+    );
+    await rm(join(archive, saved));
+    expect(
+      (await service.validateInitiative()).issues.some(
+        ({ code }) => code === "unfinished-change",
+      ),
+    ).toBe(false);
+  });
+
+  test("preserves an unknown journal separately and keeps the first saved change", async () => {
+    const dir = await workspace();
+    expect((await run("save", dir, 0)).signal).toBe("SIGKILL");
+    const deletedPath = join(dir, "initiatives", "a", "pages", "two.md");
+    await rm(deletedPath);
+    await bodiesOf(dir);
+    const next = '{"formatVersion":500,"content":"Unfamiliar journal"}';
+    await Bun.write(journalPath(dir), next);
+    await bodiesOf(dir);
+    const archive = join(dir, ".local", "unfinished");
+    const names = await readdir(archive);
+    expect(names).toHaveLength(2);
+    expect(
+      await Promise.all(
+        names.map((name) => Bun.file(join(archive, name)).text()),
+      ),
+    ).toContain(next);
+    expect(existsSync(deletedPath)).toBe(false);
+    const warnings = (
+      await open(dir).service.validateInitiative()
+    ).issues.filter(({ code }) => code === "unfinished-change");
+    expect(warnings).toHaveLength(2);
+    expect(
+      warnings.some(({ message }) => message.includes("format it cannot read")),
+    ).toBe(true);
+  });
+
   test("leaves a change that the next command finishes, after each replacement", async () => {
     const count = await replacementsOf("save");
     // Three pages, a deletion, and what drifted.
@@ -401,12 +505,23 @@ describe("the disk", () => {
     await run("save", dir, 0);
     const edited = join(dir, "initiatives", "a", "pages", "two.md");
     await Bun.write(edited, "Edited by hand.");
-    const before = await contentOf(dir);
-
-    await expect(open(dir).service.checkVersions()).rejects.toThrow(
-      "initiatives/a/pages/two.md was changed",
-    );
-    expect(await contentOf(dir)).toEqual(before);
+    const workspaceFiles = async () =>
+      Object.fromEntries(
+        Object.entries(await contentOf(dir)).filter(
+          ([name]) =>
+            !name.startsWith(
+              `.local${process.platform === "win32" ? "\\" : "/"}`,
+            ),
+        ),
+      );
+    const before = await workspaceFiles();
+    const original = await Bun.file(journalPath(dir)).text();
+    await open(dir).service.checkVersions();
+    const archive = join(dir, ".local", "unfinished");
+    const [saved] = await readdir(archive);
+    expect(saved).toBeDefined();
+    expect(await Bun.file(join(archive, saved ?? "")).text()).toBe(original);
+    expect(await workspaceFiles()).toEqual(before);
   }, 30_000);
 
   test("is not reached by a path that leads out of the workspace", async () => {

@@ -32,7 +32,8 @@ export type CoreValidationCode =
   | "page-unclosed-code-fence"
   | "page-broken-link"
   | "mermaid-syntax"
-  | "mermaid-broken-link";
+  | "mermaid-broken-link"
+  | "unfinished-change";
 
 export type ValidationCode = CoreValidationCode | (string & {});
 
@@ -76,6 +77,8 @@ export interface MermaidParseFailure {
 }
 
 export interface ValidationInput {
+  /** Local workspace warnings that apply across initiatives. */
+  readonly workspaceWarnings?: readonly ValidationIssue[];
   /** Set when the Playbook of the initiative could not be loaded. */
   readonly missingPlaybookId?: string;
   readonly pages: readonly Page[];
@@ -279,7 +282,7 @@ export function evaluateValidation(
   input: ValidationInput,
   checkedAt = new Date().toISOString(),
 ): ValidationReport {
-  const issues: ValidationIssue[] = [];
+  const issues: ValidationIssue[] = [...(input.workspaceWarnings ?? [])];
   const validPhases = new Set<PhaseId>(
     (input.playbook?.phases ?? []).map((p) => p.id),
   );
@@ -323,9 +326,13 @@ export function evaluateValidation(
         recordCount: Object.values(input.records ?? {}).flat().length,
         inlineMermaidCount: 0,
         errorCount: 1,
-        warningCount: 0,
+        warningCount: input.workspaceWarnings?.length ?? 0,
       },
       issues: [
+        ...(input.workspaceWarnings ?? []).map((issue) => ({
+          ...issue,
+          foundBy: "core",
+        })),
         {
           severity: "error",
           category: "playbook",

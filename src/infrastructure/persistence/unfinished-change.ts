@@ -15,6 +15,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { z } from "zod";
+import type { ValidationIssue } from "../../model/validation.ts";
 import type { CollectedChange } from "./workspace-files.ts";
 
 /** The file system calls that make a change durable. Tests replace them to fail or to stop. */
@@ -66,6 +68,31 @@ const localPath = (workspaceDir: string, name: string): string =>
   join(workspaceDir, ".local", name);
 
 const JOURNAL = "unfinished-change.json";
+const SAVED_CHANGES = "unfinished";
+
+const preparedSchema = z.object({
+  formatVersion: z.number(),
+  at: z.iso.datetime(),
+  files: z.array(
+    z.object({
+      path: z.string().min(1),
+      content: z.string().nullable(),
+      before: z.string().nullable(),
+    }),
+  ),
+  folders: z.array(z.string().min(1)),
+});
+
+function readPrepared(text: string): PreparedChange | null {
+  try {
+    const change = preparedSchema.safeParse(JSON.parse(text));
+    return change.success && change.data.formatVersion === FORMAT_VERSION
+      ? change.data
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export const journalPath = (workspaceDir: string): string =>
   localPath(workspaceDir, JOURNAL);
@@ -131,6 +158,17 @@ function inWorkspace(workspaceDir: string, path: string): string {
     throw new Error(`"${path}" leads out of the workspace ${root}.`);
   }
   return full;
+}
+
+class ChangedSincePreparation extends Error {}
+
+async function stateOfFile(path: string, file: PreparedFile) {
+  const now = await hashOfFile(path).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "EISDIR" || err.code === "ENOTDIR") return undefined;
+    throw err;
+  });
+  const wanted = file.content === null ? null : hashOf(file.content);
+  return now === wanted ? "saved" : now === file.before ? "pending" : "changed";
 }
 
 /** The folders from that of this file up to the workspace. */
@@ -221,14 +259,13 @@ async function finish(
   }));
   // Look at all of them first, so that nothing is replaced if one was changed by somebody else.
   for (const { file, path } of paths) {
-    const now = await hashOfFile(path);
-    const wanted = file.content === null ? null : hashOf(file.content);
-    if (now === wanted) {
-      if (wanted !== null) kept.push(path);
-    } else if (now === file.before) {
+    const state = await stateOfFile(path, file);
+    if (state === "saved") {
+      if (file.content !== null) kept.push(path);
+    } else if (state === "pending") {
       todo.push(file);
     } else {
-      throw new Error(
+      throw new ChangedSincePreparation(
         `${file.path} was changed after the change from ${at} was prepared, so nothing else of that change was replaced. Put the file back as it was.`,
       );
     }
@@ -264,6 +301,85 @@ async function finish(
   const journal = journalPath(workspaceDir);
   await remove(disk, journal);
   await fsyncFolders(disk, [dirname(journal)]);
+}
+
+/** Leave the original journal intact and make it safe for readers to proceed. */
+async function setAside(disk: Disk, workspaceDir: string): Promise<void> {
+  const archive = localPath(workspaceDir, SAVED_CHANGES);
+  const journal = journalPath(workspaceDir);
+  await mkdir(archive, { recursive: true });
+  const stamp = new Date().toISOString().replaceAll(":", "-");
+  await replaceDurably(
+    disk,
+    workspaceDir,
+    generationPath(workspaceDir),
+    crypto.randomUUID(),
+  );
+  await disk.rename(
+    journal,
+    join(archive, `${stamp}-${crypto.randomUUID()}.json`),
+  );
+  await fsyncFolders(disk, [archive, dirname(journal)]);
+}
+
+export async function savedChangeWarnings(
+  workspaceDir: string,
+): Promise<ValidationIssue[]> {
+  const archive = localPath(workspaceDir, SAVED_CHANGES);
+  const entries = await readdir(archive, { withFileTypes: true }).catch(
+    (err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return [];
+      throw err;
+    },
+  );
+  const warnings = await Promise.all(
+    entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+      .map(async ({ name }): Promise<ValidationIssue | null> => {
+        const text = await textOrNull(join(archive, name));
+        if (text === null) return null;
+        const location = resolve(archive, name);
+        const change = readPrepared(text);
+        let message =
+          "Atelier kept an unfinished change in a format it cannot read.";
+        if (change) {
+          const files = await Promise.all(
+            change.files.map(async (file) => ({
+              path: file.path,
+              state: await Promise.resolve()
+                .then(() =>
+                  stateOfFile(inWorkspace(workspaceDir, file.path), file),
+                )
+                .catch(() => "unreadable"),
+            })),
+          );
+          const list = (state: string) =>
+            files
+              .filter((file) => file.state === state)
+              .map((file) => file.path)
+              .join(", ");
+          message = [
+            `Atelier set aside an unfinished change from ${change.at}.`,
+            list("saved") && `Already saved: ${list("saved")}.`,
+            list("pending") && `Still pending: ${list("pending")}.`,
+            list("changed") && `Changed since preparation: ${list("changed")}.`,
+            list("unreadable") && `Could not check: ${list("unreadable")}.`,
+          ]
+            .filter(Boolean)
+            .join(" ");
+        }
+        return {
+          severity: "warning",
+          category: "workspace",
+          code: "unfinished-change",
+          artifactId: "workspace",
+          location,
+          message,
+          suggestion: `Compare the current files with the saved contents in ${location}, with an agent if you want. Delete the saved change file after you resolve it.`,
+        };
+      }),
+  );
+  return warnings.filter((warning) => warning !== null);
 }
 
 /** Writes the whole change into one file. If this fails, nothing of the change is saved. */
@@ -357,13 +473,17 @@ export async function finishUnfinishedChange(
     return;
   }
   try {
-    const change = JSON.parse(text) as PreparedChange;
-    if (change.formatVersion !== FORMAT_VERSION) {
-      throw new Error(
-        `The file has the format version ${change.formatVersion}, which this version of Atelier does not know. Use the version of Atelier that wrote it.`,
-      );
+    const change = readPrepared(text);
+    if (!change) {
+      await setAside(disk, workspaceDir);
+      return;
     }
-    await finish(disk, workspaceDir, change);
+    try {
+      await finish(disk, workspaceDir, change);
+    } catch (error) {
+      if (!(error instanceof ChangedSincePreparation)) throw error;
+      await setAside(disk, workspaceDir);
+    }
   } catch (err) {
     throw new UnfinishedChangeError(workspaceDir, err);
   }

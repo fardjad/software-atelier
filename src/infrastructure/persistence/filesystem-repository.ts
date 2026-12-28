@@ -96,6 +96,7 @@ import {
   finishUnfinishedChange,
   hasUnfinishedChange,
   isRecoveryActive,
+  savedChangeWarnings,
 } from "./unfinished-change.ts";
 import { WorkspaceFiles } from "./workspace-files.ts";
 import { WorkspaceLock } from "./workspace-lock.ts";
@@ -1526,6 +1527,7 @@ export class FilesystemRepository implements Repository {
       storedImpact,
       iterations,
       diskCollections,
+      workspaceWarnings,
     ] = await Promise.all([
       this.listInitiatives(),
       this.listRefusedInitiatives(),
@@ -1539,6 +1541,7 @@ export class FilesystemRepository implements Repository {
       this.getImpact(),
       this.listIterations(),
       this.listCollectionNames(),
+      savedChangeWarnings(this.#dir),
     ]);
 
     const signals = allSignals.filter((s) => s.initiativeId === initiative.id);
@@ -1599,6 +1602,7 @@ export class FilesystemRepository implements Repository {
 
     const validation = evaluateValidation({
       ...missingPlaybook(initiative, playbook),
+      workspaceWarnings,
       pages,
       templates: playbook.templates,
       playbook,

@@ -151,6 +151,8 @@ Saving a page or a record does not clear its drifted mark. Run `reconcile` after
 
 `validate` ends with exit code 1 if it finds an error, and with `--strict` also for a warning.
 
+If a file changed after Atelier prepared a multi-file save, validation names the files that already have the new contents, the files still pending, and the files that changed. Atelier leaves them as they are and saves the prepared change under `.atelier/.local/unfinished/`. Compare the current files with the saved contents, then delete the saved change file after you resolve it. A change saved by a version Atelier cannot read is also kept there.
+
 ### Operations
 
 An operation does a complete piece of work in one call. Everything is checked before the first change is saved. These commands are for the operations of Core. Those of a Playbook or an extension are in its own command.

@@ -2374,6 +2374,10 @@ export class AtelierService {
 
     return evaluateValidation({
       ...missingPlaybook(snap.initiative, snap.playbook),
+      workspaceWarnings: snap.validation.issues.filter(
+        (issue) =>
+          issue.foundBy === "core" && issue.code === "unfinished-change",
+      ),
       pages: snap.pages,
       templates: snap.templates,
       playbook: snap.playbook,

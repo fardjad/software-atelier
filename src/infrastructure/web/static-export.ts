@@ -66,7 +66,23 @@ export async function exportStaticSite(options: {
   readonly outDir: string;
 }): Promise<void> {
   const { service, workspaceDir, outDir } = options;
-  const snapshot = await service.getSnapshot();
+  const live = await service.getSnapshot();
+  const { validation } = live;
+  const issues = validation.issues.filter(
+    (issue) => issue.foundBy !== "core" || issue.code !== "unfinished-change",
+  );
+  const snapshot = {
+    ...live,
+    validation: {
+      ...validation,
+      issues,
+      summary: {
+        ...validation.summary,
+        warningCount: issues.filter((issue) => issue.severity === "warning")
+          .length,
+      },
+    },
+  };
   const extensions = await writeAssets(workspaceDir, join(outDir, "assets"));
   const data = JSON.stringify({
     readOnly: true,
