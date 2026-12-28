@@ -72,6 +72,7 @@ import {
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
 import { AtelierImpactView } from "./AtelierImpactView.tsx";
+import { openQuestionsOn } from "./chains.ts";
 import {
   checkNeededFor,
   type DecisionCheck,
@@ -838,9 +839,7 @@ function QuestionPlaceholder({ id, snapshot }: PlaceholderRenderProps) {
 }
 
 function PhaseQuestionsBlock({ page, snapshot, onReload }: BlockRenderProps) {
-  const openQs = (snapshot.records.questions ?? [])
-    .map((r) => r.data as unknown as Question)
-    .filter((q) => q.phase === page.phase && q.status === "open");
+  const openQs = openQuestionsOn(page, snapshot);
   if (openQs.length === 0) return null;
 
   return (

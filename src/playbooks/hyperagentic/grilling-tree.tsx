@@ -19,6 +19,7 @@ import {
   savePage,
   useDraft,
 } from "../../client.ts";
+import { openQuestionsOn } from "./chains.ts";
 import type { Question } from "./schemas.ts";
 
 export type GrillTopicStatus = "open" | "frontier" | "settled" | "parked";
@@ -271,13 +272,6 @@ export function HyperagenticGrillingTreeBlock({
   readonly renderQuestions?: (questions: readonly Question[]) => ReactNode;
 }) {
   const readOnly = isStaticReadOnlyMode();
-  const questions = useMemo(
-    () =>
-      (snapshot.records.questions ?? []).map(
-        (r) => r.data as unknown as Question,
-      ),
-    [snapshot.records.questions],
-  );
   const tree = useMemo(() => parseGrillingTree(page.body), [page.body]);
   const allFlat = useMemo(() => flattenNodes(tree), [tree]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
@@ -300,9 +294,15 @@ export function HyperagenticGrillingTreeBlock({
   );
 
   const openQuestions = useMemo(
-    () => questions.filter((q) => q.status === "open"),
-    [questions],
+    () => openQuestionsOn(page, snapshot),
+    [page, snapshot],
   );
+  const inNoBranch = useMemo(() => {
+    const matched = new Set(
+      allFlat.flatMap((node) => matchQuestionsToBranch(node, openQuestions)),
+    );
+    return openQuestions.filter((q) => !matched.has(q));
+  }, [allFlat, openQuestions]);
 
   const branchQuestions = useMemo(() => {
     if (!selectedNode) return [];
@@ -571,10 +571,24 @@ export function HyperagenticGrillingTreeBlock({
     );
   };
 
+  /** Nobody would find these in a branch. */
+  const otherQuestions = inNoBranch.length > 0 && (
+    <div
+      className="space-y-2 pt-1"
+      data-atelier-component="grilling-tree-other-questions"
+    >
+      <div className="at-text-muted flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider uppercase">
+        <HelpCircle className="h-3.5 w-3.5" />
+        Open questions that are in no branch ({inNoBranch.length})
+      </div>
+      {renderQuestions?.(inNoBranch)}
+    </div>
+  );
+
   if (tree.length === 0) {
     return (
       <section
-        className="at-surface at-text-support border border-dashed p-5 text-xs"
+        className="at-surface at-text-support space-y-3 border border-dashed p-5 text-xs"
         data-atelier-component="grilling-tree-block"
       >
         <div className="flex items-center gap-2 font-semibold">
@@ -586,6 +600,7 @@ export function HyperagenticGrillingTreeBlock({
           , <code>[open]</code>, <code>[settled]</code>, or{" "}
           <code>[parked]</code> to see it as a tree.
         </p>
+        {otherQuestions}
       </section>
     );
   }
@@ -731,6 +746,7 @@ export function HyperagenticGrillingTreeBlock({
           )}
         </div>
       )}
+      {otherQuestions}
     </section>
   );
 }

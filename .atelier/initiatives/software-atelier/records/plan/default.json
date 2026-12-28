@@ -111,7 +111,9 @@
         "id": "chain-drift",
         "title": "Mark only the own chain as drifted",
         "description": "Two rules connect whole phases today: `phaseFlow` connects each top page with each top page of the next phase, and `templateDependencies` connects each page of one template with all pages of another. Both are in `src/model/dependencies.ts`.\n\nIf a page names a page of the phase before it in `dependsOn`, these rules now add nothing for it. It depends only on what it names. A page that names none depends on all of them, as today. The rule is in Core and applies to every Playbook. Links in the text follow it too: for such a page, a link to another page adds no dependency, whichever phase that page is in. Today, a discussion that only mentions a second problem would drift with it, and so would a model of problem A that mentions problem B or its discussion. Links to records, such as decisions, still count, and so does the parent of a page. A page that names none keeps the dependencies from its links.\n\nThe embedded Playbook adds three more rules in `computeExtraEdges` (`policies.ts`) that connect everything. They change in the same way:\n\n- A source that at least one page names in `dependsOn` marks only these pages. A source that nobody names marks all top pages in Discover, as today.\n- A one-way decision with `problems` marks only the models of these problems, and still the plan. Without `problems`, it marks all models, as today.\n- The decision log stays as it is, because it lists the decisions of all problems. It is therefore never part of a chain.\n\nA page that is empty or still the text of its template is never drifted, because it says nothing that could be wrong. When somebody writes it, it starts out aligned, as a new page does. Without this, `recordSavedArtifacts` keeps what the page knew when it was created, so a discussion that you write after its problem would be drifted at once.\n\nClosing an iteration marks nothing as drifted. With these rules, a page that stays can get new dependencies when another one leaves: a page that named only pages in the iteration depends on the whole phase again, and a source that only they named marks all of Discover again. Core therefore records the dependencies that closing added as known, for each page and record that stays, as `recordSavedArtifacts` does for a saved one.\n\nClosing also changes records that stay. The plan is one: its fingerprint contains `steps` but not `archivedSteps`, so moving a finished step changes it. A page or record that depends on such a record and knew its text from before closing now knows the new one. This only covers changes that closing made itself, and `recordSavedArtifacts` does not do it, because the dependency is not new. One that did not know the text from before closing stays drifted.\n\nWhat was drifted because of something that stays is still drifted afterwards. A drift whose only cause is a page that leaves ends with it, as today, because there is nothing left to compare with.\n\nReconciling still works for a page that loses such an edge. The documentation about drift explains these rules.\n\n**Before you finish:** `bun test`, `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` pass, and what you changed for this step, also in `.atelier/`, is in one local commit. Executing the plan allows it. Do not push. The fixes in `scripts/build-client.ts` and in tests that were uncommitted before the plan are not part of it. If your step changes one of these files, do not commit the older fix with it, or say in your result that you could not separate them. Try changes to this workspace on a copy first, and reconcile what drifted because of them.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T09:39:54.606Z",
+        "note": "A page that names what it builds on is drifted only if that changes. If you correct one problem, only its own discussion is marked. Closing an iteration marks nothing.",
         "role": "engineer",
         "dependsOn": [
           "chain-links"
@@ -132,7 +134,75 @@
           "A test closes an iteration that moves finished steps out of the plan. A note that depends on the plan and was aligned stays aligned, and one that was drifted because of the plan stays drifted",
           "A model that names its own discussion links in its text to another problem and to another model: a change of these does not mark it as drifted, and a change of a decision that it links to does",
           "The checks under **Before you finish** pass, and the step is committed locally"
-        ]
+        ],
+        "result": {
+          "next": "src/playbooks/hyperagentic/chains.ts has discussionsOf, modelsOf, and namedSourcesOf. isUnwritten in src/model/templates.ts says if a page is empty or still has the text of its template. A page with the text of its template is not drifted any more, so evaluateAlignment, which only looks for an empty body, can call it aligned: chain-pages has to use isUnwritten. recordClosedIteration in dependencies.ts runs at the end of closeIteration.",
+          "changes": {
+            "files": [
+              "docs/user/explanation/architecture.md",
+              "src/application/atelier-service.ts",
+              "src/chains.test.ts",
+              "src/model/dependencies.ts",
+              "src/model/templates.ts",
+              "src/playbooks/hyperagentic/chains.ts",
+              "src/playbooks/hyperagentic/policies.ts"
+            ],
+            "fileCount": 7,
+            "artifacts": [],
+            "size": 25804
+          },
+          "checks": [
+            {
+              "check": "A test changes one of two problems, and only its own discussion is drifted",
+              "result": "passed"
+            },
+            {
+              "check": "A test shows that a page without a named page still depends on the whole phase",
+              "result": "passed"
+            },
+            {
+              "check": "Nothing in this workspace is newly drifted because of the step",
+              "result": "passed"
+            },
+            {
+              "check": "`bun test` passes",
+              "result": "passed"
+            },
+            {
+              "check": "A test adds a source for one problem, and a second problem that names no source is not drifted",
+              "result": "passed"
+            },
+            {
+              "check": "A test accepts a one-way decision about one problem, and the model of another problem is not drifted",
+              "result": "passed"
+            },
+            {
+              "check": "A test changes a problem that another discussion only links to in its text, and that discussion is not drifted",
+              "result": "passed"
+            },
+            {
+              "check": "A test creates a page from a template, changes what it depends on, and then writes the page: it is never drifted",
+              "result": "passed"
+            },
+            {
+              "check": "A test closes an iteration that takes the only page that names a source, and the only model that the page of the plan names: nothing that stays is newly drifted, and what was drifted because of a page that stays still is",
+              "result": "passed"
+            },
+            {
+              "check": "A test closes an iteration that moves finished steps out of the plan. A note that depends on the plan and was aligned stays aligned, and one that was drifted because of the plan stays drifted",
+              "result": "passed"
+            },
+            {
+              "check": "A model that names its own discussion links in its text to another problem and to another model: a change of these does not mark it as drifted, and a change of a decision that it links to does",
+              "result": "passed"
+            },
+            {
+              "check": "The checks under **Before you finish** pass, and the step is committed locally",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-81737c3c.2"
+        }
       },
       {
         "id": "chain-state",
@@ -529,7 +599,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. At the end, run every check and submit a build report with the measured results and everything that you found but did not change. Some measures are due later. Do not record them, and name them in the report as pending, with when they are due.",
-    "updatedAt": "2026-12-28T09:37:08.410Z"
+    "updatedAt": "2026-12-28T09:39:54.606Z"
   },
-  "updatedAt": "2026-12-28T09:37:08.475Z"
+  "updatedAt": "2026-12-28T09:39:54.734Z"
 }
