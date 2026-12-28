@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import {
+  DEFAULT_MAX_CONTEXT_TOKENS,
   DEFAULT_OUTPUT_SETTINGS,
   PI_OUTPUT_LIMITS,
 } from "../../../../model/roles.ts";
@@ -657,6 +658,25 @@ function AgentForm({
             onChange={(e) =>
               change({
                 costLimit:
+                  e.target.value === "" ? null : Number(e.target.value),
+              })
+            }
+          />
+        </Row>
+        <Row
+          label="Max context tokens"
+          help={`Context ceiling for compaction and warm reuse. Leave empty for the default (${DEFAULT_MAX_CONTEXT_TOKENS.toLocaleString()}).`}
+        >
+          <input
+            type="number"
+            min={1000}
+            step={10000}
+            placeholder={String(DEFAULT_MAX_CONTEXT_TOKENS)}
+            className={CONTROL}
+            value={form.maxContextTokens ?? ""}
+            onChange={(e) =>
+              change({
+                maxContextTokens:
                   e.target.value === "" ? null : Number(e.target.value),
               })
             }

@@ -24,6 +24,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 import type { AskedQuestion } from "../../../model/index.ts";
+import { DEFAULT_MAX_CONTEXT_TOKENS } from "../../../model/index.ts";
 import { endCommands, MARK_VARIABLE, serverMark } from "../commands.ts";
 import { getErrorMessage } from "../errors.ts";
 import { TASK_INSTRUCTIONS } from "../instructions.ts";
@@ -510,8 +511,14 @@ function reporting(pi: ExtensionAPI): void {
   });
   pi.on("agent_settled", async ({ aborted }) => {
     if (mode !== "working") return;
-    const { tokens } = runtime.session.getContextUsage() ?? {};
-    if (tokens) tell("context", { tokens });
+    const usage = runtime.session.getContextUsage();
+    const tokens =
+      typeof usage?.tokens === "number" &&
+      Number.isFinite(usage.tokens) &&
+      usage.tokens >= 0
+        ? usage.tokens
+        : null;
+    tell("context", { tokens });
     const last = runtime.session.messages.findLast(
       (m) => m.role === "assistant",
     );
@@ -640,10 +647,17 @@ const offer = (models: InstanceStart["models"]) =>
 offer(models);
 
 /**
- * With more tokens, Pi replaces the older part of the context with a summary. It would otherwise
- * only do it when the context is almost full, and every request sends the whole context.
+ * Computes Pi's compaction reserve tokens so effective context stays within
+ * `min(maxContextTokens, modelWindow - nativePiReserve)`.
  */
-const LARGEST_CONTEXT = 400_000;
+const compactionReserveFor = (
+  maxContextTokens: number | null,
+  contextWindow: number | undefined,
+  nativeReserve: number,
+): number => {
+  const limit = maxContextTokens ?? DEFAULT_MAX_CONTEXT_TOKENS;
+  return Math.max(nativeReserve, (contextWindow ?? 0) - limit);
+};
 
 /** One that is sent by others must never wait for the project files that they have. */
 const mayEdit = !role.answersAgents;
@@ -673,10 +687,10 @@ const reservedByPi =
   settingsManager.getCompactionReserveTokens.bind(settingsManager);
 // Pi asks for how much of the context has to stay free.
 settingsManager.getCompactionReserveTokens = (model) =>
-  Math.max(
+  compactionReserveFor(
+    settings.maxContextTokens,
+    (model as { contextWindow?: number } | undefined)?.contextWindow,
     reservedByPi(model),
-    ((model as { contextWindow?: number } | undefined)?.contextWindow ?? 0) -
-      LARGEST_CONTEXT,
   );
 settingsManager.setProjectTrusted(trusted);
 const runtime = await createAgentSessionRuntime(

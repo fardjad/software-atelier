@@ -68,6 +68,10 @@ export interface RoleSettings {
   /** In dollars for each group of tasks. Null means that there is no limit. */
   readonly costLimit: number | null;
   /**
+   * Context/compaction and warm-reuse ceiling in tokens. Null means `DEFAULT_MAX_CONTEXT_TOKENS`.
+   */
+  readonly maxContextTokens: number | null;
+  /**
    * The tools that this role may use, for each MCP server by name. Without an entry, it may use
    * all of them, also ones that the server adds later. An empty list turns the server off.
    */
@@ -84,6 +88,9 @@ export interface RoleSettings {
   /** How many of the first and of the last lines the agent then sees. Null means the default. */
   readonly outputShownLines: number | null;
 }
+
+/** Default per-agent context/compaction threshold when `maxContextTokens` is null. */
+export const DEFAULT_MAX_CONTEXT_TOKENS = 400_000;
 
 /** What applies while the settings for large outputs are empty. */
 export const DEFAULT_OUTPUT_SETTINGS = {
@@ -232,6 +239,7 @@ export function effectiveSettings(
     max,
     idleMinutes,
     costLimit,
+    maxContextTokens: null,
     mcpTools: {},
     skillsOff: [],
     outputLines: null,

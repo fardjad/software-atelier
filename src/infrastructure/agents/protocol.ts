@@ -183,8 +183,8 @@ export interface FromInstance {
   };
   /** Why some of the extensions of Pi that are on for it could not be loaded. */
   readonly extensions: { readonly problems: readonly string[] };
-  /** The size of its context. It is 0 after the person emptied it. */
-  readonly context: { readonly tokens: number };
+  /** The size of its context. 0 when empty/cleared; null when live occupancy is unknown. */
+  readonly context: { readonly tokens: number | null };
   readonly entry: Entry;
   /** What a request to a model used. */
   readonly usage: RequestUsage;

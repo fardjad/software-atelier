@@ -17,6 +17,7 @@ export const roleSettingsSchema = z.object({
   max: z.number().int().min(1).max(20),
   idleMinutes: z.number().min(0),
   costLimit: z.number().positive().nullable(),
+  maxContextTokens: z.number().int().positive().nullable(),
   skillsOff: z.array(z.string()).readonly(),
   mcpTools: z.record(z.string(), z.array(z.string()).readonly()),
   outputLines: z.number().int().min(0).max(PI_OUTPUT_LIMITS.lines).nullable(),

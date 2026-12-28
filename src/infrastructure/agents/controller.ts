@@ -163,6 +163,8 @@ type Instance = Mutable<AgentInstance> & {
     /** What it read, with the revisions. */
     readonly seen: Map<string, string>;
   };
+  /** Live session context occupancy from `agent_settled`, or `null` if unknown (fail-closed). */
+  liveContextTokens: number | null;
   /** The settings that it works with, as far as a reload can change them. */
   loaded: string;
   /** Those that only a new process can change, such as whether it has a shell. */
@@ -338,6 +340,7 @@ export function createController(options: {
       roleId: role.id,
       status: "starting",
       contextTokens: 0,
+      liveContextTokens: 0,
       idleSince: Date.now(),
       loaded: loadedSettings(role.id),
       startedWith: startSettings(role.id),
@@ -408,11 +411,14 @@ export function createController(options: {
           problems: (data as FromInstance["extensions"]).problems,
         });
         break;
-      case "context":
-        instance.contextTokens = (data as FromInstance["context"]).tokens;
+      case "context": {
+        const { tokens } = data as FromInstance["context"];
+        instance.liveContextTokens = tokens;
+        instance.contextTokens = tokens ?? 0;
         // Only the person does this while there is no task.
-        if (!instance.contextTokens && !instance.work) delete instance.context;
+        if (tokens === 0 && !instance.work) delete instance.context;
         break;
+      }
       case "shutDown":
         remove(instance).catch(report);
         return;
@@ -1467,6 +1473,7 @@ export function createController(options: {
         // Sending it again would only cost something.
         delete instance.context;
         instance.contextTokens = 0;
+        instance.liveContextTokens = 0;
         instance.process.tell("clear", null);
       }
       let count = instancesOf(agent.id).length;
@@ -1602,6 +1609,7 @@ export function createController(options: {
       s?.model,
       s?.thinking,
       s?.additionalInstructions,
+      s?.maxContextTokens,
       s?.skillsOff,
       s?.mcpTools,
       s?.outputLines,

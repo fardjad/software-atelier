@@ -1,5 +1,6 @@
 /** How many instances of an agent run. */
 import { afterEach, expect, test } from "bun:test";
+import { readSharedSettings } from "./application/role-settings.ts";
 import type { RoleSettings } from "./model/index.ts";
 import {
   cleanUpAgents,
@@ -141,4 +142,36 @@ test("an instance that somebody types in does not stop", async () => {
   }
   expect(web.ids()).toEqual(["editor-1"]);
   await until("stopped", () => web.ids().length === 0);
+});
+
+test("changing only maxContextTokens triggers live reload and null context fails closed", async () => {
+  expect(readSharedSettings({ maxContextTokens: 180_000 })).toEqual({
+    maxContextTokens: 180_000,
+  });
+  expect(readSharedSettings({ maxContextTokens: 0 })).toEqual({});
+
+  const web = await start({ min: 1, max: 1 });
+  const editor = await web.instance();
+  const reloads = () =>
+    editor.told.filter((m) => m.name === "reload") as {
+      name: "reload";
+      data: { settings: RoleSettings };
+    }[];
+  expect(reloads()).toHaveLength(0);
+
+  await web.change("editor", { maxContextTokens: 200_000 });
+  await until("reloaded", () => reloads().length === 1);
+  expect(reloads()[0]?.data.settings.maxContextTokens).toBe(200_000);
+  expect(web.ids()).toEqual(["editor-1"]);
+
+  editor.events.hear("context", { tokens: 12_345 });
+  await until(
+    "tokens reported",
+    () => web.controller.state().instances[0]?.contextTokens === 12_345,
+  );
+  editor.events.hear("context", { tokens: null });
+  await until(
+    "tokens invalidated",
+    () => web.controller.state().instances[0]?.contextTokens === 0,
+  );
 });
