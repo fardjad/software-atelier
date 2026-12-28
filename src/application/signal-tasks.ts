@@ -391,8 +391,13 @@ export class SignalTasks {
         // A plan step is a task of its own. Comments that were sent together about one page, or
         // in one thread, stay together.
         const steps = new Set<Task>();
+        const reviewTasks = new Set<Task>();
         for (const task of chosen) {
-          if ((await routing.assign(signal, task)).needs) steps.add(task);
+          const assigned = await routing.assign(signal, task);
+          if (assigned.needs) steps.add(task);
+          const effectiveRole =
+            assigned.needs?.role ?? assigned.role ?? assigned.agent;
+          if (effectiveRole === "reviewer") reviewTasks.add(task);
         }
         const threadAt = (task: Task) => threadOf(task) ?? "";
         const allowed = chosen.filter(
@@ -401,6 +406,7 @@ export class SignalTasks {
         const matchesAffinity = (t: Task): boolean => {
           const aff = by.affinity;
           if (!aff) return true;
+          if (reviewTasks.has(t)) return false;
           if (t.execution !== aff.execution) return false;
           const groupMatch =
             aff.contextGroup !== undefined &&

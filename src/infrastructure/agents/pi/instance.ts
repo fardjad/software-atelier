@@ -566,6 +566,7 @@ const run = async (start: () => Promise<void>) => {
     await start();
   } catch (error) {
     if (isIdle()) return;
+    tell("context", { tokens: null });
     await settle({
       aborted: interrupted,
       text: "",
@@ -578,6 +579,7 @@ const prompt = async (
   options: PromptOptions = { expandPromptTemplates: false },
 ) => {
   if (interrupted) {
+    tell("context", { tokens: null });
     await settle({ aborted: true, text: "" });
     return;
   }

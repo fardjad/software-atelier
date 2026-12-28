@@ -1295,9 +1295,17 @@ export function createController(options: {
   /** Whether reusing this instance's context is still within its token budget (fail-closed). */
   const isEconomical = (i: Instance, incomingPromptChars = 0): boolean => {
     if (i.liveContextTokens === null) return false;
+    const settings = setup?.settings[i.roleId]?.settings;
+    const configured = settings?.maxContextTokens ?? DEFAULT_MAX_CONTEXT_TOKENS;
+    const modelInfo = settings?.model
+      ? access?.modelsFor(i.roleId)?.find((m) => m.id === settings.model)
+      : undefined;
+    const modelLimit =
+      modelInfo?.contextWindow && modelInfo.contextWindow > 16_384
+        ? modelInfo.contextWindow - 16_384
+        : undefined;
     const limit =
-      setup?.settings[i.roleId]?.settings.maxContextTokens ??
-      DEFAULT_MAX_CONTEXT_TOKENS;
+      modelLimit !== undefined ? Math.min(configured, modelLimit) : configured;
     const incomingEstimate = Math.ceil(incomingPromptChars / 4);
     return i.liveContextTokens + incomingEstimate < limit;
   };

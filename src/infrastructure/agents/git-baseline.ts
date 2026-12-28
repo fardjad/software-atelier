@@ -52,7 +52,13 @@ export async function captureGitBaseline(
   if (!refRes.ok && refRes.code !== 1) return null;
   const ref = refRes.ok ? refRes.out.trim() : "DETACHED";
 
-  const cachedRes = await runGit(cwd, ["diff", "--cached", "--raw", "-z"]);
+  const cachedRes = await runGit(cwd, [
+    "diff",
+    "--cached",
+    "--raw",
+    "--no-renames",
+    "-z",
+  ]);
   if (!cachedRes.ok) return null;
   const indexHashes = new Map<string, string>();
   const cachedParts = cachedRes.out.split("\0");
@@ -70,6 +76,7 @@ export async function captureGitBaseline(
   const statusRes = await runGit(cwd, [
     "status",
     "--porcelain=v1",
+    "--no-renames",
     "-z",
     "-uall",
   ]);

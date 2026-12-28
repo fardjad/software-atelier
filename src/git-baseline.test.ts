@@ -63,8 +63,10 @@ test("diffGitBaseline detects clean state, working-tree edit, and MM staged-only
   expect(mmBase).not.toBeNull();
   if (!mmBase) return;
 
-  // Stage v3 then restore working tree to v3 (index blob changed from v2 -> v3, working tree unchanged)
+  // Replace only the staged index blob while keeping working tree and MM status identical
+  await writeFile(join(dir, "a.txt"), "v2b-staged\n");
   await git(dir, "add", "a.txt");
+  await writeFile(join(dir, "a.txt"), "v3-worktree\n");
   const d2 = await diffGitBaseline(dir, mmBase);
   expect(d2).toEqual({ valid: true, changed: ["a.txt"] });
 });
