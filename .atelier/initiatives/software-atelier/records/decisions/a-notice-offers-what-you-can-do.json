@@ -1,0 +1,30 @@
+{
+  "id": "a-notice-offers-what-you-can-do",
+  "collection": "decisions",
+  "data": {
+    "id": "a-notice-offers-what-you-can-do",
+    "title": "A notice offers what you can do",
+    "verdict": "If a task waits because no agent has its role, the notice says so and has buttons for the ways out: choose another agent for this task, or open Agents to give an agent the role or to start the controller.",
+    "rationale": "A notice that only names the problem leaves you alone with it.\n\n**Example:** you comment on a page, and only Claude Code is connected, as engineer. You choose Claude Code for this one comment, or open Agents and give it the role editor.\n\nAtelier does not give the task to somebody else by itself, because that would ignore the roles that you chose.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Signals and tasks",
+    "dependsOn": [
+      "tasks-wait-for-the-agent-you-chose",
+      "you-can-change-a-connected-agent",
+      "you-can-choose-the-agent-for-a-task"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:03:56.254Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-notice-without-help",
+      "quote": "Buttons in the notice",
+      "at": "2026-12-28T06:03:39.851Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:03:56.254Z"
+}

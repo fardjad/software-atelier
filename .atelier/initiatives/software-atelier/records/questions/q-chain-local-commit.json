@@ -1,0 +1,38 @@
+{
+  "id": "q-chain-local-commit",
+  "collection": "questions",
+  "data": {
+    "id": "q-chain-local-commit",
+    "phase": "discuss",
+    "title": "Commit the Atelier changes locally before execution?",
+    "prompt": "I recommend a separate local commit after the five review findings are resolved and before the first step runs. That keeps the decisions and plan together. For example, reverting a later code change would leave the approved plan intact. The test and extension fixes would stay outside this commit. Neither choice starts execution, pushes commits or publishes a release.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "local",
+        "label": "Commit only the workspace after review",
+        "description": "Once the plan is clear, commit the reviewed .atelier changes locally and wait for me to choose Execute.",
+        "recommended": true
+      },
+      {
+        "id": "wait",
+        "label": "Leave everything uncommitted",
+        "description": "Keep the workspace and code changes in the working tree until I ask."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "local"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:25:27.671Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T06:23:30.465Z",
+    "updatedAt": "2026-12-28T06:25:27.671Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T06:25:27.718Z"
+}

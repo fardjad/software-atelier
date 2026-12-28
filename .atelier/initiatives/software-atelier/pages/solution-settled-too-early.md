@@ -12,7 +12,7 @@ dependsOn:
   - a-finished-plan-settles-only-the-pages-it-names
 title: When a page is settled
 summary: What keeps a page open after a plan is finished.
-updatedAt: 2026-12-28T05:39:39.066Z
+updatedAt: 2026-12-28T06:08:10.215Z
 ---
 
 Solves [Pages about open work count as settled](page:problem-settled-too-early).
@@ -21,7 +21,7 @@ Solves [Pages about open work count as settled](page:problem-settled-too-early).
 
 ## Decision
 
-[Each plan names the pages it carries out](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names). When it finishes, only those pages can become settled. A drifted page stays open.
+[Each plan step names the pages it carries out](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names). When the steps for a page are done, only this page and its chain can become settled. A drifted page stays open.
 
 For example, a plan that fixes lost comments leaves the page about Windows commands open. Answering its question does not fix the commands. Close iteration therefore leaves that page out.
 

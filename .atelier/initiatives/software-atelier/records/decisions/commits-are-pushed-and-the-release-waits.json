@@ -1,0 +1,29 @@
+{
+  "id": "commits-are-pushed-and-the-release-waits",
+  "collection": "decisions",
+  "data": {
+    "id": "commits-are-pushed-and-the-release-waits",
+    "title": "Commits are pushed and the release waits",
+    "verdict": "The commits up to 2026-12-28 go to GitHub without a new version. The version stays 0.2.0, and npm keeps the old names until you decide to release 0.3.0.",
+    "rationale": "The work is safe on GitHub, and the version can wait.\n\n**Example:** the release workflow starts, finds that the tag for 0.2.0 exists, and publishes nothing.\n\nThis is about these commits only. A later push needs its own request.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "affectsNoPage": false,
+    "topic": "Commands and upgrades",
+    "dependsOn": [
+      "old-names-are-removed-at-once"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:06:54.608Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-old-release",
+      "quote": "Only push",
+      "at": "2026-12-28T06:04:36.758Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:06:54.608Z"
+}

@@ -26,10 +26,18 @@
         "description": "The page of the problem stays as a known limit."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "finish"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:00:23.104Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:23.994Z",
-    "updatedAt": "2026-12-28T05:37:23.991Z",
+    "updatedAt": "2026-12-28T06:00:23.104Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:23.991Z"
+  "updatedAt": "2026-12-28T06:00:23.291Z"
 }

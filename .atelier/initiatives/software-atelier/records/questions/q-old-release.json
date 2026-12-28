@@ -26,10 +26,18 @@
         "description": "All commits go to GitHub, and the version stays 0.2.0. Nothing is published."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "push-only"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:04:36.758Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:24.844Z",
-    "updatedAt": "2026-12-28T05:37:24.842Z",
+    "updatedAt": "2026-12-28T06:04:36.758Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:24.842Z"
+  "updatedAt": "2026-12-28T06:04:36.869Z"
 }

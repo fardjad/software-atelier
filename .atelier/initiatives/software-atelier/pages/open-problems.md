@@ -5,15 +5,15 @@ phase: discover
 order: 10
 dependsOn:
   - instructions-set-the-scope-of-an-agent
-  - pi-handles-large-outputs
+  - atelier-shortens-large-outputs
 title: What is left
 summary: The open problems, each with its own page and discussion.
-updatedAt: 2026-12-28T05:46:39.518Z
+updatedAt: 2026-12-28T06:43:21.314Z
 ---
 
-Each open problem has a page of its own, and a page in Discuss with the options and one question for you. Nothing here has a plan yet. What is solved is in the iterations.
+Each open problem has a page of its own. When there is a discussion, its link leads to the options and your decision. What is solved is in the iterations.
 
-**To continue:** open a discussion, and answer its question. The work starts from your answer.
+**Where we are:** you decided all of them on 2026-12-28. "The way from a problem to its solution is not visible" and "Pages about open work count as settled" are in [Plan: show the chain of each problem](page:visible-chain-plan). The others have no plan yet, except [Limit what an agent can change](page:solution-no-permissions), where nothing changes for now.
 
 ## Do first
 
@@ -44,6 +44,8 @@ Each open problem has a page of its own, and a page in Discuss with the options 
 | [A long task gets slow and expensive](page:problem-long-task-context) | The context of an agent grows during a long task. | [A fresh context during a long task](page:solution-long-task-context) |
 
 ## Without a discussion
+
+- [Grilling results are easy to miss](page:problem-grilling-visibility). The agents look finished even when the grilling needs your answer.
 
 - [Small jobs](page:small-jobs) need no decision and can be done at any time.
 - [Not tested or measured yet](page:not-known-yet) lists what we do not know.

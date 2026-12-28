@@ -1,0 +1,28 @@
+{
+  "id": "find-the-cause-of-reloads-that-miss-a-skill",
+  "collection": "decisions",
+  "data": {
+    "id": "find-the-cause-of-reloads-that-miss-a-skill",
+    "title": "Find the cause of reloads that miss a skill",
+    "verdict": "The test for a reload runs under load, with a log of each step, until it fails. Then the cause is corrected. Atelier does not hide it with a second reload.",
+    "rationale": "A repair without knowing the cause could hide a larger problem.\n\n**Example:** you add a skill and reload the agent, but it works on without it. A second reload would find the skill, and nobody would learn why the first one did not.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "manage-running-agents-in-the-browser"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:06:56.008Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-reload-misses-skill",
+      "quote": "Find the cause",
+      "at": "2026-12-28T06:04:58.448Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:06:56.008Z"
+}

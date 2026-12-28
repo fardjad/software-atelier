@@ -1,0 +1,29 @@
+{
+  "id": "you-can-archive-a-page-without-a-chain",
+  "collection": "decisions",
+  "data": {
+    "id": "you-can-archive-a-page-without-a-chain",
+    "title": "You can archive a page without a chain",
+    "verdict": "Close iteration has a folded list of the other pages, with nothing selected. You can add a page that belongs to no chain and that no plan names. In the CLI, `--add <slug>` does the same. A page of an unfinished chain is not in this list.",
+    "rationale": "Such a page would otherwise stay open forever, because only a finished chain or a finished step settles a page.\n\n**Example:** everything on \"Find your way\" is built, but it was never in a plan. You add it with one click. A button that marks a page as done would be one more state that somebody sets by hand.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Drift and iterations",
+    "dependsOn": [
+      "you-choose-the-pages-of-an-iteration",
+      "a-finished-plan-settles-only-the-pages-it-names"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:00:48.110Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-chain-other-pages",
+      "quote": "You can select it in Close iteration",
+      "at": "2026-12-28T06:00:06.020Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:00:48.110Z"
+}

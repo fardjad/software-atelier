@@ -11,12 +11,16 @@ dependsOn:
   - you-can-choose-the-agent-for-a-task
 title: Say what you can do when a task waits
 summary: A better notice for tasks without an agent.
-updatedAt: 2026-12-28T05:37:27.811Z
+updatedAt: 2026-12-28T06:03:56.850Z
 ---
 
 Solves [A notice does not say what to do](page:problem-notice-without-help).
 
 [[hyperagentic:question:q-notice-without-help]]
+
+## Decision
+
+[A notice offers what you can do](/initiatives/software-atelier/views/decisions#record-a-notice-offers-what-you-can-do). The work is not planned yet.
 
 ## What is already decided
 
@@ -31,7 +35,3 @@ Solves [A notice does not say what to do](page:problem-notice-without-help).
 | Buttons in the notice | "This needs an editor, and none is connected." Below it: choose another agent, and open Agents | Small. Both places exist already |
 | Only a better text | The same text with the three ways out, but without buttons | Very small, but you have to find the places yourself |
 | Give it to somebody else | After a while, any connected agent gets the task | It ignores the roles that you chose |
-
-## Recommendation
-
-Buttons in the notice.

@@ -26,10 +26,18 @@
         "description": "Pi and the researcher are enough, and this page goes away."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "build"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:01:22.743Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:24.987Z",
-    "updatedAt": "2026-12-28T05:37:24.985Z",
+    "updatedAt": "2026-12-28T06:01:22.743Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:24.985Z"
+  "updatedAt": "2026-12-28T06:01:22.846Z"
 }

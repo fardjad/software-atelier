@@ -1,0 +1,28 @@
+{
+  "id": "a-page-depends-only-on-the-pages-it-names",
+  "collection": "decisions",
+  "data": {
+    "id": "a-page-depends-only-on-the-pages-it-names",
+    "title": "A page depends only on the pages it names",
+    "verdict": "If a page names a page of the phase before it in `dependsOn`, it depends only on the pages that it names there. A page that names none depends on all top pages of that phase.",
+    "rationale": "A changed problem should mark its own chain as drifted, and no other.\n\n**Example:** there are ten problems with ten discussions, and you correct a sentence in one problem. Only its discussion is drifted. Before, all ten were, because `phaseFlow` connects every top page of a phase with every top page of the next.\n\nThe price: if a discussion builds on a second problem, it has to name that one too.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Drift and iterations",
+    "dependsOn": [
+      "playbooks-define-when-a-page-is-aligned"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:00:48.377Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-chain-drift",
+      "quote": "Only its own chain",
+      "at": "2026-12-28T05:59:27.546Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:00:48.377Z"
+}

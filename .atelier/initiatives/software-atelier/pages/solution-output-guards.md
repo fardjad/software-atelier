@@ -6,25 +6,26 @@ order: 21
 parentSlug: discussions
 dependsOn:
   - problem-large-outputs
-  - pi-handles-large-outputs
+  - atelier-shortens-large-outputs
   - agents-send-the-researcher-for-large-outputs
 title: Shorter outputs for agents
-summary: "An idea: keep the full output, and give the agent only the relevant lines."
-updatedAt: 2026-12-28T05:37:28.600Z
+summary: Keep the full output, and give the agent only the relevant lines.
+updatedAt: 2026-12-28T06:01:55.649Z
 ---
 
 Solves [Large outputs fill the context](page:problem-large-outputs).
 
 [[hyperagentic:question:q-large-outputs]]
 
+## Decision
+
+[Atelier shortens large outputs](/initiatives/software-atelier/views/decisions#record-atelier-shortens-large-outputs). This replaces the earlier decision to leave it to Pi. The work is not planned yet.
+
 ## What is already decided
 
-- [Pi handles large outputs](/initiatives/software-atelier/views/decisions#record-pi-handles-large-outputs)
 - [Agents send the researcher for large outputs](/initiatives/software-atelier/views/decisions#record-agents-send-the-researcher-for-large-outputs)
 
-## Options
-
-You decided to leave this to Pi for now. The idea for later goes further:
+## How it works
 
 When an output exceeds a size limit, Atelier stores the full text and gives the agent a short version. It has the command, the exit code, the relevant lines, and a reference to the full text. The agent can ask for specific parts.
 
@@ -39,6 +40,11 @@ This idea comes from [Fardjad's fork of jcode](https://github.com/fardjad/jcode)
 - Stored output can contain secrets. They have to be removed before it is saved or sent to a model, and only the task that produced it should have access.
 - The size limit and how long to keep stored output should be settings.
 
-## Recommendation
+## Still open
 
-Keep it with Pi until the cost of a real plan shows that outputs are a large part of it.
+These points need an answer before the work is planned. A model of the parts would help here:
+
+- Which limit starts it, and how long the full text is kept
+- How Atelier finds and removes secrets before it saves an output. Pi already saves the full text in a file today
+- Which formats get a parser first. I suggest the output of tests, type checks, and linters, because agents run these most
+- How it works together with the researcher, who already gives short answers with exact quotes

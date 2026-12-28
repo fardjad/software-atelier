@@ -5,15 +5,14 @@ phase: discover
 order: 11
 title: The published version is old
 summary: Version 0.2.0 on npm has the old names and commands.
-updatedAt: 2026-12-28T05:37:25.383Z
+updatedAt: 2026-12-28T06:06:55.751Z
 ---
 
-Version 0.2.0 on npm still has the old names, commands, and data format. More than 50 commits since then are only on this machine.
+Version 0.2.0 on npm still has the old names, commands, and data format. The work since then is on GitHub, but not in a release.
 
 ## What goes wrong
 
 - Whoever installs Atelier today learns words and commands that no longer exist here.
-- If this machine breaks, the work is lost.
 - Each further change makes the next release larger and harder to check.
 
 ## What we know

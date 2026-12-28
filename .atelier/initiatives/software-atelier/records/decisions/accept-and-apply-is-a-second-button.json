@@ -4,8 +4,8 @@
   "data": {
     "id": "accept-and-apply-is-a-second-button",
     "title": "Accept and apply is a second button",
-    "verdict": "Accept only saves a decision. Accept and apply also sends a task to the editor, which updates the affected pages. An agent that records a decision you approved requests this task itself.",
-    "rationale": "You can accept several related decisions before any work starts, and today's workflow does not change.",
+    "verdict": "Accept only saves a decision. Accept and apply also sends a task to the editor, which updates the affected pages. There is one exception: if an agent already wrote an earlier version of the decision into some pages, Accept has these pages corrected. An agent that records a decision you approved requests this task itself.",
+    "rationale": "You can accept several related decisions before any work starts, and today's workflow does not change.\n\nThe exception came later, with your answer about pages that keep an old decision. See [Accepting a change corrects the pages with the old text](/initiatives/software-atelier/views/decisions#record-accepting-a-change-corrects-the-pages-with-the-old-text).",
     "reversalCost": "cheap",
     "status": "accepted",
     "topic": "Decisions",
@@ -19,11 +19,11 @@
     "updatedAt": "2026-12-27T01:54:28.081Z",
     "approval": {
       "kind": "question",
-      "id": "q-agents-14-accept",
-      "quote": "With a second button, Accept and apply (recommended)",
-      "at": "2026-12-27T01:54:08.759Z",
+      "id": "q-old-decision",
+      "quote": "Always correct the pages",
+      "at": "2026-12-28T06:04:19.452Z",
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T05:29:48.509Z"
+  "updatedAt": "2026-12-28T06:04:42.414Z"
 }

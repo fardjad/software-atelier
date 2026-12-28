@@ -4,8 +4,8 @@
   "data": {
     "id": "a-finished-plan-settles-only-the-pages-it-names",
     "title": "A finished plan settles only the pages it names",
-    "verdict": "Each plan names the pages it carries out. When the plan is finished, only those pages can become settled. Unrelated pages stay open.",
-    "rationale": "Closing an iteration should not offer to archive unrelated work. Answering a question about a problem still leaves the work to do.",
+    "verdict": "Each plan step names the pages it carries out, usually a problem. The pages of a chain can become settled as soon as the steps of this chain are done, also if the plan has other steps left. Pages that no step names stay open.",
+    "rationale": "Closing an iteration should not offer to archive unrelated work. Answering a question about a problem still leaves the work to do.\n\n**Example:** a plan solves two problems. The steps of the first one are done, so you can archive it, while the second one is still in work.\n\nAt first, the pages had to wait for the whole plan. You changed that when you asked for chains.",
     "reversalCost": "cheap",
     "status": "accepted",
     "topic": "Drift and iterations",
@@ -18,12 +18,11 @@
     ],
     "updatedAt": "2026-12-28T05:39:28.946Z",
     "approval": {
-      "kind": "question",
-      "id": "q-settled-too-early",
-      "quote": "Only the pages of the plan",
-      "at": "2026-12-28T05:39:03.169Z",
-      "answeredIn": "browser"
+      "confirmedAt": "2026-12-28T06:11:24.287Z",
+      "kind": "quote",
+      "quote": "Then if we finish executing those tasks, we have done it all and that chain (along with other settled chains) can be archived",
+      "at": "2026-12-28T06:08:08.704Z"
     }
   },
-  "updatedAt": "2026-12-28T05:39:28.946Z"
+  "updatedAt": "2026-12-28T06:11:24.283Z"
 }

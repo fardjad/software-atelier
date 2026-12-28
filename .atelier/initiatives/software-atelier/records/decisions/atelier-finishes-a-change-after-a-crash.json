@@ -1,0 +1,28 @@
+{
+  "id": "atelier-finishes-a-change-after-a-crash",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-finishes-a-change-after-a-crash",
+    "title": "Atelier finishes a change after a crash",
+    "verdict": "Before Atelier changes several files together, it writes the whole change into one file in `.atelier/.local/`. It deletes that file when all files are replaced. If the file is still there at the next start, Atelier finishes the change.",
+    "rationale": "A change that belongs together should never stay half saved without anybody noticing.\n\n**Example:** you accept a decision that changes three pages, and the power goes out after the first page. At the next start, Atelier replaces the other two.\n\nThe price is that each change of several files writes its data twice. Only reporting it would leave the repair to you or an agent.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Pages and records",
+    "dependsOn": [
+      "one-command-can-make-several-edits"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:01:12.737Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-half-saved",
+      "quote": "Finish the change at the next start",
+      "at": "2026-12-28T06:00:23.104Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:01:18.569Z"
+}

@@ -7,7 +7,7 @@
     "verdict": "Atelier does not shorten large outputs itself for now. Pi already gives the agent the last 2,000 lines or 50 KB of a long command output, and saves the full text in a file.",
     "rationale": "There is nothing to build, and cost tracking will show whether long results matter. See [Large output handling](page:solution-output-guards) for the idea that goes further.",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "topic": "Roles and running agents",
     "dependsOn": [
       "built-in-agents-are-optional-and-use-pi"
@@ -22,7 +22,20 @@
       "quote": "Not now, use what Pi does (recommended)",
       "at": "2026-12-26T21:44:54.033Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "atelier-shortens-large-outputs"
+      ],
+      "reason": "You decided to build the idea that goes further.",
+      "approval": {
+        "kind": "question",
+        "id": "q-large-outputs",
+        "quote": "Build the idea",
+        "at": "2026-12-28T06:01:22.743Z",
+        "answeredIn": "browser"
+      }
     }
   },
-  "updatedAt": "2026-12-28T05:29:48.865Z"
+  "updatedAt": "2026-12-28T06:01:55.158Z"
 }

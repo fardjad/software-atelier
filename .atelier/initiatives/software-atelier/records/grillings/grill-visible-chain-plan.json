@@ -1,0 +1,72 @@
+{
+  "id": "grill-visible-chain-plan",
+  "collection": "grillings",
+  "data": {
+    "id": "grill-visible-chain-plan",
+    "page": "visible-chain-plan",
+    "title": "Plan: show the chain of each problem",
+    "phase": "plan",
+    "dependsOn": [
+      "page:visible-chain-plan",
+      "record:plan:default"
+    ],
+    "status": "clear",
+    "repeat": true,
+    "maxRounds": 5,
+    "note": "The last grilling stopped at its limit. Look closely at its last corrections: reused step ids and saved values in chain-steps, and open questions on a Tree Grilling page in chain-state. Do not execute, commit or push.",
+    "agent": "claude-code",
+    "freshAgent": "claude-code",
+    "startedAt": "2026-12-28T09:13:56.572Z",
+    "finishedAt": "2026-12-28T09:19:01.725Z",
+    "rounds": [
+      {
+        "by": "interview",
+        "summary": "I corrected the five points that were open when the last grilling stopped. There are no questions for you.",
+        "found": [
+          "A step with the id of a finished one is now also refused if it no longer names a page of the finished one that is still in its phase. A finished chain can therefore not lose its step. A finished step that is saved without its status stays done.",
+          "A Tree Grilling page now shows each question whose placeholder is in its text, whatever the phase of the question."
+        ],
+        "minor": [
+          "The list below the tree also appears on a page without any branch.",
+          "The check for list-chains now names the gap that both have to show.",
+          "The function that works out the chains now gets the templates from the start."
+        ],
+        "questions": [],
+        "at": "2026-12-28T09:14:00.348Z"
+      },
+      {
+        "by": "fresh",
+        "summary": "A fresh agent read all fifteen steps against the code, the interface, the documentation, and the data of this workspace. It found nothing that would give a wrong result, and seven smaller points. It read the code but ran no tests and built nothing.",
+        "found": [],
+        "minor": [
+          "The sidebar shows the views of a phase below its pages, so the list of chains can't be at the top of Discover without a change in Core.",
+          "Views of a Playbook can't turn on a phase or open the dialog Close iteration today. The list of chains needs both.",
+          "The view of an iteration belongs to Core and has no place where the Playbook can show its chains.",
+          "Help texts in the browser and in the CLI about settled pages and closing an iteration become wrong, and no step names them.",
+          "The CLI reference is not named in the step about the documentation.",
+          "The groups of pages need the text of the first gap, because the sidebar shows it.",
+          "Closing an iteration cleans up what a page depends on, but not its parent page."
+        ],
+        "questions": [],
+        "at": "2026-12-28T09:18:37.364Z"
+      },
+      {
+        "by": "interview",
+        "summary": "I corrected the seven smaller points in the steps, after checking them against the code. The plan is ready.",
+        "found": [],
+        "minor": [
+          "The list of chains comes first in Discover, and the plan says what Core needs for this.",
+          "The plan says how a view turns on a phase and opens the dialog Close iteration.",
+          "The view of an iteration gets a place where the Playbook adds its chains.",
+          "The help texts about page states and closing an iteration now belong to a step.",
+          "The step about the documentation names the CLI reference.",
+          "The groups of pages contain the text of the first gap.",
+          "Closing an iteration also removes an archived page as the parent of a page that stays."
+        ],
+        "questions": [],
+        "at": "2026-12-28T09:19:01.725Z"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-28T09:19:01.817Z"
+}

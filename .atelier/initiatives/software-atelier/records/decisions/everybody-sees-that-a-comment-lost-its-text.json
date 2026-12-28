@@ -1,0 +1,28 @@
+{
+  "id": "everybody-sees-that-a-comment-lost-its-text",
+  "collection": "decisions",
+  "data": {
+    "id": "everybody-sees-that-a-comment-lost-its-text",
+    "title": "Everybody sees that a comment lost its text",
+    "verdict": "Atelier looks for the quote of each open comment in the saved page. If the text is gone, the list of comments, `atelier validate`, and the task of the agent all say so.",
+    "rationale": "Today, only the browser notices it, and only on the page that is open.\n\n**Example:** you comment on a sentence, and somebody rewrites the paragraph before an agent reads the comment. The agent now learns that the sentence is gone, and does not search for it.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Signals and tasks",
+    "dependsOn": [
+      "comments-stay-with-the-text-they-quote"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:07:23.964Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-unanchored-only-in-page",
+      "quote": "Everywhere",
+      "at": "2026-12-28T06:06:13.590Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:07:23.964Z"
+}

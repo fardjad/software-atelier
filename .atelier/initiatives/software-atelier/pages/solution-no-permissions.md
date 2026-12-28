@@ -12,12 +12,16 @@ dependsOn:
   - accepted-decisions-link-to-your-approval
 title: Limit what an agent can change
 summary: Whether Atelier enforces the scope of a role.
-updatedAt: 2026-12-28T05:37:27.337Z
+updatedAt: 2026-12-28T06:03:00.357Z
 ---
 
 Solves [Every agent can do everything](page:problem-no-permissions).
 
 [[hyperagentic:question:q-no-permissions]]
+
+## Decision
+
+Nothing changes for now: [instructions set the scope of an agent](/initiatives/software-atelier/views/decisions#record-instructions-set-the-scope-of-an-agent). You confirmed this on 2026-12-28. The options below stay here for later.
 
 ## What is already decided
 
@@ -28,7 +32,7 @@ Solves [Every agent can do everything](page:problem-no-permissions).
 
 ## Options
 
-You accepted this for now, and said that better security comes later. These are the ways to do it then:
+You said that better security comes later. These are the ways to do it then:
 
 | Option | What it limits | What it does not limit |
 | --- | --- | --- |

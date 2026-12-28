@@ -26,10 +26,18 @@
         "description": "The page is only marked as drifted, as today."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "correct"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:04:19.452Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:23.867Z",
-    "updatedAt": "2026-12-28T05:37:23.865Z",
+    "updatedAt": "2026-12-28T06:04:19.452Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:23.865Z"
+  "updatedAt": "2026-12-28T06:04:19.537Z"
 }

@@ -1,0 +1,38 @@
+{
+  "id": "q-chain-shared-history",
+  "collection": "questions",
+  "data": {
+    "id": "q-chain-shared-history",
+    "phase": "discuss",
+    "title": "What an archived chain keeps of a shared page",
+    "prompt": "Two problems, A and B, can share one discussion or model. When you archive the chain of A, the shared page stays in its phase for B. What should the iteration of A keep of it?\n\nExample: one discussion covers \"Pages can keep an old decision\" (A) and \"A crash can save half a change\" (B). You archive A. A week later, the part about B is rewritten, or the page is deleted.\n\nTechnically, an iteration keeps a full copy of every page that moves into it. A page that stays has no copy today. With a copy, the same page can later be in two iterations, once from A and once from B, and a link to it keeps opening the current page as long as that exists.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "copy",
+        "label": "A copy as it was when you closed",
+        "description": "The iteration of A stays complete, also if the page changes or is deleted. The page can appear in two iterations.",
+        "recommended": true
+      },
+      {
+        "id": "link",
+        "label": "Only its title, with a link",
+        "description": "No page is stored twice. The iteration of A shows a later text after a change, and nothing if the page is deleted."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "copy"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:44:20.115Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T06:39:32.488Z",
+    "updatedAt": "2026-12-28T06:44:20.115Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-28T06:44:20.218Z"
+}

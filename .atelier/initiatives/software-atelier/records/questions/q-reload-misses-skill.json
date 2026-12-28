@@ -26,10 +26,18 @@
         "description": "It was never seen in normal use."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "cause"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:04:58.448Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:24.338Z",
-    "updatedAt": "2026-12-28T05:37:24.336Z",
+    "updatedAt": "2026-12-28T06:04:58.448Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:24.336Z"
+  "updatedAt": "2026-12-28T06:04:58.626Z"
 }

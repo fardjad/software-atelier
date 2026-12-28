@@ -1,0 +1,29 @@
+{
+  "id": "atelier-shortens-large-outputs",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-shortens-large-outputs",
+    "title": "Atelier shortens large outputs",
+    "verdict": "When the output of a command is over a limit, Atelier keeps the full text and gives a built-in agent a short version: the command, the exit code, the relevant lines, and a reference to the full text. The agent can ask for parts of it.",
+    "rationale": "An output stays in the context, and each further turn pays for it. Pi alone still leaves up to 2,000 lines or 50 KB there.\n\n**Example:** a test run prints 40,000 lines with three failures. The agent gets the three names, the first relevant stack frame of each, the exit code, and a reference to the log.\n\nThe short version can miss the line that matters, so the full text always stays available.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "built-in-agents-are-optional-and-use-pi",
+      "agents-send-the-researcher-for-large-outputs"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:01:54.862Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-large-outputs",
+      "quote": "Build the idea",
+      "at": "2026-12-28T06:01:22.743Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:01:54.862Z"
+}

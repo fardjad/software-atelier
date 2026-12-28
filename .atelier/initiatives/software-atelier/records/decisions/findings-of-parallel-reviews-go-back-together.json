@@ -1,0 +1,28 @@
+{
+  "id": "findings-of-parallel-reviews-go-back-together",
+  "collection": "decisions",
+  "data": {
+    "id": "findings-of-parallel-reviews-go-back-together",
+    "title": "Findings of parallel reviews go back together",
+    "verdict": "If several reviews run at the same time, Atelier waits until all of them are done. Their findings then go back together, and this counts as one round.",
+    "rationale": "The agent sees everything at once and does not correct the same step twice.\n\n**Example:** one review finds a problem in the code of \"Rename the commands\", and the other one in its documentation. The implementer gets both at once.\n\nThe price is that the first findings wait until the other review is done.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
+    "dependsOn": [
+      "findings-go-back-up-to-a-limit"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:07:23.202Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-two-reviews",
+      "quote": "Send them together",
+      "at": "2026-12-28T06:05:33.348Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:07:23.202Z"
+}

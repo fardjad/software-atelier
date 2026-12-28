@@ -1,0 +1,29 @@
+{
+  "id": "the-architect-writes-small-steps",
+  "collection": "decisions",
+  "data": {
+    "id": "the-architect-writes-small-steps",
+    "title": "The architect writes small steps",
+    "verdict": "The architect splits long work into several plan steps. Each step starts with an empty context. Agents do not start over in the middle of a step.",
+    "rationale": "The context of an agent grows with each turn, and each turn sends all of it to the model.\n\n**Example:** a word has to change in 80 files. The architect writes four steps with 20 files each. For the last file, the agent then sends what it read for 19 files, and not for 79.\n\nThe price is more steps in the plan and more handovers. An agent that clears its own context could forget something that it did not write down.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Plans, grillings, and reviews",
+    "dependsOn": [
+      "each-plan-step-has-its-own-task",
+      "each-plan-step-names-one-role"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:02:50.073Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-long-task-context",
+      "quote": "Write smaller steps",
+      "at": "2026-12-28T06:02:08.676Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:02:50.073Z"
+}

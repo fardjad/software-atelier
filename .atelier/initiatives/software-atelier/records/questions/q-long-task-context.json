@@ -26,10 +26,18 @@
         "description": "The architect makes four steps with 20 files each."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "split"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:02:08.676Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:25.095Z",
-    "updatedAt": "2026-12-28T05:37:25.094Z",
+    "updatedAt": "2026-12-28T06:02:08.676Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:25.094Z"
+  "updatedAt": "2026-12-28T06:02:08.767Z"
 }

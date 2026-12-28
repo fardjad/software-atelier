@@ -26,10 +26,18 @@
         "description": "You send the second findings with a click, as today."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "together"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:05:33.348Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:24.578Z",
-    "updatedAt": "2026-12-28T05:37:24.577Z",
+    "updatedAt": "2026-12-28T06:05:33.348Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:24.577Z"
+  "updatedAt": "2026-12-28T06:05:33.540Z"
 }

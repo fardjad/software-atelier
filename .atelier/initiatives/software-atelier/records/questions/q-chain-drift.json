@@ -1,0 +1,38 @@
+{
+  "id": "q-chain-drift",
+  "collection": "questions",
+  "data": {
+    "id": "q-chain-drift",
+    "phase": "discuss",
+    "title": "What a changed problem marks as drifted",
+    "prompt": "Today, each top page in Discuss depends on every top page in Discover, even without a link. This is `phaseFlow` in `src/playbooks/hyperagentic/policies.ts`. A drifted page is a gap in its chain.\n\n**Example:** you have ten problems with ten discussions, and correct a sentence in one problem. All ten discussions are drifted, so all ten chains show a gap. Our own discussions avoid this only because they are below the page \"Discussions\".",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "own",
+        "label": "Only its own chain",
+        "description": "A page that names a page of the phase before it in `dependsOn` depends only on the pages that it names. In the example, one chain shows a gap. A page that names none still depends on all of them, as today. If a discussion builds on a second problem, it has to name that one too.",
+        "recommended": true
+      },
+      {
+        "id": "all",
+        "label": "All pages of the next phase, as today",
+        "description": "Nothing is missed, but each change marks all chains, and you reconcile ten discussions for one sentence."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "own"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T05:59:27.546Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:58:18.849Z",
+    "updatedAt": "2026-12-28T05:59:27.546Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T05:59:27.700Z"
+}

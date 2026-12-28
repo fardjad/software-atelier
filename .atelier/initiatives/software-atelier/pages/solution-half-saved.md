@@ -10,12 +10,18 @@ dependsOn:
   - changes-to-an-old-revision-are-rejected
 title: Save changes completely or not at all
 summary: How Atelier can finish a change after a crash.
-updatedAt: 2026-12-28T05:37:27.440Z
+updatedAt: 2026-12-28T06:01:13.368Z
 ---
 
 Solves [A crash can save half a change](page:problem-half-saved).
 
 [[hyperagentic:question:q-half-saved]]
+
+## Decision
+
+[Atelier finishes a change after a crash](/initiatives/software-atelier/views/decisions#record-atelier-finishes-a-change-after-a-crash). The work is not planned yet.
+
+Whoever plans it has to cover one more case: somebody changes a file, for example with Git, after the crash and before the next start. Atelier must not overwrite that. It can compare the file with its state from before the change, and report it if it is different.
 
 ## What is already decided
 
@@ -30,6 +36,4 @@ Solves [A crash can save half a change](page:problem-half-saved).
 | Only report it | Atelier saves which files belong together, and `atelier validate` says that a change is incomplete | Smaller, but you or an agent has to repair it |
 | Leave it | Nothing changes | None, but a half-saved change stays unnoticed |
 
-## Recommendation
-
-Finish it after the crash. The files are only replaced in one place, so this covers all callers.
+The files are only replaced in one place, so the first option covers all callers.

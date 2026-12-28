@@ -10,10 +10,11 @@ dependsOn:
   - pages-are-open-or-aligned-or-settled
   - you-choose-the-pages-of-an-iteration
   - each-plan-step-has-its-own-task
+  - an-iteration-keeps-a-copy-of-a-shared-page
 title: Show the chain of each problem
 summary: From the problem to its discussion, its model, its steps in the plan,
   and the archive.
-updatedAt: 2026-12-28T05:52:33.950Z
+updatedAt: 2026-12-28T07:29:52.761Z
 ---
 
 Solves [The way from a problem to its solution is not visible](page:problem-visible-chain).
@@ -59,21 +60,22 @@ flowchart LR
 | Part | It belongs to the chain if | It is done if |
 | --- | --- | --- |
 | Problem | It is a page of the type problem brief. Other pages in Discover, such as Small jobs, have no chain | The page is there |
-| Discussion | It depends on the problem | It has no open question, and at least one accepted decision links to it |
-| Model | It depends on the discussion or the problem | The discussion says that none is needed, or the page is there and not drifted. If the discussion [says nothing about it](/initiatives/software-atelier/views/decisions#record-each-discussion-says-if-it-needs-a-model), this is a gap |
-| Steps | They name the problem. **This link is new** | All of them are done, or the decision says that [there is no work](/initiatives/software-atelier/views/decisions#record-a-decision-not-to-act-ends-the-chain) |
+| Discussion | It names the problem in `dependsOn`. The decision log is not one, because it lists the decisions of all problems | It shows no open question, and at least one accepted decision names the problem. A link in the text is not enough, because a discussion also links to older decisions. **This link is new** |
+| Model | It names the discussion in `dependsOn` | The discussion says that none is needed, or the page is there and not drifted. If the discussion [says nothing about it](/initiatives/software-atelier/views/decisions#record-each-discussion-says-if-it-needs-a-model), this is a gap |
+| Steps | They name the problem as a page that they carry out. A review of these steps counts as well. What is already in an iteration does not count. **This link is new** | All of them are done, or the decision says that [there is no work](/initiatives/software-atelier/views/decisions#record-a-decision-not-to-act-ends-the-chain) |
 
 - **Nobody sets the state.** Atelier works it out from the links, as it does for drift.
 - **One step can solve several problems**, and one problem can have many steps.
-- **A step without a problem is allowed**, for example a final review. It belongs to the whole plan.
+- **A step without a problem is allowed**, for example a final review. A review still counts for each chain whose steps it checks. A step can also name another page that it carries out, such as a proposal.
 - `atelier validate` warns if a step names a problem that does not exist.
 
 ## What it changes
 
-- **Settled pages:** you decided that [a finished plan settles only the pages it names](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names). With this proposal, the steps name the problems, so the pages of a chain are settled when its own steps are done. They do not have to wait for the rest of the plan. That would make this decision more exact.
-- **Close iteration:** you choose chains and not single pages. A page that belongs to two chains stays until both are done. The finished steps of a chain move with it, also if the plan has other work left.
+- **Settled pages:** you decided that [a finished plan settles only the pages it names](/initiatives/software-atelier/views/decisions#record-a-finished-plan-settles-only-the-pages-it-names). With this proposal, the steps name the pages that they carry out, usually a problem, so the pages of a chain are settled when its own steps are done. They do not have to wait for the rest of the plan. The decision says so now.
+- **Close iteration:** you choose chains and not single pages. A page that belongs to two chains stays until both are done, and [the iteration of the first one keeps a copy of it](/initiatives/software-atelier/views/decisions#record-an-iteration-keeps-a-copy-of-a-shared-page). [You can add a page without a chain](/initiatives/software-atelier/views/decisions#record-you-can-archive-a-page-without-a-chain) yourself. The finished steps of a chain move with it, also if the plan has other work left.
+- **Drift:** a changed problem marks only its own chain, because [a page depends only on the pages it names](/initiatives/software-atelier/views/decisions#record-a-page-depends-only-on-the-pages-it-names).
 - **Agents:** the architect names the problem in each step that it writes. An agent that gets a step can read the problem and the decision behind it.
-- **Our thirteen problems:** their pages become problem briefs, and the list of all chains replaces the one in What is left.
+- **Our own open problems:** their pages become problem briefs, and the list of all chains replaces the one in What is left.
 
 ## Does it need a model
 

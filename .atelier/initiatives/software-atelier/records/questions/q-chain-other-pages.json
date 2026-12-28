@@ -1,0 +1,43 @@
+{
+  "id": "q-chain-other-pages",
+  "collection": "questions",
+  "data": {
+    "id": "q-chain-other-pages",
+    "phase": "discuss",
+    "title": "How you archive a page that belongs to no chain",
+    "prompt": "With chains, a page is settled if its problem is solved, or if a finished step names it. Some pages have neither, so they stay open forever.\n\n**Example:** everything on \"Find your way\" is built, but it was never in a plan. Today, Atelier refuses to archive a page that is not settled (`closeIteration` in `src/application/atelier-service.ts`).",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "select",
+        "label": "You can select it in Close iteration",
+        "description": "The dialog has a folded list \"Other pages\" at the end, with nothing selected. You add \"Find your way\" with one click. In the CLI, `--add <slug>` does the same. A page of an unfinished chain is not in this list.",
+        "recommended": true
+      },
+      {
+        "id": "mark",
+        "label": "You mark a page as done",
+        "description": "A button on the page makes it settled, and it is then in the dialog like the others. It is one more state that somebody sets by hand, and it can be wrong later."
+      },
+      {
+        "id": "plan-only",
+        "label": "Only through a plan",
+        "description": "You add a step to a plan that names \"Find your way\". The rule stays simple, but you write a step for work that is already done."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "select"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:00:06.020Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T05:58:18.849Z",
+    "updatedAt": "2026-12-28T06:00:06.020Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T06:00:06.096Z"
+}

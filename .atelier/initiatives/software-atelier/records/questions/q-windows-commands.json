@@ -26,10 +26,18 @@
         "description": "Nothing changes, and the documentation does not mention it."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "say"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:06:22.758Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:24.681Z",
-    "updatedAt": "2026-12-28T05:37:24.679Z",
+    "updatedAt": "2026-12-28T06:06:22.758Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:24.679Z"
+  "updatedAt": "2026-12-28T06:06:22.895Z"
 }

@@ -1,0 +1,28 @@
+{
+  "id": "agents-on-windows-are-not-tested",
+  "collection": "decisions",
+  "data": {
+    "id": "agents-on-windows-are-not-tested",
+    "title": "Agents on Windows are not tested",
+    "verdict": "The documentation says that built-in agents are not tested on Windows, and that commands in the background can keep running there after an agent stops. Atelier solves this when somebody needs it.",
+    "rationale": "A solution needs native calls and a machine with Windows for the tests.\n\n**Example:** a development server that an agent started keeps its port on Windows. The documentation now warns about it.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "built-in-agents-embed-the-pi-sdk"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:07:24.730Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-windows-commands",
+      "quote": "Say that it is not tested",
+      "at": "2026-12-28T06:06:22.758Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:07:24.730Z"
+}

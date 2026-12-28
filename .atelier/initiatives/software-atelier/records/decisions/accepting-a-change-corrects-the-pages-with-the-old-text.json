@@ -1,0 +1,29 @@
+{
+  "id": "accepting-a-change-corrects-the-pages-with-the-old-text",
+  "collection": "decisions",
+  "data": {
+    "id": "accepting-a-change-corrects-the-pages-with-the-old-text",
+    "title": "Accepting a change corrects the pages with the old text",
+    "verdict": "If you change a decision while an agent applies it, and then choose Accept, an agent corrects the pages that already have the earlier version. It changes no other page. For all other pages, you still choose Accept and apply.",
+    "rationale": "A page should never keep a version of a decision that nobody accepted.\n\n**Example:** one page already says that a claim ends after 30 minutes. You change the decision to 60 and choose Accept. An agent corrects this one page. Two other pages that the decision affects stay as they are until you apply it.\n\nThe price is that Accept starts work in this one case. Atelier knows the pages, because each task records what it changed.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Decisions",
+    "dependsOn": [
+      "work-restarts-when-its-decision-changes",
+      "accept-and-apply-is-a-second-button"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:04:42.081Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-old-decision",
+      "quote": "Always correct the pages",
+      "at": "2026-12-28T06:04:19.452Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:04:42.081Z"
+}

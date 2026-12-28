@@ -1,0 +1,29 @@
+{
+  "id": "an-iteration-keeps-a-copy-of-a-shared-page",
+  "collection": "decisions",
+  "data": {
+    "id": "an-iteration-keeps-a-copy-of-a-shared-page",
+    "title": "An iteration keeps a copy of a shared page",
+    "verdict": "When you archive a chain, a discussion or model that stays for a second problem is copied into the iteration, as it was when you closed. The page stays in its phase. If it is archived later, it is in both iterations.",
+    "rationale": "Without a copy, the iteration of the first problem would show a later text, or nothing if the page is deleted.\n\n**Example:** one discussion covers \"Pages can keep an old decision\" and \"A crash can save half a change\". You archive the first one. A week later the part about the second one is rewritten. The iteration still shows what you closed.\n\nThe price is that the same page can be in two iterations. A link to it opens the current page as long as that exists.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "topic": "Drift and iterations",
+    "dependsOn": [
+      "the-chain-of-a-problem-is-visible-in-three-places",
+      "you-choose-the-pages-of-an-iteration"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T06:48:30.078Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-chain-shared-history",
+      "quote": "A copy as it was when you closed",
+      "at": "2026-12-28T06:44:20.115Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T06:48:30.078Z"
+}

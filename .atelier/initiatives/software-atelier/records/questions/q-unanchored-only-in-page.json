@@ -26,10 +26,18 @@
         "description": "You see the badge when you open the page."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "saved"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:06:13.590Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:24.447Z",
-    "updatedAt": "2026-12-28T05:37:24.445Z",
+    "updatedAt": "2026-12-28T06:06:13.590Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:24.445Z"
+  "updatedAt": "2026-12-28T06:06:13.651Z"
 }

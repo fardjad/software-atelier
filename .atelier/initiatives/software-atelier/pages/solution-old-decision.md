@@ -10,12 +10,18 @@ dependsOn:
   - accept-and-apply-is-a-second-button
 title: Correct pages after a decision changed
 summary: What Atelier does if you only accept a changed decision.
-updatedAt: 2026-12-28T05:37:28.184Z
+updatedAt: 2026-12-28T06:04:43.099Z
 ---
 
 Solves [Pages can keep an old decision](page:problem-old-decision).
 
 [[hyperagentic:question:q-old-decision]]
+
+## Decision
+
+[Accepting a change corrects the pages with the old text](/initiatives/software-atelier/views/decisions#record-accepting-a-change-corrects-the-pages-with-the-old-text). The work is not planned yet.
+
+Two things belong to it: the text next to **Accept** says that one page will be corrected, so that the work does not surprise you, and the correction is a normal task that you can see and stop.
 
 ## What is already decided
 
@@ -29,7 +35,3 @@ Solves [Pages can keep an old decision](page:problem-old-decision).
 | Say it when you accept | Next to the buttons: "One page already has the earlier version." You decide if you apply the decision | Small. It uses what the task recorded |
 | Always send a correction | After **Accept**, an agent corrects the pages that were already changed | Work starts although you only wanted to save |
 | Leave it | The page is marked as drifted | None |
-
-## Recommendation
-
-Say it when you accept. It keeps the rule that **Accept** starts no work, and you no longer miss the case.

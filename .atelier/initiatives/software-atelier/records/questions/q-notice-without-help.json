@@ -26,10 +26,18 @@
         "description": "Claude Code gets the comment after a while, although it is only an engineer."
       }
     ],
-    "status": "open",
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "buttons"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T06:03:39.851Z",
+      "answeredIn": "browser"
+    },
     "createdAt": "2026-12-28T05:37:24.206Z",
-    "updatedAt": "2026-12-28T05:37:24.204Z",
+    "updatedAt": "2026-12-28T06:03:39.851Z",
     "askedIn": "cli"
   },
-  "updatedAt": "2026-12-28T05:37:24.204Z"
+  "updatedAt": "2026-12-28T06:03:39.977Z"
 }
