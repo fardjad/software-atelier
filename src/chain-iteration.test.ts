@@ -3,20 +3,31 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { AtelierService } from "./application/atelier-service.ts";
+import type { ClientSnapshot, SidebarViewRenderProps } from "./client.ts";
 import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
+import { registerPlaybookClient } from "./infrastructure/web/client/block-registry.ts";
+import { CloseIterationDialog } from "./infrastructure/web/client/components/CloseIterationDialog.tsx";
+import {
+  IterationsView,
+  isOwnPage,
+} from "./infrastructure/web/client/components/IterationsView.tsx";
 import { findPage } from "./infrastructure/web/client/navigation.ts";
 import {
   type Iteration,
   listIterationPages,
   suggestIteration,
 } from "./model/index.ts";
+import { ChainList } from "./playbooks/hyperagentic/chain-list.tsx";
 import {
   artifactsOf,
   chainPages,
   chainsOf,
 } from "./playbooks/hyperagentic/chains.ts";
+import { HYPERAGENTIC_CLIENT } from "./playbooks/hyperagentic/client.tsx";
 import type {
   ExecutablePlan,
   PlanStep,
@@ -519,5 +530,158 @@ describe("the pages that stay", () => {
     const child = await service.getPage("child");
     expect(child?.parentSlug).toBeUndefined();
     expect(child?.dependsOn ?? []).toEqual([]);
+  });
+});
+
+describe("the browser", () => {
+  registerPlaybookClient(
+    { id: "hyperagentic", playbookId: "hyperagentic" },
+    HYPERAGENTIC_CLIENT,
+  );
+  type Setup = Awaited<ReturnType<typeof setup>>;
+  const snapshotOf = async ({ service }: Setup) =>
+    (await service.getSnapshot()) as unknown as ClientSnapshot;
+  const dialog = (snapshot: ClientSnapshot) =>
+    renderToStaticMarkup(
+      createElement(CloseIterationDialog, {
+        candidates: snapshot,
+        playbook: snapshot.playbook,
+        onCancel: () => {},
+        onConfirm: async () => {},
+      }),
+    );
+  const view = (snapshot: ClientSnapshot, more: object = {}) =>
+    renderToStaticMarkup(
+      createElement(IterationsView, {
+        ...{ snapshot, iterations: snapshot.iterations },
+        ...{ records: snapshot.records, playbook: snapshot.playbook },
+        onOpenPage: () => {},
+        ...more,
+      }),
+    );
+
+  test("the dialog has whole chains, single pages, and pages to add", async () => {
+    const all = await shared();
+    await all.page("idea", "discuss", "note");
+    await all.plan([step("s", ["a"]), step("t", ["b"], open)]);
+    await all.settle();
+    const html = dialog(await snapshotOf(all));
+    expect(html).toContain("By problem");
+    expect(html).toContain("Page a");
+    expect(html).toContain("stays for &quot;Page b&quot;");
+    expect(html).toContain("Other pages (1)");
+    expect(html).toContain("Page idea");
+    // The problem moves, its discussion stays, and nothing is added yet.
+    expect(html).toMatch(/Close with 1(<!-- -->| )*page/);
+  });
+
+  test("without groups, the dialog has only the settled pages", async () => {
+    const all = await setup();
+    await all.plan([step("s", ["a"]), step("t", ["b"], open)]);
+    await all.settle();
+    const html = dialog({
+      ...(await snapshotOf(all)),
+      pageGrouping: null,
+      addablePages: [],
+    });
+    expect(html).not.toContain("By problem");
+    expect(html).not.toContain("Other pages");
+    expect(html).not.toContain("belong together");
+    expect(html).toContain("Page a");
+    expect(html).toContain("Page about-a");
+  });
+
+  test("a finished chain can be archived from the list", async () => {
+    const all = await setup();
+    await all.plan([step("s", ["a"]), step("t", ["b"], open)]);
+    await all.settle();
+    const snapshot = await snapshotOf(all);
+    const list = (more: object) =>
+      renderToStaticMarkup(
+        createElement(ChainList, {
+          ...{ snapshot, onReload: () => {} },
+          ...more,
+        } as unknown as SidebarViewRenderProps),
+      );
+    expect(
+      list({ onCloseIteration: () => {} }).split("Archive it"),
+    ).toHaveLength(2);
+    // A website that nobody can change has no dialog.
+    expect(list({})).not.toContain("Archive it");
+  });
+
+  test("an iteration shows its chains, also after their records changed", async () => {
+    const all = await shared();
+    const { service, plan, settle, decide, page } = all;
+    await plan([step("s", ["a"]), step("t", ["b"], open)]);
+    await settle();
+    const { id } = await service.closeIteration();
+    await plan([step("t", ["b"], open)], { archivedSteps: [] });
+    await service.deleteRecord("decisions", "d-a");
+    await decide("d-b", ["b"], { title: "Another title" });
+    await service.deleteRecord("questions", "which");
+    await page("both", "discuss", "note", ["b"], { body: "Second text" });
+
+    const snapshot = await snapshotOf(all);
+    const html = view(snapshot);
+    expect(html).toContain("Step s");
+    expect(html).toContain("Decision d-a");
+    expect(html).toContain("deleted since");
+    expect(html).toContain("copy, the page stayed in its phase");
+
+    const copy = view(snapshot, {
+      ...{ selectedIterationId: id, selectedPageSlug: "both" },
+    });
+    expect(copy).toContain("First text");
+    expect(copy).toContain("Which one?");
+    expect(copy).toContain("Open the current page");
+    const moved = view(snapshot, {
+      ...{ selectedIterationId: id, selectedPageSlug: "a" },
+    });
+    expect(moved).not.toContain("iteration-copy-note");
+    const [it] = snapshot.iterations;
+    if (!it) throw new Error("No iteration");
+    expect([isOwnPage(it, "a"), isOwnPage(it, "both")]).toEqual([true, false]);
+  });
+
+  test("an open question in a copy cannot be answered", async () => {
+    const all = await shared();
+    const question = {
+      ...{ title: "Still open?", options: [{ id: "x", label: "X" }] },
+    };
+    await all.service.upsertRecord("questions", question, "later");
+    await all.page("both", "discuss", "note", ["a", "b"], {
+      body: "[[hyperagentic:question:later]]",
+    });
+    await all.decide("d-a", ["a"], {
+      noWork: true,
+      noWorkApproval: { kind: "quote", quote: "Leave it" },
+    });
+    await all.settle();
+    const snapshot = await snapshotOf(all);
+    const [found] = snapshot.records.questions ?? [];
+    if (!found) throw new Error("No question");
+    const iteration = {
+      ...{ id: "i", number: 1, closedAt: "2026-01-01T00:00:00.000Z" },
+      summary: "",
+      pagesByPhase: {
+        discuss: snapshot.pages
+          .filter((p) => p.slug === "both")
+          .map((p) => ({ ...p, copy: true as const })),
+      },
+      artifacts: {
+        questions: (snapshot.records.questions ?? []).map((r) => ({
+          ...r.data,
+          id: r.id,
+        })),
+      },
+    } as unknown as Iteration;
+    const html = view(
+      { ...snapshot, iterations: [iteration] },
+      { selectedIterationId: "i", selectedPageSlug: "both" },
+    );
+    expect(html).toContain("Still open?");
+    expect(html).toContain("not answered yet");
+    expect(html).not.toContain("<input");
   });
 });

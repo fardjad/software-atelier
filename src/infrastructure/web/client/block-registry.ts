@@ -37,6 +37,8 @@ export interface PlaceholderRenderProps {
   readonly id: string;
   readonly snapshot?: ClientSnapshot;
   readonly comments: readonly Comment[];
+  /** Set in the copy of a page in an iteration, where nothing can be changed. */
+  readonly readOnly?: boolean;
   readonly onSelectTarget?: (target: CommentTarget) => void;
   readonly onNavigatePage?: (slug: string) => void;
 }
@@ -52,6 +54,8 @@ export interface SidebarViewRenderProps {
   readonly onFocusComment?: (commentId: string) => void;
   readonly onNavigatePage: (slug: string) => void;
   readonly onReload: () => void;
+  /** Opens the dialog that closes the iteration. Missing if nothing can go into one now. */
+  readonly onCloseIteration?: () => void;
 }
 
 export interface SidebarViewSpec {
@@ -111,6 +115,15 @@ export interface PlaybookScreens {
 
 /** The other parts of the browser that a Playbook can add to. */
 export interface PlaybookViewsSpec extends PlaybookScreens {
+  /** Something about a whole iteration. It appears above its phases. */
+  readonly iterationExtras?: (props: {
+    readonly iteration: Iteration;
+    readonly records: CollectionRecordsMap;
+    /** Opens a page as this iteration has it. */
+    readonly onOpenPage: (slug: string) => void;
+  }) => ReactNode;
+  /** The records that an iteration saved. The copies of pages in it show them as they were. */
+  readonly iterationRecords?: (iteration: Iteration) => CollectionRecordsMap;
   readonly iterationPhaseExtras?: (props: {
     readonly iteration: Iteration;
     readonly phaseId: PhaseId;

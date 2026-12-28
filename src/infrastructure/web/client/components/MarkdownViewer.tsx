@@ -367,6 +367,8 @@ interface MarkdownViewerProps {
   readonly comments?: readonly Comment[];
   readonly onSelectTarget?: (target: CommentTarget) => void;
   readonly onNavigatePage?: (slug: string) => void;
+  /** Whether nothing that the text shows can be changed. */
+  readonly readOnly?: boolean;
   /** Shows a block of a page. Archived pages have none. */
   readonly renderBlock?: (name: string, playbook: string) => ReactNode;
 }
@@ -417,6 +419,7 @@ export function MarkdownViewer({
   comments = [],
   onSelectTarget,
   onNavigatePage,
+  readOnly = false,
   renderBlock,
 }: MarkdownViewerProps) {
   const components: Components = onNavigatePage
@@ -555,6 +558,7 @@ export function MarkdownViewer({
                 id={id}
                 {...(snapshot ? { snapshot } : {})}
                 comments={comments}
+                {...(readOnly ? { readOnly } : {})}
                 {...(onSelectTarget ? { onSelectTarget } : {})}
                 {...(onNavigatePage ? { onNavigatePage } : {})}
               />

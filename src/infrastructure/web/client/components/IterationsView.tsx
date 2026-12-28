@@ -19,6 +19,7 @@ import {
 } from "../../../../model/index.ts";
 import type { ClientSnapshot } from "../api.ts";
 import { resolvePlaybookViews } from "../block-registry.ts";
+import { findPage } from "../navigation.ts";
 import { MarkdownViewer } from "./MarkdownViewer.tsx";
 
 interface IterationsViewProps {
@@ -73,6 +74,23 @@ function buildIterationConnections(
     }
   }
   return map;
+}
+
+/** Whether a link in this iteration opens the page in it. A copy leads to where the page is now. */
+export const isOwnPage = (iteration: Iteration, slug: string): boolean =>
+  listIterationPages(iteration).some((p) => p.slug === slug && !p.copy);
+
+/** The records of today, with the ones that an iteration saved in their place. */
+export function withSaved(
+  records: CollectionRecordsMap,
+  saved: CollectionRecordsMap,
+): CollectionRecordsMap {
+  const merged = Object.entries(saved).map(([collection, own]) => {
+    const ids = new Set(own.map((r) => r.id));
+    const others = (records[collection] ?? []).filter((r) => !ids.has(r.id));
+    return [collection, [...own, ...others]] as const;
+  });
+  return { ...records, ...Object.fromEntries(merged) };
 }
 
 function StageConnector({ label }: { readonly label: string }) {
@@ -139,7 +157,10 @@ function StageCard({
         )}
       </div>
       <div className="at-text-muted mt-2 flex items-center justify-between font-mono text-[10px]">
-        <span className="truncate">{page.slug}</span>
+        <span className="truncate">
+          {page.copy && "copy · "}
+          {page.slug}
+        </span>
         {linkedCount > 0 && (
           <span className="inline-flex shrink-0 items-center gap-0.5">
             <Link2 className="h-2.5 w-2.5" />
@@ -184,6 +205,7 @@ export function IterationsView({
   );
 
   const playbookViews = resolvePlaybookViews(playbook.id);
+  const IterationExtras = playbookViews?.iterationExtras;
 
   // Selected single archived page reader
   if (selectedIterationId && selectedPageSlug) {
@@ -191,6 +213,16 @@ export function IterationsView({
     const allPages = iter ? listIterationPages(iter) : [];
     const page = allPages.find((p) => p.slug === selectedPageSlug);
     if (iter && page) {
+      const saved = playbookViews?.iterationRecords?.(iter);
+      const shownSnapshot =
+        page.copy && snapshot && saved
+          ? { ...snapshot, records: withSaved(snapshot.records, saved) }
+          : snapshot;
+      const current =
+        snapshot && page.copy ? findPage(page.slug, snapshot) : null;
+      const newer =
+        current?.view.kind === "iterations" &&
+        current.view.iterationId !== iter.id;
       return (
         <div
           className="mx-auto max-w-4xl space-y-4 pb-8"
@@ -211,15 +243,36 @@ export function IterationsView({
           </div>
           <article className="at-surface border p-6">
             <h2 className="text-lg font-bold tracking-tight">{page.title}</h2>
+            {page.copy && (
+              <p
+                className="at-subtle mt-2 border px-3 py-2 text-xs"
+                data-atelier-component="iteration-copy-note"
+              >
+                This is a copy from when the iteration was closed. The page
+                stayed in its phase, because other work still needed it.{" "}
+                {onOpenPage && (current?.view.kind === "page" || newer) && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenPage(page.slug)}
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    {newer
+                      ? "Open it in the newest iteration that has it"
+                      : "Open the current page"}
+                  </button>
+                )}
+              </p>
+            )}
             {page.summary && (
               <p className="at-text-support mt-1 text-sm">{page.summary}</p>
             )}
             <div className="at-border-subtle mt-4 border-t pt-4">
               <MarkdownViewer
                 content={page.body}
-                {...(snapshot ? { snapshot } : {})}
+                {...(shownSnapshot ? { snapshot: shownSnapshot } : {})}
+                {...(page.copy ? { readOnly: true } : {})}
                 onNavigatePage={(slug) => {
-                  if (allPages.some((p) => p.slug === slug)) {
+                  if (isOwnPage(iter, slug)) {
                     onNavigate?.(iter.id, slug);
                   } else onOpenPage?.(slug);
                 }}
@@ -367,8 +420,9 @@ export function IterationsView({
             </span>
           </div>
           <p className="at-text-support mt-1 text-xs">
-            Finished rounds of work, with the pages of each phase. Point at a
-            page to see which others are linked to it.
+            Finished rounds of work, with the pages of each phase. A page that
+            other work still needed is there as a copy. Point at a page to see
+            which others are linked to it.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -382,14 +436,15 @@ export function IterationsView({
               All iterations
             </button>
           )}
-          {onCloseIteration && settledCount > 0 && (
+          {onCloseIteration && (
             <button
               type="button"
               onClick={onCloseIteration}
               className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
             >
               <Archive className="h-3.5 w-3.5" />
-              Close iteration ({settledCount} settled)
+              Close iteration
+              {settledCount > 0 && ` (${settledCount} settled)`}
             </button>
           )}
         </div>
@@ -398,8 +453,8 @@ export function IterationsView({
       {sorted.length === 0 ? (
         <div className="at-subtle border p-8 text-center text-xs">
           <p className="at-text-muted">
-            No iterations yet. When pages are settled, close the iteration to
-            move them here.
+            No iterations yet. When work is finished, close the iteration to
+            move its pages here.
           </p>
         </div>
       ) : (
@@ -497,6 +552,15 @@ export function IterationsView({
 
                 {isOpen && (
                   <div className="at-border-subtle space-y-4 border-t p-5">
+                    {IterationExtras && (
+                      <div className="empty:hidden">
+                        <IterationExtras
+                          iteration={iter}
+                          records={records}
+                          onOpenPage={(slug) => onNavigate?.(iter.id, slug)}
+                        />
+                      </div>
+                    )}
                     {stages.map((stage, idx) => {
                       const PhaseExtras = playbookViews?.iterationPhaseExtras;
                       if (stage.pages.length === 0 && !PhaseExtras) {

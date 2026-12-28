@@ -33,11 +33,11 @@ import {
   type ArtifactDriftNode,
   type CommentTarget,
   type DocsExplorerReport,
-  listArchivablePages,
   localNameOf,
   type PhaseId,
   resolvePageTemplate,
   type SearchHit,
+  suggestIteration,
   type ValidationReport,
 } from "../../../model/index.ts";
 import { AgentsView } from "./agents/AgentsView.tsx";
@@ -678,8 +678,11 @@ export function App() {
     return true;
   });
 
-  const archivablePages = listArchivablePages(snapshot);
-  const settledCount = archivablePages.length;
+  const settledCount = suggestIteration(snapshot, {}).length;
+  const closeProps =
+    !readOnly && settledCount + snapshot.addablePages.length > 0
+      ? { onCloseIteration: () => setClosingIteration(true) }
+      : {};
 
   /** Also finds a page that is in an iteration now. */
   const openPage = (slug: string) => {
@@ -1087,14 +1090,14 @@ export function App() {
               </button>
             )}
 
-            {!readOnly && settledCount > 0 && (
+            {closeProps.onCloseIteration && (
               <button
                 type="button"
                 data-atelier-component="header-close-iteration"
-                onClick={() => setClosingIteration(true)}
+                onClick={closeProps.onCloseIteration}
                 className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
               >
-                Close iteration ({settledCount})
+                Close iteration{settledCount > 0 && ` (${settledCount})`}
               </button>
             )}
 
@@ -1658,6 +1661,7 @@ export function App() {
                   onFocusComment={focusCommentInSidebar}
                   onNavigatePage={openPage}
                   onReload={() => void load()}
+                  {...closeProps}
                 />
               );
             })()}
@@ -1730,9 +1734,7 @@ export function App() {
               }
               settledCount={settledCount}
               onOpenPage={openPage}
-              {...(readOnly
-                ? {}
-                : { onCloseIteration: () => setClosingIteration(true) })}
+              {...closeProps}
             />
           )}
         </main>
@@ -2282,7 +2284,7 @@ export function App() {
 
       {closingIteration && (
         <CloseIterationDialog
-          pages={archivablePages}
+          candidates={snapshot}
           playbook={snapshot.playbook}
           onCancel={() => setClosingIteration(false)}
           onConfirm={async ({ slugs, summary }) => {

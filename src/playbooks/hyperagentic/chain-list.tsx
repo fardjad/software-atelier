@@ -120,10 +120,12 @@ function ChainRow({
   chain,
   snapshot,
   onReload,
+  onCloseIteration,
 }: {
   readonly chain: ProblemChain;
   readonly snapshot: ClientSnapshot;
   readonly onReload: () => void;
+  readonly onCloseIteration?: (() => void) | undefined;
 }) {
   const readOnly = isStaticReadOnlyMode();
   const modelId = useId();
@@ -175,6 +177,17 @@ function ChainRow({
   const path = gapPath(chain, snapshot);
 
   const next = (): ReactNode => {
+    if (!gap && onCloseIteration) {
+      return (
+        <button
+          type="button"
+          onClick={onCloseIteration}
+          className="at-btn-primary px-2.5 py-1 text-xs font-semibold"
+        >
+          Archive it
+        </button>
+      );
+    }
     if (!gap) {
       return (
         <span className="inline-flex items-center gap-1.5 font-semibold">
@@ -286,7 +299,11 @@ function ChainRow({
   );
 }
 
-export function ChainList({ snapshot, onReload }: SidebarViewRenderProps) {
+export function ChainList({
+  snapshot,
+  onReload,
+  onCloseIteration,
+}: SidebarViewRenderProps) {
   const chains = chainsOf(snapshot);
   const open = chains.filter((c) => c.gap).length;
   return (
@@ -333,6 +350,7 @@ export function ChainList({ snapshot, onReload }: SidebarViewRenderProps) {
                     chain={chain}
                     snapshot={snapshot}
                     onReload={onReload}
+                    onCloseIteration={onCloseIteration}
                   />
                 ))}
               </tbody>

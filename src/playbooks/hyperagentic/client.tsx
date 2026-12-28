@@ -74,7 +74,12 @@ import {
 import { AtelierImpactView } from "./AtelierImpactView.tsx";
 import { ChainList } from "./chain-list.tsx";
 import { CarriesOut, ChainStrip } from "./chain-strip.tsx";
-import { chainsOf, openQuestionsOn, stepAnchor } from "./chains.ts";
+import {
+  artifactsOf,
+  chainsOf,
+  openQuestionsOn,
+  stepAnchor,
+} from "./chains.ts";
 import {
   checkNeededFor,
   type DecisionCheck,
@@ -90,6 +95,7 @@ import {
 } from "./grilling-status.tsx";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
 import { PLAYBOOK_ID } from "./id.ts";
+import { IterationChains, savedRecordsOf } from "./iteration-chains.tsx";
 import { neededSteps } from "./needed-steps.ts";
 import { isReview, lacksReview } from "./plan-review.ts";
 import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
@@ -804,7 +810,11 @@ function QuestionCard({
 }
 
 /** One question, on the page that it is about. After the answer, the page still says what it was. */
-function QuestionPlaceholder({ id, snapshot }: PlaceholderRenderProps) {
+function QuestionPlaceholder({
+  id,
+  snapshot,
+  readOnly = false,
+}: PlaceholderRenderProps) {
   const found = snapshot?.records.questions?.find((r) => r.id === id);
   if (!snapshot || !found) {
     return (
@@ -814,6 +824,22 @@ function QuestionPlaceholder({ id, snapshot }: PlaceholderRenderProps) {
     );
   }
   const question = found.data as unknown as Question;
+  if (question.status === "open" && readOnly) {
+    return (
+      <div className="at-subtle space-y-2 border p-4 text-xs">
+        <div className="font-semibold">{question.title}</div>
+        {question.prompt && <RecordText text={question.prompt} />}
+        {question.options.length > 0 && (
+          <ul className="list-disc space-y-0.5 pl-5">
+            {question.options.map((o) => (
+              <li key={o.id}>{o.label}</li>
+            ))}
+          </ul>
+        )}
+        <p className="at-text-muted">It was not answered yet.</p>
+      </div>
+    );
+  }
   if (question.status === "open") {
     // The page loads again by itself when the answer is saved.
     return (
@@ -3553,6 +3579,9 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
 
   impactView: AtelierImpactView,
 
+  iterationExtras: IterationChains,
+  iterationRecords: savedRecordsOf,
+
   iterationPhaseExtras: ({
     iteration,
     phaseId,
@@ -3562,11 +3591,17 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
     hoveredPage,
     onHover,
   }) => {
+    // The chains of the iteration already show their own steps and decisions.
+    const { chains = [] } = artifactsOf(iteration);
     if (phaseId === "plan") {
-      const { executedStepTitles } = (iteration.artifacts ?? {}) as {
+      const inChains = new Set(
+        chains.flatMap((c) => c.steps.map((s) => s.title)),
+      );
+      const { executedStepTitles: all = [] } = (iteration.artifacts ?? {}) as {
         readonly executedStepTitles?: readonly string[];
       };
-      if (!executedStepTitles?.length) return null;
+      const executedStepTitles = all.filter((title) => !inChains.has(title));
+      if (executedStepTitles.length === 0) return null;
       return (
         <div
           data-atelier-component="archive-steps"
@@ -3584,7 +3619,12 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
       );
     }
     if (phaseId !== "discuss") return null;
-    const decIds = iteration.collections?.decisions ?? [];
+    const decidedInChains = new Set(
+      chains.flatMap((c) => c.decisions.map((d) => d.id)),
+    );
+    const decIds = (iteration.collections?.decisions ?? []).filter(
+      (id) => !decidedInChains.has(id),
+    );
     if (decIds.length === 0) return null;
     const recById = new Map((records.decisions ?? []).map((r) => [r.id, r]));
     const resolvedRecords = decIds

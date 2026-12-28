@@ -1,15 +1,55 @@
 import { Archive, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import type { Page, Playbook } from "../../../../model/index.ts";
+import { useEffect, useRef, useState } from "react";
+import {
+  choiceOf,
+  type IterationCandidates,
+  listArchivableGroups,
+  listArchivableSingles,
+  type Page,
+  type PageGroup,
+  type Playbook,
+} from "../../../../model/index.ts";
 
-/** Asks which settled pages go into the iteration. Open it anew each time, so that all are selected. */
+function PageChoice({
+  page,
+  checked,
+  onToggle,
+}: {
+  readonly page: Page;
+  readonly checked: boolean;
+  readonly onToggle: () => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2 py-1 text-xs">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onToggle}
+        className="mt-0.5 shrink-0"
+      />
+      <span>
+        <span className="font-semibold">{page.title}</span>
+        {page.summary && (
+          <span className="at-text-muted block">{page.summary}</span>
+        )}
+      </span>
+    </label>
+  );
+}
+
+const LEGEND = "at-text-muted mb-1 text-[11px] font-semibold";
+
+/**
+ * Asks what goes into the iteration: groups as a whole, settled pages without a group, and pages
+ * that can be added. Open it anew each time, so that everything settled is selected.
+ */
 export function CloseIterationDialog({
-  pages,
+  candidates,
   playbook,
   onCancel,
   onConfirm,
 }: {
-  readonly pages: readonly Page[];
+  readonly candidates: IterationCandidates;
   readonly playbook: Playbook;
   readonly onCancel: () => void;
   readonly onConfirm: (input: {
@@ -17,61 +57,121 @@ export function CloseIterationDialog({
     readonly summary: string;
   }) => Promise<void>;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-  // What stays, so that a page that settles while this is open appears as selected.
+    // The browser keeps the focus inside, and gives it back at the end.
+    const shown = dialog.current;
+    shown?.showModal();
+    return () => shown?.close();
+  }, []);
+  // What stays, so that something that settles while this is open appears as selected.
   const [staying, setStaying] = useState<ReadonlySet<string>>(new Set());
+  const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   const [summary, setSummary] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const slugs = pages.map((p) => p.slug).filter((slug) => !staying.has(slug));
+
+  const groups = listArchivableGroups(candidates);
+  const singles = listArchivableSingles(candidates);
+  const isSelected = (id: string) => !staying.has(id);
+  const addable = candidates.pages.filter((p) =>
+    candidates.addablePages.includes(p.slug),
+  );
+  const choice = choiceOf(
+    candidates,
+    new Set(groups.map((g) => g.id).filter(isSelected)),
+    new Set([
+      ...singles.map((p) => p.slug).filter(isSelected),
+      ...addable.map((p) => p.slug).filter((slug) => added.has(slug)),
+    ]),
+  );
+  const pageOf = new Map(candidates.pages.map((p) => [p.slug, p]));
+  const copies = new Set(choice.copies.map((p) => p.slug));
   const phases = playbook.phases
     .map(({ id, label }) => ({
       id,
       label,
-      pages: pages.filter((p) => p.phase === id),
+      pages: singles.filter((p) => p.phase === id),
     }))
     .filter((phase) => phase.pages.length > 0);
 
-  const toggle = (slug: string) =>
-    setStaying((before) => {
-      const next = new Set(before);
-      if (!next.delete(slug)) next.add(slug);
-      return next;
-    });
+  const toggled = (id: string) => (before: ReadonlySet<string>) => {
+    const next = new Set(before);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  };
+  /** Why a page of a selected group stays. */
+  const reasonOf = (slug: string): string => {
+    const other = candidates.pageGrouping?.groups.find(
+      (g) => g.pages.includes(slug) && !choice.groups.includes(g),
+    );
+    const title = other && pageOf.get(other.id)?.title;
+    return title ? `stays for "${title}"` : "always stays";
+  };
 
   const confirm = async () => {
     setBusy(true);
     setError(null);
     try {
-      await onConfirm({ slugs, summary: summary.trim() });
+      await onConfirm({
+        slugs: choice.pages.map((p) => p.slug),
+        summary: summary.trim(),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setBusy(false);
     }
   };
 
+  const groupChoice = (group: PageGroup) => {
+    const [main, ...others] = group.pages.flatMap(
+      (slug) => pageOf.get(slug) ?? [],
+    );
+    if (!main) return null;
+    const checked = isSelected(group.id);
+    return (
+      <label
+        key={group.id}
+        className="flex cursor-pointer items-start gap-2 py-1 text-xs"
+      >
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={() => setStaying(toggled(group.id))}
+          className="mt-0.5 shrink-0"
+        />
+        <span>
+          <span className="font-semibold">{main.title}</span>
+          {others.map((page) => (
+            <span key={page.slug} className="at-text-muted block">
+              {page.title}
+              {checked && copies.has(page.slug) && (
+                <em> ({reasonOf(page.slug)}, and the iteration gets a copy)</em>
+              )}
+            </span>
+          ))}
+        </span>
+      </label>
+    );
+  };
+
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialog}
       aria-label="Close iteration"
       data-atelier-component="close-iteration-dialog"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-      onClick={onCancel}
+      className="at-surface at-border m-auto w-full max-w-lg border p-0 shadow-xl backdrop:bg-black/55"
+      onCancel={(e) => {
+        e.preventDefault();
+        onCancel();
+      }}
+      onClick={(e) => {
+        // Only what is around the content is the dialog itself.
+        if (e.target === e.currentTarget) onCancel();
+      }}
     >
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: stops the click that closes it */}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the buttons handle the keyboard */}
-      <div
-        className="at-surface at-border w-full max-w-lg space-y-4 border p-5 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold">Close iteration</h3>
@@ -79,6 +179,8 @@ export function CloseIterationDialog({
               The selected pages move into a new iteration, where you can still
               read them. Clear the ones that describe work that is still open.
               They stay where they are. Decisions and other records stay too.
+              {groups.length > 0 &&
+                " Pages that belong together move together. If one of them is also needed by something that stays, it stays too, and the iteration gets a copy."}
             </p>
           </div>
           <button
@@ -92,34 +194,46 @@ export function CloseIterationDialog({
         </div>
 
         <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
+          {groups.length > 0 && (
+            <fieldset>
+              <legend className={LEGEND}>
+                {candidates.pageGrouping?.label}
+              </legend>
+              {groups.map(groupChoice)}
+            </fieldset>
+          )}
           {phases.map((phase) => (
             <fieldset key={phase.id}>
-              <legend className="at-text-muted mb-1 text-[11px] font-semibold">
-                {phase.label}
-              </legend>
+              <legend className={LEGEND}>{phase.label}</legend>
               {phase.pages.map((page) => (
-                <label
+                <PageChoice
                   key={page.slug}
-                  className="flex cursor-pointer items-start gap-2 py-1 text-xs"
-                >
-                  <input
-                    type="checkbox"
-                    checked={!staying.has(page.slug)}
-                    onChange={() => toggle(page.slug)}
-                    className="mt-0.5 shrink-0"
-                  />
-                  <span>
-                    <span className="font-semibold">{page.title}</span>
-                    {page.summary && (
-                      <span className="at-text-muted block">
-                        {page.summary}
-                      </span>
-                    )}
-                  </span>
-                </label>
+                  page={page}
+                  checked={isSelected(page.slug)}
+                  onToggle={() => setStaying(toggled(page.slug))}
+                />
               ))}
             </fieldset>
           ))}
+          {addable.length > 0 && (
+            <details>
+              <summary className={`${LEGEND} cursor-pointer`}>
+                Other pages ({addable.length})
+              </summary>
+              <p className="at-text-muted text-xs">
+                No work belongs to these pages, so they do not become settled.
+                Select the ones that you no longer need.
+              </p>
+              {addable.map((page) => (
+                <PageChoice
+                  key={page.slug}
+                  page={page}
+                  checked={added.has(page.slug)}
+                  onToggle={() => setAdded(toggled(page.slug))}
+                />
+              ))}
+            </details>
+          )}
         </div>
 
         <label className="at-text-support block text-xs font-semibold">
@@ -154,15 +268,16 @@ export function CloseIterationDialog({
           </button>
           <button
             type="button"
-            disabled={busy || slugs.length === 0}
+            disabled={busy || choice.pages.length === 0}
             onClick={() => void confirm()}
             className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
           >
             <Archive className="h-3.5 w-3.5" />
-            Close with {slugs.length} {slugs.length === 1 ? "page" : "pages"}
+            Close with {choice.pages.length}{" "}
+            {choice.pages.length === 1 ? "page" : "pages"}
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

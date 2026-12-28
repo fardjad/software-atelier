@@ -258,8 +258,8 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
           </li>
           <li>Each invariant has a check that fails if somebody breaks it.</li>
           <li>
-            When pages are settled, close the iteration, so that the phases only
-            show open work.
+            When chains are finished, close the iteration. It archives them, so
+            that the phases only show open work.
           </li>
         </ul>
       </details>
