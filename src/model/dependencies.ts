@@ -45,6 +45,8 @@ export interface DriftReason {
   readonly reason: string;
   /** Set if the artifact did not depend on this when it was last aligned. */
   readonly isNew?: true;
+  /** The fingerprint that the upstream had when they were last aligned. */
+  readonly reconciled?: string;
 }
 
 export interface ArtifactDriftNode {
@@ -526,6 +528,7 @@ export function evaluateDependencyDrift(
             upstreamPhase: upNode.phase,
             edgeKind: edge.kind,
             reason: edge.reason,
+            reconciled: recordedHash,
           });
         } else if (recordedHash === undefined && baseline.artifacts[upId]) {
           driftReasons.push({

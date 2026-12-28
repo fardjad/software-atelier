@@ -256,7 +256,7 @@ Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`,
 | Operation               | What it does                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `incorporate-decision`  | Apply an accepted decision to the pages that you list, link them to it, and reconcile them with this decision only |
-| `request-decision-task` | Send a task to apply an accepted decision, for an agent that should leave the affected pages to another one        |
+| `request-decision-task` | Send a task to apply an accepted decision, or with `earlierOnly` only to correct pages with an earlier version     |
 | `list-chains`           | List the chain of each problem: its pages, the steps of the plan, and what is missing first. It needs no `--json`  |
 | `start-grilling`        | Start to grill a page in rounds                                                                                    |
 | `save-grilling-round`   | Save what a round found, ask its questions, and send the next round                                                |
@@ -268,6 +268,15 @@ Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`,
 A new decision without an `--id` gets one from its title: "Retry a payment twice" becomes `retry-a-payment-twice`. If a decision has that id already, the command fails, and you choose another one with `--id`. The id stays when the title changes.
 
 A new decision has the status `proposed`. Saving it as `accepted` needs an `approval` that links to a comment from you, a question you answered, or a quote of your message. Changing the verdict of an accepted decision needs a new approval. You can also accept a decision in the browser. Atelier cannot check a quote, or an answer that was given through the CLI, so the browser marks those for you to judge. Decisions that were accepted before this rule stay accepted. You can confirm any of these in the browser.
+
+Saving a decision sends no task. If you change its verdict while a task applies it, that task is closed, and the pages that it already reached keep the earlier version. These commands send new work:
+
+| Command                                                                                         | What it sends                                                                                                      |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `atelier hyperagentic request-decision-task --json '{"decision": "<id>"}'`                      | A task to update all pages that the decision affects. It names the pages that can still contain an earlier version |
+| `atelier hyperagentic request-decision-task --json '{"decision": "<id>", "earlierOnly": true}'` | A task to correct only those pages. It sends nothing and says so if there are none                                 |
+
+A page counts as long as the work that wrote it was stopped, it is still drifted because of the decision, and nobody has applied a later version to it or reconciled it since. In the browser, **Accept** sends the second kind of task and **Accept and apply** the first.
 
 If a decision no longer applies, save it with the status `replaced` and `"replacement": {"by": ["<decision-id>"], "approval": {...}}`, or with a `reason` instead of `by`.
 

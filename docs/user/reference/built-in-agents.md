@@ -154,7 +154,11 @@ The file tools of agents refuse to open `.env` files, except templates such as `
 
 ## Work of the embedded Playbook
 
-**Decisions.** An agent can accept a decision if you tell it to, and the decision then shows your message. If a decision changes while an agent applies it, Atelier refuses the next save of that agent, closes the task, and sends a new one for the new version. The new task also names the pages that were already changed.
+**Decisions.** An agent can accept a decision if you tell it to, and the decision then shows your message. If a decision changes while an agent applies it, Atelier refuses the next save of that agent and closes the task. Some pages can then keep the earlier version:
+
+- **Accept** sends the editor a task to correct only these pages. It sends nothing if there are none.
+- **Accept and apply** sends one task for all pages that the decision affects, which also names these.
+- An agent that saves a decision for you [requests the task itself](cli.md#decisions).
 
 **Plans.** Each step is a task of its own and starts with an empty context, also if the same instance did the step before it. It gets the results of the steps that it depends on. An agent checks the acceptance criteria of a step before it finishes the step, and reports each result. A step with a failed check cannot be finished as done, and a criterion that nobody reported is shown as not run. Before an agent runs checks, it takes the project files, so that nobody changes them in the meantime.
 

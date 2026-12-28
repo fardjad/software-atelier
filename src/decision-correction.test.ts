@@ -1,0 +1,314 @@
+/** Pages that stopped work left with an earlier version of a decision. */
+import { afterEach, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AtelierService } from "./application/atelier-service.ts";
+import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
+import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
+import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+/** A proposed decision about how long a claim lasts, and three pages that depend on it. */
+async function setup() {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-correction-"));
+  dirs.push(dir);
+  const events = new InMemoryEventBus();
+  const service = new AtelierService(
+    new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
+    events,
+    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
+  );
+  await service.createInitiative({ title: "A" });
+  const { app } = await createAtelierAppWithExtensions({
+    service,
+    events,
+    workspaceDir: dir,
+    port: 0,
+    selfDev: false,
+  });
+
+  const record = async () => {
+    const found = await service.getRecord("decisions", "claims");
+    return { data: found?.data ?? {}, revision: found?.revision ?? "" };
+  };
+  /** Changes the decision, which needs a new acceptance. */
+  const change = async (verdict: string, rationale = "") =>
+    service.upsertRecord(
+      "decisions",
+      { title: "Claims", status: "proposed", verdict, rationale },
+      "claims",
+    );
+  const press = async (apply: boolean) => {
+    const res = await app.request(
+      "/api/initiatives/a/playbooks/hyperagentic/decisions/claims/accept",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: (await record()).revision, apply }),
+      },
+    );
+    expect(res.status).toBe(200);
+  };
+
+  await change("30 minutes");
+  for (const slug of ["one", "two", "three"]) {
+    await service.upsertPage({
+      slug,
+      phase: "discuss",
+      pageType: "note",
+      title: slug,
+      summary: "",
+      body: "Unknown",
+      dependsOn: ["claims"],
+    });
+  }
+  await service.markArtifactsReconciled();
+
+  const tasks = async () =>
+    (await service.getSnapshot()).signals.flatMap((s) => s.tasks);
+  /** The tasks that are not finished: whether they correct, and the pages that they name. */
+  const open = async () =>
+    (await tasks())
+      .filter((t) => t.status === "ready" || t.status === "running")
+      .map((t) => ({
+        correction: t.source?.kind === "decision-correction",
+        names: ["one", "two", "three"].filter((slug) =>
+          t.message.includes(`\`${slug}\``),
+        ),
+      }));
+  const incorporate = async (
+    slugs: readonly string[],
+    { unchanged = [] as readonly string[], claimId = "" } = {},
+  ) => {
+    const verdict = String((await record()).data.verdict);
+    const result = await service.runOperation(
+      "incorporate-decision",
+      {
+        decision: "claims",
+        revision: (await record()).revision,
+        pages: await Promise.all(
+          slugs.map(async (slug) => ({
+            slug,
+            revision: (await service.getPage(slug))?.revision,
+            body: verdict,
+          })),
+        ),
+        unchanged,
+      },
+      claimId || undefined,
+    );
+    expect(result.conflicts).toEqual([]);
+  };
+  const claim = async () => {
+    const work = await service.claimNextSignal();
+    return {
+      claimId: work?.claimId ?? "",
+      taskIds: work?.tasks.map((t) => t.id) ?? [],
+    };
+  };
+  const finish = async () =>
+    service.finishTasks({
+      ...(await claim()),
+      result: "done",
+      summary: "Applied",
+    });
+  const drifted = async () =>
+    (await service.getSnapshot()).drift.nodes
+      .filter((n) => n.kind === "page" && n.drifted)
+      .map((n) => n.id.replace("page:", ""))
+      .sort();
+  /** Applies the first version to these pages, and stops that work with a change. */
+  const stopped = async (
+    slugs: readonly string[] = ["one"],
+    next = "60 minutes",
+  ) => {
+    await press(true);
+    await incorporate(slugs);
+    await change(next);
+  };
+  return {
+    dir,
+    service,
+    record,
+    change,
+    press,
+    open,
+    tasks,
+    incorporate,
+    claim,
+    finish,
+    drifted,
+    stopped,
+  };
+}
+
+test("Accept sends nothing without an earlier version, and Accept and apply one task", async () => {
+  const { press, change, open } = await setup();
+  await press(false);
+  expect(await open()).toEqual([]);
+  await change("60 minutes");
+  await press(true);
+  expect(await open()).toEqual([{ correction: false, names: [] }]);
+});
+
+test("Accept corrects only the page that stopped work left with the earlier version", async () => {
+  const { stopped, press, open, incorporate, finish, service, drifted } =
+    await setup();
+  await stopped();
+  await press(false);
+  expect(await open()).toEqual([{ correction: true, names: ["one"] }]);
+  await incorporate(["one"]);
+  await finish();
+  expect((await service.getPage("one"))?.body).toBe("60 minutes");
+  expect((await service.getPage("two"))?.body).toBe("Unknown");
+  expect(await drifted()).toEqual(["three", "two"]);
+});
+
+test("Accept and apply names those pages in its one task", async () => {
+  const { stopped, press, open } = await setup();
+  await stopped();
+  await press(true);
+  expect(await open()).toEqual([{ correction: false, names: ["one"] }]);
+});
+
+test("stopped work counts together, and a stopped correction cannot save any more", async () => {
+  const { press, open, change, incorporate, claim, stopped, service } =
+    await setup();
+  await stopped();
+  await press(true);
+  await incorporate(["two"]);
+  await change("90 minutes");
+  await press(false);
+  expect(await open()).toEqual([{ correction: true, names: ["one", "two"] }]);
+
+  const { claimId } = await claim();
+  await incorporate(["one"], { claimId });
+  await change("120 minutes");
+  await expect(incorporate(["two"], { claimId })).rejects.toThrow(
+    "The decision changed",
+  );
+  expect((await service.getPage("two"))?.body).toBe("60 minutes");
+  expect(await open()).toEqual([]);
+  await press(false);
+  expect(await open()).toEqual([{ correction: true, names: ["one", "two"] }]);
+});
+
+test.each([
+  ["a correction", false, "60 minutes"],
+  ["all pages", true, "60 minutes"],
+  // Only the approval is new, so the page was last reconciled with what both wrote.
+  ["a new approval of the same text", true, "30 minutes"],
+])(
+  "a page is done with once work for %s reached it",
+  async (_, apply, next) => {
+    const { stopped, press, change, open, incorporate, finish } = await setup();
+    await stopped(["one"], next);
+    await press(apply);
+    await incorporate(["one"]);
+    await finish();
+    await change("90 minutes");
+    await press(false);
+    expect(await open()).toEqual([]);
+  },
+);
+
+test("work that was completely applied starts no correction", async () => {
+  const { press, change, open, incorporate, finish } = await setup();
+  await press(true);
+  await incorporate(["one", "two", "three"]);
+  await finish();
+  await change("60 minutes");
+  await press(false);
+  expect(await open()).toEqual([]);
+});
+
+test("the exact earlier content needs no correction", async () => {
+  const { stopped, press, change, open } = await setup();
+  await stopped();
+  await change("30 minutes");
+  await press(false);
+  expect(await open()).toEqual([]);
+});
+
+test("the old verdict with another rationale is checked, and can stay as it is", async () => {
+  const { stopped, press, change, open, incorporate, drifted, service } =
+    await setup();
+  await stopped();
+  await change("30 minutes", "Another reason");
+  await press(false);
+  expect(await open()).toEqual([{ correction: true, names: ["one"] }]);
+  await incorporate([], { unchanged: ["one"] });
+  expect((await service.getPage("one"))?.body).toBe("30 minutes");
+  expect(await drifted()).toEqual(["three", "two"]);
+});
+
+test("a page that is deleted, archived, or reconciled since then is left alone", async () => {
+  const { press, change, open, incorporate, service } = await setup();
+  await press(true);
+  await incorporate(["one", "two", "three"]);
+  await service.closeIteration(undefined, ["three"]);
+  await change("60 minutes");
+  await service.deletePage("two");
+  await service.markArtifactsReconciled(["page:one"]);
+  await press(false);
+  expect(await open()).toEqual([]);
+  // The next change finds it drifted, but it no longer has what the stopped work wrote.
+  await change("90 minutes");
+  await press(false);
+  expect(await open()).toEqual([]);
+});
+
+test("a decision that is saved in the chat sends work only when the agent asks", async () => {
+  const { dir, press, incorporate, claim, open, tasks } = await setup();
+  const cli = async (...args: readonly string[]) => {
+    const proc = Bun.spawn(
+      [
+        process.execPath,
+        "src/bin.ts",
+        "hyperagentic",
+        ...args,
+        "--workspace",
+        dir,
+      ],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    const out = await new Response(proc.stdout).text();
+    expect(await proc.exited).toBe(0);
+    return out;
+  };
+  const request = (input: object = {}) =>
+    cli(
+      "request-decision-task",
+      "--json",
+      JSON.stringify({ decision: "claims", ...input }),
+    );
+
+  await press(true);
+  await claim();
+  await incorporate(["one"]);
+  expect(await request({ earlierOnly: true })).toContain("sent: false");
+  await cli(
+    ...["record", "upsert", "decisions", "--id", "claims", "--json"],
+    JSON.stringify({
+      title: "Claims",
+      status: "accepted",
+      verdict: "60 minutes",
+      approval: { kind: "quote", quote: "Make it 60" },
+    }),
+  );
+  expect((await tasks()).map((t) => t.status)).toEqual(["closed"]);
+
+  expect(await request({ earlierOnly: true })).toContain("sent: true");
+  expect(await open()).toEqual([{ correction: true, names: ["one"] }]);
+  expect(await request({ earlierOnly: true })).toContain("sent: false");
+  expect(await request()).toContain("sent: true");
+  expect((await open()).map((t) => t.correction).sort()).toEqual([false, true]);
+}, 30_000);

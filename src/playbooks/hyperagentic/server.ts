@@ -14,7 +14,6 @@ import {
   gapTask,
 } from "./chain-tasks.ts";
 import { chainsOf } from "./chains.ts";
-import { decisionTask } from "./decision-tasks.ts";
 import { openQuestions } from "./grilling-state.ts";
 import { withoutArchivedSteps } from "./needed-steps.ts";
 import { isReview } from "./plan-review.ts";
@@ -161,19 +160,12 @@ export function registerHyperagenticServerRoutes(
         id,
         { ifRevision: revision },
       );
-      if (apply) {
-        const task = decisionTask(saved, agent);
-        const busy = await service.listUnfinishedSources(
-          task.source?.kind ?? "",
-        );
-        // If the earlier version was being applied, saving it already sent the task again.
-        if (!busy.includes(task.source?.id ?? "")) {
-          await service.emitSignal({
-            signalTarget: "workspace",
-            tasks: [task],
-          });
-        }
-      }
+      // Accept alone only corrects pages that already have an earlier version.
+      await service.runOperation("request-decision-task", {
+        decision: id,
+        earlierOnly: !apply,
+        ...(agent ? { agent } : {}),
+      });
       return c.json(saved);
     });
   });

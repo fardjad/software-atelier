@@ -213,7 +213,7 @@ describe("a decision that changes", () => {
       pages: [{ slug, revision: (await read(instance, slug)).revision, body }],
     });
 
-  test("stops the task between two saves, and a new task corrects every page", async () => {
+  test("stops the task between two saves, and the requested task corrects every page", async () => {
     const web = await start();
     const slugs = ["one", "two", "three"];
     for (const slug of slugs) await web.page(slug, "Unknown", ["dec-a"]);
@@ -231,10 +231,11 @@ describe("a decision that changes", () => {
       "The decision changed",
     );
     expect(await web.body("two")).toContain("Unknown");
+    // Saving a decision sends nothing by itself.
     expect((await web.signals()).map((s) => s.tasks[0]?.status)).toEqual([
       "closed",
-      "ready",
     ]);
+    await web.user.runOperation("request-decision-task", { decision: "dec-a" });
     // The new task waits until the old one has really stopped.
     await until("interrupt", () => editor.has("interrupt") || editor.stopped);
     editor.settle();
@@ -307,8 +308,8 @@ describe("a decision that changes", () => {
         },
       ],
     });
-    expect((await request()).data).toEqual({ sent: true });
-    expect((await request()).data).toEqual({ sent: false });
+    expect((await request()).data).toMatchObject({ sent: true });
+    expect((await request()).data).toMatchObject({ sent: false });
     await until("reason", async () =>
       (await web.holdups()).some((r) => r.includes("same page or record")),
     );

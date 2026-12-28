@@ -1414,19 +1414,37 @@ export class SignalTasks {
   }
 
   /** The same for the unfinished task of a source, whoever ran the operation. */
-  async noteSaved(
-    { kind, id }: TaskSource,
-    ids: readonly string[],
+  async noteSaved(source: TaskSource, ids: readonly string[]): Promise<void> {
+    await this.#addChanged(ids, await this.#unfinishedTaskOf(source));
+  }
+
+  /** Remembers for that task what an operation reconciled, also without a change to it. */
+  async noteAligned(
+    source: TaskSource,
+    aligned: Readonly<Record<string, string>>,
   ): Promise<void> {
+    if (Object.keys(aligned).length === 0) return;
+    await this.#changeTasks(await this.#unfinishedTaskOf(source), (t) => ({
+      ...t,
+      aligned: { ...t.aligned, ...aligned },
+    }));
+  }
+
+  /** The tasks of this initiative, in the order in which they were sent. */
+  async listTasks(): Promise<readonly Task[]> {
     const initiativeId = await this.#repo.currentInitiativeId();
-    await this.#addChanged(
-      ids,
-      (t, signal) =>
-        signal.initiativeId === initiativeId &&
-        t.source?.kind === kind &&
-        t.source.id === id &&
-        !isTaskFinal(t),
+    return (await this.#repo.listSignals()).flatMap((s) =>
+      s.initiativeId === initiativeId ? s.tasks : [],
     );
+  }
+
+  async #unfinishedTaskOf({ kind, id }: TaskSource) {
+    const initiativeId = await this.#repo.currentInitiativeId();
+    return (t: Task, signal: Signal) =>
+      signal.initiativeId === initiativeId &&
+      t.source?.kind === kind &&
+      t.source.id === id &&
+      !isTaskFinal(t);
   }
 
   async #addChanged(
@@ -1434,17 +1452,23 @@ export class SignalTasks {
     isFor: (task: Task, signal: Signal) => boolean,
   ): Promise<void> {
     if (ids.length === 0) return;
+    await this.#changeTasks(isFor, (t) => ({
+      ...t,
+      changed: [...new Set([...(t.changed ?? []), ...ids])],
+    }));
+  }
+
+  async #changeTasks(
+    isFor: (task: Task, signal: Signal) => boolean,
+    change: (task: Task) => Task,
+  ): Promise<void> {
     let found = false;
     const signals = (await this.#repo.listSignals()).map((signal) => {
       if (!signal.tasks.some((t) => isFor(t, signal))) return signal;
       found = true;
       return withTasks(
         signal,
-        signal.tasks.map((t) =>
-          isFor(t, signal)
-            ? { ...t, changed: [...new Set([...(t.changed ?? []), ...ids])] }
-            : t,
-        ),
+        signal.tasks.map((t) => (isFor(t, signal) ? change(t) : t)),
       );
     });
     if (found) await this.#repo.saveSignals(signals);
@@ -1465,17 +1489,8 @@ export class SignalTasks {
     );
   }
 
-  /** The task that takes over from one whose source has changed. */
-  async #replacement({ source, chosenAgent }: Task): Promise<NewTask | null> {
-    if (!source) return null;
-    const handler = await this.#handler(source);
-    const next = handler?.replacement?.(source.id, await this.#records());
-    return next ? chooseAgent(next, chosenAgent) : null;
-  }
-
   async #refresh(signals: readonly Signal[]): Promise<Signal[]> {
     const out: Signal[] = [];
-    const replacements: Signal[] = [];
     for (const signal of signals) {
       const tasks = signal.tasks;
       if (tasks.every(isTaskFinal)) {
@@ -1487,23 +1502,16 @@ export class SignalTasks {
         if (!(await this.#host.currentPlaybook())) return tasks;
         const refreshed: Task[] = [];
         for (const task of tasks) {
-          const next = isLostMessage(task)
-            ? closeTask(task, INSTANCE_GONE)
-            : await this.#refreshTask(task);
-          refreshed.push(next);
-          if (next === task || next.status !== "closed") continue;
-          const instead = await this.#replacement(task);
-          if (instead) {
-            replacements.push(newSignal({ tasks: [instead] }, initiativeId));
-          }
+          refreshed.push(
+            isLostMessage(task)
+              ? closeTask(task, INSTANCE_GONE)
+              : await this.#refreshTask(task),
+          );
         }
         return refreshed;
       });
       const changed = next.some((t, i) => t !== tasks[i]);
       out.push(changed ? withTasks(signal, next) : signal);
-    }
-    for (const signal of replacements) {
-      if (!isRequested(out, signal)) out.push(signal);
     }
     await this.#afterChanges(out);
     return out;

@@ -108,6 +108,11 @@ export interface Task extends NewTask {
   readonly alsoWaitsFor?: readonly RecordRef[];
   /** Pages and records that an operation saved for this task, such as `page:goals`. */
   readonly changed?: readonly string[];
+  /**
+   * Pages that an operation reconciled for this task, with or without saving them, and the
+   * fingerprint of what each was reconciled with, such as of a decision.
+   */
+  readonly aligned?: Readonly<Record<string, string>>;
   /** Pages that are not finished until then, besides the one that the task is about. */
   readonly waitingPages?: readonly string[];
   readonly waitingSince?: string;
@@ -211,11 +216,6 @@ export interface TaskSourceHandler {
   ) => boolean;
   /** Why an agent has to stop once the result is no longer wanted. */
   readonly withdrawnReason?: string;
-  /** The work that takes over when the source changed and its result is no longer wanted. */
-  readonly replacement?: (
-    sourceId: string,
-    records: CollectionRecordsMap,
-  ) => NewTask | null;
   readonly saveResult: (
     sourceId: string,
     result: TaskResult,

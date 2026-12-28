@@ -13,7 +13,7 @@ import {
   recordArtifactId,
 } from "../../model/index.ts";
 import { whyNotAccepted } from "./decision-checks.ts";
-import { decisionSource } from "./decision-tasks.ts";
+import { correctionSource, decisionSource } from "./decision-tasks.ts";
 
 const inputSchema = z.strictObject({
   decision: z.string().min(1).describe("The id of an accepted decision"),
@@ -144,12 +144,6 @@ export const incorporateDecision: Operation = {
     if (result.conflicts.length > 0) {
       return { checked, conflicts: result.conflicts };
     }
-    // If the decision changes, these are the pages that have its earlier version.
-    await ctx.noteSaved(
-      decisionSource(record),
-      result.saved.map((s) => s.id),
-    );
-
     // Accept the decision, and what this operation changed. Anything else that was drifted before
     // stays drifted.
     const edited = await ctx.read();
@@ -165,6 +159,25 @@ export const incorporateDecision: Operation = {
       ];
     }
     await ctx.reconcile(alignments);
+    // If the decision changes before this work is done, these are the pages that have its earlier
+    // version.
+    const version = edited.drift.nodes.find(
+      (n) => n.id === decisionId,
+    )?.contentHash;
+    for (const source of [decisionSource(record), correctionSource(record)]) {
+      await ctx.noteSaved(
+        source,
+        result.saved.map((s) => s.id),
+      );
+      await ctx.noteAligned(
+        source,
+        version
+          ? Object.fromEntries(
+              slugs.map((slug) => [pageArtifactId(slug), version]),
+            )
+          : {},
+      );
+    }
 
     const after = await ctx.read();
     const known = new Set(before.validation.issues.map((i) => i.message));

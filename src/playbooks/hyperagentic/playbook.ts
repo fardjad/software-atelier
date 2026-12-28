@@ -3,7 +3,7 @@ import { checkRecord } from "./approvals.ts";
 import { CHAIN_RULES } from "./chain-rules.ts";
 import { chainGapTasks } from "./chain-tasks.ts";
 import { HYPERAGENTIC_COLLECTIONS } from "./collections.ts";
-import { decisionTasks } from "./decision-tasks.ts";
+import { decisionCorrections, decisionTasks } from "./decision-tasks.ts";
 import { GRILLING_OPERATIONS, grillingTasks } from "./grilling.ts";
 import { PLAYBOOK_ID } from "./id.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
@@ -318,7 +318,7 @@ Changing the verdict of an accepted decision needs a new approval. Adding \`noWo
 
 Replacing a decision: before you record a decision, search the accepted ones for the same topic. If the new one contradicts or replaces an old one, tell the user which, and ask. Then save the old one with \`"status": "replaced"\` and \`"replacement": {"by": ["<decision-id>"], "approval": {...}}\`, or with a \`reason\` if nothing replaces it, for example because its work is finished. The approval is what the user said about replacing it. Keep the verdict as it was. Never follow a replaced decision. Pages and decisions that depend on it have to be checked, and \`atelier validate\` lists them.
 
-After a decision is accepted or changed, run \`atelier hyperagentic incorporate-decision\` to change the pages that it affects, or \`atelier hyperagentic request-decision-task\` if another agent should do that. If it changes again during an \`apply-decision\` task, that task is withdrawn and a new one is sent. A built-in agent that records a decision always sends the task. \`atelier artifact get record:decisions:<id>\` prints the decision, its \`revision\`, and after \`used by:\` the pages that depend on it. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
+After a decision is accepted or changed, run \`atelier hyperagentic incorporate-decision\` to change the pages that it affects, or \`atelier hyperagentic request-decision-task\` if another agent should do that. A built-in agent that records a decision always sends the task. If the verdict changes while a task applies the decision, that task is withdrawn, and saving the decision sends nothing in its place. So if you neither apply the decision nor send the task for all pages, run \`atelier hyperagentic request-decision-task --json '{"decision": "<id>", "earlierOnly": true}'\` after each change of a verdict that the user approved. It sends a task only to correct pages that still have an earlier version from work that stopped, and says so if there are none. \`atelier artifact get record:decisions:<id>\` prints the decision, its \`revision\`, and after \`used by:\` the pages that depend on it. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
 
 Grilling a page: if the user asks for it, run \`atelier hyperagentic start-grilling\`. Each round is a task with the action \`grill\` and the source \`grilling\`. Do what its message says, then run \`atelier hyperagentic save-grilling-round\` and finish the task. Atelier waits for the answers and sends the next round. It ends when an agent that has not seen the page before finds nothing. If you get that check and know the page already, give it to an agent without your context, such as a subagent. A \`grill\` task without this source is a single round.
 
@@ -350,6 +350,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
     planStepTasks,
     planReportTasks,
     decisionTasks,
+    decisionCorrections,
     grillingTasks,
     chainGapTasks,
   ],
