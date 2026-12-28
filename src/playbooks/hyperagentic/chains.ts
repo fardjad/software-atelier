@@ -204,14 +204,16 @@ export function stepsOf(
   return all.filter((step) => counts(step, new Set()));
 }
 
-/** The steps of the plan that no iteration has. */
+/** The steps of the plan that no iteration has. An archived one is done, whatever its status says. */
 const currentSteps = ({
   records,
 }: Pick<ChainState, "records">): readonly PlanStep[] => {
   const plan = records.plan?.[0]?.data as unknown as ExecutablePlan | undefined;
-  return [...(plan?.archivedSteps ?? []), ...(plan?.steps ?? [])].filter(
-    (s) => !s.inIteration,
-  );
+  const archived = (plan?.archivedSteps ?? []).map((s) => ({
+    ...s,
+    status: "done" as const,
+  }));
+  return [...archived, ...(plan?.steps ?? [])].filter((s) => !s.inIteration);
 };
 
 /** Whether an iteration has the page, and this step carried it out until then. */

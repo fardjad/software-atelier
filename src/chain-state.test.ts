@@ -336,6 +336,12 @@ describe("the steps of a chain", () => {
   test("archived steps count, unless an iteration has them", () => {
     const archivedSteps = [step("s", ["a"], done)];
     expect(gapOf("a", { ...two, archivedSteps })).toBeUndefined();
+    // An agent can save one without a status.
+    const { status: _, ...unsaid } = step("s", ["a"]) as Record<
+      string,
+      unknown
+    >;
+    expect(gapOf("a", { ...two, archivedSteps: [unsaid] })).toBeUndefined();
     const moved = { ...done, inIteration: true };
     expect(
       gapOf("a", { ...two, archivedSteps: [step("s", ["a"], moved)] }),
