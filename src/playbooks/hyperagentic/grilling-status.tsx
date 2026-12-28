@@ -1,34 +1,60 @@
-/** The dialog that starts a grilling, and what a page says about its last one. */
-import { Flame } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+/** The dialog that starts a grilling, and the box that says on a page what came of its last one. */
+import {
+  CircleCheck,
+  CircleHelp,
+  Flame,
+  LoaderCircle,
+  type LucideIcon,
+  OctagonAlert,
+  Square,
+} from "lucide-react";
+import {
+  type FormEvent,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   AgentChoice,
-  AwaitedRecordLink,
   type ClientSnapshot,
   contributorUrl,
   emitSignal,
+  InitiativeLink,
   isStaticReadOnlyMode,
   MarkdownViewer,
   type PlaybookPageStatusProps,
+  recordAnchor,
+  sectionElementId,
 } from "../../client.ts";
 import {
   type Page,
   type PhaseId,
   recordArtifactId,
 } from "../../model/index.ts";
+import { stepAnchor } from "./chains.ts";
 import {
+  allOpenQuestions,
+  changesOf,
   count,
   DEFAULT_ROUNDS,
+  GRILLING_MARK,
+  type GrillingChanges,
   grillingIdOf,
   grillingOf,
+  markedByGrilling,
   nextPart,
   nextScope,
   openPoints,
   openQuestions,
+  PLAN,
   pointsAnchor,
+  sectionsOf,
 } from "./grilling-state.ts";
 import { PLAYBOOK_ID } from "./id.ts";
-import type { Grilling } from "./schemas.ts";
+import { actionableStepsOf, openStepTasks } from "./plan-step-tasks.ts";
+import type { ExecutablePlan, Grilling } from "./schemas.ts";
 
 const PLAYBOOK = { playbook: PLAYBOOK_ID };
 
@@ -319,91 +345,519 @@ export function GrillPhaseDialog({
   );
 }
 
-/** One sentence about the state of a grilling. */
-function describe(grilling: Grilling, open: number, points: number): string {
-  const { status, reason, rounds, maxRounds, repeat, finishedAt } = grilling;
-  const done = count(rounds.length, "round");
-  if (status === "running") {
-    if (open > 0) {
-      return `Being grilled. Round ${rounds.length} waits for ${count(open, "answer")}.`;
-    }
-    const scope = nextScope(grilling);
-    if (scope === "minor-points") {
-      return "Being grilled. Only small points are left, and an agent corrects them.";
-    }
-    if (scope === "corrections") {
-      return "Being grilled. Last check: an agent looks at the corrections with fresh eyes.";
-    }
-    const limit =
-      repeat && rounds.length < maxRounds ? ` of at most ${maxRounds}` : "";
-    const next = `Round ${rounds.length + 1}${limit}`;
-    return nextPart(grilling) === "fresh"
-      ? `Being grilled. ${next}: an agent checks the page with fresh eyes.`
-      : `Being grilled. ${next}: an agent looks for open points.`;
-  }
-  const on = new Date(finishedAt ?? "").toLocaleDateString("en-GB", {
+/** The marks on the sections of a page that a grilling changed. A plan marks its steps instead. */
+export function grillingSectionMarks(
+  page: Page,
+  snapshot: ClientSnapshot,
+): Readonly<Record<string, string>> {
+  const grilling = grillingOf(snapshot.records, page.slug);
+  if (grilling?.dependsOn.includes(PLAN)) return {};
+  const marked = markedByGrilling(grilling);
+  return Object.fromEntries(
+    sectionsOf(page.body)
+      .filter(({ id }) => marked.has(id))
+      .map(({ line }) => [sectionElementId(page, line), GRILLING_MARK]),
+  );
+}
+
+const dayOf = (at: string | undefined): string =>
+  new Date(at ?? "").toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
   });
-  if (status === "clear") return `Grilled on ${on}, ${done}, nothing open.`;
-  const left =
-    points > 0
-      ? `${count(points, "point")} open`
-      : "without a last check by a fresh agent";
-  if (reason === "one-round") return `Grilled on ${on} for one round, ${left}.`;
-  if (reason === "limit") return `Stopped after ${done}, ${left}.`;
-  if (reason === "agent") {
-    return `Stopped on ${on} after ${done}, because an agent did not finish its round.`;
+
+interface Look {
+  readonly state: "running" | "waiting" | "stopped" | "passed";
+  readonly label: string;
+  /** Such as the round, after the label. */
+  readonly detail: string;
+  readonly Icon: LucideIcon;
+  /** The name of the colors, such as `accent` for `--accent-text`. */
+  readonly tone: "accent" | "warn" | "danger" | "positive";
+}
+
+function lookOf(grilling: Grilling, open: number, points: number): Look {
+  const { status, reason, rounds, maxRounds, repeat, finishedAt } = grilling;
+  if (status === "running") {
+    const round = open > 0 ? rounds.length : rounds.length + 1;
+    const scope = open > 0 ? "page" : nextScope(grilling);
+    const detail = !repeat
+      ? "one round"
+      : scope === "minor-points"
+        ? "small points"
+        : scope === "corrections" || round > maxRounds
+          ? "last check"
+          : `round ${round} of at most ${maxRounds}`;
+    return open > 0
+      ? {
+          state: "waiting",
+          label: "Waiting for your answer",
+          detail,
+          Icon: CircleHelp,
+          tone: "warn",
+        }
+      : {
+          state: "running",
+          label: "Being grilled",
+          detail,
+          Icon: LoaderCircle,
+          tone: "accent",
+        };
   }
-  return `You stopped this grilling on ${on} after ${done}.`;
+  const after = `after ${count(rounds.length, "round")}`;
+  const on = `on ${dayOf(finishedAt)}`;
+  if (status === "clear") {
+    return {
+      state: "passed",
+      label: "Passed",
+      detail: `${after}, ${on}`,
+      Icon: CircleCheck,
+      tone: "positive",
+    };
+  }
+  const how =
+    reason === "user"
+      ? `by you ${after}`
+      : reason === "agent"
+        ? `${after}, because an agent did not finish its round`
+        : reason === "one-round"
+          ? `after one round${points > 0 ? "" : ", without a check with fresh eyes"}`
+          : `at its limit ${after}${points > 0 ? "" : ", and nobody checked the last corrections"}`;
+  return {
+    state: "stopped",
+    label:
+      points > 0 ? `Stopped with ${count(points, "open point")}` : "Stopped",
+    detail: `${how}, ${on}`,
+    Icon: OctagonAlert,
+    tone: "danger",
+  };
+}
+
+const joined = (items: readonly ReactNode[]): ReactNode =>
+  items.map((item, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: the list is drawn as a whole
+    <Fragment key={i}>
+      {i === 0
+        ? ""
+        : i < items.length - 1
+          ? ", "
+          : items.length > 2
+            ? ", and "
+            : " and "}
+      {item}
+    </Fragment>
+  ));
+
+const LINK = "font-semibold underline underline-offset-2";
+const linkColor = { color: "var(--accent-text)" };
+
+function PageLink({
+  path,
+  children,
+}: {
+  readonly path: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <span style={linkColor}>
+      <InitiativeLink path={path} className={LINK}>
+        {children}
+      </InitiativeLink>
+    </span>
+  );
+}
+
+const planOf = (snapshot: ClientSnapshot): ExecutablePlan | undefined =>
+  snapshot.records.plan?.find((r) => r.id === "default")?.data as unknown as
+    | ExecutablePlan
+    | undefined;
+
+/** Steps by their number, which is looked up from the id, because it can change. */
+function stepChanges(
+  changes: GrillingChanges,
+  page: Page,
+  snapshot: ClientSnapshot,
+): readonly ReactNode[] {
+  const plan = planOf(snapshot);
+  const steps = plan?.steps ?? [];
+  const numberOf = (id: string) => steps.findIndex((s) => s.id === id) + 1;
+  const stepLink = (id: string) => {
+    const number = numberOf(id);
+    if (number) {
+      return (
+        <PageLink key={id} path={`/pages/${page.slug}#${stepAnchor(id)}`}>
+          {number}
+          <span className="sr-only">: {steps[number - 1]?.title}</span>
+        </PageLink>
+      );
+    }
+    const archived = plan?.archivedSteps?.find((s) => s.id === id);
+    return archived ? `“${archived.title}” (archived)` : `“${id}” (gone)`;
+  };
+  /** Sorted by number. Steps that have none come last. */
+  const list = (word: string, ids: readonly string[]) => {
+    if (ids.length === 0) return null;
+    const sorted = [...ids].sort(
+      (a, b) => (numberOf(a) || Infinity) - (numberOf(b) || Infinity),
+    );
+    return (
+      <>
+        {word}
+        {ids.length === 1 ? "step " : "steps "}
+        {joined(sorted.map(stepLink))}
+      </>
+    );
+  };
+  const other = [
+    changes.plan ? "other parts of the plan, such as its checks" : "",
+    changes.text ? "the text of the page" : "",
+  ].filter(Boolean);
+  return [
+    list("", changes.changed),
+    list("added ", changes.added),
+    changes.removed.length > 0 && (
+      <>removed {joined(changes.removed.map((r) => `“${r.title ?? r.id}”`))}</>
+    ),
+    list("new order of ", changes.moved),
+    other.length > 0 && <>also {joined(other)}</>,
+  ].filter(Boolean);
+}
+
+/** A section by its heading, without the signs that format it. */
+function sectionName(id: string): string {
+  const [heading = "", nth] = id.split("\n");
+  const name = heading
+    ? `“${heading.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, "")}”`
+    : "the text before the first heading";
+  return nth ? `${name} (${nth})` : name;
+}
+
+function sectionChanges(
+  changes: GrillingChanges,
+  page: Page,
+): readonly ReactNode[] {
+  const sections = new Map(sectionsOf(page.body).map((s) => [s.id, s.line]));
+  const link = (id: string) => {
+    const line = sections.get(id);
+    return line === undefined ? (
+      `${sectionName(id)} (gone)`
+    ) : (
+      <PageLink
+        key={id}
+        path={`/pages/${page.slug}#${sectionElementId(page, line)}`}
+      >
+        {sectionName(id)}
+      </PageLink>
+    );
+  };
+  const list = (word: string, ids: readonly string[]) =>
+    ids.length > 0 && (
+      <>
+        {word}
+        {joined(ids.map(link))}
+      </>
+    );
+  return [
+    list("", changes.changed),
+    list("added ", changes.added),
+    changes.removed.length > 0 && (
+      <>removed {joined(changes.removed.map((r) => sectionName(r.id)))}</>
+    ),
+  ].filter(Boolean);
+}
+
+function Part({
+  name,
+  children,
+}: {
+  readonly name: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2">
+      <dt className="font-semibold">{name}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+/** What the rounds found, folded below one sentence about it. */
+function Found({ grilling }: { readonly grilling: Grilling }) {
+  const { rounds, status, page } = grilling;
+  const points = new Set(
+    rounds.flatMap((r) => [...r.found, ...(r.minor ?? [])]),
+  ).size;
+  // A fresh agent only reports, so nobody corrected what the last one found.
+  const last = rounds.at(-1);
+  const left =
+    last?.by === "fresh" ? last.found.length + (last.minor?.length ?? 0) : 0;
+  const missing = status === "running" ? "corrected yet" : "corrected";
+  const corrected =
+    left === 0
+      ? points === 1
+        ? "corrected"
+        : "all corrected"
+      : left < points
+        ? `${left} not ${missing}`
+        : `not ${missing}`;
+  return (
+    <details data-atelier-component="grilling-found">
+      <summary className="cursor-pointer">
+        {points === 0 ? "Nothing." : `${count(points, "point")}, ${corrected}.`}{" "}
+        <span className="underline underline-offset-2" style={linkColor}>
+          {points === 0 ? "Show the rounds" : "Show them"}
+        </span>
+      </summary>
+      <ol className="mt-1.5 list-decimal space-y-2 pl-5">
+        {rounds.map((round, i) => (
+          <li
+            key={round.at}
+            className="scroll-mt-20"
+            {...(i === rounds.length - 1 ? { id: pointsAnchor(page) } : {})}
+          >
+            {round.by === "fresh" ? "Fresh check: " : ""}
+            <MarkdownViewer content={round.summary} inline />
+            {round.found.length > 0 && (
+              <ul className="at-text-support mt-1 list-disc space-y-1 pl-4">
+                {round.found.map((f) => (
+                  <li key={f}>
+                    <MarkdownViewer content={f} inline />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {round.minor && round.minor.length > 0 && (
+              <>
+                <p className="at-text-muted mt-1">Small points:</p>
+                <ul className="at-text-support mt-1 list-disc space-y-1 pl-4">
+                  {round.minor.map((m) => (
+                    <li key={m}>
+                      <MarkdownViewer content={m} inline />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+/** One link on each line, because a title ends with its own punctuation. */
+function Answer({
+  ids,
+  snapshot,
+}: {
+  readonly ids: readonly string[];
+  readonly snapshot: ClientSnapshot;
+}) {
+  return (
+    <>
+      <p>Answer:</p>
+      <ul className="list-disc pl-4">
+        {ids.map((id) => (
+          <li key={id}>
+            <PageLink path={`/views/questions#${recordAnchor(id)}`}>
+              {String(
+                snapshot.records.questions?.find((r) => r.id === id)?.data
+                  .title ?? id,
+              )}
+            </PageLink>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Moves to the button of the plan, so that there is only one Execute on the page. */
+function goToExecute() {
+  const button = document.querySelector<HTMLButtonElement>(
+    '[data-atelier-component="execute-plan-btn"]',
+  );
+  button?.focus({ preventScroll: true });
+  button?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 export function GrillingStatus({
   page,
   snapshot,
-  onOpenView,
   onReload,
 }: PlaybookPageStatusProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const grilling = grillingOf(snapshot.records, page.slug);
   const readOnly = isStaticReadOnlyMode();
   if (!grilling && readOnly) return null;
+
   const running = grilling?.status === "running";
+  const isPlan = grilling?.dependsOn.includes(PLAN) ?? false;
+  const what = isPlan ? "plan" : "page";
   const open = grilling ? openQuestions(grilling, snapshot.records) : [];
+  const unanswered = grilling
+    ? allOpenQuestions(grilling, snapshot.records)
+    : [];
+  const look = grilling
+    ? lookOf(grilling, open.length, openPoints(grilling, snapshot.records))
+    : null;
+  const changes = grilling && changesOf(grilling);
+  const changed = !changes
+    ? []
+    : isPlan
+      ? stepChanges(changes, page, snapshot)
+      : sectionChanges(changes, page);
+  const plan = planOf(snapshot);
+  const canExecute =
+    !readOnly &&
+    isPlan &&
+    plan !== undefined &&
+    actionableStepsOf(
+      plan,
+      openStepTasks(snapshot.signals, snapshot.initiative.id),
+    ).length > 0;
+
+  const stop = async () => {
+    setError(await post(`grillings/${encodeURIComponent(page.slug)}/stop`));
+    onReload();
+    // The button goes away, so the keyboard would lose its place.
+    statusRef.current?.focus();
+  };
+
+  const grillAgain = !readOnly && (
+    <button
+      type="button"
+      onClick={() => setDialogOpen(true)}
+      className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
+    >
+      <Flame aria-hidden className="h-3 w-3 text-orange-500" />
+      {grilling ? "Grill again" : "Grill"}
+    </button>
+  );
+
+  const next = (): ReactNode => {
+    if (!grilling) return null;
+    if (running && open.length > 0) {
+      return (
+        <>
+          <Answer ids={open} snapshot={snapshot} />
+          <p>An agent then checks the {what} again.</p>
+        </>
+      );
+    }
+    const before = unanswered.length > 0 && (
+      <Answer ids={unanswered} snapshot={snapshot} />
+    );
+    if (running) {
+      const scope = nextScope(grilling);
+      const does =
+        scope === "minor-points"
+          ? "corrects the small points"
+          : scope === "corrections"
+            ? "looks at the last corrections with fresh eyes"
+            : nextPart(grilling) === "fresh"
+              ? `checks the ${what} with fresh eyes`
+              : "looks for open points";
+      return (
+        <>
+          <p>Nothing to do. An agent {does}.</p>
+          {before}
+        </>
+      );
+    }
+    const passed = grilling.status === "clear";
+    const advice = canExecute
+      ? passed
+        ? "Execute the plan."
+        : "Grill again, or execute the plan anyway."
+      : passed && unanswered.length === 0
+        ? "Nothing is open."
+        : null;
+    if (!before && !advice && readOnly) return null;
+    return (
+      <>
+        {before}
+        {advice && <p>{advice}</p>}
+        {!readOnly && (
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {canExecute && (
+              <button
+                type="button"
+                onClick={goToExecute}
+                data-atelier-component="grilling-go-to-execute"
+                className={`${passed ? "at-btn-primary" : "at-btn-secondary"} px-2 py-1 text-[11px] font-semibold`}
+              >
+                Go to Execute
+              </button>
+            )}
+            {grillAgain}
+          </div>
+        )}
+      </>
+    );
+  };
+  const nextContent = next();
 
   return (
-    <div
-      className="at-subtle at-border-subtle mb-4 border px-3 py-2 text-xs"
+    <section
+      aria-label="Grilling"
       data-atelier-component="grilling-status"
+      data-state={look?.state ?? "none"}
+      className={`mb-4 border px-3 py-2 text-xs ${look ? "border-l-4" : "at-subtle at-border-subtle"}`}
+      style={
+        look
+          ? {
+              backgroundColor: `var(--${look.tone}-subtle)`,
+              borderColor: `var(--${look.tone}-${look.tone === "accent" ? "bg" : "border"})`,
+            }
+          : undefined
+      }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="at-text-support" role="status">
-          {grilling
-            ? describe(
-                grilling,
-                open.length,
-                openPoints(grilling, snapshot.records),
-              )
-            : "Not grilled yet."}
-          {grilling && !running && isChanged(snapshot, page.slug)
-            ? " The text changed since then."
-            : ""}
+      <div className="flex flex-wrap items-center gap-2">
+        {look && (
+          <look.Icon
+            aria-hidden
+            className={`h-4 w-4 shrink-0 ${look.state === "running" ? "motion-safe:animate-spin" : ""}`}
+            style={{ color: `var(--${look.tone}-text)` }}
+          />
+        )}
+        {/* It stays in place in every state, so that a screen reader hears when it changes. */}
+        <p
+          ref={statusRef}
+          tabIndex={-1}
+          role="status"
+          className="min-w-0 flex-1"
+        >
+          {look ? (
+            <>
+              <strong
+                className="text-sm"
+                style={{ color: `var(--${look.tone}-text)` }}
+              >
+                {look.label}
+              </strong>
+              {` · ${look.detail}`}
+              {!running && isChanged(snapshot, page.slug) && (
+                <span className="block font-semibold">
+                  The {isPlan ? "plan" : "text"} changed since then.
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="at-text-support">Not grilled yet.</span>
+          )}
         </p>
-        {!readOnly && (
+        {!grilling && grillAgain}
+        {running && !readOnly && (
           <button
             type="button"
-            onClick={async () => {
-              if (!running) return setDialogOpen(true);
-              setError(
-                await post(`grillings/${encodeURIComponent(page.slug)}/stop`),
-              );
-              onReload();
-            }}
+            onClick={() => void stop()}
             className="at-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold"
           >
-            {!running && <Flame className="h-3 w-3 text-orange-500" />}
-            {running ? "Stop" : grilling ? "Grill again" : "Grill"}
+            <Square aria-hidden className="h-3 w-3" />
+            Stop
           </button>
         )}
       </div>
@@ -412,55 +866,23 @@ export function GrillingStatus({
           {error}
         </p>
       )}
-      {open.map((id) => (
-        <p key={id} className="mt-1">
-          <AwaitedRecordLink
-            snapshot={snapshot}
-            waitsFor={{ collection: "questions", id }}
-            onOpen={onOpenView}
-          />
-        </p>
-      ))}
-      {grilling && grilling.rounds.length > 0 && (
-        <details className="mt-1.5">
-          <summary className="at-text-muted cursor-pointer">
-            What the rounds found
-          </summary>
-          <ol className="mt-1.5 list-decimal space-y-2 pl-5">
-            {grilling.rounds.map((round, i) => (
-              <li
-                key={round.at}
-                {...(i === grilling.rounds.length - 1
-                  ? { id: pointsAnchor(page.slug) }
-                  : {})}
-              >
-                {round.by === "fresh" ? "Fresh check: " : ""}
-                <MarkdownViewer content={round.summary} inline />
-                {round.found.length > 0 && (
-                  <ul className="at-text-support mt-1 list-disc space-y-1 pl-4">
-                    {round.found.map((f) => (
-                      <li key={f}>
-                        <MarkdownViewer content={f} inline />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {round.minor && round.minor.length > 0 && (
-                  <>
-                    <p className="at-text-muted mt-1">Small points:</p>
-                    <ul className="at-text-support mt-1 list-disc space-y-1 pl-4">
-                      {round.minor.map((m) => (
-                        <li key={m}>
-                          <MarkdownViewer content={m} inline />
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </li>
-            ))}
-          </ol>
-        </details>
+      {grilling && (
+        <dl className="mt-2 space-y-1.5">
+          {grilling.rounds.length > 0 && (
+            <Part name="Found">
+              <Found grilling={grilling} />
+            </Part>
+          )}
+          {changed.length > 0 && (
+            <Part name="Changed">
+              {changed.map((line, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the list is drawn as a whole
+                <p key={i}>{line}</p>
+              ))}
+            </Part>
+          )}
+          {nextContent && <Part name="Next">{nextContent}</Part>}
+        </dl>
       )}
       {dialogOpen && (
         <GrillDialog
@@ -470,6 +892,6 @@ export function GrillingStatus({
           onStarted={onReload}
         />
       )}
-    </div>
+    </section>
   );
 }

@@ -4,7 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import type { CollectionRecordsMap, Page } from "../../model/index.ts";
-import { PLAN } from "./grilling-state.ts";
+import { PLAN, sectionsOf } from "./grilling-state.ts";
 import {
   type ExecutablePlan,
   type Grilling,
@@ -62,36 +62,8 @@ const stepItems = (
     title: step.title,
   }));
 
-/**
- * The parts of a text by their headings, at any level. The text before the first one has an empty
- * id. A heading that is there again gets its number after a line break.
- */
-function sectionItems(body: string): readonly GrillingItem[] {
-  let section = { heading: "", lines: [] as string[] };
-  const sections = [section];
-  let fence = "";
-  for (const line of textOf(body).split("\n")) {
-    const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
-    if (mark && !fence) fence = mark;
-    else if (mark?.startsWith(fence) && line.trim() === mark) fence = "";
-    const heading = fence ? undefined : line.match(/^#{1,6}\s+(.+?)\s*$/)?.[1];
-    if (heading) {
-      section = { heading, lines: [] };
-      sections.push(section);
-    }
-    section.lines.push(line);
-  }
-  const seen = new Map<string, number>();
-  return sections.flatMap(({ heading, lines }) => {
-    const text = lines.join("\n").trim();
-    if (!text) return [];
-    const nth = (seen.get(heading) ?? 0) + 1;
-    seen.set(heading, nth);
-    return [
-      { id: nth === 1 ? heading : `${heading}\n${nth}`, hash: hashOf(text) },
-    ];
-  });
-}
+const sectionItems = (body: string): readonly GrillingItem[] =>
+  sectionsOf(body).map(({ id, text }) => ({ id, hash: hashOf(text) }));
 
 const planOf = ({ records }: Workspace): Partial<ExecutablePlan> =>
   (records.plan?.find((r) => r.id === "default")?.data ??

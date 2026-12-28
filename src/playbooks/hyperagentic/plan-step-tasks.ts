@@ -1,9 +1,11 @@
 import {
   awaitedRecords,
+  isTaskFinal,
   type NewTask,
   type Page,
   pageArtifactId,
   recordArtifactId,
+  type Signal,
   type TaskResult,
   type TaskSourceHandler,
   waitingFor,
@@ -14,6 +16,34 @@ import type { Decision, ExecutablePlan, PlanStep } from "./schemas.ts";
 
 export const PLAN_STEP_SOURCE = "plan-step";
 export const PLAN_REPORT_SOURCE = "plan-report";
+
+/** The tasks of the steps of a plan that are not over, by the id of the step. */
+export const openStepTasks = (
+  signals: readonly Signal[],
+  initiativeId: string,
+): ReadonlyMap<string, Signal["tasks"][number]> =>
+  new Map(
+    signals
+      .filter((s) => s.initiativeId === initiativeId)
+      .flatMap((s) => s.tasks)
+      .flatMap((t) =>
+        t.source?.kind === PLAN_STEP_SOURCE && !isTaskFinal(t)
+          ? [[t.source.id, t] as const]
+          : [],
+      ),
+  );
+
+/** The steps that Execute sends: the open ones that have no task yet. */
+export const actionableStepsOf = (
+  plan: ExecutablePlan,
+  tasks: ReadonlyMap<string, unknown>,
+): readonly PlanStep[] =>
+  plan.steps.filter((s) => {
+    const status = s.status ?? "pending";
+    return (
+      (status === "pending" || status === "in-progress") && !tasks.has(s.id)
+    );
+  });
 
 /** Saves what came of the work on a plan step in the plan. */
 export const planStepTasks: TaskSourceHandler = {

@@ -157,6 +157,14 @@ export interface PlaybookViewsSpec extends PlaybookScreens {
   ) => readonly string[];
   /** What the Playbook has to say about a page. It appears above the text of each page. */
   readonly pageStatus?: (props: PlaybookPageStatusProps) => ReactNode;
+  /**
+   * Short marks on parts of the text of a page, by the id of their element, which
+   * `sectionElementId` returns.
+   */
+  readonly sectionMarks?: (
+    page: Page,
+    snapshot: ClientSnapshot,
+  ) => Readonly<Record<string, string>>;
   /** Optional Playbook-specific activity bar label formatter for custom signal actions. */
   readonly formatSignalLabel?: (signal: Signal) => string | null;
 }

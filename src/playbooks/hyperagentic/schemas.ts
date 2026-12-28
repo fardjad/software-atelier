@@ -647,6 +647,8 @@ export interface Grilling {
   readonly freshAgent?: string;
   readonly startedAt: string;
   readonly finishedAt?: string;
+  /** When the plan was sent to be executed. Its steps lose the mark of what changed then. */
+  readonly executedAt?: string;
   /** Questions of earlier grillings of this page that had no answer when this one started. */
   readonly earlierQuestions?: readonly string[];
   /** What the page looked like when the round that runs now was sent. */
@@ -674,6 +676,7 @@ export const grillingSchema = z.object({
   freshAgent: z.string().optional(),
   startedAt: z.string(),
   finishedAt: z.string().optional(),
+  executedAt: z.string().optional(),
   earlierQuestions: z.array(z.string()).optional(),
   start: z
     .object({

@@ -17,10 +17,16 @@ import { inboxKindOf } from "./model/index.ts";
 import { HYPERAGENTIC_CLIENT } from "./playbooks/hyperagentic/client.tsx";
 import {
   changesOf,
+  GRILLING_MARK,
+  markedByGrilling,
   pagesWithOpenQuestions,
 } from "./playbooks/hyperagentic/grilling-state.ts";
+import {
+  GrillingStatus,
+  grillingSectionMarks,
+} from "./playbooks/hyperagentic/grilling-status.tsx";
 import { PLAYBOOK_ID } from "./playbooks/hyperagentic/id.ts";
-import type { Grilling } from "./playbooks/hyperagentic/schemas.ts";
+import type { Grilling, PlanStep } from "./playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "./playbooks/index.ts";
 
 const dirs: string[] = [];
@@ -618,4 +624,137 @@ test("the sidebar marks a page with an open question, also in a folded group", a
 
   await post("questions/q1/answer", { freeText: "A" });
   expect(await outline(byPhase)).not.toContain("your answer");
+});
+
+test("the grilling box renders all four states, tracks reordered steps, hides buttons in static mode, and clears marks on execute", async () => {
+  const { service, post, round } = await setup("executable-plan");
+  const step = (id: string, title: string): PlanStep => ({
+    id,
+    title,
+    description: title,
+    role: "implementer",
+    status: "pending",
+    acceptance: ["Done"],
+    dependsOn: [],
+  });
+  const saveSteps = async (steps: readonly PlanStep[]) => {
+    await service.upsertRecord(
+      "plan",
+      {
+        title: "Login plan",
+        intent: "Ship login",
+        steps,
+        invariants: [],
+        constraints: [],
+        verifications: [],
+      },
+      "default",
+    );
+  };
+  await saveSteps([
+    step("s1", "First"),
+    step("s2", "Second"),
+    step("s3", "Third"),
+  ]);
+
+  const renderBox = async (
+    targetService: AtelierService = service,
+    readOnly = false,
+  ) => {
+    const snapshot = await targetService.getSnapshot();
+    const page = snapshot.pages.find((p) => p.slug === "login");
+    expect(page).toBeDefined();
+    const prev = (globalThis as Record<string, unknown>).__ATELIER_STATIC__;
+    if (readOnly)
+      (globalThis as Record<string, unknown>).__ATELIER_STATIC__ = {
+        readOnly: true,
+      };
+    try {
+      return renderToStaticMarkup(
+        createElement(GrillingStatus, {
+          page: page!,
+          snapshot: snapshot as never,
+          onReload: () => {},
+          onOpenView: () => {},
+        }),
+      );
+    } finally {
+      if (prev === undefined) {
+        delete (globalThis as Record<string, unknown>).__ATELIER_STATIC__;
+      } else {
+        (globalThis as Record<string, unknown>).__ATELIER_STATIC__ = prev;
+      }
+    }
+  };
+
+  // Never grilled keeps small line
+  expect(await renderBox()).toContain("Not grilled yet.");
+
+  // Running state
+  await post("grillings", { page: "login", maxRounds: 3 });
+  const runningHtml = await renderBox();
+  expect(runningHtml).toContain('data-state="running"');
+  expect(runningHtml).toContain("Being grilled");
+  expect(runningHtml).toContain("Stop");
+
+  // Waiting state with reordered steps (s2 moved before s1, s3 edited)
+  await saveSteps([
+    step("s2", "Second"),
+    step("s1", "First"),
+    step("s3", "Third updated"),
+  ]);
+  await round({
+    found: ["Step order was wrong."],
+    questions: [question("q1")],
+  });
+  const waitingHtml = await renderBox();
+  expect(waitingHtml).toContain('data-state="waiting"');
+  expect(waitingHtml).toContain("Waiting for your answer");
+  expect(waitingHtml).toContain("Stop");
+  expect(waitingHtml).toContain("#plan-step-s3");
+  expect(waitingHtml).toContain("new order of");
+
+  // Passed state (interview finds nothing, then fresh-eyes check finds nothing)
+  await post("questions/q1/answer", { freeText: "Yes" });
+  await round({});
+  await round({});
+  const passedHtml = await renderBox();
+  expect(passedHtml).toContain('data-state="passed"');
+  expect(passedHtml).toContain("Passed");
+  expect(passedHtml).toContain("Go to Execute");
+  expect(passedHtml).toContain("Grill again");
+
+  // Static read-only export hides buttons
+  const staticHtml = await renderBox(service, true);
+  expect(staticHtml).toContain("Passed");
+  expect(staticHtml).not.toContain("Go to Execute");
+  expect(staticHtml).not.toContain("Grill again");
+  expect(staticHtml).not.toContain("<button");
+
+  // Executing the plan clears the grilling marks
+  const beforeExec = await service.getSnapshot();
+  const grillingBefore = beforeExec.records.grillings?.find(
+    (r) => r.id === "grill-login",
+  )?.data as unknown as Grilling;
+  expect(markedByGrilling(grillingBefore).has("s3")).toBe(true);
+  await post("plan/execute", {});
+  const afterExec = await service.getSnapshot();
+  const grillingAfter = afterExec.records.grillings?.find(
+    (r) => r.id === "grill-login",
+  )?.data as unknown as Grilling;
+  expect(markedByGrilling(grillingAfter).size).toBe(0);
+
+  // Stopped state on a non-plan page marks changed sections
+  const note = await setup("note");
+  await note.edit("Intro\n\n## Details\n\nOld text.");
+  await note.post("grillings", { page: "login", repeat: false });
+  await note.edit("Intro\n\n## Details\n\nNew text with example.");
+  await note.round({ found: ["Details lacked an example."] });
+  const stoppedHtml = await renderBox(note.service);
+  expect(stoppedHtml).toContain('data-state="stopped"');
+  expect(stoppedHtml).toContain("Stopped");
+  const snap = await note.service.getSnapshot();
+  const page = snap.pages.find((p) => p.slug === "login")!;
+  const marks = grillingSectionMarks(page, snap as never);
+  expect(Object.values(marks)).toContain(GRILLING_MARK);
 });

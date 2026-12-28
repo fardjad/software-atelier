@@ -76,3 +76,4 @@ export {
   useDraft,
   useWarnBeforeLeaving,
 } from "./infrastructure/web/client/drafts.ts";
+export { sectionElementId } from "./infrastructure/web/client/page-sections.ts";

@@ -72,7 +72,6 @@ import {
   type Comment,
   evaluatePhaseCompletion,
   isRecordedLink,
-  isTaskFinal,
   type Page,
   pageArtifactId,
   recordArtifactId,
@@ -100,11 +99,17 @@ import {
   pagesWithEarlierVersion,
 } from "./decision-tasks.ts";
 import { groupByTopic, topicOf } from "./decision-topics.ts";
-import { pagesWithOpenQuestions } from "./grilling-state.ts";
+import {
+  GRILLING_MARK,
+  grillingOf,
+  markedByGrilling,
+  pagesWithOpenQuestions,
+} from "./grilling-state.ts";
 import {
   GrillDialog,
   GrillingStatus,
   GrillPhaseDialog,
+  grillingSectionMarks,
   planGrillingNotice,
 } from "./grilling-status.tsx";
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
@@ -112,7 +117,12 @@ import { PLAYBOOK_ID } from "./id.ts";
 import { IterationChains, savedRecordsOf } from "./iteration-chains.tsx";
 import { neededSteps } from "./needed-steps.ts";
 import { isReview, lacksReview } from "./plan-review.ts";
-import { leftBehind, PLAN_STEP_SOURCE } from "./plan-step-tasks.ts";
+import {
+  actionableStepsOf,
+  leftBehind,
+  openStepTasks,
+  PLAN_STEP_SOURCE,
+} from "./plan-step-tasks.ts";
 import { StartPage } from "./StartPage.tsx";
 import type {
   Approval,
@@ -1243,17 +1253,9 @@ function ExecutablePlanBlock({
   const onHoldSteps = plan.steps.filter((s) => s.status === "on-hold").length;
   const blockedSteps = plan.steps.filter((s) => s.status === "blocked").length;
   const waitingSteps = plan.steps.filter((s) => s.status === "waiting").length;
-  const stepTasks = new Map(
-    snapshot.signals
-      .filter((s) => s.initiativeId === snapshot.initiative.id)
-      .flatMap((s) => s.tasks)
-      .filter((t) => t.source?.kind === PLAN_STEP_SOURCE && !isTaskFinal(t))
-      .map((t) => [t.source?.id, t] as const),
-  );
-  const actionableSteps = plan.steps.filter((s) => {
-    const st = s.status ?? "pending";
-    return (st === "pending" || st === "in-progress") && !stepTasks.has(s.id);
-  });
+  const stepTasks = openStepTasks(snapshot.signals, snapshot.initiative.id);
+  const actionableSteps = actionableStepsOf(plan, stepTasks);
+  const marked = markedByGrilling(grillingOf(snapshot.records, page.slug));
   const grillingNotice =
     actionableSteps.length > 0 ? planGrillingNotice(snapshot, page.slug) : null;
   const archivedSteps = plan.archivedSteps ?? [];
@@ -1637,6 +1639,19 @@ function ExecutablePlanBlock({
                         >
                           {badge.label}
                         </span>
+                        {marked.has(step.id) && (
+                          <span
+                            data-atelier-component="plan-step-grilling-mark"
+                            className="border px-1.5 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: "var(--accent-subtle)",
+                              color: "var(--accent-text)",
+                              borderColor: "var(--accent-bg)",
+                            }}
+                          >
+                            {GRILLING_MARK}
+                          </span>
+                        )}
                         {(taskStatus === "running" ||
                           taskStatus === "ready") && (
                           <span
@@ -3892,6 +3907,8 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
   },
 
   pagesWaitingForUser: (snapshot) => pagesWithOpenQuestions(snapshot.records),
+
+  sectionMarks: grillingSectionMarks,
 
   pageStatus: (props) => (
     <>

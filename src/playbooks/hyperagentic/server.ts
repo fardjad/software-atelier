@@ -14,7 +14,7 @@ import {
   gapTask,
 } from "./chain-tasks.ts";
 import { chainsOf } from "./chains.ts";
-import { openQuestions } from "./grilling-state.ts";
+import { openQuestions, PLAN } from "./grilling-state.ts";
 import { withoutArchivedSteps } from "./needed-steps.ts";
 import { isReview } from "./plan-review.ts";
 import {
@@ -529,5 +529,22 @@ async function sendSteps(
     signalTarget: "workspace",
     tasks,
   });
+  await markPlanAsExecuted(service);
   return { signal, missing };
+}
+
+/** Steps lose the mark of what a grilling changed once the user sends the plan. */
+async function markPlanAsExecuted(
+  service: PlaybookServerContext["service"],
+): Promise<void> {
+  const { records } = await service.getSnapshot();
+  for (const { id, data } of records.grillings ?? []) {
+    const grilling = data as unknown as Grilling;
+    if (!grilling.dependsOn.includes(PLAN) || grilling.executedAt) continue;
+    await service.upsertRecord(
+      "grillings",
+      { ...data, executedAt: new Date().toISOString() },
+      id,
+    );
+  }
 }

@@ -149,6 +149,43 @@ export const pointsAnchor = (page: string): string => `grilling-points-${page}`;
 export const count = (n: number, what: string): string =>
   `${n} ${what}${n === 1 ? "" : "s"}`;
 
+export interface TextSection {
+  /**
+   * The heading, which is empty for the text before the first one. A heading that is there again
+   * gets its number after a line break.
+   */
+  readonly id: string;
+  /** The line of the text where the section starts. */
+  readonly line: number;
+  readonly text: string;
+}
+
+/** The parts of a text by their headings, at any level. */
+export function sectionsOf(body: string): readonly TextSection[] {
+  let section = { heading: "", line: 0, lines: [] as string[] };
+  const sections = [section];
+  let fence = "";
+  for (const [at, line] of body.replace(/\r\n/g, "\n").split("\n").entries()) {
+    const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+    if (mark && !fence) fence = mark;
+    else if (mark?.startsWith(fence) && line.trim() === mark) fence = "";
+    const heading = fence ? undefined : line.match(/^#{1,6}\s+(.+?)\s*$/)?.[1];
+    if (heading) {
+      section = { heading, line: at, lines: [] };
+      sections.push(section);
+    }
+    section.lines.push(line);
+  }
+  const seen = new Map<string, number>();
+  return sections.flatMap(({ heading, line, lines }) => {
+    const text = lines.join("\n").trim();
+    if (!text) return [];
+    const nth = (seen.get(heading) ?? 0) + 1;
+    seen.set(heading, nth);
+    return [{ id: nth === 1 ? heading : `${heading}\n${nth}`, line, text }];
+  });
+}
+
 /** What changed during the rounds of a grilling. What the user did between them does not count. */
 export interface GrillingChanges {
   /** Ids of steps, or of sections for a page without a plan. */
@@ -254,6 +291,21 @@ export function changesOf({ rounds }: Grilling): GrillingChanges | undefined {
     text: rest.has("text"),
   };
 }
+
+/** The steps or sections that carry a mark, until the plan is executed or grilled again. */
+export function markedByGrilling(
+  grilling: Grilling | undefined,
+): ReadonlySet<string> {
+  const changes =
+    grilling && !grilling.executedAt ? changesOf(grilling) : undefined;
+  return new Set(
+    changes
+      ? [...changes.changed, ...changes.added, ...changes.moved]
+      : undefined,
+  );
+}
+
+export const GRILLING_MARK = "Changed during the grilling";
 
 /** How many steps or sections are not what they were. */
 export const changedCount = ({

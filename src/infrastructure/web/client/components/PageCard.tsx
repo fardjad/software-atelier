@@ -33,6 +33,10 @@ import {
 } from "../api.ts";
 import { resolvePlaybookViews } from "../block-registry.ts";
 import { useDraft } from "../drafts.ts";
+import {
+  type ParsedSectionBlock,
+  parseMarkdownSections,
+} from "../page-sections.ts";
 import { AgentChoice, WithAgentChoice } from "./AgentChoice.tsx";
 import { AwaitedRecordLink } from "./AwaitedRecordLink.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -66,62 +70,6 @@ interface PageCardProps {
   readonly onOpenView: (viewId: string, anchor: string) => void;
 }
 
-interface ParsedSectionBlock {
-  readonly key: string;
-  readonly headingId?: string;
-  readonly heading?: string;
-  readonly headingLevel?: number;
-  readonly lines: string[];
-}
-
-function parseMarkdownSections(page: Page): readonly ParsedSectionBlock[] {
-  const lines = page.body.split("\n");
-  const blocks: ParsedSectionBlock[] = [];
-
-  let current: {
-    key: string;
-    headingId?: string;
-    heading?: string;
-    headingLevel?: number;
-    lines: string[];
-  } = {
-    key: `${page.slug}-intro`,
-    lines: [],
-  };
-  let headingIndex = 0;
-  let inCodeFence = false;
-
-  for (const line of lines) {
-    if (/^\s*```/.test(line)) {
-      inCodeFence = !inCodeFence;
-      current.lines.push(line);
-      continue;
-    }
-    const h = !inCodeFence ? line.match(/^(#{1,3})\s+(.+)$/) : null;
-    if (h?.[1] && h[2]) {
-      if (current.heading || current.lines.some((l) => l.trim().length > 0)) {
-        blocks.push(current);
-      }
-      const title = h[2].trim();
-      const headingId = `${page.slug}-h-${headingIndex}`;
-      headingIndex += 1;
-      current = {
-        key: headingId,
-        headingId,
-        heading: title,
-        headingLevel: h[1].length,
-        lines: [],
-      };
-    } else {
-      current.lines.push(line);
-    }
-  }
-  if (current.heading || current.lines.some((l) => l.trim().length > 0)) {
-    blocks.push(current);
-  }
-  return blocks;
-}
-
 function renderMarkdownSections(
   page: Page,
   blocks: readonly ParsedSectionBlock[],
@@ -132,6 +80,7 @@ function renderMarkdownSections(
   onFocusComment?: (commentId: string) => void,
   onNavigatePage?: (slug: string) => void,
   renderBlock?: (name: string, playbook?: string) => ReactNode,
+  marks?: Readonly<Record<string, string>>,
 ) {
   const tocItems = blocks.filter(
     (
@@ -216,7 +165,7 @@ function renderMarkdownSections(
         return (
           <div
             key={block.key}
-            id={block.headingId}
+            id={block.key}
             className={`group scroll-mt-20 ${
               isMajorSection
                 ? "at-border-subtle border-t pt-6"
@@ -225,6 +174,21 @@ function renderMarkdownSections(
                   : ""
             }`}
           >
+            {marks?.[block.key] && (
+              <p className="mb-1">
+                <span
+                  data-atelier-component="section-mark"
+                  className="border px-1.5 py-0.5 text-[10px] font-semibold"
+                  style={{
+                    backgroundColor: "var(--accent-subtle)",
+                    borderColor: "var(--accent-bg)",
+                    color: "var(--accent-text)",
+                  }}
+                >
+                  {marks[block.key]}
+                </span>
+              </p>
+            )}
             {block.heading &&
               (() => {
                 const sectionOpenComments = comments.filter(
@@ -894,6 +858,11 @@ export function PageCard({
               onFocusComment,
               onNavigatePage,
               renderBlock,
+              snapshot &&
+                resolvePlaybookViews(snapshot.playbook.id)?.sectionMarks?.(
+                  page,
+                  snapshot,
+                ),
             )
           ))}
       </article>
