@@ -10,6 +10,7 @@ import { describeTask } from "../../application/signal-tasks.ts";
 import type { InstanceClaimant } from "../../application/task-routing.ts";
 import { threadOf } from "../../application/threads.ts";
 import {
+  DEFAULT_MAX_CONTEXT_TOKENS,
   MESSAGE_ACTION,
   type Role,
   settingsProblem,
@@ -19,6 +20,11 @@ import {
 import type { AppLink } from "./app-link.ts";
 import { filesChangedSince } from "./changed-files.ts";
 import { getErrorMessage } from "./errors.ts";
+import {
+  captureGitBaseline,
+  diffGitBaseline,
+  type GitBaseline,
+} from "./git-baseline.ts";
 import type { McpConnections, McpEvents } from "./mcp-connections.ts";
 import {
   type AgentAction,
@@ -155,13 +161,17 @@ type Instance = Mutable<AgentInstance> & {
   readonly process: InstanceProcess;
   work?: Work;
   gone?: boolean;
-  /** What it still has in its context, for replies. */
+  /** What it still has in its context, for replies and bounded warm reuse. */
   context?: {
     readonly threads: Set<string>;
-    /** The model and the instructions that it was made with. */
+    /** The model, instructions, and capabilities that it was made with. */
     readonly key: string;
     /** What it read, with the revisions. */
     readonly seen: Map<string, string>;
+    execution?: string;
+    contextGroup?: string;
+    lastStepId?: string;
+    gitBaseline?: GitBaseline | null;
   };
   /** Live session context occupancy from `agent_settled`, or `null` if unknown (fail-closed). */
   liveContextTokens: number | null;
@@ -212,6 +222,7 @@ export function createController(options: {
   let trust: ProjectTrust | undefined;
   let servers: McpConnections | undefined;
   /** What the last instance that looked for skills could not read. */
+  let knownSkills: readonly string[] = [];
   let skillProblems: readonly string[] = [];
   /** By role, what its last instance could not load of the extensions that were on. */
   const extensionProblems = new Map<
@@ -401,10 +412,13 @@ export function createController(options: {
       case "entry":
         if (instance.work) record(instance.work.group.id, data as Entry);
         return;
-      case "skills":
-        skillProblems = (data as FromInstance["skills"]).problems;
-        saveFound({ skills: (data as FromInstance["skills"]).names });
+      case "skills": {
+        const skills = data as FromInstance["skills"];
+        knownSkills = skills.names.toSorted();
+        skillProblems = skills.problems;
+        saveFound({ skills: skills.names });
         break;
+      }
       case "extensions":
         extensionProblems.set(instance.roleId, {
           on: instance.extensions,
@@ -913,6 +927,9 @@ export function createController(options: {
         ? "closed"
         : "done";
     work.group.endedAt = Date.now();
+    if (instance.context && setup?.cwd) {
+      instance.context.gitBaseline = await captureGitBaseline(setup.cwd);
+    }
     delete instance.work;
     delete instance.groupId;
     delete instance.action;
@@ -1275,23 +1292,77 @@ export function createController(options: {
     return work;
   };
 
-  /** Continues the thread that the instance knows, or starts with an empty context. */
+  /** Whether reusing this instance's context is still within its token budget (fail-closed). */
+  const isEconomical = (i: Instance, incomingPromptChars = 0): boolean => {
+    if (i.liveContextTokens === null) return false;
+    const limit =
+      setup?.settings[i.roleId]?.settings.maxContextTokens ??
+      DEFAULT_MAX_CONTEXT_TOKENS;
+    const incomingEstimate = Math.ceil(incomingPromptChars / 4);
+    return i.liveContextTokens + incomingEstimate < limit;
+  };
+
+  /** Continues the thread or compatible warm execution step that the instance knows, or starts fresh. */
   const assign = async (instance: Instance, claimed: Claimed) => {
     const { context } = instance;
-    const threads = [claimed, ...claimed.together]
-      .flatMap((w) => w.tasks)
-      .flatMap((t) => threadOf(t) ?? []);
-    const known =
-      hasContext(instance) && threads.some((t) => context?.threads.has(t))
-        ? context
-        : undefined;
+    const allTasks = [claimed, ...claimed.together].flatMap((w) => w.tasks);
+    const threads = allTasks.flatMap((t) => threadOf(t) ?? []);
+    const isReview = allTasks.some(
+      (t) => (t.effectiveRole ?? instance.roleId) === "reviewer",
+    );
+    const threadMatch =
+      !isReview &&
+      hasContext(instance) &&
+      threads.some((t) => context?.threads.has(t));
+    const warmMatch =
+      !isReview &&
+      !threadMatch &&
+      hasContext(instance) &&
+      context?.execution !== undefined &&
+      allTasks.length > 0 &&
+      allTasks.every((t) => t.execution === context.execution) &&
+      allTasks.some(
+        (t) =>
+          (context.contextGroup !== undefined &&
+            t.contextGroup === context.contextGroup) ||
+          (context.lastStepId !== undefined &&
+            (t.dependsOn?.includes(context.lastStepId) ?? false)),
+      );
     const work = newWork(instance, claimed);
     const { tasks, group } = work;
+    const promptBody = promptFor(tasks, aboutSelfDev(), true);
+    let known: Instance["context"] | undefined = threadMatch
+      ? context
+      : undefined;
+    let projectFilesChanged: readonly string[] = [];
+    if (warmMatch && context && isEconomical(instance, promptBody.length)) {
+      if (setup?.cwd) {
+        const diff = context.gitBaseline
+          ? await diffGitBaseline(setup.cwd, context.gitBaseline)
+          : { valid: false as const };
+        if (diff.valid) {
+          known = context;
+          projectFilesChanged = diff.changed;
+        }
+      } else {
+        known = context;
+      }
+      if (instance.work !== work || work.stopping) return;
+    }
+    const primary = tasks[0];
     instance.context = known ?? {
       threads: new Set(),
       key: contextKey(instance.roleId),
       seen: new Map(),
     };
+    if (primary?.execution) instance.context.execution = primary.execution;
+    else delete instance.context.execution;
+    if (primary?.contextGroup)
+      instance.context.contextGroup = primary.contextGroup;
+    else delete instance.context.contextGroup;
+    if (primary?.source?.kind === "plan-step")
+      instance.context.lastStepId = primary.source.id;
+    else delete instance.context.lastStepId;
     for (const thread of threads) instance.context.threads.add(thread);
     for (const task of tasks) {
       record(group.id, {
@@ -1302,7 +1373,12 @@ export function createController(options: {
     }
     let before = "";
     if (known) {
-      record(group.id, { kind: "note", text: "Continues the conversation" });
+      record(group.id, {
+        kind: "note",
+        text: threadMatch
+          ? "Continues the conversation"
+          : "Continues with warm context",
+      });
       const changed = (await callUntilAnswered(
         "changed",
         Object.fromEntries(known.seen),
@@ -1314,7 +1390,11 @@ export function createController(options: {
         ?.answersAgents
         ? ""
         : " Full outputs that Atelier saved for earlier tasks may be gone.";
-      before = `${changedSince(changed)}${expired}\n\n`;
+      const filesNote =
+        projectFilesChanged.length > 0
+          ? ` Project files changed since your last task: ${projectFilesChanged.join(", ")}. Re-read them before editing.`
+          : "";
+      before = `${changedSince(changed)}${filesNote}${expired}\n\n`;
       for (const id of changed) known.seen.delete(id);
       // The user can have stopped it meanwhile.
       if (instance.work !== work || work.stopping) return;
@@ -1325,7 +1405,7 @@ export function createController(options: {
     });
   };
 
-  /** What a context depends on. With another model or other instructions, it is of no use. */
+  /** What a context depends on. With another model, instructions, or capabilities, it is of no use. */
   const contextKey = (roleId: string) => {
     const agent = setup?.roles.find((a) => a.id === roleId);
     const settings = setup?.settings[roleId]?.settings;
@@ -1333,6 +1413,10 @@ export function createController(options: {
       agent?.systemInstructions,
       settings?.additionalInstructions,
       settings?.model,
+      settings?.shell,
+      settings?.extensionsOn.toSorted(),
+      settings?.skillsOff.toSorted(),
+      knownSkills,
     ]);
   };
 
@@ -1518,7 +1602,11 @@ export function createController(options: {
         for (const agent of activeRoles()) {
           if (found[agent.id]) continue;
           // Each agent gets one task in a round, so that none waits for all tasks of another.
-          if ((await claimReply(agent)) || (await claimNext(agent))) {
+          if (
+            (await claimReply(agent)) ||
+            (await claimWarm(agent)) ||
+            (await claimNext(agent))
+          ) {
             again = true;
             await sayActive();
           }
@@ -1535,7 +1623,7 @@ export function createController(options: {
   const claimFor = async (
     role: Role,
     id: string,
-    threads: Pick<InstanceClaimant, "threads" | "notThreads">,
+    threads: Pick<InstanceClaimant, "threads" | "notThreads" | "affinity">,
   ): Promise<boolean> => {
     reserved = id;
     const claimed = (await app.call("claim", {
@@ -1563,6 +1651,33 @@ export function createController(options: {
       const threads = threadsOf(instance);
       if (!isFree(instance) || threads.length === 0) continue;
       if (await claimFor(role, instance.id, { threads })) return true;
+    }
+    return false;
+  };
+
+  /** A compatible non-review step in the same execution goes to an idle warm instance first. */
+  const claimWarm = async (role: Role): Promise<boolean> => {
+    if (role.id === "reviewer") return false;
+    for (const instance of instancesOf(role.id)) {
+      if (!isFree(instance) || !hasContext(instance) || !isEconomical(instance))
+        continue;
+      const ctx = instance.context;
+      if (!ctx?.execution || (!ctx.contextGroup && !ctx.lastStepId)) continue;
+      const others = instancesOf(role.id).filter(
+        (i) => i.id !== instance.id && !i.gone && !i.work,
+      );
+      if (
+        await claimFor(role, instance.id, {
+          notThreads: others.flatMap(threadsOf),
+          affinity: {
+            execution: ctx.execution,
+            ...(ctx.contextGroup ? { contextGroup: ctx.contextGroup } : {}),
+            ...(ctx.lastStepId ? { afterStepId: ctx.lastStepId } : {}),
+          },
+        })
+      ) {
+        return true;
+      }
     }
     return false;
   };
