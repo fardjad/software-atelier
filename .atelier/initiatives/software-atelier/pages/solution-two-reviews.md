@@ -7,9 +7,10 @@ parentSlug: discussions
 dependsOn:
   - problem-two-reviews
   - findings-go-back-up-to-a-limit
+  - reviews-of-a-plan-run-one-after-the-other
 title: Send the findings of several reviews
 summary: What happens if two reviews find something in one step.
-updatedAt: 2026-12-28T06:07:23.758Z
+updatedAt: 2026-12-28T12:01:30.495Z
 ---
 
 Solves [Two reviews at the same time](page:problem-two-reviews).
@@ -18,9 +19,15 @@ Solves [Two reviews at the same time](page:problem-two-reviews).
 
 ## Decision
 
-[Findings of parallel reviews go back together](/initiatives/software-atelier/views/decisions#record-findings-of-parallel-reviews-go-back-together). The work is not planned yet.
+[Reviews of a plan run one after the other](/initiatives/software-atelier/views/decisions#record-reviews-of-a-plan-run-one-after-the-other). It came from your comment, and replaces the earlier decision to send the findings together. Its step is in [the plan](page:visible-chain-plan).
 
-Whoever plans it has to cover a review that never finishes, for example because it fails or waits for you. The findings of the other one must not wait for it forever.
+| | Today | With the earlier decision | With this decision |
+| --- | --- | --- | --- |
+| Two reviews of the same step | Run at the same time, if the plan allows it | Run at the same time | The second waits until the first has passed |
+| Both find something | You send the second findings with a click | Atelier collects them | Cannot happen in a plan that follows the rule |
+| What has to be built | Nothing | New code for collecting, and for a review that never finishes | One sentence in the instructions, and a warning in `atelier validate` |
+
+"One after the other" in the options below means something else: there, both reviews run at the same time, and only their findings go back in turn.
 
 ## What is already decided
 

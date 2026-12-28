@@ -1,0 +1,27 @@
+{
+  "id": "atelier-writes-short-text-for-agents",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-writes-short-text-for-agents",
+    "title": "Atelier writes short text for agents",
+    "verdict": "The CLI and the tools of Atelier write text that is short and easy to read for a model. If this is not enough, Atelier gets a parser for its own outputs, and only for these.",
+    "rationale": "Atelier knows its own data, so it can leave out what an agent does not need before it writes anything. In our recorded runs, 44% of the text that agents got came from Atelier itself.\n\n**Example:** a search with 40 results is 31 KB of JSON today. With one line for each result, it is 5 KB.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T12:14:32.562Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "I think we should only support/maintain atelier outputs in terms of parsing (so the cli should output llm efficient text, and if needed we can have special parsers for atelier related things). Anything outside of that should be sent to the model.",
+      "at": "2026-12-28T12:14:32.564Z"
+    }
+  },
+  "updatedAt": "2026-12-28T12:14:32.562Z"
+}

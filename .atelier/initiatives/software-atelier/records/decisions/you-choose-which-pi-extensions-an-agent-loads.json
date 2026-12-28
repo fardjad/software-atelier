@@ -1,0 +1,31 @@
+{
+  "id": "you-choose-which-pi-extensions-an-agent-loads",
+  "collection": "decisions",
+  "data": {
+    "id": "you-choose-which-pi-extensions-an-agent-loads",
+    "title": "You choose which Pi extensions an agent loads",
+    "verdict": "The settings of a built-in agent list the extensions of your Pi setup, like its skills. All are off at first, and only the ones that you turn on run.",
+    "rationale": "An extension can run any code, so none starts without you. But a tool such as RTK works in Pi only as an extension.\n\n**Example:** you run `rtk init --agent pi --global` and turn RTK on for the engineer. Its `git status` then becomes `rtk git status`. Your other extensions stay off.\n\nToday, built-in agents load no extensions at all.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-does-not-get-in-the-way-of-rtk"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T12:20:38.184Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-output-rtk",
+      "quote": "You choose which extensions they load",
+      "at": "2026-12-28T12:19:40.448Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T12:20:38.184Z"
+}

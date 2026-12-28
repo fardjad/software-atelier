@@ -1,0 +1,31 @@
+{
+  "id": "cmt-8edaff77",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my77j89f",
+    "label": "\"Stored output can contain secrets. They have to …\" (Tradeoffs)",
+    "selector": "#page-solution-output-guards",
+    "textSelection": {
+      "quote": "Stored output can contain secrets. They have to be removed before it is saved or sent to a model, and only the task that produced it should have access.",
+      "containerComponent": "markdown-viewer",
+      "heading": "Tradeoffs",
+      "pageSlug": "solution-output-guards"
+    }
+  },
+  "author": "human",
+  "body": "well without this the output of a command with secrets would also be sent to a model right? or am I missing something?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-output-guards",
+    "targetExcerpt": "Stored output can contain secrets. They have to be removed before it is saved or sent to a model, and only the task that produced it should have access."
+  },
+  "createdAt": "2026-12-28T11:42:07.293Z",
+  "signalId": "sig-067daa1f",
+  "resolutionNote": "You are not missing anything: the output already goes to the model of the agent today, with any secrets in it. This change would usually send less. Only one part is new: a small model that searches the full output would also read lines that no model gets today. I corrected the page and recommend to start with parsers only, and to leave the removal of secrets out of this work. Reply here if you agree, and I settle that point.",
+  "resolvedAt": "2026-12-28T11:42:33.948Z",
+  "handledBy": "claude-code"
+}

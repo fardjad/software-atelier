@@ -1,0 +1,22 @@
+{
+  "id": "cmt-f183ad13",
+  "phase": "discover",
+  "target": {
+    "kind": "page",
+    "id": "problem-grilling-visibility",
+    "label": "Grilling results are easy to miss"
+  },
+  "author": "human",
+  "body": "let's discuss a good solution for this (and make the page focused on the problem without solutions)",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/problem-grilling-visibility"
+  },
+  "createdAt": "2026-12-28T11:47:20.328Z",
+  "signalId": "sig-c1b6a723",
+  "resolutionNote": "The problem page now only has the problem. I found the cause: the inbox can already say \"Waiting for you\", but a round of a grilling arrives there as finished work. My proposal and two questions for you are on the new page \"Show what a grilling found and needs\".",
+  "resolvedAt": "2026-12-28T11:48:47.973Z",
+  "handledBy": "claude-code"
+}

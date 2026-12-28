@@ -7,7 +7,7 @@
     "verdict": "If several reviews run at the same time, Atelier waits until all of them are done. Their findings then go back together, and this counts as one round.",
     "rationale": "The agent sees everything at once and does not correct the same step twice.\n\n**Example:** one review finds a problem in the code of \"Rename the commands\", and the other one in its documentation. The implementer gets both at once.\n\nThe price is that the first findings wait until the other review is done.",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "problems": [
       "problem-two-reviews"
     ],
@@ -25,7 +25,19 @@
       "quote": "Send them together",
       "at": "2026-12-28T06:05:33.348Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "reviews-of-a-plan-run-one-after-the-other"
+      ],
+      "reason": "A plan in which reviews of the same steps wait for each other never has this case, so nothing has to collect findings.",
+      "approval": {
+        "confirmedAt": "2026-12-28T12:02:49.324Z",
+        "kind": "quote",
+        "quote": "I'm thinking for simplicity it's probably best to go with one after the other and then instruct the planner to avoid overlapping reviews to make this a non-issue",
+        "at": "2026-12-28T12:01:28.750Z"
+      }
     }
   },
-  "updatedAt": "2026-12-28T10:17:49.498Z"
+  "updatedAt": "2026-12-28T12:02:49.321Z"
 }

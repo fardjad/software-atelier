@@ -1,0 +1,22 @@
+{
+  "id": "cmt-83388f98",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-output-guards",
+    "label": "Shorter outputs for agents"
+  },
+  "author": "human",
+  "body": "I want to visualize what happens with out solution and how a model can get what it wants from a large output.\n\nI'm also interested in parsing with some examples to know what it actually means.\n\nso make a page in model phase to visualize and explain these",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-output-guards"
+  },
+  "createdAt": "2026-12-28T11:58:00.986Z",
+  "signalId": "sig-cba86f9e",
+  "resolutionNote": "The new page \"How a large output gets shorter\" in Model shows the path of an output and how an agent gets the exact lines it wants, each as a diagram. It explains parsing with three real outputs of this project: tests, type checks, and a file with code.",
+  "resolvedAt": "2026-12-28T12:03:18.448Z",
+  "handledBy": "claude-code"
+}

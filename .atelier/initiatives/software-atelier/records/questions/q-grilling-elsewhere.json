@@ -1,0 +1,43 @@
+{
+  "id": "q-grilling-elsewhere",
+  "collection": "questions",
+  "data": {
+    "id": "q-grilling-elsewhere",
+    "phase": "discuss",
+    "title": "Where you notice that a grilling needs you",
+    "prompt": "Where do you notice that a grilling needs you, if you are on another page?\n\n**Example:** you read a page in Discover. Meanwhile, the third round of a grilling asks what an iteration should keep of a shared page.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "inbox-page",
+        "label": "In the inbox, and at the page in the sidebar",
+        "description": "The inbox shows **Waiting for you** with a link to the question. The page also has a mark in the sidebar on the left, which stays until you answer, even if you clear the inbox.",
+        "recommended": true
+      },
+      {
+        "id": "inbox",
+        "label": "Only in the inbox",
+        "description": "As with a step of a plan that needs your answer. If you clear the message, nothing reminds you until you open the page."
+      },
+      {
+        "id": "bar",
+        "label": "In a bar at the top of every page",
+        "description": "You cannot miss it, but it takes space on every page until you answer. The bar is about working agents today."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "inbox-page"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T12:00:59.559Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T11:48:39.000Z",
+    "updatedAt": "2026-12-28T12:00:59.559Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T12:00:59.776Z"
+}

@@ -9,7 +9,7 @@ dependsOn:
   - comments-stay-with-the-text-they-quote
 title: Find lost comments everywhere
 summary: Where Atelier looks for the text of a comment.
-updatedAt: 2026-12-28T06:07:24.528Z
+updatedAt: 2026-12-28T11:39:46.983Z
 ---
 
 Solves [Lost comments are only visible on their page](page:problem-unanchored-only-in-page).
@@ -18,7 +18,7 @@ Solves [Lost comments are only visible on their page](page:problem-unanchored-on
 
 ## Decision
 
-[Everybody sees that a comment lost its text](/initiatives/software-atelier/views/decisions#record-everybody-sees-that-a-comment-lost-its-text). The work is not planned yet.
+[Everybody sees that a comment lost its text](/initiatives/software-atelier/views/decisions#record-everybody-sees-that-a-comment-lost-its-text). Its steps are in [the plan](page:visible-chain-plan).
 
 The hard part is the search: the saved text has Markdown signs, such as `**`, that the quote does not have. A wrong "gone" would be worse than none, so the check needs tests with formatted text, links, and tables.
 

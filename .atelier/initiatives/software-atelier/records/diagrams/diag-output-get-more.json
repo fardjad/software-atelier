@@ -1,0 +1,14 @@
+{
+  "id": "diag-output-get-more",
+  "collection": "diagrams",
+  "data": {
+    "id": "diag-output-get-more",
+    "phase": "model",
+    "title": "From the short version to what the agent needs",
+    "description": "The agent searches if it knows a word, and sends the researcher if it has a question.",
+    "kind": "mermaid",
+    "mermaidSource": "sequenceDiagram\n  participant A as Agent\n  participant H as Atelier (hook)\n  participant F as Full text\n  participant R as Researcher\n  A->>F: Read signal-tasks.ts\n  F-->>H: 2,137 lines, 77 KB\n  H-->>A: First and last 50 lines, and the note (3 KB)\n  alt The agent knows a word to look for\n    A->>F: Search for reasonToWait\n    F-->>A: Line 1674\n    A->>F: Read lines 1665 to 1684\n    F-->>A: Exactly these 20 lines (1 KB)\n  else The agent has a question\n    A->>R: Which functions decide if a task can start?\n    R->>F: Reads the file\n    F-->>R: Up to 2,000 lines or 50 KB at once\n    R-->>A: Short answer with quotes and line numbers\n  end",
+    "updatedAt": "2026-12-28T12:20:04.174Z"
+  },
+  "updatedAt": "2026-12-28T12:20:39.919Z"
+}

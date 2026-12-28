@@ -1,0 +1,41 @@
+{
+  "id": "q-output-parsers",
+  "collection": "questions",
+  "data": {
+    "id": "q-output-parsers",
+    "phase": "discuss",
+    "title": "Which parsers Atelier has",
+    "prompt": "Which parsers does Atelier have of its own? We maintain each of them.\n\nWithout a parser, the small model picks the lines, so every format works either way.\n\n**Example:** the next version of Bun writes `✗` instead of `(fail)`. A parser for its tests then finds nothing until we change it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "general",
+        "label": "One general rule for files, and none for single programs",
+        "description": "The rule makes the map of a file from its indentation, for every programming language. Tests, type checks, and all other commands go to the small model. In our recorded runs, files are two thirds of the text, and tests less than 1%.",
+        "recommended": true
+      },
+      {
+        "id": "few",
+        "label": "Also one for tests and one for type checks",
+        "description": "Always the same result for these, at no cost for each call. We maintain a parser for each program, such as Bun, Jest, or TypeScript, and change it when their output changes."
+      },
+      {
+        "id": "none",
+        "label": "None at all",
+        "description": "The small model also makes the maps of files. There is nothing to maintain, but it costs a call for each large file, and the agent waits for it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "I think we should only support/maintain atelier outputs in terms of parsing (so the cli should output llm efficient text, and if needed we can have special parsers for atelier related things). Anything outside of that should be sent to the model.",
+      "answeredAt": "2026-12-28T12:14:32.000Z",
+      "answeredIn": "cli"
+    },
+    "createdAt": "2026-12-28T12:06:15.000Z",
+    "updatedAt": "2026-12-28T12:06:15.632Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T12:14:33.561Z"
+}

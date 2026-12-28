@@ -1,0 +1,28 @@
+{
+  "id": "reviews-of-a-plan-run-one-after-the-other",
+  "collection": "decisions",
+  "data": {
+    "id": "reviews-of-a-plan-run-one-after-the-other",
+    "title": "Reviews of a plan run one after the other",
+    "verdict": "If two reviews of a plan look at the same steps, the second one depends on the first. The instructions for whoever writes a plan say so, and `atelier validate` warns about a plan that does it differently. If two reviews still run at the same time, the second findings wait for your click, as today.",
+    "rationale": "Two reviews then never find something in the same step at the same time, so nothing has to collect their findings.\n\n**Example:** one review checks the code of \"Rename the commands\", and the other one its documentation. The second starts when the first has passed, so it also sees the corrections.\n\nThe price is that the reviews take longer, because they do not run at the same time. Each one still has its own rounds. Reviews of different steps can run at the same time.\n\nThis would replace \"Findings of parallel reviews go back together\", which needs new code for a case that a good plan avoids.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-two-reviews"
+    ],
+    "topic": "Plans, grillings, and reviews",
+    "dependsOn": [
+      "findings-go-back-up-to-a-limit"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T11:37:33.044Z",
+    "approval": {
+      "kind": "button",
+      "at": "2026-12-28T11:59:10.168Z"
+    }
+  },
+  "updatedAt": "2026-12-28T11:59:10.166Z"
+}

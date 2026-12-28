@@ -1,0 +1,32 @@
+{
+  "id": "atelier-shortens-commands-files-and-searches",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-shortens-commands-files-and-searches",
+    "title": "Atelier shortens large outputs of commands, files, and searches",
+    "verdict": "When the output of a command, a file, or a search is over the limit, a built-in agent gets a short version with exact lines and their numbers, and a reference to the full text. For a command, it also has the exit code. The agent can ask for parts of the full text. If it asks for certain lines of a file from the start, it gets exactly these.",
+    "rationale": "An output stays in the context, and each further turn pays for it. In our recorded runs, reading files is about two thirds of the text that agents got, so a rule only for commands would leave most of it.\n\n**Example:** an agent wants to change one function in a file with 1,900 lines. It gets the first and last lines, searches for the function, and then reads its lines.\n\nThe short version can miss the line that matters, so the full text always stays available.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "built-in-agents-are-optional-and-use-pi",
+      "agents-send-the-researcher-for-large-outputs"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T11:53:19.643Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-output-scope",
+      "quote": "Commands, files, and searches",
+      "at": "2026-12-28T11:52:28.240Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T12:20:03.744Z"
+}

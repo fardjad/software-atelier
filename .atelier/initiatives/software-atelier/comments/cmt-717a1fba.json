@@ -1,0 +1,22 @@
+{
+  "id": "cmt-717a1fba",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-output-guards",
+    "label": "Shorter outputs for agents"
+  },
+  "author": "human",
+  "body": "One very important idea with my jcode fork is the nudge message. So when outputting a shortened message, a text is fed to the caller that says the tool output is too long and the output is saved in a file and they can spawn a smaller model or use other tools to extract what's needed from the output",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-output-guards"
+  },
+  "createdAt": "2026-12-28T12:17:36.974Z",
+  "signalId": "sig-fd3df29a",
+  "resolutionNote": "I recorded your idea as the decision \"A shortened output says how to get the rest\", and the model page has an example of the note. I also read the guard in your fork: there, no model runs until the caller asks a question. That solves a weak point of our design, where the small model has to guess. I recommend to do the same, and there is a new question about it.",
+  "resolvedAt": "2026-12-28T12:18:43.345Z",
+  "handledBy": "claude-code"
+}

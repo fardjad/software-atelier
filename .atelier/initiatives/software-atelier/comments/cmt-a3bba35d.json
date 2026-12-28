@@ -1,0 +1,31 @@
+{
+  "id": "cmt-a3bba35d",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my77uhuj",
+    "label": "\"When Atelier shortens an output CHEAP From which…\" (solution-output-guards)",
+    "artifactId": "record:questions:q-output-limit",
+    "selector": "#page-solution-output-guards",
+    "textSelection": {
+      "quote": "When Atelier shortens an output CHEAP From which size does Atelier shorten the output of a command? Today, Pi cuts an output at 2,000 lines or 50 KB, whichever comes first. Everything below that stays in the context, and each further turn pays for it. Example: a type check prints 600 lines (about 40 KB) with 90 errors.",
+      "containerComponent": "markdown-viewer",
+      "pageSlug": "solution-output-guards"
+    }
+  },
+  "author": "human",
+  "body": "What was spotify number? perhaps we can use that",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-output-guards",
+    "targetExcerpt": "When Atelier shortens an output CHEAP From which size does Atelier shorten the output of a command? Today, Pi cuts an output at 2,000 lines or 50 KB, whichever comes first. Everything below that stays in the context, and each further turn pays for it. Example: a type check prints 600 lines (about 40 KB) with 90 errors."
+  },
+  "createdAt": "2026-12-28T11:50:52.921Z",
+  "signalId": "sig-052f39f8",
+  "resolutionNote": "350 lines, and only for reading files. Yes, we can use it, but with a size next to it: 350 lines alone would reach only 16% of the text in our recorded runs, because many large outputs have few but long lines. \"350 lines or 10 KB\" reaches 50%. It is now the recommended option of this question, and the page compares the limits.",
+  "resolvedAt": "2026-12-28T11:51:18.322Z",
+  "handledBy": "claude-code"
+}

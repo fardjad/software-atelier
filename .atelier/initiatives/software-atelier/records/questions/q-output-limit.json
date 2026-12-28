@@ -1,0 +1,53 @@
+{
+  "id": "q-output-limit",
+  "collection": "questions",
+  "data": {
+    "id": "q-output-limit",
+    "phase": "discuss",
+    "title": "When Atelier shortens an output",
+    "prompt": "From which size does Atelier shorten the output of a command?\n\nToday, Pi cuts an output at 2,000 lines or 50 KB, whichever comes first. Everything below that stays in the context, and each further turn pays for it.\n\n**Example:** a type check prints 600 lines (about 40 KB) with 90 errors.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "spotify-size",
+        "label": "350 lines or 10 KB",
+        "description": "The type check is shortened. The lines are the number of Spotify, and the size is for files with long lines. This is 16% of our recorded outputs, with 50% of the text. The numbers are a setting.",
+        "recommended": true
+      },
+      {
+        "id": "spotify",
+        "label": "350 lines, as at Spotify",
+        "description": "The type check is shortened. This is only 5% of our recorded outputs, with 16% of the text, because many large ones have few but long lines."
+      },
+      {
+        "id": "low",
+        "label": "200 lines or 10 KB",
+        "description": "The type check is shortened. This is 24% of our recorded outputs, with 62% of the text. It saves the most, but the agent more often has to ask for a part of the full text, which costs one more turn."
+      },
+      {
+        "id": "pi",
+        "label": "The limit of Pi",
+        "description": "The type check stays in the context completely. Only outputs that Pi cuts today get a better short version."
+      },
+      {
+        "id": "role",
+        "label": "A limit for each role",
+        "description": "For example, a low one for the architect with an expensive model, and a high one for the researcher. More to set up and to explain."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "spotify-size"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T11:52:24.189Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T11:43:11.000Z",
+    "updatedAt": "2026-12-28T11:52:24.189Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T11:52:24.375Z"
+}

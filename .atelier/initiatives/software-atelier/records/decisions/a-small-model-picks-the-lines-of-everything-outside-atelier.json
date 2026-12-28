@@ -1,0 +1,43 @@
+{
+  "id": "a-small-model-picks-the-lines-of-everything-outside-atelier",
+  "collection": "decisions",
+  "data": {
+    "id": "a-small-model-picks-the-lines-of-everything-outside-atelier",
+    "title": "A small model picks the lines of everything outside Atelier",
+    "verdict": "If an output over the limit does not come from Atelier, a small model picks the relevant lines. This includes files, searches, tests, and all other commands. We do not maintain parsers for other programs. Atelier does not look for secrets in an output: a command that an agent runs must not print them, and whoever writes the command makes sure of that.",
+    "rationale": "Each program has its own format and can change it, so each parser is work that never ends.\n\n**Example:** the next version of a test program marks a failed test differently. A parser finds nothing then. The model still does.\n\nThe price is a call for each large output, and the agent waits for it.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-shortens-commands-files-and-searches",
+      "atelier-writes-short-text-for-agents"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T12:14:32.768Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "I think we should only support/maintain atelier outputs in terms of parsing (so the cli should output llm efficient text, and if needed we can have special parsers for atelier related things). Anything outside of that should be sent to the model.",
+      "at": "2026-12-28T12:14:32.770Z"
+    },
+    "replacement": {
+      "by": [
+        "a-model-reads-a-large-output-only-when-the-agent-asks"
+      ],
+      "reason": "A model without a question has to guess what matters.",
+      "approval": {
+        "kind": "question",
+        "id": "q-output-when-model",
+        "quote": "Only when the agent asks",
+        "at": "2026-12-28T12:19:21.151Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-28T12:20:03.164Z"
+}

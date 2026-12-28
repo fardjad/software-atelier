@@ -1,0 +1,43 @@
+{
+  "id": "q-output-kept",
+  "collection": "questions",
+  "data": {
+    "id": "q-output-kept",
+    "phase": "discuss",
+    "title": "How long the full output is kept",
+    "prompt": "How long does Atelier keep the full text of a shortened output?\n\nThe text stays on your machine, and Git ignores it. It can contain secrets.\n\n**Example:** an agent ran the tests on Monday. On Thursday, you want to see why it changed a file.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "run",
+        "label": "As long as the run",
+        "description": "Atelier already keeps what the agents did in the last 200 runs of an initiative. The output is deleted together with its run, so on Thursday you can usually still open it.",
+        "recommended": true
+      },
+      {
+        "id": "task",
+        "label": "Until the task is finished",
+        "description": "The least stays on your disk. On Thursday, you only see the short version."
+      },
+      {
+        "id": "days",
+        "label": "For a number of days",
+        "description": "You set the number, for example 7. This is one more rule next to the one for runs."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "task"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T11:53:12.201Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T11:43:11.000Z",
+    "updatedAt": "2026-12-28T11:53:12.201Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T11:53:12.334Z"
+}

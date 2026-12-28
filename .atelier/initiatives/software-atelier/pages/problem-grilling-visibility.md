@@ -5,21 +5,30 @@ phase: discover
 order: 23
 title: Grilling results are easy to miss
 summary: The agents look finished even when the grilling needs your answer.
-updatedAt: 2026-12-28T10:17:52.253Z
+updatedAt: 2026-12-28T11:48:40.111Z
 ---
 
-When the agents stop working, you should be able to tell what they found, what they changed and whether they need you. Today you can miss all three.
+When the agents stop working, you should be able to tell what they found, what they changed, and whether they need you. Today you can miss all three.
 
 ## Example
 
-The built-in agents finished three rounds on the chain plan. The architect revised the steps and asked what an iteration should keep of a shared page. All fifteen steps still said pending. You had to ask what happened.
+The built-in agents finished three rounds on the plan about chains. The architect changed the steps and asked what an iteration should keep of a shared page. Nothing looked different: all fifteen steps still said "To do". You had to ask in the chat what happened.
 
 ## What we know
 
-The plan shows a small status line above its text. The question link sits beside the results, which are folded under **What the rounds found**. The steps contain the edits. Finishing an agent task and finishing a grilling are separate events.
+- **From another page:** a round is a task of its own. When it ends, the inbox reports finished work, even if the round asked you something. Nothing there leads to the question.
+- **On the plan:** one small line above the text has the state. What the rounds found is folded below it, and the question is a link between the two.
+- **What changed:** the agent writes down what was wrong, but not which steps it changed. You have to compare the text yourself.
+- **How it ended:** a grilling that found nothing and one that stopped at its limit with open points look almost the same. Only the words in the line differ.
 
 ## How to tell it is solved
 
-- Return to Atelier from another page. Without opening the agent logs, you can see which plan needs an answer and go straight to the question.
-- Open the plan. Before expanding anything, you can see the latest outcome, what changed and what happens next. You can reach the changed steps and the full findings from there.
-- You can distinguish a check in progress, a question waiting for you, a stop at the round limit with unresolved findings and a plan that passed review.
+After a grilling, you can answer these questions without asking an agent and without reading its log:
+
+- Does it need something from me, and what?
+- What did it find, and what is different now?
+- Is it still running, did it pass, or did it stop with something open?
+
+## Continue
+
+The proposal and the questions are in [Show what a grilling found and needs](page:solution-grilling-visibility).

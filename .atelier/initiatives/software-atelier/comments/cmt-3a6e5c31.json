@@ -1,0 +1,22 @@
+{
+  "id": "cmt-3a6e5c31",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-output-guards",
+    "label": "Shorter outputs for agents"
+  },
+  "author": "human",
+  "body": "So this post from spotify can help us design this better.\n\nhttps://engineering.atspotify.com/2026/9/portal-by-spotify-cut-my-claude-code-token-usage-by-90\n\nat the time of that writing I think Claude didn't have hooks so they did some weird things. But because we have control over pi and can have a hook for the tool output, we can implement this way simpler. But read this independently and tell me what you think in the page",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-output-guards"
+  },
+  "createdAt": "2026-12-28T11:45:43.258Z",
+  "signalId": "sig-04733fed",
+  "resolutionNote": "I read the article, and you are right: a hook that runs after the tool makes this simpler for us. Its most useful idea is a different one: reading files costs the most. I measured our recorded runs, and files are about two thirds of the text there, while tests are almost nothing. So I changed my recommendation to start with files, and added a question about it. The page says what I would take over and what not.",
+  "resolvedAt": "2026-12-28T11:47:35.030Z",
+  "handledBy": "claude-code"
+}

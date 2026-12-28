@@ -5,7 +5,7 @@ phase: discuss
 order: 5
 title: Find your way in the workspace
 summary: Why the workspace is hard to navigate, and how to put current work first.
-updatedAt: 2026-12-28T10:17:52.956Z
+updatedAt: 2026-12-28T12:20:41.418Z
 ---
 
 **Everything on this page is built.** You chose all four changes and the twelve topics. The text below describes the state before that.
@@ -55,34 +55,34 @@ You chose to group the decisions by topic. These are the twelve that I propose. 
 
 | Topic | What it is about | Decisions |
 | --- | --- | --- |
-| **Workspace and initiatives** | What an initiative is, where data is kept, and who can use the web app | 12 |
-| **Pages and records** | How they are stored, edited, and checked | 11 |
-| **Decisions** | How a decision is accepted, applied, and replaced | 6 |
-| **Drift and iterations** | When a page is drifted or settled, and what moves into the archive | 9 |
-| **Plans, grillings, and reviews** | How a plan is questioned, executed, and checked | 14 |
-| **Signals and tasks** | Who gets which work, and when it waits | 15 |
-| **Roles and running agents** | The setup of an agent, its instances, and the controller | 20 |
+| **Workspace and initiatives** | What an initiative is, where data is kept, and who can use the web app | 13 |
+| **Pages and records** | How they are stored, edited, and checked | 12 |
+| **Decisions** | How a decision is accepted, applied, and replaced | 8 |
+| **Drift and iterations** | When a page is drifted or settled, and what moves into the archive | 14 |
+| **Plans, grillings, and reviews** | How a plan is questioned, executed, and checked | 20 |
+| **Signals and tasks** | Who gets which work, and when it waits | 17 |
+| **Roles and running agents** | The setup of an agent, its instances, and the controller | 30 |
 | **Your own agents** | Agents that you connect yourself, such as Claude Code | 6 |
 | **Models, keys, and tools** | Access to models, cost, skills, and MCP servers | 13 |
 | **Playbooks and extensions** | What belongs to Core, and what a Playbook or an extension adds | 18 |
-| **Commands and upgrades** | The form of the CLI, and the step to a new data format | 11 |
+| **Commands and upgrades** | The form of the CLI, and the step to a new data format | 12 |
 | **Names and glossary** | Which words Atelier uses | 8 |
 
 ### Which decision goes where
 
-**Workspace and initiatives:** A workspace has many initiatives; Addresses contain the initiative; An initiative has a readable id; Atelier is for local use only; Generated ids are random; Local data is named after the id and the creation time of an initiative; Measures come from workspace data; Only you create an initiative; Self-Dev mode has its own switch; Share knowledge and keep signals local; The design is flat with sharp corners; The open initiative is remembered locally.
+**Workspace and initiatives:** A workspace has many initiatives; Addresses contain the initiative; An initiative has a readable id; Atelier is for local use only; Current work comes first; Generated ids are random; Local data is named after the id and the creation time of an initiative; Measures come from workspace data; Only you create an initiative; Self-Dev mode has its own switch; Share knowledge and keep signals local; The design is flat with sharp corners; The open initiative is remembered locally.
 
-**Pages and records:** Agents cite the project for each fact; Changes to an old revision are rejected; Comments stay with the text they quote; Core stores all records the same way; Diagrams are drawn from data; Each record has its own file; Edit a page by section or by text; Keep the current Mermaid version; One command can make several edits; Pages are Markdown and records are JSON; Validation finds broken links.
+**Pages and records:** Agents cite the project for each fact; Atelier finishes a change after a crash; Changes to an old revision are rejected; Comments stay with the text they quote; Core stores all records the same way; Diagrams are drawn from data; Each record has its own file; Edit a page by section or by text; Keep the current Mermaid version; One command can make several edits; Pages are Markdown and records are JSON; Validation finds broken links.
 
-**Decisions:** Accept and apply is a second button; Accepted decisions link to your approval; Decisions have readable names; Links show which pages a decision affects; Replaced decisions have their own status; Work restarts when its decision changes.
+**Decisions:** Accept and apply is a second button; Accepted decisions link to your approval; Accepting a change corrects the pages with the old text; Decisions are grouped by topic; Decisions have readable names; Links show which pages a decision affects; Replaced decisions have their own status; Work restarts when its decision changes.
 
-**Drift and iterations:** A page whose sources changed is drifted; Closing an iteration archives settled pages; Editing a page does not reconcile it; Pages are open or aligned or settled; Search includes archived iterations; Show what drifted before an agent starts; The Align button becomes Reconcile; The archive replaces absorb and remove; You choose the pages of an iteration.
+**Drift and iterations:** A decision not to act ends the chain; A finished plan settles only the pages it names; A page depends only on the pages it names; A page whose sources changed is drifted; An iteration keeps a copy of a shared page; Closing an iteration archives settled pages; Editing a page does not reconcile it; Pages are open or aligned or settled; Search includes archived iterations; Show what drifted before an agent starts; The Align button becomes Reconcile; The archive replaces absorb and remove; You can archive a page without a chain; You choose the pages of an iteration.
 
-**Plans, grillings, and reviews:** A grilling ends when only small points are left; A grilling has an agent for each role; A plan says if it was not grilled; Agents continue with independent steps; Built-in agents share a plan; Built-in and external agents can share a plan; Change a grilling topic in the tree; Each plan step has its own task; Each plan step names one role; Findings of a review go back up to a limit; Grilling belongs to the Hyperagentic Playbook; Projects decide when agents commit; The agent of a step runs its checks; The grilling loop comes before the new names.
+**Plans, grillings, and reviews:** A grilling ends when only small points are left; A grilling has an agent for each role; A grilling shows which steps it changed; A plan says if it was not grilled; Agents continue with independent steps; Built-in agents share a plan; Built-in and external agents can share a plan; Change a grilling topic in the tree; Each discussion says if it needs a model; Each plan step has its own task; Each plan step names one role; Findings of a review go back up to a limit; Grilling belongs to the Hyperagentic Playbook; Projects decide when agents commit; Reviews of a plan run one after the other; The agent of a step runs its checks; The architect writes small steps; The chain of a problem is visible in three places; The grilling loop comes before the new names; The inbox and the sidebar say that a grilling needs you.
 
-**Signals and tasks:** A reply goes to the agent of its thread; A signal brings the context it needs; A waiting agent keeps its place; Built-in agents go first; Claims expire after thirty minutes; Each initiative has its own inbox; Finished edits appear right away; One task edits project files at a time; Related tasks share a context; Tasks that change the same page wait; Tasks wait for an agent without a model; Tasks wait for the agent that you chose; The implementer handles Self-Dev comments; Work is tracked as tasks; You can choose the agent for a task.
+**Signals and tasks:** A notice offers what you can do; A reply goes to the agent of its thread; A signal brings the context it needs; A waiting agent keeps its place; Built-in agents go first; Claims expire after thirty minutes; Each initiative has its own inbox; Everybody sees that a comment lost its text; Finished edits appear right away; One task edits project files at a time; Related tasks share a context; Tasks that change the same page wait; Tasks wait for an agent without a model; Tasks wait for the agent that you chose; The implementer handles Self-Dev comments; Work is tracked as tasks; You can choose the agent for a task.
 
-**Roles and running agents:** A limited agent reports what it may not do; A waiting instance counts toward the maximum; Agent defaults are shared and personal settings are local; Agent instructions come from three places; Agents have shell access by default; Agents run as instances; Agents send the researcher for large outputs; Built-in agents are optional and use Pi; Built-in agents embed the Pi SDK; Core includes one general assistant; Core runs agents and Playbooks define them; Instructions set the scope of an agent; Manage running agents in the browser; One controller runs the agents of an initiative; Pi handles large outputs; Roles replace built-in agents and capabilities; The console is the interface of Pi; The controller route names the initiative; Watch and configure agents in the browser; You start the controller with a command.
+**Roles and running agents:** A limited agent reports what it may not do; A model reads a large output only when the agent asks; A shortened output says how to get the rest; A waiting instance counts toward the maximum; Agent defaults are shared and personal settings are local; Agent instructions come from three places; Agents have shell access by default; Agents on Windows are not tested; Agents run as instances; Agents send the researcher for large outputs; Atelier does not get in the way of tools such as RTK; Atelier shortens large outputs of commands, files, and searches; Atelier writes short text for agents; Built-in agents are optional and use Pi; Built-in agents embed the Pi SDK; Core includes one general assistant; Core runs agents and Playbooks define them; Find the cause of reloads that miss a skill; Instructions set the scope of an agent; Manage running agents in the browser; One controller runs the agents of an initiative; Outputs are shortened from 350 lines or 10 KB; Roles replace built-in agents and capabilities; The console is the interface of Pi; The controller route names the initiative; The full output is kept until the task is finished; The researcher gets outputs as Pi gives them; Watch and configure agents in the browser; You choose which Pi extensions an agent loads; You start the controller with a command.
 
 **Your own agents:** Agents name the initiative they work on; Agents read only the parts they need; An external agent works for one initiative; Every listener names its agent; You can change a connected agent; Your own agents use the CLI.
 
@@ -90,6 +90,6 @@ You chose to group the decisions by topic. These are the twelve that I propose. 
 
 **Playbooks and extensions:** A Playbook has its own commands and routes; Core and Playbooks register operations; Core knows no page types of a Playbook; Decisions and plans belong to the Playbook; Dependencies point inward; Each extension has its own routes; Extensions share one folder layout; Extensions without a Playbook have their own place; Placeholders name the Playbook and the kind; Playbooks bring their own screens; Playbooks define their own phases; Playbooks define what the archive keeps; Playbooks define when a page is aligned; Playbooks do not know how data is stored; Playbooks own the lists of linked records; Questions and diagrams belong to the Playbook; The embedded Playbook has no privileges; What a Playbook adds is recognizable.
 
-**Commands and upgrades:** An unknown command says where to look; Commands answer with short results; Commands start with the thing; Local data has its own version; Old names are removed at once; Only changed data needs an upgrade; The plan lists the new command names; The upgrade gate blocks every command; The upgrade prompt has all instructions; There is one command for each thing; Upgrades are a gate with a prompt.
+**Commands and upgrades:** An unknown command says where to look; Commands answer with short results; Commands start with the thing; Commits are pushed and the release waits; Local data has its own version; Old names are removed at once; Only changed data needs an upgrade; The plan lists the new command names; The upgrade gate blocks every command; The upgrade prompt has all instructions; There is one command for each thing; Upgrades are a gate with a prompt.
 
 **Names and glossary:** Artifact and record and grilling are terms; Terms for extension authors have an area; The embedded Playbook is called hyperagentic; The glossary gets the missing terms; The glossary has five areas; Upgrade is the word for new data formats; We say page everywhere; We say signal everywhere.

@@ -1,0 +1,33 @@
+{
+  "id": "a-model-reads-a-large-output-only-when-the-agent-asks",
+  "collection": "decisions",
+  "data": {
+    "id": "a-model-reads-a-large-output-only-when-the-agent-asks",
+    "title": "A model reads a large output only when the agent asks",
+    "verdict": "If an output over the limit does not come from Atelier, the agent gets its first and last lines and a note. No model reads it by itself. If the agent has a question about it, it sends the researcher, and otherwise it searches or reads in the full text. We do not maintain parsers for other programs. Atelier does not look for secrets in an output: a command that an agent runs must not print them, and whoever writes the command makes sure of that.",
+    "rationale": "Only the agent knows what it is looking for. A model that reads the output without a question has to guess, and costs a call for each large output.\n\n**Example:** the engineer reads a file with 2,137 lines, because it wants to change how a task explains why it waits. It searches for `reasonToWait` in the file, which costs nothing.\n\nThe idea comes from the output guard in your fork of jcode. We need no second small model, because the researcher exists.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-shortens-commands-files-and-searches",
+      "atelier-writes-short-text-for-agents",
+      "agents-send-the-researcher-for-large-outputs"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T12:20:02.918Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-output-when-model",
+      "quote": "Only when the agent asks",
+      "at": "2026-12-28T12:19:21.151Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T12:20:02.918Z"
+}

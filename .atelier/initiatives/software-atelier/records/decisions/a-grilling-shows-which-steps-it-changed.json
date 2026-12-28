@@ -1,0 +1,29 @@
+{
+  "id": "a-grilling-shows-which-steps-it-changed",
+  "collection": "decisions",
+  "data": {
+    "id": "a-grilling-shows-which-steps-it-changed",
+    "title": "A grilling shows which steps it changed",
+    "verdict": "The result of a grilling names the steps that changed, with links, and these steps have a mark. Atelier finds them by comparing the plan before and after each round.",
+    "rationale": "The agent cannot forget a step if Atelier compares.\n\n**Example:** the architect rewrote the steps 4, 7, and 12 of a plan with fifteen steps. The result names these three.\n\nIt does not show the old text next to the new one. Git has it.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-grilling-visibility"
+    ],
+    "topic": "Plans, grillings, and reviews",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T12:03:14.688Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-grilling-changes",
+      "quote": "Which steps changed",
+      "at": "2026-12-28T12:01:23.545Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T12:03:14.688Z"
+}

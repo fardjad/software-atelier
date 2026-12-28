@@ -1,0 +1,29 @@
+{
+  "id": "a-shortened-output-says-how-to-get-the-rest",
+  "collection": "decisions",
+  "data": {
+    "id": "a-shortened-output-says-how-to-get-the-rest",
+    "title": "A shortened output says how to get the rest",
+    "verdict": "Each shortened output ends with a note for the agent. It says that the output is too long, in which file the full text is, and what the agent can do: send the researcher with a question, or search and read in the file. The note only names what this agent may use.",
+    "rationale": "Without the note, an agent can take the short version for everything, or run the command again.\n\n**Example:** \"This output is too long (5,000 lines, 310 KB), and you see a part of it. The full text is in ...\"\n\nThe idea comes from the output guard in your fork of jcode.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-shortens-commands-files-and-searches"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T12:18:39.108Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "when outputting a shortened message, a text is fed to the caller that says the tool output is too long and the output is saved in a file and they can spawn a smaller model or use other tools to extract what's needed from the output",
+      "at": "2026-12-28T12:18:39.109Z"
+    }
+  },
+  "updatedAt": "2026-12-28T12:18:39.108Z"
+}

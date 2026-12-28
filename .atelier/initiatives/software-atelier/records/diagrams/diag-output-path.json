@@ -1,0 +1,14 @@
+{
+  "id": "diag-output-path",
+  "collection": "diagrams",
+  "data": {
+    "id": "diag-output-path",
+    "phase": "model",
+    "title": "What happens to an output",
+    "description": "No model runs until the agent has a question.",
+    "kind": "mermaid",
+    "mermaidSource": "flowchart LR\n  T[\"Agent calls<br/>a tool\"] --> W(\"From Atelier?\")\n  W -- yes --> A[\"Atelier writes<br/>short text itself\"]\n  W -- no --> C[\"Runs as always,<br/>with RTK if you use it\"]\n  C --> Q(\"Researcher, or<br/>certain lines asked?\")\n  Q -- yes --> U[\"Unchanged\"]\n  Q -- no --> L(\"Over 350 lines<br/>or 10 KB?\")\n  L -- no --> U\n  L -- yes --> M[\"First and last lines,<br/>and the note\"]",
+    "updatedAt": "2026-12-28T12:20:03.961Z"
+  },
+  "updatedAt": "2026-12-28T12:20:03.961Z"
+}

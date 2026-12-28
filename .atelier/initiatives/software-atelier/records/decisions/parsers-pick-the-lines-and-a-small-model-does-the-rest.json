@@ -1,0 +1,43 @@
+{
+  "id": "parsers-pick-the-lines-and-a-small-model-does-the-rest",
+  "collection": "decisions",
+  "data": {
+    "id": "parsers-pick-the-lines-and-a-small-model-does-the-rest",
+    "title": "Parsers pick the relevant lines, and a small model does the rest",
+    "verdict": "A parser picks the relevant lines if it knows the format. For everything else, a small model picks them. Atelier does not look for secrets in an output: a command that an agent runs must not print them, and whoever writes the command makes sure of that.",
+    "rationale": "Many outputs have a format that no parser knows, and they also need a good short version.\n\n**Example:** a test run prints 40,000 lines with three failures, and a parser finds them. A deploy script prints 5,000 lines in a format of its own, and the small model finds the lines that matter.\n\nThe model costs a little each time. It also reads lines that no model gets today, and that is fine because secrets do not belong in an output.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-shortens-commands-files-and-searches"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T11:55:36.986Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-output-extract",
+      "quote": "Parsers, and a small model for the rest. Commands invoked by the LLMs should not output secrets (i.e. the thing that makes the call makes sure to filter the secrets so I'm not worried about this)",
+      "at": "2026-12-28T11:55:11.954Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "a-small-model-picks-the-lines-of-everything-outside-atelier",
+        "atelier-writes-short-text-for-agents"
+      ],
+      "reason": "We would have to maintain a parser for each program. Only the outputs of Atelier are worth it.",
+      "approval": {
+        "kind": "quote",
+        "quote": "I think we should only support/maintain atelier outputs in terms of parsing (so the cli should output llm efficient text, and if needed we can have special parsers for atelier related things). Anything outside of that should be sent to the model.",
+        "at": "2026-12-28T12:14:33.275Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-28T12:14:33.273Z"
+}

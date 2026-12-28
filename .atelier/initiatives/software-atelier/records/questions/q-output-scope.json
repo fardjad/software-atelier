@@ -1,0 +1,38 @@
+{
+  "id": "q-output-scope",
+  "collection": "questions",
+  "data": {
+    "id": "q-output-scope",
+    "phase": "discuss",
+    "title": "Which outputs Atelier shortens",
+    "prompt": "Which large outputs does Atelier shorten?\n\nThe decision only names the output of commands. In our recorded runs, reading files is about two thirds of the text that agents got, and tests and checks are almost nothing.\n\n**Example:** an agent wants to change one function and reads a whole file with 1,900 lines.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "all",
+        "label": "Commands, files, and searches",
+        "description": "The agent gets the names in the file with their line numbers, and then reads the lines of the function. If it asks for certain lines from the start, it gets exactly these.",
+        "recommended": true
+      },
+      {
+        "id": "commands",
+        "label": "Only commands",
+        "description": "As the decision says now. The whole file stays in the context, so most of the text stays as it is."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T11:52:28.240Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T11:47:23.000Z",
+    "updatedAt": "2026-12-28T11:52:28.240Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T11:52:28.380Z"
+}

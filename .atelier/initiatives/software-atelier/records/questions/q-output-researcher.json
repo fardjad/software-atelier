@@ -1,0 +1,38 @@
+{
+  "id": "q-output-researcher",
+  "collection": "questions",
+  "data": {
+    "id": "q-output-researcher",
+    "phase": "discuss",
+    "title": "What the researcher gets",
+    "prompt": "Does the researcher also get the short version?\n\nAgents send the researcher when they expect a large output. The researcher runs the command with a cheap model, and answers with exact quotes.\n\n**Example:** the engineer asks which tests fail and why. The researcher runs the tests, which print 40,000 lines.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "same",
+        "label": "The same short version",
+        "description": "The researcher starts with the three failures, and reads parts of the full text if the question needs more. There is one rule for all agents, and it is cheaper.",
+        "recommended": true
+      },
+      {
+        "id": "full",
+        "label": "As much as Pi allows",
+        "description": "The researcher reads up to 2,000 lines, as today. It can notice something that the parser missed, but it pays for these lines in each turn."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "full"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T11:55:40.214Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T11:43:11.000Z",
+    "updatedAt": "2026-12-28T11:55:40.214Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T11:55:40.255Z"
+}

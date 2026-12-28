@@ -1,0 +1,22 @@
+{
+  "id": "cmt-9af410f2",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-two-reviews",
+    "label": "Send the findings of several reviews"
+  },
+  "author": "human",
+  "body": "I'm thinking for simplicity it's probably best to go with one after the other and then instruct the planner to avoid overlapping reviews to make this a non-issue",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-two-reviews"
+  },
+  "createdAt": "2026-12-28T11:36:59.391Z",
+  "signalId": "sig-1f83be67",
+  "resolutionNote": "I agree, and wrote it down as the proposed decision \"Reviews of a plan run one after the other\": reviews of the same steps depend on each other, and atelier validate warns if a plan does it differently. This page now compares it with the earlier decision. If it is what you meant, accept it, and it replaces the earlier one.",
+  "resolvedAt": "2026-12-28T11:37:37.452Z",
+  "handledBy": "claude-code"
+}

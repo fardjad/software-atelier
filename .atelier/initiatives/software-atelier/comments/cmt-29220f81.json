@@ -1,0 +1,31 @@
+{
+  "id": "cmt-29220f81",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my77ju0c",
+    "label": "\"Still open Comment on this section These points …\" (Still open)",
+    "selector": "#page-solution-output-guards",
+    "textSelection": {
+      "quote": "Still open Comment on this section These points need an answer before the work is planned. A model of the parts would help here: Which limit starts it, and how long the full text is kept How Atelier finds and removes secrets before it saves an output. Pi already saves the full text in a file today Which formats get a parser first. I suggest the output of tests, type checks, and linters, because ag",
+      "containerComponent": "page-card",
+      "heading": "Still open",
+      "pageSlug": "solution-output-guards"
+    }
+  },
+  "author": "human",
+  "body": "Where are the questions?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-output-guards",
+    "targetExcerpt": "Still open Comment on this section These points need an answer before the work is planned. A model of the parts would help here: Which limit starts it, and how long the full text is kept How Atelier finds and removes secrets before it saves an output. Pi already saves the full text in a file today Which formats get a parser first. I suggest the output of tests, type checks, and linters, because ag"
+  },
+  "createdAt": "2026-12-28T11:42:35.470Z",
+  "signalId": "sig-535d11de",
+  "resolutionNote": "They were only a list, which you could not answer. There are now four questions under \"Still open\", each with an example and a recommendation. The question about secrets became one about who picks the relevant lines, because secrets only matter there if a small model reads the output.",
+  "resolvedAt": "2026-12-28T11:43:15.984Z",
+  "handledBy": "claude-code"
+}

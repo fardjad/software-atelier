@@ -7,7 +7,7 @@
     "verdict": "When the output of a command is over a limit, Atelier keeps the full text and gives a built-in agent a short version: the command, the exit code, the relevant lines, and a reference to the full text. The agent can ask for parts of it.",
     "rationale": "An output stays in the context, and each further turn pays for it. Pi alone still leaves up to 2,000 lines or 50 KB there.\n\n**Example:** a test run prints 40,000 lines with three failures. The agent gets the three names, the first relevant stack frame of each, the exit code, and a reference to the log.\n\nThe short version can miss the line that matters, so the full text always stays available.",
     "reversalCost": "cheap",
-    "status": "accepted",
+    "status": "replaced",
     "problems": [
       "problem-large-outputs"
     ],
@@ -26,7 +26,20 @@
       "quote": "Build the idea",
       "at": "2026-12-28T06:01:22.743Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "atelier-shortens-commands-files-and-searches"
+      ],
+      "reason": "It only named the output of commands, but files are the largest part.",
+      "approval": {
+        "kind": "question",
+        "id": "q-output-scope",
+        "quote": "Commands, files, and searches",
+        "at": "2026-12-28T11:52:28.240Z",
+        "answeredIn": "browser"
+      }
     }
   },
-  "updatedAt": "2026-12-28T10:17:51.393Z"
+  "updatedAt": "2026-12-28T11:53:25.917Z"
 }

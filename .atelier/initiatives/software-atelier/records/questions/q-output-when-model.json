@@ -1,0 +1,38 @@
+{
+  "id": "q-output-when-model",
+  "collection": "questions",
+  "data": {
+    "id": "q-output-when-model",
+    "phase": "discuss",
+    "title": "When a model reads a large output",
+    "prompt": "Does a small model read every large output by itself, or only when the agent asks something?\n\nThis is the difference between our decision and the output guard of your jcode fork. There, the output is held back, and the caller sends a model with a question if it needs one. You decided that everything outside Atelier goes to the model, but not when.\n\n**Example:** the engineer reads a file with 2,137 lines, because it wants to change how a task explains why it waits.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "asked",
+        "label": "Only when the agent asks",
+        "description": "The engineer gets the first and last lines and the note. It then searches for `reasonToWait`, which costs nothing, or sends the researcher with its question. The model knows what to look for, and nobody waits for an answer that is not needed. We build no second small model, because the researcher exists.",
+        "recommended": true
+      },
+      {
+        "id": "always",
+        "label": "For every large output",
+        "description": "The engineer gets the lines that a small model picked, and the note. This often saves a turn. The model has to guess what the engineer wants, and each large output costs a call and some seconds."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "asked"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T12:19:21.151Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T12:18:38.000Z",
+    "updatedAt": "2026-12-28T12:19:21.151Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T12:19:21.287Z"
+}

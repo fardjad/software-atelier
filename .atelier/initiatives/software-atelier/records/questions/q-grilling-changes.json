@@ -1,0 +1,43 @@
+{
+  "id": "q-grilling-changes",
+  "collection": "questions",
+  "data": {
+    "id": "q-grilling-changes",
+    "phase": "discuss",
+    "title": "How you see what a grilling changed",
+    "prompt": "How do you see what a grilling changed?\n\n**Example:** the architect rewrote the steps 4, 7, and 12 of a plan with fifteen steps.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "steps",
+        "label": "Which steps changed",
+        "description": "The box names the three steps with links, and they have a mark. You read them as they are now. Atelier finds them by comparing, so none is forgotten.",
+        "recommended": true
+      },
+      {
+        "id": "texts",
+        "label": "Old and new text next to each other",
+        "description": "You also see each changed sentence. Atelier has to keep the text from before the grilling, and needs a view for the comparison."
+      },
+      {
+        "id": "agent",
+        "label": "The agent describes it",
+        "description": "The agent writes one sentence for each change. This is little to build, but the agent can forget a step."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "steps"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T12:01:23.545Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T11:48:39.000Z",
+    "updatedAt": "2026-12-28T12:01:23.545Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T12:01:23.689Z"
+}

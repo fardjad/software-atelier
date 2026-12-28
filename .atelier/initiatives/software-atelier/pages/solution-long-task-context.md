@@ -11,7 +11,7 @@ dependsOn:
   - track-agent-cost-and-use-caching
 title: A fresh context during a long task
 summary: The architect writes small steps, and each one starts with an empty context.
-updatedAt: 2026-12-28T06:02:50.394Z
+updatedAt: 2026-12-28T12:03:16.936Z
 ---
 
 Solves [A long task gets slow and expensive](page:problem-long-task-context).
@@ -20,7 +20,7 @@ Solves [A long task gets slow and expensive](page:problem-long-task-context).
 
 ## Decision
 
-[The architect writes small steps](/initiatives/software-atelier/views/decisions#record-the-architect-writes-small-steps). The work is not planned yet, but it is small:
+[The architect writes small steps](/initiatives/software-atelier/views/decisions#record-the-architect-writes-small-steps). Its step is in [the plan](page:visible-chain-plan):
 
 - The instructions of the architect and the prompt of **Write the plan from the pages** say when to split a step. They say nothing about it today (`src/playbooks/hyperagentic/roles.ts` and `templates.ts`).
 - A step has to be small enough to finish in one go, but it must still end with a project that works. In the example of the 80 files, the check for old names is only complete after the last of the four steps.

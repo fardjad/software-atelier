@@ -1,0 +1,31 @@
+{
+  "id": "cmt-ab78a012",
+  "phase": "model",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my78deoa",
+    "label": "\"What parsing means\" (What parsing means)",
+    "selector": "#page-model-large-outputs",
+    "textSelection": {
+      "quote": "What parsing means",
+      "containerComponent": "page-card",
+      "heading": "What parsing means",
+      "pageSlug": "model-large-outputs"
+    }
+  },
+  "author": "human",
+  "body": "Where are these parsers defined and does it mean we should maintain them?!",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/model-large-outputs",
+    "targetExcerpt": "What parsing means"
+  },
+  "createdAt": "2026-12-28T12:05:35.279Z",
+  "signalId": "sig-20f1ff55",
+  "resolutionNote": "They do not exist yet. They would be code of Atelier, so yes, we would maintain them. I now recommend to have almost none: one general rule makes the map of a file in any language, and the small model does everything else. I tried the rule on real files, and the results are in this section. The choice is a new question on \"Shorter outputs for agents\".",
+  "resolvedAt": "2026-12-28T12:06:17.424Z",
+  "handledBy": "claude-code"
+}

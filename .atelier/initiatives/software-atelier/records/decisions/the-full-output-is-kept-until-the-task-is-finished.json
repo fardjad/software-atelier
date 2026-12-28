@@ -1,0 +1,31 @@
+{
+  "id": "the-full-output-is-kept-until-the-task-is-finished",
+  "collection": "decisions",
+  "data": {
+    "id": "the-full-output-is-kept-until-the-task-is-finished",
+    "title": "The full output is kept until the task is finished",
+    "verdict": "Atelier deletes the full text of a shortened output when the task that produced it is finished. A task that waits for you is not finished, so its outputs stay.",
+    "rationale": "The text can contain secrets, and this keeps the least of it on your disk.\n\n**Example:** an agent ran the tests on Monday and finished. On Thursday, you see the short version in its run, but not the 40,000 lines. If you need them, you run the tests again.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-shortens-commands-files-and-searches"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T11:53:50.995Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-output-kept",
+      "quote": "Until the task is finished",
+      "at": "2026-12-28T11:53:12.201Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T11:53:50.995Z"
+}

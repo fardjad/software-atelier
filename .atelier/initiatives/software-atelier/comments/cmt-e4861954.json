@@ -1,0 +1,31 @@
+{
+  "id": "cmt-e4861954",
+  "phase": "model",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my78licz",
+    "label": "\"Where the parsers are, and who maintains them\" (Where the parsers are, and who maintains them)",
+    "selector": "#page-model-large-outputs",
+    "textSelection": {
+      "quote": "Where the parsers are, and who maintains them",
+      "containerComponent": "page-card",
+      "heading": "Where the parsers are, and who maintains them",
+      "pageSlug": "model-large-outputs"
+    }
+  },
+  "author": "human",
+  "body": "I think we should only support/maintain atelier outputs in terms of parsing (so the cli should output llm efficient text, and if needed we can have special parsers for atelier related things). Anything outside of that should be sent to the model.\n\nAlso whatever we're building should be compatible with using a tool like RTK (https://github.com/rtk-ai/rtk) but rtk itself is out of scope and the user can choose to install and use it. Our doings should not get in the way of that",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/model-large-outputs",
+    "targetExcerpt": "Where the parsers are, and who maintains them"
+  },
+  "createdAt": "2026-12-28T12:11:53.308Z",
+  "signalId": "sig-245931c2",
+  "resolutionNote": "I recorded three decisions from this: Atelier writes its own outputs short, a small model does everything else, and Atelier stays out of the way of tools such as RTK. The page is rewritten and shows both together with RTK. You are right about where to start: 44% of the text in our recorded runs comes from Atelier itself. One thing is in the way of RTK today, because our built-in agents load no Pi extensions. There is a question about it on \"Shorter outputs for agents\".",
+  "resolvedAt": "2026-12-28T12:14:49.683Z",
+  "handledBy": "claude-code"
+}

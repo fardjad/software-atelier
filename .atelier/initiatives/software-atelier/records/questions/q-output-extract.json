@@ -1,0 +1,38 @@
+{
+  "id": "q-output-extract",
+  "collection": "questions",
+  "data": {
+    "id": "q-output-extract",
+    "phase": "discuss",
+    "title": "Who picks the relevant lines",
+    "prompt": "Who picks the lines for the short version?\n\nA parser is code that knows a format. It runs on your machine and sends nothing. A small model understands any text, but it has to read the full output, including secrets in lines that no model gets today.\n\n**Example:** a test run prints 40,000 lines with three failures. A deploy script prints 5,000 lines in a format that nobody knows.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "parsers",
+        "label": "Only parsers at first",
+        "description": "The tests give the three failures. The deploy script gives the first and last lines and the exit code, and the agent can search in the rest. Atelier does not have to find secrets for this.",
+        "recommended": true
+      },
+      {
+        "id": "model",
+        "label": "Parsers, and a small model for the rest",
+        "description": "The deploy script also gets a good short version. It costs a little each time, and we first have to decide what happens with secrets."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "model"
+      ],
+      "freeText": "Commands invoked by the LLMs should not output secrets (i.e. the thing that makes the call makes sure to filter the secrets so I'm not worried about this)",
+      "answeredAt": "2026-12-28T11:55:11.954Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T11:43:11.000Z",
+    "updatedAt": "2026-12-28T11:55:11.954Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T11:55:12.139Z"
+}

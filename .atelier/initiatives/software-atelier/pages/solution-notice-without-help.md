@@ -11,7 +11,7 @@ dependsOn:
   - you-can-choose-the-agent-for-a-task
 title: Say what you can do when a task waits
 summary: A better notice for tasks without an agent.
-updatedAt: 2026-12-28T06:03:56.850Z
+updatedAt: 2026-12-28T11:36:09.858Z
 ---
 
 Solves [A notice does not say what to do](page:problem-notice-without-help).
@@ -20,7 +20,7 @@ Solves [A notice does not say what to do](page:problem-notice-without-help).
 
 ## Decision
 
-[A notice offers what you can do](/initiatives/software-atelier/views/decisions#record-a-notice-offers-what-you-can-do). The work is not planned yet.
+[A notice offers what you can do](/initiatives/software-atelier/views/decisions#record-a-notice-offers-what-you-can-do). Its steps are in [the plan](page:visible-chain-plan).
 
 ## What is already decided
 

@@ -1,0 +1,31 @@
+{
+  "id": "outputs-are-shortened-from-350-lines-or-10-kb",
+  "collection": "decisions",
+  "data": {
+    "id": "outputs-are-shortened-from-350-lines-or-10-kb",
+    "title": "Outputs are shortened from 350 lines or 10 KB",
+    "verdict": "Atelier shortens an output that has more than 350 lines or more than 10 KB. Both numbers are a setting.",
+    "rationale": "The lines are the number that Spotify uses for files. The size is for outputs with few but long lines, such as the pages of a workspace.\n\n**Example:** a type check prints 600 lines (about 40 KB) with 90 errors, and is shortened.\n\nIn our recorded runs, this reaches 16% of the outputs with 50% of the text. 350 lines alone would reach 16% of the text.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-shortens-commands-files-and-searches"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T11:53:19.884Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-output-limit",
+      "quote": "350 lines or 10 KB",
+      "at": "2026-12-28T11:52:24.189Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T11:53:19.884Z"
+}

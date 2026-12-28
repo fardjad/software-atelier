@@ -1,0 +1,43 @@
+{
+  "id": "q-output-rtk",
+  "collection": "questions",
+  "data": {
+    "id": "q-output-rtk",
+    "phase": "discuss",
+    "title": "How your agents can use RTK",
+    "prompt": "How can the built-in agents use a tool such as RTK?\n\nRTK works with Pi as an extension. It is a file that changes each command before it runs. Our built-in agents load no extensions of Pi today, because an extension can run any code. So RTK would do nothing in them, even if you installed it.\n\n**Example:** you run `rtk init --agent pi --global`. In your own Pi, `git status` becomes `rtk git status`. In the engineer of Atelier, it stays `git status`.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "named",
+        "label": "You choose which extensions they load",
+        "description": "The settings of an agent list the extensions of your Pi setup, like its skills today. All are off at first. You turn RTK on, and nothing else runs.",
+        "recommended": true
+      },
+      {
+        "id": "all",
+        "label": "They load all of your Pi extensions",
+        "description": "RTK works at once. Other extensions run as well, and one that changes the screen or the tools of Pi can disturb Atelier."
+      },
+      {
+        "id": "rules",
+        "label": "Only with instructions",
+        "description": "You write into AGENTS.md that agents use `rtk`. Nothing changes in Atelier, but an agent can forget it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "named"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T12:19:40.448Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T12:14:32.000Z",
+    "updatedAt": "2026-12-28T12:19:40.448Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-28T12:19:40.627Z"
+}

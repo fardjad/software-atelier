@@ -1,0 +1,32 @@
+{
+  "id": "the-researcher-gets-outputs-as-pi-gives-them",
+  "collection": "decisions",
+  "data": {
+    "id": "the-researcher-gets-outputs-as-pi-gives-them",
+    "title": "The researcher gets outputs as Pi gives them",
+    "verdict": "Atelier does not shorten outputs for the researcher. It gets up to 2,000 lines or 50 KB, which is the limit of Pi. All other roles get the short version.",
+    "rationale": "The researcher is sent to read, and can notice something that a parser or a small model missed. Its model is cheap.\n\n**Example:** the engineer asks which tests fail and why. The researcher reads the output of the tests itself, and answers with exact quotes.\n\nIt pays for these lines in each turn.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-shortens-commands-files-and-searches",
+      "agents-send-the-researcher-for-large-outputs"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T11:55:58.573Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-output-researcher",
+      "quote": "As much as Pi allows",
+      "at": "2026-12-28T11:55:40.214Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T11:55:58.573Z"
+}

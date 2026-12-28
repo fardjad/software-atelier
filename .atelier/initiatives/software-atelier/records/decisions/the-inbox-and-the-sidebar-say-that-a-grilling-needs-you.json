@@ -1,0 +1,29 @@
+{
+  "id": "the-inbox-and-the-sidebar-say-that-a-grilling-needs-you",
+  "collection": "decisions",
+  "data": {
+    "id": "the-inbox-and-the-sidebar-say-that-a-grilling-needs-you",
+    "title": "The inbox and the sidebar say that a grilling needs you",
+    "verdict": "If a grilling asks you something, the inbox says \"Waiting for you\" with a link to the question. The page also has a mark in the sidebar on the left until you answer, even if you clear the inbox.",
+    "rationale": "A round of a grilling arrives in the inbox as finished work today, so you do not notice that it asked something.\n\n**Example:** you read a page in Discover, and the third round asks what an iteration should keep of a shared page. You see it without opening the plan.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-grilling-visibility"
+    ],
+    "topic": "Plans, grillings, and reviews",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T12:03:14.436Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-grilling-elsewhere",
+      "quote": "In the inbox, and at the page in the sidebar",
+      "at": "2026-12-28T12:00:59.559Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T12:03:14.436Z"
+}

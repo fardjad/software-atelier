@@ -1,0 +1,29 @@
+{
+  "id": "atelier-does-not-get-in-the-way-of-rtk",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-does-not-get-in-the-way-of-rtk",
+    "title": "Atelier does not get in the way of tools such as RTK",
+    "verdict": "You can use a tool that shortens the output of commands, such as RTK, together with Atelier. You install it yourself, and Atelier does not include it. Atelier never changes a command, does not touch an output that such a tool made short enough, and keeps the line that leads to its full text.",
+    "rationale": "**Example:** RTK turns `git status` into `rtk git status` before it runs. The output is then under the limit, and Atelier leaves it alone.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-large-outputs"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "a-model-reads-a-large-output-only-when-the-agent-asks"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T12:14:33.013Z",
+    "approval": {
+      "kind": "quote",
+      "quote": "whatever we're building should be compatible with using a tool like RTK (https://github.com/rtk-ai/rtk) but rtk itself is out of scope and the user can choose to install and use it. Our doings should not get in the way of that",
+      "at": "2026-12-28T12:14:33.016Z"
+    }
+  },
+  "updatedAt": "2026-12-28T12:20:03.458Z"
+}
