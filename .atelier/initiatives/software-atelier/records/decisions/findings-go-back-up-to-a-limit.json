@@ -1,0 +1,29 @@
+{
+  "id": "findings-go-back-up-to-a-limit",
+  "collection": "decisions",
+  "data": {
+    "id": "findings-go-back-up-to-a-limit",
+    "title": "Findings of a review go back up to a limit",
+    "verdict": "If a review step fails and names the steps to correct, its findings go back to the agents that had these steps, without a click. The review then runs again, and the plan continues if it passes. You set how many rounds are allowed when you execute the plan. After the last round, or if the review names no step, the plan stops and you decide. The page of the plan shows each round.",
+    "rationale": "An external agent hears nothing when a plan stops, so everybody waited until you noticed it. The limit keeps two agents from going back and forth without an end, because each round can cost money.\n\n**Example:** in the plan \"One language everywhere\", Codex found seven problems in the first review. With a limit of three rounds, Claude Code would have received them at once. If the review still failed after the third round, the plan would stop and wait for you.\n\nThis is not built yet. It comes after the plan \"One language everywhere\", so that the code does not change during its reviews.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "affectsNoPage": true,
+    "dependsOn": [
+      "built-in-agents-share-a-plan",
+      "roles-replace-built-in-agents"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-28T04:18:16.855Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-review-findings-go-back",
+      "quote": "Send them back by themselves, up to a limit",
+      "at": "2026-12-28T04:17:40.722Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-28T04:18:16.855Z"
+}

@@ -875,7 +875,9 @@
         "id": "names-review-code",
         "title": "Review the code and the interfaces",
         "description": "Look for what the tests do not find: a new name that means something else, two names for one thing, comments in the code that describe the old model, stored data that no upgrade covers, and behavior that changed by accident. Compare with the glossary, term by term: the code has to use the word, do what the definition says, and keep what the term says is always true.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-28T04:17:54.362Z",
+        "note": "Reviewed through 95e26fd. All earlier findings are addressed. In an isolated copy I confirmed that changing the agent after expiry prevents the previous agent from renewing or finishing that task. Both claimless CLI commands now respect the selected initiative. The tests also cover renewing unaffected work in a group and withdrawing an early report when an execution resumes, with another report at the end. All 278 tests in 18 selected files passed, plus two separate reproductions. I found no remaining issue that requires another correction in this review.\n\nCompared all 60 glossary terms and their invariants. Agents (16) covered roles, routing, instances, context and results. Signals (8) covered claims, delivery, threads, queues and inbox. Workspace (15) covered initiative isolation, pages, records, revisions, drift, Impact and upgrades. Extending Atelier (8) covered policies, templates, registration and screens. Hyperagentic (13) covered approvals, decisions, questions, sources, grilling, plans, execution, checks, measures and reports.\n\nRenewal after sleep can stay because reassigned work loses its claim. Closed migration history preserves counts without sending old instructions. Fresh for independent grilling, archive for retained snapshots and document for the DOM have separate meanings. The full build, documentation and live model trial are outside this review.",
         "role": "reviewer",
         "dependsOn": [
           "names-agents",
@@ -891,18 +893,26 @@
           "The report names each finding with the step that has to correct it, and nothing that can happen in realistic use is left when the review passes. It also lists what can stay, with a reason"
         ],
         "result": {
-          "next": "Extend the agent-routing case where the chosen agent dies by trying renewal after the user chooses other and before other claims. Exercise both claimless CLI commands with a different initiative open.",
+          "next": "Review passed on 95e26fd. The final review still needs its own checks, including the decision operation with the revised instructions.",
           "changes": {
             "files": [],
             "fileCount": 0,
-            "artifacts": [],
-            "size": 0
+            "artifacts": [
+              "record:questions:q-review-findings-go-back"
+            ],
+            "size": 988
           },
-          "taskId": "sig-9a440112.6"
-        },
-        "findings": {
-          "from": "names-review-code",
-          "text": "Reviewed through 7ae7d0b. All seven original cases now have corrections, including the four HTTP actions and both explicit finish paths. Two related cases still failed in a temporary copy. All 258 existing tests in the 16 selected files passed.\n\n1. names-signal, src/application/signal-tasks.ts:491–500, 792–817 and 997–1015. I claimed a task as external agent first for 20 ms, waited 100 ms and used chooseTaskAgent to assign it to other. Before other claimed it, first renewed the old claim and successfully finished the task. The result says agent first and chosenAgent other. Reassigning an expired task should invalidate the old claim on that task and return it to ready. Cover a group where the other tasks can still be renewed.\n2. names-cli, src/cli.ts:231–238, 526–529 and src/application/signal-tasks.ts:534–540, 732–755. I claimed a signal in test and opened other. Without a claim, signal release refused it. Adding --initiative test failed because the command rejects the option. Yet signal finish without a claim marked that same signal in test done from other. Scope both claimless commands to the selected initiative under the lock and let the CLI select it. Keep the explicit claim paths independent of which initiative is open.\n3. names-signal, minor wording. Test descriptions still use ack or acknowledging in src/tasks.test.ts:160,181, src/concurrency.test.ts:85, src/agent-routing.test.ts:691,958 and src/plan-step-tasks.test.ts:150. Use signal finish and ready where these describe the old command and pending signal.\n\nRechecked every term in the unchanged glossary. Compared Agents (16) with instance state, routing, context and results, Signals (8) with claims, comments, queues and delivery, Workspace (15) with initiative isolation, pages, records, drift, Impact and upgrades, Extending Atelier (8) with policies and contributor interfaces, and Hyperagentic (13) with decisions, questions, plans, execution and reporting.\n\nRenewal after sleep can stay when ownership and the user’s choice are unchanged. The lock protects a new claimant and explicit completion requires a current claim. Retired migration tasks can stay as closed history because they cannot be dispatched again. Fresh in grilling, archive for retained snapshots and document for the DOM still have distinct meanings."
+          "checks": [
+            {
+              "check": "Every term of the glossary was compared with the code, and the report says so for each area",
+              "result": "passed"
+            },
+            {
+              "check": "The report names each finding with the step that has to correct it, and nothing that can happen in realistic use is left when the review passes. It also lists what can stay, with a reason",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-944d606d.3"
         }
       },
       {
@@ -1025,7 +1035,7 @@
       }
     ],
     "reportInstruction": "Work through the steps in order. A step is done when all its conditions are true and all tests pass. Commit each step separately, including its Atelier changes, and do not push. Before you convert this workspace, try it on a copy. At the end, run every check and submit a build report with the measured results, all exceptions in the check for names, and everything that you found but did not change.",
-    "updatedAt": "2026-12-28T04:16:47.110Z"
+    "updatedAt": "2026-12-28T04:17:54.362Z"
   },
-  "updatedAt": "2026-12-28T04:16:47.190Z"
+  "updatedAt": "2026-12-28T04:17:54.475Z"
 }
