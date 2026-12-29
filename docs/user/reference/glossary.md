@@ -2,7 +2,7 @@
 
 The words that Atelier uses in the browser, in commands, in code, and in this documentation. "You" is the person who uses Atelier.
 
-This page is made from the glossary in Atelier's own workspace, and a test compares the two. Change a term there first, and then run `WRITE_GLOSSARY=1 bun test src/docs.test.ts`.
+This page is made from the glossary in Atelier's own workspace, and a test compares the two. Change a term there first, and then run `WRITE_GLOSSARY=1 bun test test/docs.test.ts`.
 
 ## Core
 

@@ -12,7 +12,7 @@ This page explains how that works inside. The [glossary](../reference/glossary.m
 | Embedded Playbook | `src/playbooks/hyperagentic/`                          | A way of working for software: four phases with their pages, records, rules, operations, and roles. Its id is `hyperagentic`   |
 | Extensions        | `.atelier/extensions/<folder>/`, or a package of yours | Add something for one project or for a company, such as another Playbook, a view, an operation, or a source of keys for models |
 
-Core contains nothing that belongs to one Playbook. The embedded Playbook uses only what every extension can use as well: the public interface in `src/client.ts`, `src/index.ts`, and `src/model/`. Two tests in `src/atelier.test.ts` check this. One searches Core for names of the embedded Playbook, and the other one searches the Playbooks for imports from the inside of Core and for access to files. Only `src/bin.ts`, the program that you start, puts the two together.
+Core contains nothing that belongs to one Playbook. The embedded Playbook uses only what every extension can use as well: the public interface in `src/client.ts`, `src/index.ts`, and `src/model/`. Two tests in `test/architecture.test.ts` check this. One searches Core for names of the embedded Playbook, and the other one searches the Playbooks for imports from the inside of Core and for access to files. Only `src/bin.ts`, the program that you start, puts the two together.
 
 A Playbook or an extension never gets the path of a file in the workspace. It reads and changes pages and records through `AtelierService`, so all rules below also apply to it. It is still a program that runs with your rights.
 

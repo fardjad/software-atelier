@@ -1,0 +1,568 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+import { z } from "zod";
+import { AtelierService } from "../src/application/atelier-service.ts";
+import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
+import type { PlaybookServerContext } from "../src/infrastructure/extensions/workspace-extensions.ts";
+import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
+import { createAtelierAppWithExtensions } from "../src/infrastructure/web/server.ts";
+import {
+  applyMarkdownPatches,
+  type PlaybookBundle,
+  selectRelevantCollectionRecords,
+} from "../src/model/index.ts";
+import {
+  EMBEDDED_PLAYBOOK_BUNDLES,
+  HYPERAGENTIC_PLAYBOOK_BUNDLE,
+} from "../src/playbooks/index.ts";
+
+async function makeTempService(
+  bundles: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
+) {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-v2-test-"));
+  const repo = new FilesystemRepository(dir, bundles);
+  const events = new InMemoryEventBus();
+  const service = new AtelierService(repo, events, { playbooks: bundles });
+  await service.createInitiative({
+    title: "Test Initiative",
+    goal: "Verify Core v2",
+  });
+  return { dir, repo, events, service };
+}
+
+async function listTsFilesRecursive(dir: string): Promise<string[]> {
+  const out: string[] = [];
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...(await listTsFilesRecursive(full)));
+    } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensions)", () => {
+  test("m-core-zero-hyperagentic-refs: Core has 0 imports from src/playbooks/ and 0 Hyperagentic literals, entities, or methodology actions", async () => {
+    const coreFiles = [
+      ...(await listTsFilesRecursive("src/model")),
+      ...(await listTsFilesRecursive("src/application")),
+      ...(await listTsFilesRecursive("src/infrastructure/web")),
+      ...(await listTsFilesRecursive("src/infrastructure/extensions")),
+      "src/cli.ts",
+      "src/client.ts",
+    ];
+
+    const forbiddenPatterns: readonly {
+      readonly name: string;
+      readonly re: RegExp;
+    }[] = [
+      { name: "src/playbooks import", re: /from\s+["'][^"']*playbooks\// },
+      { name: "problem-brief literal", re: /["']problem-brief["']/ },
+      {
+        name: "solution-measures literal",
+        re: /["']solution-measures["']/,
+      },
+      { name: "decision-log literal", re: /["']decision-log["']/ },
+      { name: "grilling-tree literal", re: /["']grilling-tree["']/ },
+      { name: "GlossaryTerm type", re: /\bGlossaryTerm\b/ },
+      { name: "ExecutablePlan type", re: /\bExecutablePlan\b/ },
+      { name: "ALL_PHASES constant", re: /\bALL_PHASES\b/ },
+      { name: "buildGrillSignal helper", re: /\bbuildGrillSignal\b/ },
+      { name: "onGrillPage/onGrillPhase prop", re: /\bonGrill(Page|Phase)\b/ },
+      { name: "grill action literal", re: /["']grill["']/ },
+      {
+        name: "fetchCodebaseExplorer legacy shim",
+        re: /\bfetchCodebaseExplorer\b/,
+      },
+      {
+        name: "hardcoded Hyperagentic target kind",
+        re: /["'](glossary-term|diagram-node|diagram-edge|diagram-region)["']/,
+      },
+    ];
+
+    const violations: string[] = [];
+    for (const filePath of coreFiles) {
+      const content = await Bun.file(filePath).text();
+      for (const pat of forbiddenPatterns) {
+        if (pat.re.test(content)) {
+          violations.push(`${filePath}: matched forbidden ${pat.name}`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  test("only one folder uses Pi, and nothing else loads it", async () => {
+    const folder = "src/infrastructure/agents/pi/";
+    const wrong: string[] = [];
+    for (const path of await listTsFilesRecursive("src")) {
+      if (path.startsWith(folder) || path.endsWith(".test.ts")) continue;
+      let text = await Bun.file(path).text();
+      // The controller checks MCP servers and holds their logins.
+      if (path === "src/infrastructure/agents/controller-command.ts") {
+        text = text.replace('await import("./pi/mcp-connections.ts")', "");
+      }
+      if (
+        /(from|import)\s*\(?\s*["'](@earendil-works\/|[^"']*\/pi\/)/.test(text)
+      ) {
+        wrong.push(path);
+      }
+    }
+    expect(wrong).toEqual([]);
+    // What the controller loads from there only needs the types of the agent SDK.
+    for (const name of ["mcp-connections", "mcp", "config-value"]) {
+      const text = await Bun.file(`${folder}${name}.ts`).text();
+      const { imports } = new Bun.Transpiler({ loader: "ts" }).scan(text);
+      expect(imports.map((i) => i.path)).not.toContain(
+        "@earendil-works/pi-coding-agent",
+      );
+    }
+  });
+
+  test("m-playbook-zero-privilege-parity: Playbooks import only public Core entrypoints and never touch filesystem APIs", async () => {
+    const playbookFiles = await listTsFilesRecursive("src/playbooks");
+    const forbiddenPatterns: readonly {
+      readonly name: string;
+      readonly re: RegExp;
+    }[] = [
+      {
+        name: "internal application/infrastructure import",
+        re: /from\s+["'][^"']*(?:application|infrastructure)\//,
+      },
+      {
+        name: "direct filesystem import",
+        re: /from\s+["'](?:node:)?fs(?:\/promises)?["']/,
+      },
+      {
+        name: "direct Bun filesystem call",
+        re: /\bBun\.(?:file|write)\b/,
+      },
+    ];
+
+    const violations: string[] = [];
+    for (const filePath of playbookFiles) {
+      const content = await Bun.file(filePath).text();
+      for (const pat of forbiddenPatterns) {
+        if (pat.re.test(content)) {
+          violations.push(`${filePath}: matched forbidden ${pat.name}`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  test("layers only point inward, and model/ does no I/O", async () => {
+    const tsTranspiler = new Bun.Transpiler({ loader: "ts" });
+    const tsxTranspiler = new Bun.Transpiler({ loader: "tsx" });
+    const ioModules = new Set([
+      "fs",
+      "fs/promises",
+      "node:fs",
+      "node:fs/promises",
+      "http",
+      "https",
+      "node:http",
+      "node:https",
+      "net",
+      "node:net",
+      "dgram",
+      "node:dgram",
+      "child_process",
+      "node:child_process",
+    ]);
+    const violations: string[] = [];
+
+    const importsOf = (filePath: string, text: string): string[] => {
+      const transpiler = filePath.endsWith(".tsx")
+        ? tsxTranspiler
+        : tsTranspiler;
+      const scanned = transpiler.scan(text).imports.map((i) => i.path);
+      const typeImports = [
+        ...text.matchAll(
+          /\b(?:import|export)\s+type\s+(?:[^"']*from\s+)?["']([^"']+)["']/g,
+        ),
+      ].map((m) => m[1] ?? "");
+      return [...new Set([...scanned, ...typeImports])];
+    };
+
+    for (const layer of ["model", "application", "infrastructure"] as const) {
+      for (const filePath of await listTsFilesRecursive(`src/${layer}`)) {
+        if (/\.test\.tsx?$/.test(filePath)) continue;
+        const text = await Bun.file(filePath).text();
+        for (const imp of importsOf(filePath, text)) {
+          if (imp.startsWith(".")) {
+            const target = relative(
+              process.cwd(),
+              resolve(dirname(filePath), imp),
+            );
+            if (layer === "model" && !target.startsWith("src/model/")) {
+              violations.push(
+                `${filePath}: model imports outward -> ${target}`,
+              );
+            } else if (
+              layer === "application" &&
+              !target.startsWith("src/application/") &&
+              !target.startsWith("src/model/")
+            ) {
+              violations.push(
+                `${filePath}: application imports outward -> ${target}`,
+              );
+            } else if (
+              layer === "infrastructure" &&
+              target.startsWith("src/playbooks/")
+            ) {
+              violations.push(
+                `${filePath}: infrastructure imports playbook -> ${target}`,
+              );
+            }
+          } else if (layer === "model" && ioModules.has(imp)) {
+            violations.push(`${filePath}: model imports I/O module "${imp}"`);
+          }
+        }
+        if (
+          layer === "model" &&
+          /\b(Bun\.(file|write|spawn|spawnSync|serve|listen)|fetch)\s*\(/.test(
+            text,
+          )
+        ) {
+          violations.push(`${filePath}: model calls I/O API`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  test("m-second-playbook-proof: custom 2-phase RFC Playbook works end-to-end with a route of its own, custom alignment, archive policy", async () => {
+    const rfcSchema = z.object({
+      id: z.string().min(1),
+      title: z.string().min(1),
+      status: z.enum(["draft", "ratified"]),
+      updatedAt: z.string().optional(),
+    });
+
+    const rfcPlaybookBundle: PlaybookBundle = {
+      manifest: {
+        id: "rfc-workflow",
+        name: "Lightweight RFC Playbook",
+        description:
+          "2-phase RFC workflow proving open phases and zero Core edits.",
+        version: "1.0.0",
+        requiredPhases: ["draft", "ratified"],
+        phases: [
+          {
+            id: "draft",
+            label: "1. Draft",
+            shortLabel: "Draft",
+            order: 10,
+            defaultEnabled: true,
+            cover: {
+              goal: "Draft the RFC proposal.",
+              instructions: "Create an rfc-proposal page.",
+              outcomes: ["RFC drafted"],
+            },
+            completionCriteria: [],
+          },
+          {
+            id: "ratified",
+            label: "2. Ratified",
+            shortLabel: "Ratified",
+            order: 20,
+            defaultEnabled: true,
+            cover: {
+              goal: "Ratify and archive the RFC.",
+              instructions: "Mark rfc record ratified.",
+              outcomes: ["RFC ratified"],
+            },
+            completionCriteria: [],
+          },
+        ],
+        templates: [
+          {
+            id: "rfc-proposal",
+            label: "RFC Proposal",
+            description: "Proposal template",
+            defaultPhase: "draft",
+            defaultSlug: "rfc-001",
+            defaultOrder: 10,
+            defaultTitle: "RFC-001",
+            defaultSummary: "Initial RFC",
+            guidance: "Write clearly.",
+            initialBody: "## Proposal\n\nInitial text.",
+            autoScaffold: true,
+            archivePolicy: "archive-on-close",
+            blocks: ["guidance-banner", "markdown-sections"],
+            actions: [],
+            capabilities: { editableMarkdown: true, sectionComments: true },
+          },
+        ],
+      },
+      collections: [
+        {
+          id: "rfcs",
+          label: "RFC Ledger",
+          cardinality: "list",
+          phase: "draft",
+          archiveRelevance: "referenced-by-pages",
+          validate: (d) => rfcSchema.parse(d),
+          summarize: (raw) => ({
+            title: String(raw.title ?? raw.id),
+            searchText: `${String(raw.title ?? "")} ${String(raw.status ?? "")}`,
+            phase: "draft",
+          }),
+        },
+      ],
+      alignment: {
+        phaseFlow: [
+          { from: "draft", to: "ratified", reason: "Draft feeds ratification" },
+        ],
+        settleRules: [
+          {
+            kind: "collection-field-equals",
+            collection: "rfcs",
+            field: "status",
+            value: "ratified",
+          },
+        ],
+      },
+      archive: {
+        stageConnectors: { ratified: "ratified by reviewers" },
+        snapshotCollections: ["rfcs"],
+      },
+      registerServerRoutes: (rawCtx) => {
+        const ctx = rawCtx as PlaybookServerContext;
+        // Verify storage-agnostic context (no workspaceDir)
+        expect("workspaceDir" in ctx).toBe(false);
+        ctx.router.get("/ping", (c) =>
+          c.json({
+            ok: true,
+            id: ctx.id,
+            basePath: ctx.basePath,
+          }),
+        );
+      },
+    };
+
+    const { dir, service, events } = await makeTempService([rfcPlaybookBundle]);
+    try {
+      // Upsert custom RFC record + page referencing it
+      const rec = await service.upsertRecord(
+        "rfcs",
+        { id: "RFC-42", title: "Adopt Event Sourcing", status: "draft" },
+        "RFC-42",
+      );
+      expect(rec.collection).toBe("rfcs");
+
+      await service.upsertPage({
+        slug: "rfc-001",
+        phase: "draft",
+        pageType: "rfc-proposal",
+        title: "RFC-001: Event Sourcing",
+        summary: "Covers RFC-42",
+        body: "See `RFC-42` for ledger status.",
+      });
+      await service.markArtifactsReconciled();
+
+      // Still aligned (not settled) while RFC-42 status === "draft"
+      const before = await service.getSnapshot();
+      expect(before.pageStates["rfc-001"]).toBe("aligned");
+
+      // Ratify RFC-42 -> settles automatically via declarative AlignmentPolicy!
+      await service.upsertRecord(
+        "rfcs",
+        { id: "RFC-42", title: "Adopt Event Sourcing", status: "ratified" },
+        "RFC-42",
+      );
+      await service.markArtifactsReconciled();
+      const settled = await service.getSnapshot();
+      expect(settled.pageStates["rfc-001"]).toBe("settled");
+
+      // Search indexes the custom collection
+      const searchRes = await service.search("Event Sourcing");
+      expect(searchRes.hits.some((h) => h.collection === "rfcs")).toBe(true);
+
+      // Archive iteration snapshots pagesByPhase["draft"] + collections.rfcs
+      const archived = await service.closeIteration("RFC #42 archived");
+      expect(archived.pagesByPhase.draft?.length).toBe(1);
+      expect(archived.collections?.rfcs).toEqual(["RFC-42"]);
+
+      // Its own route is below the initiative.
+      const { id } = await service.getInitiative();
+      const { app } = await createAtelierAppWithExtensions({
+        service,
+        events,
+        workspaceDir: dir,
+        port: 0,
+        selfDev: false,
+      });
+      const page = `/initiatives/${id}/phases/draft`;
+      const phasePage = await app.request(page);
+      expect(phasePage.status).toBe(200);
+      const policy = phasePage.headers.get("Content-Security-Policy");
+      const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
+      expect(nonce).toBeTruthy();
+      expect(await phasePage.text()).toContain(`nonce="${nonce}"`);
+      expect(
+        (await app.request(page)).headers.get("Content-Security-Policy"),
+      ).not.toBe(policy);
+      expect(
+        (await app.request("/robots.txt")).headers.get("Content-Type"),
+      ).toStartWith("text/plain");
+      expect((await app.request("/llms.txt")).status).toBe(404);
+      expect((await app.request("/.well-known/ard.json")).status).toBe(404);
+
+      const pingRes = await app.request(
+        `/api/initiatives/${id}/playbooks/rfc-workflow/ping`,
+      );
+      expect(pingRes.status).toBe(200);
+      const pingJson = (await pingRes.json()) as {
+        ok: boolean;
+        id: string;
+        basePath: string;
+      };
+      expect(pingJson).toEqual({
+        ok: true,
+        id: "rfc-workflow",
+        basePath: "/api/initiatives/:initiative/playbooks/rfc-workflow",
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("m-uniform-record-cli-parity: all Hyperagentic collections work through uniform record primitives, search, drift, and <3 KB outline", async () => {
+    const { dir, service } = await makeTempService([
+      HYPERAGENTIC_PLAYBOOK_BUNDLE,
+    ]);
+    try {
+      await service.upsertRecord("decisions", {
+        id: "dec-1",
+        title: "Use Hexagonal Architecture",
+        verdict: "Inward-only dependencies",
+        rationale: "Keep domain pure",
+        reversalCost: "one-way",
+        status: "accepted",
+        approval: { kind: "quote", quote: "Yes, do that" },
+      });
+      await service.upsertRecord("questions", {
+        id: "q-1",
+        phase: "discuss",
+        title: "Which adapter?",
+        prompt: "Pick persistence adapter",
+        kind: "single-choice",
+        reversalCost: "cheap",
+        options: [{ id: "fs", label: "Filesystem" }],
+        status: "open",
+      });
+      await service.upsertRecord("glossary", {
+        id: "term-1",
+        area: "Core",
+        term: "Record Collection",
+        definition: "Storage-agnostic typed records",
+      });
+      await service.upsertRecord("diagrams", {
+        id: "diag-1",
+        phase: "model",
+        title: "Context Diagram",
+        description: "System context",
+        kind: "mermaid",
+        mermaidSource: "flowchart LR\n  A --> B",
+      });
+      await service.upsertRecord("sources", {
+        id: "src-1",
+        title: "Audit Notes",
+        kind: "note",
+        content: "Observed baseline reality",
+      });
+      await service.upsertRecord("plan", {
+        title: "Plan v2",
+        intent: "Ship clean Core",
+        steps: [
+          { id: "s1", title: "Step 1", description: "Build", status: "done" },
+        ],
+        checks: [
+          { id: "c1", label: "Tests", command: "bun test", kind: "acceptance" },
+        ],
+        measures: [],
+        reportInstruction: "Submit report",
+      });
+      await service.upsertRecord("report", {
+        status: "passed",
+        summary: "All checks green",
+      });
+
+      const outline = await service.getOutline();
+      expect(Object.keys(outline.collections).sort()).toEqual([
+        "chains",
+        "decisions",
+        "diagrams",
+        "glossary",
+        "grillings",
+        "plan",
+        "questions",
+        "report",
+        "sources",
+      ]);
+      expect(Buffer.byteLength(JSON.stringify(outline), "utf8")).toBeLessThan(
+        3072,
+      );
+
+      const searchHit = await service.search("Hexagonal Architecture");
+      expect(searchHit.hits.some((h) => h.collection === "decisions")).toBe(
+        true,
+      );
+
+      const validation = await service.validateInitiative();
+      expect(validation.valid).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Core primitives: markdown patching and collection relevance", () => {
+  test("patchMarkdown applies exact find/replace and heading section replacements atomically", () => {
+    const src = "## Alpha\n\nOld text\n\n## Beta\n\nKeep me\n";
+    const res = applyMarkdownPatches(src, [
+      { find: "Old text", replace: "New text" },
+      { section: "Beta", append: "Added line" },
+    ]);
+    expect(res.hunksApplied).toBe(2);
+    expect(res.body).toContain("New text");
+    expect(res.body).toContain("Keep me");
+    expect(res.body).toContain("Added line");
+  });
+
+  test("selectRelevantCollectionRecords filters strictly by token boundary or dependsOn", () => {
+    const records = [
+      {
+        id: "DEC-1",
+        collection: "decisions",
+        data: { id: "DEC-1", title: "One" },
+        updatedAt: "",
+      },
+      {
+        id: "DEC-10",
+        collection: "decisions",
+        data: { id: "DEC-10", title: "Ten" },
+        updatedAt: "",
+      },
+    ];
+    const matched = selectRelevantCollectionRecords(records, [
+      {
+        slug: "p1",
+        title: "Problem",
+        summary: "Mentions DEC-10 only",
+        body: "See DEC-10.",
+      },
+    ]);
+    expect(matched.map((r) => r.id)).toEqual(["DEC-10"]);
+  });
+});

@@ -83,8 +83,9 @@
         "id": "align-test-layout",
         "title": "Move shared test helpers and spanning tests to test/",
         "description": "Decision `tests-sit-next-to-the-code-they-test` and the section \"Files outside the layout\" of `model-code-and-domain`. Move `src/testing/` to `test/support/`, and tests that span areas or programs to `test/`, such as `atelier.test.ts` (as `test/architecture.test.ts`) and `docs.test.ts`. Move a test of one file next to that file. Move with `git mv`. Update what names these paths: `tsconfig.json`, `biome.json`, `package.json` `files` (tests next to the code are not published), `code-version.ts`, CI, the intro of the glossary page, and the rule for tests in `code-organization.md`. Add to `test/architecture.test.ts` a check that reads the imports of every file: layers only point inward, and `model/` does no I/O. Later steps add their rules there. If a file breaks this today, correct it. Do not split large tests.",
-        "status": "blocked",
-        "note": "Moved `src/testing/` to `test/support/`, moved 6 single-file tests next to their source files, moved spanning tests to `test/` (with `src/atelier.test.ts` as `test/architecture.test.ts`), updated all config/doc/script references, and added the layer and `model/` I/O check to `test/architecture.test.ts`. All 700 other tests, `bun run check`, `bun run typecheck`, `npm pack --dry-run`, and the temporary violation check pass, while `test/agent-instances.test.ts:370` fails in this environment due to `env` output truncation.",
+        "status": "done",
+        "completedAt": "2026-12-29T18:37:52.436Z",
+        "note": "Moved `src/testing/` to `test/support/`, the tests of one file next to it, and the spanning tests to `test/`, and added the layer and `model/` I/O check to `test/architecture.test.ts`. The one failing test is fixed: `starts without keys and settings that are not for it` now prints only the variables it checks, so a large shell environment no longer cuts them off. All 701 tests pass.",
         "role": "implementer",
         "dependsOn": [
           "align-glossary"
@@ -143,8 +144,7 @@
             },
             {
               "check": "`bun test` runs as many tests as before and passes (command timeout at least 600s).",
-              "result": "failed",
-              "note": "700 of 701 tests across 65 files passed (baseline had 700 tests, +1 new layer/I/O test). The single failure, `instances > starts without keys and settings that are not for it` (`test/agent-instances.test.ts:370`), is a pre-existing environment issue (also failed in baseline) where the outer shell's 255 env vars cause `saved-outputs` to truncate `env` output before `OTHER=kept`."
+              "result": "passed"
             },
             {
               "check": "`test/architecture.test.ts` fails if a file imports against the layers, shown with a temporary violation.",
@@ -163,7 +163,6 @@
         "title": "Give the web app, the browser app, and the adapters their folders",
         "description": "Move files without changing behavior (decision `infrastructure-has-one-folder-for-each-program`, layout on `solution-code-and-domain`). `web/client/` becomes `web-ui/`, with `workspace/`, `signals/`, `agents/`, and `extending/` inside for what covers one area. The rest of `web/` becomes `web-server/`. `persistence/`, `changes/`, `docs/`, `events/`, `validation/`, `handoff/`, and `extensions/` go into `adapters/`, and so do `embedded-assets.ts` and the build in `scripts/build-client.ts` (the script calls it, so `src/` no longer imports `scripts/`). Remove the cycle between `web` and `extensions`. Types that the browser app imports from `agents/model.ts` go to `protocol/`. Update `client-assets.ts`, the standalone build, `package.json`, what `code-version.ts` leaves out, and the folders in `code-organization.md`. Move with `git mv`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "layout",
         "dependsOn": [
@@ -184,7 +183,6 @@
         "title": "Split the agents folder by program",
         "description": "Divide `infrastructure/agents/` without changing behavior: the agent controller to `controller/`, the instances that run Pi to `controller/instance/`, the hub and what only the web app uses to `web-server/`, what the programs tell each other to `protocol/`, what implements ports to `adapters/`, and code that several programs use, with no port and no protocol, to `shared/` (decision `shared-code-goes-into-infrastructure-shared`), such as ending processes. File comments say what must not load what. The controller starts an instance without importing its code, so what `controller-command.ts` imports from `pi/` today has to move. Add to `test/architecture.test.ts`: no program imports another, `shared/` imports no program, and only `controller/instance/` loads the agent SDK (`@earendil-works/pi-coding-agent` and `pi-tui`). The MCP connections that the controller holds are in `pi/` today, but stay outside `instance/`: they need `@earendil-works/pi-mcp`, and only types of the SDK. `infrastructure/dotenv.ts`, which several programs use, goes to `shared/`. Move with `git mv`, and update `code-organization.md`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "layout",
         "dependsOn": [
@@ -205,7 +203,6 @@
         "title": "Divide cli.ts into composition, commands, and listener",
         "description": "Decision `commands-and-composition-replace-cli`. Divide `src/cli.ts` into `infrastructure/composition/` (reads the command line, creates the adapters, starts the program, and imports each program only when it starts it), `commands/`, and `listener/`. Move what does the work of adapters out of `application/`, such as `cli-text.ts`, `agent-text.ts`, `role-command.ts`, and `contributor-command.ts`, to the program that uses it, or to `shared/` or `adapters/` if several do. `core-commands.ts` stays inward, because `AtelierService` and the Playbook registry check ids and operation names against it. The `export` command calls `static-export.ts`, so it leaves `web-server/` for `commands/`, and what it and the web app both need of `client-assets.ts` goes to `adapters/`, because no program imports another. `src/cli.ts` stays as an entry file that only exports `startCli`, `runCli`, and `RunCliOptions`. Behavior stays, so commands and the listener still work on the files. Extend the program rule: only `composition/` imports a program. Write the programs of `infrastructure/` and their rule in `code-organization.md`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "layout",
         "dependsOn": [
@@ -227,7 +224,6 @@
         "title": "Replace task source, execution, and checks in Core with task origin, series, and result fields",
         "description": "Section \"Generic mechanisms\" of `model-code-and-domain`, and the decisions `core-calls-it-task-origin`, `core-calls-an-execution-a-series`, and `check-and-execution-are-hyperagentic-terms`. `taskSources`, `source`, and `sourceId` become `taskOrigins`, `origin`, and `originId`; the Hyperagentic records called sources keep their name. `execution` and `afterExecution` become `series` and `afterSeries`. `checks` on tasks and results and `CheckResult` become `resultFields` of a task origin: a schema, what the agent is told, and a rule that may refuse a result. Hyperagentic keeps Execution, Check, and \"a failed check is not done\". What an agent types stays: Hyperagentic's result field also declares the option `--check` of `finish`, how its value is read, and its help text, and the parameter `checks` of the agent tool. Core passes them on and names no check. Where Core says step, it says origin, also in `result get <origin-id>`, `finish --about <origin-id>`, and the agent tools. Add the glossary terms Series, Task origin, and Result fields. Data: raise the data version of Core to 8 with one upgrade entry, and that of the Playbook to 6 if its data changes, with `git`, `local`, and `extensions` instructions for every place that stores these fields (check signals, inbox, run history, usage, and plan records). Later steps of this plan add to these same entries. Update `SKILL.md`, `cli.md`, `extend-atelier.md`, and `built-in-agents.md`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "generic",
         "dependsOn": [
@@ -249,7 +245,6 @@
         "title": "Replace questions in Core with awaited records",
         "description": "Section \"Generic mechanisms\" of `model-code-and-domain`. `QuestionSupport`, `AskedQuestion`, and `isRecordSettled` become `awaitedRecords`, which says for each collection when a record is settled, what it asks, and how a reply is saved. What an agent asks the user is a `UserRequest`. Change `ask`, `answerQuestion`, the agent protocol and tools, the server routes, the browser, and the exports of `software-atelier/client` so that Core names no question. The Playbook keeps Question and implements the contract. Add the glossary term Awaited record. Add to the `extensions` instructions of the upgrade entry, and update `extend-atelier.md`. `UserRequest` needs an entry in `keep` of `old-names.ts`, because `names.test.ts` reads \"request\" as the old word for signal.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "generic",
         "dependsOn": [
@@ -270,7 +265,6 @@
         "title": "Move measures to the Playbook and remove the rest of its words from Core",
         "description": "Section \"Generic mechanisms\" of `model-code-and-domain` and the decision `atelier-impact-is-a-core-term-that-hyperagentic-adds-to`. `RecordedMeasure`, `StoredImpact`, `saveImpact`, the settle rule `measures-recorded`, `recordedMeasureIds`, `impact save`, and the measure components of `software-atelier/client` leave Core. Hyperagentic keeps measures and the assessment of a plan (summary and outcome) as records of its own collections, with its own components, and uses the existing settle rules. `impact get` and Core's part of Atelier Impact keep what Core counts and do not call it measures. The example Playbook and the test extension in `test/support/` no longer import `MeasureList`. With `impact save` gone, every text that tells an agent to record measures, such as the task to check them and the cover of the Plan phase, says how to do it instead. Add the conversion of `impact/` to the Playbook's upgrade entry 6. An initiative with another Playbook can have data in `impact/` too, because Core saved it: the `extensions` instructions of Core's entry 8 say to move it into records of its own, and without them to leave the files and tell the user. They also name the exports that are gone. Remove the remaining Hyperagentic words from Core, such as in the agent instructions, the examples of the agent tools, the text of the static export, and `decision:<id>` in routing. Let the check of Core's words in `test/architecture.test.ts` cover all folders of Core and the Hyperagentic terms of the glossary, with each allowed exception named. The check looks for identifiers, literals, and labels that name a concept of the Playbook, not for every use of an everyday word such as check, source, plan, or review. An exception names one file or one name, never a whole folder or term. Update `SKILL.md`, `cli.md`, `extend-atelier.md`, and `architecture.md`, and write the boundary between Core and the Playbook in `code-organization.md`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "generic",
         "dependsOn": [
@@ -292,7 +286,6 @@
         "title": "Review the moves of infrastructure and the generic mechanisms",
         "description": "Review the steps from `align-glossary` to `align-gen-measures` against `solution-code-and-domain` and `model-code-and-domain`. Look hardest at the upgrade instructions (try them on a fresh copy of this workspace and compare tasks, checks, executions, and measures), at the public contract for another Playbook, and at Hyperagentic behavior that must not change. For the moves, check that nothing changed behavior and that the program rules hold for dynamic imports and spawned files too.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "reviewer",
         "dependsOn": [
           "align-gen-measures"
@@ -315,7 +308,6 @@
         "title": "Divide model/ into the four areas",
         "description": "Sections \"Which area imports which\" and \"Terms\" of `model-code-and-domain`, decisions `code-is-split-by-layer-then-by-area` and `core-code-sits-with-its-subject`. Create `model/{workspace,signals,agents,extending}/`, each with an `index.ts` that other areas import. Divide the mixed files: of `initiative.ts`, comments, their targets, and the inbox go to `signals/`, and initiatives, pages, and iterations to `workspace/`; of `playbook.ts`, completion, alignment, archive, upgrade, and the check before a record is deleted go to `workspace/`, task origins, awaited records, and `UserMessage` to `signals/`, roles to `agents/`, and `extending/` puts the parts together into `Playbook` and `PlaybookBundle`. `signals.ts`, `tasks.ts`, and `threads.ts` are `signals/`, `roles.ts` and `external-agents.ts` are `agents/`, and the rest is by subject. `RecordRef` and `SignalAction` move to `workspace/`. What hands a Playbook something of a higher area goes to `extending/` too: `Operation` and `OperationContext` (tasks), the check before a record is saved with `RecordSaveContext` (comments and messages), and `PlaybookValidator`, `ValidationInput`, and the function that runs the validators (comments, roles, and the Playbook). `workspace/` keeps `ChangeSet`, `OperationResult`, `OperationState`, the validation issues and report, the checks of pages and records, and the part of the context that reads and saves, which `apply-change-set` needs. Where else `workspace/` needs something of a higher area, such as the Playbook, comments in search, or signals in impact, it declares the part that it reads or takes it as input. `software-atelier/model` exports what it did. Add the areas, their arrows, and `index.ts` to the architecture check and `code-organization.md`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -336,7 +328,6 @@
         "title": "Give signals and agents a folder for each use case",
         "description": "Section \"Use cases\" of `model-code-and-domain`. Divide `signal-tasks.ts`, the signal and agent methods of `AtelierService`, `task-routing.ts`, `threads.ts`, `source-overview.ts`, and `role-settings.ts` into `application/signals/` and `application/agents/`, one folder for each use case of the table, with its own `ports/` (decision `each-use-case-declares-its-own-ports`) and its tests. Routing, instances, and project files go to `agents/`. Claiming and finishing declare the ports of the table in `model-code-and-domain`, which `agents/` implements. `AtelierService` only passes on to the use cases for now. Add to the architecture check that `application/` follows the arrows through `index.ts`, and that a use case imports no port of another.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -356,7 +347,6 @@
         "title": "Give workspace and extending a folder for each use case",
         "description": "Section \"Use cases\" of `model-code-and-domain`. Divide the rest of `AtelierService` and of `application/` into `application/workspace/` and `application/extending/`, one folder for each use case, with its own `ports/` and tests: `apply-change-set` from `operations/`, `check-versions` with `upgrade-gate.ts` and `core-upgrades.ts`, and `load-playbooks` with the registry. `run-operation` and `validate` go to `application/extending/`, because they reach all areas. `save-record` and `apply-change-set` declare a port for the check before a save, which `extending/` implements. `WorkspaceRepository` is replaced by the ports of the use cases, which the adapters implement. `AtelierService` only puts use cases together. Name the exports of `software-atelier` that are gone, such as `WorkspaceRepository`, in the `extensions` instructions of Core's upgrade entry. Write the folder of a use case and the areas of `application/` in `code-organization.md`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -377,7 +367,6 @@
         "title": "Replace AtelierService with the narrow Atelier interface",
         "description": "Decision `playbooks-get-a-narrow-atelier-interface` and section \"What Playbooks and extensions get\" of `model-code-and-domain`. Add `src/application/index.ts`, with only types and no import of `infrastructure/`, as `software-atelier/application`, with `Atelier` and its methods as the model lists them. `PlaybookServerContext` hands `atelier` to `registerRoutes`. Remove `AtelierService`: the web app, commands, listener, and hub use the use cases, `software-atelier` gives library callers a function that makes an `Atelier` from their adapters, and `test/support/` builds what tests need. `recordAnchor` moves to `model/workspace/`, and the snapshot type comes from the new entry point. Update `package.json` `exports`, `extend-atelier.md`, `architecture.md`, `code-organization.md` (the new entry point), `CHANGELOG.md`, and the `extensions` instructions of the upgrade entry.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -398,7 +387,6 @@
         "title": "Give the Playbook model and application layers with its four areas",
         "description": "Decisions `the-embedded-playbook-has-its-own-layers-and-areas`, `the-playbook-has-four-areas`, and `the-embedded-playbook-has-no-privileges`. Move the rules of `src/playbooks/hyperagentic/` to `model/` and `application/`, each with `chains/`, `decisions/`, `plans/`, `grilling/`, and `playbook/`. Divide the large files by area: templates, schemas, validators, policies, roles, collections, and upgrades; `playbook/` puts them together. Add the use cases of the model's table, one folder each in `application/`, with a port that has only the methods of `Atelier` that it calls; the logic of `server.ts` and the operations moves into them. Where a lower area needs a higher one, it declares a port or takes it as input: `decisions/answer-question` asks `grilling/` whether a running grilling waits for the answer and has it go on, `plans/execute-plan` has `grilling/` mark the grillings of the plan as executed, and the checks of decisions, questions, and plan steps read what an iteration archived of its chains. `start-page.ts` moves inward. `model/` and `application/` import Core only from `software-atelier/model` and `software-atelier/application`. Add to the architecture check the Playbook's arrows (`playbook`, `chains`, `grilling`, `plans`, `decisions`) and its public imports.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "playbook",
         "dependsOn": [
@@ -421,7 +409,6 @@
         "title": "Divide the Playbook's screens and routes by area",
         "description": "Move `client.tsx` and the other `.tsx` files, `server.ts`, and the part of `playbook.ts` that adds its routes to `infrastructure/` of the Playbook, divided like Core's (`web-ui/`, `web-server/`, only what it has code for), with the areas inside. Divide `client.tsx` (about 4,100 lines) by area into modules with narrow interfaces; screens and routes behave as before. The folder of the Playbook keeps only entry files at its top. Update the paths that the build, `package.json`, and documentation name, and describe the Playbook's layout in `code-organization.md`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "playbook",
         "dependsOn": [
@@ -442,7 +429,6 @@
         "title": "Review the areas, use cases, Atelier interface, and Playbook layers",
         "description": "Review the steps from `align-model-areas` to `align-playbook-screens` against `solution-code-and-domain` and `model-code-and-domain`. Check that modules are deep and interfaces narrow, not only that the import check passes: ports as wide as the old repository, `index.ts` files that export everything, and use cases that only pass on are findings. Check that locking, revisions, and all-or-nothing saves survived the split, and that another Playbook or extension can do what the embedded one does.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "reviewer",
         "dependsOn": [
           "align-playbook-screens"
@@ -465,7 +451,6 @@
         "title": "Let commands find the web app and tell which code it runs",
         "description": "Section \"Commands and the web app\" of `model-code-and-domain`, decision `serve-takes-the-next-free-port`. Without `--port`, `serve` takes the next free port and says which. The web app writes its address to `.atelier/.local/web-app.json` and removes it when it ends; a second web app for a workspace does not start. It keeps a content hash of each file that it loaded (Atelier, Playbooks, extensions, the packages they import, also those of `runCli`; check that this works in the standalone program, which has the hashes of Atelier from its build), and answers with its workspace, version, and whether those files changed. A function in `shared/` compares this with the code of the caller and says which is older, as the table of the model says. The routes of Playbooks and extensions read templates and phases again. The controller finds the web app through the file, unless it gets `--port`. This replaces `codeVersion` where the model says so. Commands do not use it yet. Update `cli.md` and `run-agents.md`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -486,7 +471,6 @@
         "title": "Send commands through the web app",
         "description": "Decisions `the-cli-and-the-listener-are-clients-of-the-server`, `a-command-without-the-web-app-stops-and-says-how-to-start-it`, `a-command-stops-if-an-extension-changed`, `a-command-stops-if-the-web-app-runs-other-code`, `no-command-is-exempt-from-stopping`, and `agents-let-atelier-through-their-sandbox`; read \"Commands and the listener use the web server\" on `solution-code-and-domain`. All commands go through the web app, also those of Playbooks and extensions, except `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and the help of Atelier's own commands; `listen` and `export` follow in the next step. A command reads a file that its arguments name, such as `--json <path>`, itself, relative to its own folder, and sends the content. The web app reads no path that a request names, as it writes to none. A change still counts as `cli` and only the browser's as `browser`, and the web app knows whether the command named the initiative. A command ignores `HTTP_PROXY` for the web app, says which extension failed to load, and after a broken connection says that it does not know whether it saved. Without a web app, it checks the version files itself and prints the same upgrade prompt or read error as today, and otherwise says how to start one and that a sandbox may block it. An earlier web app, without this API, can answer on port 4173, but the command cannot tell whose it is. It then says to restart it if it serves this workspace, and otherwise how to start one. `scripts/measure-agent-workflow.ts` and every test that runs a command (one that starts `bin.ts` or calls `startCli`) start a web app from this step on, with a helper in `test/support/`. Among them is `test/docs.test.ts`, which runs the commands of `getting-started.md` and of the extension guide, so the guides say that one has to run. Update the upgrade prompt and `upgrade-a-workspace.md`, `SKILL.md` and `run-agents.md` (sandboxes, containers, VMs, run `atelier` on its own), `cli.md`, `extend-atelier.md` (operations run in the web app, with its folder, environment, and terminal), `architecture.md`, and `CHANGELOG.md`.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -508,7 +492,6 @@
         "title": "Send the listener and export through the web app",
         "description": "Decision `the-listener-waits-for-the-web-app` and the sections on the listener, `export`, and `recovery activate` on `solution-code-and-domain`. `atelier listen` claims through the web app with an id for each claim request, waits without a web app, after an extension changed, or while the web app is older, and ends if it is older itself. It loads no extensions, so `restart-on-fix.ts` goes. `export` gets data and production assets from the web app and writes `--out` itself; the web app writes to no folder that a request names. `recovery activate` works on the files and without the web app: with `--stop` it stops it, also an earlier one, and without it, it refuses while one runs. Give CI an export: a script starts a web app, exports, and stops it, and `export:pages` uses it. If a web app of the workspace runs already, the script exports with that one and leaves it running, because a second one does not start. Update `export-static-site.md`, `extend-atelier.md` (a listener no longer restarts after a fix), `run-agents.md`, `cli.md`, and `AGENTS.md` where it names these processes.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -530,7 +513,6 @@
         "title": "Review the way of commands, listener, and export through the web app",
         "description": "Review `align-web-app`, `align-commands`, and `align-listener-export`. The web app accepts any local request, so look for ways in which an agent could act as the user, write outside its sandbox, or change another workspace. Check lost connections, two web apps, a worktree with the same initiative ids, a listener across a restart, and whether each message says what to do.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "reviewer",
         "dependsOn": [
           "align-listener-export"
@@ -553,7 +535,6 @@
         "title": "Complete the architecture rules and shorten AGENTS.md",
         "description": "Decision `architecture-rules-are-documented-and-agents-md-links-to-them`. Check that `code-organization.md` has every rule of `solution-code-and-domain` and `model-code-and-domain`, each written once, and that it matches the code and `test/architecture.test.ts`. `AGENTS.md` keeps what an agent needs each time: the dotenv rules, where answers about the workspace go, and links that say when to read them (code organization before changing code, the documentation index for the rest). Move the section about processes in Herdr to a how-to for maintainers, with a link to read if `HERDR_ENV` is 1, and add how to run Atelier while you change its data format. Check `architecture.md`, the documentation index, and the changelog.",
         "status": "pending",
-        "note": "This needs \"Move shared test helpers and spanning tests to test/\" first, which was not done.",
         "role": "implementer",
         "dependsOn": [
           "align-review-commands"
@@ -1147,7 +1128,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-29T18:24:13.359Z"
+    "updatedAt": "2026-12-29T18:37:52.574Z"
   },
-  "updatedAt": "2026-12-29T18:24:16.121Z"
+  "updatedAt": "2026-12-29T18:37:52.574Z"
 }

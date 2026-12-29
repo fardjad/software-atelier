@@ -16,7 +16,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createUsageLog } from "../src/infrastructure/agents/usage-log.ts";
 import { localNameOf } from "../src/model/index.ts";
-import { finishCall, startModelService } from "../src/testing/model-service.ts";
+import {
+  finishCall,
+  startModelService,
+} from "../test/support/model-service.ts";
 
 const { values: options } = parseArgs({
   options: {

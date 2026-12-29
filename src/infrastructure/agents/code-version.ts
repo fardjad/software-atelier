@@ -24,7 +24,7 @@ export function codeVersion(dir: string = SOURCE): string {
       const path = join(folder, entry.name);
       if (entry.isDirectory()) {
         // The browser has its own way to get new code.
-        if (entry.name !== "client" && entry.name !== "testing") visit(path);
+        if (entry.name !== "client") visit(path);
       } else if (/(?<!\.test)\.tsx?$/.test(entry.name)) {
         const { size, mtimeMs } = statSync(path);
         hash.update(`${relative(dir, path)}\0${size}\0${mtimeMs}\0`);

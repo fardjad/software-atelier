@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Terminal } from "@xterm/headless";
 import { BUILTIN_SLASH_COMMANDS } from "../../../../node_modules/@earendil-works/pi-coding-agent/dist/core/slash-commands.js";
-import { CORE_ROLES, effectiveSettings } from "../../../model/index.ts";
 import {
   type Answer,
   startModelService,
-} from "../../../testing/model-service.ts";
+} from "../../../../test/support/model-service.ts";
+import { CORE_ROLES, effectiveSettings } from "../../../model/index.ts";
 import type { InstanceProcess } from "../controller.ts";
 import { createStartInstance } from "../instance-process.ts";
 import type { FromInstance, InstanceSetup } from "../protocol.ts";

@@ -15,14 +15,14 @@ import {
   showScreens,
   showWithExtension,
   writeExtension,
-} from "../src/testing/extension.ts";
+} from "../test/support/extension.ts";
 import {
   type Answer,
   finishCall,
   type ModelRequest,
   startModelService,
-} from "../src/testing/model-service.ts";
-import { rewritingExtension } from "../src/testing/pi-extension.ts";
+} from "../test/support/model-service.ts";
+import { rewritingExtension } from "../test/support/pi-extension.ts";
 
 interface Snapshot {
   readonly initiative: { readonly id: string };
@@ -140,7 +140,7 @@ try {
     { cwd: repoRoot, stdout: "ignore", stderr: "inherit" },
   );
   const bundled = await Bun.build({
-    entrypoints: [join(repoRoot, "src/testing/mcp-server.ts")],
+    entrypoints: [join(repoRoot, "test/support/mcp-server.ts")],
     target: "bun",
   });
   await Promise.all([

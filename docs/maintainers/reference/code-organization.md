@@ -53,10 +53,10 @@ Inside this repository a Playbook imports the same public files, such as `../../
 
 ## Names, tests, and checks
 
-- Use glossary terms in types, functions, filenames, commands, routes, and documentation. `src/names.test.ts` rejects old names, and its list of replacements is in `src/testing/old-names.ts`.
-- Keep tests next to the code as `src/<name>.test.ts`. Shared helpers and fixtures live in `src/testing/` and are not published.
-- The architectural checks are in `src/atelier.test.ts`. They guard the Core and Playbook boundary, public-only imports and no filesystem access for Playbooks, Pi isolation, a second custom Playbook, and the uniform record primitives. When you add a boundary or a new area of leakage, add a check there.
-- `src/docs.test.ts` checks the glossary page, links between documentation pages, and the examples in the guides.
+- Use glossary terms in types, functions, filenames, commands, routes, and documentation. `test/names.test.ts` rejects old names, and its list of replacements is in `test/support/old-names.ts`.
+- Keep tests of one file next to the file they test as `<name>.test.ts`. Tests that span several areas or programs live in `test/`, and shared helpers and fixtures live in `test/support/`. None of them are published.
+- The architectural checks are in `test/architecture.test.ts`. They guard the Core and Playbook boundary, layer and I/O rules, public-only imports and no filesystem access for Playbooks, Pi isolation, a second custom Playbook, and the uniform record primitives. When you add a boundary or a new area of leakage, add a check there.
+- `test/docs.test.ts` checks the glossary page, links between documentation pages, and the examples in the guides.
 
 Run these checks before you finish a change:
 

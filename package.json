@@ -45,7 +45,7 @@
   "files": [
     "src",
     "!src/**/*.test.ts",
-    "!src/testing",
+    "!src/**/*.test.tsx",
     "scripts/build-client.ts",
     "dist/client/client.js",
     "dist/client/styles.css",
