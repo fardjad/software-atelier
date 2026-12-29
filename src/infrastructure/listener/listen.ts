@@ -166,7 +166,7 @@ export async function runListener(options: {
         nextStep: {
           initiative: `Add --initiative ${claimed.signal.initiativeId} to every command that reads or changes this initiative.`,
           finish: `atelier finish <task-id>... --claim ${claimed.claimId} --as done|failed|skipped --summary "..."`,
-          waitForUser: `atelier finish <task-id>... --claim ${claimed.claimId} --waits-for questions/<id> (repeat it for several questions)`,
+          waitForUser: `atelier finish <task-id>... --claim ${claimed.claimId} --waits-for <collection>/<id> (repeat it for several records)`,
           finishAll: `atelier signal finish ${claimed.signal.id} --claim ${claimed.claimId} --summary "..."`,
           renew: `atelier signal renew ${claimed.signal.id} --claim ${claimed.claimId}`,
           listenAgain: listenAgainCommand(

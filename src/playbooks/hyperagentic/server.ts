@@ -8,9 +8,9 @@ import {
 } from "../../model/index.ts";
 import { DECISION_RULE } from "./chain-rules.ts";
 import {
-  CHAIN_GAP_SOURCE,
+  CHAIN_GAP_ORIGIN,
+  gapOriginId,
   gapPhase,
-  gapSourceId,
   gapTask,
 } from "./chain-tasks.ts";
 import { chainsOf } from "./chains.ts";
@@ -22,7 +22,7 @@ import {
   dependenciesOf,
   leftBehind,
   openAgain,
-  PLAN_STEP_SOURCE,
+  PLAN_STEP_ORIGIN,
   stepTask,
 } from "./plan-step-tasks.ts";
 import { withAnswer } from "./questions.ts";
@@ -294,8 +294,8 @@ export function registerHyperagenticServerRoutes(
       if (!task || chain.gap?.kind !== gap) {
         return c.json({ error: "The chain changed. Look at it again." }, 409);
       }
-      const busy = await service.listUnfinishedSources(CHAIN_GAP_SOURCE);
-      if (busy.includes(gapSourceId(chain))) return c.json({ sent: false });
+      const busy = await service.listUnfinishedOrigins(CHAIN_GAP_ORIGIN);
+      if (busy.includes(gapOriginId(chain))) return c.json({ sent: false });
       // The sidebar would not show a page in a phase that is turned off.
       const { enabledPhases } = snap.initiative;
       const phase = gapPhase(chain);
@@ -380,7 +380,7 @@ export function registerHyperagenticServerRoutes(
         // A step that is tried again still belongs to its execution. Any other is on its own.
         executionOf: async (id) =>
           body.stepIds
-            ? service.findOpenExecution({ kind: PLAN_STEP_SOURCE, id })
+            ? service.findOpenSeries({ kind: PLAN_STEP_ORIGIN, id })
             : whole,
         maxRounds,
       });
@@ -398,7 +398,7 @@ export function registerHyperagenticServerRoutes(
       const rec = await service.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const before = rec.data as unknown as ExecutablePlan;
-      const busy = await service.listUnfinishedSources(PLAN_STEP_SOURCE);
+      const busy = await service.listUnfinishedOrigins(PLAN_STEP_ORIGIN);
       if (busy.includes(id)) {
         return c.json({ error: "An agent already has this step." }, 409);
       }
@@ -410,8 +410,8 @@ export function registerHyperagenticServerRoutes(
         );
       }
       const { plan, about } = opened;
-      const execution = await service.findOpenExecution({
-        kind: PLAN_STEP_SOURCE,
+      const execution = await service.findOpenSeries({
+        kind: PLAN_STEP_ORIGIN,
         id,
       });
       const isBusy = (step: string) => busy.includes(step);
@@ -451,7 +451,7 @@ async function sendSteps(
 > {
   const { agents } = options;
   const selected = options.stepIds ? new Set(options.stepIds) : null;
-  const busy = new Set(await service.listUnfinishedSources(PLAN_STEP_SOURCE));
+  const busy = new Set(await service.listUnfinishedOrigins(PLAN_STEP_ORIGIN));
   let steps = plan.steps.filter(({ id, status = "pending" }) => {
     if (busy.has(id) || status === "done" || status === "on-hold") {
       return false;
@@ -500,8 +500,8 @@ async function sendSteps(
   if (maxRounds !== undefined) {
     for (const s of steps) {
       if (!isReview(s)) continue;
-      const before = await service.findOpenExecution({
-        kind: PLAN_STEP_SOURCE,
+      const before = await service.findOpenSeries({
+        kind: PLAN_STEP_ORIGIN,
         id: s.id,
       });
       if (!s.rounds || !before || before !== executions.get(s.id)) {
@@ -544,7 +544,7 @@ async function sendSteps(
     const execution = executions.get(s.id);
     tasks.push({
       ...stepTask(plan, s, agents[s.id]),
-      ...(execution ? { execution } : {}),
+      ...(execution ? { series: execution } : {}),
     });
   }
   const signal = await service.emitSignal({

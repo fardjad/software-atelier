@@ -41,7 +41,7 @@ export const PAGE_STATE_HELP: Record<
 > = {
   open: {
     heading: "Open",
-    body: "This page still needs work. For example, it is drifted, a question about it is open, or no step of the plan carries it out.",
+    body: "This page still needs work. For example, it is drifted, waits for a reply, or no step of the plan carries it out.",
   },
   aligned: {
     heading: "Aligned",

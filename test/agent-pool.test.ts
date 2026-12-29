@@ -121,7 +121,7 @@ test("an instance that waits for an answer keeps its place", async () => {
   await until("task", () => editor.taskIds()[0]);
   await editor.call("ask", {
     taskIds: editor.taskIds(),
-    question: { title: "Price", text: "Which?", options: [] },
+    request: { title: "Price", text: "Which?", options: [] },
   });
   await Bun.sleep(100);
   expect(web.ids()).toEqual(["editor-1"]);

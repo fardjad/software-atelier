@@ -1,4 +1,4 @@
-import { CheckCircle2, Loader2, MessageCircleQuestion, X } from "lucide-react";
+import { CheckCircle2, Loader2, MessageCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   inboxKindOf,
@@ -215,13 +215,13 @@ export function AgentActivityBar({
   }
 
   if (shownDone) {
-    // What the finished work asked the user, as long as it is not answered.
+    // What the finished work asked the user, as long as it has no reply.
     const asking = snapshot.inbox.filter(
       (e) => e.signalId === shownDone.id && inboxKindOf(e) === "waiting",
     );
     const asked = asking.flatMap((e) => e.awaits ?? []);
     const isAsking = asked.length > 0;
-    const Icon = isAsking ? MessageCircleQuestion : CheckCircle2;
+    const Icon = isAsking ? MessageCircle : CheckCircle2;
     return (
       <div
         data-atelier-component="agent-activity-bar"

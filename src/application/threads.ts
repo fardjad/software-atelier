@@ -13,9 +13,9 @@ const cut = (text: string) =>
   text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH - 1)}…` : text;
 
 /** The thread that a task belongs to. A comment without a reply is a thread as well. */
-export function threadOf({ thread, source }: NewTask): string | undefined {
+export function threadOf({ thread, origin }: NewTask): string | undefined {
   if (thread) return thread.id;
-  return source?.kind === "comment" ? source.id : undefined;
+  return origin?.kind === "comment" ? origin.id : undefined;
 }
 
 /** What a signal has to say about the thread of its comment. */

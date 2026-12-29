@@ -16,7 +16,7 @@ interface MdastNode {
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 
-/** Standalone Atelier embedded-record placeholders like `[[hyperagentic:question:q1]]`. */
+/** Standalone placeholders like `[[<playbook>:<kind>:<name>]]`. */
 const EMBED_PLACEHOLDER = /^\s*\[\[[a-z0-9-]+:[a-z0-9-]+:[^\]]+\]\]\s*$/i;
 
 function collectNodeText(node: MdastNode, parts: string[]): void {

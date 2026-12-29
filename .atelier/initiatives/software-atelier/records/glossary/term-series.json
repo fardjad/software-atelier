@@ -1,0 +1,14 @@
+{
+  "id": "term-series",
+  "collection": "glossary",
+  "data": {
+    "id": "term-series",
+    "area": "Signals",
+    "term": "Series",
+    "definition": "Tasks that belong together: those sent together and their follow-ups. Their task origin hears when all of them are finished. In Hyperagentic it is called an execution.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T19:45:49.664Z"
+  },
+  "updatedAt": "2026-12-29T19:45:49.664Z"
+}

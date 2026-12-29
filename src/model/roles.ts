@@ -31,7 +31,7 @@ export interface Role {
   readonly editsProjectFiles: boolean;
   readonly systemInstructions: string;
   /**
-   * When other roles should send this one a question. It then works for them in its own context
+   * When other roles should send this one a message. It then works for them in its own context
    * and has no tools that edit project files. It cannot send another one itself.
    */
   readonly answersAgents?: string;
@@ -161,7 +161,7 @@ export const CORE_ROLES: RoleCatalog = {
     {
       id: ASSISTANT_ID,
       name: "Assistant",
-      work: "Chat, questions about the project, and small mixed tasks",
+      work: "Chat, explanations about the project, and small mixed tasks",
       editsProjectFiles: false,
       systemInstructions:
         "You help with whatever the user asks. Answer from the workspace and the project, and say where you found it. If a task needs a decision, ask the user instead of deciding.",

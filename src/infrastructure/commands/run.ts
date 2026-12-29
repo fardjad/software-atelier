@@ -12,11 +12,11 @@ import {
   RecordIdError,
 } from "../../application/initiative-errors.ts";
 import {
-  findSource,
+  findOrigin,
   overviewLine,
-  relatedSources,
+  relatedOrigins,
   resultText,
-} from "../../application/source-overview.ts";
+} from "../../application/origin-overview.ts";
 import {
   computePageRevision,
   type MarkdownPatchHunk,
@@ -46,6 +46,7 @@ import {
   unknownCommand,
 } from "../shared/command-line.ts";
 import type { Values } from "../shared/options.ts";
+import { resultFieldsOf } from "../shared/result-fields.ts";
 import {
   artifactContextText,
   cliList,
@@ -96,20 +97,20 @@ function isTaskResultKind(value: string | undefined): value is TaskResultKind {
   );
 }
 
-/** Reads the result of a check, such as `2=failed: the total is wrong`. */
-function parseCheck(value: string) {
-  const [, number, result, note] =
-    /^(\d+)=(passed|failed|not-run)(?::\s*(.+))?$/s.exec(value) ?? [];
-  if (!number) {
-    throw new Error(
-      `"${value}" is not the result of a check. Use for example 1=passed, or "2=failed: the total is wrong".`,
-    );
-  }
-  return {
-    number: Number(number),
-    result: result as "passed" | "failed" | "not-run",
-    ...(note ? { note } : {}),
-  };
+/** What the options of the result fields report. */
+function resultFieldsIn(
+  service: AtelierService,
+  values: Values,
+): { readonly resultFields?: Readonly<Record<string, unknown>> } {
+  const given = resultFieldsOf(service.playbookRegistry.list()).flatMap(
+    ({ name, option }) => {
+      const typed = option && (values as Record<string, unknown>)[option.name];
+      return option && typed
+        ? [[name, option.parse(typed as readonly string[])] as const]
+        : [];
+    },
+  );
+  return given.length > 0 ? { resultFields: Object.fromEntries(given) } : {};
 }
 
 function parseRecordRef(value: string): RecordRef {
@@ -314,7 +315,7 @@ export async function runCommand(
         !isTaskResultKind(result)
       ) {
         throw new Error(
-          "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> [--next <text>] [--check <number>=<result>]... [--about <step-id>]... | --waits-for <collection>/<id>...)",
+          "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> [--next <text>] [--<result field>]... [--about <origin-id>]... | --waits-for <collection>/<id>...)",
         );
       }
       const agent = await service.stayForNext(values.claim);
@@ -324,7 +325,7 @@ export async function runCommand(
         result,
         ...(values.summary ? { summary: values.summary } : {}),
         ...(values.next ? { next: values.next } : {}),
-        ...(values.check ? { checks: values.check.map(parseCheck) } : {}),
+        ...resultFieldsIn(service, values),
         ...(values.about ? { about: values.about } : {}),
         ...waitingFor(awaited),
       });
@@ -350,21 +351,21 @@ export async function runCommand(
     }
 
     case "result list": {
-      const sources = await service.listSourceOverview();
+      const origins = await service.listOriginOverview();
       const id = args[0];
       const shown = id
-        ? relatedSources(findSource(sources, id), sources)
-        : sources;
+        ? relatedOrigins(findOrigin(origins, id), origins)
+        : origins;
       await print(
         () => JSON.stringify(shown, null, 2),
         () =>
           cliList(view, {
             entries: shown.map(overviewLine),
-            what: "Steps",
+            what: "Origins",
             empty: id
               ? `Nothing is related to "${id}".`
-              : "There are no steps.",
-            more: onCommandLine("For only what is related, name a step."),
+              : "There are no origins.",
+            more: onCommandLine("For only what is related, name an origin."),
           }),
       );
       break;
@@ -374,15 +375,15 @@ export async function runCommand(
       const id = args[0];
       if (!id || (values.file && !values.changes)) {
         throw new Error(
-          "Usage: atelier result get <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]",
+          "Usage: atelier result get <origin-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]",
         );
       }
-      const source = findSource(await service.listSourceOverview(), id);
+      const origin = findOrigin(await service.listOriginOverview(), id);
       if (!values.changes) {
-        console.log(resultText(source));
+        console.log(resultText(origin));
         break;
       }
-      const changes = await service.readSourceChanges(source, values.file);
+      const changes = await service.readOriginChanges(origin, values.file);
       if (changes === null) {
         throw new Error(
           `The changes of "${id}" are not on this machine. Use Git, or read the files.`,

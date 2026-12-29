@@ -12,7 +12,7 @@ import {
   WithAgentChoice,
 } from "../../client.ts";
 import { isTaskFinal, type Page } from "../../model/index.ts";
-import { CHAIN_GAP_SOURCE, gapSourceId, gapTaskLabel } from "./chain-tasks.ts";
+import { CHAIN_GAP_ORIGIN, gapOriginId, gapTaskLabel } from "./chain-tasks.ts";
 import { gapText, PART_LABELS, partText } from "./chain-texts.ts";
 import {
   CHAIN_PARTS,
@@ -172,8 +172,8 @@ function ChainRow({
     .flatMap((s) => s.tasks)
     .find(
       (t) =>
-        t.source?.kind === CHAIN_GAP_SOURCE &&
-        t.source.id === gapSourceId(chain) &&
+        t.origin?.kind === CHAIN_GAP_ORIGIN &&
+        t.origin.id === gapOriginId(chain) &&
         !isTaskFinal(t),
     );
   const label = gapTaskLabel(chain);

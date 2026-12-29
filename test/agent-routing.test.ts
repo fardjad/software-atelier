@@ -173,8 +173,8 @@ const chain = [
 ];
 
 /** What the tests know a task by. */
-const nameOf = ({ source, message }: NewTask) =>
-  source && source.kind !== "comment" ? source.id : message;
+const nameOf = ({ origin, message }: NewTask) =>
+  origin && origin.kind !== "comment" ? origin.id : message;
 
 describe("which agent gets a task", () => {
   test("follows the rules for Auto, and a choice wins", async () => {
@@ -842,17 +842,17 @@ describe("the order of steps", () => {
     await execute();
     await plan("PATCH", "plan/steps/a", { status: "on-hold" });
     expect((await steps()).c).toContain("needs");
-    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
 
     await plan("PATCH", "plan/steps/a", { status: "pending" });
     const { signal } = await execute();
     const first = `${signal?.id}.1`;
     await api("POST", `signals/${signal?.id}/cancel`, { taskId: first });
-    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
 
     await execute();
     await savePlan(chain.slice(1));
-    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
   });
 
   test("a waiting step keeps the ones after it waiting", async () => {
@@ -862,7 +862,7 @@ describe("the order of steps", () => {
     await savePlan(chain);
     await execute();
     await (await claim("implementer"))?.finish("waiting", undefined, "q");
-    expect(await service.listUnfinishedSources("plan-step")).toEqual([
+    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([
       "a",
       "b",
       "c",
@@ -896,14 +896,14 @@ describe("the order of steps", () => {
     await service.releaseSignal(lost?.signal.id ?? "", lost?.claimId);
     expect(await claim()).toBeNull();
     expect((await steps()).b).toContain("needs");
-    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
 
     // The same if its claim expires.
     await execute("a", "b", "c");
     await claim(undefined, undefined, 1);
     await Bun.sleep(5);
     await plan("PATCH", "plan/steps/a", { status: "on-hold" });
-    expect(await service.listUnfinishedSources("plan-step")).toEqual([]);
+    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
   });
 });
 

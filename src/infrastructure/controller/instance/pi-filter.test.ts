@@ -62,6 +62,7 @@ class Console {
         trusted: true,
         models: null,
         helpers: [],
+        resultFields: [],
         tools: [
           {
             name: "atelier_run",

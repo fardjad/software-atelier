@@ -44,7 +44,7 @@ const WARNING = {
 };
 
 /** Agents work without the skills and MCP servers of the project until somebody trusts it. */
-function TrustQuestion({ asks }: { readonly asks: boolean }) {
+function TrustPrompt({ asks }: { readonly asks: boolean }) {
   const answer = (trusted: boolean) =>
     agentsSource.act({ type: "trust-project", trusted });
   return (
@@ -176,7 +176,7 @@ export function AgentsView({ view, snapshot, onNavigate }: AgentsViewProps) {
         </p>
       )}
       {state.trust && state.trust !== "trusted" && (
-        <TrustQuestion asks={state.trust === "asks"} />
+        <TrustPrompt asks={state.trust === "asks"} />
       )}
       {view.instanceId ? (
         <InstanceConsole
@@ -378,7 +378,7 @@ function Instances({
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {t.title}{" "}
                     <span className="at-text-muted text-xs">
-                      {agentName(state, t.roleId)}, {t.source}
+                      {agentName(state, t.roleId)}, {t.origin}
                     </span>
                   </span>
                   <StatusLabel status={t.status} />

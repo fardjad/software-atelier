@@ -4,7 +4,7 @@ import type { Signal, SignalAction, StoredSignal } from "./signals.ts";
 
 /**
  * A task is ready until an agent claims it, and ready again when the claim expires or is
- * released. It waits while a record, such as a question, is not settled. Done, failed, and
+ * released. It waits while an awaited record is not settled. Done, failed, and
  * closed are final. Closed means that there is no result, because the work was withdrawn or
  * nobody tried it.
  */
@@ -12,7 +12,7 @@ export type TaskStatus =
   "ready" | "running" | "waiting" | "done" | "failed" | "closed";
 
 /** What a task was made for. Core knows "comment". Playbooks define other kinds. */
-export interface TaskSource {
+export interface TaskOrigin {
   readonly kind: string;
   readonly id: string;
 }
@@ -63,15 +63,15 @@ export interface NewTask {
   /** The agent that the user chose. Without it, fixed rules decide. */
   readonly chosenAgent?: string;
   /** What the work is for, such as a comment or a plan step. */
-  readonly source?: TaskSource;
-  /** Optional explicit context group for bounded warm context reuse within an execution. */
+  readonly origin?: TaskOrigin;
+  /** Optional explicit context group for bounded warm context reuse within a series. */
   readonly contextGroup?: string;
-  /** Direct dependency source IDs (e.g. plan step IDs) for warm affinity matching. */
+  /** Direct dependency origin IDs (e.g. plan step IDs) for warm affinity matching. */
   readonly dependsOn?: readonly string[];
   /** Set for a reply: the first comment, and the built-in agent that handled the thread last. */
   readonly thread?: TaskThread;
   /** Tasks with the same value were sent to get one thing done, such as a whole plan. */
-  readonly execution?: string;
+  readonly series?: string;
   /** The settled record this reports, so a task that waits for it does not get it twice. */
   readonly announces?: RecordRef;
   /** Built-in agents leave it to an agent that the user runs, unless the user chose one of them. */
@@ -147,9 +147,9 @@ export interface TaskResult {
   readonly next?: string;
   /** Set if Atelier could detect what changed. */
   readonly changes?: ChangeList;
-  /** Set if the source says what has to be true. A check that nobody reported did not run. */
-  readonly checks?: readonly CheckResult[];
-  /** The finished sources that have to be done again, because of what this work found. */
+  /** What the result fields of the origin of the task say, by their names. */
+  readonly resultFields?: ResultFieldValues;
+  /** The finished origins that have to be done again, because of what this work found. */
   readonly about?: readonly string[];
   /** The task that this is the result of. */
   readonly taskId?: string;
@@ -159,11 +159,46 @@ export interface TaskResult {
   readonly at: string;
 }
 
-/** One thing that has to be true when the work is done, and whether an agent found it to be. */
-export interface CheckResult {
-  readonly check: string;
-  readonly result: "passed" | "failed" | "not-run";
-  readonly note?: string;
+export type ResultFieldValues = Readonly<Record<string, unknown>>;
+
+/**
+ * Something that the result of a task has to say besides how it went. A Playbook declares it for a
+ * task origin, and Core passes it on without knowing what it means.
+ */
+export interface ResultField {
+  /** Its name in a result, and of the parameter of the agent tool. */
+  readonly name: string;
+  /** What an agent reports in it, with a description for the agent. */
+  readonly schema: Readonly<Record<string, unknown>>;
+  /** What the agent is told about it with its task. Null if this task has nothing to report. */
+  readonly tell: (
+    originId: string,
+    records: CollectionRecordsMap,
+  ) => string | null;
+  /**
+   * The rule, which runs for each task of the origin that gets a result. Returns what to save, or
+   * undefined to save nothing, or throws an error to refuse the result.
+   */
+  readonly accept: (report: {
+    readonly originId: string;
+    readonly records: CollectionRecordsMap;
+    readonly result: TaskResultKind;
+    /** What the agent reported. Undefined if it reported nothing. */
+    readonly reported: unknown;
+    /** How many tasks get this result at once. */
+    readonly taskCount: number;
+  }) => unknown;
+  /** What a saved value says to the agents that read the result, one line each. */
+  readonly show?: (value: unknown) => readonly string[];
+  /** The option of `atelier finish` that reports it, which can be given several times. */
+  readonly option?: {
+    readonly name: string;
+    /** What follows it, such as `<number>=<result>`. */
+    readonly value: string;
+    /** One line of `atelier --help`. */
+    readonly help: string;
+    readonly parse: (values: readonly string[]) => unknown;
+  };
 }
 
 /** What changed while an agent worked on a task. */
@@ -178,26 +213,28 @@ export interface ChangeList {
 }
 
 /** What other agents can read about finished work. */
-export interface SourceResult {
+export interface OriginResult {
   readonly summary?: string;
   readonly next?: string;
   readonly changes?: ChangeList;
-  readonly checks?: readonly CheckResult[];
+  readonly resultFields?: ResultFieldValues;
+  /** What the result fields say, one line each. Core fills this in. */
+  readonly shown?: readonly string[];
   readonly about?: readonly string[];
   readonly taskId?: string;
 }
 
 /** One line of the overview that agents get about the work of others. */
-export interface SourceOverview {
+export interface OriginOverview {
   readonly id: string;
   readonly title: string;
   readonly status: string;
-  /** Ids of the sources that come first. */
+  /** Ids of the origins that come first. */
   readonly dependsOn: readonly string[];
-  readonly result?: SourceResult;
+  readonly result?: OriginResult;
 }
 
-/** What has to be true before the work on a source can start. */
+/** What has to be true before the work on an origin can start. */
 export interface TaskNeeds {
   /** The kind of work, which decides the agent. */
   readonly role?: string;
@@ -206,8 +243,6 @@ export interface TaskNeeds {
     readonly title: string;
     readonly done: boolean;
   }[];
-  /** What has to be true when the work is done. Its agent reports each result by number. */
-  readonly checks?: readonly string[];
 }
 
 /** What the inbox says about a finished task, instead of the summary of its agent. */
@@ -216,17 +251,17 @@ export type InboxNotice = Pick<InboxEntry, "summary" | "awaits" | "link"> & {
 };
 
 /** Lets a Playbook give work from its own records to agents and save what came of it. */
-export interface TaskSourceHandler {
+export interface TaskOriginHandler {
   readonly kind: string;
-  /** False when the source is gone, or when the user already took care of it. */
+  /** False when the origin is gone, or when the user already took care of it. */
   readonly wantsResult: (
-    sourceId: string,
+    originId: string,
     records: CollectionRecordsMap,
   ) => boolean;
   /** Why an agent has to stop once the result is no longer wanted. */
   readonly withdrawnReason?: string;
   readonly saveResult: (
-    sourceId: string,
+    originId: string,
     result: TaskResult,
     ctx: {
       readonly records: CollectionRecordsMap;
@@ -238,39 +273,41 @@ export interface TaskSourceHandler {
     },
   ) => Promise<void>;
   /**
-   * How the inbox shows that a task of a source is done. It is asked after `saveResult`. Null
+   * How the inbox shows that a task of an origin is done. It is asked after `saveResult`. Null
    * means that there is no entry, and undefined means the usual one. A task that was not done
    * always has the usual one.
    */
   readonly inboxNotice?: (
-    sourceId: string,
+    originId: string,
     records: CollectionRecordsMap,
   ) => InboxNotice | null | undefined;
-  /** The collection that the sources are in. Saving a result changes it. */
+  /** What a result of its tasks says besides done, failed, or skipped. */
+  readonly resultFields?: readonly ResultField[];
+  /** The collection that the origins are in. Saving a result changes it. */
   readonly collection?: string;
-  /** What a source needs. Without this, Auto chooses the agent by the action. */
+  /** What an origin needs. Without this, Auto chooses the agent by the action. */
   readonly needs?: (
-    sourceId: string,
+    originId: string,
     records: CollectionRecordsMap,
   ) => TaskNeeds;
   /** Where the work comes from, such as the problem that it solves. The agent gets it as context. */
   readonly background?: (
-    sourceId: string,
+    originId: string,
     state: {
       readonly records: CollectionRecordsMap;
       readonly pages: readonly Page[];
     },
   ) => string | null;
-  /** Lets agents see each other's work: each source, with its result. */
+  /** Lets agents see each other's work: each origin, with its result. */
   readonly overview?: (
     records: CollectionRecordsMap,
-  ) => readonly SourceOverview[];
+  ) => readonly OriginOverview[];
   /**
    * What has to happen by itself after an agent finished a task as failed, such as sending its
-   * findings back. The tasks belong to the same execution. Those that wait for them stay open.
+   * findings back. The tasks belong to the same series. Those that wait for them stay open.
    */
   readonly afterFailure?: (
-    sourceId: string,
+    originId: string,
     ctx: {
       readonly records: CollectionRecordsMap;
       readonly upsertRecord: (
@@ -278,21 +315,21 @@ export interface TaskSourceHandler {
         id: string,
         data: Readonly<Record<string, unknown>>,
       ) => Promise<void>;
-      /** Who had the last task of a source of this kind. */
-      readonly agentOf: (sourceId: string) => string | undefined;
-      /** Whether a source of this kind has an unfinished task. */
-      readonly isBusy: (sourceId: string) => boolean;
+      /** Who had the last task of an origin of this kind. */
+      readonly agentOf: (originId: string) => string | undefined;
+      /** Whether an origin of this kind has an unfinished task. */
+      readonly isBusy: (originId: string) => boolean;
     },
   ) => Promise<readonly NewTask[]>;
   /**
-   * The last task of an execution, once none of its tasks is unfinished. No agent sees that end if
-   * several of them shared the work. Core sets the id of its source to the execution.
+   * The last task of a series, once none of its tasks is unfinished. No agent sees that end if
+   * several of them shared the work. Core sets the id of its origin to the series.
    */
-  readonly afterExecution?: (
-    execution: string,
+  readonly afterSeries?: (
+    series: string,
     records: CollectionRecordsMap,
   ) => NewTask | null;
-  /** Set to false if finishing the whole signal says nothing about a single source. */
+  /** Set to false if finishing the whole signal says nothing about a single origin. */
   readonly finishesWithSignal?: boolean;
 }
 
@@ -309,12 +346,12 @@ export interface TaskDelivery extends NewTask {
   readonly thread?: TaskThread & {
     readonly earlier?: string;
   };
-  /** The results this work builds on, and one line for each other related source. */
+  /** The results this work builds on, and one line for each other related origin. */
   readonly context?: string;
-  /** Ids of the sources that have to be done first. */
+  /** Ids of the origins that have to be done first. */
   readonly dependsOn?: readonly string[];
-  /** What has to be true when it is done. The result names each one by its number, from 1. */
-  readonly checks?: readonly string[];
+  /** What the agent is told about the result fields that it has to report, by their names. */
+  readonly resultFields?: Readonly<Record<string, string>>;
   /** Authoritative effective work role for this claimed task (e.g. `reviewer`), regardless of assigned agent. */
   readonly effectiveRole?: string;
 }
@@ -344,11 +381,11 @@ export function asNewTask(task: NewTask): NewTask {
     ...(task.target ? { target: task.target } : {}),
     ...(task.metadata ? { metadata: task.metadata } : {}),
     ...(task.chosenAgent ? { chosenAgent: task.chosenAgent } : {}),
-    ...(task.source ? { source: task.source } : {}),
+    ...(task.origin ? { origin: task.origin } : {}),
     ...(task.contextGroup ? { contextGroup: task.contextGroup } : {}),
     ...(task.dependsOn?.length ? { dependsOn: task.dependsOn } : {}),
     ...(task.thread ? { thread: task.thread } : {}),
-    ...(task.execution ? { execution: task.execution } : {}),
+    ...(task.series ? { series: task.series } : {}),
     ...(task.announces ? { announces: task.announces } : {}),
     ...(task.forExternalAgent ? { forExternalAgent: true } : {}),
     ...(task.autoRule ? { autoRule: task.autoRule } : {}),

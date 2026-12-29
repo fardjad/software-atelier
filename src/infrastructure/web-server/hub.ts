@@ -126,9 +126,9 @@ const foundSchema = z.object({
   servers: z.record(z.string(), z.array(z.string()).nullable()).exactOptional(),
 });
 const affinitySchema = z.object({
-  execution: z.string().min(1),
+  series: z.string().min(1),
   contextGroup: z.string().min(1).exactOptional(),
-  afterStepId: z.string().min(1).exactOptional(),
+  afterOriginId: z.string().min(1).exactOptional(),
 });
 const threadsSchema = z.object({
   /** Only replies in these threads. */
@@ -149,15 +149,7 @@ const finishSchema = z.object({
   result: z.enum(["done", "failed", "skipped", "waiting"]),
   summary: z.string().exactOptional(),
   next: z.string().exactOptional(),
-  checks: z
-    .array(
-      z.object({
-        number: z.number().int(),
-        result: z.enum(["passed", "failed", "not-run"]),
-        note: z.string().exactOptional(),
-      }),
-    )
-    .exactOptional(),
+  resultFields: z.record(z.string(), z.unknown()).exactOptional(),
   about: z.array(z.string()).exactOptional(),
   waitsFor: z
     .object({ collection: z.string(), id: z.string() })
@@ -182,7 +174,7 @@ const messagesIn = (input: unknown): readonly UserMessage[] =>
       ),
     })
     .safeParse(input).data?.messages ?? [];
-const questionSchema = z.object({
+const userRequestSchema = z.object({
   title: z.string().min(1),
   text: z.string().min(1),
   options: z
@@ -200,11 +192,12 @@ const askSchema = z.object({
   taskIds: z.array(z.string()).min(1),
   claimForMs: z.number().int().positive(),
   id: z.string().optional(),
-  question: questionSchema.optional(),
-  more: z.array(questionSchema).default([]),
+  request: userRequestSchema.optional(),
+  more: z.array(userRequestSchema).default([]),
   pages: z.array(z.string()).default([]),
 });
 const answerSchema = z.object({
+  collection: z.string().min(1),
   id: z.string(),
   selected: z.array(z.number().int().min(0)),
   text: z.string(),
@@ -451,15 +444,23 @@ export function createAgentHub(options: {
     const room = roomOf(localName);
     await room.loaded;
     await service.inInitiative(localName, async () => {
-      const [catalog, settings, waiting, known, operations, config] =
-        await Promise.all([
-          service.listRoles(),
-          service.listRoleSettings(),
-          service.listWaitingForAgents(),
-          service.getKnownTools(),
-          service.listOperations(),
-          service.getInitiative(),
-        ]);
+      const [
+        catalog,
+        settings,
+        waiting,
+        known,
+        operations,
+        config,
+        resultFields,
+      ] = await Promise.all([
+        service.listRoles(),
+        service.listRoleSettings(),
+        service.listWaitingForAgents(),
+        service.getKnownTools(),
+        service.listOperations(),
+        service.getInitiative(),
+        service.listResultFields(),
+      ]);
       // Last, because it can change while the rest is read.
       const usage = await usageLog.read(localName);
       room.usage = usage;
@@ -474,13 +475,17 @@ export function createAgentHub(options: {
         ...(sourceDir ? { sourceDir } : {}),
         ...(problem ? { dayProblem: problem } : {}),
         tools: [...ATELIER_TOOLS, ...operations.map(operationTool)],
+        resultFields: resultFields.map(({ name, schema }) => ({
+          name,
+          schema,
+        })),
       };
       room.known = known;
       room.waiting = waiting.map((task) => ({
         id: task.id,
         roleId: task.agent,
         title: task.title,
-        source: task.source,
+        origin: task.origin,
         status: task.status,
         ...(task.reason ? { reason: task.reason } : {}),
         tasks: [{ id: task.id, label: task.title, status: "open" as const }],
@@ -631,18 +636,32 @@ export function createAgentHub(options: {
         return committing === own;
       },
       ask: async (input) => {
-        const { question, id, ...rest } = askSchema.parse(input);
-        if (!question && !id) throw new Error("There is no question.");
-        return service.ask({
+        const { request, id, ...rest } = askSchema.parse(input);
+        if (!request && !id) throw new Error("There is no request.");
+        const saved = await service.ask({
           ...rest,
-          ...(id ? { id } : question ? { question } : {}),
+          ...(id ? { id } : request ? { userRequest: request } : {}),
         });
+        return {
+          id: saved.id,
+          collection: saved.collection,
+          request: saved.userRequest,
+          ...(saved.more
+            ? {
+                more: saved.more.map((one) => ({
+                  id: one.id,
+                  request: one.userRequest,
+                })),
+              }
+            : {}),
+          ...(saved.answer ? { answer: saved.answer } : {}),
+        };
       },
       answer: async (input) => {
-        const { id, ...own } = answerSchema.parse(input);
-        await service.answerQuestion(id, own);
+        const { collection, id, ...own } = answerSchema.parse(input);
+        await service.reply(collection, id, own);
       },
-      /** Gives an instance its tasks back once their question has an answer. */
+      /** Gives an instance its tasks back once their awaited record has a reply. */
       continue: async (input) => {
         const { agent, instance, claimForMs, taskIds } =
           continueSchema.parse(input);
@@ -661,7 +680,7 @@ export function createAgentHub(options: {
           answer:
             answers.length > 0
               ? await service.readAnswers(answers)
-              : "The question was deleted.",
+              : "The awaited record was deleted.",
         };
       },
       message: async (input) => {

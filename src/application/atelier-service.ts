@@ -3,11 +3,13 @@ import {
   type ActiveAgents,
   type ArchivedPhaseSnapshot,
   type ArtifactId,
-  type AskedQuestion,
   AtelierSearchIndex,
+  type AwaitedRecordSupport,
   anchorInSavedPage,
   applyMarkdownPatches,
   assertRevision,
+  awaitedRecordOf,
+  awaitedRecordSupports,
   buildSearchRecords,
   type ChangeOrigin,
   type ChangeSet,
@@ -38,6 +40,7 @@ import {
   type InitiativeSummary,
   type Iteration,
   type IterationPage,
+  isAwaitedRecordSettled,
   isSignalClaimExpired,
   isTaskFinal,
   type MarkdownPatchHunk,
@@ -47,6 +50,7 @@ import {
   type Operation,
   type OperationConflict,
   type OperationResult,
+  type OriginOverview,
   type OwnedOperation,
   type Page,
   type PageTemplate,
@@ -56,8 +60,8 @@ import {
   type Playbook,
   type PlaybookBundle,
   pageArtifactId,
-  type QuestionSupport,
   type RecordedMeasure,
+  type ResultField,
   type RoleCatalog,
   type RoleSettings,
   readableIdFrom,
@@ -71,15 +75,18 @@ import {
   type SearchScopeFilter,
   type Signal,
   type SignalTarget,
-  type SourceOverview,
   type StoredImpact,
   selectRelevantCollectionRecords,
   startingPage,
   suggestIteration,
-  type TaskSource,
+  type TaskOrigin,
   threadOf,
   toIterationPage,
   type UserMessage,
+  type UserReply,
+  type UserRequest,
+  type UserRequestSupport,
+  userRequestSupportOf,
   type ValidationReport,
   validatorsOf,
   waitingFor,
@@ -465,6 +472,13 @@ export class AtelierService {
     return this.#registry.operations(playbookId);
   }
 
+  /** The result fields of the task origins of this initiative's Playbook. */
+  async listResultFields(): Promise<readonly ResultField[]> {
+    const { playbookId } = await this.#repo.getInitiative();
+    const origins = this.#getActiveBundle(playbookId)?.taskOrigins ?? [];
+    return origins.flatMap((origin) => origin.resultFields ?? []);
+  }
+
   /** The settings of every role, with your own choices and where each value comes from. */
   listRoleSettings(): Promise<Readonly<Record<string, EffectiveSettings>>> {
     return this.readTogether(() => this.#roleSettings());
@@ -652,9 +666,9 @@ export class AtelierService {
         },
         sendTask: (item) => this.#tasks.emitOnce(item),
         listTasks: () => this.#tasks.listTasks(),
-        noteSaved: (source, ids) => this.#tasks.noteSaved(source, ids),
-        noteAligned: (source, aligned) =>
-          this.#tasks.noteAligned(source, aligned),
+        noteSaved: (origin, ids) => this.#tasks.noteSaved(origin, ids),
+        noteAligned: (origin, aligned) =>
+          this.#tasks.noteAligned(origin, aligned),
         reconcile: async (alignments) => {
           const snap = await this.getSnapshot();
           await this.#repo.saveDependencyBaseline(
@@ -799,7 +813,9 @@ export class AtelierService {
               const record = records[ref.collection]?.find(
                 (r) => r.id === ref.id,
               );
-              return record && !bundle?.isRecordSettled?.(record);
+              if (!record) return false;
+              const support = awaitedRecordOf(bundle, ref.collection);
+              return !support || !isAwaitedRecordSettled(support, record);
             }),
           }
         : entry,
@@ -1592,7 +1608,7 @@ export class AtelierService {
           message: c.body,
           ...(c.agent ? { chosenAgent: c.agent } : {}),
           ...threadFor(comments, c),
-          source: { kind: "comment", id: c.id },
+          origin: { kind: "comment", id: c.id },
           ...(c.context ? { metadata: { context: c.context } } : {}),
         })),
       });
@@ -1618,19 +1634,19 @@ export class AtelierService {
     return this.#change(() => this.#tasks.emit(input));
   }
 
-  /** True if a task continues once an agent receives this record, such as an answered question. */
+  /** True if a task continues once an agent receives this record, such as an awaited record with a reply. */
   async isAwaited(collection: string, id: string): Promise<boolean> {
     return this.#tasks.isAwaited({ collection, id });
   }
 
-  /** Ids of the sources of this kind that an agent has, or can still pick up. */
-  async listUnfinishedSources(kind: string): Promise<readonly string[]> {
-    return this.#tasks.unfinishedSources(kind);
+  /** Ids of the origins of this kind that an agent has, or can still pick up. */
+  async listUnfinishedOrigins(kind: string): Promise<readonly string[]> {
+    return this.#tasks.unfinishedOrigins(kind);
   }
 
-  /** The execution that a source still belongs to, because its last task was not done. */
-  async findOpenExecution(source: TaskSource): Promise<string | undefined> {
-    return this.#tasks.openExecution(source);
+  /** The series that an origin still belongs to, because its last task was not done. */
+  async findOpenSeries(origin: TaskOrigin): Promise<string | undefined> {
+    return this.#tasks.openSeries(origin);
   }
 
   /**
@@ -2016,30 +2032,34 @@ export class AtelierService {
   }
 
   /**
-   * Saves a question of an agent for the user, and lets the tasks wait for the answer. With `id`,
-   * they wait for a question that somebody asked already. `answer` is set if there is one already,
-   * and then the tasks go on. With `more`, they wait until all questions have an answer.
+   * Saves what an agent asks the user, and lets the tasks wait for the reply. With `id`, they wait
+   * for a record that somebody asked already. `answer` is set if there is one already, and then
+   * the tasks go on. With `more`, they wait until all of them have a reply.
    */
   async ask(input: {
     readonly claimId: string;
     readonly taskIds: readonly string[];
     readonly claimForMs?: number;
-    readonly question?: AskedQuestion;
-    readonly more?: readonly AskedQuestion[];
+    readonly userRequest?: UserRequest;
+    readonly request?: UserRequest;
+    readonly more?: readonly UserRequest[];
     readonly id?: string;
     readonly pages: readonly string[];
   }): Promise<{
     readonly id: string;
     readonly collection: string;
-    readonly question: AskedQuestion;
+    readonly userRequest: UserRequest;
+    readonly request: UserRequest;
     readonly more?: readonly {
       readonly id: string;
-      readonly question: AskedQuestion;
+      readonly userRequest: UserRequest;
+      readonly request: UserRequest;
     }[];
     readonly answer?: string;
   }> {
-    const { claimId, taskIds, claimForMs, question, more = [], pages } = input;
-    const support = await this.#questions();
+    const { claimId, taskIds, claimForMs, more = [], pages } = input;
+    const userRequest = input.userRequest ?? input.request;
+    const support = await this.#userRequests();
     const { collection } = support;
     const lost = (await this.checkTasks(claimId, taskIds)).find((t) => !t.held);
     if (lost) throw new Error(lost.reason ?? `You do not have "${lost.id}".`);
@@ -2049,14 +2069,18 @@ export class AtelierService {
       }
     }
     const id = input.id ?? makeId("q");
-    if (question) {
-      await this.upsertRecord(collection, support.create(question), id);
+    if (userRequest) {
+      await this.upsertRecord(collection, support.create(userRequest), id);
     }
-    const others: { id: string; question: AskedQuestion }[] = [];
+    const others: {
+      id: string;
+      userRequest: UserRequest;
+      request: UserRequest;
+    }[] = [];
     for (const other of more) {
       const otherId = makeId("q");
       await this.upsertRecord(collection, support.create(other), otherId);
-      others.push({ id: otherId, question: other });
+      others.push({ id: otherId, userRequest: other, request: other });
     }
     const { answer, answers } = await this.finishTasks({
       claimId,
@@ -2069,11 +2093,13 @@ export class AtelierService {
       ...(claimForMs ? { claimForMs } : {}),
     });
     const record = await this.getRecord(collection, id);
-    if (!record) throw new Error(`There is no question "${id}".`);
+    if (!record) throw new Error(`There is no record "${collection}/${id}".`);
+    const savedRequest = support.read(record);
     return {
       id,
       collection,
-      question: support.read(record),
+      userRequest: savedRequest,
+      request: savedRequest,
       ...(others.length > 0 ? { more: others } : {}),
       ...(answer
         ? { answer: await this.readAnswers(answers ?? [answer]) }
@@ -2081,30 +2107,45 @@ export class AtelierService {
     };
   }
 
-  /** Saves what the user answered. Whoever waits for it can go on. */
-  async answerQuestion(
-    id: string,
-    answer: { readonly selected: readonly number[]; readonly text: string },
+  /** Saves what the user replied. Whoever waits for the record can go on. */
+  async reply(collection: string, id: string, reply: UserReply): Promise<void>;
+  async reply(id: string, reply: UserReply): Promise<void>;
+  async reply(
+    collectionOrId: string,
+    idOrReply: string | UserReply,
+    maybeReply?: UserReply,
   ): Promise<void> {
-    const support = await this.#questions();
+    const [collection, id, reply] =
+      typeof idOrReply === "string"
+        ? [collectionOrId, idOrReply, maybeReply as UserReply]
+        : [(await this.#userRequests()).collection, collectionOrId, idOrReply];
+    const support = await this.#supportOf(collection);
     await this.runExclusive(async () => {
-      const record = await this.getRecord(support.collection, id);
-      if (!record) throw new Error(`There is no question "${id}".`);
-      const bundle = this.#getActiveBundle(
-        (await this.getSnapshot()).playbook.id,
-      );
-      if (bundle?.isRecordSettled?.(record)) {
-        throw new Error("This question has an answer already.");
+      const record = await this.getRecord(collection, id);
+      if (!record) throw new Error(`There is no record "${collection}/${id}".`);
+      if (isAwaitedRecordSettled(support, record)) {
+        throw new Error("This record has a reply already.");
       }
-      if (answer.selected.length === 0 && !answer.text.trim()) {
-        throw new Error("The answer is empty.");
+      if (reply.selected.length === 0 && !reply.text.trim()) {
+        throw new Error("The reply is empty.");
       }
-      await this.upsertRecord(
-        support.collection,
-        support.answer(record, answer),
-        id,
-      );
+      await this.upsertRecord(collection, support.reply(record, reply), id);
     });
+  }
+
+  /** Another name for `reply`, for callers that say answer. */
+  async answer(collection: string, id: string, reply: UserReply): Promise<void>;
+  async answer(id: string, reply: UserReply): Promise<void>;
+  async answer(
+    collectionOrId: string,
+    idOrReply: string | UserReply,
+    maybeReply?: UserReply,
+  ): Promise<void> {
+    if (typeof idOrReply === "string") {
+      await this.reply(collectionOrId, idOrReply, maybeReply as UserReply);
+    } else {
+      await this.reply(collectionOrId, idOrReply);
+    }
   }
 
   /** The ids of the tasks of all initiatives that are not finished, failed, or withdrawn. */
@@ -2122,36 +2163,70 @@ export class AtelierService {
     return this.#tasks.whyGone(taskIds);
   }
 
-  /** The answers to questions in the words of the user. */
+  /** The replies in the words of the user. */
   async readAnswers(records: readonly CollectionRecord[]): Promise<string> {
-    const support = await this.#questions();
     const [first, ...others] = records;
-    if (first && others.length === 0) return support.answerText(first);
-    return records
-      .map((r) => `- ${support.read(r).title}: ${support.answerText(r)}`)
-      .join("\n");
+    if (first && others.length === 0) {
+      return (await this.#supportOf(first.collection)).replyText(first);
+    }
+    const lines: string[] = [];
+    for (const record of records) {
+      const support = await this.#supportOf(record.collection);
+      lines.push(
+        `- ${support.read(record).title}: ${support.replyText(record)}`,
+      );
+    }
+    return lines.join("\n");
   }
 
-  async #questions(): Promise<QuestionSupport> {
+  /** Another name for `readAnswers`, for callers that say replies. */
+  readReplies(records: readonly CollectionRecord[]): Promise<string> {
+    return this.readAnswers(records);
+  }
+
+  async #supportOf(
+    collection: string,
+  ): Promise<
+    AwaitedRecordSupport & UserRequestSupport & { readonly collection: string }
+  > {
     const { playbook } = await this.getSnapshot();
-    const support = this.#getActiveBundle(playbook.id)?.questions;
-    if (support) return support;
+    const all = awaitedRecordOf(this.#getActiveBundle(playbook.id), collection);
+    const support = userRequestSupportOf(all);
+    if (all && support) {
+      return { ...all, collection: all.collection ?? collection, ...support };
+    }
     throw new Error(
-      "The Playbook of this initiative has no questions, so nothing can wait for one. Finish the task as skipped, and say what you need to know.",
+      `The Playbook of this initiative does not say what a reply to "${collection}" saves. Finish the task as skipped, and say what you need to know.`,
     );
   }
 
-  /** What others did or do, for the sources that agents can read about. */
-  listSourceOverview(): Promise<readonly SourceOverview[]> {
+  async #userRequests(
+    collection?: string,
+  ): Promise<UserRequestSupport & { readonly collection: string }> {
+    if (collection) return this.#supportOf(collection);
+    const { playbook } = await this.getSnapshot();
+    const bundle = this.#getActiveBundle(playbook.id);
+    for (const all of awaitedRecordSupports(bundle)) {
+      const support = userRequestSupportOf(all);
+      if (support)
+        return { ...all, collection: all.collection ?? "", ...support };
+    }
+    throw new Error(
+      "The Playbook of this initiative has no awaited record that an agent can ask about, so nothing can wait for one. Finish the task as skipped, and say what you need to know.",
+    );
+  }
+
+  /** What others did or do, for the origins that agents can read about. */
+  listOriginOverview(): Promise<readonly OriginOverview[]> {
     return this.readTogether(() => this.#tasks.overview());
   }
 
-  /** The changes of a source, or of one file, page, or record. Null if they are not here. */
-  async readSourceChanges(
-    source: SourceOverview,
+  /** The changes of an origin, or of one file, page, or record. Null if they are not here. */
+  async readOriginChanges(
+    origin: OriginOverview,
     only?: string,
   ): Promise<string | null> {
-    const taskId = source.result?.taskId;
+    const taskId = origin.result?.taskId;
     return (taskId && (await this.#changes?.read(taskId, only))) ?? null;
   }
 
@@ -2449,7 +2524,7 @@ export class AtelierService {
           .filter((t) => t.status === "running")
           .flatMap((t) => {
             const ids: string[] = [];
-            if (t.source?.kind === "comment") ids.push(t.source.id);
+            if (t.origin?.kind === "comment") ids.push(t.origin.id);
             if (typeof t.metadata?.commentId === "string") {
               ids.push(t.metadata.commentId);
             }

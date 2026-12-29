@@ -8,47 +8,47 @@ import {
   pageArtifactId,
   recordArtifactId,
   type Task,
-  type TaskSource,
-  type TaskSourceHandler,
+  type TaskOrigin,
+  type TaskOriginHandler,
 } from "../../model/index.ts";
 import type { Decision } from "./schemas.ts";
 
-const DECISION_SOURCE = "decision";
-/** A source of its own, so that applying the decision later is separate work. */
-const CORRECTION_SOURCE = "decision-correction";
+const DECISION_ORIGIN = "decision";
+/** An origin of its own, so that applying the decision later is separate work. */
+const CORRECTION_ORIGIN = "decision-correction";
 
 /** A new verdict needs a new approval, so its time says which version of the decision it is. */
-const sourceIdOf = (id: string, { approval }: Partial<Decision>): string =>
+const originIdOf = (id: string, { approval }: Partial<Decision>): string =>
   `${id}@${approval?.at ?? ""}`;
 
-const decisionIdOf = (sourceId: string): string =>
-  sourceId.slice(0, sourceId.lastIndexOf("@"));
+const decisionIdOf = (originId: string): string =>
+  originId.slice(0, originId.lastIndexOf("@"));
 
-/** The source of the task that applies this version of a decision. */
-export const decisionSource = ({
+/** The origin of the task that applies this version of a decision. */
+export const decisionOrigin = ({
   id,
   data,
-}: Pick<CollectionRecord, "id" | "data">): TaskSource => ({
-  kind: DECISION_SOURCE,
-  id: sourceIdOf(id, data),
+}: Pick<CollectionRecord, "id" | "data">): TaskOrigin => ({
+  kind: DECISION_ORIGIN,
+  id: originIdOf(id, data),
 });
 
-/** The source of the task that corrects pages with an earlier version of this one. */
-export const correctionSource = ({
+/** The origin of the task that corrects pages with an earlier version of this one. */
+export const correctionOrigin = ({
   id,
   data,
-}: Pick<CollectionRecord, "id" | "data">): TaskSource => ({
-  kind: CORRECTION_SOURCE,
-  id: sourceIdOf(id, data),
+}: Pick<CollectionRecord, "id" | "data">): TaskOrigin => ({
+  kind: CORRECTION_ORIGIN,
+  id: originIdOf(id, data),
 });
 
-/** True if a task of this source is not finished yet. */
+/** True if a task of this origin is not finished yet. */
 export const hasOpenTask = (
   tasks: readonly Task[],
-  { kind, id }: TaskSource,
+  { kind, id }: TaskOrigin,
 ): boolean =>
   tasks.some(
-    (t) => t.source?.kind === kind && t.source.id === id && !isTaskFinal(t),
+    (t) => t.origin?.kind === kind && t.origin.id === id && !isTaskFinal(t),
   );
 
 /**
@@ -67,10 +67,10 @@ export function pagesWithEarlierVersion(
 ): readonly string[] {
   const on = recordArtifactId("decisions", decision);
   const work = state.tasks.filter(
-    ({ source }) =>
-      (source?.kind === DECISION_SOURCE ||
-        source?.kind === CORRECTION_SOURCE) &&
-      decisionIdOf(source.id) === decision,
+    ({ origin }) =>
+      (origin?.kind === DECISION_ORIGIN ||
+        origin?.kind === CORRECTION_ORIGIN) &&
+      decisionIdOf(origin.id) === decision,
   );
   // Most decisions have no tasks, and the list of decisions asks this for each one.
   if (work.length === 0) return [];
@@ -86,7 +86,7 @@ export function pagesWithEarlierVersion(
           done.status === "done" &&
           done.aligned?.[page] !== undefined &&
           (i > at ||
-            (done.source?.id === stopped.source?.id &&
+            (done.origin?.id === stopped.origin?.id &&
               done.aligned[page] === has)),
       );
     const left = work.some(
@@ -133,7 +133,7 @@ export function decisionTask(
     phase: "discuss",
     target: { kind: "decision", id, label: title },
     message: `${accepted} ${work} ${PROBLEMS}`,
-    source: earlierOnly ? correctionSource(decision) : decisionSource(decision),
+    origin: earlierOnly ? correctionOrigin(decision) : decisionOrigin(decision),
     ...(agent ? { chosenAgent: agent } : {}),
     metadata: {
       decisionId: id,
@@ -143,20 +143,20 @@ export function decisionTask(
 }
 
 /** Stops the work on a decision when it changes. A record save never sends new work. */
-const stopsWhenChanged = (kind: string): TaskSourceHandler => ({
+const stopsWhenChanged = (kind: string): TaskOriginHandler => ({
   kind,
   withdrawnReason: "The decision changed or is no longer accepted.",
-  wantsResult: (sourceId: string, records: CollectionRecordsMap) => {
+  wantsResult: (originId: string, records: CollectionRecordsMap) => {
     const decision = records.decisions?.find(
-      (r) => r.id === decisionIdOf(sourceId),
+      (r) => r.id === decisionIdOf(originId),
     );
     return (
       decision?.data.status === "accepted" &&
-      sourceIdOf(decision.id, decision.data) === sourceId
+      originIdOf(decision.id, decision.data) === originId
     );
   },
   saveResult: async () => {},
 });
 
-export const decisionTasks = stopsWhenChanged(DECISION_SOURCE);
-export const decisionCorrections = stopsWhenChanged(CORRECTION_SOURCE);
+export const decisionTasks = stopsWhenChanged(DECISION_ORIGIN);
+export const decisionCorrections = stopsWhenChanged(CORRECTION_ORIGIN);

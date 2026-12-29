@@ -6,16 +6,22 @@ import {
   pageArtifactId,
   recordArtifactId,
   type Signal,
+  type TaskOriginHandler,
   type TaskResult,
-  type TaskSourceHandler,
   waitingFor,
 } from "../../model/index.ts";
 import { discussionsOf, modelsOf } from "./chains.ts";
+import { checksField } from "./checks.ts";
 import { isReview } from "./plan-review.ts";
-import type { Decision, ExecutablePlan, PlanStep } from "./schemas.ts";
+import type {
+  CheckResult,
+  Decision,
+  ExecutablePlan,
+  PlanStep,
+} from "./schemas.ts";
 
-export const PLAN_STEP_SOURCE = "plan-step";
-export const PLAN_REPORT_SOURCE = "plan-report";
+export const PLAN_STEP_ORIGIN = "plan-step";
+export const PLAN_REPORT_ORIGIN = "plan-report";
 
 /** The tasks of the steps of a plan that are not over, by the id of the step. */
 export const openStepTasks = (
@@ -27,8 +33,8 @@ export const openStepTasks = (
       .filter((s) => s.initiativeId === initiativeId)
       .flatMap((s) => s.tasks)
       .flatMap((t) =>
-        t.source?.kind === PLAN_STEP_SOURCE && !isTaskFinal(t)
-          ? [[t.source.id, t] as const]
+        t.origin?.kind === PLAN_STEP_ORIGIN && !isTaskFinal(t)
+          ? [[t.origin.id, t] as const]
           : [],
       ),
   );
@@ -46,11 +52,12 @@ export const actionableStepsOf = (
   });
 
 /** Saves what came of the work on a plan step in the plan. */
-export const planStepTasks: TaskSourceHandler = {
-  kind: PLAN_STEP_SOURCE,
+export const planStepTasks: TaskOriginHandler = {
+  kind: PLAN_STEP_ORIGIN,
   // Finishing a whole signal does not say that each of its steps is done.
   finishesWithSignal: false,
   collection: "plan",
+  resultFields: [checksField],
 
   needs: (stepId, records) => {
     const plan = planOf(records.plan);
@@ -58,7 +65,6 @@ export const planStepTasks: TaskSourceHandler = {
     return {
       ...(step?.role ? { role: step.role } : {}),
       dependencies: dependenciesOf(plan, stepId),
-      ...(step?.acceptance?.length ? { checks: step.acceptance } : {}),
     };
   },
 
@@ -112,7 +118,7 @@ export const planStepTasks: TaskSourceHandler = {
         status: status === "pending" ? "todo" : status,
         dependsOn,
         ...(result || status === "done"
-          ? { result: { ...(note ? { summary: note } : {}), ...result } }
+          ? { result: originResult(note, result) }
           : {}),
       }),
     );
@@ -164,15 +170,15 @@ export const planStepTasks: TaskSourceHandler = {
       .map((s) => stepTask(plan, s, agentOf(s.id)));
   },
 
-  afterExecution: (_execution, records) => {
+  afterSeries: (_execution, records) => {
     const plan = planOf(records.plan);
     return plan ? reportTask(plan) : null;
   },
 };
 
 /** The task at the end of a plan that several agents shared. */
-export const planReportTasks: TaskSourceHandler = {
-  kind: PLAN_REPORT_SOURCE,
+export const planReportTasks: TaskOriginHandler = {
+  kind: PLAN_REPORT_ORIGIN,
   collection: "report",
   needs: () => ({ role: "editor", dependencies: [] }),
   wantsResult: (_execution, records) => planOf(records.plan) !== undefined,
@@ -191,7 +197,7 @@ export function stepTask(
     action: "execute-plan",
     phase: "plan",
     target: { kind: "plan-step", id: s.id, label: s.title },
-    source: { kind: PLAN_STEP_SOURCE, id: s.id },
+    origin: { kind: PLAN_STEP_ORIGIN, id: s.id },
     ...(s.contextGroup ? { contextGroup: s.contextGroup } : {}),
     ...(s.dependsOn?.length ? { dependsOn: s.dependsOn } : {}),
     ...(agent ? { chosenAgent: agent } : {}),
@@ -221,7 +227,7 @@ function reportTask(plan: ExecutablePlan): NewTask {
     action: "report-plan",
     phase: "plan",
     target: { kind: "plan", id: "default", label: `Report: ${plan.title}` },
-    source: { kind: PLAN_REPORT_SOURCE, id: "" },
+    origin: { kind: PLAN_REPORT_ORIGIN, id: "" },
     message: [
       `Agents did the steps of the plan "${plan.title}", and none of them is unfinished any more. Check the whole plan and submit its build report. Do not do any step yourself.`,
       `1. See what came of the steps with the overview and their results.
@@ -341,9 +347,21 @@ export function dependenciesOf(plan: ExecutablePlan | undefined, id: string) {
 }
 
 function planOf(
-  records: Parameters<TaskSourceHandler["wantsResult"]>[1][string] | undefined,
+  records: Parameters<TaskOriginHandler["wantsResult"]>[1][string] | undefined,
 ): ExecutablePlan | undefined {
   return records?.[0]?.data as unknown as ExecutablePlan | undefined;
+}
+
+/** What agents read about a step. Its checks are a result field. */
+function originResult(
+  note: string | undefined,
+  { checks, ...result }: NonNullable<PlanStep["result"]> = {},
+) {
+  return {
+    ...(note ? { summary: note } : {}),
+    ...result,
+    ...(checks ? { resultFields: { checks } } : {}),
+  };
 }
 
 function applyResult(step: PlanStep, result: TaskResult): PlanStep {
@@ -354,7 +372,8 @@ function applyResult(step: PlanStep, result: TaskResult): PlanStep {
     result: _result,
     ...rest
   } = step;
-  const { next, changes, checks, about, taskId } = result;
+  const { next, changes, resultFields, about, taskId } = result;
+  const checks = resultFields?.checks as readonly CheckResult[] | undefined;
   const own = {
     ...(next ? { next } : {}),
     ...(changes ? { changes } : {}),

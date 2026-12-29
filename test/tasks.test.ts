@@ -7,6 +7,7 @@ import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
+import type { PlaybookBundle } from "../src/model/index.ts";
 import { registerHyperagenticServerRoutes } from "../src/playbooks/hyperagentic/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 
@@ -245,7 +246,7 @@ test("a task that waits for several questions continues once, with all answers",
   }
   const ref = (id: string) => ({ collection: "questions", id });
   const answer = (id: string) =>
-    service.answerQuestion(id, { selected: [], text: `To ${id}` });
+    service.reply("questions", id, { selected: [], text: `To ${id}` });
   const { id } = await sendComments(service, "a");
   const first = await claim(service);
   const wait = (claimId: string) =>
@@ -588,4 +589,146 @@ test("comments that are written in the same moment keep their order", async () =
   const { signal } = await claim(service);
   expect(signal.id).toBe(id);
   expect(signal.tasks.map((i) => i.message)).toEqual(texts);
+});
+
+test("a Playbook with an awaited record of another name lets an agent ask, wait, and get the reply", async () => {
+  const [builtin] = EMBEDDED_PLAYBOOK_BUNDLES;
+  if (!builtin) throw new Error("No embedded Playbook");
+  const custom: PlaybookBundle = {
+    ...builtin,
+    manifest: { ...builtin.manifest, id: "asks", name: "Asks" },
+    collections: [
+      ...builtin.collections,
+      {
+        id: "asks",
+        label: "Asks",
+        cardinality: "list",
+        validate: (data) => data as Record<string, unknown>,
+        summarize: ({ title }, id) => ({
+          title: typeof title === "string" ? title : id,
+          searchText: typeof title === "string" ? title : "",
+        }),
+      },
+    ],
+    awaitedRecords: [
+      {
+        collection: "asks",
+        isSettled: ({ data }) => data.status === "replied",
+        create: (userRequest) => ({
+          title: userRequest.title,
+          text: userRequest.text,
+          status: "open",
+        }),
+        read: ({ data }) => ({
+          title: String(data.title),
+          text: String(data.text),
+          options: [],
+        }),
+        reply: (record, reply) => ({
+          ...record.data,
+          status: "replied",
+          reply: { selected: reply.selected, text: reply.text },
+        }),
+        replyText: (record) => {
+          const reply = record.data.reply as
+            | { readonly text?: string }
+            | undefined;
+          return reply?.text ?? "";
+        },
+      },
+    ],
+  };
+  const { service } = await setup([...EMBEDDED_PLAYBOOK_BUNDLES, custom]);
+  await service.createInitiative({ title: "Awaited", playbookId: "asks" });
+  await service.emitSignal({
+    tasks: [{ action: "comment", message: "Ask the user" }],
+  });
+  const { claimId, ids } = await claim(service);
+  const asked = await service.ask({
+    claimId,
+    taskIds: ids,
+    userRequest: {
+      title: "Which?",
+      text: "Pick one",
+      options: [{ label: "A", recommended: true }, { label: "B" }],
+    },
+    pages: [],
+  });
+  expect(asked.collection).toBe("asks");
+  expect(await service.getRecord("asks", asked.id)).toMatchObject({
+    data: { title: "Which?", text: "Pick one", status: "open" },
+  });
+  expect(await service.isAwaited("asks", asked.id)).toBe(true);
+  expect(await service.claimNextSignal()).toBeNull();
+
+  await service.reply("asks", asked.id, { selected: [1], text: "B" });
+  expect((await service.getRecord("asks", asked.id))?.data.status).toBe(
+    "replied",
+  );
+  const next = await claim(service);
+  expect(await service.isAwaited("asks", asked.id)).toBe(false);
+  expect(next.tasks[0]?.answer).toMatchObject({
+    collection: "asks",
+    id: asked.id,
+  });
+  expect(next.tasks[0]?.answer?.data.reply).toEqual({
+    selected: [1],
+    text: "B",
+  });
+  await service.finishTasks({
+    taskIds: next.ids,
+    claimId: next.claimId,
+    result: "done",
+    summary: "Done",
+  });
+});
+
+test("a task origin of another Playbook declares its own result fields", async () => {
+  const [builtin] = EMBEDDED_PLAYBOOK_BUNDLES;
+  if (!builtin) throw new Error("No embedded Playbook");
+  const saved: unknown[] = [];
+  const custom: PlaybookBundle = {
+    ...builtin,
+    manifest: { ...builtin.manifest, id: "jobs", name: "Jobs" },
+    taskOrigins: [
+      {
+        kind: "job",
+        wantsResult: () => true,
+        saveResult: async (_, result) => {
+          saved.push(result.resultFields);
+        },
+        resultFields: [
+          {
+            name: "owner",
+            schema: { type: "string" },
+            tell: () => "Name an owner.",
+            accept: ({ result, reported }) => {
+              if (result === "done" && !reported) {
+                throw new Error("Name an owner.");
+              }
+              return reported;
+            },
+          },
+        ],
+      },
+    ],
+  };
+  const { service } = await setup([...EMBEDDED_PLAYBOOK_BUNDLES, custom]);
+  await service.createInitiative({ title: "Jobs", playbookId: "jobs" });
+  await service.emitSignal({
+    tasks: [
+      { action: "comment", message: "Do it", origin: { kind: "job", id: "a" } },
+    ],
+  });
+  const { claimId, ids, tasks } = await claim(service);
+  expect(tasks[0]?.resultFields).toEqual({ owner: "Name an owner." });
+  const done = {
+    taskIds: ids,
+    claimId,
+    result: "done",
+    summary: "Ok",
+  } as const;
+  await expect(service.finishTasks(done)).rejects.toThrow("Name an owner.");
+  await service.finishTasks({ ...done, resultFields: { owner: "Sam" } });
+  expect(saved).toEqual([{ owner: "Sam" }]);
 });

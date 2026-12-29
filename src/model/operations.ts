@@ -2,7 +2,7 @@ import type { CollectionRecordsMap } from "./collections.ts";
 import type { ArtifactId, InitiativeDriftReport } from "./dependencies.ts";
 import type { Initiative, Iteration, Page, PhaseId } from "./initiative.ts";
 import type { MarkdownPatchHunk } from "./markdown-patch.ts";
-import type { NewTask, Task, TaskSource } from "./tasks.ts";
+import type { NewTask, Task, TaskOrigin } from "./tasks.ts";
 import type { PageTemplate, PageType } from "./templates.ts";
 import type { ValidationReport } from "./validation.ts";
 
@@ -72,25 +72,25 @@ export interface OperationContext {
   readonly reconcile: (
     alignments: Readonly<Record<ArtifactId, readonly ArtifactId[]>>,
   ) => Promise<void>;
-  /** Asks for more work. False if its source already has an unfinished task. */
+  /** Asks for more work. False if its origin already has an unfinished task. */
   readonly sendTask: (task: NewTask) => Promise<boolean>;
   /** The tasks of this initiative, also finished ones, in the order in which they were sent. */
   readonly listTasks: () => Promise<readonly Task[]>;
   /**
-   * Adds to `aligned` of the unfinished task of this source: pages that the operation reconciled,
+   * Adds to `aligned` of the unfinished task of this origin: pages that the operation reconciled,
    * each with the fingerprint of what it reconciled them with. Without such a task, nothing is
    * recorded.
    */
   readonly noteAligned: (
-    source: TaskSource,
+    origin: TaskOrigin,
     aligned: Readonly<Record<ArtifactId, string>>,
   ) => Promise<void>;
   /**
-   * Adds what the operation saved to `changed` of the unfinished task of this source, whoever
+   * Adds what the operation saved to `changed` of the unfinished task of this origin, whoever
    * runs the operation. Without such a task, nothing is recorded.
    */
   readonly noteSaved: (
-    source: TaskSource,
+    origin: TaskOrigin,
     ids: readonly ArtifactId[],
   ) => Promise<void>;
 }

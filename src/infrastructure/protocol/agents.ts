@@ -22,7 +22,7 @@ export type Entry =
   | {
       readonly kind: "task";
       readonly title: string;
-      readonly source: string;
+      readonly origin: string;
       readonly text: string;
     }
   | { readonly kind: "note"; readonly text: string }
@@ -37,13 +37,13 @@ export type Entry =
       readonly kind: "helper";
       /** The name of its role. */
       readonly name: string;
-      readonly question: string;
+      readonly request: string;
       readonly groupId: string;
       readonly answer?: string;
     }
   | { readonly kind: "user"; readonly text: string }
   | {
-      readonly kind: "question";
+      readonly kind: "request";
       readonly text: string;
       readonly options: readonly string[];
       readonly answer?: string;
@@ -79,12 +79,12 @@ export interface TaskGroup {
   readonly roleId: string;
   readonly title: string;
   /** Where it comes from, such as "plan step". */
-  readonly source: string;
+  readonly origin: string;
   readonly status: TaskStatus;
   /** Why it is not running yet, or why it ended. */
   readonly reason?: string;
   readonly instanceId?: string;
-  /** The group whose instance sent this one with a question. */
+  /** The group whose instance sent this one with a request. */
   readonly parentId?: string;
   readonly tasks: readonly GroupTask[];
   readonly startedAt?: number;

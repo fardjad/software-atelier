@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type {
   ChangeOrigin,
+  OriginResult,
   PhaseId,
   RecordRef,
-  SourceResult,
 } from "../../model/index.ts";
 
 // --- Decisions ---
@@ -340,7 +340,9 @@ export interface PlanStep {
   readonly contextGroup?: string;
   readonly acceptance?: readonly string[];
   /** What the last agent left for others. Its summary is the note. */
-  readonly result?: Omit<SourceResult, "summary">;
+  readonly result?: Omit<OriginResult, "summary" | "resultFields" | "shown"> & {
+    readonly checks?: readonly CheckResult[];
+  };
   /** Set while the step is open again because of what a later step, such as a review, found. */
   readonly findings?: { readonly from: string; readonly text: string };
   /** Set on an archived step that an iteration already lists. */
@@ -361,6 +363,13 @@ export interface ReviewRounds {
     /** The ids of the steps that had to be corrected. */
     readonly about: readonly string[];
   }[];
+}
+
+/** One thing that has to be true when a step is done, and whether an agent found it to be. */
+export interface CheckResult {
+  readonly check: string;
+  readonly result: "passed" | "failed" | "not-run";
+  readonly note?: string;
 }
 
 export interface PlanCheck {

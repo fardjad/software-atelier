@@ -60,7 +60,7 @@ test("the build report task still asks for every check of the plan", () => {
     measures: [],
     reportInstruction: "Report all checks.",
   };
-  const task = planStepTasks.afterExecution?.("exec-1", {
+  const task = planStepTasks.afterSeries?.("exec-1", {
     plan: [
       {
         collection: "plan",

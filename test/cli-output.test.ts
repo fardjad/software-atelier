@@ -371,7 +371,7 @@ describe("a long list", () => {
     ["drift", "Drifted pages and records", "page:p-", COUNT],
     ["drift --all", "All pages and records", "page:p-", COUNT],
     ["validate", "Issues", "error  page:p-", COUNT],
-    ["result list", "Steps", "todo s-", COUNT],
+    ["result list", "Origins", "todo s-", COUNT],
     ["impact get", "Measures", '{"id":"m-', COUNT],
     ["artifact get page:p-1", "Open comments", "comment cmt-", 30],
     ["role tools all", "Tools of the roles", "  on   skill:", 700],

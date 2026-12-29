@@ -12,7 +12,7 @@ import {
   type Page,
   pageArtifactId,
   recordArtifactId,
-  type TaskSourceHandler,
+  type TaskOriginHandler,
 } from "../../model/index.ts";
 import { roundChanges, startingRound } from "./grilling-changes.ts";
 import {
@@ -41,17 +41,17 @@ import {
   questionSchema,
 } from "./schemas.ts";
 
-const GRILLING_SOURCE = "grilling";
+const GRILLING_ORIGIN = "grilling";
 
 /** The start is a part of it, so a task of an earlier grilling cannot change a new one. */
-const sourceIdOf = ({ page, startedAt }: Grilling, round: number): string =>
+const originIdOf = ({ page, startedAt }: Grilling, round: number): string =>
   `${page}@${startedAt}#${round}`;
 
-function roundOf(sourceId: string, records: CollectionRecordsMap) {
-  const page = sourceId.slice(0, sourceId.indexOf("@"));
+function roundOf(originId: string, records: CollectionRecordsMap) {
+  const page = originId.slice(0, originId.indexOf("@"));
   const grilling = grillingOf(records, page);
-  const round = Number(sourceId.slice(sourceId.lastIndexOf("#") + 1));
-  return grilling && sourceIdOf(grilling, round) === sourceId
+  const round = Number(originId.slice(originId.lastIndexOf("#") + 1));
+  return grilling && originIdOf(grilling, round) === originId
     ? { grilling, round }
     : null;
 }
@@ -152,9 +152,9 @@ function roundTask(grilling: Grilling, records: CollectionRecordsMap): NewTask {
     phase,
     target: { kind: "page", id: page, label: title },
     message: parts.join("\n\n"),
-    source: {
-      kind: GRILLING_SOURCE,
-      id: sourceIdOf(grilling, rounds.length + 1),
+    origin: {
+      kind: GRILLING_ORIGIN,
+      id: originIdOf(grilling, rounds.length + 1),
     },
     ...(agent ? { chosenAgent: agent } : {}),
     metadata: { scope: "page", pageSlug: page, round: rounds.length + 1 },
@@ -228,16 +228,16 @@ function noticeOf(
   };
 }
 
-export const grillingTasks: TaskSourceHandler = {
-  kind: GRILLING_SOURCE,
+export const grillingTasks: TaskOriginHandler = {
+  kind: GRILLING_ORIGIN,
   collection: "grillings",
   withdrawnReason: "The grilling was stopped or started again.",
-  inboxNotice: (sourceId, records) => {
-    const found = roundOf(sourceId, records);
+  inboxNotice: (originId, records) => {
+    const found = roundOf(originId, records);
     return found ? noticeOf(found.grilling, found.round, records) : undefined;
   },
-  needs: (sourceId, records) => {
-    const found = roundOf(sourceId, records);
+  needs: (originId, records) => {
+    const found = roundOf(originId, records);
     const by =
       found &&
       (found.grilling.rounds[found.round - 1]?.by ?? nextPart(found.grilling));
@@ -246,8 +246,8 @@ export const grillingTasks: TaskSourceHandler = {
       dependencies: [],
     };
   },
-  wantsResult: (sourceId, records) => {
-    const found = roundOf(sourceId, records);
+  wantsResult: (originId, records) => {
+    const found = roundOf(originId, records);
     if (!found) return false;
     const { status, reason, rounds } = found.grilling;
     return (
@@ -257,8 +257,8 @@ export const grillingTasks: TaskSourceHandler = {
       reason === "agent"
     );
   },
-  saveResult: async (sourceId, result, { records, upsertRecord }) => {
-    const found = roundOf(sourceId, records);
+  saveResult: async (originId, result, { records, upsertRecord }) => {
+    const found = roundOf(originId, records);
     if (!found || result.kind === "waiting" || result.kind === "ready") return;
     const { grilling, round } = found;
     if (round <= grilling.rounds.length || grilling.status !== "running") {

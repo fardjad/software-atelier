@@ -201,7 +201,7 @@ export function TaskAgentChoice({
   );
 }
 
-/** The name of the agent that had the last finished task of a source. */
+/** The name of the agent that had the last finished task of an origin. */
 export function handledBy(
   snapshot: ClientSnapshot | undefined,
   kind: string,
@@ -209,7 +209,7 @@ export function handledBy(
 ): string | undefined {
   const task = snapshot?.signals
     .flatMap((s) => s.tasks)
-    .filter((t) => t.source?.kind === kind && t.source.id === id)
+    .filter((t) => t.origin?.kind === kind && t.origin.id === id)
     .filter((t) => t.agent && t.finishedAt)
     .sort((a, b) => (a.finishedAt ?? "").localeCompare(b.finishedAt ?? ""))
     .at(-1);

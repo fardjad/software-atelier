@@ -127,7 +127,7 @@ If the id of the extension is `reviews`, agents find it with `atelier reviews --
 - Return problems the agent can solve as `conflicts`, and save nothing in that case. Throw an error for invalid input.
 - The result can be anything, so the CLI prints it as JSON. To print short text instead, give the operation a `text` function, which gets a result without conflicts and returns a string. `operationText` from `software-atelier/model` writes the usual form, with one line for each field. Atelier shows the first lines of a long text, and all of it with `--no-limit`. Conflicts then go to the error output. Scripts add `--format json`.
 - `applyChangeSet` checks every edit before it writes anything. Use one call for everything that belongs together. With crash recovery active, Atelier collects workspace writes until the operation returns. If the operation throws, it discards those writes, including edits from earlier calls to `applyChangeSet`. If disk writes fail while committing an operation that returned, Atelier preserves the prepared multi-file change for recovery. Any effects outside the workspace are the operation's responsibility.
-- `sendTask` asks an agent for more work. If an operation saves pages for such a task, pass the `source` of the task and the ids from `saved` to `noteSaved`. Atelier adds them to the `changed` list of the unfinished task with that source, so it knows which pages the work reached, also when an external agent ran the operation. Without such a task, nothing is recorded. With crash recovery active, the list is saved together with the pages: if the operation throws, neither is kept.
+- `sendTask` asks an agent for more work. If an operation saves pages for such a task, pass the `origin` of the task and the ids from `saved` to `noteSaved`. Atelier adds them to the `changed` list of the unfinished task with that origin, so it knows which pages the work reached, also when an external agent ran the operation. Without such a task, nothing is recorded. With crash recovery active, the list is saved together with the pages: if the operation throws, neither is kept.
 - `noteAligned` does the same for pages that the operation reconciled, also without saving them. Pass each page with the fingerprint of what you reconciled it with, which is the `contentHash` of that record in `drift.nodes`. It is kept as `aligned` in the task. `listTasks` returns the tasks of the initiative, also finished ones, and `reconciled` in a drift reason is the fingerprint that the page has now. Together, they show what stopped work left behind.
 - A name can be used only once across Core, Playbooks, and extensions. It cannot be `record`, `template`, or `phase`, because the command has these already.
 
@@ -237,31 +237,90 @@ const alignment: AlignmentPolicy = {
 
 ### Say in the inbox what a task needs
 
-A Playbook can give work from its own records to agents with `taskSources`. When such a task is done, the inbox shows the summary of the agent. To say something else, add `inboxNotice` to the source. It gets the id of the source and the records, after `saveResult`:
+A Playbook can give work from its own records to agents with `taskOrigins`. When such a task is done, the inbox shows the summary of the agent. To say something else, add `inboxNotice` to the origin. It gets the id of the origin and the records, after `saveResult`:
 
 ```ts
-import type { TaskSourceHandler } from "software-atelier/model";
+import type { TaskOriginHandler } from "software-atelier/model";
 
-const interviews: TaskSourceHandler = {
+const interviews: TaskOriginHandler = {
   kind: "interview",
   wantsResult: () => true,
   saveResult: async () => {},
-  inboxNotice: (sourceId) => ({
+  inboxNotice: (originId) => ({
     kind: "waiting",
-    summary: "The interview asked you one question.",
-    awaits: [{ collection: "questions", id: sourceId }],
+    summary: "The interview waits for your reply.",
+    awaits: [{ collection: "asks", id: originId }],
     link: { page: "research", label: "Open the page" },
   }),
 };
 ```
 
-- With the kind `waiting`, the entry says **Needs you** and links the records in `awaits`. It does so while `isRecordSettled` says that one of them is not settled. The bar at the top says the same.
+- With the kind `waiting`, the entry says **Needs you** and links the records in `awaits`. It does so while `awaitedRecords` says that one of them is not settled. The bar at the top says the same.
 - With the kind `stopped`, the entry says **Stopped**. It can have records in `awaits` too.
 - `link` leads to a page, and with `anchor` to an element on it.
 - Return `null` for no entry, and `undefined` for the usual one.
 - A task that failed or was skipped always has the usual entry.
 
+### Let agents wait for a record
+
+A task can wait for a record of your Playbook. Add an entry for each such collection to `awaitedRecords` of the `PlaybookBundle`. It says when a record is settled, and, if built-in agents can ask the user about it, how the record is made, read, and saved with a reply:
+
+```ts
+import type { AwaitedRecordSupport } from "software-atelier/model";
+
+const asks: AwaitedRecordSupport = {
+  collection: "asks",
+  isSettled: ({ data }) => data.status === "replied",
+  create: (userRequest) => ({
+    title: userRequest.title,
+    text: userRequest.text,
+    options: userRequest.options,
+    status: "open",
+  }),
+  read: ({ data }) => ({
+    title: String(data.title),
+    text: String(data.text),
+    options: [],
+  }),
+  reply: (record, { text }) => ({ ...record.data, status: "replied", text }),
+  replyText: (record) => String(record.data.text),
+};
+```
+
+- A built-in agent asks for a `UserRequest`: a title, a text, and optional options. The user replies with a `UserReply`: the positions of the selected options and free text.
+- `create` saves a new record for a `UserRequest`; `read` turns a record back into a `UserRequest`; `reply` saves a `UserReply`; and `replyText` writes the reply in the words of the user.
+- A collection without `create` and the other methods can still say when its records are settled, so a task can wait for them. An initiative whose Playbook has no awaited record that an agent can ask about cannot wait that way.
+
 To mark pages in the sidebar, return their slugs from `pagesWaitingForUser` in the `views` of `client.tsx`.
+
+### Say more in a result
+
+A task origin in `taskOrigins` can ask for more than done, failed, or skipped. Each of its `resultFields` has a `name`, the JSON Schema of what an agent reports, and two functions. `tell` returns what the agent gets to read with its task, or null. `accept` runs when the agent finishes: it returns what to save in `result.resultFields`, or throws an error to refuse the result.
+
+```ts
+import type { ResultField } from "software-atelier/model";
+
+const owner: ResultField = {
+  name: "owner",
+  schema: { type: "string", description: "Who looks after it from now on" },
+  tell: () => "Say in `owner` who looks after it from now on.",
+  accept: ({ result, reported }) => {
+    if (result === "done" && !reported) {
+      throw new Error("Name an owner, or do not finish the task as done.");
+    }
+    return reported;
+  },
+  show: (value) => [`Owner: ${value}`],
+  option: {
+    name: "owner",
+    value: "<name>",
+    help: "who looks after it from now on.",
+    parse: (values) => values.at(-1),
+  },
+};
+```
+
+The agent tool takes a parameter with the name of the field, and `atelier finish` takes the `option`. `atelier --help` lists the options of the Playbooks that the program was started with, not those of extensions in the workspace. `show` returns the lines that other agents read about the result.
 
 ### Starting pages
 

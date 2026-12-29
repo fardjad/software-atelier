@@ -32,7 +32,7 @@ import {
 } from "../protocol/agents.ts";
 import type {
   AskCall,
-  Asked,
+  AskResult,
   ControllerSetup,
   FromInstance,
   InstanceMessage,
@@ -142,7 +142,7 @@ interface Work {
   claimUntil: number;
   renewedAt: number;
   reminded: boolean;
-  /** Set if another instance sent this one with a question. There is no claim then. */
+  /** Set if another instance sent this one with a request. There is no claim then. */
   readonly sentBy?: {
     readonly parent: Work;
     readonly answer: (text: string) => void;
@@ -169,9 +169,9 @@ type Instance = Mutable<AgentInstance> & {
     key: string;
     /** What it read, with the revisions. */
     readonly seen: Map<string, string>;
-    execution?: string;
+    series?: string;
     contextGroup?: string;
-    lastStepId?: string;
+    lastOriginId?: string;
     gitBaseline?: GitBaseline | null;
   };
   /** Set once the instance has reported the skills it loaded at startup. */
@@ -367,6 +367,7 @@ export function createController(options: {
           settings,
           trusted: isTrusted(),
           tools: setup.tools,
+          resultFields: setup.resultFields,
           helpers: role.answersAgents
             ? []
             : setup.roles.filter((a) => a.answersAgents),
@@ -487,7 +488,7 @@ export function createController(options: {
     const { work } = instance;
     if (name === "finish") {
       if (!work) throw new Error("There is no task to finish.");
-      return finish(work, input as FinishCall, instance);
+      return finish(work, finishCallOf(input as FinishCall), instance);
     }
     if (name === "key") {
       if (!access) throw new Error("There is no key for the models.");
@@ -643,18 +644,25 @@ export function createController(options: {
     readonly result: "done" | "failed" | "skipped" | "waiting";
     readonly summary?: string;
     readonly next?: string;
-    readonly checks?: readonly {
-      readonly number: number;
-      readonly result: "passed" | "failed" | "not-run";
-      readonly note?: string;
-    }[];
     readonly about?: readonly string[];
+    readonly resultFields?: Readonly<Record<string, unknown>>;
     readonly waitsFor?: { readonly collection: string; readonly id: string };
     readonly alsoWaitsFor?: readonly {
       readonly collection: string;
       readonly id: string;
     }[];
   }
+
+  /** The tool has one parameter for each result field. The web app takes them together. */
+  const finishCallOf = (input: FinishCall): FinishCall => {
+    const given = (setup?.resultFields ?? []).flatMap(({ name }) => {
+      const value = (input as unknown as Record<string, unknown>)[name];
+      return value === undefined ? [] : [[name, value] as const];
+    });
+    return given.length > 0
+      ? { ...input, resultFields: Object.fromEntries(given) }
+      : input;
+  };
 
   /** Waits for the web app if it is away. A result must not get lost. */
   const callUntilAnswered = async (name: string, input: unknown) => {
@@ -727,7 +735,7 @@ export function createController(options: {
       t.id && t.status === "waiting" ? [t.id] : [],
     );
 
-  const ask = async (instance: Instance, call: AskCall): Promise<Asked> => {
+  const ask = async (instance: Instance, call: AskCall): Promise<AskResult> => {
     const { work } = instance;
     if (!work) throw new Error("There is no task to ask for.");
     if (work.sentBy) {
@@ -742,37 +750,37 @@ export function createController(options: {
         `First finish ${others.join(", ")}, or ask for all of them together.`,
       );
     }
-    const asked = (
+    const saved = (
       await callUntilAnswered("ask", {
         ...call,
         claimId: work.claimId,
         claimForMs: times.claimForMs,
       })
-    ).answer as Asked;
-    const { question, more = [], answer } = asked;
-    for (const q of [question, ...more.map((m) => m.question)]) {
+    ).answer as AskResult;
+    const { request, more = [], answer } = saved;
+    for (const one of [request, ...more.map((m) => m.request)]) {
       record(work.group.id, {
-        kind: "question",
-        text: [q.title, q.text].join("\n\n"),
-        options: q.options.map((o) => o.label),
-        // With several questions, the answers come together at the end.
+        kind: "request",
+        text: [one.title, one.text].join("\n\n"),
+        options: one.options.map((o) => o.label),
+        // With several requests, their answers come together at the end.
         ...(answer && more.length === 0 ? { answer } : {}),
       });
     }
     if (answer && more.length > 0) {
       record(work.group.id, { kind: "user", text: answer });
     }
-    if (answer) return asked;
+    if (answer) return saved;
     mark(work, call.taskIds, "waiting");
     work.group.status = "waiting";
     instance.status = "waiting";
-    instance.action = `Waits for your answer: ${question.title}${more.length > 0 ? ` and ${more.length} more` : ""}`;
+    instance.action = `Waits for your answer: ${request.title}${more.length > 0 ? ` and ${more.length} more` : ""}`;
     publishGroup(work);
     publish();
-    return asked;
+    return saved;
   };
 
-  /** Takes the tasks of an instance back if their question has an answer now. */
+  /** Takes the tasks of an instance back if their awaited record has a reply now. */
   const checkAnswer = async (instance: Instance) => {
     const { work } = instance;
     const waiting = work ? waitingTasks(work) : [];
@@ -1036,7 +1044,7 @@ export function createController(options: {
     remove(instance).catch(report);
   };
 
-  // --- Agents that others send with a question ---
+  // --- Agents that others send with a request ---
 
   const helpersOf = (work: Work | undefined): Instance[] =>
     work
@@ -1057,7 +1065,7 @@ export function createController(options: {
   /** Runs even if the maximum is reached, so that the agent never waits for a free one. */
   const send = async (
     { roleId, work: parent }: Instance,
-    { roleId: helperId, question }: SendCall,
+    { roleId: helperId, request }: SendCall,
   ): Promise<string> => {
     const find = (id: string) => setup?.roles.find((a) => a.id === id);
     const agent = find(helperId);
@@ -1087,28 +1095,28 @@ export function createController(options: {
     const answered = new Promise<string>((answer, reject) => {
       settle = { answer, fail: (reason) => reject(without(reason)) };
     });
-    const title = question.trim().split("\n")[0]?.slice(0, 100) ?? "";
-    const source = `Sent by the ${find(roleId)?.name.toLowerCase()}`;
+    const title = request.trim().split("\n")[0]?.slice(0, 100) ?? "";
+    const origin = `Sent by the ${find(roleId)?.name.toLowerCase()}`;
     const { group } = beginWork(instance, {
       claimId: "",
       signalIds: [],
       tasks: [],
       claimUntil: Number.MAX_SAFE_INTEGER,
       sentBy: { parent, ...settle },
-      group: { title, source, parentId: parent.group.id },
+      group: { title, origin, parentId: parent.group.id },
       steps: [{ label: title, status: "open" }],
     });
     delete instance.context;
-    record(group.id, { kind: "task", title, source, text: question });
+    record(group.id, { kind: "task", title, origin, text: request });
     instance.process.tell("task", {
-      prompt: sentPrompt(question),
+      prompt: sentPrompt(request),
       fresh: true,
     });
     const remember = (answer: string) =>
       record(parent.group.id, {
         kind: "helper",
         name: agent.name,
-        question,
+        request,
         groupId: group.id,
         answer,
       });
@@ -1253,7 +1261,7 @@ export function createController(options: {
       claimUntil: claimEnd(claimed),
       group: {
         title: titles[0]?.title ?? "",
-        source: titles[0]?.source ?? "",
+        origin: titles[0]?.origin ?? "",
       },
       steps: tasks.map(({ id }, i) => ({
         id,
@@ -1273,7 +1281,7 @@ export function createController(options: {
       Work,
       "claimId" | "signalIds" | "tasks" | "claimUntil" | "sentBy"
     > & {
-      readonly group: Pick<TaskGroup, "title" | "source" | "parentId">;
+      readonly group: Pick<TaskGroup, "title" | "origin" | "parentId">;
       readonly steps: Mutable<GroupTask>[];
     },
   ): Work => {
@@ -1324,7 +1332,7 @@ export function createController(options: {
     return i.liveContextTokens + incomingEstimate < limit;
   };
 
-  /** Continues the thread or compatible warm execution step that the instance knows, or starts fresh. */
+  /** Continues the thread or compatible warm step of the same series that the instance knows, or starts fresh. */
   const assign = async (instance: Instance, claimed: Claimed) => {
     const { context } = instance;
     const allTasks = [claimed, ...claimed.together].flatMap((w) => w.tasks);
@@ -1340,15 +1348,15 @@ export function createController(options: {
       !isReview &&
       !threadMatch &&
       hasContext(instance) &&
-      context?.execution !== undefined &&
+      context?.series !== undefined &&
       allTasks.length > 0 &&
-      allTasks.every((t) => t.execution === context.execution) &&
+      allTasks.every((t) => t.series === context.series) &&
       allTasks.some(
         (t) =>
           (context.contextGroup !== undefined &&
             t.contextGroup === context.contextGroup) ||
-          (context.lastStepId !== undefined &&
-            (t.dependsOn?.includes(context.lastStepId) ?? false)),
+          (context.lastOriginId !== undefined &&
+            (t.dependsOn?.includes(context.lastOriginId) ?? false)),
       );
     const work = newWork(instance, claimed);
     const { tasks, group } = work;
@@ -1377,14 +1385,14 @@ export function createController(options: {
       key: contextKey(instance.roleId),
       seen: new Map(),
     };
-    if (primary?.execution) instance.context.execution = primary.execution;
-    else delete instance.context.execution;
+    if (primary?.series) instance.context.series = primary.series;
+    else delete instance.context.series;
     if (primary?.contextGroup)
       instance.context.contextGroup = primary.contextGroup;
     else delete instance.context.contextGroup;
-    if (primary?.source?.kind === "plan-step")
-      instance.context.lastStepId = primary.source.id;
-    else delete instance.context.lastStepId;
+    if (primary?.origin && primary.series)
+      instance.context.lastOriginId = primary.origin.id;
+    else delete instance.context.lastOriginId;
     for (const thread of threads) instance.context.threads.add(thread);
     for (const task of tasks) {
       record(group.id, {
@@ -1677,14 +1685,14 @@ export function createController(options: {
     return false;
   };
 
-  /** A compatible non-review step in the same execution goes to an idle warm instance first. */
+  /** A compatible non-review step in the same series goes to an idle warm instance first. */
   const claimWarm = async (role: Role): Promise<boolean> => {
     if (role.id === "reviewer") return false;
     for (const instance of instancesOf(role.id)) {
       if (!isFree(instance) || !hasContext(instance) || !isEconomical(instance))
         continue;
       const ctx = instance.context;
-      if (!ctx?.execution || (!ctx.contextGroup && !ctx.lastStepId)) continue;
+      if (!ctx?.series || (!ctx.contextGroup && !ctx.lastOriginId)) continue;
       const others = instancesOf(role.id).filter(
         (i) => i.id !== instance.id && !i.gone && !i.work,
       );
@@ -1692,9 +1700,9 @@ export function createController(options: {
         await claimFor(role, instance.id, {
           notThreads: others.flatMap(threadsOf),
           affinity: {
-            execution: ctx.execution,
+            series: ctx.series,
             ...(ctx.contextGroup ? { contextGroup: ctx.contextGroup } : {}),
-            ...(ctx.lastStepId ? { afterStepId: ctx.lastStepId } : {}),
+            ...(ctx.lastOriginId ? { afterOriginId: ctx.lastOriginId } : {}),
           },
         })
       ) {
@@ -2058,10 +2066,10 @@ function noteRevisions(result: unknown, seen: Map<string, string>): void {
   for (const value of Object.values(result)) noteRevisions(value, seen);
 }
 
-const sentPrompt = (question: string) =>
+const sentPrompt = (request: string) =>
   `Another agent asks you this while it works on a task:
 
-${question.trim()}
+${request.trim()}
 
 Your last message is the answer, and nothing else that you write reaches the agent. Keep it short, quote the exact words that matter, and say where the full text is, with the path of the file. If only a command printed it, save its output in a file in ${tmpdir()} first. Say so if you did not find something. Do not take the project files, because the agent that sent you takes care of them.`;
 
@@ -2082,13 +2090,12 @@ function promptFor(
 ): string {
   return tasks
     .map((task) => {
-      const { title, source } = describeTask(task);
+      const { title, origin } = describeTask(task);
       const { target, answer, dependsOn, context, thread, metadata } = task;
       const answers = task.answers ?? (answer ? [answer] : []);
-      const checks = task.checks?.map((check, i) => `${i + 1}. ${check}`);
       const selected = target?.textSelection?.quote;
       const facts = [
-        `From: ${source}`,
+        `From: ${origin}`,
         ...(target ? [`About: ${target.kind} "${target.id}"`] : []),
         ...(selected ? [`Selected text: ${JSON.stringify(selected)}`] : []),
         ...(dependsOn?.length ? [`Builds on: ${dependsOn.join(", ")}`] : []),
@@ -2099,11 +2106,7 @@ function promptFor(
         facts.join("\n"),
         task.message,
         ...(task.action === SELF_DEV ? [selfDev] : []),
-        ...(checks
-          ? [
-              `### Checks\n\nThis has to be true when the task is done. Check each one before you finish, fix what fails, and report each result with its number.\n${checks.join("\n")}`,
-            ]
-          : []),
+        ...Object.values(task.resultFields ?? {}),
         ...answers.map(
           (a) => `The answer you waited for:\n${JSON.stringify(a)}`,
         ),

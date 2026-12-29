@@ -5,7 +5,7 @@
 import type { DataUpgrade } from "../model/index.ts";
 
 /** The version of the data that Core stores. It does not change with every release. */
-export const CORE_DATA_VERSION = 7;
+export const CORE_DATA_VERSION = 8;
 
 /**
  * `git` is about the files in Git, and `local` about the files in `.local/` that all initiatives
@@ -162,5 +162,17 @@ export const CORE_UPGRADES: readonly CoreUpgrade[] = [
 - Addresses: a link in the texts of an extension names the initiative too, such as \`/initiatives/<initiative>/views/decisions\`. In the browser, use the component \`InitiativeLink\`, which adds the initiative that the tab shows: \`<InitiativeLink path="/views/decisions">\`.
 - In the browser, \`onOpenArchive\` is now \`onOpenIterations\` and \`archiveStageExtras\` is \`iterationPhaseExtras\`.
 - Commands in the texts of an extension: use the names from the list above.`,
+  },
+  {
+    to: 8,
+    git: `
+- The \`checks\` in a \`result\` of a plan step, in \`initiatives/<id>/records/plan/\`, belong to the Hyperagentic Playbook. Leave them as they are.`,
+    local: `
+- In \`.local/signals.json\`, in every task, rename the field \`source\` to \`origin\` and the field \`execution\` to \`series\`. If its \`result\` has a list \`checks\`, move it to \`resultFields\`: \`{"checks": <the list>}\`.
+- In \`.local/agents/runs/<id>/\`, rename the field \`source\` to \`origin\` in every \`run-*.json\`, and in every entry of the kind \`task\` in every \`run-*.jsonl\`.
+- In \`.local/agents/runs/<id>/\`, in every \`run-*.jsonl\`, change the entry kind \`question\` to \`request\`, and an entry of the kind \`helper\` uses the field \`request\` in place of \`question\`.`,
+    extensions: `
+- Task origins: \`TaskSource\`, \`SourceResult\`, \`SourceOverview\`, and \`TaskSourceHandler\` are now \`TaskOrigin\`, \`OriginResult\`, \`OriginOverview\`, and \`TaskOriginHandler\`. The field \`taskSources\` of a \`PlaybookBundle\` is \`taskOrigins\`. Tasks and results use \`origin\` and \`originId\` in place of \`source\` and \`sourceId\`, \`series\` and \`afterSeries\` in place of \`execution\` and \`afterExecution\`, and \`resultFields\` in place of \`checks\`. \`CheckResult\` is gone from Core: a task origin declares \`resultFields\`, which decide what an agent is told, what it reports, and what refuses a result. \`TaskNeeds\` has no \`checks\` any more, and what a delivered task has in \`resultFields\` is the text for its agent. The methods \`listSourceOverview\`, \`readSourceChanges\`, \`listUnfinishedSources\`, and \`findOpenExecution\` of \`AtelierService\` are \`listOriginOverview\`, \`readOriginChanges\`, \`listUnfinishedOrigins\`, and \`findOpenSeries\`.
+- Awaited records: a \`PlaybookBundle\` no longer has \`questions\` or \`isRecordSettled\`. It has \`awaitedRecords\`, one entry for each collection, with \`isSettled\` and, for a collection in which agents ask the user, \`create\`, \`read\`, \`reply\`, and \`replyText\`. \`QuestionSupport\` and \`AskedQuestion\` are gone. What an agent asks the user is a \`UserRequest\`, and the reply is a \`UserReply\`. The method \`answerQuestion\` of \`AtelierService\` is \`reply(collection, id, reply)\`; \`ask\` takes \`userRequest\` and returns \`userRequest\`; the fields \`question\` of the agent protocol and tools are \`request\`; and the run-history entry kind \`question\` is \`request\`.`,
   },
 ];

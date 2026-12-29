@@ -1991,7 +1991,7 @@ export function App() {
                         rows={3}
                         value={commentBody}
                         onChange={(e) => setCommentBody(e.target.value)}
-                        placeholder="Write feedback, a question, or an instruction. To comment on a part, select its text or press ⌘⇧A."
+                        placeholder="Write feedback or an instruction. To comment on a part, select its text or press ⌘⇧A."
                         className="at-input mt-2 w-full p-2 text-sm"
                       />
                       <div className="mt-2">

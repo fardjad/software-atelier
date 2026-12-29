@@ -180,7 +180,7 @@ test("executing twice does not create a second task for a step", async () => {
   await execute();
   expect(await execute()).toBe(400);
   const { signals } = await service.getSnapshot();
-  const sources = signals.flatMap((s) => s.tasks.map((t) => t.source?.id));
+  const sources = signals.flatMap((s) => s.tasks.map((t) => t.origin?.id));
   expect(sources).toEqual(["a", "b", "c"]);
 });
 

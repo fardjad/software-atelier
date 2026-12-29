@@ -17,7 +17,7 @@ import {
   GitMerge,
   GripVertical,
   Layers,
-  MessageCircleQuestion,
+  MessageCircle,
   Plus,
   RefreshCw,
   Trash2,
@@ -133,7 +133,7 @@ export const holdsWaiting = (
 function WaitingMark({ label }: { readonly label: string }) {
   return (
     <span role="img" aria-label={label} title={label}>
-      <MessageCircleQuestion
+      <MessageCircle
         className="h-3.5 w-3.5"
         style={{ color: "var(--warn-text)" }}
       />

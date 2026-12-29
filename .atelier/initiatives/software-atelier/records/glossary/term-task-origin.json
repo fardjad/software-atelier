@@ -1,0 +1,14 @@
+{
+  "id": "term-task-origin",
+  "collection": "glossary",
+  "data": {
+    "id": "term-task-origin",
+    "area": "Signals",
+    "term": "Task origin",
+    "definition": "What a task was made for, such as a comment, or a plan step in Hyperagentic. It gets the result of the task.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T19:45:49.665Z"
+  },
+  "updatedAt": "2026-12-29T19:45:49.665Z"
+}

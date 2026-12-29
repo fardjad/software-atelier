@@ -96,8 +96,8 @@ export function CommentItem({
     .flatMap((s) => s.tasks)
     .find(
       (t) =>
-        t.source?.kind === "comment" &&
-        t.source.id === comment.id &&
+        t.origin?.kind === "comment" &&
+        t.origin.id === comment.id &&
         !isTaskFinal(t),
     );
   const hasTask = task !== undefined;

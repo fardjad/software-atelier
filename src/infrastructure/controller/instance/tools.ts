@@ -9,6 +9,7 @@ import type { Role } from "../../../model/index.ts";
 import type {
   AskCall,
   PlaceAnswer,
+  ResultFieldInfo,
   SendCall,
   ToolInfo,
   ToolResult,
@@ -46,26 +47,11 @@ const FINISH: ToolInfo = {
         description:
           "What the agent of a later step has to know and cannot see in the changes",
       },
-      checks: {
-        type: "array",
-        items: {
-          type: "object",
-          properties: {
-            number: { type: "integer", minimum: 1 },
-            result: { type: "string", enum: ["passed", "failed", "not-run"] },
-            note: { type: "string", description: "Why it did not pass or run" },
-          },
-          required: ["number", "result"],
-          additionalProperties: false,
-        },
-        description:
-          "What came of each check that the task lists. One that you leave out counts as not run. A task with a failed check is not `done`",
-      },
       about: {
         type: "array",
         items: { type: "string" },
         description:
-          "Only with `failed`, if you found a problem in earlier steps of a plan: the ids of the steps that have to be done again",
+          "Only with `failed`, if you found a problem in earlier origins, such as steps of a plan: their ids, so that they are done again",
       },
     },
     required: ["taskIds", "result", "summary"],
@@ -73,14 +59,14 @@ const FINISH: ToolInfo = {
   },
 };
 
-const QUESTION = {
+const USER_REQUEST = {
   type: "object",
   properties: {
     title: { type: "string", minLength: 1, description: "A few words" },
     text: {
       type: "string",
       minLength: 1,
-      description: "The question, with what the user has to know about it",
+      description: "The request, with what the user has to know about it",
     },
     options: {
       type: "array",
@@ -105,7 +91,7 @@ const ASK: ToolInfo = {
   name: ASK_TOOL,
   label: "Ask",
   description:
-    "Asks the user for a decision or a fact that you cannot find out yourself, and waits for the answer. Before you ask, finish your other tasks, and everything else that does not depend on the answer. Look first whether the question exists already, and pass its id in that case.",
+    "Asks the user for a decision or a fact that you cannot find out yourself, and waits for the reply. Before you ask, finish your other tasks, and everything else that does not depend on the reply. Look first whether it is asked already, and pass its id in that case.",
   input: {
     type: "object",
     properties: {
@@ -113,18 +99,18 @@ const ASK: ToolInfo = {
         type: "array",
         items: { type: "string" },
         minItems: 1,
-        description: "The tasks that need the answer",
+        description: "The tasks that need the reply",
       },
-      question: QUESTION,
+      request: USER_REQUEST,
       more: {
         type: "array",
-        items: QUESTION,
+        items: USER_REQUEST,
         description:
-          "Other questions that the same tasks need. Ask everything together that does not depend on another answer",
+          "Other requests that the same tasks need. Ask everything together that does not depend on another reply",
       },
       id: {
         type: "string",
-        description: "Instead of `question`: one that is open already",
+        description: "Instead of `request`: one that is open already",
       },
       pages: {
         type: "array",
@@ -165,17 +151,17 @@ export const isRecordedElsewhere = (name: string): boolean =>
 const helperTool = ({ id, name, answersAgents }: Role): ToolInfo => ({
   name: `${HELPER_PREFIX}${id}`,
   label: `Ask the ${name.toLowerCase()}`,
-  description: `Sends the ${name.toLowerCase()} with a question and waits for a short answer. It looks in its own context, so what it reads does not fill yours. It knows nothing about your task, so say everything that it needs, such as commands, file names, and a timeout of at least 600s (never 120s) for long verification runs. ${answersAgents ?? ""}`,
+  description: `Sends the ${name.toLowerCase()} a request and waits for a short reply. It looks in its own context, so what it reads does not fill yours. It knows nothing about your task, so say everything that it needs, such as commands, file names, and a timeout of at least 600s (never 120s) for long verification runs. ${answersAgents ?? ""}`,
   input: {
     type: "object",
     properties: {
-      question: {
+      request: {
         type: "string",
         minLength: 1,
         description: "For example: Run the tests. Which ones fail, and why?",
       },
     },
-    required: ["question"],
+    required: ["request"],
     additionalProperties: false,
   },
 });
@@ -200,8 +186,8 @@ const plain = (content: readonly { readonly type: string }[]): string =>
 /** The input in one line, for a person. */
 export const describeInput = (input: unknown): string => {
   if (typeof input !== "object" || !input) return "";
-  const { question } = input as AskCall;
-  if (typeof question?.title === "string") return question.title;
+  const { request } = input as AskCall;
+  if (typeof request?.title === "string") return request.title;
   return Object.values(input)
     .map((v) => (typeof v === "string" ? v : JSON.stringify(v)))
     .join(" ")
@@ -209,10 +195,30 @@ export const describeInput = (input: unknown): string => {
     .slice(0, 160);
 };
 
+/** The tool that finishes tasks, with the result fields that the Playbook declares. */
+function finishTool(fields: readonly ResultFieldInfo[]): ToolInfo {
+  const { about, ...properties } = FINISH.input.properties as Record<
+    string,
+    unknown
+  >;
+  return {
+    ...FINISH,
+    input: {
+      ...FINISH.input,
+      properties: {
+        ...properties,
+        ...Object.fromEntries(fields.map((f) => [f.name, f.schema])),
+        about,
+      },
+    },
+  };
+}
+
 export function addAtelierTools(
   pi: ExtensionAPI,
   tools: readonly ToolInfo[],
   helpers: readonly Role[],
+  resultFields: readonly ResultFieldInfo[],
   call: (name: string, input: unknown) => Promise<unknown>,
   ask: (
     input: AskCall,
@@ -289,8 +295,8 @@ export function addAtelierTools(
   }
   for (const helper of helpers) {
     add(helperTool(helper), async (input, _ctx, signal) => {
-      const { question } = input as SendCall;
-      const sent = call("send", { roleId: helper.id, question });
+      const { request } = input as SendCall;
+      const sent = call("send", { roleId: helper.id, request });
       return { text: String(await unlessStopped(sent, signal)) };
     });
   }
@@ -318,7 +324,7 @@ export function addAtelierTools(
     true,
   );
   add(
-    FINISH,
+    finishTool(resultFields),
     async (input) => {
       const outcome = (await call("finish", input)) as {
         readonly remaining?: readonly string[];

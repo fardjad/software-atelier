@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import {
   overviewText,
-  relatedSources,
+  relatedOrigins,
   resultText,
-} from "../src/application/source-overview.ts";
+} from "../src/application/origin-overview.ts";
 import { GitChangeTracker } from "../src/infrastructure/adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import type { SourceOverview } from "../src/model/index.ts";
+import type { OriginOverview } from "../src/model/index.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import {
@@ -79,7 +79,7 @@ async function setup({ inGit = true } = {}) {
       tasks: ids.map((id) => ({
         action: "execute-plan",
         phase: "plan",
-        source: { kind: "plan-step", id },
+        origin: { kind: "plan-step", id },
         message: `Do ${id}`,
       })),
     });
@@ -96,8 +96,8 @@ async function setup({ inGit = true } = {}) {
       });
     return { ...work, finish };
   };
-  const step = async (id: string): Promise<SourceOverview> => {
-    const found = (await service.listSourceOverview()).find((s) => s.id === id);
+  const step = async (id: string): Promise<OriginOverview> => {
+    const found = (await service.listOriginOverview()).find((s) => s.id === id);
     if (!found) throw new Error(`No step ${id}`);
     return found;
   };
@@ -132,7 +132,7 @@ describe("the work of others", () => {
       files: ["src/old.ts"],
       artifacts: [],
     });
-    expect(await service.readSourceChanges(await step("a"))).toContain("+two");
+    expect(await service.readOriginChanges(await step("a"))).toContain("+two");
   });
 
   test("the next agent gets the result, and one line for other steps", async () => {
@@ -183,17 +183,17 @@ describe("the work of others", () => {
     await work.finish(1, "Second");
 
     const a = await step("a");
-    const all = await service.readSourceChanges(a);
+    const all = await service.readOriginChanges(a);
     expect(all).toContain("+two");
     expect(all?.length).toBe(a.result?.changes?.size ?? -1);
     // Each result covers only what changed after the one before it.
     const b = await step("b");
     expect(b.result?.changes?.files).toEqual(["src/other.ts"]);
-    expect(await service.readSourceChanges(b, "src/other.ts")).toContain(
+    expect(await service.readOriginChanges(b, "src/other.ts")).toContain(
       "+three",
     );
-    expect(await service.readSourceChanges(b, "src/old.ts")).toBe("");
-    expect(await service.readSourceChanges(await step("x"))).toBeNull();
+    expect(await service.readOriginChanges(b, "src/old.ts")).toBe("");
+    expect(await service.readOriginChanges(await step("x"))).toBeNull();
   });
 
   test("dotenv files and the repository of the project are left alone", async () => {
@@ -215,7 +215,7 @@ describe("the work of others", () => {
     expect([await objects(), await index()]).toEqual(before);
     const a = await step("a");
     expect(a.result?.changes?.files).toEqual(["src/env.ts"]);
-    expect(await service.readSourceChanges(a)).not.toContain("SECRET");
+    expect(await service.readOriginChanges(a)).not.toContain("SECRET");
   });
 
   test("a project without Git still shows changed pages and records", async () => {
@@ -248,7 +248,7 @@ describe("the work of others", () => {
   });
 
   test("the overview of twenty finished steps stays under 4 KB", () => {
-    const sources = Array.from({ length: 20 }, (_, i): SourceOverview => {
+    const sources = Array.from({ length: 20 }, (_, i): OriginOverview => {
       const files = Array.from(
         { length: 12 },
         (_, n) => `src/infrastructure/some/long/folder/file-${i}-${n}.ts`,
@@ -269,8 +269,8 @@ describe("the work of others", () => {
     expect(text.split("\n")).toHaveLength(20);
     expect(text.length).toBeLessThan(4000);
     expect(text).toContain("result 1.2 KB | changes 54 KB");
-    const last = sources.at(-1) as SourceOverview;
-    expect(relatedSources(last, sources)).toHaveLength(19);
+    const last = sources.at(-1) as OriginOverview;
+    expect(relatedOrigins(last, sources)).toHaveLength(19);
     expect(resultText(last)).toContain("n".repeat(500));
   });
 });
@@ -328,7 +328,7 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
       const { signals } = await user.getSnapshot();
       const task = signals
         .flatMap((s) => s.tasks)
-        .findLast((t) => t.source?.id === id && t.status === "running");
+        .findLast((t) => t.origin?.id === id && t.status === "running");
       return instances.find(
         (i) => !i.stopped && task && i.taskIds().includes(task.id),
       );
@@ -353,7 +353,7 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
       const task = (await reports()).at(-1)?.tasks?.[0];
       return task?.status === "running" ? task : undefined;
     });
-    return doing(last.source?.id ?? "");
+    return doing(last.origin?.id ?? "");
   };
   return { ...web, post, steps, reports, doing, end, reporting };
 }
@@ -383,7 +383,7 @@ describe("a plan that several agents share", () => {
     await plan.end("d");
     await plan.reporting();
     const [first, second] = await plan.reports();
-    expect(second?.tasks[0]?.source).toEqual(first?.tasks[0]?.source);
+    expect(second?.tasks[0]?.origin).toEqual(first?.tasks[0]?.origin);
     expect(await plan.reports()).toHaveLength(2);
   });
 
@@ -416,8 +416,8 @@ describe("a plan that several agents share", () => {
     await own.service.emitSignal({
       tasks: ["a", "b"].map((id) => ({
         action: "execute-plan",
-        source: { kind: "plan-step", id },
-        execution: "exe-1",
+        origin: { kind: "plan-step", id },
+        series: "exe-1",
         message: id,
       })),
     });
@@ -453,10 +453,43 @@ describe("a plan that several agents share", () => {
       { check: "`bun test` passes", result: "passed" },
       { check: "It is documented", result: "not-run" },
     ]);
-    const [source] = await plan.user.listSourceOverview();
-    expect(resultText(source as SourceOverview)).toContain(
+    const [source] = await plan.user.listOriginOverview();
+    expect(resultText(source as OriginOverview)).toContain(
       "Not run: It is documented",
     );
+  });
+
+  test("`finish --check` records the checks of a step, and refuses done with a failed one", async () => {
+    const { project, service, send, claim, step } = await setup();
+    await service.upsertRecord("plan", {
+      title: "P",
+      steps: [{ id: "a", title: "First", acceptance: ["It works"] }],
+    });
+    await send("a");
+    const work = await claim();
+    const finish = async (check: string) => {
+      const run = Bun.spawn(
+        [
+          ...[process.execPath, "src/bin.ts", "finish"],
+          work.tasks[0]?.id ?? "",
+          ...["--claim", work.signal.claimId ?? "", "--as", "done"],
+          ...["--summary", "Did it", "--check", check],
+          ...["--workspace", join(project, ".atelier")],
+        ],
+        { stdout: "pipe", stderr: "pipe" },
+      );
+      return {
+        exit: await run.exited,
+        stderr: await new Response(run.stderr).text(),
+      };
+    };
+    const refused = await finish("1=failed: it does not");
+    expect(refused.stderr).toContain("This check failed: It works.");
+    expect(refused.exit).not.toBe(0);
+    expect((await finish("1=passed")).exit).toBe(0);
+    expect((await step("a")).result?.resultFields?.checks).toEqual([
+      { check: "It works", result: "passed" },
+    ]);
   });
 
   test("a report cannot say that a check passed which did not run", async () => {
@@ -485,8 +518,8 @@ describe("a plan that several agents share", () => {
         summary: "The total is wrong for 0.",
         about: [about],
       });
-    await expect(fail("nothing")).rejects.toThrow("no other step");
-    await expect(fail("d")).rejects.toThrow("comes after this step");
+    await expect(fail("nothing")).rejects.toThrow("no other origin");
+    await expect(fail("d")).rejects.toThrow("comes after this one");
     await fail("a");
     reviewer.settle();
     const first = await plan.reporting();
@@ -614,11 +647,11 @@ describe("a plan that several agents share", () => {
         initiativeId,
         agent,
       });
-      const ids = work?.tasks?.map((t) => t.source?.id) ?? [];
+      const ids = work?.tasks?.map((t) => t.origin?.id) ?? [];
       const finish = (id: string, more: object = {}) =>
         user.finishTasks({
           taskIds: (work?.tasks ?? [])
-            .filter((t) => t.source?.id === id)
+            .filter((t) => t.origin?.id === id)
             .map((t) => t.id),
           claimId: work?.claimId ?? "",
           result: "done",

@@ -41,7 +41,7 @@ async function start(
       }
       const { messages, last, taskIds } = request;
       return messages.at(-1)?.role === "user"
-        ? { tool: ASK, input: { question: QUESTION } }
+        ? { tool: ASK, input: { request: QUESTION } }
         : finishCall(taskIds, "done", last.slice(0, 1500));
     },
     { keys: ["sk-test", ...(ownKey ? [ownKey] : [])] },
@@ -129,7 +129,7 @@ test(
     };
     expect(entries.find((e) => e.kind === "helper")).toMatchObject({
       name: "Researcher",
-      question: QUESTION,
+      request: QUESTION,
       groupId: group.id,
       answer: task.summary,
     });

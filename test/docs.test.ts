@@ -179,7 +179,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
       tasks: [
         {
           ...{ action: "execute-plan", phase: "plan", message: "Do it" },
-          source: { kind: "plan-step", id: "payment-key" },
+          origin: { kind: "plan-step", id: "payment-key" },
         },
       ],
     });

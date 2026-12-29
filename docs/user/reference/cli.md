@@ -74,16 +74,16 @@ These work with every Playbook.
 
 ### Browser and signals
 
-| Command                      | What it does                                                                                                                | Options                                                                                                |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `serve`                      | Start the web app                                                                                                           | `--port`, `--self-dev`                                                                                 |
-| `listen`                     | Wait for signals of an initiative, claim them, and print them as JSON                                                       | `--agent`, `--initiative`, `--name`, `--role`, `--target workspace\|self-dev`, `--once`, `--claim-for` |
-| `finish <task-id>...`        | Save the result of one or more tasks                                                                                        | `--claim`, `--as done\|failed\|skipped`, `--summary`, `--next`, `--check`, `--about`, `--waits-for`    |
-| `signal finish <signal-id>`  | Mark everything that is left in a signal as done                                                                            | `--summary`, `--claim`                                                                                 |
-| `signal renew <signal-id>`   | Extend a claim, also one that ran out if no other agent has the work yet                                                    | `--claim`, `--claim-for`                                                                               |
-| `signal release <signal-id>` | Give a claimed signal back, so that another agent can take it                                                               | `--claim`                                                                                              |
-| `result list [<step-id>]`    | Print one line for each plan step. With a step, only those that it depends on, that depend on it, or that somebody works on |                                                                                                        |
-| `result get <step-id>`       | Print what came of a plan step, or what it changed                                                                          | `--changes`, `--file`                                                                                  |
+| Command                      | What it does                                                                                                                                    | Options                                                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `serve`                      | Start the web app                                                                                                                               | `--port`, `--self-dev`                                                                                 |
+| `listen`                     | Wait for signals of an initiative, claim them, and print them as JSON                                                                           | `--agent`, `--initiative`, `--name`, `--role`, `--target workspace\|self-dev`, `--once`, `--claim-for` |
+| `finish <task-id>...`        | Save the result of one or more tasks                                                                                                            | `--claim`, `--as done\|failed\|skipped`, `--summary`, `--next`, `--check`, `--about`, `--waits-for`    |
+| `signal finish <signal-id>`  | Mark everything that is left in a signal as done                                                                                                | `--summary`, `--claim`                                                                                 |
+| `signal renew <signal-id>`   | Extend a claim, also one that ran out if no other agent has the work yet                                                                        | `--claim`, `--claim-for`                                                                               |
+| `signal release <signal-id>` | Give a claimed signal back, so that another agent can take it                                                                                   | `--claim`                                                                                              |
+| `result list [<origin-id>]`  | Print one line for each task origin, such as a plan step. With one, only those that it depends on, that depend on it, or that somebody works on |                                                                                                        |
+| `result get <origin-id>`     | Print what came of a task origin, such as a plan step, or what it changed                                                                       | `--changes`, `--file`                                                                                  |
 
 `serve` is for local use only. It has no login, listens on `127.0.0.1`, and rejects requests from other websites. See [Local use only](../../../SECURITY.md#local-use-only). With `--self-dev`, it builds the browser code from the source of Atelier, and saving a file under `src/` rebuilds it and reloads open tabs.
 
@@ -99,8 +99,8 @@ These work with every Playbook.
 `finish` needs either `--as` with a `--summary`, or `--waits-for`:
 
 - `--next` tells the agent that continues what it should know.
-- `--check <number>=passed|failed|not-run` reports the result of one of the checks of the task. Repeat it for each. You can add a note, such as `--check "2=failed: two tests fail"`. A task with a failed check cannot be done.
-- `--about <step-id>` names an earlier step of a plan that has to be done again, together with `--as failed`.
+- `--check <number>=passed|failed|not-run` reports the result of one of the checks of the task. The embedded Playbook adds this option, and a Playbook with [result fields](../how-to/extend-atelier.md#say-more-in-a-result) can add its own. Repeat it for each. You can add a note, such as `--check "2=failed: two tests fail"`. A task with a failed check cannot be done.
+- `--about <origin-id>` names an earlier task origin, such as a step of a plan, that has to be done again, together with `--as failed`.
 - `--waits-for <collection>/<id>` lets the task wait for a record, such as `questions/which-database`. Repeat it for several. The task comes back when all of them are settled.
 
 ### Initiatives

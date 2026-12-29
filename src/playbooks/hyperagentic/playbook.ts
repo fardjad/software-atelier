@@ -16,7 +16,7 @@ import {
   HYPERAGENTIC_ALIGNMENT_POLICY,
   HYPERAGENTIC_ARCHIVE_POLICY,
 } from "./policies.ts";
-import { QUESTIONS } from "./questions.ts";
+import { AWAITED_RECORDS } from "./questions.ts";
 import { requestDecisionTask } from "./request-decision-task.ts";
 import { HYPERAGENTIC_ROLES } from "./roles.ts";
 import { registerHyperagenticServerRoutes } from "./server.ts";
@@ -320,16 +320,16 @@ Replacing a decision: before you record a decision, search the accepted ones for
 
 After a decision is accepted or changed, run \`atelier hyperagentic incorporate-decision\` to change the pages that it affects, or \`atelier hyperagentic request-decision-task\` if another agent should do that. A built-in agent that records a decision always sends the task. Saving a decision sends no task, also not if the verdict changes while a task applies it, and that task is withdrawn. There is one exception, for **Accept** in the browser: if the withdrawn work left pages with an earlier version, an agent corrects only these pages. The card of the decision says so. The exception does not cover a decision that you save. So if you neither apply it nor send the task for all pages, run \`atelier hyperagentic request-decision-task --json '{"decision": "<id>", "earlierOnly": true}'\` after each change of a verdict that the user approved. It sends a task only to correct pages that still have an earlier version, and says so if there are none. If you forget it, the card of the decision offers the user to do it. \`atelier artifact get record:decisions:<id>\` prints the decision, its \`revision\`, and after \`used by:\` the pages that depend on it. Every accepted decision needs a page that links to it, or \`"affectsNoPage": true\` with the reason in its rationale.
 
-Grilling a page: if the user asks for it, run \`atelier hyperagentic start-grilling\`. Each round is a task with the action \`grill\` and the source \`grilling\`. Do what its message says, then run \`atelier hyperagentic save-grilling-round\` and finish the task. Atelier waits for the answers and sends the next round. It ends when an agent that has not seen the page before finds nothing. If you get that check and know the page already, give it to an agent without your context, such as a subagent. A \`grill\` task without this source is a single round.
+Grilling a page: if the user asks for it, run \`atelier hyperagentic start-grilling\`. Each round is a task with the action \`grill\` and the origin \`grilling\`. Do what its message says, then run \`atelier hyperagentic save-grilling-round\` and finish the task. Atelier waits for the answers and sends the next round. It ends when an agent that has not seen the page before finds nothing. If you get that check and know the page already, give it to an agent without your context, such as a subagent. A \`grill\` task without this origin is a single round.
 
 Executing a plan: every step in an \`execute-plan\` signal has its own task, and finishing the task saves the result in the plan.
 - A step can name its \`role\`, the steps it depends on (\`dependsOn\`), and when it is done (\`acceptance\`). Start it only after the steps it depends on are done.
 - If you got several steps at once and have helpers, such as subagents, you may reuse one warm helper across compatible non-review steps while its context is still economical and valid, or give each step to a helper with a context of its own as \`dependsOn\` says. Always run independent \`reviewer\` steps in a separate helper/session with an empty context. Follow the plan's three-level verification policy (scoped tests on implementation steps, broader checks at integration gates, full test suite with timeout >= 600s in the final report).
 - Read the constraints, checks, and report instruction with \`atelier hyperagentic record get plan\` before you start.
-- A step comes with the results of the steps it depends on (\`context\`), if they have any. \`atelier result list\` shows one line for each step, and \`atelier result get <step-id>\` what came of one. Add \`--changes --file <name>\` only if you need to see a change, for example because your step touches the same file.
+- A step comes with the results of the steps it depends on (\`context\`), if they have any. \`atelier result list\` shows one line for each step, and \`atelier result get <origin-id>\` what came of one. Add \`--changes --file <name>\` only if you need to see a change, for example because your step touches the same file.
 - When you finish a step, tell the next agent with \`--next\` what it could not see in the changes, in a few sentences. Atelier lists the changed files itself.
-- \`checks\` lists what has to be true when a step is done. Run them before you finish it, and report each with its number, such as \`--check 1=passed --check "2=not-run: needs a login"\`. A check that you do not report counts as not run, and a step with a failed check is not done.
-- A review step leaves the checks of the plan to the build report; it runs only what its own step lists and what it needs to check a finding. If a review finds that the plan is not met, or a problem that can happen in realistic use or that an attacker could cause, finish the review as failed with its findings as the summary, and name the step they are about with \`--about <step-id>\`. Smaller problems do not fail it. Mention them in the summary.
+- \`resultFields.checks\` lists what has to be true when a step is done. Run them before you finish it, and report each with its number, such as \`--check 1=passed --check "2=not-run: needs a login"\`. A check that you do not report counts as not run, and a step with a failed check is not done.
+- A review step leaves the checks of the plan to the build report; it runs only what its own step lists and what it needs to check a finding. If a review finds that the plan is not met, or a problem that can happen in realistic use or that an attacker could cause, finish the review as failed with its findings as the summary, and name the step they are about with \`--about <origin-id>\`. Smaller problems do not fail it. Mention them in the summary.
 
 Only if you got the whole plan, you also see its end:
 - If a step fails or waits, continue with the steps that do not depend on it.
@@ -337,7 +337,7 @@ Only if you got the whole plan, you also see its end:
 - Skip a step that depends on a failed step, and say so in the reason.
 - Submit the report when all steps have a result. Set \`notRun\` for a check that did not run, and never report it as passed.
 
-If built-in agents did some of the steps, Atelier sends a task with the source \`plan-report\` for the report instead.`,
+If built-in agents did some of the steps, Atelier sends a task with the origin \`plan-report\` for the report instead.`,
 };
 
 export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
@@ -346,7 +346,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   alignment: HYPERAGENTIC_ALIGNMENT_POLICY,
   archive: HYPERAGENTIC_ARCHIVE_POLICY,
   validators: HYPERAGENTIC_VALIDATORS,
-  taskSources: [
+  taskOrigins: [
     planStepTasks,
     planReportTasks,
     decisionTasks,
@@ -374,12 +374,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
     "grill",
     "report-plan",
   ],
-  questions: QUESTIONS,
-  isRecordSettled: ({ collection, data }) => {
-    if (collection === "questions") return data.status === "answered";
-    if (collection === "decisions") return data.status !== "proposed";
-    return true;
-  },
+  awaitedRecords: AWAITED_RECORDS,
   registerServerRoutes: (ctx) =>
     registerHyperagenticServerRoutes(
       ctx as Parameters<typeof registerHyperagenticServerRoutes>[0],

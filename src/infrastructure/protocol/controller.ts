@@ -1,11 +1,17 @@
 /** What the web app, the controller, and its instances tell each other. */
 import type {
-  AskedQuestion,
   EffectiveSettings,
   JsonSchema,
   Role,
+  UserRequest,
 } from "../../model/index.ts";
 import type { Entry, Retention } from "./agents.ts";
+
+/** A result field, as the tool that finishes tasks takes it. */
+export interface ResultFieldInfo {
+  readonly name: string;
+  readonly schema: JsonSchema;
+}
 
 export interface ToolInfo {
   readonly name: string;
@@ -100,6 +106,8 @@ export interface ControllerSetup {
   readonly dayProblem?: string;
   /** What the web app does for agents, with one tool for each operation. */
   readonly tools: readonly ToolInfo[];
+  /** What a result can say besides done, failed, or skipped. */
+  readonly resultFields: readonly ResultFieldInfo[];
 }
 
 /** What the process of an instance gets when it starts. */
@@ -111,7 +119,8 @@ export interface InstanceSetup {
   /** Whether it may load the skills and MCP servers of the project. */
   readonly trusted: boolean;
   readonly tools: readonly ToolInfo[];
-  /** The roles that it can send with a question. */
+  readonly resultFields: readonly ResultFieldInfo[];
+  /** The roles that it can send with a request. */
   readonly helpers: readonly Role[];
   /** Null if the service could not be asked. */
   readonly models: readonly OfferedModel[] | null;
@@ -145,16 +154,16 @@ export interface KeepCall {
 }
 
 export interface Kept {
-  /** The name of the role that the agent can send with a question about it, if one can run. */
+  /** The name of the role that the agent can send with a request about it, if one can run. */
   readonly researcher?: string;
   /** A new folder. Missing if there is none. */
   readonly dir?: string;
 }
 
-/** A question for another role, such as the researcher. */
+/** A request for another role, such as the researcher. */
 export interface SendCall {
   readonly roleId: string;
-  readonly question: string;
+  readonly request: string;
 }
 
 /** Asks for the project files, or gives them back. `checks` is set to only run checks on them. */
@@ -177,24 +186,32 @@ export interface McpTokenCall {
   readonly refused?: string;
 }
 
-/** What the agent asks, or the id of a question that somebody asked already. */
+/** What the agent asks, or the id of a request that somebody asked already. */
 export interface AskCall {
   readonly taskIds: readonly string[];
-  readonly question?: AskedQuestion;
-  /** More questions that the same tasks need. */
-  readonly more?: readonly AskedQuestion[];
+  readonly request?: UserRequest;
+  /** More requests that the same tasks need. */
+  readonly more?: readonly UserRequest[];
   readonly id?: string;
   readonly pages?: readonly string[];
 }
 
-/** A question that is saved. `answer` is set if there is one already. */
-export interface Asked {
+/** The reply of the user to an awaited record. `selected` are positions in the options. */
+export interface AnswerCall {
+  readonly collection: string;
+  readonly id: string;
+  readonly selected: readonly number[];
+  readonly text: string;
+}
+
+/** A UserRequest that is saved. `answer` is set if there is one already. */
+export interface AskResult {
   readonly id: string;
   readonly collection: string;
-  readonly question: AskedQuestion;
+  readonly request: UserRequest;
   readonly more?: readonly {
     readonly id: string;
-    readonly question: AskedQuestion;
+    readonly request: UserRequest;
   }[];
   /** Set only if all of them have one. */
   readonly answer?: string;
@@ -208,7 +225,7 @@ export interface ToInstance {
   readonly interrupt: null;
   /** Empties the context, because nothing continues with it any more. */
   readonly clear: null;
-  /** The question that it waits for has an answer, given here or somewhere else. */
+  /** The request that it waits for has a reply, given here or somewhere else. */
   readonly answered: { readonly text: string };
   /** Its tasks may cost more now. */
   readonly goOn: null;

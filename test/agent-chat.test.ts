@@ -316,7 +316,7 @@ describe("typing to an agent", () => {
           tool: "atelier_ask",
           input: {
             taskIds,
-            question: {
+            request: {
               title: "Price",
               text: "What does it cost?",
               options: [
@@ -416,7 +416,7 @@ describe("typing to an agent", () => {
               tool: "atelier_ask",
               input: {
                 taskIds,
-                question: { title: "Price", text: "What does it cost?" },
+                request: { title: "Price", text: "What does it cost?" },
                 more: [
                   {
                     title: "Color",

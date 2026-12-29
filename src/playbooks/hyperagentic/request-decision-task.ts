@@ -7,7 +7,7 @@ import {
 } from "../../model/index.ts";
 import { whyNotAccepted } from "./decision-checks.ts";
 import {
-  decisionSource,
+  decisionOrigin,
   decisionTask,
   hasOpenTask,
   pagesWithEarlierVersion,
@@ -59,7 +59,7 @@ export const requestDecisionTask: Operation = {
     const tasks = await ctx.listTasks();
     const earlier = pagesWithEarlierVersion(decision, { tasks, pages, drift });
     // The task for all pages also corrects these.
-    const covered = earlierOnly && hasOpenTask(tasks, decisionSource(record));
+    const covered = earlierOnly && hasOpenTask(tasks, decisionOrigin(record));
     const task = covered
       ? null
       : decisionTask(record, { earlier, earlierOnly, agent });

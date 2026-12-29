@@ -117,7 +117,7 @@ describe("comments that are sent together", () => {
     const ask = () =>
       instance.call("ask", {
         taskIds: [`${id}.2`],
-        question: { title: "Price", text: "Which?", options: [] },
+        request: { title: "Price", text: "Which?", options: [] },
       });
     await expect(ask()).rejects.toThrow(`First finish ${id}.3`);
     await instance.finish("failed", "Not possible", [`${id}.3`]);

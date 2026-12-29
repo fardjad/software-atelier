@@ -425,7 +425,7 @@ test("an output is deleted when the last of its tasks ends, also after a restart
 
   const { id } = (await web.instance.call("ask", {
     taskIds: [second],
-    question: { title: "Price", text: "Which?", options: [] },
+    request: { title: "Price", text: "Which?", options: [] },
   })) as { readonly id: string };
   await web.stopWeb();
   const ended = await web.ownedBy(first);
@@ -437,7 +437,7 @@ test("an output is deleted when the last of its tasks ends, also after a restart
     true,
   ]);
 
-  await web.user.answerQuestion(id, { selected: [], text: "10" });
+  await web.user.reply("questions", id, { selected: [], text: "10" });
   await until("the answer", () => web.instance.has("answered"));
   await web.instance.finish("failed", "Not possible", [second]);
   await until("all are gone", () =>

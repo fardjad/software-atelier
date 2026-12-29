@@ -319,7 +319,7 @@ function note(
       "- If you know what you are looking for, search in this file, or read certain lines of it with offset and limit.",
       ...(researcher
         ? [
-            `- If you have a question about it, send the ${researcher} with the question and this path.`,
+            `- If something about it is unclear, send the ${researcher} a message and this path.`,
           ]
         : []),
       ...(!missing && (kind === "command" || kind === "script")

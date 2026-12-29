@@ -93,8 +93,8 @@ import {
 } from "./decision-checks.ts";
 import { DecisionProblems } from "./decision-problems.tsx";
 import {
-  correctionSource,
-  decisionSource,
+  correctionOrigin,
+  decisionOrigin,
   hasOpenTask,
   pagesWithEarlierVersion,
 } from "./decision-tasks.ts";
@@ -121,7 +121,7 @@ import {
   actionableStepsOf,
   leftBehind,
   openStepTasks,
-  PLAN_STEP_SOURCE,
+  PLAN_STEP_ORIGIN,
 } from "./plan-step-tasks.ts";
 import { StartPage } from "./StartPage.tsx";
 import type {
@@ -1696,12 +1696,12 @@ function ExecutablePlanBlock({
                         )}
                         {!task &&
                           (isDone || status === "blocked") &&
-                          handledBy(snapshot, PLAN_STEP_SOURCE, step.id) && (
+                          handledBy(snapshot, PLAN_STEP_ORIGIN, step.id) && (
                             <span
                               data-atelier-component="plan-step-agent"
                               className="at-text-muted text-[11px]"
                             >
-                              {handledBy(snapshot, PLAN_STEP_SOURCE, step.id)}
+                              {handledBy(snapshot, PLAN_STEP_ORIGIN, step.id)}
                             </span>
                           )}
                         {task && (
@@ -2656,8 +2656,8 @@ function DecisionsView({
     return snapshot.pages.filter((p) => slugs.includes(p.slug));
   };
   const isCorrectionOnTheWay = ({ id, ...data }: Decision) =>
-    hasOpenTask(tasks, decisionSource({ id, data })) ||
-    hasOpenTask(tasks, correctionSource({ id, data }));
+    hasOpenTask(tasks, decisionOrigin({ id, data })) ||
+    hasOpenTask(tasks, correctionOrigin({ id, data }));
   const showDecision = (id: string) => {
     setCheck(null);
     setCost(null);

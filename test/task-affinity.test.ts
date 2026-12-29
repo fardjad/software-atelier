@@ -117,31 +117,31 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
         action: "execute-plan",
         phase: "plan",
         message: "Do S3",
-        source: { kind: "plan-step", id: "s3" },
-        execution: "exe-1",
+        origin: { kind: "plan-step", id: "s3" },
+        series: "exe-1",
         contextGroup: "cg-b",
       },
       {
         action: "execute-plan",
         phase: "plan",
         message: "Do S2",
-        source: { kind: "plan-step", id: "s2" },
-        execution: "exe-1",
+        origin: { kind: "plan-step", id: "s2" },
+        series: "exe-1",
         contextGroup: "cg-a",
         dependsOn: ["s1"],
       },
     ],
   });
 
-  // Claim with affinity for cg-a / afterStepId s1 -> must pick S2 over S3
+  // Claim with affinity for cg-a / afterOriginId s1 -> must pick S2 over S3
   const claimed = await service.claimNextSignal(undefined, 60_000, undefined, {
     agent: "engineer",
     instance: "engineer-1",
     initiativeId,
-    affinity: { execution: "exe-1", contextGroup: "cg-a", afterStepId: "s1" },
+    affinity: { series: "exe-1", contextGroup: "cg-a", afterOriginId: "s1" },
   });
   expect(claimed?.tasks).toHaveLength(1);
-  expect(claimed?.tasks[0]?.source?.id).toBe("s2");
+  expect(claimed?.tasks[0]?.origin?.id).toBe("s2");
   expect(claimed?.tasks[0]?.effectiveRole).toBe("engineer");
   expect(claimed?.tasks[0]?.contextGroup).toBe("cg-a");
   expect(claimed?.tasks[0]?.dependsOn).toEqual(["s1"]);
@@ -151,7 +151,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
     agent: "engineer",
     instance: "engineer-1",
     initiativeId,
-    affinity: { execution: "exe-other", contextGroup: "cg-b" },
+    affinity: { series: "exe-other", contextGroup: "cg-b" },
   });
   expect(miss).toBeNull();
 
@@ -163,9 +163,9 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
         action: "execute-plan",
         phase: "plan",
         message: "Review",
-        source: { kind: "plan-step", id: "rev" },
+        origin: { kind: "plan-step", id: "rev" },
         chosenAgent: "engineer",
-        execution: "exe-1",
+        series: "exe-1",
       },
     ],
   });
@@ -185,7 +185,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
     instance: "engineer-2",
     initiativeId,
   });
-  expect(revClaim?.tasks[0]?.source?.id).toBe("s3");
+  expect(revClaim?.tasks[0]?.origin?.id).toBe("s3");
   const s3TaskId = revClaim?.tasks[0]?.id;
   const s3ClaimId = revClaim?.claimId;
   if (!s3TaskId || !s3ClaimId) throw new Error("missing s3 claim");
@@ -206,6 +206,6 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
       initiativeId,
     },
   );
-  expect(revClaim2?.tasks[0]?.source?.id).toBe("rev");
+  expect(revClaim2?.tasks[0]?.origin?.id).toBe("rev");
   expect(revClaim2?.tasks[0]?.effectiveRole).toBe("reviewer");
 });

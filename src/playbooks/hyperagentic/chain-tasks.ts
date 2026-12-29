@@ -1,11 +1,11 @@
 /** The work that closes a gap in the chain of a problem, for an agent. */
-import type { NewTask, Page, TaskSourceHandler } from "../../model/index.ts";
+import type { NewTask, Page, TaskOriginHandler } from "../../model/index.ts";
 import { type ChainGapKind, chainPages, type ProblemChain } from "./chains.ts";
 import { REVIEW_ORDER_RULE } from "./plan-review.ts";
 import { STEP_SIZE_RULE } from "./plan-rules.ts";
 import { chainIdOf } from "./schemas.ts";
 
-export const CHAIN_GAP_SOURCE = "chain-gap";
+export const CHAIN_GAP_ORIGIN = "chain-gap";
 
 /** What the button says that gives this gap to an agent. Other gaps are for the user. */
 const TASK_LABELS: Partial<Record<ChainGapKind, string>> = {
@@ -21,7 +21,7 @@ export function gapTaskLabel({ gap, noWork }: ProblemChain): string | null {
   return (gap && TASK_LABELS[gap.kind]) ?? null;
 }
 
-export const gapSourceId = ({ problem, gap }: ProblemChain): string =>
+export const gapOriginId = ({ problem, gap }: ProblemChain): string =>
   `${problem.slug}:${gap?.kind}`;
 
 /** The phase in which the task creates a page. The sidebar has to show it. */
@@ -100,7 +100,7 @@ export function gapTask(
     phase: gapPhase(chain),
     target: { kind: "page", id: slug, label: title },
     message,
-    source: { kind: CHAIN_GAP_SOURCE, id: gapSourceId(chain) },
+    origin: { kind: CHAIN_GAP_ORIGIN, id: gapOriginId(chain) },
     ...(agent ? { chosenAgent: agent } : {}),
   };
 }
@@ -109,8 +109,8 @@ export function gapTask(
  * Keeps two agents from closing the same gap. The gap can close while the agent still works, so
  * its result is always wanted.
  */
-export const chainGapTasks: TaskSourceHandler = {
-  kind: CHAIN_GAP_SOURCE,
+export const chainGapTasks: TaskOriginHandler = {
+  kind: CHAIN_GAP_ORIGIN,
   wantsResult: () => true,
   saveResult: async () => {},
 };

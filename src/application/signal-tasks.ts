@@ -1,8 +1,8 @@
 import {
   asNewTask,
+  awaitedRecordOf,
   awaitedRecords,
   type ChangeList,
-  type CheckResult,
   type CollectionRecord,
   type CollectionRecordsMap,
   type Comment,
@@ -11,28 +11,31 @@ import {
   extractSavedPageText,
   findQuote,
   type InboxEntry,
+  isAwaitedRecordSettled,
   isTaskClaimable,
   isTaskFinal,
   MESSAGE_ACTION,
   type NewTask,
+  type OriginOverview,
   type PlaybookBundle,
   type RecordRef,
+  type ResultFieldValues,
   type RoleCatalog,
   type Signal,
   type SignalTarget,
-  type SourceOverview,
   type Task,
   type TaskDelivery,
+  type TaskOrigin,
+  type TaskOriginHandler,
   type TaskResult,
   type TaskResultKind,
-  type TaskSource,
   waitingFor,
   withTasks,
 } from "../model/index.ts";
 import { earlierChanges } from "./earlier-changes.ts";
+import { allDependencies, contextText } from "./origin-overview.ts";
 import type { ChangeTracker, DetectedChanges } from "./ports/change-tracker.ts";
 import type { InitiativeSnapshot, Repository } from "./ports/repository.ts";
-import { allDependencies, contextText } from "./source-overview.ts";
 import {
   artifactOf,
   type Claimant,
@@ -68,7 +71,7 @@ export interface TaskHost {
   readonly roles: () => Promise<RoleCatalog>;
   readonly currentPlaybook: () => Promise<Pick<
     PlaybookBundle,
-    "isRecordSettled" | "taskSources"
+    "awaitedRecords" | "taskOrigins"
   > | null>;
   /** Rejects a change to the current initiative if its Playbook is not loaded. */
   readonly assertWritable: () => Promise<void>;
@@ -99,13 +102,9 @@ export interface FinishInput {
   readonly summary?: string;
   /** What the next agent should know, beyond the summary. */
   readonly next?: string;
-  /** What the agent checked, by the number that the check has in the task. */
-  readonly checks?: readonly {
-    readonly number: number;
-    readonly result: CheckResult["result"];
-    readonly note?: string;
-  }[];
-  /** For a task that failed because of earlier work: the sources that have to be done again. */
+  /** What the agent reports in the result fields of the task origins, by their names. */
+  readonly resultFields?: ResultFieldValues;
+  /** For a task that failed because of earlier work: the origins that have to be done again. */
   readonly about?: readonly string[];
   readonly waitsFor?: RecordRef;
   readonly alsoWaitsFor?: readonly RecordRef[];
@@ -124,7 +123,7 @@ export interface WaitingTask {
   readonly agent: string;
   readonly title: string;
   /** Where it comes from, such as "plan step". */
-  readonly source: string;
+  readonly origin: string;
   readonly status: "ready" | "waiting";
   /** Why it cannot start yet, even if an instance is free. */
   readonly reason?: string;
@@ -157,9 +156,9 @@ const expiredEdits = (signals: readonly Signal[], now: number) =>
 /** A short title for a task, and where it comes from. */
 export function describeTask(task: NewTask): {
   readonly title: string;
-  readonly source: string;
+  readonly origin: string;
 } {
-  const kind = task.source?.kind ?? task.action;
+  const kind = task.origin?.kind ?? task.action;
   const label = task.target?.label;
   const text = task.message.trim().split("\n")[0] ?? "";
   // The target of a comment is what it is about, and not what somebody wants.
@@ -167,7 +166,7 @@ export function describeTask(task: NewTask): {
   const title = (isComment ? text : label) || text || kind;
   return {
     title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE)}…` : title,
-    source: `${kind.replaceAll("-", " ")}${isComment && label ? ` on ${label}` : ""}`,
+    origin: `${kind.replaceAll("-", " ")}${isComment && label ? ` on ${label}` : ""}`,
   };
 }
 
@@ -180,7 +179,7 @@ export interface HeldTask {
 
 export interface FinishOutcome {
   readonly finished: readonly string[];
-  /** Tasks whose source the user deleted or took care of. Their result was not saved. */
+  /** Tasks whose origin the user deleted or took care of. Their result was not saved. */
   readonly withdrawn: readonly {
     readonly taskId: string;
     readonly reason: string;
@@ -220,7 +219,7 @@ export class SignalTasks {
     return signal;
   }
 
-  /** Sends one task, unless its source already has an unfinished task. */
+  /** Sends one task, unless its origin already has an unfinished task. */
   async emitOnce(task: NewTask): Promise<boolean> {
     const input = { tasks: [task] };
     const signal = newSignal(input, await this.#repo.currentInitiativeId());
@@ -242,27 +241,27 @@ export class SignalTasks {
     );
   }
 
-  /** The execution that the last task of a source belongs to, if that task was not done. */
-  async openExecution({ kind, id }: TaskSource): Promise<string | undefined> {
+  /** The series that the last task of an origin belongs to, if that task was not done. */
+  async openSeries({ kind, id }: TaskOrigin): Promise<string | undefined> {
     const initiativeId = await this.#repo.currentInitiativeId();
     for (const signal of (await this.#repo.listSignals()).toReversed()) {
       if (signal.initiativeId !== initiativeId) continue;
       const task = signal.tasks.find(
-        (t) => t.source?.kind === kind && t.source.id === id,
+        (t) => t.origin?.kind === kind && t.origin.id === id,
       );
       if (!task) continue;
-      return task.status === "done" ? undefined : task.execution;
+      return task.status === "done" ? undefined : task.series;
     }
     return undefined;
   }
 
-  /** Ids of the sources of this kind, in this initiative, that still have an unfinished task. */
-  async unfinishedSources(kind: string): Promise<readonly string[]> {
+  /** Ids of the origins of this kind, in this initiative, that still have an unfinished task. */
+  async unfinishedOrigins(kind: string): Promise<readonly string[]> {
     const initiativeId = await this.#repo.currentInitiativeId();
     return (await this.#repo.listSignals()).flatMap((s) =>
       s.initiativeId === initiativeId
         ? s.tasks.flatMap((t) =>
-            t.source?.kind === kind && !isTaskFinal(t) ? [t.source.id] : [],
+            t.origin?.kind === kind && !isTaskFinal(t) ? [t.origin.id] : [],
           )
         : [],
     );
@@ -407,13 +406,13 @@ export class SignalTasks {
           const aff = by.affinity;
           if (!aff) return true;
           if (reviewTasks.has(t)) return false;
-          if (t.execution !== aff.execution) return false;
+          if (t.series !== aff.series) return false;
           const groupMatch =
             aff.contextGroup !== undefined &&
             t.contextGroup === aff.contextGroup;
           const depMatch =
-            aff.afterStepId !== undefined &&
-            (t.dependsOn?.includes(aff.afterStepId) ?? false);
+            aff.afterOriginId !== undefined &&
+            (t.dependsOn?.includes(aff.afterOriginId) ?? false);
           return groupMatch || depMatch;
         };
         const first = allowed.find(
@@ -874,8 +873,8 @@ export class SignalTasks {
       signals[signals.indexOf(signal)] = changed;
       await this.#repo.saveSignals(signals);
       await this.#in(signal, async () => {
-        if (task.source?.kind !== "comment") return;
-        const comment = await this.#repo.getComment(task.source.id);
+        if (task.origin?.kind !== "comment") return;
+        const comment = await this.#repo.getComment(task.origin.id);
         if (!comment) return;
         const { agent: _before, ...rest } = comment;
         await this.#repo.saveComment(agent ? { ...rest, agent } : rest);
@@ -911,19 +910,19 @@ export class SignalTasks {
         const sent: Task[] = [];
         let missing: string | undefined;
         for (const task of again) {
-          if (await this.#withdrawnReason(task.source)) continue;
-          if (task.source) {
-            const busy = await this.unfinishedSources(task.source.kind);
-            if (busy.includes(task.source.id)) continue;
-            const needs = (await this.#handler(task.source))?.needs?.(
-              task.source.id,
+          if (await this.#withdrawnReason(task.origin)) continue;
+          if (task.origin) {
+            const busy = await this.unfinishedOrigins(task.origin.kind);
+            if (busy.includes(task.origin.id)) continue;
+            const needs = (await this.#handler(task.origin))?.needs?.(
+              task.origin.id,
               await this.#records(),
             );
             const first = needs?.dependencies.find(
               (d) =>
                 !d.done &&
                 !busy.includes(d.id) &&
-                !again.some((t) => t.source?.id === d.id),
+                !again.some((t) => t.origin?.id === d.id),
             );
             if (first) {
               missing ??= first.title;
@@ -948,12 +947,12 @@ export class SignalTasks {
         });
         await this.#save(async () => {
           for (const task of sent) {
-            await this.#saveToSource(task.source, {
+            await this.#saveToOrigin(task.origin, {
               kind: "ready",
               at: nowIso(),
             });
-            if (task.source?.kind !== "comment") continue;
-            const comment = await this.#repo.getComment(task.source.id);
+            if (task.origin?.kind !== "comment") continue;
+            const comment = await this.#repo.getComment(task.origin.id);
             if (comment) {
               await this.#repo.saveComment({ ...comment, signalId: next.id });
             }
@@ -978,7 +977,7 @@ export class SignalTasks {
     return this.#repo.runExclusive(async () => {
       const comment = await this.#repo.getComment(commentId);
       if (!comment) throw new Error(`Comment "${commentId}" not found`);
-      const busy = await this.unfinishedSources("comment");
+      const busy = await this.unfinishedOrigins("comment");
       if (!comment.unfinished || busy.includes(commentId)) {
         throw new Error("An agent can still finish this comment.");
       }
@@ -987,8 +986,8 @@ export class SignalTasks {
         if (signal.initiativeId !== initiativeId) continue;
         const task = signal.tasks.find(
           (t) =>
-            t.source?.kind === "comment" &&
-            t.source.id === commentId &&
+            t.origin?.kind === "comment" &&
+            t.origin.id === commentId &&
             (t.status === "failed" || t.skipped) &&
             !t.sentAgainAs,
         );
@@ -1006,7 +1005,7 @@ export class SignalTasks {
               message: comment.body,
               ...(comment.agent ? { chosenAgent: comment.agent } : {}),
               ...threadFor(await this.#repo.listComments(), comment),
-              source: { kind: "comment", id: commentId },
+              origin: { kind: "comment", id: commentId },
             },
             agent,
           ),
@@ -1022,7 +1021,7 @@ export class SignalTasks {
   }
 
   /**
-   * Applies changes the user made to the sources of unfinished work: withdrawn work closes, and
+   * Applies changes the user made to the origins of unfinished work: withdrawn work closes, and
    * waiting work continues once its record is settled.
    */
   async refreshStored(): Promise<void> {
@@ -1143,7 +1142,10 @@ export class SignalTasks {
     const playbook = await this.#host.currentPlaybook();
     if (!playbook) return false;
     const records = await this.#recordsOf(awaitedRecords(task));
-    return records.every((r) => Boolean(playbook.isRecordSettled?.(r)));
+    return records.every((record) => {
+      const support = awaitedRecordOf(playbook, record.collection);
+      return Boolean(support && isAwaitedRecordSettled(support, record));
+    });
   }
 
   async #records(): Promise<CollectionRecordsMap> {
@@ -1154,44 +1156,36 @@ export class SignalTasks {
     return map;
   }
 
-  /** What an agent reports about the checks and about earlier work, if that makes sense. */
+  /** What an agent reports in result fields and about earlier work, if that makes sense. */
   async #findings(
     open: readonly { readonly signal: Signal; readonly task: Task }[],
-    { result, checks = [], about = [] }: FinishInput,
-  ): Promise<Pick<TaskResult, "checks" | "about">> {
-    const found: { checks?: readonly CheckResult[]; about?: string[] } = {};
+    { result, resultFields = {}, about = [] }: FinishInput,
+  ): Promise<Pick<TaskResult, "resultFields" | "about">> {
+    const values: Record<string, unknown> = {};
+    const found: { about?: string[] } = {};
     for (const { signal, task } of open) {
-      const { source } = task;
+      const { origin } = task;
       await this.#in(signal, async () => {
-        const handler = await this.#handler(source);
+        const handler = await this.#handler(origin);
         const records = handler ? await this.#records() : {};
-        const wanted =
-          (source && handler?.needs?.(source.id, records).checks) || [];
-        if (wanted.length > 0 && result !== "waiting") {
-          if (open.length > 1 && checks.length > 0) {
-            throw new Error(
-              "Finish tasks with checks one by one, because the numbers of the checks belong to one task. Nothing was changed.",
-            );
-          }
-          // Nobody tried a skipped task, so nothing is known about its checks.
-          if (result !== "skipped") {
-            found.checks = wanted.map((check, i) => {
-              const own = checks.findLast((c) => c.number === i + 1);
-              return {
-                check,
-                result: own?.result ?? "not-run",
-                ...(own?.note ? { note: own.note } : {}),
-              };
-            });
-          }
-        }
-        const unknown = checks.find(
-          (c) => c.number < 1 || c.number > wanted.length,
+        const fields = handler?.resultFields ?? [];
+        const unknown = Object.keys(resultFields).find(
+          (name) => !fields.some((field) => field.name === name),
         );
         if (unknown) {
           throw new Error(
-            `The task has no check ${unknown.number}. Nothing was changed.`,
+            `The task takes no "${unknown}". Nothing was changed.`,
           );
+        }
+        for (const field of origin ? fields : []) {
+          const value = field.accept({
+            originId: origin?.id ?? "",
+            records,
+            result,
+            reported: resultFields[field.name],
+            taskCount: open.length,
+          });
+          if (value !== undefined) values[field.name] = value;
         }
         if (about.length === 0) return;
         if (result !== "failed") {
@@ -1199,30 +1193,27 @@ export class SignalTasks {
             "Only a failed task can say what has to be done again. Nothing was changed.",
           );
         }
-        const sources = handler?.overview?.(records) ?? [];
+        const origins = handler?.overview?.(records) ?? [];
         for (const id of about) {
-          const other = sources.find((s) => s.id === id);
-          if (!other || !source || id === source.id) {
+          const other = origins.find((s) => s.id === id);
+          if (!other || !origin || id === origin.id) {
             throw new Error(
-              `There is no other step "${id}" that this could be about. Nothing was changed.`,
+              `There is no other origin "${id}" that this could be about. Nothing was changed.`,
             );
           }
-          if (allDependencies(other, sources).has(source.id)) {
+          if (allDependencies(other, origins).has(origin.id)) {
             throw new Error(
-              `"${other.title}" comes after this step, so it cannot be done again before it. Nothing was changed.`,
+              `"${other.title}" comes after this one, so it cannot be done again before it. Nothing was changed.`,
             );
           }
         }
         found.about = [...new Set(about)];
       });
     }
-    const failed = found.checks?.find((c) => c.result === "failed");
-    if (failed && result === "done") {
-      throw new Error(
-        `This check failed: ${failed.check}. So the task is not done. Fix it and check again, or finish the task as failed. Nothing was changed.`,
-      );
-    }
-    return found;
+    return {
+      ...found,
+      ...(Object.keys(values).length > 0 ? { resultFields: values } : {}),
+    };
   }
 
   /** What changed since the claim, for work that others can read about. */
@@ -1234,9 +1225,9 @@ export class SignalTasks {
     );
     const task = signal?.tasks?.find((t) => t.id === taskIds[0]);
     if (!changes || !signal) return null;
-    const { source, editsProjectFiles } = task ?? {};
+    const { origin, editsProjectFiles } = task ?? {};
     return this.#in(signal, async () => {
-      const handler = await this.#handler(source);
+      const handler = await this.#handler(origin);
       if (!(handler?.overview && result !== "skipped") && !editsProjectFiles) {
         return null;
       }
@@ -1289,7 +1280,7 @@ export class SignalTasks {
     }
     await this.#repo.runExclusive(async () => {
       const own = work.tasks.map((t) => t.id);
-      const sources = work.tasks.map((t) => t.source);
+      const origins = work.tasks.map((t) => t.origin);
       const signals = [...(await this.#repo.listSignals())];
       let found = false;
       for (const [i, signal] of signals.entries()) {
@@ -1299,9 +1290,9 @@ export class SignalTasks {
           const again =
             own.includes(task.id) ||
             (signal.initiativeId === work.signal.initiativeId &&
-              sources.some(
+              origins.some(
                 (s) =>
-                  s && s.kind === task.source?.kind && s.id === task.source.id,
+                  s && s.kind === task.origin?.kind && s.id === task.origin.id,
               ));
           if (task.leftFilesTold && !again) return task;
           for (const f of leftFiles) files.add(f);
@@ -1321,24 +1312,25 @@ export class SignalTasks {
     ].join("\n");
   }
 
-  /** The sources of a kind that agents can read about, or of all kinds, in this initiative. */
-  async overview(kind?: string): Promise<readonly SourceOverview[]> {
+  /** The origins of a kind that agents can read about, or of all kinds, in this initiative. */
+  async overview(kind?: string): Promise<readonly OriginOverview[]> {
     const initiativeId = await this.#repo.currentInitiativeId();
     const running = new Set(
       (await this.#repo.listSignals())
         .filter((s) => s.initiativeId === initiativeId)
         .flatMap((s) => s.tasks)
-        .filter((t) => t.status === "running" && t.source)
-        .map((t) => `${t.source?.kind} ${t.source?.id}`),
+        .filter((t) => t.status === "running" && t.origin)
+        .map((t) => `${t.origin?.kind} ${t.origin?.id}`),
     );
     const playbook = await this.#host.currentPlaybook();
     const records = await this.#records();
-    return (playbook?.taskSources ?? [])
+    return (playbook?.taskOrigins ?? [])
       .filter((h) => !kind || h.kind === kind)
       .flatMap((h) =>
-        (h.overview?.(records) ?? []).map((s) =>
-          running.has(`${h.kind} ${s.id}`) ? { ...s, status: "running" } : s,
-        ),
+        (h.overview?.(records) ?? []).map((s) => ({
+          ...withShown(h, s),
+          ...(running.has(`${h.kind} ${s.id}`) ? { status: "running" } : {}),
+        })),
       );
   }
 
@@ -1348,9 +1340,11 @@ export class SignalTasks {
     return this.#in(work.signal, async () => {
       const playbook = await this.#host.currentPlaybook();
       const kinds = new Set(
-        playbook?.taskSources?.flatMap((h) => (h.overview ? [h.kind] : [])),
+        playbook?.taskOrigins?.flatMap((h) =>
+          h.overview || h.resultFields ? [h.kind] : [],
+        ),
       );
-      const kindOf = (task: TaskDelivery) => task.source?.kind ?? "comment";
+      const kindOf = (task: TaskDelivery) => task.origin?.kind ?? "comment";
       const signals = await this.#repo.listSignals();
       const routing = await this.#routing(signals);
       const earlierOf = ({ id }: TaskDelivery) => {
@@ -1360,7 +1354,7 @@ export class SignalTasks {
       const comments = work.tasks.some((t) => t.thread)
         ? await this.#repo.listComments()
         : [];
-      const sent = work.tasks.map((t) => t.source?.id ?? "");
+      const sent = work.tasks.map((t) => t.origin?.id ?? "");
       const withThread = (task: TaskDelivery): TaskDelivery => {
         const { thread } = task;
         // Replies that were sent together share what came before.
@@ -1395,23 +1389,23 @@ export class SignalTasks {
       const pages = await this.#repo.listPages();
       const tasks: TaskDelivery[] = [];
       for (const taken of work.tasks.map(withThread)) {
-        const { source } = taken;
-        const handler = await this.#handler(source);
-        const needs = source && handler?.needs?.(source.id, records);
+        const { origin } = taken;
+        const handler = await this.#handler(origin);
+        const needs = origin && handler?.needs?.(origin.id, records);
         const task: TaskDelivery = {
           ...taken,
           ...(needs?.dependencies.length
             ? { dependsOn: needs.dependencies.map((d) => d.id) }
             : {}),
-          ...(needs?.checks?.length ? { checks: needs.checks } : {}),
+          ...toldFields(handler, origin, records),
         };
-        const sources = kinds.has(kindOf(task))
+        const origins = kinds.has(kindOf(task))
           ? await this.overview(kindOf(task))
           : [];
-        const own = sources.find((s) => s.id === source?.id);
+        const own = origins.find((s) => s.id === origin?.id);
         const context = [
-          source && handler?.background?.(source.id, { records, pages }),
-          own && contextText(own, sources),
+          origin && handler?.background?.(origin.id, { records, pages }),
+          own && contextText(own, origins),
           earlierOf(task),
           tasks.length === 0 ? left : undefined,
         ]
@@ -1423,23 +1417,23 @@ export class SignalTasks {
     });
   }
 
-  async #handler(source: TaskSource | undefined) {
+  async #handler(origin: TaskOrigin | undefined) {
     const playbook = await this.#host.currentPlaybook();
-    return playbook?.taskSources?.find((h) => h.kind === source?.kind);
+    return playbook?.taskOrigins?.find((h) => h.kind === origin?.kind);
   }
 
-  /** Why nobody needs a result for this source any more, or null if somebody does. */
+  /** Why nobody needs a result for this origin any more, or null if somebody does. */
   async #withdrawnReason(
-    source: TaskSource | undefined,
+    origin: TaskOrigin | undefined,
   ): Promise<string | null> {
-    if (!source) return null;
-    if (source.kind === "comment") {
-      const comment = await this.#repo.getComment(source.id);
+    if (!origin) return null;
+    if (origin.kind === "comment") {
+      const comment = await this.#repo.getComment(origin.id);
       if (!comment) return "The comment was deleted.";
       return comment.status === "resolved" ? "The comment was resolved." : null;
     }
-    const handler = await this.#handler(source);
-    if (!handler || handler.wantsResult(source.id, await this.#records())) {
+    const handler = await this.#handler(origin);
+    if (!handler || handler.wantsResult(origin.id, await this.#records())) {
       return null;
     }
     return (
@@ -1456,18 +1450,18 @@ export class SignalTasks {
     );
   }
 
-  /** The same for the unfinished task of a source, whoever ran the operation. */
-  async noteSaved(source: TaskSource, ids: readonly string[]): Promise<void> {
-    await this.#addChanged(ids, await this.#unfinishedTaskOf(source));
+  /** The same for the unfinished task of an origin, whoever ran the operation. */
+  async noteSaved(origin: TaskOrigin, ids: readonly string[]): Promise<void> {
+    await this.#addChanged(ids, await this.#unfinishedTaskOf(origin));
   }
 
   /** Remembers for that task what an operation reconciled, also without a change to it. */
   async noteAligned(
-    source: TaskSource,
+    origin: TaskOrigin,
     aligned: Readonly<Record<string, string>>,
   ): Promise<void> {
     if (Object.keys(aligned).length === 0) return;
-    await this.#changeTasks(await this.#unfinishedTaskOf(source), (t) => ({
+    await this.#changeTasks(await this.#unfinishedTaskOf(origin), (t) => ({
       ...t,
       aligned: { ...t.aligned, ...aligned },
     }));
@@ -1481,12 +1475,12 @@ export class SignalTasks {
     );
   }
 
-  async #unfinishedTaskOf({ kind, id }: TaskSource) {
+  async #unfinishedTaskOf({ kind, id }: TaskOrigin) {
     const initiativeId = await this.#repo.currentInitiativeId();
     return (t: Task, signal: Signal) =>
       signal.initiativeId === initiativeId &&
-      t.source?.kind === kind &&
-      t.source.id === id &&
+      t.origin?.kind === kind &&
+      t.origin.id === id &&
       !isTaskFinal(t);
   }
 
@@ -1563,31 +1557,31 @@ export class SignalTasks {
   /** What has to happen once tasks have ended. */
   async #afterChanges(signals: Signal[]): Promise<void> {
     await this.#skipUnreachable(signals);
-    await this.#endExecutions(signals);
+    await this.#endSeries(signals);
   }
 
   /**
-   * Sends the last task of each execution that several agents shared and that is over now. If one
+   * Sends the last task of each series that several agents shared and that is over now. If one
    * goes on, for example because findings were sent back, its last task came too early.
    */
-  async #endExecutions(signals: Signal[]): Promise<void> {
-    const executions = new Map<
+  async #endSeries(signals: Signal[]): Promise<void> {
+    const seriesById = new Map<
       string,
       { signal: Signal; tasks: Task[]; kind: string }
     >();
     for (const signal of signals) {
       for (const task of signal.tasks) {
-        const id = task.execution;
-        if (!id || !task.source) continue;
-        const known = executions.get(id);
-        executions.set(id, {
+        const id = task.series;
+        if (!id || !task.origin) continue;
+        const known = seriesById.get(id);
+        seriesById.set(id, {
           signal,
-          kind: task.source.kind,
+          kind: task.origin.kind,
           tasks: [...(known?.tasks ?? []), task],
         });
       }
     }
-    for (const [id, { signal, tasks, kind }] of executions) {
+    for (const [id, { signal, tasks, kind }] of seriesById) {
       if (!tasks.every(isTaskFinal)) {
         this.#withdrawLast(signals, id);
         continue;
@@ -1598,7 +1592,7 @@ export class SignalTasks {
       );
       if (agents.size < 2 && !tasks.some((t) => t.instance)) continue;
       const earlier = signals.filter((s) =>
-        s.tasks.some((t) => t.source?.id === id),
+        s.tasks.some((t) => t.origin?.id === id),
       );
       // One that nobody started yet will see everything.
       if (earlier.some((s) => s.tasks.some((t) => t.status === "ready"))) {
@@ -1610,10 +1604,10 @@ export class SignalTasks {
       }
       const next = await this.#in(signal, async () => {
         const handler = await this.#handler({ kind, id });
-        return handler?.afterExecution?.(id, await this.#records());
+        return handler?.afterSeries?.(id, await this.#records());
       }).catch(() => null); // The initiative is gone.
       if (!next) continue;
-      const last = { ...next, source: { kind: next.source?.kind ?? kind, id } };
+      const last = { ...next, origin: { kind: next.origin?.kind ?? kind, id } };
       signals.push(newSignal({ tasks: [last] }, signal.initiativeId));
       this.#host.notify("signal-emitted");
     }
@@ -1623,38 +1617,38 @@ export class SignalTasks {
   async #followFailure(
     signals: Signal[],
     { initiativeId, signalTarget }: Signal,
-    { source, execution }: Task,
+    { origin, series }: Task,
   ): Promise<void> {
-    if (!source) return;
+    if (!origin) return;
     const related = signals
       .filter((s) => s.initiativeId === initiativeId)
       .flatMap((s) => s.tasks)
-      .filter((t) => t.source?.kind === source.kind);
+      .filter((t) => t.origin?.kind === origin.kind);
     let next: readonly NewTask[] = [];
     await this.#host.inInitiative(initiativeId, async () => {
-      const handler = await this.#handler(source);
+      const handler = await this.#handler(origin);
       if (!handler?.afterFailure) return;
       const records = await this.#records();
       await this.#save(async () => {
         next =
-          (await handler.afterFailure?.(source.id, {
+          (await handler.afterFailure?.(origin.id, {
             records,
             upsertRecord: this.#host.upsertRecord,
             agentOf: (id) =>
-              related.findLast((t) => t.source?.id === id && t.agent)?.agent,
+              related.findLast((t) => t.origin?.id === id && t.agent)?.agent,
             isBusy: (id) =>
-              related.some((t) => t.source?.id === id && !isTaskFinal(t)),
+              related.some((t) => t.origin?.id === id && !isTaskFinal(t)),
           })) ?? [];
       });
     });
     if (next.length === 0) return;
-    const tasks = next.map((t) => (execution ? { ...t, execution } : t));
+    const tasks = next.map((t) => (series ? { ...t, series } : t));
     signals.push(newSignal({ signalTarget, tasks }, initiativeId));
     this.#host.notify("signal-emitted");
   }
 
-  #withdrawLast(signals: Signal[], execution: string): void {
-    const isEarly = (t: Task) => t.source?.id === execution && !isTaskFinal(t);
+  #withdrawLast(signals: Signal[], series: string): void {
+    const isEarly = (t: Task) => t.origin?.id === series && !isTaskFinal(t);
     for (const [i, signal] of signals.entries()) {
       if (!signal.tasks.some(isEarly)) continue;
       signals[i] = withTasks(
@@ -1665,7 +1659,7 @@ export class SignalTasks {
     }
   }
 
-  /** Closes tasks that wait for a source that nobody is going to do. */
+  /** Closes tasks that wait for an origin that nobody is going to do. */
   async #skipUnreachable(signals: Signal[]): Promise<void> {
     const routing = await this.#routing(signals);
     const found: { signal: Signal; task: Task; reason: string }[] = [];
@@ -1705,14 +1699,14 @@ export class SignalTasks {
         this.#in(signal, async () => {
           const playbook = await this.#host.currentPlaybook();
           if (!playbook) return null;
-          const handlers = playbook.taskSources?.filter((h) => h.needs) ?? [];
+          const handlers = playbook.taskOrigins?.filter((h) => h.needs) ?? [];
           const records = handlers.length > 0 ? await this.#records() : {};
           return {
             catalog: await this.#host.roles(),
-            needsOf: (source: TaskSource) =>
+            needsOf: (origin: TaskOrigin) =>
               handlers
-                .find((h) => h.kind === source.kind)
-                ?.needs?.(source.id, records) ?? null,
+                .find((h) => h.kind === origin.kind)
+                ?.needs?.(origin.id, records) ?? null,
           };
         }).catch(() => null), // The initiative is on another branch.
     });
@@ -1916,13 +1910,13 @@ export class SignalTasks {
 
   async #refreshTask(task: Task): Promise<Task> {
     if (isTaskFinal(task)) return task;
-    const withdrawn = await this.#withdrawnReason(task.source);
+    const withdrawn = await this.#withdrawnReason(task.origin);
     if (withdrawn) return closeTask(task, withdrawn);
     if (task.status !== "waiting" || !(await this.#canContinue(task))) {
       return task;
     }
     await this.#save(() =>
-      this.#saveToSource(task.source, { kind: "ready", at: nowIso() }),
+      this.#saveToOrigin(task.origin, { kind: "ready", at: nowIso() }),
     );
     const {
       waitingSince,
@@ -1964,12 +1958,13 @@ export class SignalTasks {
             `Record "${ref.collection}/${ref.id}" not found, so nothing can wait for it. Nothing was changed.`,
           );
         }
-        if (!playbook?.isRecordSettled) {
+        const support = awaitedRecordOf(playbook, ref.collection);
+        if (!support) {
           throw new Error(
-            "This Playbook does not say when a record is settled, so nothing can wait for one. Nothing was changed.",
+            "This Playbook does not say when a record of this collection is settled, so nothing can wait for it. Nothing was changed.",
           );
         }
-        return playbook.isRecordSettled(record) ? record : null;
+        return isAwaitedRecordSettled(support, record) ? record : null;
       });
       if (!settled) continue;
       for (const [i, other] of signals.entries()) {
@@ -1987,7 +1982,7 @@ export class SignalTasks {
     return settled;
   }
 
-  /** Saves a result in the sources of the tasks, then in the tasks, and reports it. */
+  /** Saves a result in the origins of the tasks, then in the tasks, and reports it. */
   async #settle(
     signals: Signal[],
     signal: Signal,
@@ -2000,7 +1995,7 @@ export class SignalTasks {
       const results = new Map<string, TaskResult>();
       await this.#save(async () => {
         for (const task of finished) {
-          const handler = await this.#handler(task.source);
+          const handler = await this.#handler(task.origin);
           // This finishes the whole signal, which says nothing about one plan step.
           const own: TaskResult = {
             ...result,
@@ -2010,7 +2005,7 @@ export class SignalTasks {
               : {}),
           };
           results.set(task.id, own);
-          await this.#saveToSource(task.source, own, task.agent ?? "");
+          await this.#saveToOrigin(task.origin, own, task.agent ?? "");
         }
       });
       const tasks = signal.tasks.map((task) => {
@@ -2054,11 +2049,11 @@ export class SignalTasks {
     for (const task of finished) {
       const handler =
         results.get(task.id)?.kind === "done"
-          ? await this.#handler(task.source)
+          ? await this.#handler(task.origin)
           : undefined;
       const notice =
-        task.source &&
-        handler?.inboxNotice?.(task.source.id, await this.#records());
+        task.origin &&
+        handler?.inboxNotice?.(task.origin.id, await this.#records());
       if (notice === undefined) usual.push(task);
       else if (notice) entries.push(entryFor([task], notice));
     }
@@ -2089,15 +2084,15 @@ export class SignalTasks {
     }
   }
 
-  async #saveToSource(
-    source: TaskSource | undefined,
+  async #saveToOrigin(
+    origin: TaskOrigin | undefined,
     result: TaskResult,
     /** Who worked on it, if this is their result. */
     handledBy?: string,
   ): Promise<void> {
-    if (!source) return;
-    if (source.kind === "comment") {
-      const comment = await this.#repo.getComment(source.id);
+    if (!origin) return;
+    if (origin.kind === "comment") {
+      const comment = await this.#repo.getComment(origin.id);
       if (comment) {
         await this.#repo.saveComment({
           ...applyToComment(comment, result),
@@ -2106,12 +2101,41 @@ export class SignalTasks {
       }
       return;
     }
-    const handler = await this.#handler(source);
-    await handler?.saveResult(source.id, result, {
+    const handler = await this.#handler(origin);
+    await handler?.saveResult(origin.id, result, {
       records: await this.#records(),
       upsertRecord: this.#host.upsertRecord,
     });
   }
+}
+
+/** What the agent of a task is told about the result fields that it has to report. */
+function toldFields(
+  handler: TaskOriginHandler | undefined,
+  origin: TaskOrigin | undefined,
+  records: CollectionRecordsMap,
+): Pick<TaskDelivery, "resultFields"> {
+  const told = origin
+    ? (handler?.resultFields ?? []).flatMap((field) => {
+        const text = field.tell(origin.id, records);
+        return text ? [[field.name, text] as const] : [];
+      })
+    : [];
+  return told.length > 0 ? { resultFields: Object.fromEntries(told) } : {};
+}
+
+function withShown(
+  handler: TaskOriginHandler,
+  origin: OriginOverview,
+): OriginOverview {
+  const { result } = origin;
+  const shown = (handler.resultFields ?? []).flatMap((field) => {
+    const value = result?.resultFields?.[field.name];
+    return value === undefined ? [] : (field.show?.(value) ?? []);
+  });
+  return result && shown.length > 0
+    ? { ...origin, result: { ...result, shown } }
+    : origin;
 }
 
 function newSignal(
@@ -2133,15 +2157,15 @@ function newSignal(
 
 /** Whether somebody already does, or is going to do, what this signal asks for. */
 function isRequested(signals: readonly Signal[], signal: Signal): boolean {
-  const source = signal.tasks[0]?.source;
+  const origin = signal.tasks[0]?.origin;
   return signals.some(
     (s) =>
       s.initiativeId === signal.initiativeId &&
       s.tasks.some(
         (t) =>
           !isTaskFinal(t) &&
-          t.source?.kind === source?.kind &&
-          t.source?.id === source?.id,
+          t.origin?.kind === origin?.kind &&
+          t.origin?.id === origin?.id,
       ),
   );
 }

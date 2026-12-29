@@ -13,15 +13,15 @@ import {
   type Signal,
   type Task,
   type TaskNeeds,
-  type TaskSource,
+  type TaskOrigin,
 } from "../model/index.ts";
 import { threadOf } from "./threads.ts";
 
-/** Optional warm-context affinity filter for claiming compatible tasks in the same execution. */
+/** Optional warm-context affinity filter for claiming compatible tasks in the same series. */
 export interface TaskAffinity {
-  readonly execution: string;
+  readonly series: string;
   readonly contextGroup?: string;
-  readonly afterStepId?: string;
+  readonly afterOriginId?: string;
 }
 
 /** An instance of a built-in agent that asks for work. */
@@ -91,7 +91,7 @@ const waitReason = (reason: string | null | undefined): WaitReason | null =>
 
 export interface InitiativeRules {
   readonly catalog: RoleCatalog;
-  readonly needsOf: (source: TaskSource) => TaskNeeds | null;
+  readonly needsOf: (origin: TaskOrigin) => TaskNeeds | null;
 }
 
 export const nameOf = ({ target, message }: NewTask): string =>
@@ -180,7 +180,7 @@ export class TaskRouting {
     if (!rules) return none;
     if (task.forExternalAgent && !task.chosenAgent) return none;
     const { catalog } = rules;
-    const needs = task.source ? rules.needsOf(task.source) : null;
+    const needs = task.origin ? rules.needsOf(task.origin) : null;
     const running = new Set(this.activeIn(signal)?.roles.map((a) => a.id));
 
     // The agent that asked still knows what the answer is for.
@@ -237,7 +237,7 @@ export class TaskRouting {
     };
   }
 
-  /** The agent that asked the question of an answered task, as long as it is there. */
+  /** The agent that asked the awaited record of an answered task, as long as it is there. */
   askerOf(signal: Signal, task: Task): string | undefined {
     if (!task.answerPending || !task.agent) return undefined;
     const isThere = task.instance
@@ -414,7 +414,7 @@ export class TaskRouting {
     by: Holder | Claimant,
     visited: ReadonlySet<string>,
   ): Promise<boolean> {
-    const kind = own.source?.kind;
+    const kind = own.origin?.kind;
     // Nobody is going to do it. `unreachable` closes the task.
     const next = kind && this.#unfinished(signal, { kind, id: step });
     if (!next || visited.has(step)) return true;
@@ -484,32 +484,32 @@ export class TaskRouting {
     task: Task,
     visited: ReadonlySet<string> = new Set(),
   ): Promise<string | null> {
-    if (!task.source || !isTaskClaimable(task, this.#now)) return null;
+    if (!task.origin || !isTaskClaimable(task, this.#now)) return null;
     const rules = await this.#rulesOf(signal);
-    for (const { id, title, done } of rules?.needsOf(task.source)
+    for (const { id, title, done } of rules?.needsOf(task.origin)
       ?.dependencies ?? []) {
       if (done) continue;
       if (visited.has(id)) return title;
-      const next = this.#unfinished(signal, { kind: task.source.kind, id });
+      const next = this.#unfinished(signal, { kind: task.origin.kind, id });
       if (!next) return title;
       const reason = await this.unreachable(
         next.signal,
         next.task,
-        new Set([...visited, task.source.id]),
+        new Set([...visited, task.origin.id]),
       );
       if (reason) return reason;
     }
     return null;
   }
 
-  #unfinished(signal: Signal, source: TaskSource) {
+  #unfinished(signal: Signal, origin: TaskOrigin) {
     for (const other of this.#signals) {
       if (other.initiativeId !== signal.initiativeId) continue;
       const task = other.tasks.find(
         (t) =>
           !isTaskFinal(t) &&
-          t.source?.kind === source.kind &&
-          t.source.id === source.id,
+          t.origin?.kind === origin.kind &&
+          t.origin.id === origin.id,
       );
       if (task) return { signal: other, task };
     }

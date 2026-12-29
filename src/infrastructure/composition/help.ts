@@ -1,4 +1,11 @@
-export const HELP = `atelier: a workspace in which you and your agents plan, decide, and review
+import type { ResultField } from "../../model/index.ts";
+
+/** The result fields add their options of `finish`. */
+export const helpText = (fields: readonly ResultField[]): string => {
+  const options = fields.flatMap((field) => field.option ?? []);
+  const usage = options.map((o) => `[--${o.name} ${o.value}]... `).join("");
+  const lines = options.map((o) => `\n    --${o.name}: ${o.help}`).join("");
+  return `atelier: a workspace in which you and your agents plan, decide, and review
 
 Usage: atelier <command> [options]
 
@@ -11,17 +18,17 @@ Work with the browser and with agents:
     --name: what the user sees. Without it, that is the id.
     --role: a role that the agent takes, such as reviewer. Without it, the agent takes all of them.
   finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
-         [--check <number>=passed|failed|not-run[: <note>]]... [--about <step-id>]...
-    --next: what the agent that continues should know. Atelier lists the changed files itself.
-    --check: the result of one of the \`checks\` of the task. One that you leave out counts as not run.
-    --about: with failed, an earlier step that has to be done again because of what you found.
+         ${usage}[--about <origin-id>]...
+    --next: what the agent that continues should know. Atelier lists the changed files itself.${lines}
+    --about: with failed, an earlier origin, such as a plan step, that has to be done again because of
+      what you found.
   finish <task-id>... --claim <claim-id> --waits-for <collection>/<id>... [--summary <text>]
   signal finish <signal-id> --summary <text> [--claim <claim-id>] [--verbose]
     Marks everything that is left in a signal as done.
   signal renew <signal-id> --claim <claim-id> [--claim-for <minutes>]
   signal release <signal-id> [--claim <claim-id>]
-  result list [<step-id>]
-  result get <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]
+  result list [<origin-id>]
+  result get <origin-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]
 
 Finishing a change after a crash:
   recovery activate [--stop] [--wait <minutes>] [--force]
@@ -107,3 +114,4 @@ Options:
   --version, -V       Print version and exit
   --help, -h          Show this help
 `;
+};

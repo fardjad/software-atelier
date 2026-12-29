@@ -1,0 +1,14 @@
+{
+  "id": "term-result-fields",
+  "collection": "glossary",
+  "data": {
+    "id": "term-result-fields",
+    "area": "Signals",
+    "term": "Result fields",
+    "definition": "What the result of a task has to say besides done, failed, or skipped. A task origin declares them, such as the checks of a plan step in Hyperagentic.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T19:45:49.665Z"
+  },
+  "updatedAt": "2026-12-29T19:45:49.665Z"
+}

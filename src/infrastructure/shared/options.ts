@@ -26,7 +26,6 @@ export const OPTIONS = {
     as: { type: "string" },
     "waits-for": { type: "string", multiple: true },
     next: { type: "string" },
-    check: { type: "string", multiple: true },
     about: { type: "string", multiple: true },
     agent: { type: "string" },
     name: { type: "string" },

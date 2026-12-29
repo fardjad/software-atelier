@@ -7,7 +7,7 @@ export function recordAnchor(id: string): string {
   return `record-${id}`;
 }
 
-/** Links to the record that some work waits for, such as an open question. */
+/** Links to the record that some work waits for. */
 export function AwaitedRecordLink({
   snapshot,
   waitsFor,

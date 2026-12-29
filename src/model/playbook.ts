@@ -19,7 +19,7 @@ import {
   type RoleCatalog,
   type RoleContribution,
 } from "./roles.ts";
-import type { TaskSourceHandler } from "./tasks.ts";
+import type { TaskOriginHandler } from "./tasks.ts";
 import type { PageTemplate, PageType } from "./templates.ts";
 import { mergePageTemplates } from "./templates.ts";
 import type { ValidationInput, ValidationIssue } from "./validation.ts";
@@ -304,11 +304,11 @@ export interface RecordDeleteContext {
   readonly records: CollectionRecordsMap;
 }
 
-/** What an agent wants to know from the user. */
-export interface AskedQuestion {
+/** What an agent asks the user. */
+export interface UserRequest {
   readonly title: string;
   readonly text: string;
-  /** Without options, the user writes the answer. */
+  /** Without options, the user writes the reply. */
   readonly options: readonly {
     readonly label: string;
     readonly description?: string;
@@ -316,21 +316,100 @@ export interface AskedQuestion {
   }[];
 }
 
-/** Turns questions of agents into records of a Playbook, and answers into changes to them. */
-export interface QuestionSupport {
-  readonly collection: string;
-  readonly create: (
-    question: AskedQuestion,
-  ) => Readonly<Record<string, unknown>>;
-  readonly read: (record: CollectionRecord) => AskedQuestion;
-  /** `selected` are positions in the options. */
-  readonly answer: (
-    record: CollectionRecord,
-    answer: { readonly selected: readonly number[]; readonly text: string },
-  ) => Readonly<Record<string, unknown>>;
-  /** The answer in the words of the user. */
-  readonly answerText: (record: CollectionRecord) => string;
+/** What the user replied to a UserRequest. `selected` are positions in the options. */
+export interface UserReply {
+  readonly selected: readonly number[];
+  readonly text: string;
 }
+
+/** One collection of records that a task can wait for. */
+export interface AwaitedRecordSupport {
+  readonly collection?: string;
+  /** When the record needs no further reply. */
+  readonly isSettled?: (record: CollectionRecord) => boolean;
+  /** Another name for `isSettled`, kept for a Playbook that writes it this way. */
+  readonly settled?: (record: CollectionRecord) => boolean;
+  /** What an agent asks, as the data of a new record of this collection. */
+  readonly create?: (
+    userRequest: UserRequest,
+  ) => Readonly<Record<string, unknown>>;
+  /** What an agent asked, as a user request. */
+  readonly read?: (record: CollectionRecord) => UserRequest;
+  /** Saves the reply in the record. */
+  readonly reply?: (
+    record: CollectionRecord,
+    reply: UserReply,
+  ) => Readonly<Record<string, unknown>>;
+  /** Another name for `reply`. */
+  readonly answer?: (
+    record: CollectionRecord,
+    reply: UserReply,
+  ) => Readonly<Record<string, unknown>>;
+  /** The reply in the words of the user. */
+  readonly replyText?: (record: CollectionRecord) => string;
+  /** Another name for `replyText`. */
+  readonly answerText?: (record: CollectionRecord) => string;
+}
+
+/** A collection of awaited records in which built-in agents can ask the user. */
+export interface UserRequestSupport {
+  readonly create: (
+    userRequest: UserRequest,
+  ) => Readonly<Record<string, unknown>>;
+  readonly read: (record: CollectionRecord) => UserRequest;
+  readonly reply: (
+    record: CollectionRecord,
+    reply: UserReply,
+  ) => Readonly<Record<string, unknown>>;
+  readonly replyText: (record: CollectionRecord) => string;
+}
+
+/** The awaited record collections of a Playbook, also when it writes them by collection name. */
+export const awaitedRecordSupports = (
+  bundle: Pick<PlaybookBundle, "awaitedRecords"> | null | undefined,
+): readonly AwaitedRecordSupport[] => {
+  const all = bundle?.awaitedRecords;
+  if (!all) return [];
+  if (Array.isArray(all)) return all;
+  return Object.entries(all).map(([collection, support]) => ({
+    ...support,
+    collection: support.collection ?? collection,
+  }));
+};
+
+/** One awaited record collection of a Playbook, by its name. */
+export const awaitedRecordOf = (
+  bundle: Pick<PlaybookBundle, "awaitedRecords"> | null | undefined,
+  collection: string,
+): AwaitedRecordSupport | undefined =>
+  awaitedRecordSupports(bundle).find((one) => one.collection === collection);
+
+/** Whether a record of this collection is settled. */
+export const isAwaitedRecordSettled = (
+  support: AwaitedRecordSupport,
+  record: CollectionRecord,
+): boolean => {
+  const check = support.isSettled ?? support.settled;
+  if (!check) {
+    throw new Error(
+      `The Playbook does not say when a record of "${support.collection ?? record.collection}" is settled.`,
+    );
+  }
+  return check(record);
+};
+
+/** How an agent asks and how a reply is saved, if the collection supports it. */
+export const userRequestSupportOf = (
+  support: AwaitedRecordSupport | undefined,
+): UserRequestSupport | undefined => {
+  const create = support?.create;
+  const read = support?.read;
+  const reply = support?.reply ?? support?.answer;
+  const replyText = support?.replyText ?? support?.answerText;
+  return create && read && reply && replyText
+    ? { create, read, reply, replyText }
+    : undefined;
+};
 
 export interface UserMessage {
   /** The id of what the agent did then, a dot, and a number. */
@@ -352,16 +431,14 @@ export interface PlaybookBundle {
   readonly operations?: readonly Operation[];
   /** The roles that agents can take in an initiative that uses this Playbook. */
   readonly roles?: RoleContribution;
-  /**
-   * Tells Core that a record a task waits for is settled, such as an answered question.
-   */
-  readonly isRecordSettled?: (record: CollectionRecord) => boolean;
-  /** How a built-in agent asks the user something. Without it, agents cannot wait for an answer. */
-  readonly questions?: QuestionSupport;
+  /** For each collection, when a record is settled, what an agent asks, and how a reply is saved. */
+  readonly awaitedRecords?:
+    | readonly AwaitedRecordSupport[]
+    | Readonly<Record<string, AwaitedRecordSupport>>;
   /** The kinds of signals that it sends, besides those of Core. */
   readonly signalActions?: readonly string[];
   /** Connects records of this Playbook, such as plan steps, to the tasks of agents. */
-  readonly taskSources?: readonly TaskSourceHandler[];
+  readonly taskOrigins?: readonly TaskOriginHandler[];
   /**
    * Runs before Core saves a record, whichever way it is saved. Returns the data to save, or
    * throws an error that explains why the record cannot be saved.

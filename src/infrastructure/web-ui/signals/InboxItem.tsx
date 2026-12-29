@@ -141,7 +141,7 @@ export function InboxItem({
               snapshot={snapshot}
               value={agent ?? sent?.chosenAgent ?? ""}
               onChange={setAgent}
-              {...(sent && !sent.source
+              {...(sent && !sent.origin
                 ? { auto: { action: sent.action } }
                 : {})}
             />

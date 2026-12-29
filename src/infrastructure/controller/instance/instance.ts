@@ -23,12 +23,13 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
-import type { AskedQuestion } from "../../../model/index.ts";
+import type { UserRequest } from "../../../model/index.ts";
 import { DEFAULT_MAX_CONTEXT_TOKENS } from "../../../model/index.ts";
 import type { Entry } from "../../protocol/agents.ts";
 import type {
+  AnswerCall,
   AskCall,
-  Asked,
+  AskResult,
   FromInstance,
   InstanceMessage,
   InstanceStart,
@@ -183,12 +184,12 @@ const commits = new Set<string>();
 const isCommit = (command: string) =>
   /\bgit\b[^|;&\n]*\s(?:add|commit|rm|mv|stage)\b/.test(command);
 
-// --- Questions ---
+// --- Requests ---
 
 const OWN_ANSWER = "Something else…";
 let onAnswered: ((text: string) => void) | undefined;
 
-/** Asks here and on the page of the question. Whichever answer comes first counts. */
+/** Asks here and on the page of the record. Whichever answer comes first counts. */
 const ask = async (
   input: AskCall,
   ctx: ExtensionContext,
@@ -197,10 +198,10 @@ const ask = async (
   const {
     id,
     collection,
-    question,
+    request,
     more = [],
     answer,
-  } = (await controller.call("ask", input)) as Asked;
+  } = (await controller.call("ask", input)) as AskResult;
   const result = (text: string) =>
     `The user answered ${[id, ...more.map((m) => m.id)].map((i) => `record:${collection}:${i}`).join(", ")}:\n${text}`;
   if (answer) return result(answer);
@@ -213,10 +214,16 @@ const ask = async (
       );
     });
     const askAll = async () => {
-      for (const q of [{ id, question }, ...more]) {
+      for (const one of [{ id, request }, ...more]) {
         if (closed.signal.aborted) return;
         // One can have an answer from the page already. The others still count.
-        await askHere(q.id, q.question, ctx, closed.signal).catch((error) => {
+        await askHere(
+          one.id,
+          collection,
+          one.request,
+          ctx,
+          closed.signal,
+        ).catch((error) => {
           if (!closed.signal.aborted) {
             ctx.ui.notify(withoutKey(getErrorMessage(error)), "warning");
           }
@@ -313,7 +320,8 @@ const askForMore = async (
 /** Esc stops the task, as it does everywhere else. */
 const askHere = async (
   id: string,
-  { title, text, options }: AskedQuestion,
+  collection: string,
+  { title, text, options }: UserRequest,
   ctx: ExtensionContext,
   signal: AbortSignal,
 ): Promise<void> => {
@@ -331,16 +339,22 @@ const askHere = async (
     if (chosen === undefined) break;
     if (chosen !== OWN_ANSWER) {
       await controller.call("answer", {
+        collection,
         id,
         selected: [labels.indexOf(chosen)],
         text: "",
-      });
+      } satisfies AnswerCall);
       return;
     }
     const own = await ctx.ui.input(heading, "Your answer", { signal });
     if (signal.aborted) return;
     if (own?.trim()) {
-      await controller.call("answer", { id, selected: [], text: own.trim() });
+      await controller.call("answer", {
+        collection,
+        id,
+        selected: [],
+        text: own.trim(),
+      } satisfies AnswerCall);
       return;
     }
     // Esc leads back to the options.
@@ -771,6 +785,7 @@ const runtime = await createAgentSessionRuntime(
                 pi,
                 tools,
                 setup.helpers,
+                setup.resultFields,
                 (name, input) => controller.call(name, input),
                 ask,
                 async (signal) => {

@@ -14,7 +14,7 @@ import {
   recordArtifactId,
 } from "../../model/index.ts";
 import { whyNotAccepted } from "./decision-checks.ts";
-import { correctionSource, decisionSource } from "./decision-tasks.ts";
+import { correctionOrigin, decisionOrigin } from "./decision-tasks.ts";
 
 const inputSchema = z.strictObject({
   decision: z.string().min(1).describe("The id of an accepted decision"),
@@ -165,8 +165,8 @@ export const incorporateDecision: Operation = {
     const version = edited.drift.nodes.find(
       (n) => n.id === decisionId,
     )?.contentHash;
-    const full = decisionSource(record);
-    const correction = correctionSource(record);
+    const full = decisionOrigin(record);
+    const correction = correctionOrigin(record);
     // Record full-application edits on the full task.
     await ctx.noteSaved(
       full,
@@ -184,8 +184,8 @@ export const incorporateDecision: Operation = {
     // full-application task to it.
     const openCorrections = (await ctx.listTasks()).filter(
       (t) =>
-        t.source?.kind === correction.kind &&
-        t.source.id === correction.id &&
+        t.origin?.kind === correction.kind &&
+        t.origin.id === correction.id &&
         !isTaskFinal(t),
     );
     const scopedSlugs = openCorrections.some((t) =>

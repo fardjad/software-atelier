@@ -134,6 +134,10 @@ The `.atelier` folder of a project, with everything that Atelier saves for it. I
 
 ### Signals
 
+#### Awaited record
+
+A record that a task can wait for, such as a question in Hyperagentic.
+
 #### Claim
 
 The right of one agent to work on a task for a limited time. The agent renews it while it works. If it runs out, another agent can take the task.
@@ -174,9 +178,17 @@ What came of a task: whether it was done, failed, or was skipped, a short summar
 
 - A task that waits for you has no result yet.
 
+#### Result fields
+
+What the result of a task has to say besides done, failed, or skipped. A task origin declares them, such as the checks of a plan step in Hyperagentic.
+
 #### Self-Dev mode
 
 A mode for working on Atelier itself. You comment on parts of the screen instead of on pages, and an agent changes the code of Atelier.
+
+#### Series
+
+Tasks that belong together: those sent together and their follow-ups. Their task origin hears when all of them are finished. In Hyperagentic it is called an execution.
 
 #### Signal
 
@@ -191,6 +203,10 @@ One thing that an agent is asked to do. It comes, for example, from a comment, a
 
 - A task is ready, running, waiting, done, failed, or closed. The browser shows these as In line, Working, Needs you, Done, Not done, and Stopped.
 - If you stop a task, it is closed. It is not given to another instance unless you send it again.
+
+#### Task origin
+
+What a task was made for, such as a comment, or a plan step in Hyperagentic. It gets the result of the task.
 
 #### Thread
 

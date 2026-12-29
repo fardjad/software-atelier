@@ -381,7 +381,7 @@ function EntryLines({
             <span className="font-bold" style={ACCENT}>
               Task: {entry.title}
             </span>{" "}
-            <span style={MUTED}>({entry.source})</span>
+            <span style={MUTED}>({entry.origin})</span>
           </p>
           {entry.text !== entry.title && (
             <Indented>
@@ -411,7 +411,7 @@ function EntryLines({
         <div>
           <p>
             <span className="font-bold">{entry.name}</span>{" "}
-            <span style={SUPPORT}>{entry.question}</span>
+            <span style={SUPPORT}>{entry.request}</span>
           </p>
           <Indented>
             {entry.answer ? (
@@ -440,9 +440,9 @@ function EntryLines({
           {entry.text}
         </p>
       );
-    case "question":
+    case "request":
       return (
-        <div data-atelier-component="agent-question">
+        <div data-atelier-component="agent-request">
           <p className="font-bold" style={{ color: "var(--warn-text)" }}>
             {entry.text}
           </p>

@@ -126,7 +126,7 @@ async function setup() {
     (await tasks())
       .filter((t) => t.status === "ready" || t.status === "running")
       .map((t) => ({
-        correction: t.source?.kind === "decision-correction",
+        correction: t.origin?.kind === "decision-correction",
         names: ["one", "two", "three"].filter((slug) =>
           t.message.includes(`\`${slug}\``),
         ),

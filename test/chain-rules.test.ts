@@ -132,7 +132,7 @@ test("who follows the tasks from a problem to a step closes each gap", async () 
     tasks: [
       {
         ...{ action: "execute-plan", phase: "plan", message: "Do it" },
-        source: { kind: "plan-step", id: "a" },
+        origin: { kind: "plan-step", id: "a" },
       },
     ],
   });

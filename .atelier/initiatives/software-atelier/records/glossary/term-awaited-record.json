@@ -1,0 +1,14 @@
+{
+  "id": "term-awaited-record",
+  "collection": "glossary",
+  "data": {
+    "id": "term-awaited-record",
+    "area": "Signals",
+    "term": "Awaited record",
+    "definition": "A record that a task can wait for, such as a question in Hyperagentic.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T19:27:13.892Z"
+  },
+  "updatedAt": "2026-12-29T19:27:13.892Z"
+}

@@ -1,6 +1,10 @@
-/** Lets built-in agents ask the user, with the same records as every other open question. */
-import type { CollectionRecord, QuestionSupport } from "../../model/index.ts";
-import type { Question } from "./schemas.ts";
+/** Lets built-in agents ask the user, with the same Question records as every other open question. */
+import type {
+  AwaitedRecordSupport,
+  CollectionRecord,
+  UserRequest,
+} from "../../model/index.ts";
+import type { Decision, Question } from "./schemas.ts";
 
 const questionOf = (record: CollectionRecord) =>
   record.data as unknown as Question;
@@ -30,25 +34,33 @@ export const answerText = ({ answer, options }: Question): string =>
     .filter(Boolean)
     .join(". ");
 
-export const QUESTIONS: QuestionSupport = {
-  collection: "questions",
-  create: ({ title, text, options }) => ({
-    phase: "discuss",
-    title,
-    prompt: text,
-    kind: options.length > 0 ? "single-choice" : "free-text",
-    options: options.map((o, i) => ({ id: `option-${i + 1}`, ...o })),
-    status: "open",
-    createdAt: new Date().toISOString(),
-  }),
-  read: (record) => {
-    const { title, prompt, options } = questionOf(record);
-    return { title, text: prompt, options };
+export const AWAITED_RECORDS: readonly AwaitedRecordSupport[] = [
+  {
+    collection: "questions",
+    isSettled: (record) => questionOf(record).status === "answered",
+    create: ({ title, text, options }: UserRequest) => ({
+      phase: "discuss",
+      title,
+      prompt: text,
+      kind: options.length > 0 ? "single-choice" : "free-text",
+      options: options.map((o, i) => ({ id: `option-${i + 1}`, ...o })),
+      status: "open",
+      createdAt: new Date().toISOString(),
+    }),
+    read: (record) => {
+      const { title, prompt, options } = questionOf(record);
+      return { title, text: prompt, options };
+    },
+    reply: (record, { selected, text }) => {
+      const question = questionOf(record);
+      const ids = selected.flatMap((i) => question.options[i]?.id ?? []);
+      return withAnswer(question, ids, text);
+    },
+    replyText: (record) => answerText(questionOf(record)),
   },
-  answer: (record, { selected, text }) => {
-    const question = questionOf(record);
-    const ids = selected.flatMap((i) => question.options[i]?.id ?? []);
-    return withAnswer(question, ids, text);
+  {
+    collection: "decisions",
+    isSettled: (record) =>
+      (record.data as unknown as Decision).status !== "proposed",
   },
-  answerText: (record) => answerText(questionOf(record)),
-};
+];

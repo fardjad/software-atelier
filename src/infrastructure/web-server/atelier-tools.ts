@@ -8,11 +8,11 @@ import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import { operationToolName } from "../../application/core-commands.ts";
 import {
-  findSource,
+  findOrigin,
   overviewLine,
-  relatedSources,
+  relatedOrigins,
   resultText,
-} from "../../application/source-overview.ts";
+} from "../../application/origin-overview.ts";
 import {
   computePageRevision,
   computeRecordRevision,
@@ -157,7 +157,7 @@ const TOOLS: readonly Tool[] = [
     name: "atelier_records",
     label: "Records",
     description:
-      "Lists the records of a collection, such as decisions or questions, with one line each. Read one to get all of it.",
+      "Lists the records of a collection with one line each. Read one to get all of it.",
     schema: z.object({
       collection: z.string(),
       match: z
@@ -249,16 +249,16 @@ const TOOLS: readonly Tool[] = [
     name: "atelier_overview",
     label: "Overview",
     description:
-      "Shows what other agents did and do, such as the steps of a plan, with one line each.",
+      "Shows what other agents did and do, with one line for each task origin, such as a step of a plan.",
     schema: z.object({
-      id: z.string().optional().describe("Only what is related to this step"),
+      id: z.string().optional().describe("Only what is related to this origin"),
       from,
     }),
     run: async ({ id, from }, { service }) => {
-      const sources = await service.listSourceOverview();
+      const origins = await service.listOriginOverview();
       const shown = id
-        ? relatedSources(findSource(sources, id), sources)
-        : sources;
+        ? relatedOrigins(findOrigin(origins, id), origins)
+        : origins;
       return {
         text: listText({
           entries: shown.map(overviewLine),
@@ -266,7 +266,7 @@ const TOOLS: readonly Tool[] = [
           empty: "There is nothing yet.",
           from,
           more: (next) =>
-            `For the next ones, pass from: ${next}. For only what is related to a step, pass id.`,
+            `For the next ones, pass from: ${next}. For only what is related to one origin, pass id.`,
         }),
       };
     },
@@ -274,7 +274,8 @@ const TOOLS: readonly Tool[] = [
   tool({
     name: "atelier_result",
     label: "Result",
-    description: "Shows the result of a step, or what it changed.",
+    description:
+      "Shows the result of a task origin, such as a plan step, or what it changed.",
     schema: z.object({
       id: z.string(),
       changes: z.boolean().default(false),
@@ -284,13 +285,13 @@ const TOOLS: readonly Tool[] = [
         .describe("Only the changes of this path, page, or record"),
     }),
     run: async ({ id, changes, file }, { service }) => {
-      const source = findSource(await service.listSourceOverview(), id);
+      const origin = findOrigin(await service.listOriginOverview(), id);
       return {
         text:
           changes || file
-            ? ((await service.readSourceChanges(source, file)) ??
+            ? ((await service.readOriginChanges(origin, file)) ??
               "The changes are not on this computer.")
-            : resultText(source),
+            : resultText(origin),
       };
     },
   }),

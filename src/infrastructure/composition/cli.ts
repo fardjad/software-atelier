@@ -21,7 +21,8 @@ import {
   unknownCommand,
 } from "../shared/command-line.ts";
 import { OPTIONS, type Values } from "../shared/options.ts";
-import { HELP } from "./help.ts";
+import { resultFieldsOf } from "../shared/result-fields.ts";
+import { helpText } from "./help.ts";
 
 const DEFAULT_PORT = 4173;
 
@@ -61,6 +62,7 @@ export async function runCli(
 ): Promise<void> {
   const [command, ...rest] = argv;
   const playbooks = options.playbooks ?? [];
+  const help = () => helpText(resultFieldsOf(playbooks));
 
   if (command === "--skill") {
     const { values } = parseArgs({
@@ -79,40 +81,56 @@ export async function runCli(
   }
 
   if (!command || command === "--help" || command === "-h") {
-    console.log(HELP);
+    console.log(help());
     return;
   }
 
-  const parse = (strict: boolean) =>
-    parseArgs({ ...OPTIONS, args: rest, strict });
+  /** With the options of result fields, which `finish` takes. */
+  const parse = (strict: boolean, bundles: readonly PlaybookBundle[]) =>
+    parseArgs({
+      options: {
+        ...Object.fromEntries(
+          resultFieldsOf(bundles).flatMap(({ option }) =>
+            option
+              ? [[option.name, { type: "string", multiple: true } as const]]
+              : [],
+          ),
+        ),
+        ...OPTIONS.options,
+      },
+      allowPositionals: true,
+      args: rest,
+      strict,
+    });
   let parsed: ReturnType<typeof parse>;
   let optionProblem: Error | undefined;
   try {
-    parsed = parse(true);
+    parsed = parse(true, playbooks);
   } catch (err) {
     const [reason] = (err as Error).message.split(". ");
     optionProblem = new Error(
       `${reason}. \`atelier --help\` lists all options.`,
     );
-    if (isCoreCommand(command)) throw optionProblem;
+    // An extension can add options to `finish`, so that is read again once it is loaded.
+    if (isCoreCommand(command) && command !== "finish") throw optionProblem;
     // First find out whether there is such a command.
-    parsed = parse(false);
+    parsed = parse(false, playbooks);
   }
   const { positionals } = parsed;
-  const values = parsed.values as Values;
+  let values = parsed.values as Values;
   const actions = actionsOf(command);
   const [action = "", ...others] = positionals;
   if (isCoreCommand(command)) {
     if (actions.length > 0 && !actions.includes(action)) {
-      if (values.help) return console.log(HELP);
+      if (values.help) return console.log(help());
       throw unknownCommand(action ? [command, action] : [command]);
     }
-    if (values.help) return console.log(HELP);
+    if (values.help) return console.log(help());
   }
   /** The command with its action, such as `page list`. */
   const name = actions.length > 0 ? `${command} ${action}` : command;
   /** What comes after the command. */
-  const args = actions.length > 0 ? others : positionals;
+  let args: readonly string[] = actions.length > 0 ? others : positionals;
 
   if (command === "controller") {
     if (!values.initiative || args.length > 0) {
@@ -147,6 +165,16 @@ export async function runCli(
   const extensions = await loadWorkspaceExtensions(workspaceDir);
   registerExtensionPlaybooks(service, extensions);
   await service.checkVersions();
+  if (command === "finish") {
+    try {
+      parsed = parse(true, service.playbookRegistry.list());
+    } catch (err) {
+      const [reason] = (err as Error).message.split(". ");
+      throw new Error(`${reason}. \`atelier --help\` lists all options.`);
+    }
+    values = parsed.values as Values;
+    args = parsed.positionals;
+  }
 
   const context = {
     service,
