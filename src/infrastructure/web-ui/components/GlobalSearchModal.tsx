@@ -183,6 +183,9 @@ export function GlobalSearchModal({
         records: snapshot.records,
         comments: snapshot.comments,
         iterations: snapshot.iterations,
+        ...(snapshot.iterationSearchEntries
+          ? { iterationSearchEntries: snapshot.iterationSearchEntries }
+          : {}),
       },
     });
     return new AtelierSearchIndex(records);

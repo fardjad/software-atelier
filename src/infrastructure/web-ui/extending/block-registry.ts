@@ -115,6 +115,8 @@ export interface PlaybookScreens {
 
 /** The other parts of the browser that a Playbook can add to. */
 export interface PlaybookViewsSpec extends PlaybookScreens {
+  /** A badge next to Atelier Impact in the sidebar. */
+  readonly impactBadge?: (snapshot: ClientSnapshot) => ReactNode;
   /** Something about a whole iteration. It appears above its phases. */
   readonly iterationExtras?: (props: {
     readonly iteration: Iteration;

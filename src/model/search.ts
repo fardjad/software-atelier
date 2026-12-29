@@ -11,6 +11,17 @@ export interface SearchableInitiative {
   readonly collections?: readonly CollectionSpec[];
   readonly comments: readonly Comment[];
   readonly iterations?: readonly Iteration[];
+  readonly iterationSearchEntries?: Readonly<
+    Record<string, readonly IterationSearchEntry[]>
+  >;
+}
+
+/** Text from an iteration's artifacts that its Playbook wants people to find. */
+export interface IterationSearchEntry {
+  /** A path segment, unique within the iteration. */
+  readonly id: string;
+  readonly title: string;
+  readonly body: string;
 }
 
 export type CoreSearchRecordKind =
@@ -267,6 +278,20 @@ export function buildSearchRecords(input: {
 
   // 5. Iterations
   for (const iter of ws.iterations ?? []) {
+    ws.iterationSearchEntries?.[iter.id]?.forEach((entry) => {
+      const key = `iteration:${ws.initiativeId}:${iter.id}:${entry.id}`;
+      records.push({
+        id: key,
+        kind: "iteration",
+        groupKey: key,
+        title: `Iteration #${iter.number} · ${entry.title}`,
+        body: entry.body,
+        path: `iterations/${iter.id}/${entry.id}`,
+        initiativeId: ws.initiativeId,
+        artifactSection: "iterations",
+        anchorId: iter.id,
+      });
+    });
     const iterPages = listIterationPages(iter);
     for (const p of iterPages) {
       const chunks = splitMarkdownIntoSections(p.body);

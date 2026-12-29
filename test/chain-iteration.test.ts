@@ -17,6 +17,8 @@ import {
   isOwnPage,
 } from "../src/infrastructure/web-ui/workspace/IterationsView.tsx";
 import {
+  AtelierSearchIndex,
+  buildSearchRecords,
   type Iteration,
   listIterationPages,
   suggestIteration,
@@ -32,7 +34,10 @@ import type {
   ExecutablePlan,
   PlanStep,
 } from "../src/playbooks/hyperagentic/schemas.ts";
-import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import {
+  EMBEDDED_PLAYBOOK_BUNDLES,
+  type PlanMeasure,
+} from "../src/playbooks/index.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -490,8 +495,14 @@ describe("what an iteration keeps", () => {
   test("the page of the plan leaves before a finished chain", async () => {
     const { service, page, plan, savedPlan, chain, states, settle } =
       await setup();
+    const measure: PlanMeasure = {
+      id: "speed",
+      name: "Speed",
+      target: "10 s",
+      timeframe: "One week",
+    };
     await plan([step("s", ["a"]), step("t", ["b"])], {
-      measures: [{ id: "speed", name: "Speed" }],
+      measures: [measure],
     });
     await service.upsertRecord(
       "measures",
@@ -532,6 +543,42 @@ describe("what an iteration keeps", () => {
       measures: [{ id: "speed", name: "Speed" }],
     });
     expect(await warnings()).toEqual(["plan-measure-id-reused"]);
+  });
+
+  test("search finds the Impact summary archived with an iteration", async () => {
+    const { service, plan, settle } = await setup();
+    await plan([step("s", ["a"]), step("t", ["b"], open)]);
+    const summary = "Reconciliation now takes seconds.";
+    await service.upsertRecord("assessment", { summary });
+    await settle();
+    const iteration = await service.closeIteration();
+    await service.upsertRecord("assessment", {
+      summary: "The live summary changed.",
+    });
+
+    const filter = { kinds: ["iteration"] };
+    const expected = [
+      {
+        title: "Iteration #1 · Atelier Impact",
+        snippet: summary,
+        path: `iterations/${iteration.id}/impact`,
+        anchorId: iteration.id,
+      },
+    ];
+    expect((await service.search("reconciliation", filter)).hits).toMatchObject(
+      expected,
+    );
+
+    // The browser has collection metadata, not the server's collection specifications.
+    const { collections: _, ...snapshot }: ClientSnapshot = JSON.parse(
+      JSON.stringify(await service.getSnapshot()),
+    );
+    const index = new AtelierSearchIndex(
+      buildSearchRecords({
+        initiative: { ...snapshot, initiativeId: snapshot.initiative.id },
+      }),
+    );
+    expect(index.search("reconciliation", filter)).toMatchObject(expected);
   });
 
   test("a chain leaves before the page of the plan", async () => {

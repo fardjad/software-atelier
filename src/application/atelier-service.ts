@@ -39,6 +39,7 @@ import {
   type InitiativeSummary,
   type Iteration,
   type IterationPage,
+  type IterationSearchEntry,
   isAwaitedRecordSettled,
   isSignalClaimExpired,
   isTaskFinal,
@@ -770,8 +771,24 @@ export class AtelierService {
       ],
     );
     const entry = active[snapshot.initiative.id];
+    const archive =
+      this.#getActiveBundle(snapshot.playbook.id)?.archive ??
+      snapshot.playbook.archive;
+    let iterationSearchEntries:
+      | Record<string, readonly IterationSearchEntry[]>
+      | undefined;
+    if (archive?.searchEntries) {
+      for (const iteration of snapshot.iterations) {
+        const entries = archive.searchEntries(iteration);
+        if (entries?.length) {
+          iterationSearchEntries ??= {};
+          iterationSearchEntries[iteration.id] = entries;
+        }
+      }
+    }
     return {
       ...snapshot,
+      ...(iterationSearchEntries ? { iterationSearchEntries } : {}),
       inbox: this.#openInInbox(snapshot),
       pages: snapshot.pages.map((page) => {
         const type = snapshot.templates.find((t) => t.id === page.pageType);
@@ -2512,6 +2529,9 @@ export class AtelierService {
         collections: this.#collections(snap.playbook.id),
         comments: snap.comments,
         iterations: snap.iterations,
+        ...(snap.iterationSearchEntries
+          ? { iterationSearchEntries: snap.iterationSearchEntries }
+          : {}),
       },
     });
     const index = new AtelierSearchIndex(records);

@@ -235,6 +235,8 @@ const alignment: AlignmentPolicy = {
 
 `onCloseIteration` in `archive` gets the groups and the copies of pages that stay, so that you can save in `artifacts` what the records can lose later.
 
+To make text from those artifacts searchable, define `archive.searchEntries(iteration)` in your `playbookBundle`. Return an array of `{ id, title, body }`, or `undefined` if there is nothing to index. Use a different path segment for each `id` in the iteration. A hit shows as `Iteration #<number> · <title>` and opens the iteration. Core searches archived pages separately.
+
 ### Say in the inbox what a task needs
 
 A Playbook can give work from its own records to agents with `taskOrigins`. When such a task is done, the inbox shows the summary of the agent. To say something else, add `inboxNotice` to the origin. It gets the id of the origin and the records, after `saveResult`:
@@ -510,6 +512,8 @@ Restart `atelier serve`, and create an initiative with it: `atelier initiative c
 
 Core calculates the numbers in `report.numbers`. Store any results specific to your Playbook in its own record collections and render them in `impactView`.
 
+To show a badge next to Atelier Impact in the sidebar, add `impactBadge(snapshot)` to `views` in `client.tsx`. Return the badge content, or `null` to leave it out. The snapshot has the initiative's records and the numbers in `snapshot.impact.numbers`.
+
 You can build your screens from the same parts as the embedded Playbook, which you import from `software-atelier/client`:
 
 | Part                                   | What it shows                                                                |
@@ -524,7 +528,7 @@ Export a `PlaybookClient` if you bring a Playbook, and otherwise a `WorkspaceCli
 - `blocks`: parts of a page. A page template names them in `blocks`, and a page can show one with `[[<id>:block:<name>]]`
 - `placeholders`: other things that a page can show with `[[<id>:<kind>:<name>]]`, by their kind
 - `sidebarViews`: lists or other screens in the sidebar, either top-level or nested under a specific phase via `phase` and optional `phaseBadgeCount`. With `first: true`, the view is above the pages of its phase. A view gets `onCloseIteration`, which opens the dialog **Close iteration**. It is missing if nothing can go into an iteration
-- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `iterationExtras` for something about a whole iteration, `iterationPhaseExtras` for one of its phases, `iterationRecords` for the records that a copy of a page shows as they were, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, `pagesWaitingForUser` for the pages that the sidebar marks, and custom `AgentActivityBar` `formatSignalLabel`
+- `views` (`PlaybookViewsSpec`): the three screens of a Playbook, `impactBadge` beside Atelier Impact in the sidebar, `iterationExtras` for something about a whole iteration, `iterationPhaseExtras` for one of its phases, `iterationRecords` for the records that a copy of a page shows as they were, right-click outline `contextActions` (which can show a dialog with `openDialog`), `pageStatus` above the text of each page, `pagesWaitingForUser` for the pages that the sidebar marks, and custom `AgentActivityBar` `formatSignalLabel`
 
 `InitiativeLink` is a link to something in the initiative that the tab shows. For example, `<InitiativeLink path="/views/decisions">Decisions</InitiativeLink>` opens `/initiatives/billing/views/decisions`. In the text of a page, write the complete address, or `page:<slug>` for another page.
 

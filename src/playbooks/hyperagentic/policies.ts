@@ -5,7 +5,7 @@ import {
   pageArtifactId,
   recordArtifactId,
 } from "../../model/index.ts";
-import { modelsOf, namedSourcesOf } from "./chains.ts";
+import { artifactsOf, modelsOf, namedSourcesOf } from "./chains.ts";
 import { closeIteration } from "./close-iteration.ts";
 import {
   evaluatePageStates,
@@ -172,4 +172,10 @@ export const HYPERAGENTIC_ARCHIVE_POLICY: ArchivePolicy = {
   },
   snapshotCollections: ["decisions", "diagrams"],
   onCloseIteration: closeIteration,
+  searchEntries: (iteration) => {
+    const summary = artifactsOf(iteration).assessment?.summary;
+    return summary
+      ? [{ id: "impact", title: "Atelier Impact", body: summary }]
+      : undefined;
+  },
 };

@@ -13,6 +13,7 @@ import type {
   InitiativeDriftReport,
   InitiativeSummary,
   Iteration,
+  IterationSearchEntry,
   Page,
   PageGrouping,
   PageState,
@@ -69,6 +70,10 @@ export interface InitiativeSnapshot {
   /** The slugs of the pages that can go into an iteration although they are not settled. */
   readonly addablePages: readonly string[];
   readonly iterations: readonly Iteration[];
+  /** Search entries supplied by the Playbook, by iteration id. */
+  readonly iterationSearchEntries?: Readonly<
+    Record<string, readonly IterationSearchEntry[]>
+  >;
   readonly impact: EvaluatedImpact;
   readonly validation: ValidationReport;
   /** The built-in agents of this initiative, and which of them run now. */

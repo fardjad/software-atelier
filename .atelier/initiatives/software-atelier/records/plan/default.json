@@ -543,7 +543,9 @@
         "id": "align-gen-measures",
         "title": "Move measures to the Playbook and remove the rest of its words from Core",
         "description": "Section \"Generic mechanisms\" of `areas-use-cases-and-boundaries` and the decision `atelier-impact-is-a-core-term-that-hyperagentic-adds-to`. `RecordedMeasure`, `StoredImpact`, `saveImpact`, the settle rule `measures-recorded`, `recordedMeasureIds`, `impact save`, and the measure components of `software-atelier/client` leave Core. Hyperagentic keeps measures and the assessment of a plan (summary and outcome) as records of its own collections, with its own components, and uses the existing settle rules. `impact get` and Core's part of Atelier Impact keep what Core counts and do not call it measures. The example Playbook and the test extension in `test/support/` no longer import `MeasureList`. With `impact save` gone, every text that tells an agent to record measures, such as the task to check them and the cover of the Plan phase, says how to do it instead. Add the conversion of `impact/` to the Playbook's upgrade entry 6. An initiative with another Playbook can have data in `impact/` too, because Core saved it: the `extensions` instructions of Core's entry 8 say to move it into records of its own, and without them to leave the files and tell the user. They also name the exports that are gone. Remove the remaining Hyperagentic words from Core, such as in the agent instructions, the examples of the agent tools, the text of the static export, and `decision:<id>` in routing. Let the check of Core's words in `test/architecture.test.ts` cover all folders of Core and the Hyperagentic terms of the glossary, with each allowed exception named. The check looks for identifiers, literals, and labels that name a concept of the Playbook, not for every use of an everyday word such as check, source, plan, or review. An exception names one file or one name, never a whole folder or term. Update `SKILL.md`, `cli.md`, `extend-atelier.md`, and `architecture.md`, and write the boundary between Core and the Playbook in `code-organization.md`.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-29T22:16:18.200Z",
+        "note": "Fixed the three review findings: the sidebar impact badge is back through a Playbook view, search finds archived impact summaries again, and PlanMeasure is exported again.",
         "role": "engineer",
         "contextGroup": "generic",
         "dependsOn": [
@@ -561,47 +563,34 @@
         ],
         "result": {
           "changes": {
-            "files": [
-              "SKILL.md",
-              "docs/maintainers/reference/code-organization.md",
-              "docs/user/explanation/architecture.md",
-              "docs/user/how-to/extend-atelier.md",
-              "docs/user/reference/cli.md",
-              "src/application/atelier-service.ts",
-              "src/application/core-commands.ts",
-              "src/application/core-upgrades.ts",
-              "src/application/impact-input.ts",
-              "src/application/ports/repository.ts",
-              "src/application/signal-tasks.ts",
-              "src/application/task-routing.ts",
-              "src/client.ts",
-              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
-              "src/infrastructure/commands/cli-text.ts",
-              "src/infrastructure/commands/contributor-command.ts",
-              "src/infrastructure/commands/run.ts",
-              "src/infrastructure/commands/static-export.ts",
-              "src/infrastructure/composition/help.ts",
-              "src/infrastructure/controller/controller.ts",
-              "src/infrastructure/controller/instance/instance.ts",
-              "src/infrastructure/controller/instance/instructions.ts",
-              "src/infrastructure/controller/instance/outputs.test.ts",
-              "src/infrastructure/controller/instance/outputs.ts",
-              "src/infrastructure/controller/instance/tools.ts",
-              "src/infrastructure/protocol/agents.ts",
-              "src/infrastructure/protocol/controller.ts",
-              "src/infrastructure/shared/agent-text.ts",
-              "src/infrastructure/web-server/atelier-tools.ts",
-              "src/infrastructure/web-server/server.ts"
-            ],
-            "fileCount": 80,
+            "files": [],
+            "fileCount": 0,
             "artifacts": [],
-            "size": 182385
+            "size": 0
           },
-          "taskId": "sig-b148d29c.1"
-        },
-        "findings": {
-          "from": "align-review-generic",
-          "text": "Independent review found six issues. align-gen-tasks: (1) result field CLI options collide across Playbooks declaring the same field with different flags (shared/result-fields.ts, composition/cli.ts, commands/run.ts use all bundles); (2) grouped finish merges accepted result field values between tasks (application/signal-tasks.ts). align-gen-measures: (3) the sidebar Atelier Impact score disappeared; (4) search no longer finds archived Atelier Impact summaries (model/search.ts); (5) PlanMeasure is no longer exported from software-atelier/playbooks. align-gen-awaited: (6) unused second names in the awaited record contract (settled, answer, answerText, readReplies, ask userRequest/request)."
+          "checks": [
+            {
+              "check": "Core stores, serves, and exports nothing about measures, and the term check covers every folder of Core and passes.",
+              "result": "passed"
+            },
+            {
+              "check": "A test records a measure the way that the Playbook's tasks and instructions tell an agent to, and none of them names `impact save`.",
+              "result": "passed"
+            },
+            {
+              "check": "Atelier Impact shows the same measures, outcome, and one-way doors in Hyperagentic as before, also for a workspace upgraded by following the prompt, and page states that depend on measures are unchanged.",
+              "result": "passed"
+            },
+            {
+              "check": "A copy of this workspace upgraded by following the prompt passes `validate --strict`.",
+              "result": "passed"
+            },
+            {
+              "check": "The tests of impact, iterations, chains, screens, and the upgrade gate, `bun run export:pages` on that copy, `bun run typecheck`, and `bun run check` pass.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-f8962da8.3"
         }
       },
       {
@@ -1488,7 +1477,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-29T22:16:09.952Z"
+    "updatedAt": "2026-12-29T22:16:18.200Z"
   },
-  "updatedAt": "2026-12-29T22:16:10.051Z"
+  "updatedAt": "2026-12-29T22:16:18.294Z"
 }

@@ -19,6 +19,7 @@ import {
   type RoleCatalog,
   type RoleContribution,
 } from "./roles.ts";
+import type { IterationSearchEntry } from "./search.ts";
 import type { TaskOriginHandler } from "./tasks.ts";
 import type { PageTemplate, PageType } from "./templates.ts";
 import { mergePageTemplates } from "./templates.ts";
@@ -215,6 +216,10 @@ export interface ArchivePolicy {
   readonly onCloseIteration?: (
     ctx: IterationCloseContext,
   ) => Promise<IterationCloseResult> | IterationCloseResult;
+  /** Which text from the saved artifacts appears in search, besides the archived pages. */
+  readonly searchEntries?: (
+    iteration: Iteration,
+  ) => readonly IterationSearchEntry[] | undefined;
 }
 
 /** What a coding agent has to change in the stored data of the version before this one. */

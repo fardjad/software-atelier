@@ -797,9 +797,8 @@ export function PhaseOutline({
   const requiredPhases = new Set<PhaseId>(
     snapshot.playbook.requiredPhases ?? [],
   );
-  const waitingPages = new Set(
-    resolvePlaybookViews(snapshot.playbook.id)?.pagesWaitingForUser?.(snapshot),
-  );
+  const playbookViews = resolvePlaybookViews(snapshot.playbook.id);
+  const waitingPages = new Set(playbookViews?.pagesWaitingForUser?.(snapshot));
 
   const outlineStorageKey = `outline-collapsed:${localNameOf(snapshot.initiative)}`;
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(() => {
@@ -1739,6 +1738,7 @@ export function PhaseOutline({
                         />
                         <span className="truncate">Atelier Impact</span>
                       </span>
+                      {playbookViews?.impactBadge?.(snapshot)}
                     </button>
 
                     {/* Archive / Iterations expandable hierarchy */}

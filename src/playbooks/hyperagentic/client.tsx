@@ -77,7 +77,7 @@ import {
   recordArtifactId,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";
-import { AtelierImpactView } from "./AtelierImpactView.tsx";
+import { AtelierImpactView, impactBadge } from "./AtelierImpactView.tsx";
 import { ChainList } from "./chain-list.tsx";
 import { CarriesOut, ChainStrip } from "./chain-strip.tsx";
 import {
@@ -3784,6 +3784,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
   },
 
   impactView: AtelierImpactView,
+  impactBadge,
 
   iterationExtras: IterationChains,
   iterationRecords: savedRecordsOf,

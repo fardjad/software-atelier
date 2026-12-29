@@ -27,6 +27,37 @@ import {
 } from "./measures.ts";
 import type { Decision, ExecutablePlan } from "./schemas.ts";
 
+export function impactBadge(snapshot: ClientSnapshot) {
+  const values = [
+    ...measuresOf(snapshot.records),
+    ...workMeasures(snapshot.impact.numbers),
+  ];
+  const { met, evaluated } = scoreOf(values);
+  const outcome =
+    assessmentOf(snapshot.records)?.outcome ?? deriveOutcome(values);
+  return (
+    <span
+      className="at-subtle shrink-0 border px-1 py-0.2 font-mono text-[10px]"
+      style={
+        outcome === "validated"
+          ? {
+              backgroundColor: "var(--positive-subtle)",
+              color: "var(--positive-text)",
+            }
+          : outcome === "partial"
+            ? {
+                backgroundColor: "var(--warn-subtle)",
+                borderColor: "var(--warn-border)",
+                color: "var(--warn-text)",
+              }
+            : undefined
+      }
+    >
+      {met}/{evaluated}
+    </span>
+  );
+}
+
 export function AtelierImpactView({
   report,
   snapshot,

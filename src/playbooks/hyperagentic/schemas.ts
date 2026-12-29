@@ -7,6 +7,8 @@ import type {
 } from "../../model/index.ts";
 import type { PlanMeasure } from "./measures.ts";
 
+export type { PlanMeasure } from "./measures.ts";
+
 // --- Decisions ---
 export type ReversalCost = "cheap" | "one-way";
 export type DecisionStatus = "proposed" | "accepted" | "replaced";
