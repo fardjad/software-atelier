@@ -7,7 +7,6 @@ import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
-import { parseImpact } from "../../application/impact-input.ts";
 import {
   InitiativeIdError,
   InitiativeNotFoundError,
@@ -673,10 +672,6 @@ export function createAtelierApp(options: ServerOptions): Hono {
       .parse(await c.req.json().catch(() => ({})));
     return c.json(await service.closeIteration(summary, pages));
   });
-
-  own.post("/impact", async (c) =>
-    c.json(await service.saveImpact(parseImpact(await c.req.json()))),
-  );
 
   app.route(INITIATIVE_ROUTE, own);
 

@@ -25,7 +25,7 @@ const FINISH: ToolInfo = {
   name: FINISH_TOOL,
   label: "Finish",
   description:
-    "Saves the result of your tasks. Every task needs one. Use `done` only if everything that was asked for is done and checked, `failed` if you tried and it did not work, and `skipped` if you did not try, for example because the task needs a decision of the user. Finish each task as soon as it is done.",
+    "Saves the result of your tasks. Every task needs one. Use `done` only if everything that was asked for is done and checked, `failed` if you tried and it did not work, and `skipped` if you did not try, for example because you were told to skip it. Finish each task as soon as it is done.",
   input: {
     type: "object",
     properties: {
@@ -45,13 +45,13 @@ const FINISH: ToolInfo = {
       next: {
         type: "string",
         description:
-          "What the agent of a later step has to know and cannot see in the changes",
+          "What an agent doing related work has to know and cannot see in the changes",
       },
       about: {
         type: "array",
         items: { type: "string" },
         description:
-          "Only with `failed`, if you found a problem in earlier origins, such as steps of a plan: their ids, so that they are done again",
+          "Only with `failed`, if you found a problem in earlier work: its origin ids, so that it can be done again",
       },
     },
     required: ["taskIds", "result", "summary"],
@@ -91,7 +91,7 @@ const ASK: ToolInfo = {
   name: ASK_TOOL,
   label: "Ask",
   description:
-    "Asks the user for a decision or a fact that you cannot find out yourself, and waits for the reply. Before you ask, finish your other tasks, and everything else that does not depend on the reply. Look first whether it is asked already, and pass its id in that case.",
+    "Asks for input that only the user can give, and waits for the reply. Before you ask, finish your other tasks, and everything else that does not depend on the reply. Look first whether it is asked already, and pass its id in that case.",
   input: {
     type: "object",
     properties: {
@@ -128,7 +128,7 @@ const PROJECT_FILES: ToolInfo = {
   name: "atelier_project_files",
   label: "Project files",
   description:
-    "Takes the project files for you, so that nobody changes them while checks run, and waits until they are free. Use it before you run tests or other checks for a task, also if the researcher runs them, and give them back as soon as you know the results. You do not need it to read files, and you get the files on your own when you change one.",
+    "Takes the project files for you, so that nobody changes them while checks run, and waits until they are free. Use it before you or another agent runs tests or other checks for your task, and give the files back as soon as you know the results. You do not need it to read files, and you get the files on your own when you change one.",
   input: {
     type: "object",
     properties: {

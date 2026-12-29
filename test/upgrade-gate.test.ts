@@ -207,6 +207,23 @@ describe("an older workspace", () => {
     expect(after.stdout).toContain("Text");
   }, 20_000);
 
+  test("moves legacy results only for the Playbook that defines their records", async () => {
+    const { dir, a } = await workspace();
+    const settings = settingsOf(dir, a);
+    await write(settings, {
+      ...(await read(settings)),
+      playbookDataVersion: 5,
+    });
+    await write(join(dir, "workspace.json"), { coreDataVersion: 7 });
+
+    const prompt = (await gateOf(dir))?.prompt ?? "";
+    expect(prompt).toContain("records/measures/<id>.json");
+    expect(prompt).toContain("records/assessment/default.json");
+    expect(prompt).toContain("artifacts.assessment.summary");
+    expect(prompt).toContain("leave those files intact");
+    expect(await gateOf(dir)).toMatchObject({ prompt });
+  });
+
   test("gets only the instructions for the versions after its own", async () => {
     const { dir } = await workspace();
     for (let version = 1; version < CORE_DATA_VERSION; version++) {

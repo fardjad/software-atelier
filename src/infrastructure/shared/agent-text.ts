@@ -39,7 +39,7 @@ const sizeOf = (text: string) => ({
 export interface List {
   /** One or a few lines for each. */
   readonly entries: readonly string[];
-  /** What the entries are, such as `Records in decisions`. */
+  /** What the entries are, such as `Records in <collection>`. */
   readonly what: string;
   /** Said instead if there are none. */
   readonly empty: string;

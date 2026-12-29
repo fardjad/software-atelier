@@ -202,7 +202,7 @@ function extractMarkdownReferences(
     }
   }
 
-  // Placeholders, such as [[hyperagentic:diagram:login]]. A block is not a record.
+  // Placeholders, such as [[example:card:login]]. A block is not a record.
   for (const placeholder of placeholdersIn(body)) {
     const { kind, id } = placeholder;
     if (kind === "block") continue;
@@ -740,8 +740,6 @@ export interface DerivePageStatesInput {
   readonly pages: readonly Page[];
   readonly drift: InitiativeDriftReport;
   readonly records?: CollectionRecordsMap;
-  readonly recordedMeasuresCount?: number;
-  readonly recordedMeasureIds?: readonly string[];
   readonly iterations?: readonly Iteration[];
   readonly playbook?: Playbook;
   readonly alignmentPolicy?: AlignmentPolicy;
@@ -761,8 +759,6 @@ export function derivePageStates(
       pages: input.pages,
       drift: input.drift,
       records: input.records ?? {},
-      recordedMeasuresCount: input.recordedMeasuresCount ?? 0,
-      recordedMeasureIds: input.recordedMeasureIds ?? [],
       iterations: input.iterations ?? [],
       ...(input.playbook ? { playbook: input.playbook } : {}),
     });
@@ -791,8 +787,6 @@ export function derivePageStates(
           (rec: CollectionRecord) => rec.data[rule.field] === rule.value,
         );
       }
-      case "measures-recorded":
-        return (input.recordedMeasuresCount ?? 0) >= (rule.minCount ?? 1);
       default:
         return false;
     }

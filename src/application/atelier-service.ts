@@ -35,7 +35,6 @@ import {
   externalAgentStatus,
   extractMermaidBlocks,
   extractPageHeadings,
-  type ImpactOutcome,
   type Initiative,
   type InitiativeSummary,
   type Iteration,
@@ -60,7 +59,6 @@ import {
   type Playbook,
   type PlaybookBundle,
   pageArtifactId,
-  type RecordedMeasure,
   type ResultField,
   type RoleCatalog,
   type RoleSettings,
@@ -75,7 +73,6 @@ import {
   type SearchScopeFilter,
   type Signal,
   type SignalTarget,
-  type StoredImpact,
   selectRelevantCollectionRecords,
   startingPage,
   suggestIteration,
@@ -1240,7 +1237,7 @@ export class AtelierService {
     });
   }
 
-  /** Such as `retry-a-payment-twice` from the title of a decision. */
+  /** Such as `retry-a-payment-twice` from a record's title. */
   async #idFromField(
     collection: string,
     field: string,
@@ -1309,7 +1306,7 @@ export class AtelierService {
     const conflicts: OperationConflict[] = [];
     const pages = new Map<string, Page>();
     const records = new Map<string, CollectionRecord>();
-    // Later edits see the earlier ones, for example an answer and the decision it approves.
+    // Later edits see the earlier ones, including changes to records they depend on.
     let working = snap.records;
 
     const prepare = (
@@ -2445,7 +2442,6 @@ export class AtelierService {
           ? { collections: collectionsSnapshot }
           : {}),
         ...(customArtifacts ? { artifacts: customArtifacts } : {}),
-        ...(snap.impact.summary ? { impactSummary: snap.impact.summary } : {}),
       };
 
       await this.#repo.saveIteration(iteration);
@@ -2473,26 +2469,6 @@ export class AtelierService {
   async listIterations(): Promise<readonly Iteration[]> {
     const snap = await this.getSnapshot();
     return snap.iterations;
-  }
-
-  // --- Atelier Impact ---
-
-  async saveImpact(input: {
-    readonly summary: string;
-    readonly outcome?: ImpactOutcome | null;
-    readonly recordedMeasures: readonly RecordedMeasure[];
-  }): Promise<StoredImpact> {
-    return this.#change(async () => {
-      const impact: StoredImpact = {
-        summary: input.summary,
-        ...(input.outcome ? { outcome: input.outcome } : {}),
-        recordedMeasures: input.recordedMeasures,
-        updatedAt: nowIso(),
-      };
-      await this.#repo.saveImpact(impact);
-      this.#notify("workspace-updated");
-      return impact;
-    });
   }
 
   // --- Validation (Core + Playbook Validators + Optional Mermaid Parser) ---
@@ -2558,7 +2534,6 @@ export class AtelierService {
         collections: this.#collections(snap.playbook.id),
         comments: snap.comments,
         iterations: snap.iterations,
-        impact: snap.impact,
       },
     });
     const index = new AtelierSearchIndex(records);

@@ -68,11 +68,10 @@ export interface Iteration {
   readonly pagesByPhase: Readonly<Record<PhaseId, readonly IterationPage[]>>;
   /** Snapshot of Playbook phase metadata at close time so archives remain readable if phases change later. */
   readonly phaseSnapshots?: readonly ArchivedPhaseSnapshot[];
-  /** Relevant Playbook collection record IDs snapshotted by ArchivePolicy (e.g. { decisions: [...] }). */
+  /** Relevant record IDs snapshotted by the archive policy, grouped by collection. */
   readonly collections?: Readonly<Record<string, readonly string[]>>;
   /** Opaque Playbook-defined archive payload (rendered by the Playbook's archive stage renderer). */
   readonly artifacts?: Readonly<Record<string, unknown>>;
-  readonly impactSummary?: string;
 }
 
 export interface Page {

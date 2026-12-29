@@ -6,7 +6,6 @@ const CORE_ACTIONS = [
   "comment",
   "reconcile",
   "update-page",
-  "check-measures",
   "self-dev-edit",
   "message",
 ] as const;

@@ -30,7 +30,7 @@ export interface ShortOutputsHost {
   readonly skillDirs: () => readonly string[];
   /** Read for each output, so that a changed setting applies. */
   readonly limits?: () => OutputLimits;
-  /** False for roles that read full outputs (e.g. researcher); still moves Pi's /tmp spill files into the task folder. */
+  /** False for roles that read full outputs. Pi's /tmp spill files still move into the task folder. */
   readonly shorten?: boolean;
 }
 
@@ -273,7 +273,7 @@ function note(
   source: Source,
   excerpt: Excerpt,
   path: string | undefined,
-  researcher: string | undefined,
+  helper: string | undefined,
 ): string {
   const { kind, total, missing, stopped } = source;
   const lines = total?.lines ?? excerpt.lines;
@@ -317,9 +317,9 @@ function note(
   if (path) {
     where.push(
       "- If you know what you are looking for, search in this file, or read certain lines of it with offset and limit.",
-      ...(researcher
+      ...(helper
         ? [
-            `- If something about it is unclear, send the ${researcher} a message and this path.`,
+            `- If something about it is unclear, send the ${helper} a message and this path.`,
           ]
         : []),
       ...(!missing && (kind === "command" || kind === "script")
@@ -410,7 +410,7 @@ export const createShortOutputs =
     // If this fails, the agent gets the result as Pi gave it.
     pi.on("tool_result", async (event, ctx) => {
       const source = sourceOf(event, ctx.cwd);
-      // A script or researcher gets everything, but Pi's /tmp spill file must still move to the task folder.
+      // Scripts and roles with full outputs still need their Pi spill files moved.
       if (event.parentToolCallId || host.shorten === false) {
         return moveSpillOnly(event, source);
       }
@@ -439,7 +439,7 @@ export const createShortOutputs =
       ) {
         return moveSpillOnly(event, source);
       }
-      const { researcher, dir } = await host
+      const { helper, dir } = await host
         .keep(!source.own)
         .catch((): Kept => ({}));
       const path = await save(source, dir);
@@ -447,7 +447,7 @@ export const createShortOutputs =
         content: [
           {
             type: "text" as const,
-            text: note(source, excerpt, path, researcher),
+            text: note(source, excerpt, path, helper),
           },
           ...event.content.filter((c) => c.type !== "text"),
         ],

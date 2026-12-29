@@ -49,7 +49,6 @@ const KIND_LABELS: Readonly<Record<string, string>> = {
   record: "Records",
   comment: "Comments",
   iteration: "Iterations",
-  impact: "Atelier Impact",
 };
 
 function kindIcon(kind: SearchRecordKind) {
@@ -184,7 +183,6 @@ export function GlobalSearchModal({
         records: snapshot.records,
         comments: snapshot.comments,
         iterations: snapshot.iterations,
-        impact: snapshot.impact,
       },
     });
     return new AtelierSearchIndex(records);

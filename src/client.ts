@@ -21,7 +21,6 @@ export {
   listRecords,
   RevisionConflict,
   reconcileArtifacts,
-  saveImpact,
   savePage,
   searchInitiative,
   sendQueuedComments,
@@ -64,16 +63,10 @@ export {
 } from "./infrastructure/web-ui/signals/AwaitedRecordLink.tsx";
 export { TaskWaitNotice } from "./infrastructure/web-ui/signals/TaskWaitNotice.tsx";
 export {
-  CheckMeasuresButton,
   ClaimTimeChart,
   type ImpactTile,
   ImpactTiles,
   impactTilesOf,
-  MeasureEditor,
-  type MeasureHint,
-  MeasureList,
-  MeasureScore,
-  OutcomeBadge,
   PhaseCommentsChart,
 } from "./infrastructure/web-ui/workspace/ImpactParts.tsx";
 export { sectionElementId } from "./infrastructure/web-ui/workspace/page-sections.ts";

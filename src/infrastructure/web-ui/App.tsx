@@ -908,8 +908,6 @@ export function App() {
         ...(iterId ? { iterationId: iterId } : {}),
         ...(slug ? { pageSlug: slug } : {}),
       });
-    } else if (hit.kind === "impact") {
-      navigate({ kind: "impact" });
     } else if (hit.artifactSection) {
       navigate(
         { kind: "sidebar-view", viewId: hit.artifactSection },

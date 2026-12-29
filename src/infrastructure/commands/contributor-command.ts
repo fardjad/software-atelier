@@ -1,5 +1,5 @@
 /**
- * The command of a Playbook or an extension, such as `atelier hyperagentic record list decisions`.
+ * A command provided by a Playbook or extension.
  * It reaches everything that the Playbook or the extension registered.
  */
 

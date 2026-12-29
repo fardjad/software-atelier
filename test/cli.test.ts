@@ -43,7 +43,7 @@ test("page patch --section replaces or appends to a section", async () => {
   }
 }, 20_000);
 
-test("impact save checks everything before it saves", async () => {
+test("Hyperagentic records a measure by its plan id and rejects invalid replacements", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-cli-"));
   const cli = async (...args: string[]) => {
     const proc = Bun.spawn(
@@ -61,21 +61,36 @@ test("impact save checks everything before it saves", async () => {
     return { stdout, stderr, code };
   };
   const save = (input: object) =>
-    cli("impact", "save", "--json", JSON.stringify(input));
-  const summary = async () =>
-    JSON.parse((await cli("impact", "get")).stdout).summary;
-
+    cli(
+      "hyperagentic",
+      "record",
+      "upsert",
+      "measures",
+      "--id",
+      "complaints",
+      "--json",
+      JSON.stringify(input),
+    );
   try {
     await cli("init", "--title", "Payments");
-    const without = await save({ summary: "Lost" });
-    expect(without.code).toBe(1);
-    expect(without.stderr).toContain("recordedMeasures");
-    expect(await summary()).toBe("");
-
-    const measure = { id: "m", name: "Complaints", status: "met" };
-    const saved = await save({ summary: "Good", recordedMeasures: [measure] });
+    const measure = {
+      id: "complaints",
+      name: "Complaints per week",
+      target: "0",
+      observed: "1",
+      status: "at-risk",
+    };
+    const saved = await save(measure);
     expect([saved.code, saved.stderr]).toEqual([0, ""]);
-    expect(await summary()).toBe("Good");
+    expect((await save({ ...measure, status: "unknown" })).code).toBe(1);
+    const got = await cli(
+      "hyperagentic",
+      "record",
+      "get",
+      "measures",
+      measure.id,
+    );
+    expect(JSON.parse(got.stdout).data).toMatchObject(measure);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

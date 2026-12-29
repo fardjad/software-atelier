@@ -16,6 +16,7 @@ import {
   stepsCarryingOut,
 } from "./chains.ts";
 import { grillingIdOf } from "./grilling-state.ts";
+import { assessmentOf } from "./measures.ts";
 import { neededSteps } from "./needed-steps.ts";
 import {
   type BuildReport,
@@ -137,6 +138,7 @@ export async function closeIteration(
   const report = records.report?.[0]?.data as unknown as
     | BuildReport
     | undefined;
+  const assessment = assessmentOf(records);
   const measures = planLeaves ? (plan?.measures ?? []).map((m) => m.id) : [];
 
   if (plan && planRecord && (moved.size > 0 || planLeaves)) {
@@ -178,6 +180,7 @@ export async function closeIteration(
     ...(diagrams.length > 0 ? { diagrams } : {}),
     ...(questions.length > 0 ? { questions } : {}),
     ...(openQuestions.length > 0 ? { openQuestions } : {}),
+    ...(assessment?.summary ? { assessment } : {}),
     ...(measures.length > 0 ? { measures } : {}),
     ...(report
       ? { reportStatus: report.status, reportSummary: report.summary }

@@ -1,46 +1,60 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import {
-  CheckMeasuresButton,
   ClaimTimeChart,
   type ClientSnapshot,
   ImpactTiles,
   impactTilesOf,
   isStaticReadOnlyMode,
-  MeasureEditor,
-  type MeasureHint,
-  MeasureList,
-  MeasureScore,
-  OutcomeBadge,
   PhaseCommentsChart,
   useDraft,
 } from "../../client.ts";
-import type { EvaluatedImpact, EvaluatedMeasure } from "../../model/index.ts";
+import type { EvaluatedImpact } from "../../model/index.ts";
+import {
+  CheckMeasuresButton,
+  MeasureEditor,
+  MeasureList,
+  MeasureScore,
+  OutcomeBadge,
+} from "./MeasureParts.tsx";
+import {
+  assessmentOf,
+  deriveOutcome,
+  measuresOf,
+  type PlanMeasure,
+  scoreOf,
+  workMeasures,
+} from "./measures.ts";
 import type { Decision, ExecutablePlan } from "./schemas.ts";
-
-const scoreOf = (measures: readonly EvaluatedMeasure[]) => ({
-  met: measures.filter((m) => m.status === "met").length,
-  evaluated: measures.filter((m) => m.status !== "pending").length,
-});
 
 export function AtelierImpactView({
   report,
   snapshot,
   onReload,
+  initialTab,
 }: {
   readonly report: EvaluatedImpact;
   readonly snapshot: ClientSnapshot;
   readonly onReload: () => void;
+  readonly initialTab?: "initiative";
 }) {
-  const [tab, setTab] = useDraft<"initiative" | "atelier">(
+  const [savedTab, setSavedTab] = useDraft<"initiative" | "atelier">(
     "impact-tab",
     "initiative",
   );
+  const [requestedTab, setRequestedTab] = useState(initialTab);
+  const tab = requestedTab ?? savedTab;
+  const setTab = (next: typeof tab) => {
+    setRequestedTab(undefined);
+    setSavedTab(next);
+  };
   const [editing, setEditing] = useState(false);
   const { initiative, playbook, records } = snapshot;
 
-  const own = report.measures.filter((m) => m.source !== "calculated");
-  const calculated = report.measures.filter((m) => m.source === "calculated");
+  const own = measuresOf(records);
+  const assessment = assessmentOf(records);
+  const calculated = workMeasures(report.numbers);
+  const outcome = assessment?.outcome ?? deriveOutcome([...own, ...calculated]);
   const ownScore = scoreOf(own);
   const calculatedScore = scoreOf(calculated);
 
@@ -49,7 +63,10 @@ export function AtelierImpactView({
     .filter((d) => d.status !== "replaced" && d.reversalCost === "one-way");
   const accepted = oneWay.filter((d) => d.status === "accepted").length;
   const plan = records.plan?.[0]?.data as unknown as ExecutablePlan | undefined;
-  const hints = new Map<string, MeasureHint>(
+  const hints = new Map<
+    string,
+    Pick<PlanMeasure, "dataSource" | "extractionTool">
+  >(
     (plan?.measures ?? []).map(({ id, dataSource, extractionTool }) => [
       id,
       {
@@ -82,7 +99,7 @@ export function AtelierImpactView({
               <h2 className="text-lg font-bold tracking-tight">
                 Atelier Impact
               </h2>
-              <OutcomeBadge outcome={report.outcome} />
+              <OutcomeBadge outcome={outcome} />
             </div>
             <p className="at-text-muted mt-1 text-xs">
               {initiative.title} · Whether the plans achieved what you wanted,
@@ -134,7 +151,10 @@ export function AtelierImpactView({
 
       {tab === "initiative" ? (
         <>
-          <div className="at-surface border p-6">
+          <div
+            className="at-surface scroll-mt-20 border p-6"
+            id="assessment-default"
+          >
             <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
               <MeasureScore {...ownScore} />
               <div className="min-w-0 flex-1 space-y-1.5">
@@ -142,7 +162,7 @@ export function AtelierImpactView({
                   {initiative.title}
                 </div>
                 <p className="at-text-support text-sm leading-relaxed">
-                  {report.summary || "There is no summary yet."}
+                  {assessment?.summary || "There is no summary yet."}
                 </p>
               </div>
             </div>
@@ -155,7 +175,12 @@ export function AtelierImpactView({
             </p>
             {editing ? (
               <MeasureEditor
-                report={report}
+                measures={own}
+                summary={assessment?.summary ?? ""}
+                {...(assessment?.outcome
+                  ? { outcome: assessment.outcome }
+                  : {})}
+                records={records}
                 onSaved={onReload}
                 onClose={() => setEditing(false)}
               />
@@ -165,7 +190,7 @@ export function AtelierImpactView({
                 <strong>Edit measures</strong>.
               </p>
             ) : (
-              <MeasureList measures={own} hints={hints} />
+              <MeasureList measures={own} hints={hints} anchors />
             )}
           </div>
         </>

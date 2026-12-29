@@ -67,6 +67,8 @@ export interface Assignment {
   readonly away?: string;
   /** Whether the task has the project files for itself from the start. */
   readonly editsProjectFiles: boolean;
+  /** Whether the role for the work requires a fresh context. */
+  readonly freshContext: boolean;
   readonly needs: TaskNeeds | null;
 }
 
@@ -112,19 +114,20 @@ export function artifactOf({ action, target }: NewTask): string | null {
   const page =
     target.textSelection?.pageSlug ?? (target.kind === "page" && target.id);
   if (page) return `page:${page}`;
-  // Other kinds that Core knows are places on the screen. A Playbook adds kinds for its records.
-  return SCREEN_TARGETS.has(target.kind)
-    ? (target.artifactId ?? null)
-    : `${target.kind}:${target.id}`;
+  // A contributed target can name its enclosing artifact just like a screen target.
+  return (
+    target.artifactId ??
+    (SCREEN_TARGETS.has(target.kind) ? null : `${target.kind}:${target.id}`)
+  );
 }
 
 /** Whether a task is about this page or record, or changed it along the way. */
 export function touches(artifact: string, task: Task): boolean {
   if (artifactOf(task) === artifact) return true;
-  if (artifact.startsWith("page:")) {
+  if (artifact.startsWith("page:") || artifact.startsWith("record:")) {
     return task.changed?.includes(artifact) ?? false;
   }
-  // A target says `decision:<id>` where a record is saved as `record:decisions:<id>`.
+  // Legacy contributed targets may name a record by id alone.
   const id = artifact.slice(artifact.indexOf(":"));
   return (
     task.changed?.some((c) => c.startsWith("record:") && c.endsWith(id)) ??
@@ -174,6 +177,7 @@ export class TaskRouting {
       agent: null,
       active: false,
       editsProjectFiles: true,
+      freshContext: false,
       role: null,
       needs: null,
     };
@@ -207,7 +211,7 @@ export class TaskRouting {
       return { ...none, external: last };
     }
 
-    // The role is read now, because the plan may have changed since the step was sent.
+    // The origin can change which role the task needs after the task is sent.
     const agent =
       chosen ??
       (needs
@@ -223,12 +227,13 @@ export class TaskRouting {
     const role = (needs ? needs.role : definition?.id) ?? null;
     if (!definition) return { ...none, needs, role };
 
-    // If you chose another role for a step, the work is still that of the step.
+    // Choosing another agent does not change what the work itself requires.
     const work = catalog.roles.find((r) => r.id === role);
     return {
       agent: definition.id,
       active: running.has(definition.id),
       editsProjectFiles: work?.editsProjectFiles ?? true,
+      freshContext: work?.freshContext ?? false,
       needs,
       role,
       ...(chosen && !running.has(chosen)
@@ -339,7 +344,7 @@ export class TaskRouting {
 
     for (const { id, title, done } of assignment.needs?.dependencies ?? []) {
       if (done) continue;
-      // Without a controller, an agent that gets several steps follows their order itself.
+      // Without a controller, an agent that gets several tasks follows their dependencies itself.
       const own =
         !entry && (await this.#getsToo(signal, task, id, by, visited));
       if (!own) return { kind: "dependency", reason: `After "${title}"` };
@@ -406,24 +411,24 @@ export class TaskRouting {
     return roles?.some(edits) ?? true;
   }
 
-  /** Whether this agent also has the task for a step, or gets it now. */
+  /** Whether this agent also has the task for a dependency, or gets it now. */
   async #getsToo(
     signal: Signal,
     own: Task,
-    step: string,
+    dependencyId: string,
     by: Holder | Claimant,
     visited: ReadonlySet<string>,
   ): Promise<boolean> {
     const kind = own.origin?.kind;
     // Nobody is going to do it. `unreachable` closes the task.
-    const next = kind && this.#unfinished(signal, { kind, id: step });
-    if (!next || visited.has(step)) return true;
+    const next = kind && this.#unfinished(signal, { kind, id: dependencyId });
+    if (!next || visited.has(dependencyId)) return true;
     if (isSame(by, next.task)) return true;
     return this.mayTake(
       next.signal,
       next.task,
       "external" in by ? by : undefined,
-      new Set([...visited, step]),
+      new Set([...visited, dependencyId]),
     );
   }
 

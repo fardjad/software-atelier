@@ -8,14 +8,11 @@ import type {
   CommentContext,
   CommentTarget,
   DocsExplorerReport,
-  EvaluatedImpact,
-  ImpactOutcome,
   Iteration,
   Page,
   PageType,
   PersonalSettings,
   PhaseId,
-  RecordedMeasure,
   RoleSettings,
   SearchHit,
   SearchRecordKind,
@@ -692,17 +689,4 @@ export async function closeIteration(
     }),
   });
   return (await res.json()) as Iteration;
-}
-
-export async function saveImpact(input: {
-  readonly summary: string;
-  readonly outcome?: ImpactOutcome | null;
-  readonly recordedMeasures: readonly RecordedMeasure[];
-}): Promise<EvaluatedImpact> {
-  const res = await requestJson(initiativeUrl("/impact"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  return (await res.json()) as EvaluatedImpact;
 }

@@ -26,6 +26,7 @@ import {
   stepTask,
 } from "./plan-step-tasks.ts";
 import { withAnswer } from "./questions.ts";
+import { registerMeasureRoutes } from "./record-measures.ts";
 import type {
   Decision,
   ExecutablePlan,
@@ -43,6 +44,7 @@ export function registerHyperagenticServerRoutes(
   ctx: PlaybookServerContext,
 ): void {
   const { router, service } = ctx;
+  registerMeasureRoutes(ctx);
 
   // Answer a question and optionally emit an answer-question signal
   router.post("/questions/:id/answer", async (c) => {

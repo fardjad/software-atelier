@@ -1,7 +1,7 @@
 /** How a coding agent upgrades the data of this Playbook. Entries for older versions stay. */
 import type { DataUpgrade } from "../../model/index.ts";
 
-export const HYPERAGENTIC_DATA_VERSION = 5;
+export const HYPERAGENTIC_DATA_VERSION = 6;
 
 export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
   {
@@ -35,5 +35,14 @@ export const HYPERAGENTIC_UPGRADES: readonly DataUpgrade[] = [
     git: `
 - The block for the list of sources has a new name. Look at the \`body\` of each page, in \`initiatives/<id>/pages/*.md\` and in \`pagesByPhase\` of \`initiatives/<id>/iterations/*.json\`. If a line there has only \`[[hyperagentic:block:discovery-input]]\` and is not in a block of code, change it to \`[[hyperagentic:block:source-list]]\`.
 - In \`extensions/\`, change \`discovery-input\` to \`source-list\` in \`blocks\` of page templates.`,
+  },
+  {
+    to: 6,
+    git: `
+- In each Hyperagentic initiative, move each \`impact/measures/<id>.json\` to \`records/measures/<id>.json\`. Wrap the entire old object, including its id, as \`data\` in a record with \`id\` equal to the measure id, \`collection\` equal to \`measures\`, and \`updatedAt\` from \`impact/meta.json\` or the initiative's update time if absent.
+- Move \`impact/meta.json\`, if present, to \`records/assessment/default.json\`. Use the same envelope with id \`default\`, collection \`assessment\`, and the entire old object as data. Keep its update time both inside and outside data. Verify each record before removing its original. If a destination differs, preserve both and report the conflict.
+- In \`iterations/*.json\`, move any top-level \`impactSummary\` to \`artifacts.assessment.summary\`, keeping all other artifacts.`,
+    local: `
+- In \`.local/signals.json\`, for signals whose \`initiative\` matches the local name of this initiative, look at each \`apply-decision\` task with \`target.kind\` equal to \`decision\`. If it has no \`target.artifactId\`, set it to \`record:decisions:<id>\` using \`target.id\`. This lets tasks and comments on the same record share its lock.`,
   },
 ];

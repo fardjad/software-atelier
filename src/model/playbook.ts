@@ -121,8 +121,7 @@ export type DeclarativeSettleRule =
       readonly field: string;
       readonly value: unknown;
       readonly allowEmpty?: boolean;
-    }
-  | { readonly kind: "measures-recorded"; readonly minCount?: number };
+    };
 
 export interface AlignmentEdgeContext {
   readonly pages: readonly Page[];
@@ -135,9 +134,6 @@ export interface AlignmentEvalContext {
   readonly pages: readonly Page[];
   readonly drift: InitiativeDriftReport;
   readonly records: CollectionRecordsMap;
-  readonly recordedMeasuresCount: number;
-  /** The measures with a result, also those of earlier plans. */
-  readonly recordedMeasureIds: readonly string[];
   readonly iterations: readonly Iteration[];
   readonly playbook?: Playbook;
 }
@@ -437,7 +433,7 @@ export interface PlaybookBundle {
     | Readonly<Record<string, AwaitedRecordSupport>>;
   /** The kinds of signals that it sends, besides those of Core. */
   readonly signalActions?: readonly string[];
-  /** Connects records of this Playbook, such as plan steps, to the tasks of agents. */
+  /** Connects records of this Playbook to the tasks of agents. */
   readonly taskOrigins?: readonly TaskOriginHandler[];
   /**
    * Runs before Core saves a record, whichever way it is saved. Returns the data to save, or

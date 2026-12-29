@@ -811,8 +811,8 @@ const runtime = await createAgentSessionRuntime(
               },
             }),
           },
-          // Last, so that it works on what all others left. The researcher reads full outputs,
-          // but Pi's /tmp spill files still move into the task folder for cleanup.
+          // Last, so that it works on what the other extensions left. Pi's spill files move into
+          // the task folder for cleanup even when the role reads full outputs.
           {
             name: "atelier-outputs",
             factory: createShortOutputs({

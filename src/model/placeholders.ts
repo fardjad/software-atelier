@@ -1,6 +1,6 @@
 /**
  * A line of a page that stands for something that a Playbook or an extension shows, such as
- * `[[hyperagentic:diagram:login]]`.
+ * `[[example:card:login]]`.
  */
 export interface Placeholder {
   /** The id of the Playbook or the extension that shows it. */

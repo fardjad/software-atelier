@@ -122,7 +122,7 @@ export interface WaitingTask {
   readonly id: string;
   readonly agent: string;
   readonly title: string;
-  /** Where it comes from, such as "plan step". */
+  /** The kind of its origin. */
   readonly origin: string;
   readonly status: "ready" | "waiting";
   /** Why it cannot start yet, even if an instance is free. */
@@ -387,16 +387,14 @@ export class SignalTasks {
           chosen.push(task);
         }
         if (!by || "external" in by) return new Set(chosen);
-        // A plan step is a task of its own. Comments that were sent together about one page, or
-        // in one thread, stay together.
-        const steps = new Set<Task>();
-        const reviewTasks = new Set<Task>();
+        // A task with its own needs runs alone. Comments about one artifact or in one thread
+        // stay together when they are sent together.
+        const individual = new Set<Task>();
+        const freshContextTasks = new Set<Task>();
         for (const task of chosen) {
           const assigned = await routing.assign(signal, task);
-          if (assigned.needs) steps.add(task);
-          const effectiveRole =
-            assigned.needs?.role ?? assigned.role ?? assigned.agent;
-          if (effectiveRole === "reviewer") reviewTasks.add(task);
+          if (assigned.needs) individual.add(task);
+          if (assigned.freshContext) freshContextTasks.add(task);
         }
         const threadAt = (task: Task) => threadOf(task) ?? "";
         const allowed = chosen.filter(
@@ -405,7 +403,7 @@ export class SignalTasks {
         const matchesAffinity = (t: Task): boolean => {
           const aff = by.affinity;
           if (!aff) return true;
-          if (reviewTasks.has(t)) return false;
+          if (freshContextTasks.has(t)) return false;
           if (t.series !== aff.series) return false;
           const groupMatch =
             aff.contextGroup !== undefined &&
@@ -421,8 +419,8 @@ export class SignalTasks {
             matchesAffinity(t),
         );
         if (!first) return new Set();
-        if (steps.has(first)) return new Set([first]);
-        const comments = allowed.filter((t) => !steps.has(t));
+        if (individual.has(first)) return new Set([first]);
+        const comments = allowed.filter((t) => !individual.has(t));
         // These wait for the same answer, so they continue together wherever they belong.
         if (only || waitsForAnswer) return new Set(comments);
         const artifact = artifactOf(first);
@@ -743,7 +741,7 @@ export class SignalTasks {
       this.#freePlaces(signals, (t) =>
         withdrawn.some((w) => w.taskId === t.id),
       );
-      // The agent is still there, so it keeps the steps that depend on this one.
+      // The agent is still there, so it keeps the tasks that depend on this one.
       this.#extend(signals, claimId, input.claimForMs ?? DEFAULT_CLAIM_MS);
       await this.#afterChanges(signals);
       await this.#repo.saveSignals(signals);
@@ -1793,6 +1791,7 @@ export class SignalTasks {
             agent: null,
             active: false,
             editsProjectFiles: true,
+            freshContext: false,
             role: null,
             needs: null,
           },
@@ -1996,7 +1995,7 @@ export class SignalTasks {
       await this.#save(async () => {
         for (const task of finished) {
           const handler = await this.#handler(task.origin);
-          // This finishes the whole signal, which says nothing about one plan step.
+          // This finishes the whole signal, which says nothing about one task origin.
           const own: TaskResult = {
             ...result,
             taskId: task.id,

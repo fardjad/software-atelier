@@ -36,18 +36,6 @@ beforeAll(async () => {
     title: "Weekly <meeting>",
     playbookId: "meeting-notes",
   });
-  await service.saveImpact({
-    summary: "",
-    recordedMeasures: [
-      {
-        id: "short",
-        name: "Shorter meetings",
-        target: "30 minutes",
-        observed: "",
-        status: "pending",
-      },
-    ],
-  });
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
@@ -81,7 +69,7 @@ test("the example shows its three screens", async () => {
   expect(screens.initiativeHome).toContain("Follow up");
   expect(screens.phaseCover).toContain("Write one page for each topic.");
   expect(screens.phaseCover).toContain("What we want to decide.");
-  expect(screens.impactView).toContain("Shorter meetings");
+  expect(screens.impactView).toContain("Up to date");
 });
 
 /** Texts of the example, which have to be in the code for the browser. */

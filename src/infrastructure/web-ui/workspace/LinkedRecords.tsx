@@ -7,7 +7,7 @@ import type { ClientSnapshot } from "../api.ts";
 import { listSidebarViews } from "../extending/block-registry.ts";
 import { recordAnchor } from "../signals/AwaitedRecordLink.tsx";
 
-/** Lists the records a page is linked to, such as decisions, and opens them. */
+/** Lists the records a page is linked to, and opens them. */
 export function LinkedRecords({
   slug,
   snapshot,

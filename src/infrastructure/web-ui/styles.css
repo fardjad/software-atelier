@@ -201,7 +201,6 @@ mark.at-comment-mark.at-comment-mark-active {
 
 /* Static read-only export mode: hide write, delete, and agent-signaling controls */
 html[data-readonly="true"] button[title*="Freeze UI and draw a rectangle"],
-html[data-readonly="true"] button[title^="Grill "],
 html[data-readonly="true"] button[title="Select multiple items to delete"],
 html[data-readonly="true"]
   button[title="Start a new initiative from a Playbook"],
@@ -211,7 +210,6 @@ html[data-readonly="true"] button[title^="Add "],
 html[data-readonly="true"] button[title^="Edit "],
 html[data-readonly="true"] button[title^="Resolve "],
 html[data-readonly="true"] button[title^="Reopen "],
-html[data-readonly="true"] button[title^="Execute "],
 html[data-readonly="true"] button[title^="Signal "],
 html[data-readonly="true"] form:has(textarea[placeholder*="Write feedback"]),
 html[data-readonly="true"] div:has(> textarea[placeholder*="Write feedback"]),

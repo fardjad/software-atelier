@@ -5,6 +5,7 @@ import {
   evaluatePhaseCompletion,
 } from "../../model/index.ts";
 import { chainsOf } from "./chains.ts";
+import { measuresOf, scoreOf, workMeasures } from "./measures.ts";
 import {
   lastIteration,
   pagesByPhase,
@@ -23,6 +24,10 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
   onOpenPage,
   onOpenImpact,
 }) => {
+  const impact = scoreOf([
+    ...measuresOf(snapshot.records),
+    ...workMeasures(snapshot.impact.numbers),
+  ]);
   const waiting = whatWaits(snapshot);
   const toReconcile = driftToReconcile(snapshot.drift).length;
   const plan = planInProgress(snapshot);
@@ -66,8 +71,7 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
             className="at-btn-secondary inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
           >
             <BarChart3 className="h-3.5 w-3.5" />
-            Atelier Impact ({snapshot.impact.metCount}/
-            {snapshot.impact.evaluatedCount})
+            Atelier Impact ({impact.met}/{impact.evaluated})
           </button>
         </div>
         <p

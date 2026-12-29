@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   type BlockRenderProps,
   HoverTip,
-  MeasureList,
   type PlaceholderRenderProps,
   type PlaybookClient,
 } from "software-atelier/client";
@@ -43,7 +42,9 @@ const extension: PlaybookClient = {
         Cover of {phase.label} with {pages.length} pages
       </p>
     ),
-    impactView: ({ report }) => <MeasureList measures={report.measures} />,
+    impactView: ({ report }) => (
+      <p>{report.numbers.doneSignalsTotal} finished signals</p>
+    ),
     formatSignalLabel: () => "Checking a review",
   },
 };

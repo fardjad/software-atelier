@@ -137,27 +137,38 @@ export function IterationChains({
   readonly onOpenPage: (slug: string) => void;
 }) {
   const headingId = useId();
-  const { chains = [] } = artifactsOf(iteration);
-  if (chains.length === 0) return null;
+  const { assessment, chains = [] } = artifactsOf(iteration);
   return (
-    <section aria-labelledby={headingId} className="space-y-2">
-      <h3
-        id={headingId}
-        className="font-mono text-[11px] font-bold uppercase tracking-wider"
-      >
-        Chains ({chains.length})
-      </h3>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {chains.map((chain) => (
-          <ChainCard
-            key={chain.problem}
-            chain={chain}
-            iteration={iteration}
-            records={records}
-            onOpenPage={onOpenPage}
-          />
-        ))}
-      </ul>
-    </section>
+    <>
+      {assessment?.summary && (
+        <div className="at-subtle border p-3 text-xs">
+          <span className="at-text-muted font-mono text-[10px] font-semibold uppercase">
+            Impact:{" "}
+          </span>
+          <span className="at-text-support">{assessment.summary}</span>
+        </div>
+      )}
+      {chains.length > 0 && (
+        <section aria-labelledby={headingId} className="space-y-2">
+          <h3
+            id={headingId}
+            className="font-mono text-[11px] font-bold uppercase tracking-wider"
+          >
+            Chains ({chains.length})
+          </h3>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {chains.map((chain) => (
+              <ChainCard
+                key={chain.problem}
+                chain={chain}
+                iteration={iteration}
+                records={records}
+                onOpenPage={onOpenPage}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

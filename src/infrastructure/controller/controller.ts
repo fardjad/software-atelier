@@ -535,7 +535,7 @@ export function createController(options: {
     { save }: KeepCall,
   ): Promise<Kept> => {
     const found = roleProblems();
-    const researcher = setup?.roles.find(
+    const helper = setup?.roles.find(
       (a) =>
         a.answersAgents &&
         setup?.settings[a.id]?.settings.active &&
@@ -550,7 +550,7 @@ export function createController(options: {
           .catch(report)
       : undefined;
     return {
-      ...(researcher ? { researcher: researcher.name.toLowerCase() } : {}),
+      ...(helper ? { helper: helper.name.toLowerCase() } : {}),
       ...(typeof dir === "string" ? { dir } : {}),
     };
   };
@@ -1332,20 +1332,22 @@ export function createController(options: {
     return i.liveContextTokens + incomingEstimate < limit;
   };
 
-  /** Continues the thread or compatible warm step of the same series that the instance knows, or starts fresh. */
+  /** Continues a known thread or compatible task of the same series, or starts fresh. */
   const assign = async (instance: Instance, claimed: Claimed) => {
     const { context } = instance;
     const allTasks = [claimed, ...claimed.together].flatMap((w) => w.tasks);
     const threads = allTasks.flatMap((t) => threadOf(t) ?? []);
-    const isReview = allTasks.some(
-      (t) => (t.effectiveRole ?? instance.roleId) === "reviewer",
+    const needsFreshContext = allTasks.some(
+      (t) =>
+        setup?.roles.find((r) => r.id === (t.effectiveRole ?? instance.roleId))
+          ?.freshContext,
     );
     const threadMatch =
-      !isReview &&
+      !needsFreshContext &&
       hasContext(instance) &&
       threads.some((t) => context?.threads.has(t));
     const warmMatch =
-      !isReview &&
+      !needsFreshContext &&
       !threadMatch &&
       hasContext(instance) &&
       context?.series !== undefined &&
@@ -1685,9 +1687,9 @@ export function createController(options: {
     return false;
   };
 
-  /** A compatible non-review step in the same series goes to an idle warm instance first. */
+  /** A compatible task in the same series goes to an idle warm instance first. */
   const claimWarm = async (role: Role): Promise<boolean> => {
-    if (role.id === "reviewer") return false;
+    if (role.freshContext) return false;
     for (const instance of instancesOf(role.id)) {
       if (!isFree(instance) || !hasContext(instance) || !isEconomical(instance))
         continue;

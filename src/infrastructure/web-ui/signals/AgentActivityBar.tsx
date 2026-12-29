@@ -34,8 +34,6 @@ function formatSignalSummary(
       return `Reconciling${targetLabel}`;
     case "update-page":
       return `Updating${targetLabel}`;
-    case "check-measures":
-      return `Checking measures${targetLabel}`;
     case "self-dev-edit":
       return `Changing Atelier${targetLabel}${extra}`;
     default:

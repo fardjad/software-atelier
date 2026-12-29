@@ -1085,8 +1085,8 @@ describe("choosing an agent", () => {
     expect(task).toMatchObject({ agent: "architect", status: "done" });
   });
 
-  test("Accept only saves, and Accept and apply asks the editor", async () => {
-    const { activate, claim, plan, service } = await setup();
+  test("Accept only saves, and Accept and apply reserves the decision for the editor", async () => {
+    const { activate, claim, plan, send, service } = await setup();
     await activate();
     const propose = async (id: string) =>
       (
@@ -1110,6 +1110,7 @@ describe("choosing an agent", () => {
     expect(work?.tasks[0]?.target).toMatchObject({
       kind: "decision",
       id: "d2",
+      artifactId: "record:decisions:d2",
     });
     expect((await service.getRecord("decisions", "d2"))?.data.status).toBe(
       "accepted",
@@ -1117,5 +1118,17 @@ describe("choosing an agent", () => {
     // An outdated decision is not accepted, so nothing is sent either.
     await plan("POST", "decisions/d2/accept", { revision: "old", apply: true });
     expect((await service.getSnapshot()).signals).toHaveLength(1);
+    await send({
+      message: "Clarify the decision",
+      chosenAgent: "architect",
+      target: {
+        kind: "text-selection",
+        id: "clarify",
+        artifactId: "record:decisions:d2",
+      },
+    });
+    expect(await claim("architect")).toBeNull();
+    await work?.finish();
+    expect((await claim("architect"))?.ids).toEqual(["Clarify the decision"]);
   });
 });

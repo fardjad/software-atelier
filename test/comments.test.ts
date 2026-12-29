@@ -138,25 +138,28 @@ test("only a comment about a place on the screen has the size of the window", as
   expect(await sizeOf("text-selection", true)).toBeDefined();
 });
 
-test("the search finds Atelier Impact", async () => {
+test("search finds the assessment and individual measure results", async () => {
   const find = async (query: string) =>
-    (await service.search(query)).hits.filter((h) => h.kind === "impact");
+    (await service.search(query)).hits.filter((h) => h.kind === "record");
   expect(await find("onboarding")).toEqual([]);
-
-  await service.saveImpact({
+  await service.upsertRecord("assessment", {
     summary: "Onboarding takes one day less.",
-    recordedMeasures: [
-      {
-        id: "m-tickets",
-        name: "Support tickets",
-        target: "<= 5",
-        observed: "3",
-        status: "met",
-      },
-    ],
   });
+  await service.upsertRecord(
+    "measures",
+    {
+      id: "m-tickets",
+      name: "Support tickets",
+      target: "<= 5",
+      observed: "3",
+      status: "met",
+    },
+    "m-tickets",
+  );
   expect(await find("onboarding")).toMatchObject([
-    { title: "Atelier Impact", path: "impact" },
+    { artifactSection: "assessment" },
   ]);
-  expect(await find("tickets")).toHaveLength(1);
+  expect(await find("tickets")).toMatchObject([
+    { artifactSection: "measures", title: "Support tickets" },
+  ]);
 });

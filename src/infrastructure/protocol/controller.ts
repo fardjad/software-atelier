@@ -155,12 +155,12 @@ export interface KeepCall {
 
 export interface Kept {
   /** The name of the role that the agent can send with a request about it, if one can run. */
-  readonly researcher?: string;
+  readonly helper?: string;
   /** A new folder. Missing if there is none. */
   readonly dir?: string;
 }
 
-/** A request for another role, such as the researcher. */
+/** A request for another role. */
 export interface SendCall {
   readonly roleId: string;
   readonly request: string;

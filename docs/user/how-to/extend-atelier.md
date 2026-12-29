@@ -439,8 +439,9 @@ The second one is `client.tsx`, with the three screens:
 
 ```tsx
 import {
+  ImpactTiles,
+  impactTilesOf,
   isStaticReadOnlyMode,
-  MeasureList,
   type PlaybookClient,
 } from "software-atelier/client";
 
@@ -496,7 +497,7 @@ const client: PlaybookClient = {
     impactView: ({ report }) => (
       <div className="at-surface mx-auto max-w-4xl border p-6">
         <h1 className="mb-4 text-xl font-bold">Did the meetings help?</h1>
-        <MeasureList measures={report.measures} />
+        <ImpactTiles tiles={impactTilesOf(report)} />
       </div>
     ),
   },
@@ -507,14 +508,12 @@ export default client;
 
 Restart `atelier serve`, and create an initiative with it: `atelier initiative create --title "Weekly meeting" --playbook meeting-notes`.
 
+Core calculates the numbers in `report.numbers`. Store any results specific to your Playbook in its own record collections and render them in `impactView`.
+
 You can build your screens from the same parts as the embedded Playbook, which you import from `software-atelier/client`:
 
 | Part                                   | What it shows                                                                |
 | -------------------------------------- | ---------------------------------------------------------------------------- |
-| `MeasureList`                          | Measures with their target and result                                        |
-| `MeasureEditor`                        | A form for the measures, the summary, and the outcome of the initiative      |
-| `CheckMeasuresButton`                  | A button that asks an agent to find out the results                          |
-| `MeasureScore`, `OutcomeBadge`         | How many measures were met, and what this says about the initiative          |
 | `ImpactTiles`, `impactTilesOf`         | A row of numbers, and those that Core knows about every initiative           |
 | `PhaseCommentsChart`, `ClaimTimeChart` | In which phases the user commented, and how long signals waited for an agent |
 
@@ -612,7 +611,7 @@ You can import these:
 | Import path                  | What it has                                                                                                                                                                                       |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, `FilesystemRepository`, and `PlaybookServerContext`                                       |
-| `software-atelier/client`    | What the code for the browser needs: `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `MeasureList`, `HoverTip`, `useDraft`, and functions that call the web app |
+| `software-atelier/client`    | What the code for the browser needs: `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `ImpactTiles`, `HoverTip`, `useDraft`, and functions that call the web app |
 | `software-atelier/model`     | The types of Core, such as `PlaybookBundle`, `Operation`, and `Page`, and its rules for drift, search, validation, and changes of Markdown                                                        |
 | `software-atelier/playbooks` | The embedded Playbook: `EMBEDDED_PLAYBOOK_BUNDLES`, `HYPERAGENTIC_PLAYBOOK_BUNDLE`, and its page templates                                                                                        |
 | `software-atelier/cli`       | `startCli(argv, { playbooks })` and `runCli`, the program without any Playbook                                                                                                                    |

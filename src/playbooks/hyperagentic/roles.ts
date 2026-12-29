@@ -1,5 +1,6 @@
 import type { RoleContribution } from "../../model/index.ts";
 import { CHAIN_RULES, QUESTION_RULE } from "./chain-rules.ts";
+import { CHECK_MEASURES_ACTION } from "./measures.ts";
 import { STEP_SIZE_RULE } from "./plan-rules.ts";
 
 const ASK_RESEARCHER =
@@ -57,6 +58,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
       name: "Reviewer",
       work: "Plans, risky code, and contradictions between pages",
       editsProjectFiles: false,
+      freshContext: true,
       systemInstructions: `You look for what others missed. Report each problem with its place, an example, and the plan step it belongs to. Report only what you checked. Do not fix anything yourself. A review step leaves the checks of the plan to the build report; run only what your own step lists and what you need to check a finding. The review failed if the plan is not met, or if a problem can happen in realistic use, even if you did everything you were asked for. Name the step that has to be done again. Input that an attacker could send counts as realistic. A problem that nobody would ever run into does not fail the review. Mention it in your result, and say that it can stay. ${ASK_RESEARCHER}`,
       defaults: { thinking: "medium", costLimit: 2 },
     },
@@ -65,7 +67,7 @@ export const HYPERAGENTIC_ROLES: RoleContribution = {
     comment: "editor",
     reconcile: "editor",
     "update-page": "editor",
-    "check-measures": "editor",
+    [CHECK_MEASURES_ACTION]: "editor",
     "apply-decision": "editor",
     "self-dev-edit": "implementer",
     grill: "architect",

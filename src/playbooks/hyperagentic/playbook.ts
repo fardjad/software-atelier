@@ -8,6 +8,10 @@ import { GRILLING_OPERATIONS, grillingTasks } from "./grilling.ts";
 import { PLAYBOOK_ID } from "./id.ts";
 import { incorporateDecision } from "./incorporate-decision.ts";
 import { listChains } from "./list-chains.ts";
+import {
+  CHECK_MEASURES_ACTION,
+  RECORD_MEASURES_INSTRUCTIONS,
+} from "./measures.ts";
 import { checkPlanDelete } from "./needed-steps.ts";
 import { REVIEW_ORDER_RULE } from "./plan-review.ts";
 import { STEP_SIZE_RULE } from "./plan-rules.ts";
@@ -246,8 +250,7 @@ export const HYPERAGENTIC_PLAYBOOK: Playbook = {
       defaultEnabled: true,
       cover: {
         goal: "Write a small plan that says what must hold, run its checks, keep the documentation of the project up to date, and record what came of it.",
-        instructions:
-          "Keep only steps that are not done yet. If the code changes, include the documentation that it affects, such as the README. Run all checks, submit a build report, and record the measures in Atelier Impact.",
+        instructions: `Keep only steps that are not done yet. If the code changes, include the documentation that it affects, such as the README. Run all checks and submit a build report. ${RECORD_MEASURES_INSTRUCTIONS}`,
         outcomes: [
           "A plan with steps, invariants, constraints, and checks",
           "Documentation that matches the code",
@@ -301,6 +304,10 @@ Its phases are Discover, Discuss, Model, and Plan. Its command is \`atelier hype
 - \`sources\`: evidence for the work, such as notes, links, and files
 - \`plan\` (one record, so leave out its id): its steps, constraints, checks, and measures
 - \`report\` (one record, so leave out its id): the build report, which says what came of the plan
+- \`measures\`: the observed results matched by id to the measure definitions on the plan
+- \`assessment\` (one record, so leave out its id): the summary and optional outcome of those results
+
+${RECORD_MEASURES_INSTRUCTIONS}
 
 The chain of a problem: its discussion, a model if it needs one, and the steps of the plan. Atelier shows it, and \`atelier hyperagentic list-chains\` says what is missing first. These links make it:
 ${CHAIN_RULES.map((rule) => `- ${rule}`).join("\n")}
@@ -368,6 +375,7 @@ export const HYPERAGENTIC_PLAYBOOK_BUNDLE: PlaybookBundle = {
   signalActions: [
     "answer-question",
     "apply-decision",
+    CHECK_MEASURES_ACTION,
     "close-gap",
     "execute-plan",
     "fetch-source",

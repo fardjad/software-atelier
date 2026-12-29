@@ -62,15 +62,15 @@ export interface NewTask {
   readonly metadata?: Readonly<Record<string, unknown>>;
   /** The agent that the user chose. Without it, fixed rules decide. */
   readonly chosenAgent?: string;
-  /** What the work is for, such as a comment or a plan step. */
+  /** What the work is for, identified by its kind and id. */
   readonly origin?: TaskOrigin;
   /** Optional explicit context group for bounded warm context reuse within a series. */
   readonly contextGroup?: string;
-  /** Direct dependency origin IDs (e.g. plan step IDs) for warm affinity matching. */
+  /** Direct dependency origin IDs for warm affinity matching. */
   readonly dependsOn?: readonly string[];
   /** Set for a reply: the first comment, and the built-in agent that handled the thread last. */
   readonly thread?: TaskThread;
-  /** Tasks with the same value were sent to get one thing done, such as a whole plan. */
+  /** Tasks with the same value were sent to get one thing done. */
   readonly series?: string;
   /** The settled record this reports, so a task that waits for it does not get it twice. */
   readonly announces?: RecordRef;
@@ -114,7 +114,7 @@ export interface Task extends NewTask {
   readonly changed?: readonly string[];
   /**
    * Pages that an operation reconciled for this task, with or without saving them, and the
-   * fingerprint of what each was reconciled with, such as of a decision.
+   * fingerprint of the artifact that each was reconciled with.
    */
   readonly aligned?: Readonly<Record<string, string>>;
   /** Pages that are not finished until then, besides the one that the task is about. */
@@ -352,7 +352,7 @@ export interface TaskDelivery extends NewTask {
   readonly dependsOn?: readonly string[];
   /** What the agent is told about the result fields that it has to report, by their names. */
   readonly resultFields?: Readonly<Record<string, string>>;
-  /** Authoritative effective work role for this claimed task (e.g. `reviewer`), regardless of assigned agent. */
+  /** The role required by the work, regardless of which agent is assigned. */
   readonly effectiveRole?: string;
 }
 

@@ -180,7 +180,7 @@ export function CloseIterationDialog({
             <p className="at-text-muted mt-1 text-xs">
               The selected pages move into a new iteration, where you can still
               read them. Clear the ones that describe work that is still open.
-              They stay where they are. Decisions and other records stay too.
+              They stay where they are, as do the initiative's records.
               {groups.length > 0 &&
                 " Pages that belong together move together. If one of them is also needed by something that stays, it stays too, and the iteration gets a copy."}
             </p>

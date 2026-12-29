@@ -249,7 +249,7 @@ const TOOLS: readonly Tool[] = [
     name: "atelier_overview",
     label: "Overview",
     description:
-      "Shows what other agents did and do, with one line for each task origin, such as a step of a plan.",
+      "Shows what other agents did and do, with one line for each task origin.",
     schema: z.object({
       id: z.string().optional().describe("Only what is related to this origin"),
       from,
@@ -274,8 +274,7 @@ const TOOLS: readonly Tool[] = [
   tool({
     name: "atelier_result",
     label: "Result",
-    description:
-      "Shows the result of a task origin, such as a plan step, or what it changed.",
+    description: "Shows the result of a task origin or what it changed.",
     schema: z.object({
       id: z.string(),
       changes: z.boolean().default(false),

@@ -635,17 +635,6 @@ export function IterationsView({
                         </div>
                       );
                     })}
-
-                    {iter.impactSummary && (
-                      <div className="at-subtle border p-3 text-xs">
-                        <span className="at-text-muted font-mono text-[10px] font-semibold uppercase">
-                          Impact:{" "}
-                        </span>
-                        <span className="at-text-support">
-                          {iter.impactSummary}
-                        </span>
-                      </div>
-                    )}
                   </div>
                 )}
               </section>

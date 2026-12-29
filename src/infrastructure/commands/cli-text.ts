@@ -379,35 +379,15 @@ export function closedIterationText(
 }
 
 export function impactText(
-  {
-    summary,
-    outcome,
-    outcomeOverridden,
-    metCount,
-    evaluatedCount,
-    measures,
-    numbers,
-    updatedAt,
-  }: EvaluatedImpact,
+  { numbers }: EvaluatedImpact,
   view: ListView,
 ): string {
-  const simple = Object.entries(numbers).filter(
-    ([, value]) => typeof value !== "object",
-  );
   return cliList(view, {
-    head: [
-      `outcome: ${outcome}${outcomeOverridden ? " (set by hand)" : ""}. Measures met: ${metCount} of ${evaluatedCount}. Changed ${updatedAt || "never"}.`,
-      `summary: ${summary || "none"}`,
-      `numbers: ${simple.map(([name, value]) => `${name} ${value}`).join(", ")}`,
-    ],
-    // A recorded one is sent back with `impact save`, so it keeps all its fields.
-    entries: measures.map(({ source, ...measure }) =>
-      source === "recorded"
-        ? JSON.stringify(measure)
-        : `calculated: ${measure.id}  ${measure.status}  ${oneLine(measure.name)}: ${oneLine(measure.observed)}, target ${oneLine(measure.target)}`,
-    ),
-    what: "Measures",
-    empty: "There are no measures.",
+    entries: Object.entries(numbers)
+      .filter(([, value]) => !Array.isArray(value))
+      .map(([name, value]) => `${name}: ${value ?? "—"}`),
+    what: "Atelier Impact",
+    empty: "There are no numbers.",
   });
 }
 

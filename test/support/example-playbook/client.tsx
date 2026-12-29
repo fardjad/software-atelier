@@ -1,6 +1,7 @@
 import {
+  ImpactTiles,
+  impactTilesOf,
   isStaticReadOnlyMode,
-  MeasureList,
   type PlaybookClient,
 } from "software-atelier/client";
 
@@ -56,7 +57,7 @@ const client: PlaybookClient = {
     impactView: ({ report }) => (
       <div className="at-surface mx-auto max-w-4xl border p-6">
         <h1 className="mb-4 text-xl font-bold">Did the meetings help?</h1>
-        <MeasureList measures={report.measures} />
+        <ImpactTiles tiles={impactTilesOf(report)} />
       </div>
     ),
   },

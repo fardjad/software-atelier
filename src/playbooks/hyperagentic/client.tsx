@@ -115,6 +115,7 @@ import {
 import { HyperagenticGrillingTreeBlock } from "./grilling-tree.tsx";
 import { PLAYBOOK_ID } from "./id.ts";
 import { IterationChains, savedRecordsOf } from "./iteration-chains.tsx";
+import { CHECK_MEASURES_ACTION } from "./measures.ts";
 import { neededSteps } from "./needed-steps.ts";
 import { isReview, lacksReview } from "./plan-review.ts";
 import {
@@ -2066,6 +2067,23 @@ function CollectionLinkStrip({
 // --- 6. Sidebar Artifact Views ---
 
 const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
+  // Record search lands on the assessment and measures in Atelier Impact.
+  ...(["assessment", "measures"] as const).map(
+    (collection): SidebarViewSpec => ({
+      id: collection,
+      label: "Atelier Impact",
+      collection,
+      phaseBadgeCount: () => null,
+      render: ({ snapshot, onReload }) => (
+        <AtelierImpactView
+          report={snapshot.impact}
+          snapshot={snapshot}
+          onReload={onReload}
+          initialTab="initiative"
+        />
+      ),
+    }),
+  ),
   {
     id: "chains",
     label: "Chains",
@@ -4016,6 +4034,8 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
         return `Working with your answer${targetLabel}`;
       case "execute-plan":
         return `Executing plan${targetLabel}`;
+      case CHECK_MEASURES_ACTION:
+        return `Checking measures${targetLabel}`;
       case "fix-machinery":
         return `Fixing how agents work${targetLabel}`;
       default:

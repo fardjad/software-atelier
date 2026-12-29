@@ -5,6 +5,7 @@ import type {
   PhaseId,
   RecordRef,
 } from "../../model/index.ts";
+import type { PlanMeasure } from "./measures.ts";
 
 // --- Decisions ---
 export type ReversalCost = "cheap" | "one-way";
@@ -378,15 +379,6 @@ export interface PlanCheck {
   readonly description?: string;
   readonly command?: string;
   readonly kind: "invariant" | "fitness-function" | "acceptance" | "property";
-}
-
-export interface PlanMeasure {
-  readonly id: string;
-  readonly name: string;
-  readonly target: string;
-  readonly timeframe: string;
-  readonly dataSource?: string;
-  readonly extractionTool?: string;
 }
 
 export interface ExecutablePlan {

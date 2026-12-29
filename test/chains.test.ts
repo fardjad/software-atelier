@@ -637,17 +637,12 @@ describe("page states", () => {
   test("the page of the plan waits for its own measures", async () => {
     const { service, plan, states } = await decided();
     const page = async () => (await states())["the-plan"];
-    const record = (...ids: string[]) =>
-      service.saveImpact({
-        summary: "",
-        recordedMeasures: ids.map((id) => ({
-          id,
-          name: id,
-          target: "",
-          observed: "Yes",
-          status: "met",
-        })),
-      });
+    const record = (id: string, observed = "Yes") =>
+      service.upsertRecord(
+        "measures",
+        { id, name: id, target: "", observed, status: "met" },
+        id,
+      );
     expect(await page()).toBe("open");
     await plan([step("a", ["slow"], "pending")]);
     expect(await page()).toBe("aligned");
@@ -657,7 +652,9 @@ describe("page states", () => {
     expect(await page()).toBe("aligned");
     // The chains do not wait for it.
     expect((await states()).slow).toBe("settled");
-    await record("from-an-older-plan", "speed");
+    await record("speed", "");
+    expect(await page()).toBe("aligned");
+    await record("speed");
     expect(await page()).toBe("settled");
   });
 
@@ -795,8 +792,6 @@ describe("Core and the groups of a Playbook", () => {
     pages,
     drift: { nodes: [] },
     records: {},
-    recordedMeasuresCount: 0,
-    recordedMeasureIds: [],
     iterations: [],
     playbook: { templates: [{ id: "log", archivePolicy: "keep-living" }] },
   } as unknown as AlignmentEvalContext;

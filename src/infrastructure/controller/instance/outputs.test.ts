@@ -25,7 +25,7 @@ async function shorten(
     readonly isError?: boolean;
     readonly parentToolCallId?: string;
   },
-  kept: Kept = { researcher: "researcher", dir: folder },
+  kept: Kept = { helper: "researcher", dir: folder },
   settings: Partial<RoleSettings> = {},
 ) {
   const handlers: Record<string, (event: unknown, ctx: unknown) => unknown> =

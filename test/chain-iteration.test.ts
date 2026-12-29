@@ -493,18 +493,24 @@ describe("what an iteration keeps", () => {
     await plan([step("s", ["a"]), step("t", ["b"])], {
       measures: [{ id: "speed", name: "Speed" }],
     });
-    await service.saveImpact({
-      summary: "",
-      recordedMeasures: [
-        {
-          ...{ id: "speed", name: "Speed", target: "", observed: "Yes" },
-          status: "met",
-        },
-      ],
-    });
+    await service.upsertRecord(
+      "measures",
+      {
+        id: "speed",
+        name: "Speed",
+        target: "",
+        observed: "Yes",
+        status: "met",
+      },
+      "speed",
+    );
+    await service.upsertRecord("assessment", { summary: "Faster" });
     await settle();
     const first = await service.closeIteration("", ["the-plan"]);
-    expect(artifactsOf(first)).toMatchObject({ measures: ["speed"] });
+    expect(artifactsOf(first)).toMatchObject({
+      measures: ["speed"],
+      assessment: { summary: "Faster" },
+    });
     expect(await chain("a")).toMatchObject({ steps: ["s"], gap: null });
 
     const second = await service.closeIteration("", ["a", "about-a"]);

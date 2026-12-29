@@ -62,60 +62,97 @@ const importsOf = (filePath: string, text: string): string[] => {
 };
 
 describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensions)", () => {
-  test("m-core-zero-hyperagentic-refs: Core has 0 imports from src/playbooks/ and 0 Hyperagentic literals, entities, or methodology actions", async () => {
-    const coreFiles = [
-      ...(await listTsFilesRecursive("src/model")),
-      ...(await listTsFilesRecursive("src/application")),
-      ...(await listTsFilesRecursive("src/infrastructure/web-server")),
-      ...(await listTsFilesRecursive("src/infrastructure/web-ui")),
-      ...(await listTsFilesRecursive("src/infrastructure/shared")),
-      ...(await listTsFilesRecursive("src/infrastructure/adapters/extensions")),
-      ...(await listTsFilesRecursive("src/infrastructure/composition")),
-      ...(await listTsFilesRecursive("src/infrastructure/commands")),
-      ...(await listTsFilesRecursive("src/infrastructure/listener")),
-      "src/cli.ts",
-      "src/client.ts",
-    ];
+  test("Core source uses vocabulary and module references independent of Hyperagentic", async () => {
+    // Match collection and action literals, labels, and identifiers that name the concepts.
+    // Everyday uses like "run checks" and "read the source" are Core vocabulary too.
+    const glossaryTerms = {
+      "Embedded Playbook":
+        /\bhyperagentic\b|\bHYPERAGENTIC_\w+\b|["'`]embedded[- ]playbook["'`]/i,
+      Chain:
+        /["'`](?:chains?|close-gap)(?=[:'`"])|\b(?:problem chains?|chain gaps?|\w*[Cc]hain(?:Gap|Record|State|Task|List|View)\w*)\b/,
+      Problem:
+        /["'`]problems:|\bproblem[- ]briefs?\b|\b\w*Problem(?:Brief|Chain|Source)\w*\b/i,
+      Source:
+        /["'`](?:sources|fetch-source)(?=[:'`"])|\b(?:discovery\s+sources?|(?:Discovery|Problem)Source\w*|source records?)\b/i,
+      Approval:
+        /["'`]approvals?(?=[:'`"])|\b(?:decision approvals?|\w*DecisionApproval\w*)\b/i,
+      Decision:
+        /["'`](?:decisions?|decision-log|apply-decision|incorporate-decision)(?=[:'`"])|\b(?:accepted decisions?|proposed decisions?|plans?, decisions?|\w*Decision(?:s|Log|Origin|Task|Record|Verdict|View)?|\w*_decision)\b/,
+      "One-way door":
+        /\bone[- ]way(?:[- ]doors?|[- ]decisions?)\b|["'`]one-way["'`]|\b\w*OneWayDoor\w*\b/i,
+      Question:
+        /["'`](?:questions?|answer-question|record-choice)(?=[:'`"])|\b(?:open questions?|phase-questions|\w*(?:AskedQuestion|QuestionSupport|AnswerQuestion|Question(?:Record|Schema|View))\w*)\b/i,
+      Topic:
+        /["'`]topics?(?=[:'`"])|\b(?:decision topics?|\w*DecisionTopic\w*)\b/i,
+      "Build report": /\bbuild[- ]reports?\b|\b\w*BuildReport\w*\b/i,
+      Check:
+        /(?:collection|kind|view):\s*["'`]checks?["'`]|>\s*Checks?\s*<|\b(?:plan[- ]checks?|acceptance checks?|\w*(?:CheckResult|PlanCheck)\w*)\b/i,
+      Execution:
+        /["'`]executions?(?=[:'`"])|\b(?:plan executions?|\w*(?:afterExecution|Execution(?:Record|Result))\w*)\b/i,
+      Measure:
+        /["'`](?:measures?|assessment|measures-recorded|check-measures|solution-measures)(?=[:'`"])|\b(?:impact save|checking measures|\w*(?:RecordedMeasure|EvaluatedMeasure|Measure(?:Status|List|Editor|Score|Hint)|StoredImpact|CheckMeasures)\w*|saveImpact)\b/i,
+      Plan: /["'`](?:plans?|execute-plan)(?=[:'`"])|>\s*Plan\s*<|\b(?:plan records?|(?:Executable|Active|Archive|execute)[Pp]lan\w*|the steps of (?:a|the) plan)\b/i,
+      "Plan step":
+        /\bplan[- ]steps?\b|\bsteps? of (?:a|the) plan\b|\b\w*PlanStep\w*\b/i,
+      Review:
+        /["'`](?:reviews?|reviewer)(?=[:'`"])|\b(?:review rounds?|review steps?|\w*PlanReview\w*)\b/i,
+      "Fresh check": /\bfresh[- ]checks?\b|\b\w*FreshCheck\w*\b/i,
+      Grilling:
+        /\bgrill(?:ing|ings|s)?\b|\b\w*(?:GrillSignal|GrillPage|GrillPhase|Grilling)\w*\b/i,
+      "Grilling round": /\bgrilling[- ]rounds?\b|\b\w*GrillingRound\w*\b/i,
+    };
+    const glossary = await Bun.file("docs/user/reference/glossary.md").text();
+    const embedded = glossary.split(/^## Embedded Playbook$/m)[1] ?? "";
+    expect(
+      Array.from(embedded.matchAll(/^#### (.+)$/gm), ([, term]) => term).sort(),
+    ).toEqual(Object.keys(glossaryTerms).sort());
 
-    const forbiddenPatterns: readonly {
-      readonly name: string;
-      readonly re: RegExp;
-    }[] = [
-      { name: "src/playbooks import", re: /from\s+["'][^"']*playbooks\// },
-      { name: "problem-brief literal", re: /["']problem-brief["']/ },
-      {
-        name: "solution-measures literal",
-        re: /["']solution-measures["']/,
-      },
-      { name: "decision-log literal", re: /["']decision-log["']/ },
-      { name: "grilling-tree literal", re: /["']grilling-tree["']/ },
-      { name: "GlossaryTerm type", re: /\bGlossaryTerm\b/ },
-      { name: "ExecutablePlan type", re: /\bExecutablePlan\b/ },
-      { name: "ALL_PHASES constant", re: /\bALL_PHASES\b/ },
-      { name: "buildGrillSignal helper", re: /\bbuildGrillSignal\b/ },
-      { name: "onGrillPage/onGrillPhase prop", re: /\bonGrill(Page|Phase)\b/ },
-      { name: "grill action literal", re: /["']grill["']/ },
-      {
-        name: "fetchCodebaseExplorer legacy shim",
-        re: /\bfetchCodebaseExplorer\b/,
-      },
-      {
-        name: "hardcoded Hyperagentic target kind",
-        re: /["'](glossary-term|diagram-node|diagram-edge|diagram-region)["']/,
-      },
-    ];
-
+    const additionalTerms = {
+      "Playbook module": /(?:\.{1,2}\/|src\/)playbooks\//,
+      "Hyperagentic phase": /["'`](?:discover|discuss)["'`]|\bALL_PHASES\b/,
+      "Hyperagentic role":
+        /\bresearcher\b|["'`](?:architect|editor|engineer|implementer)["'`]/i,
+      "Hyperagentic artifact":
+        /\b(?:GlossaryTerm|fetchCodebaseExplorer)\b|["'`](?:glossary-term|diagram-node|diagram-edge|diagram-region)["'`]/,
+    };
+    const forbidden = Object.entries({ ...glossaryTerms, ...additionalTerms });
+    const allowed = new Map<string, readonly string[]>([
+      // The executable and browser select their bundled Playbook at these assembly points.
+      ["src/bin.ts", ["Playbook module"]],
+      [
+        "src/infrastructure/adapters/build-client.ts",
+        ["Embedded Playbook", "Playbook module"],
+      ],
+      // The package also offers the bundle directly to library callers.
+      ["src/index.ts", ["Playbook module"]],
+    ]);
+    // Historical instructions must still name the data and APIs of the releases they upgrade.
+    const historicalInstructions = "src/application/core-upgrades.ts";
     const violations: string[] = [];
-    for (const filePath of coreFiles) {
-      const content = await Bun.file(filePath).text();
-      for (const pat of forbiddenPatterns) {
-        if (pat.re.test(content)) {
-          violations.push(`${filePath}: matched forbidden ${pat.name}`);
-        }
+    for await (const source of new Bun.Glob("**/*.{ts,tsx,css}").scan("src")) {
+      if (source.startsWith("playbooks/") || /\.test\.tsx?$/.test(source)) {
+        continue;
+      }
+      const filePath = `src/${source}`;
+      const original = await Bun.file(filePath).text();
+      // Mask only the instructions, preserving source and line numbers for diagnostics.
+      const content =
+        filePath === historicalInstructions
+          ? original.replace(
+              /^ {4}(?:git|local|localInitiative|extensions): `(?:[^\\`]|\\[\s\S])*`,/gm,
+              (prose) => prose.replace(/[^\n]/g, " "),
+            )
+          : original;
+      for (const [term, pattern] of forbidden) {
+        if (allowed.get(filePath)?.includes(term)) continue;
+        const match = pattern.exec(content);
+        if (!match) continue;
+        const line = content.slice(0, match.index).split("\n").length;
+        violations.push(`${filePath}:${line}: ${term} (${match[0]})`);
       }
     }
 
-    expect(violations).toEqual([]);
+    expect(violations.sort()).toEqual([]);
   });
 
   test("only controller/instance/ loads the agent SDK", async () => {
@@ -532,11 +569,13 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
 
       const outline = await service.getOutline();
       expect(Object.keys(outline.collections).sort()).toEqual([
+        "assessment",
         "chains",
         "decisions",
         "diagrams",
         "glossary",
         "grillings",
+        "measures",
         "plan",
         "questions",
         "report",

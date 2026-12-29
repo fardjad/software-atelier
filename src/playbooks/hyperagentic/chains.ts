@@ -12,6 +12,7 @@ import {
   questionsByPages,
   questionsListedOn,
 } from "./chain-questions.ts";
+import type { PlanAssessment } from "./measures.ts";
 import { isReview } from "./plan-review.ts";
 import type {
   Chain,
@@ -99,6 +100,8 @@ export interface IterationArtifacts {
   readonly openQuestions?: readonly string[];
   /** The ids of the measures of a plan whose page is here. */
   readonly measures?: readonly string[];
+  /** A snapshot of the assessment when the iteration was closed. */
+  readonly assessment?: Pick<PlanAssessment, "summary" | "outcome">;
 }
 
 export const artifactsOf = ({ artifacts }: Iteration): IterationArtifacts =>

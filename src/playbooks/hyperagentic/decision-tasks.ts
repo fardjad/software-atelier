@@ -131,7 +131,12 @@ export function decisionTask(
   return {
     action: "apply-decision",
     phase: "discuss",
-    target: { kind: "decision", id, label: title },
+    target: {
+      kind: "decision",
+      id,
+      label: title,
+      artifactId: recordArtifactId("decisions", id),
+    },
     message: `${accepted} ${work} ${PROBLEMS}`,
     origin: earlierOnly ? correctionOrigin(decision) : decisionOrigin(decision),
     ...(agent ? { chosenAgent: agent } : {}),

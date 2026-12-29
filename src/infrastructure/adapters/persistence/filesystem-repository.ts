@@ -68,7 +68,6 @@ import {
   resolvePlaybook,
   roleCatalogOf,
   type Signal,
-  type StoredImpact,
   type StoredSignal,
   startingPage,
   storedSignal,
@@ -269,14 +268,6 @@ export class FilesystemRepository implements Repository {
 
   #iterationsDir(id: string): string {
     return join(this.#initiativeDir(id), "iterations");
-  }
-
-  #impactDir(id: string): string {
-    return join(this.#initiativeDir(id), "impact");
-  }
-
-  #measuresDir(id: string): string {
-    return join(this.#impactDir(id), "measures");
   }
 
   async runExclusive<T>(fn: () => Promise<T>): Promise<T> {
@@ -722,23 +713,6 @@ export class FilesystemRepository implements Repository {
       join(this.#localDir(), ".gitignore"),
       "*\n!.gitignore\n",
     );
-  }
-
-  async #writeRecordDir<T extends { readonly id: string }>(
-    dir: string,
-    items: readonly T[],
-  ): Promise<void> {
-    const desired = new Set<string>();
-    for (const item of items) {
-      const name = safeRecordFilename(item.id);
-      desired.add(name);
-      await this.#writeJson(join(dir, name), item);
-    }
-    for (const file of await this.#files.list(dir)) {
-      if (file.endsWith(".json") && !desired.has(file)) {
-        await this.#files.remove(join(dir, file));
-      }
-    }
   }
 
   async #readRecordDir<T>(dir: string): Promise<T[]> {
@@ -1450,43 +1424,6 @@ export class FilesystemRepository implements Repository {
     await this.#writeJson(await this.#baselinePath(), baseline);
   }
 
-  async getImpact(): Promise<StoredImpact | null> {
-    return this.readTogether(() => this.#readImpact());
-  }
-
-  async #readImpact(): Promise<StoredImpact | null> {
-    const { id } = await this.#here();
-    const meta = await this.#readJson<{
-      readonly summary: string;
-      readonly outcome?: StoredImpact["outcome"];
-      readonly updatedAt: string;
-    } | null>(join(this.#impactDir(id), "meta.json"), null);
-    if (!meta) return null;
-    const recordedMeasures = await this.#readRecordDir<
-      StoredImpact["recordedMeasures"][number]
-    >(this.#measuresDir(id));
-    return {
-      summary: meta.summary,
-      ...(meta.outcome ? { outcome: meta.outcome } : {}),
-      recordedMeasures,
-      updatedAt: meta.updatedAt,
-    };
-  }
-
-  async #saveImpactFor(id: string, impact: StoredImpact): Promise<void> {
-    await this.#writeJson(join(this.#impactDir(id), "meta.json"), {
-      summary: impact.summary,
-      ...(impact.outcome ? { outcome: impact.outcome } : {}),
-      updatedAt: impact.updatedAt,
-    });
-    await this.#writeRecordDir(this.#measuresDir(id), impact.recordedMeasures);
-  }
-
-  async saveImpact(impact: StoredImpact): Promise<void> {
-    const { id } = await this.#here();
-    await this.#saveImpactFor(id, impact);
-  }
-
   async listIterations(): Promise<readonly Iteration[]> {
     return this.readTogether(() => this.#readIterations());
   }
@@ -1524,7 +1461,6 @@ export class FilesystemRepository implements Repository {
       inbox,
       allSignals,
       baseline,
-      storedImpact,
       iterations,
       diskCollections,
       workspaceWarnings,
@@ -1538,7 +1474,6 @@ export class FilesystemRepository implements Repository {
       this.listInbox(),
       this.listSignals(),
       this.getDependencyBaseline(),
-      this.getImpact(),
       this.listIterations(),
       this.listCollectionNames(),
       savedChangeWarnings(this.#dir),
@@ -1573,16 +1508,10 @@ export class FilesystemRepository implements Repository {
       baseline,
     );
 
-    const recordedMeasureIds = (storedImpact?.recordedMeasures ?? [])
-      .filter((m) => m.observed.trim().length > 0)
-      .map((m) => m.id);
-
     const evalContext = {
       pages,
       drift,
       records: recordsMap,
-      recordedMeasuresCount: recordedMeasureIds.length,
-      recordedMeasureIds,
       iterations,
       playbook,
     };
@@ -1596,7 +1525,6 @@ export class FilesystemRepository implements Repository {
       comments,
       signals,
       drift,
-      stored: storedImpact,
       playbook,
     });
 

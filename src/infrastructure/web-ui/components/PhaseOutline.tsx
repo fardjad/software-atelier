@@ -1739,28 +1739,6 @@ export function PhaseOutline({
                         />
                         <span className="truncate">Atelier Impact</span>
                       </span>
-                      {snapshot.impact && (
-                        <span
-                          className="at-subtle shrink-0 border px-1 py-0.2 font-mono text-[10px]"
-                          style={
-                            snapshot.impact.outcome === "validated"
-                              ? {
-                                  backgroundColor: "var(--positive-subtle)",
-                                  color: "var(--positive-text)",
-                                }
-                              : snapshot.impact.outcome === "partial"
-                                ? {
-                                    backgroundColor: "var(--warn-subtle)",
-                                    borderColor: "var(--warn-border)",
-                                    color: "var(--warn-text)",
-                                  }
-                                : undefined
-                          }
-                        >
-                          {snapshot.impact.metCount}/
-                          {snapshot.impact.evaluatedCount}
-                        </span>
-                      )}
                     </button>
 
                     {/* Archive / Iterations expandable hierarchy */}

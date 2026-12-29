@@ -175,8 +175,7 @@ Core has one, `apply-change-set`, which edits several pages and records together
 | ----------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
 | `iteration close` | Move everything that is settled into a new iteration                                              | `--summary`, `--keep`, `--add` |
 | `iteration list`  | List the iterations                                                                               |                                |
-| `impact get`      | Print Atelier Impact, with each recorded measure as JSON                                          |                                |
-| `impact save`     | Save results of measures, the summary, and the outcome                                            | `--json <path-or-json>`        |
+| `impact get`      | Print the numbers Core calculates for Atelier Impact                                              |                                |
 | `export`          | Write a [website](../how-to/export-static-site.md) that shows the initiative and cannot change it | `--out`                        |
 
 `iteration close` moves pages that the Playbook groups together, such as a [chain](../explanation/architecture.md#the-chain-of-a-problem). A page that something else still needs stays, and the iteration gets a copy of it. You can use both options several times:
@@ -188,11 +187,14 @@ Core has one, `apply-change-set`, which edits several pages and records together
 atelier iteration close --summary "Payments" --keep login-is-slow --add old-notes
 ```
 
-`impact save` replaces what was saved before, so pass all recorded measures. `status` is `met`, `at-risk`, `missed`, or `pending`. `outcome` is `validated`, `partial`, `not-validated`, or `insufficient-data`, and without it, Atelier works it out from the measures:
+Hyperagentic stores each result as a separate record. Use the same ID as the measure in the plan. A nonempty `observed` value counts as a result. The status can be `met`, `at-risk`, `missed`, or `pending`.
 
 ```sh
-atelier impact save --json '{"summary": "Fewer complaints", "recordedMeasures": [{"id": "complaints", "name": "Complaints per week", "target": "0", "observed": "1", "status": "at-risk"}]}'
+atelier hyperagentic record upsert measures --id complaints --json '{"id":"complaints","name":"Complaints per week","target":"0","observed":"1","status":"at-risk"}'
+atelier hyperagentic record list measures
 ```
+
+The `default` record in `assessment` holds the summary, update time and optional outcome. Without an explicit outcome, Hyperagentic calculates one from the results.
 
 ### Agents
 
@@ -255,7 +257,7 @@ The command fails if the initiative uses another Playbook, and names the right o
 
 Its id is `hyperagentic`, so its commands start with `atelier hyperagentic`.
 
-Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `plan`, and `report`. `plan` and `report` have only one record, so you can leave out its id: `atelier hyperagentic record get plan`.
+Its collections are `decisions`, `chains`, `questions`, `grillings`, `glossary`, `diagrams`, `sources`, `measures`, `assessment`, `plan`, and `report`. `assessment`, `plan`, and `report` have only one record, so you can leave out its id: `atelier hyperagentic record get plan`.
 
 | Operation               | What it does                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |

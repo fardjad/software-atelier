@@ -16,11 +16,11 @@ Work with the browser and with agents:
     --agent: who listens, such as claude-code. The user can choose this agent for a task.
     --initiative: the agent only gets work of this one.
     --name: what the user sees. Without it, that is the id.
-    --role: a role that the agent takes, such as reviewer. Without it, the agent takes all of them.
+    --role: a role that the agent takes. Without it, the agent takes all roles.
   finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
          ${usage}[--about <origin-id>]...
     --next: what the agent that continues should know. Atelier lists the changed files itself.${lines}
-    --about: with failed, an earlier origin, such as a plan step, that has to be done again because of
+    --about: with failed, the origin of earlier work that has to be done again because of
       what you found.
   finish <task-id>... --claim <claim-id> --waits-for <collection>/<id>... [--summary <text>]
   signal finish <signal-id> --summary <text> [--claim <claim-id>] [--verbose]
@@ -90,7 +90,6 @@ Iterations and Atelier Impact:
     --keep: a page that stays, together with the pages that belong to it.
     --add: a page that is not settled, if nothing needs it any more.
   impact get
-  impact save --json <path-or-json> [--verbose]
   export --out <dir>
     Writes a website that shows the initiative and cannot change it.
 

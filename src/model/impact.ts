@@ -3,42 +3,6 @@ import type { Comment, Page, PhaseId } from "./initiative.ts";
 import type { Playbook } from "./playbook.ts";
 import type { Signal } from "./signals.ts";
 
-export type ImpactOutcome =
-  "validated" | "partial" | "not-validated" | "insufficient-data";
-
-export type MeasureStatus = "met" | "at-risk" | "missed" | "pending";
-
-export interface RecordedMeasure {
-  readonly id: string;
-  readonly name: string;
-  readonly target: string;
-  readonly baseline?: string;
-  readonly timeframe?: string;
-  readonly dataSource?: string;
-  readonly extractionTool?: string;
-  readonly observed: string;
-  readonly status: MeasureStatus;
-  readonly evidence?: string;
-  readonly numericValue?: number;
-  readonly numericTarget?: number;
-  readonly unit?: string;
-}
-
-/**
- * What Core stores for Atelier Impact: the summary and the recorded measures of an initiative.
- * Each Playbook renders its own screen for it.
- */
-export interface StoredImpact {
-  readonly summary: string;
-  readonly outcome?: ImpactOutcome;
-  readonly recordedMeasures: readonly RecordedMeasure[];
-  readonly updatedAt: string;
-}
-
-export interface EvaluatedMeasure extends RecordedMeasure {
-  readonly source: "calculated" | "recorded";
-}
-
 export interface SignalLatencyPoint {
   readonly id: string;
   readonly createdAt: string;
@@ -75,15 +39,7 @@ export interface ImpactNumbers {
 }
 
 export interface EvaluatedImpact {
-  readonly summary: string;
-  readonly outcome: ImpactOutcome;
-  readonly outcomeOverridden: boolean;
-  readonly metCount: number;
-  readonly evaluatedCount: number;
-  readonly totalCount: number;
-  readonly measures: readonly EvaluatedMeasure[];
   readonly numbers: ImpactNumbers;
-  readonly updatedAt: string;
 }
 
 export interface ImpactEvaluationInput {
@@ -91,7 +47,6 @@ export interface ImpactEvaluationInput {
   readonly comments: readonly Comment[];
   readonly signals: readonly Signal[];
   readonly drift: InitiativeDriftReport;
-  readonly stored: StoredImpact | null;
   readonly playbook?: Playbook;
 }
 
@@ -110,11 +65,6 @@ function median(values: readonly number[]): number | null {
   const mid = Math.floor(sorted.length / 2);
   if (sorted.length % 2 === 1) return sorted[mid] ?? null;
   return Math.round(((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2);
-}
-
-function formatDurationMs(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  return `${(ms / 1000).toFixed(2)} s`;
 }
 
 function computeNumbers(input: ImpactEvaluationInput): ImpactNumbers {
@@ -207,110 +157,6 @@ function computeNumbers(input: ImpactEvaluationInput): ImpactNumbers {
   };
 }
 
-function buildCoreAutoMeasures(
-  numbers: ImpactNumbers,
-): readonly EvaluatedMeasure[] {
-  const out: EvaluatedMeasure[] = [];
-
-  if (numbers.highLeverageSharePercent !== null) {
-    out.push({
-      id: "auto-high-leverage-critique",
-      name: "Upstream high-leverage review share",
-      target: ">= 60% of human review comments",
-      observed: `${numbers.highLeverageSharePercent}% (${numbers.highLeverageComments}/${numbers.humanCommentsTotal})`,
-      status:
-        numbers.highLeverageSharePercent >= 60
-          ? "met"
-          : numbers.highLeverageSharePercent >= 40
-            ? "at-risk"
-            : "missed",
-      numericValue: numbers.highLeverageSharePercent,
-      numericTarget: 60,
-      unit: "%",
-      source: "calculated",
-    });
-  }
-
-  if (numbers.medianTimeToClaimMs !== null) {
-    const secs = Number((numbers.medianTimeToClaimMs / 1000).toFixed(2));
-    out.push({
-      id: "auto-time-to-claim",
-      name: "Median time until an agent claims a signal",
-      target: "<= 5 s",
-      observed: `${formatDurationMs(numbers.medianTimeToClaimMs)} (${numbers.signalLatencies.length} signals)`,
-      status:
-        numbers.medianTimeToClaimMs <= 5000
-          ? "met"
-          : numbers.medianTimeToClaimMs <= 15000
-            ? "at-risk"
-            : "missed",
-      numericValue: secs,
-      numericTarget: 5,
-      unit: "s",
-      source: "calculated",
-    });
-  }
-
-  if (numbers.driftTotal > 0) {
-    const upToDatePercent = Math.round(
-      (numbers.upToDateCount / numbers.driftTotal) * 100,
-    );
-    out.push({
-      id: "auto-up-to-date",
-      name: "Pages and records that are up to date",
-      target: "100% (0 drifted)",
-      observed: `${upToDatePercent}% (${numbers.upToDateCount}/${numbers.driftTotal} up to date, ${numbers.driftedCount} drifted)`,
-      status:
-        numbers.driftedCount === 0
-          ? "met"
-          : upToDatePercent >= 75
-            ? "at-risk"
-            : "missed",
-      numericValue: upToDatePercent,
-      numericTarget: 100,
-      unit: "%",
-      source: "calculated",
-    });
-  }
-
-  return out;
-}
-
-function deriveOutcome(measures: readonly EvaluatedMeasure[]): ImpactOutcome {
-  const evaluated = measures.filter((m) => m.status !== "pending");
-  if (evaluated.length === 0) return "insufficient-data";
-  const met = evaluated.filter((m) => m.status === "met").length;
-  const missed = evaluated.filter((m) => m.status === "missed").length;
-  if (met === evaluated.length) return "validated";
-  if (missed === evaluated.length) return "not-validated";
-  return "partial";
-}
-
 export function evaluateImpact(input: ImpactEvaluationInput): EvaluatedImpact {
-  const numbers = computeNumbers(input);
-  const autoMeasures = buildCoreAutoMeasures(numbers);
-  const recorded: EvaluatedMeasure[] = (
-    input.stored?.recordedMeasures ?? []
-  ).map((m) => ({
-    ...m,
-    source: "recorded" as const,
-  }));
-
-  const measures = [...recorded, ...autoMeasures];
-  const evaluated = measures.filter((m) => m.status !== "pending");
-  const metCount = evaluated.filter((m) => m.status === "met").length;
-  const derivedOutcome = deriveOutcome(measures);
-  const outcome = input.stored?.outcome ?? derivedOutcome;
-
-  return {
-    summary: input.stored?.summary ?? "",
-    outcome,
-    outcomeOverridden: Boolean(input.stored?.outcome),
-    metCount,
-    evaluatedCount: evaluated.length,
-    totalCount: measures.length,
-    measures,
-    numbers,
-    updatedAt: input.stored?.updatedAt ?? new Date().toISOString(),
-  };
+  return { numbers: computeNumbers(input) };
 }

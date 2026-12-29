@@ -29,6 +29,8 @@ export interface Role {
    * time does that, because all agents share one folder. Pages and records do not count.
    */
   readonly editsProjectFiles: boolean;
+  /** Clear the instance's context before it takes a task for this role. */
+  readonly freshContext?: boolean;
   readonly systemInstructions: string;
   /**
    * When other roles should send this one a message. It then works for them in its own context
@@ -164,7 +166,7 @@ export const CORE_ROLES: RoleCatalog = {
       work: "Chat, explanations about the project, and small mixed tasks",
       editsProjectFiles: false,
       systemInstructions:
-        "You help with whatever the user asks. Answer from the workspace and the project, and say where you found it. If a task needs a decision, ask the user instead of deciding.",
+        "You help with whatever the user asks. Answer from the workspace and the project, and say where you found it. If a task needs the user's input, ask for it.",
       defaults: { thinking: "medium", min: 1, max: 3 },
     },
   ],
@@ -213,7 +215,7 @@ export function extendRoleCatalog(
   return { roles, auto };
 }
 
-/** The role that Auto chooses for a task. Plan steps name their role instead. */
+/** The role that Auto chooses for a task without a role from its origin. */
 export const autoRoleFor = (
   catalog: RoleCatalog,
   action: SignalAction,

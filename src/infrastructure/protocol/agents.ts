@@ -78,7 +78,7 @@ export interface TaskGroup {
   readonly id: string;
   readonly roleId: string;
   readonly title: string;
-  /** Where it comes from, such as "plan step". */
+  /** The kind of its origin. */
   readonly origin: string;
   readonly status: TaskStatus;
   /** Why it is not running yet, or why it ended. */

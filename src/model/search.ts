@@ -1,7 +1,6 @@
 import MiniSearch from "minisearch";
 import type { CollectionRecordsMap, CollectionSpec } from "./collections.ts";
 import type { DocsExplorerReport } from "./docs.ts";
-import type { EvaluatedImpact } from "./impact.ts";
 import type { Comment, Iteration, Page, PhaseId } from "./initiative.ts";
 import { listIterationPages } from "./initiative.ts";
 
@@ -12,11 +11,10 @@ export interface SearchableInitiative {
   readonly collections?: readonly CollectionSpec[];
   readonly comments: readonly Comment[];
   readonly iterations?: readonly Iteration[];
-  readonly impact?: Pick<EvaluatedImpact, "summary" | "measures">;
 }
 
 export type CoreSearchRecordKind =
-  "docs" | "page" | "record" | "comment" | "iteration" | "impact";
+  "docs" | "page" | "record" | "comment" | "iteration";
 
 export type SearchRecordKind = CoreSearchRecordKind | (string & {});
 
@@ -269,19 +267,6 @@ export function buildSearchRecords(input: {
 
   // 5. Iterations
   for (const iter of ws.iterations ?? []) {
-    if (iter.impactSummary) {
-      records.push({
-        id: `iteration:${ws.initiativeId}:${iter.id}:impact`,
-        kind: "iteration",
-        groupKey: `iteration:${ws.initiativeId}:${iter.id}:impact`,
-        title: `Iteration #${iter.number} · Atelier Impact`,
-        body: iter.impactSummary,
-        path: `iterations/${iter.id}/impact`,
-        initiativeId: ws.initiativeId,
-        artifactSection: "iterations",
-        anchorId: iter.id,
-      });
-    }
     const iterPages = listIterationPages(iter);
     for (const p of iterPages) {
       const chunks = splitMarkdownIntoSections(p.body);
@@ -318,30 +303,6 @@ export function buildSearchRecords(input: {
         });
       }
     }
-  }
-
-  // 6. Atelier Impact, with what people and agents wrote and not what Core calculates
-  const { summary = "", measures = [] } = ws.impact ?? {};
-  const recorded = measures.filter((m) => m.source === "recorded");
-  if (summary || recorded.length > 0) {
-    records.push({
-      id: `impact:${ws.initiativeId}`,
-      kind: "impact",
-      groupKey: `impact:${ws.initiativeId}`,
-      title: "Atelier Impact",
-      body: [
-        summary,
-        ...recorded.map((m) =>
-          [`${m.name}: ${m.observed} (target: ${m.target})`, m.evidence]
-            .filter(Boolean)
-            .join(". "),
-        ),
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      path: "impact",
-      initiativeId: ws.initiativeId,
-    });
   }
 
   return records;

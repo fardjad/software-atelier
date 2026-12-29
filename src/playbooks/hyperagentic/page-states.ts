@@ -16,6 +16,7 @@ import {
   stepAnchor,
   stepsCarryingOut,
 } from "./chains.ts";
+import { measuresOf } from "./measures.ts";
 import type { ExecutablePlan, PlanStep } from "./schemas.ts";
 
 const FROM_LEAST_ADVANCED: readonly PageState[] = [
@@ -132,7 +133,6 @@ export function evaluatePageStates(
 function stateOfPlanPage({
   records,
   iterations,
-  recordedMeasureIds,
 }: AlignmentEvalContext): PageState {
   const plan = planOf({ records });
   const steps = plan?.steps ?? [];
@@ -149,8 +149,11 @@ function stateOfPlanPage({
     (s) => !s.planInIteration && (!s.inIteration || listed.has(s.id)),
   );
   if (steps.length === 0 && ownArchived.length === 0) return "open";
-  const isMeasured = (plan?.measures ?? []).every((m) =>
-    recordedMeasureIds.includes(m.id),
+  const withResults = new Set(
+    measuresOf(records)
+      .filter((m) => m.observed.trim())
+      .map((m) => m.id),
   );
+  const isMeasured = (plan?.measures ?? []).every((m) => withResults.has(m.id));
   return areDone(steps) && isMeasured ? "settled" : "aligned";
 }

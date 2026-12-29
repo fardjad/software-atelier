@@ -6,7 +6,6 @@ import {
   type Contributor,
   describeOperation,
 } from "../../application/contributors.ts";
-import { parseImpact } from "../../application/impact-input.ts";
 import {
   InitiativeIdError,
   RecordIdError,
@@ -874,30 +873,6 @@ export async function runCommand(
       await print(
         () => JSON.stringify(snap.impact, null, 2),
         () => impactText(snap.impact, view),
-      );
-      break;
-    }
-
-    case "impact save": {
-      if (!values.json) throw new Error("Required: --json <path-or-json>");
-      const data = parseImpact(await readJsonArg(values.json));
-      const saved = await service.saveImpact(data);
-      const { impact } = await service.getSnapshot();
-      await print(
-        () =>
-          verbose
-            ? JSON.stringify(impact, null, 2)
-            : JSON.stringify({
-                ok: true,
-                outcome: impact.outcome,
-                metCount: impact.metCount,
-                evaluatedCount: impact.evaluatedCount,
-                updatedAt: saved.updatedAt,
-              }),
-        () =>
-          verbose
-            ? impactText(impact, view)
-            : `Saved Atelier Impact. outcome: ${impact.outcome}. Measures met: ${impact.metCount} of ${impact.evaluatedCount}.`,
       );
       break;
     }

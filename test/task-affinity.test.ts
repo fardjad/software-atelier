@@ -166,6 +166,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
         origin: { kind: "plan-step", id: "rev" },
         chosenAgent: "engineer",
         series: "exe-1",
+        contextGroup: "cg-a",
       },
     ],
   });
@@ -196,6 +197,14 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
     summary: "Done s3",
   });
 
+  expect(
+    await service.claimNextSignal(undefined, 60_000, undefined, {
+      agent: "engineer",
+      instance: "engineer-1",
+      initiativeId,
+      affinity: { series: "exe-1", contextGroup: "cg-a" },
+    }),
+  ).toBeNull();
   const revClaim2 = await service.claimNextSignal(
     undefined,
     60_000,

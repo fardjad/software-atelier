@@ -20,6 +20,7 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 
 - Start with the glossary area. A term in Playbook or one of its four areas belongs to `src/playbooks/hyperagentic/`, including its types, rules, stored data, routes, and views. Core may provide a generic mechanism, but it does not name or special-case that concept.
 - A term in a Core area belongs to Core and works with any Playbook. Core does not assume a phase, page type, record collection, rule, operation, or action name from a Playbook. The only role in Core is the general assistant.
+- Core calculates activity for Atelier Impact. Hyperagentic owns the measures and assessment records, the rules that interpret them, and the components that display them. Other Playbooks choose their own records and views.
 - When a term changes owner, move its type, rule, storage handling, route, and view together, and update the glossary.
 - The glossary areas decide ownership. Inside Core, code still follows the layer split below.
 

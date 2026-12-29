@@ -97,7 +97,7 @@ export async function exportStaticSite(options: {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A read-only Software Atelier workspace for exploring project plans, decisions, and progress." />
+    <meta name="description" content="A read-only Software Atelier workspace with project pages, records, and past iterations." />
     <title>${Bun.escapeHTML(snapshot.initiative.title)} — Software Atelier</title>
     <link rel="stylesheet" href="./assets/styles.css" />
     ${extensions.css ? '<link rel="stylesheet" href="./assets/extensions.css" />' : ""}

@@ -179,15 +179,7 @@ test("every command that printed JSON prints all of it with --format json", asyn
     ...["--summary", "First", "--add", "refunds"],
   );
   expect((await json("iteration list"))[0].number).toBe(1);
-  await keys(
-    "summary outcome outcomeOverridden metCount evaluatedCount totalCount measures numbers updatedAt",
-    "impact get",
-  );
-  await keys(
-    "ok outcome metCount evaluatedCount updatedAt",
-    "impact save",
-    ...["--json", '{"summary":"Good","recordedMeasures":[]}'],
-  );
+  await keys("numbers", "impact get");
   await keys("ok outDir", "export", "--out", join(dir, "site"));
   await keys("ok message", "recovery activate");
   covered.add("init");
@@ -339,16 +331,6 @@ describe("a long list", () => {
       extensions: [],
       mcpTools: {},
     }));
-    await ws.service.saveImpact({
-      summary: "",
-      recordedMeasures: numbers.map((i) => ({
-        id: `m-${i}`,
-        name: `Measure ${i}`,
-        target: "0",
-        observed: "1",
-        status: "met",
-      })),
-    });
   }, 60_000);
 
   test.each([
@@ -372,7 +354,7 @@ describe("a long list", () => {
     ["drift --all", "All pages and records", "page:p-", COUNT],
     ["validate", "Issues", "error  page:p-", COUNT],
     ["result list", "Origins", "todo s-", COUNT],
-    ["impact get", "Measures", '{"id":"m-', COUNT],
+
     ["artifact get page:p-1", "Open comments", "comment cmt-", 30],
     ["role tools all", "Tools of the roles", "  on   skill:", 700],
   ])(

@@ -1,6 +1,12 @@
 import type { CollectionSpec } from "../../model/index.ts";
 import { decisionContent } from "./decision-checks.ts";
 import {
+  assessmentSchema,
+  measureSchema,
+  type PlanAssessment,
+  type RecordedMeasure,
+} from "./measures.ts";
+import {
   type BuildReport,
   type Chain,
   chainSchema,
@@ -250,6 +256,39 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
           .filter(Boolean)
           .join("\n"),
         phase: "plan",
+      };
+    },
+  },
+  {
+    id: "measures",
+    label: "Measures",
+    cardinality: "list",
+    phase: "plan",
+    archiveRelevance: "none",
+    validate: (data) => measureSchema.parse(data),
+    summarize: (raw, id) => {
+      const { name, target, observed, evidence, status } =
+        raw as Partial<RecordedMeasure>;
+      return {
+        title: name ?? id,
+        searchText: [target, observed, evidence].filter(Boolean).join("\n"),
+        ...(status ? { sectionTitle: status } : {}),
+      };
+    },
+  },
+  {
+    id: "assessment",
+    label: "Plan Assessment",
+    cardinality: "singleton",
+    phase: "plan",
+    archiveRelevance: "none",
+    validate: (data) => assessmentSchema.parse(data),
+    summarize: (raw) => {
+      const { summary, outcome } = raw as Partial<PlanAssessment>;
+      return {
+        title: "Plan Assessment",
+        searchText: summary ?? "",
+        ...(outcome ? { sectionTitle: outcome } : {}),
       };
     },
   },

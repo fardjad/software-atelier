@@ -23,7 +23,6 @@ import type {
   RoleCatalog,
   RoleSettings,
   Signal,
-  StoredImpact,
   ValidationReport,
 } from "../../model/index.ts";
 import type { KnownTools } from "../agent-tools.ts";
@@ -217,9 +216,6 @@ export interface InitiativeRepository {
 
   getDependencyBaseline(): Promise<DependencyBaseline>;
   saveDependencyBaseline(baseline: DependencyBaseline): Promise<void>;
-
-  getImpact(): Promise<StoredImpact | null>;
-  saveImpact(impact: StoredImpact): Promise<void>;
 
   listIterations(): Promise<readonly Iteration[]>;
   saveIteration(iteration: Iteration): Promise<void>;
