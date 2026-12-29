@@ -1,0 +1,41 @@
+{
+  "id": "q-e68ac5ed",
+  "collection": "questions",
+  "data": {
+    "id": "q-e68ac5ed",
+    "phase": "discuss",
+    "title": "Needs you or Waiting for you",
+    "prompt": "A waiting task or instance is 'Needs you' in the list of agents and in the glossary. The inbox, the activity bar, and plan steps say 'Waiting for you'. Which one label do you want? The browser code changes later, not in this task.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Needs you",
+        "description": "Shorter, and what the glossary says.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Waiting for you"
+      },
+      {
+        "id": "option-3",
+        "label": "Keep both"
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T07:02:48.972Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:01:23.207Z",
+    "updatedAt": "2026-12-29T07:02:48.972Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T07:02:49.019Z"
+}

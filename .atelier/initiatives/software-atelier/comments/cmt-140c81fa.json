@@ -1,0 +1,22 @@
+{
+  "id": "cmt-140c81fa",
+  "phase": "discover",
+  "target": {
+    "kind": "page",
+    "id": "code-and-domain-should-align",
+    "label": "Code and domain should align"
+  },
+  "author": "human",
+  "body": "problem:\nin order for software atelier to be maintainable and scaleable, we should make sure the core is clear, the embedded playbook is modeled cleanly, and the code layout should align with the glossary and the areas we identified in it",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/code-and-domain-should-align"
+  },
+  "createdAt": "2026-12-29T05:30:45.385Z",
+  "signalId": "sig-82729a50",
+  "resolutionNote": "Wrote the problem brief on \"Code and domain should align\" with problem statement, affected roles and failure modes, and evidence from the repo (glossary areas vs. code layout, Core leaks of measures/questions/decisions, embedded Playbook shape, and boundary checks). The chain now shows the problem as described and the next gap as discussion.",
+  "resolvedAt": "2026-12-29T05:32:41.689Z",
+  "handledBy": "editor"
+}

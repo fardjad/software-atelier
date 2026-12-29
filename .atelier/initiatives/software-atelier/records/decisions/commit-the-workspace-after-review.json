@@ -5,15 +5,16 @@
     "id": "commit-the-workspace-after-review",
     "title": "Commit the workspace after review",
     "verdict": "After the five findings are resolved and the plan is clear, commit only the reviewed .atelier changes locally. Leave the test and extension fixes out. Wait for the user to choose Execute. Do not push or publish.",
-    "rationale": "This keeps the approved plan and decisions separate from the changes that carry out the plan.",
+    "rationale": "This keeps the approved plan and decisions separate from the changes that carry out the plan. It governed the local commit timing for an earlier iteration's plan and does not affect any page.",
     "reversalCost": "cheap",
     "status": "accepted",
+    "affectsNoPage": true,
     "topic": "Local commits",
     "dependsOn": [],
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-28T06:25:51.246Z",
+    "updatedAt": "2026-12-29T16:31:00.260Z",
     "approval": {
       "kind": "question",
       "id": "q-chain-local-commit",
@@ -22,5 +23,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T06:25:51.246Z"
+  "updatedAt": "2026-12-29T16:31:00.260Z"
 }

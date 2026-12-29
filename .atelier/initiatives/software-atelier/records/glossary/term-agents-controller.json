@@ -4,13 +4,13 @@
   "data": {
     "id": "term-agents-controller",
     "area": "Agents",
-    "term": "Controller",
-    "definition": "The process that runs the instances of one initiative. You start it in a terminal, and it connects to the web app.",
+    "term": "Agent controller",
+    "definition": "The process that runs the instances of one initiative. You start it in a terminal with `atelier controller`, and it connects to the web app.",
     "aliases": [],
     "invariants": [
-      "An initiative has at most one controller."
+      "An initiative has at most one agent controller."
     ],
-    "updatedAt": "2026-12-27T17:15:22.785Z"
+    "updatedAt": "2026-12-29T06:36:39.860Z"
   },
-  "updatedAt": "2026-12-27T17:15:22.785Z"
+  "updatedAt": "2026-12-29T06:36:39.860Z"
 }

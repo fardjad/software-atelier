@@ -1,0 +1,30 @@
+{
+  "id": "code-is-split-by-layer-then-by-area",
+  "collection": "decisions",
+  "data": {
+    "id": "code-is-split-by-layer-then-by-area",
+    "title": "The code is split by layer, then by area",
+    "verdict": "The top level of `src/` follows the layers of ports and adapters: `model`, `application`, and `infrastructure`. `model` is split into the glossary areas, and `application` has the same areas. Each area in `application` has its use cases, one directory for each, with `ports/` and the use case itself. Modules are deep, with simple and narrow interfaces, and the layers are kept clean.",
+    "rationale": "A maintainer finds the code of a term by its layer and its glossary area.\n\n**Example:** how Core delivers a comment is under `signals`, both in `model` and in `application`, and the ports of each use case say what it needs from the outside.",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "dependencies-point-inward"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-31ec259f",
+      "quote": "top levels in src should correspond to ports and adapter architecture layers. we should have model, application, and infrastructure.\n\nmodel should be split into those areas\napplication should contain the same areas and each area has the use-cases (one directory each, and in each we should have ports/ and the use-case itself), and finally infrastructure.\n\nwe should aim for deep modules and simple and narrow interfaces and make sure the layers are very clean.\n\nthe embedded playbook should also have its own ports and adapter layout similar to core with its own areas",
+      "at": "2026-12-29T05:47:58.307Z"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

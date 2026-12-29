@@ -1,0 +1,38 @@
+{
+  "id": "q-cd1ff453",
+  "collection": "questions",
+  "data": {
+    "id": "q-cd1ff453",
+    "phase": "discuss",
+    "title": "Commits while the plan runs",
+    "prompt": "The new plan (page plan-align-code-with-domain) moves and splits most of src/ in 21 steps. The plan as saved commits nothing. Without commits, the three reviews cannot tell the moves from the changes of a step, and there is no saved state to return to. The work of the last plan is also still uncommitted. Should the steps commit? Nothing would be pushed.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Commit each finished step",
+        "description": "You commit the current changes before you execute, then each step commits its own files after its checks pass.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Commit nothing",
+        "description": "You decide at the end. All steps and the earlier work stay mixed in the project folder."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T17:28:12.713Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T17:27:11.234Z",
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "q-19026f34",
+  "collection": "questions",
+  "data": {
+    "id": "q-19026f34",
+    "phase": "discuss",
+    "title": "Glossary: correct wrong definitions",
+    "prompt": "Iteration, Plan step, Role, Chain, Page state, Task group, Alignment policy, and One-way door say something that does not match the code or an earlier decision. The table 'Wrong or incomplete' on the page shows each change. Write your own answer to leave some out.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Correct all of them",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Change nothing"
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T07:02:10.306Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:01:22.772Z",
+    "updatedAt": "2026-12-29T07:02:10.306Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T07:02:10.346Z"
+}

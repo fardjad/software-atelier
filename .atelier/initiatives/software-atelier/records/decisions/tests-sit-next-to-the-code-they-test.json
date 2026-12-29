@@ -1,0 +1,30 @@
+{
+  "id": "tests-sit-next-to-the-code-they-test",
+  "collection": "decisions",
+  "data": {
+    "id": "tests-sit-next-to-the-code-they-test",
+    "title": "Tests sit next to the code they test",
+    "verdict": "A test file is colocated with the file that it tests. The exception is a test that spans several areas. Such tests should be rare.",
+    "rationale": "This applies to the layout with layers and areas. Today 60 test files are at the top of `src/`, apart from the code they test, so they have to move.\n\n**Example:** a test of `apply-change-set.ts` sits in the same folder, `src/application/workspace/apply-change-set/`. A test that goes through both signals and agents spans two areas, so it does not have to sit next to one file.\n\n**Not decided here:** where the tests that span areas go, and where shared helpers and fixtures go. Both are for the model.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "code-is-split-by-layer-then-by-area"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-f61a4087",
+      "quote": "I prefer tests to be colocated with files unless we have a test that spans multiple areas (and those should be rare)",
+      "at": "2026-12-29T06:04:12.681Z"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

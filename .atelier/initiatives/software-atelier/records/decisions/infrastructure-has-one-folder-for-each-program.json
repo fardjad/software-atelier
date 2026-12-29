@@ -1,0 +1,32 @@
+{
+  "id": "infrastructure-has-one-folder-for-each-program",
+  "collection": "decisions",
+  "data": {
+    "id": "infrastructure-has-one-folder-for-each-program",
+    "title": "Infrastructure has one folder for each program",
+    "verdict": "`src/infrastructure/` has one folder for each program: `web-server/`, `web-ui/` (the React app), `listener/` (`atelier listen`), and `controller/` with `instance/` inside for the agent instances. Beside them are `commands/` for the commands that do one thing and exit, `composition/` for putting the program together, `protocol/`, and `adapters/`. A program imports no other program. Only `composition/` imports another program, to start it. The controller starts an instance without importing its code.",
+    "rationale": "What matters most in `infrastructure` is which program loads what, and this shows it with one level and one rule. The groups `server/` and `clients/` are gone, so the folders no longer show which program serves. An MCP server would get `mcp-server/`.\n\n**Example:** the React app moves from `web/client/` to `web-ui/`, the server code to `web-server/`, and `src/cli.ts` is divided between `composition/` and `commands/`.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "code-is-split-by-layer-then-by-area",
+      "commands-and-composition-replace-cli"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-infrastructure-options",
+      "quote": "B. One folder for each program",
+      "at": "2026-12-29T06:49:30.247Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

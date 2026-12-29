@@ -1,0 +1,31 @@
+{
+  "id": "atelier-impact-is-a-core-term-that-hyperagentic-adds-to",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-impact-is-a-core-term-that-hyperagentic-adds-to",
+    "title": "Core owns Atelier Impact, and Hyperagentic adds to it",
+    "verdict": "Atelier Impact stays a Core term for what Core can count, such as drift and how fast agents pick up signals. Measures and one-way doors are what Hyperagentic adds to it.",
+    "rationale": "Measures and one-way doors are Hyperagentic terms, while Core can count the other numbers for any Playbook. The alternative was to move the term and all its numbers to Hyperagentic. The glossary definition has to say which part Hyperagentic adds, and the code has to separate the two.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "the-work-goes-in-three-steps"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.035Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-impact",
+      "quote": "Core numbers, and Hyperagentic adds to them",
+      "at": "2026-12-29T06:25:06.211Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.035Z"
+}

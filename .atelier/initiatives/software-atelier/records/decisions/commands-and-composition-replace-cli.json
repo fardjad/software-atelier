@@ -1,0 +1,31 @@
+{
+  "id": "commands-and-composition-replace-cli",
+  "collection": "decisions",
+  "data": {
+    "id": "commands-and-composition-replace-cli",
+    "title": "commands/ and composition/ replace cli/",
+    "verdict": "The folder `cli/` becomes two. `commands/` holds the commands that do one thing and exit. `composition/` reads the command line, creates the adapters, and starts the program. Only `composition/` imports another program. It does not import the web app in the browser or an agent instance, so each of those puts its parts together in its own folder. This holds under every layout of infrastructure.",
+    "rationale": "`atelier listen` and `atelier controller` are command line programs too, so `cli/` does not say what is in it. It also does two jobs: it starts the programs, and it runs the other commands itself. Each job gets a folder, and the one that puts the program together is named after the composition root of ports and adapters.\n\n**Example:** `atelier page patch` is in `commands/`. `composition/` reads `atelier serve` and starts the web server. With server and clients, the folders are `infrastructure/clients/commands/` and `infrastructure/composition/`.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "code-is-split-by-layer-then-by-area"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-cli-name",
+      "quote": "commands/, and composition/ for putting the program together",
+      "at": "2026-12-29T06:48:13.785Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

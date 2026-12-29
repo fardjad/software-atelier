@@ -1,0 +1,31 @@
+{
+  "id": "playbooks-get-a-narrow-atelier-interface",
+  "collection": "decisions",
+  "data": {
+    "id": "playbooks-get-a-narrow-atelier-interface",
+    "title": "Playbooks get a narrow Atelier interface",
+    "verdict": "Playbooks, extensions, and library callers get a narrow `Atelier` interface instead of `AtelierService`, which is removed. Its types are in the new entry point `software-atelier/application`.",
+    "rationale": "A wide interface would stay forever if `AtelierService` were kept as a facade. The cost is that code that uses other methods of it breaks in one release.\n\n**Example:** `registerRoutes` of an extension gets `atelier` with `getRecord` and `upsertRecord`, and no longer a `service` with every method.",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "each-use-case-declares-its-own-ports"
+    ],
+    "linkedPhases": [
+      "model"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-64c1b519",
+      "quote": "Replace it with a narrow Atelier interface",
+      "at": "2026-12-29T17:01:50.615Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

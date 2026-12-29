@@ -1,0 +1,32 @@
+{
+  "id": "each-use-case-declares-its-own-ports",
+  "collection": "decisions",
+  "data": {
+    "id": "each-use-case-declares-its-own-ports",
+    "title": "Each use case declares its own ports",
+    "verdict": "Each use case in `application` has its own `ports/`, and a port declares only what that use case needs. One adapter implements many small ports. Interfaces stay narrow, even though some signatures appear in more than one port.",
+    "rationale": "A use case should not depend on operations that it never performs. Today storage is one port, `WorkspaceRepository`, with about 30 methods.\n\n**Example:** answering a question needs to read and save one record and to send a signal. It does not need to delete pages, so its port has only the methods it uses. The cost is that some signatures appear in more than one port, and one adapter implements them all.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "code-is-split-by-layer-then-by-area",
+      "the-embedded-playbook-has-its-own-layers-and-areas"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-ports",
+      "quote": "Each use case declares only what it needs",
+      "at": "2026-12-29T05:55:33.111Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

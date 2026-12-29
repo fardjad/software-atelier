@@ -5,10 +5,10 @@
     "id": "term-agents-auto",
     "area": "Agents",
     "term": "Auto",
-    "definition": "The default choice for who gets a task. It uses fixed rules, for example that comments go to the editor. The Playbook defines the rules.",
+    "definition": "The default choice for who gets a task. It uses fixed rules that the Playbook defines. In Hyperagentic, for example, comments go to the editor.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-27T17:15:22.632Z"
+    "updatedAt": "2026-12-29T06:36:39.860Z"
   },
-  "updatedAt": "2026-12-28T04:26:48.711Z"
+  "updatedAt": "2026-12-29T06:36:39.860Z"
 }

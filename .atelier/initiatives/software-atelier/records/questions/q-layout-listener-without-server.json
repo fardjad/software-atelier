@@ -1,0 +1,43 @@
+{
+  "id": "q-layout-listener-without-server",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-listener-without-server",
+    "phase": "discuss",
+    "title": "What the listener does without the web app",
+    "prompt": "You decided that a command without the web app stops and says how to start it. `atelier listen` runs for a long time, so it is less clear there. The web app also restarts while it listens, for example with `bun run dev:self` after each code change.\n\nToday the agent controller waits: it says `Waiting for the web app at … Start it with atelier serve.`, and connects again after a restart. The listener already waits like this when its initiative is not there, for example on another branch.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "wait",
+        "label": "Wait, as the controller does",
+        "description": "It says that it waits and how to start the web app, and connects again after a restart. Listener and controller behave the same.",
+        "recommended": true
+      },
+      {
+        "id": "start-only",
+        "label": "Stop at the start, wait later",
+        "description": "Without a web app at the start, it stops like other commands. If the web app goes away while it listens, it waits."
+      },
+      {
+        "id": "stop",
+        "label": "Stop whenever the web app is gone",
+        "description": "Exactly like other commands. Each restart of the web app ends the listener, and someone has to start it again."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "wait"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T07:24:40.444Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:22:10.326Z",
+    "updatedAt": "2026-12-29T07:24:40.444Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T07:24:40.503Z"
+}

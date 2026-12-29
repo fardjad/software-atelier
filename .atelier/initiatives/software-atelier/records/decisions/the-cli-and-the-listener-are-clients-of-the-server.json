@@ -1,0 +1,31 @@
+{
+  "id": "the-cli-and-the-listener-are-clients-of-the-server",
+  "collection": "decisions",
+  "data": {
+    "id": "the-cli-and-the-listener-are-clients-of-the-server",
+    "title": "The CLI and the listener go through the server",
+    "verdict": "The CLI commands and `atelier listen` are clients of the web server. They no longer read and write the workspace files themselves.",
+    "rationale": "The server has several clients, and the CLI and the listener become two of them, as the web app and the agent controller are today. They then need the web app running, and the server needs an API for what each command does. This changes behavior, so the plan cannot treat it as a move of files.\n\n**Example:** `atelier page patch` asks the server to save the change, instead of opening the page file.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Your own agents",
+    "dependsOn": [
+      "infrastructure-has-one-folder-for-each-program"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-cli-through-server",
+      "quote": "Yes, both become clients of the server",
+      "at": "2026-12-29T06:21:49.121Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

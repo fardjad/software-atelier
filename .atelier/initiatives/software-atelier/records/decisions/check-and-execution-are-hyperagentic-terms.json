@@ -1,0 +1,31 @@
+{
+  "id": "check-and-execution-are-hyperagentic-terms",
+  "collection": "decisions",
+  "data": {
+    "id": "check-and-execution-are-hyperagentic-terms",
+    "title": "Check and Execution are Hyperagentic terms",
+    "verdict": "Check and Execution stay Hyperagentic terms in the glossary. Core's contract no longer has checks or executions, and a generic mechanism takes their place.",
+    "rationale": "The words then belong to Hyperagentic alone, although Core's tasks list checks and report their results today, and Core groups tasks that are sent together into an execution. The recommendation was to make them Core terms, so that any Playbook could use them. With this choice, the glossary stays as it is and Core's code has to change.",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "the-work-goes-in-three-steps"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.035Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-check-execution",
+      "quote": "Hyperagentic terms",
+      "at": "2026-12-29T06:24:03.089Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.035Z"
+}

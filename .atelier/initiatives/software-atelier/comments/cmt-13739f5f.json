@@ -1,0 +1,23 @@
+{
+  "id": "cmt-13739f5f",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-code-and-domain",
+    "label": "Layers first, then areas"
+  },
+  "author": "human",
+  "body": "In general to be able to do this properly we should do it step by step.\n\nStep 1: make sure glossary is up to date and very clean and the areas are identified correctly.\n\nStep 2: align code layout with the glossary while preserving other rules about ports and adapter architecture\n\nStep 3: plan the refactor and the actual alignment",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T06:04:31.421Z",
+  "signalId": "sig-ec451bd4",
+  "resolutionNote": "I recorded your three steps as the decision \"Glossary first, then layout, then plan\" and sent a task to add it to the pages. Step 1 is not finished: I checked the areas of Core and added what I found to [Get the glossary right, then name the areas](/initiatives/software-atelier/pages/align-the-glossary), where 8 questions (3 new) wait for your answers before the glossary can be changed.",
+  "resolvedAt": "2026-12-29T06:11:11.797Z",
+  "handledBy": "architect"
+}

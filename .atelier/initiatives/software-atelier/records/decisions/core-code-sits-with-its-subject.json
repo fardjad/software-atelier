@@ -1,0 +1,32 @@
+{
+  "id": "core-code-sits-with-its-subject",
+  "collection": "decisions",
+  "data": {
+    "id": "core-code-sits-with-its-subject",
+    "title": "Core code sits with its subject",
+    "verdict": "The code of Core goes into the folder of the area that it is about, even if the glossary lists its term elsewhere. The alignment policy and the archive policy are therefore in `workspace/`. `extending/` holds the Playbook, which puts the policies together, extensions, and loading. `extending/` uses `workspace/`, never the other way round. The glossary stays as it is.",
+    "rationale": "The two folders then depend on each other in one direction only, and nothing has to be described twice.\n\n**Example:** the alignment policy is under Extending Atelier in the glossary, because a Playbook author writes it. It is a rule about drift and page states, so its code is in `workspace/`, next to the code that applies it.\n\nThe cost is that the glossary area of such a term does not tell you the folder.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "code-is-split-by-layer-then-by-area",
+      "terms-for-extension-authors-have-an-area"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-extending-area",
+      "quote": "Code sits with its subject",
+      "at": "2026-12-29T06:31:10.700Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

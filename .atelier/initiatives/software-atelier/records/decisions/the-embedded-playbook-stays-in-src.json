@@ -1,0 +1,32 @@
+{
+  "id": "the-embedded-playbook-stays-in-src",
+  "collection": "decisions",
+  "data": {
+    "id": "the-embedded-playbook-stays-in-src",
+    "title": "The embedded Playbook stays in src/",
+    "verdict": "The embedded Playbook stays in `src/playbooks/hyperagentic/`, with the three layers inside. `src/` therefore has folders besides the layers.",
+    "rationale": "The Playbook does not move to the root of the repository. This is an exception to the rule that the top level of `src/` is the layers.\n\n**Example:** the plan rules are somewhere under `src/playbooks/hyperagentic/model/`, next to the `src/model/` of Core.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "code-is-split-by-layer-then-by-area",
+      "the-embedded-playbook-has-its-own-layers-and-areas"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-playbook-place",
+      "quote": "Keep src/playbooks/",
+      "at": "2026-12-29T05:55:02.453Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

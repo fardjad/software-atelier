@@ -1,0 +1,43 @@
+{
+  "id": "q-glossary-source",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-source",
+    "phase": "discuss",
+    "title": "Source means two things",
+    "prompt": "In the glossary, a source is evidence, such as a note or a link. In Core's code and in the contract for Playbooks (`taskSources`), it is what a task was made for. I recommend to rename the one in Core, which you never see in the browser.",
+    "kind": "single-choice",
+    "reversalCost": "one-way",
+    "options": [
+      {
+        "id": "rename-core",
+        "label": "Rename the one in Core to task origin",
+        "description": "Source stays the evidence. Playbooks that declare `taskSources` have to change.",
+        "recommended": true
+      },
+      {
+        "id": "rename-evidence",
+        "label": "Call the material evidence",
+        "description": "Changes the browser and agent tools, and workspaces need an upgrade."
+      },
+      {
+        "id": "keep",
+        "label": "Keep both",
+        "description": "The glossary says that the code means something else."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "rename-core"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:24:55.065Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:03:46.748Z",
+    "updatedAt": "2026-12-29T06:24:55.065Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:24:55.111Z"
+}

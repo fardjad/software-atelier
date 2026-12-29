@@ -1,0 +1,34 @@
+{
+  "id": "q-7eabef00",
+  "collection": "questions",
+  "data": {
+    "id": "q-7eabef00",
+    "phase": "discuss",
+    "title": "Core's word for an execution",
+    "prompt": "Check and Execution are Hyperagentic terms, so Core needs a generic word for tasks that belong together: follow-up tasks join them, and their origin hears when all are finished. 'Task group' is taken (tasks that one instance gets together).",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Task batch",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Run"
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "suggest more options. Having both task group and task batch would be extremely confusing",
+      "answeredAt": "2026-12-29T17:02:56.380Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T17:00:21.539Z",
+    "updatedAt": "2026-12-29T17:02:56.380Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T17:02:56.433Z"
+}

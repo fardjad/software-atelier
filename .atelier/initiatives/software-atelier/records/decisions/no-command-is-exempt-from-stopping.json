@@ -1,0 +1,32 @@
+{
+  "id": "no-command-is-exempt-from-stopping",
+  "collection": "decisions",
+  "data": {
+    "id": "no-command-is-exempt-from-stopping",
+    "title": "No command is exempt from stopping",
+    "verdict": "When a command stops because the web app has old code, this counts for every command that needs the web app, also for `finish`, `signal finish`, `signal renew`, and `signal release`.",
+    "rationale": "There is one rule without exceptions. An agent that changed an extension restarts the web app, or waits for you, before it can save its result.\n\n**Example:** your agent edits `extensions/meeting-notes/server.ts` and runs `atelier finish`. It stops, and saves the result only after the web app was restarted.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Your own agents",
+    "dependsOn": [
+      "a-command-stops-if-an-extension-changed",
+      "a-command-stops-if-the-web-app-runs-other-code"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-finish-with-old-code",
+      "quote": "Every command stops",
+      "at": "2026-12-29T11:37:31.381Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

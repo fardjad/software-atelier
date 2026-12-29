@@ -1,0 +1,31 @@
+{
+  "id": "core-and-playbook-are-in-workspace",
+  "collection": "decisions",
+  "data": {
+    "id": "core-and-playbook-are-in-workspace",
+    "title": "Core and Playbook are in Workspace",
+    "verdict": "The glossary lists Core and Playbook in the area Workspace. The code folders stay as decided: the Playbook's code goes into extending/.",
+    "rationale": "Extending Atelier is for terms that only matter to people who write a Playbook or an extension, and everyone meets Core and Playbook.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "the-work-goes-in-three-steps"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-e35d3a0b",
+      "quote": "Move both to Workspace",
+      "at": "2026-12-29T07:03:35.292Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

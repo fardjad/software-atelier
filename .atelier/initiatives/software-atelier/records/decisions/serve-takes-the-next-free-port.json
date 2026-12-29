@@ -1,0 +1,31 @@
+{
+  "id": "serve-takes-the-next-free-port",
+  "collection": "decisions",
+  "data": {
+    "id": "serve-takes-the-next-free-port",
+    "title": "serve takes the next free port",
+    "verdict": "Without `--port`, `atelier serve` takes the next free port if 4173 is taken, and says which. With `--port`, it fails if that port is taken.",
+    "rationale": "Commands need a running web app for each workspace, also for each git worktree, and find it through a file in `.atelier/.local/`. So a second one just works. Its address in the browser is not always the same.\n\n**Example:** the web app of your project runs on 4173, and you run `atelier serve` in a worktree. It starts on 4174.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "the-cli-and-the-listener-are-clients-of-the-server"
+    ],
+    "linkedPhases": [
+      "model"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-711e63c6",
+      "quote": "Take the next free port and say which",
+      "at": "2026-12-29T17:04:06.360Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

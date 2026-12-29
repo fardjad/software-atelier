@@ -1,0 +1,42 @@
+{
+  "id": "q-1e9d3670",
+  "collection": "questions",
+  "data": {
+    "id": "q-1e9d3670",
+    "phase": "discuss",
+    "title": "Plan page (currently plan-code-and-domain)",
+    "prompt": "Choose the slug and title for the plan page currently called \"Plan: align the code with the domain\" (slug plan-code-and-domain).",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "plan-align-code-with-domain — \"Plan: align the code with the domain\"",
+        "description": "Descriptive slug from the page's title."
+      },
+      {
+        "id": "option-2",
+        "label": "plan-code-layout — \"Plan: align the code with the domain\"",
+        "description": "Phase prefix with a short chain stem."
+      },
+      {
+        "id": "option-3",
+        "label": "Current: plan-code-and-domain — \"Plan: align the code with the domain\"",
+        "description": "Keep the current slug and title."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T18:47:09.370Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T18:45:35.513Z",
+    "updatedAt": "2026-12-29T18:47:09.370Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T18:47:09.428Z"
+}

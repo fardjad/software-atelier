@@ -1,0 +1,32 @@
+{
+  "id": "cmt-91cc05b6",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8cfs99",
+    "label": "\"start\"",
+    "selector": "[data-atelier-component=\"inbox-item\"]",
+    "textSelection": {
+      "quote": "start",
+      "prefix": "say that. I suggest `commands/`, plus `",
+      "suffix": "/` for reading the command line and star",
+      "containerComponent": "inbox-item"
+    }
+  },
+  "author": "human",
+  "body": "we could have composition",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
+    "targetExcerpt": "start"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T06:47:10.811Z",
+  "signalId": "sig-41978542",
+  "resolutionNote": "I took your comment to mean naming `start/` `composition/`, and I agree: it becomes the one place that creates the adapters, hands them to the use cases, and starts the program. The page \"Layers first, then areas\" shows this, and the question \"What the folder cli/ is called\" now recommends it for you to answer. The page is still marked as drifted, partly because of changes outside this comment that I did not touch.",
+  "resolvedAt": "2026-12-29T06:47:39.108Z",
+  "handledBy": "architect"
+}

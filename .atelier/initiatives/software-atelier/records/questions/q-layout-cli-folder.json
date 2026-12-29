@@ -1,0 +1,38 @@
+{
+  "id": "q-layout-cli-folder",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-cli-folder",
+    "phase": "discuss",
+    "title": "Where the CLI goes, and what clients/agents/ holds",
+    "prompt": "I read your answer as below. You did not name the CLI, although your comment called it a client, and it also starts the web server and the agent controller. `mcp/` is added when there is an MCP server.\n\n```\nsrc/infrastructure/\n  server/web/        web server, agent hub, live events, static export\n  clients/web-ui/    the React app\n  clients/listener/  atelier listen\n  clients/agents/    controller/ and instance/ (the built-in agents)\n  clients/cli/       the other commands\n  protocol/  adapters/\n```",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "client",
+        "label": "As shown, with clients/cli/",
+        "description": "The CLI is a client like the others. It stays the only one that may import another program, to start it.",
+        "recommended": true
+      },
+      {
+        "id": "outside",
+        "label": "cli/ beside server/ and clients/",
+        "description": "The CLI is the entry to everything, because it starts the server and the agents, so it belongs to neither side."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "client"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:20:57.055Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:30:00.000Z",
+    "updatedAt": "2026-12-29T06:20:57.055Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:20:57.118Z"
+}

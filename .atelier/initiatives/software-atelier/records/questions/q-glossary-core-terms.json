@@ -1,0 +1,57 @@
+{
+  "id": "q-glossary-core-terms",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-core-terms",
+    "phase": "discuss",
+    "title": "Which Core terms are missing",
+    "prompt": "You decided to add words that mean something special or can be misunderstood. By that rule I recommend Documentation and Contributor. Skill, MCP server, and export mean what they mean elsewhere.",
+    "kind": "multi-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "documentation",
+        "label": "Documentation",
+        "description": "The docs of your project, which Atelier shows and searches. No area covers it, although `model/docs.ts` needs one. It would go in Workspace, although its files are not part of the workspace.",
+        "recommended": true
+      },
+      {
+        "id": "contributor",
+        "label": "Contributor",
+        "description": "A Playbook, or an extension without one. `software-atelier/client` exports it. It would go in Extending Atelier.",
+        "recommended": true
+      },
+      {
+        "id": "skill",
+        "label": "Skill",
+        "description": "Role explains it today."
+      },
+      {
+        "id": "mcp",
+        "label": "MCP server",
+        "description": "A standard word."
+      },
+      {
+        "id": "export",
+        "label": "Export",
+        "description": "The website that `atelier export` writes. An ordinary word."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "documentation",
+        "skill",
+        "mcp",
+        "export"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:32:39.528Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:10:00.000Z",
+    "updatedAt": "2026-12-29T06:32:39.528Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:32:39.583Z"
+}

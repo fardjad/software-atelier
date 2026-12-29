@@ -1,0 +1,31 @@
+{
+  "id": "core-calls-it-task-origin",
+  "collection": "decisions",
+  "data": {
+    "id": "core-calls-it-task-origin",
+    "title": "Core says task origin, not source",
+    "verdict": "Source stays the word for evidence. What a task was made for is called its task origin in Core, including the contract for Playbooks, where `taskSources` gets the new name.",
+    "rationale": "Source had two meanings. The one in Core never shows in the browser, so renaming it leaves the browser and the agent tools as they are. The cost is that Playbooks that declare `taskSources` have to change. Saved tasks also have a `source` field, so the plan has to say whether that field is renamed, which would need an upgrade of workspaces.",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "the-work-goes-in-three-steps"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-source",
+      "quote": "Rename the one in Core to task origin",
+      "at": "2026-12-29T06:24:55.065Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

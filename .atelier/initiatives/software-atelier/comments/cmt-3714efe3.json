@@ -1,0 +1,23 @@
+{
+  "id": "cmt-3714efe3",
+  "phase": "model",
+  "target": {
+    "kind": "page",
+    "id": "model",
+    "label": "3. Model"
+  },
+  "author": "human",
+  "body": "Do a review of the glossary and find stale, missing, duplicate, contradicting, or wrongly categorized terms and follow up with me in questions to fix and/or improve them",
+  "status": "resolved",
+  "context": {
+    "phase": "model",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/views/glossary"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T06:56:02.629Z",
+  "signalId": "sig-7e068106",
+  "handledBy": "architect",
+  "resolutionNote": "I reviewed the glossary, asked you six questions, and applied your answers: 6 new terms, corrected definitions, Core and Playbook moved to Workspace, and 3 decisions; the glossary documentation is regenerated and its tests pass. Still to do in code and docs: old labels in the browser, including \"Waiting for you\", and two inaccuracies in the documentation, all listed at [Second review](/initiatives/software-atelier/views/discuss/align-the-glossary). Nothing is committed.",
+  "resolvedAt": "2026-12-29T07:04:57.050Z"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "the-listener-waits-for-the-web-app",
+  "collection": "decisions",
+  "data": {
+    "id": "the-listener-waits-for-the-web-app",
+    "title": "The listener waits for the web app",
+    "verdict": "Without the web app, `atelier listen` waits, as the agent controller does. It says that it waits and how to start the web app, and connects again after a restart. It is an exception to the rule that a command without the web app stops.",
+    "rationale": "The listener runs for a long time, and the web app can restart in that time. Listener and controller behave the same.\n\n**Example:** `bun run dev:self` restarts the web app after a change of the code. The listener waits and goes on, and nobody has to start it again.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Your own agents",
+    "dependsOn": [
+      "a-command-without-the-web-app-stops-and-says-how-to-start-it"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-listener-without-server",
+      "quote": "Wait, as the controller does",
+      "at": "2026-12-29T07:24:40.444Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

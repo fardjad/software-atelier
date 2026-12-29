@@ -1,0 +1,31 @@
+{
+  "id": "a-waiting-task-is-labeled-needs-you",
+  "collection": "decisions",
+  "data": {
+    "id": "a-waiting-task-is-labeled-needs-you",
+    "title": "A waiting task is labeled Needs you",
+    "verdict": "A task or instance that waits for you is labeled Needs you everywhere in the browser, also in the inbox, the activity bar, and on plan steps, instead of Waiting for you.",
+    "rationale": "One thing had two labels. Needs you is shorter, and the glossary already says it. The labels in the code change later.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "the-work-goes-in-three-steps"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.035Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-e68ac5ed",
+      "quote": "Needs you",
+      "at": "2026-12-29T07:02:48.972Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.035Z"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "q-0bf3dc5c",
+  "collection": "questions",
+  "data": {
+    "id": "q-0bf3dc5c",
+    "phase": "discuss",
+    "title": "Folder for shared code",
+    "prompt": "Some code is used by several programs, implements no port, and is no protocol, such as ending processes (controller and instance) or formatting result text. The decision 'Infrastructure has one folder for each program' lists no folder for it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Add infrastructure/shared/",
+        "description": "Any program may import it, and it imports no program. It adds one folder to the decided list.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Put it in adapters/ behind ports",
+        "description": "The decided list stays, but code gets ports only to be shared."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T17:04:45.523Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T17:00:22.165Z",
+    "updatedAt": "2026-12-29T17:04:45.523Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T17:04:45.570Z"
+}

@@ -1,0 +1,48 @@
+{
+  "id": "q-layout-infrastructure",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-infrastructure",
+    "phase": "discuss",
+    "title": "How infrastructure is organized",
+    "prompt": "`src/infrastructure/` has no rule for what goes where. Some folders are named after a technology (`web`, `persistence`), others after a feature (`agents`, `handoff`). The browser app is more than half of it and sits inside the web server's folder. The section \"Infrastructure\" on [Layers first, then areas](page:solution-code-layout) shows the proposal.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "program",
+        "label": "By program",
+        "description": "`server`, `browser`, `controller`, `instance`, `cli`, plus `protocol` and `adapters`. A test can check which process may load what. Almost every file moves.",
+        "recommended": true
+      },
+      {
+        "id": "adapter",
+        "label": "By technology",
+        "description": "`web`, `cli`, `persistence`, `agents`, as today, with the stray folders merged into them. Fewer moves, but the browser and the three agent processes stay mixed."
+      },
+      {
+        "id": "direction",
+        "label": "By direction",
+        "description": "`inbound` (web, CLI, agent tools) and `outbound` (files, git, Pi). This is the textbook split of ports and adapters, but the web server and Pi both receive and send."
+      },
+      {
+        "id": "area",
+        "label": "By area first",
+        "description": "The same areas as `model`, with adapters inside each. The web server and the storage are then spread over all areas."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "program"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T05:54:07.866Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T05:47:58.309Z",
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

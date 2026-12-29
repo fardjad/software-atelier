@@ -1,0 +1,41 @@
+{
+  "id": "q-layout-server-and-clients",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-server-and-clients",
+    "phase": "discuss",
+    "title": "How the server and its clients show in the folders",
+    "prompt": "You wrote that there is one web server with several clients. The layout you chose, `web/server/` and `web/client/`, pairs the server with the browser app only. How should `src/infrastructure/` look?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "flat",
+        "label": "server/ on its own, one folder for each other program",
+        "description": "`server/`, `web-client/`, `cli/`, `listener/`, `agent-controller/`, `instance/`, `protocol/`, `adapters/`. No client is privileged. `atelier listen` gets its own folder because it runs as a long-lived process, like the agent controller.",
+        "recommended": true
+      },
+      {
+        "id": "grouped",
+        "label": "server/ and clients/",
+        "description": "`server/`, and `clients/web/`, `clients/cli/`, `clients/listener/`, `clients/agent-controller/`. Shows who is a client. The CLI and the listener are only clients of the server if they connect to it."
+      },
+      {
+        "id": "keep",
+        "label": "Keep web/server/ and web/client/",
+        "description": "As decided before. The other programs stay beside `web/`."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "so seems like server can be web and later mcp, so we should have server/{type}, for clients seems like we have web-ui, listener, agents",
+      "answeredAt": "2026-12-29T06:18:23.361Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:20:00.000Z",
+    "updatedAt": "2026-12-29T06:18:23.361Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:18:23.405Z"
+}

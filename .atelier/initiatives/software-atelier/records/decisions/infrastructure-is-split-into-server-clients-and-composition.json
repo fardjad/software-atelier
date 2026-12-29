@@ -1,0 +1,45 @@
+{
+  "id": "infrastructure-is-split-into-server-clients-and-composition",
+  "collection": "decisions",
+  "data": {
+    "id": "infrastructure-is-split-into-server-clients-and-composition",
+    "title": "Infrastructure is split into the server, its clients, and composition",
+    "verdict": "`src/infrastructure/` has `server/<type>/` for what serves, `clients/<client>/` for what connects to it, `composition/` for putting the program together, and `protocol` and `adapters` beside them. The servers are `server/web/` and, once there is one, `server/mcp/`. The clients are `clients/web-ui/` (the React app), `clients/listener/` (`atelier listen`), `clients/agents/` with `controller/` and `instance/` for the built-in agents, and `clients/commands/` for the commands that do one thing and exit. A client imports neither the server nor another client. Only `composition/` imports them, to start them.",
+    "rationale": "There is one web server with several clients, so no client is grouped with it. Another way of serving, such as MCP, gets its own folder beside `web/`. `composition/` starts the programs, so it is neither a server nor a client.\n\n**Example:** the React app moves from `web/client/` to `clients/web-ui/`, the server code to `server/web/`, and `src/cli.ts` is divided between `composition/` and `clients/commands/`.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "code-is-split-by-layer-then-by-area",
+      "commands-and-composition-replace-cli"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-99e6d469",
+      "quote": "Yes, replace it with the corrected version",
+      "at": "2026-12-29T06:49:16.102Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "infrastructure-has-one-folder-for-each-program"
+      ],
+      "reason": "You chose one folder for each program over the groups `server/` and `clients/`.",
+      "approval": {
+        "kind": "question",
+        "id": "q-layout-infrastructure-options",
+        "quote": "B. One folder for each program",
+        "at": "2026-12-29T06:49:30.247Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

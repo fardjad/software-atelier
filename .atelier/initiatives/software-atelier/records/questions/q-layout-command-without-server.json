@@ -1,0 +1,43 @@
+{
+  "id": "q-layout-command-without-server",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-command-without-server",
+    "phase": "discuss",
+    "title": "What a command does when the web app is not running",
+    "prompt": "The CLI and the listener now go through the web server. Someone who runs a command, or a script in CI, may have no web app running. What should the command do? `serve` itself, and `init` before there is a workspace, have to work alone either way.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "say",
+        "label": "Stop and say how to start it",
+        "description": "No hidden processes, and you know what runs. Scripts and agents have to start the web app first.",
+        "recommended": true
+      },
+      {
+        "id": "start",
+        "label": "Start the server in the background",
+        "description": "Commands work as before. Atelier then has to find, reuse, and stop that process."
+      },
+      {
+        "id": "inside",
+        "label": "Run the server inside the command",
+        "description": "The command starts a server for itself and ends it with the command. Nothing stays running, but each call starts slower."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "say"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:38:25.726Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:35:00.000Z",
+    "updatedAt": "2026-12-29T06:38:25.726Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:38:25.799Z"
+}

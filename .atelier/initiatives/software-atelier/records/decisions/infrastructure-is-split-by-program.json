@@ -1,0 +1,44 @@
+{
+  "id": "infrastructure-is-split-by-program",
+  "collection": "decisions",
+  "data": {
+    "id": "infrastructure-is-split-by-program",
+    "title": "Infrastructure is split by program",
+    "verdict": "`src/infrastructure/` has one folder for each program: `web/server`, `web/client`, `controller`, `instance`, and `cli`. The two programs of the web app share the folder `web/`. What the programs tell each other is in `protocol`, and what implements a port is in `adapters`. A program imports no other program, except that `cli` starts them.",
+    "rationale": "In `infrastructure`, the hardest boundary is which process runs the code. A folder for each program shows it, and a test can check which process may load what. The server and the React app are the two halves of the web app, so `web/` holds both and neither is named after where it runs. Almost every file in `infrastructure` moves.\n\n**Example:** the React app stays in `web/client/`, the server code moves from `web/` to `web/server/`, and both take the types that they share from `protocol/` instead of from `agents/`.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "code-is-split-by-layer-then-by-area"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-browser-name",
+      "quote": "web/client/ and web/server/",
+      "at": "2026-12-29T06:06:32.114Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "one-server-folder-and-one-clients-folder"
+      ],
+      "reason": "It grouped the server with the browser app in `web/`, but the server has several clients.",
+      "approval": {
+        "kind": "question",
+        "id": "q-layout-cli-folder",
+        "quote": "As shown, with clients/cli/",
+        "at": "2026-12-29T06:20:57.055Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

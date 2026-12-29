@@ -1,0 +1,35 @@
+{
+  "id": "cmt-45bedf6c",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8ahenj",
+    "label": "\"model and application are not split into areas\" (Problem Statement)",
+    "selector": "#page-code-and-domain-should-align",
+    "textSelection": {
+      "quote": "model and application are not split into areas",
+      "suffix": ".",
+      "containerComponent": "markdown-viewer",
+      "heading": "Problem Statement",
+      "pageSlug": "code-and-domain-should-align",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "I'm not sure how infra should be organized but I know the current state is not thought about so we should figure it out",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/code-and-domain-should-align",
+    "targetExcerpt": "model and application are not split into areas"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T05:52:27.321Z",
+  "signalId": "sig-229073e9",
+  "handledBy": "architect",
+  "resolutionNote": "You chose to split `infrastructure` by program, and I recorded that as the accepted decision \"Infrastructure is split by program\". I also added the current infrastructure problems to \"Code and domain should align\", added the proposal to \"Layers first, then areas\", and sent a task to bring the pages in line with the decision.",
+  "resolvedAt": "2026-12-29T05:54:23.071Z"
+}

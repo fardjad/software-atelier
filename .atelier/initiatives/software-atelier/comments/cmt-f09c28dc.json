@@ -1,0 +1,36 @@
+{
+  "id": "cmt-f09c28dc",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8y0t9o",
+    "label": "\"DORA extension with Software Atelier and let Hyp…\" (Delivery measurement)",
+    "selector": "#page-solution-delivery-cost-and-outcomes",
+    "textSelection": {
+      "quote": "DORA extension with Software Atelier and let Hyperagentic plans refer to its measures",
+      "prefix": "I'd ship an optional",
+      "suffix": ". A team should be able to connect a ser",
+      "containerComponent": "markdown-viewer",
+      "heading": "Delivery measurement",
+      "pageSlug": "solution-delivery-cost-and-outcomes",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "Can extensions work with each other today? Playbook is a form of extension itself. So are you saying we should create an extension next to hyperagentic or within hyperagentic?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-delivery-cost-and-outcomes",
+    "targetExcerpt": "DORA extension with Software Atelier and let Hyperagentic plans refer to its measures"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T16:51:23.954Z",
+  "signalId": "sig-e0ca06ad",
+  "resolutionNote": "Only partly: an extension can attach to one Playbook and share its pages and records, but it can't call or require another extension, and it can't add a section to the Impact screen. I propose a separate extension next to Hyperagentic that attaches with `extendsPlaybookId: hyperagentic`; see [Where would the DORA extension live?](page:solution-delivery-cost-and-outcomes), where I also corrected my claim that it would work with any Playbook today, so reply here if you'd rather build it inside Hyperagentic.",
+  "resolvedAt": "2026-12-29T16:52:12.977Z",
+  "handledBy": "architect"
+}

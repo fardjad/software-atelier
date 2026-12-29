@@ -1,0 +1,43 @@
+{
+  "id": "q-layout-extension-code-changed",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-extension-code-changed",
+    "phase": "discuss",
+    "title": "A command after an extension changed",
+    "prompt": "Today each command loads the extensions of the workspace again, so a changed `server.ts` applies at once. The web app loads it only when it starts. With commands going through the server, they use what the web app loaded.\n\nExample: an agent adds a check to `extensions/meeting-notes/server.ts` and runs `atelier validate`. The web app still has the old code, so the new check does not run.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "stop",
+        "label": "Stop and say to restart the web app",
+        "description": "The command compares the extension files with what the web app loaded, changes nothing if they differ, and says why. It fits the rule for a missing web app, and nothing runs old code unnoticed.",
+        "recommended": true
+      },
+      {
+        "id": "reload",
+        "label": "The web app loads the code again",
+        "description": "Commands work as today. The web app has to replace running server code and routes safely, which Bun's module cache makes harder."
+      },
+      {
+        "id": "loaded",
+        "label": "Use what is loaded, and document it",
+        "description": "No new mechanism. The guide already says to restart after changing `server.ts`, but a command can silently use old rules."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "stop"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T07:23:53.116Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:22:10.326Z",
+    "updatedAt": "2026-12-29T07:23:53.116Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T07:23:53.180Z"
+}

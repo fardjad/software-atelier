@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-ded4321d",
-    "area": "Extending Atelier",
+    "area": "Workspace",
     "term": "Core",
     "definition": "The part of Atelier that works with any Playbook. It saves the workspace, shows it in the browser, delivers signals, and runs agents.",
     "aliases": [],
     "invariants": [
       "Core contains nothing that belongs to one Playbook."
     ],
-    "updatedAt": "2026-12-27T17:15:24.847Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-27T17:15:24.847Z"
+  "updatedAt": "2026-12-29T07:04:17.346Z"
 }

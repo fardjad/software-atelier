@@ -1,0 +1,38 @@
+{
+  "id": "q-glossary-task-area",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-task-area",
+    "phase": "discuss",
+    "title": "Which area Task and Result belong to",
+    "prompt": "A signal contains tasks, a claim is on a task, and each task gets a result. The glossary puts Signal and Claim in Signals, but Task and Result in Agents. As folders, the two areas would import each other: `model/signals.ts` imports `tasks.ts`, and `tasks.ts` imports `signals.ts`. I recommend to move Task and Result to Signals.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "move",
+        "label": "Move them to Signals",
+        "description": "Signals is what is asked for and what came of it. Agents is who does it, with roles, instances, routing, and task groups. Claiming a task still needs routing, which the model has to solve without an import back to Agents.",
+        "recommended": true
+      },
+      {
+        "id": "keep",
+        "label": "Keep them in Agents",
+        "description": "The terms stay, and the folders of Signals and Agents depend on each other, or Signals declares its own view of a task."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "move"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:25:39.880Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:10:00.000Z",
+    "updatedAt": "2026-12-29T06:25:39.880Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:25:39.982Z"
+}

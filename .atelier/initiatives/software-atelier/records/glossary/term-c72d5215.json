@@ -5,10 +5,10 @@
     "id": "term-c72d5215",
     "area": "Extending Atelier",
     "term": "Alignment policy",
-    "definition": "The rules of a Playbook for page states, and for which changes in one phase make pages in another one drifted.",
+    "definition": "The rules of a Playbook for page states, and for which changes in one phase make pages in another one drifted, and for which pages belong together.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-27T17:15:25.593Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-27T17:15:25.593Z"
+  "updatedAt": "2026-12-29T07:04:17.346Z"
 }

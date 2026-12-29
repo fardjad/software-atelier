@@ -1,0 +1,33 @@
+{
+  "id": "cmt-e1b7af68",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8aukxt",
+    "label": "\"browser\" (solution-code-and-domain)",
+    "selector": "#page-solution-code-and-domain",
+    "textSelection": {
+      "quote": "browser",
+      "prefix": "startsstartscliservercontroller",
+      "suffix": "protocolinstanceadapters",
+      "containerComponent": "inline-mermaid",
+      "pageSlug": "solution-code-and-domain"
+    }
+  },
+  "author": "human",
+  "body": "It's weird that we're singling out browser or calling this browser",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
+    "targetExcerpt": "browser"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T06:02:41.933Z",
+  "signalId": "sig-e8aa2463",
+  "handledBy": "architect",
+  "resolutionNote": "You chose `web/client/` and `web/server/`. I updated the layout, diagram and import rules on \"Layers first, then areas\", and changed the decision \"Infrastructure is split by program\" to match, with your answer as its approval. The page still shows as drifted because of an earlier change to \"Code and domain should align\".",
+  "resolvedAt": "2026-12-29T06:06:56.321Z"
+}

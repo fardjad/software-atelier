@@ -1,0 +1,42 @@
+{
+  "id": "q-481184f4",
+  "collection": "questions",
+  "data": {
+    "id": "q-481184f4",
+    "phase": "discuss",
+    "title": "Discussion page (currently solution-code-and-domain)",
+    "prompt": "Choose the slug and title for the discussion page currently called \"Layers first, then areas\" (slug solution-code-and-domain).",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "layers-first-then-areas — \"Layers first, then areas\"",
+        "description": "Slug from the page's current title."
+      },
+      {
+        "id": "option-2",
+        "label": "solution-code-layout — \"Layers first, then areas\"",
+        "description": "Phase prefix with a short chain stem."
+      },
+      {
+        "id": "option-3",
+        "label": "Current: solution-code-and-domain — \"Layers first, then areas\"",
+        "description": "Keep the current slug and title."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-2"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T18:46:50.105Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T18:45:34.843Z",
+    "updatedAt": "2026-12-29T18:46:50.105Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T18:46:50.179Z"
+}

@@ -5,12 +5,12 @@
     "id": "term-8cbe6639",
     "area": "Workspace",
     "term": "Phase",
-    "definition": "A stage of an initiative, such as Discover or Plan. The Playbook defines the phases and their order.",
+    "definition": "A stage of an initiative, such as Discover or Plan in Hyperagentic. The Playbook defines the phases and their order.",
     "aliases": [],
     "invariants": [
       "Every page belongs to one phase."
     ],
-    "updatedAt": "2026-12-27T17:15:21.014Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-27T17:15:21.014Z"
+  "updatedAt": "2026-12-29T07:04:17.346Z"
 }

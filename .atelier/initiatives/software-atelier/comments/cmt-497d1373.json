@@ -1,0 +1,23 @@
+{
+  "id": "cmt-497d1373",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-code-and-domain",
+    "label": "Layers first, then areas"
+  },
+  "author": "human",
+  "body": "one very important thing we should do is to document the architecture rules for maintainers and make sure AGENTS.md is written in a efficient way and references docs rather than repeating them. This should be part of our solution, add it to this page",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T17:11:01.743Z",
+  "signalId": "sig-423ca6cf",
+  "resolutionNote": "I added a section \"Documentation for maintainers and agents\" to \"Layers first, then areas\" and recorded it as an accepted decision, quoting your comment. The plan now also has to say with which step each rule gets into Code organization and what AGENTS.md keeps; I did not edit AGENTS.md or the docs.",
+  "resolvedAt": "2026-12-29T17:11:42.014Z",
+  "handledBy": "architect"
+}

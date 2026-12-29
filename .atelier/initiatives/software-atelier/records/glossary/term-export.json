@@ -1,0 +1,14 @@
+{
+  "id": "term-export",
+  "collection": "glossary",
+  "data": {
+    "id": "term-export",
+    "area": "Workspace",
+    "term": "Export",
+    "definition": "A website made from an initiative with `atelier export`. It shows everything in the initiative, and nobody can change anything or send signals there.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T07:04:17.105Z"
+  },
+  "updatedAt": "2026-12-29T07:04:17.346Z"
+}

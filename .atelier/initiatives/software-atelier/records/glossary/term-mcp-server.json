@@ -1,0 +1,14 @@
+{
+  "id": "term-mcp-server",
+  "collection": "glossary",
+  "data": {
+    "id": "term-mcp-server",
+    "area": "Agents",
+    "term": "MCP server",
+    "definition": "A server that gives agents more tools through the Model Context Protocol. Built-in agents use the servers of your setup of Pi, and you sign in to them under **Agents > Connections**.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T07:04:17.105Z"
+  },
+  "updatedAt": "2026-12-29T07:04:17.346Z"
+}

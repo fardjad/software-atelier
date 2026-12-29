@@ -1,0 +1,35 @@
+{
+  "id": "cmt-f61a4087",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8aomra",
+    "label": "\"testing\" (Problem Statement)",
+    "selector": "#page-code-and-domain-should-align",
+    "textSelection": {
+      "quote": "testing",
+      "suffix": "/ sits beside the three layers at the to",
+      "containerComponent": "markdown-viewer",
+      "heading": "Problem Statement",
+      "pageSlug": "code-and-domain-should-align",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "I prefer tests to be colocated with files unless we have a test that spans multiple areas (and those should be rare)",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/code-and-domain-should-align",
+    "targetExcerpt": "testing"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T05:58:04.432Z",
+  "signalId": "sig-a9dc0be2",
+  "resolutionNote": "I recorded your preference as the accepted decision \"Tests sit next to the code they test\" (record:decisions:tests-sit-next-to-the-code-they-test) and sent a task to update the affected pages. Where the cross-area tests and shared helpers in `src/testing/` go is left for the model.",
+  "resolvedAt": "2026-12-29T06:04:15.459Z",
+  "handledBy": "architect"
+}

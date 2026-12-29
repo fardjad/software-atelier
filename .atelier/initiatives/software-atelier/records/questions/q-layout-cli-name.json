@@ -1,0 +1,48 @@
+{
+  "id": "q-layout-cli-name",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-cli-name",
+    "phase": "discuss",
+    "title": "What the folder cli/ is called",
+    "prompt": "`atelier listen` and `atelier controller` are command line programs too, so `cli/` does not say what is in it. The section \"The name `cli/`\" on [Layers first, then areas](page:solution-code-layout) explains the proposal. It applies to whichever layout you choose for infrastructure.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "commands-and-composition",
+        "label": "commands/, and composition/ for putting the program together",
+        "description": "commands/ holds what does one thing and exits. composition/ reads the command line, creates the adapters, and starts the program. It is the only one that imports the others.",
+        "recommended": true
+      },
+      {
+        "id": "commands-and-start",
+        "label": "commands/, and start/",
+        "description": "The same two folders, with the name that only says that a program is started."
+      },
+      {
+        "id": "commands",
+        "label": "Only rename it to commands/",
+        "description": "One folder less. commands/ still starts the server, the listener, and the controller."
+      },
+      {
+        "id": "keep",
+        "label": "Keep cli/",
+        "description": "The usual name. You have to know that it means the commands that exit."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "commands-and-composition"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:48:13.785Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:43:28.000Z",
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "q-layout-playbook-place",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-playbook-place",
+    "phase": "discuss",
+    "title": "Where the embedded Playbook lives",
+    "prompt": "You want the top level of `src/` to be the layers. Today it also has `playbooks/` and `testing/`.\n\n**Example:** with the Playbook outside, its plan rules are in `playbooks/hyperagentic/model/planning/`, next to `src/` and not in it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "root",
+        "label": "Move it out of src/",
+        "description": "`playbooks/hyperagentic/` and the test helpers move to the root of the repository. `src/` has the three layers and the public entry files such as `index.ts`. The package and build settings change with it.",
+        "recommended": true
+      },
+      {
+        "id": "src",
+        "label": "Keep src/playbooks/",
+        "description": "`src/playbooks/hyperagentic/` gets the three layers inside. `src/` then has folders besides the layers."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "src"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T05:55:02.453Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T05:47:58.309Z",
+    "updatedAt": "2026-12-29T05:55:02.453Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T05:55:02.505Z"
+}

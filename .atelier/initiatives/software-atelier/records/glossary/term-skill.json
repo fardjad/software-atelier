@@ -1,0 +1,14 @@
+{
+  "id": "term-skill",
+  "collection": "glossary",
+  "data": {
+    "id": "term-skill",
+    "area": "Agents",
+    "term": "Skill",
+    "definition": "A set of instructions that an agent loads when a task needs it. Built-in agents get the skills of your project and of your setup of Pi.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T07:04:17.105Z"
+  },
+  "updatedAt": "2026-12-29T07:04:17.346Z"
+}

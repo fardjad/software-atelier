@@ -1,0 +1,43 @@
+{
+  "id": "q-layout-sandboxed-agents",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-sandboxed-agents",
+    "phase": "discuss",
+    "title": "Agents whose sandbox blocks the web app",
+    "prompt": "You decided that commands and `atelier listen` go through the web app. Some agents run commands in a sandbox that blocks connections to `localhost`, so they could not reach it. Today they can use Atelier, because a command only reads and writes files.\n\n- **Codex**, default `workspace-write` sandbox: network access is off. On Linux it denies every `connect`, on macOS it allows no outbound connection. Your own `~/.codex/config.toml` has `network_access = true`, so yours would work.\n- **Claude Code**, only with sandboxing turned on: on Linux a sandboxed command has its own `localhost`, on macOS connecting to it is off by default.\n\n**Example:** a Codex user with the defaults runs `atelier finish` while `atelier serve` runs. It says that the web app is not running.\n\nA Unix socket in the workspace instead of a port does not solve this, because both sandboxes block it by default too.\n\nShould the decision stay?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "allow",
+        "label": "Keep it, and say how to let `atelier` through",
+        "description": "The guides give the settings, such as `prefix_rule(pattern = [\"atelier\"], decision = \"allow\")` in the Codex rules, or `sandbox.excludedCommands` in Claude Code. A command that cannot connect says that a sandbox may block it, and not only how to start the web app. Each sandbox user sets this up once, and such a rule lets every `atelier` command run outside the sandbox.",
+        "recommended": true
+      },
+      {
+        "id": "fallback",
+        "label": "Use the files if the web app cannot be reached",
+        "description": "Sandboxed agents work without setup. Commands keep both ways of saving, and on the files they run their own code and extensions, so the rules about stopping do not hold there. It replaces \"Without the web app, a command stops\"."
+      },
+      {
+        "id": "files",
+        "label": "Commands and the listener keep using the files",
+        "description": "Replaces your decision that both are clients of the server. The server needs no API for commands, and the rules about stopping and waiting go away. Commands then keep loading extensions and saving next to the web app, as today."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "allow"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T11:59:57.694Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T11:57:36.849Z",
+    "updatedAt": "2026-12-29T11:59:57.694Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T11:59:57.801Z"
+}

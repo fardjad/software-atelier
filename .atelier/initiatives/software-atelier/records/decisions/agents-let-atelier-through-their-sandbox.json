@@ -1,0 +1,31 @@
+{
+  "id": "agents-let-atelier-through-their-sandbox",
+  "collection": "decisions",
+  "data": {
+    "id": "agents-let-atelier-through-their-sandbox",
+    "title": "Sandboxed agents let `atelier` through",
+    "verdict": "Commands and `atelier listen` stay clients of the web server, also for agents whose sandbox blocks it. The guides say how to let `atelier` through the sandbox, and a command that cannot connect says that a sandbox may block it, and not only how to start the web app.",
+    "rationale": "Each sandbox user sets this up once, and such a rule lets every `atelier` command run outside the sandbox. Using the files instead would keep two ways of saving.\n\n**Example:** a Codex user with the default sandbox runs `atelier finish` while the web app runs. It says that a sandbox may block it, and the guides give the rule.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Your own agents",
+    "dependsOn": [
+      "a-command-without-the-web-app-stops-and-says-how-to-start-it"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.035Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-sandboxed-agents",
+      "quote": "Keep it, and say how to let `atelier` through",
+      "at": "2026-12-29T11:59:57.694Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.035Z"
+}

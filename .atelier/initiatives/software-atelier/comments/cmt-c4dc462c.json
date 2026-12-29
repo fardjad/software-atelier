@@ -1,0 +1,33 @@
+{
+  "id": "cmt-c4dc462c",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8atlo7",
+    "label": "\"controller\" (solution-code-and-domain)",
+    "selector": "#page-solution-code-and-domain",
+    "textSelection": {
+      "quote": "controller",
+      "prefix": "startsstartscliserver",
+      "suffix": "browserprotocolinstanceadapters",
+      "containerComponent": "inline-mermaid",
+      "pageSlug": "solution-code-and-domain"
+    }
+  },
+  "author": "human",
+  "body": "controller is not descriptive. I think we are referring to agents controller?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
+    "targetExcerpt": "controller"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T06:01:56.225Z",
+  "signalId": "sig-8b7819b1",
+  "resolutionNote": "Yes, it is the agent controller. \"Layers first, then areas\" now says so in the text and diagram, and its proposed folder is `agent-controller/`. The glossary term is still \"Controller\"; I added the rename to \"Agent controller\" to the table on \"Get the glossary right, then name the areas\", so your answer to \"Correct the definitions and labels\" decides it, and the `atelier controller` command stays.",
+  "resolvedAt": "2026-12-29T06:04:45.421Z",
+  "handledBy": "architect"
+}

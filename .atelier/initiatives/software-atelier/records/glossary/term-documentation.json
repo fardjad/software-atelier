@@ -1,0 +1,16 @@
+{
+  "id": "term-documentation",
+  "collection": "glossary",
+  "data": {
+    "id": "term-documentation",
+    "area": "Workspace",
+    "term": "Documentation",
+    "definition": "The files about your project that Atelier shows and searches, such as those in `docs/`.",
+    "aliases": [],
+    "invariants": [
+      "They are not part of the workspace."
+    ],
+    "updatedAt": "2026-12-29T07:04:37.826Z"
+  },
+  "updatedAt": "2026-12-29T07:04:37.826Z"
+}

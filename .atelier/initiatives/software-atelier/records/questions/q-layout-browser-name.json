@@ -1,0 +1,48 @@
+{
+  "id": "q-layout-browser-name",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-browser-name",
+    "phase": "discuss",
+    "title": "What to call the folder `browser/`",
+    "prompt": "You said it is weird to single out `browser`. It has its own folder because its code runs in your browser, not in the web server's process, and cannot load server code. But the name says where the code runs, while `server`, `cli`, and the others say what the program is. The docs also call what `atelier serve` starts the \"web app\", and the React app is one half of it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "web-pair",
+        "label": "web-client/ and web-server/",
+        "description": "The two halves of the web app get matching names, using the words `client` and `server` that the code already has. It stays one folder for each program.",
+        "recommended": true
+      },
+      {
+        "id": "web-group",
+        "label": "web/client/ and web/server/",
+        "description": "One `web/` folder for the web app, so neither half stands alone. The list of programs gets one level deeper here."
+      },
+      {
+        "id": "web-app",
+        "label": "web-app/, and server/ stays",
+        "description": "Names the React app after what you see. It can mislead, because the docs use \"web app\" for the running server too."
+      },
+      {
+        "id": "keep",
+        "label": "Keep browser/",
+        "description": "It says which code must not load anything from the server."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "web-group"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:06:32.114Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:05:40.326Z",
+    "updatedAt": "2026-12-29T06:06:32.114Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:06:32.163Z"
+}

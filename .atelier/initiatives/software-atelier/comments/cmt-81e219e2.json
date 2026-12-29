@@ -1,0 +1,22 @@
+{
+  "id": "cmt-81e219e2",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-delivery-cost-and-outcomes",
+    "label": "Delivery cost and outcome measures"
+  },
+  "author": "human",
+  "body": "I want to add another thing that's important to the solution, some external agents like Claude, Codex, Gemini, etc. are working with a seat/subscription and cannot report cost. That is still fine but then we should be able to record what did the work! For example we can say this thing was worked on by Agent X and the cost is unknown",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-delivery-cost-and-outcomes"
+  },
+  "createdAt": "2026-12-29T18:57:18.407Z",
+  "signalId": "sig-1469ef24",
+  "resolutionNote": "Added attribution for workers with unknown cost to solution-delivery-cost-and-outcomes: the solution now records which agent or role did the work, marks cost as unknown for external agents on a seat or subscription, shows unknown cost separately from zero, and excludes it from cost totals.",
+  "resolvedAt": "2026-12-29T18:57:55.284Z",
+  "handledBy": "editor"
+}

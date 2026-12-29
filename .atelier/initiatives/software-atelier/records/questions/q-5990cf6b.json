@@ -1,0 +1,42 @@
+{
+  "id": "q-5990cf6b",
+  "collection": "questions",
+  "data": {
+    "id": "q-5990cf6b",
+    "phase": "discuss",
+    "title": "Glossary: Hyperagentic words in Core terms",
+    "prompt": "Signal, Task, Result, Routing, Page state, Phase, and Completion criterion are Core terms, but use plans, plan steps, sources, or questions of Hyperagentic without saying so. You decided that definitions say what is Hyperagentic.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Mark them with 'In Hyperagentic'",
+        "description": "Keeps the concrete examples.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Use neutral words",
+        "description": "Core terms then name no Hyperagentic thing, so they are more abstract."
+      },
+      {
+        "id": "option-3",
+        "label": "Leave them"
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T07:02:30.392Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:01:23.029Z",
+    "updatedAt": "2026-12-29T07:02:30.392Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T07:02:30.436Z"
+}

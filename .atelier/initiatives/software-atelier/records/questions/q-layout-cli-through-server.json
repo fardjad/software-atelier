@@ -1,0 +1,43 @@
+{
+  "id": "q-layout-cli-through-server",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-cli-through-server",
+    "phase": "discuss",
+    "title": "Whether the CLI and the listener go through the web server",
+    "prompt": "You wrote that a CLI client manages the workspace through the server, and that agents use another client to receive signals. Today only the browser and the agent controller connect to the web server. The other CLI commands, including `atelier listen`, read and write the workspace files themselves, so they work while the web app is not running. Should that change?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "files",
+        "label": "No, they keep using the files",
+        "description": "Commands and the listener work without the web app. A lock already keeps the writers apart. The reorganization stays a move of files.",
+        "recommended": true
+      },
+      {
+        "id": "listener",
+        "label": "Only the listener connects to the server",
+        "description": "Signals are pushed to it, as to the agent controller, instead of being polled. It then needs the web app running."
+      },
+      {
+        "id": "all",
+        "label": "Yes, both become clients of the server",
+        "description": "Every command needs the web app running and an API for what it does. This changes behavior, so it is more than a reorganization."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:21:49.121Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:20:00.000Z",
+    "updatedAt": "2026-12-29T06:21:49.121Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:21:49.163Z"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "core-calls-an-execution-a-series",
+  "collection": "decisions",
+  "data": {
+    "id": "core-calls-an-execution-a-series",
+    "title": "Core calls an execution a series",
+    "verdict": "Core's word for tasks that belong together, those sent together and their follow-ups, is series. In Hyperagentic it stays an execution.",
+    "rationale": "Core's contract no longer has executions and needs a generic word. Batch would be confused with task group. Series says that more tasks can follow, and nothing else in Atelier uses it.\n\n**Example:** you execute a plan, a step fails, and Atelier sends it again. The retry is in the same series.",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "check-and-execution-are-hyperagentic-terms"
+    ],
+    "linkedPhases": [
+      "model"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-44eaa222",
+      "quote": "Series",
+      "at": "2026-12-29T17:05:18.678Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

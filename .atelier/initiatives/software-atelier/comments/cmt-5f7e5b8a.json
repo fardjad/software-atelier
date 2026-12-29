@@ -1,0 +1,36 @@
+{
+  "id": "cmt-5f7e5b8a",
+  "phase": "plan",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8zij4a",
+    "label": "\"DIAGRAM\" (Order)",
+    "selector": "#page-plan-code-and-domain",
+    "textSelection": {
+      "quote": "DIAGRAM",
+      "containerComponent": "inline-mermaid",
+      "heading": "Order",
+      "pageSlug": "plan-code-and-domain"
+    }
+  },
+  "author": "human",
+  "body": "this diagram is huge to the point of being unreadable! also zoom out doesn't work on it. Please fix this immediately",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": true,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/plan-code-and-domain",
+    "targetExcerpt": "DIAGRAM",
+    "viewport": {
+      "width": 3056,
+      "height": 1628
+    }
+  },
+  "agent": "engineer",
+  "createdAt": "2026-12-29T17:33:10.107Z",
+  "signalId": "sig-9311cc38",
+  "resolutionNote": "Diagrams now show at their natural size (the \"Order\" one is about 200 px wide instead of stretched across the column), shrink only if too wide, and zoom out works down to 25%; I checked this in the browser and committed it as 312a92a. Typecheck and lint pass; in the full test run 699 passed and 1 failed only because of my shell's large environment (it passes with a clean one). The diagram is still tall because it is a long top-down chain.",
+  "resolvedAt": "2026-12-29T17:37:28.832Z",
+  "handledBy": "engineer"
+}

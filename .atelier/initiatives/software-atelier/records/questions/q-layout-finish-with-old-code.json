@@ -1,0 +1,38 @@
+{
+  "id": "q-layout-finish-with-old-code",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-finish-with-old-code",
+    "phase": "discuss",
+    "title": "Finishing a task after you changed an extension",
+    "prompt": "You decided that a command stops if an extension changed since the web app loaded it. This also hits the agent whose task was to change it.\n\nThis concerns a project that runs `atelier serve`, which loads `server.ts` only when it starts. It does not happen while you work on Atelier with `bun run dev:self`: there `bun --watch` restarts the web app by itself when a loaded file changes.\n\nExample: you run `atelier serve` in your project, and your agent edits `extensions/meeting-notes/server.ts` and runs `atelier finish`. It stops, and so does `atelier signal renew`. The agent has to restart the web app, or ask you to. If that takes longer than its claim, 30 minutes by default, another agent can get the same task.\n\nThe answer also counts for a web app of another version, if commands stop then.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "claims",
+        "label": "Finishing and renewing still work",
+        "description": "`finish`, `signal finish`, `signal renew`, and `signal release` work and say to restart the web app. Finished work is not done twice. For these commands the old code of the extension runs, for example its rules for follow-up tasks.",
+        "recommended": true
+      },
+      {
+        "id": "all",
+        "label": "Every command stops",
+        "description": "One rule without exceptions. The agent restarts the web app, or waits for you, before it can save its result."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T11:37:31.381Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:29:55.341Z",
+    "updatedAt": "2026-12-29T11:37:31.381Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T11:37:31.430Z"
+}

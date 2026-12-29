@@ -1,0 +1,31 @@
+{
+  "id": "shared-code-goes-into-infrastructure-shared",
+  "collection": "decisions",
+  "data": {
+    "id": "shared-code-goes-into-infrastructure-shared",
+    "title": "Shared code goes into infrastructure/shared/",
+    "verdict": "Code that several programs use, that implements no port, and that is no protocol goes into `src/infrastructure/shared/`. Any program may import it, and it imports no program.",
+    "rationale": "It adds one folder to those of the programs. In `adapters/`, such code would need ports only to be shared.\n\n**Example:** ending processes, which the controller and the instance both do, moves to `shared/`.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "infrastructure-has-one-folder-for-each-program"
+    ],
+    "linkedPhases": [
+      "model"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-0bf3dc5c",
+      "quote": "Add infrastructure/shared/",
+      "at": "2026-12-29T17:04:45.523Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

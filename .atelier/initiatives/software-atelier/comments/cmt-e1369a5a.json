@@ -1,0 +1,32 @@
+{
+  "id": "cmt-e1369a5a",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8o07hz",
+    "label": "\"Stopped with 4 open points · at its limit after …\" (Layers first, then areas)",
+    "selector": "#page-solution-code-and-domain",
+    "textSelection": {
+      "quote": "Stopped with 4 open points · at its limit after 3 rounds, on 29 December",
+      "containerComponent": "grilling-status",
+      "heading": "Layers first, then areas",
+      "pageSlug": "solution-code-and-domain"
+    }
+  },
+  "author": "human",
+  "body": "Address these open points",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
+    "targetExcerpt": "Stopped with 4 open points · at its limit after 3 rounds, on 29 December"
+  },
+  "agent": "engineer",
+  "createdAt": "2026-12-29T12:10:59.458Z",
+  "signalId": "sig-11b2a937",
+  "resolutionNote": "I addressed all 4 points on [Layers first, then areas](page:solution-code-and-domain): the listener waits for a changed extension but not for a failed one, `atelier export` writes `--out` itself, `composition/` loads each program only when it starts it, and the CI export bullet now names `export:pages`. The grilling record still shows \"Stopped with 4 open points\" and no fresh check has run on these changes, so grill the page again if you want one.",
+  "resolvedAt": "2026-12-29T12:11:20.279Z",
+  "handledBy": "engineer"
+}

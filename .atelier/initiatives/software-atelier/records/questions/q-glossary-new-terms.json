@@ -1,0 +1,69 @@
+{
+  "id": "q-glossary-new-terms",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-new-terms",
+    "phase": "discuss",
+    "title": "Which Hyperagentic terms are missing",
+    "prompt": "You decided earlier to add words that mean something special or can be misunderstood, and to leave out words that another term explains. By that rule I recommend Problem, Review, Grilling round, and Fresh check.",
+    "kind": "multi-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "problem",
+        "label": "Problem",
+        "description": "A page of the type problem brief. Chains, decisions, and steps refer to it.",
+        "recommended": true
+      },
+      {
+        "id": "review",
+        "label": "Review",
+        "description": "A step that checks other steps and can send them back, in rounds.",
+        "recommended": true
+      },
+      {
+        "id": "round",
+        "label": "Grilling round",
+        "description": "One pass of a grilling, with what it found and asked.",
+        "recommended": true
+      },
+      {
+        "id": "fresh-check",
+        "label": "Fresh check",
+        "description": "A round by an agent that did not take part, which decides whether a grilling is finished.",
+        "recommended": true
+      },
+      {
+        "id": "gap",
+        "label": "Gap",
+        "description": "Chain explains it today."
+      },
+      {
+        "id": "discussion",
+        "label": "Discussion",
+        "description": "The page about the options for a problem. Chain names it."
+      },
+      {
+        "id": "diagram",
+        "label": "Diagram",
+        "description": "A record that a page shows. An ordinary word."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "problem",
+        "review",
+        "round",
+        "fresh-check"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:33:51.982Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:03:46.748Z",
+    "updatedAt": "2026-12-29T06:33:51.982Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:33:52.036Z"
+}

@@ -1,0 +1,35 @@
+{
+  "id": "cmt-cc3f2aab",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8a9vmg",
+    "label": "\"No top-level folder under src/ corresponds to a …\" (Glossary areas vs. source layout)",
+    "selector": "#page-code-and-domain-should-align",
+    "textSelection": {
+      "quote": "No top-level folder under src/ corresponds to a glossary area",
+      "suffix": ". The code for each area is split across",
+      "containerComponent": "markdown-viewer",
+      "heading": "Glossary areas vs. source layout",
+      "pageSlug": "code-and-domain-should-align",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "based on what I said in previously, the problem page is not written correctly. Please correct it",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/code-and-domain-should-align",
+    "targetExcerpt": "No top-level folder under src/ corresponds to a glossary area"
+  },
+  "replyTo": "cmt-31ec259f",
+  "createdAt": "2026-12-29T05:50:10.624Z",
+  "signalId": "sig-34c101c4",
+  "resolutionNote": "I corrected [Code and domain should align](/initiatives/software-atelier/pages/code-and-domain-should-align): it now treats `model`, `application`, and `infrastructure` as the right top level, and describes the missing areas, use cases with ports, deep modules, clean layers, and Playbook layout. Your comment quotes the sentence I replaced, so Atelier no longer finds that text on the page.",
+  "resolvedAt": "2026-12-29T05:50:51.483Z",
+  "handledBy": "architect"
+}

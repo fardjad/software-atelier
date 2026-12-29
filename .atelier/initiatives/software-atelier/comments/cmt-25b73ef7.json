@@ -1,0 +1,32 @@
+{
+  "id": "cmt-25b73ef7",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8b4qgp",
+    "label": "\"DIAGRAM\" (Infrastructure)",
+    "selector": "#page-solution-code-and-domain",
+    "textSelection": {
+      "quote": "DIAGRAM",
+      "containerComponent": "inline-mermaid",
+      "heading": "Infrastructure",
+      "pageSlug": "solution-code-and-domain"
+    }
+  },
+  "author": "human",
+  "body": "On a second thought, I think we have a web-server, but we have multiple clients. We have a CLI client that interacts with the server to manage the workspace, and we have one that the agents use for receiving signals",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
+    "targetExcerpt": "DIAGRAM"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T06:10:35.656Z",
+  "signalId": "sig-b8d550ac",
+  "handledBy": "architect",
+  "resolutionNote": "I recorded your answers as two decisions (`server/<type>/` plus `clients/` with web-ui, listener, agents and cli, and the CLI and listener going through the server), marked the old layout decision as replaced, and sent tasks to update [Layers first, then areas](/initiatives/software-atelier/pages/solution-code-and-domain). Going through the server changes behavior, because today both work on the files directly, so please answer the new question there about what a command does when the web app is not running.",
+  "resolvedAt": "2026-12-29T06:22:48.622Z"
+}

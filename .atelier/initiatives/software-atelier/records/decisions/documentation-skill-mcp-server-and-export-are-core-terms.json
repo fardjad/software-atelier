@@ -1,0 +1,32 @@
+{
+  "id": "documentation-skill-mcp-server-and-export-are-core-terms",
+  "collection": "decisions",
+  "data": {
+    "id": "documentation-skill-mcp-server-and-export-are-core-terms",
+    "title": "Documentation, Skill, MCP server, and Export are Core terms",
+    "verdict": "The glossary gets Documentation, Skill, MCP server, and Export as Core terms. Contributor is not added.",
+    "rationale": "Documentation is the docs of your project, which Atelier shows and searches. No area covered it, and it goes in Workspace, although its files are not part of the workspace.\n\nThe recommendation was Documentation and Contributor. Skill, MCP server, and Export were seen as words that mean what they mean elsewhere, or that Role already explains. They are added all the same, so for these words the choice goes further than the rule in \"The glossary gets the missing terms\".",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "the-work-goes-in-three-steps",
+      "the-glossary-gets-the-missing-terms"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-core-terms",
+      "quote": "Documentation. Skill. MCP server. Export",
+      "at": "2026-12-29T06:32:39.528Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

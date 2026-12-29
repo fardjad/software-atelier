@@ -1,0 +1,22 @@
+{
+  "id": "cmt-91b45cb2",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-delivery-cost-and-outcomes",
+    "label": "Delivery cost and outcome measures"
+  },
+  "author": "human",
+  "body": "something important to keep in mind:\n\nthere are some operations we do on pages, cost should be attributed to those as well. For example if I edit the page a page, and then grill it, that cost should be connected to that page.\n\nSometimes we do things (do a task) that touches multiple pages at once. In those cases we should show that item for all pages but say it's shared and not duplicate it in aggregations",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-delivery-cost-and-outcomes"
+  },
+  "createdAt": "2026-12-29T18:05:12.691Z",
+  "signalId": "sig-b8e2c22c",
+  "resolutionNote": "Updated the Delivery cost and outcome measures page to attribute page operations such as editing and grilling to the page, and to show work touching several pages on each affected page as shared while counting it once in aggregations.",
+  "resolvedAt": "2026-12-29T18:05:29.804Z",
+  "handledBy": "editor"
+}

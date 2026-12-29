@@ -1,0 +1,31 @@
+{
+  "id": "the-definitions-and-double-names-are-corrected",
+  "collection": "decisions",
+  "data": {
+    "id": "the-definitions-and-double-names-are-corrected",
+    "title": "Definitions and double names are corrected",
+    "verdict": "Correct all the definitions and double names that \"Get the glossary right, then name the areas\" lists. The definitions match the code and say what is Hyperagentic. Controller is called Agent controller, and the browser says Plan instead of Executable Plan, Questions instead of Open Questions, and One-way door and Cheap for the reversal cost.",
+    "rationale": "None of the corrections needed a real choice. The alternative was to correct only the definitions and keep the labels in the browser. The labels are in the code, so changing the glossary does not change them.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "the-work-goes-in-three-steps"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-corrections",
+      "quote": "Correct them all",
+      "at": "2026-12-29T06:34:47.288Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

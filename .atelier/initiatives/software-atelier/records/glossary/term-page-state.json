@@ -5,7 +5,7 @@
     "id": "term-page-state",
     "area": "Workspace",
     "term": "Page state",
-    "definition": "How far the work that a page describes is done. An open page still needs something, for example because it is drifted or there is no plan yet. The work for an aligned page is planned, but not done. The work for a settled page is done, and the page is ready for the archive.",
+    "definition": "How far the work that a page describes is done. An open page still needs something, for example because it is drifted or, in Hyperagentic, there is no plan yet. The work for an aligned page is planned, but not done. The work for a settled page is done, and the page is ready for the archive.",
     "aliases": [
       "open",
       "aligned",
@@ -13,9 +13,10 @@
     ],
     "invariants": [
       "A page is open, aligned, or settled.",
-      "Atelier works out the state. Nobody sets it. The Playbook has the rules."
+      "Atelier works out the state. Nobody sets it. The Playbook has the rules.",
+      "In Hyperagentic, the page of the plan is only settled when all steps are done and all measures are recorded. Until then it stays aligned, also after the last step."
     ],
-    "updatedAt": "2026-12-28T10:14:53.079Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-28T10:14:53.079Z"
+  "updatedAt": "2026-12-29T07:04:17.345Z"
 }

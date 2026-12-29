@@ -1,0 +1,33 @@
+{
+  "id": "task-and-result-are-signals-terms",
+  "collection": "decisions",
+  "data": {
+    "id": "task-and-result-are-signals-terms",
+    "title": "Task and Result are terms of Signals",
+    "verdict": "The glossary moves Task and Result from the area Agents to the area Signals. Signals is what is asked for and what came of it. Agents is who does it, with roles, instances, routing, and task groups.",
+    "rationale": "A signal contains tasks, a claim is on a task, and each task gets a result. With Task and Result in Agents, the folders of Signals and Agents would import each other. Claiming a task still needs routing, which the model has to solve without an import back to Agents.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "the-glossary-has-five-areas",
+      "the-work-goes-in-three-steps"
+    ],
+    "linkedPhases": [
+      "discuss",
+      "model"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-task-area",
+      "quote": "Move them to Signals",
+      "at": "2026-12-29T06:25:39.880Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

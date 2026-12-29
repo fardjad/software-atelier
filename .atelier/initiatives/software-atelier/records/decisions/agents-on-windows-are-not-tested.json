@@ -9,7 +9,7 @@
     "reversalCost": "cheap",
     "status": "accepted",
     "problems": [
-      "problem-windows-commands"
+      "problem-improving-windows-support"
     ],
     "topic": "Roles and running agents",
     "dependsOn": [
@@ -18,7 +18,7 @@
     "linkedPhases": [
       "discuss"
     ],
-    "updatedAt": "2026-12-28T06:07:24.730Z",
+    "updatedAt": "2026-12-29T18:38:58.587Z",
     "approval": {
       "kind": "question",
       "id": "q-windows-commands",
@@ -27,5 +27,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T10:17:50.916Z"
+  "updatedAt": "2026-12-29T18:38:58.587Z"
 }

@@ -1,0 +1,22 @@
+{
+  "id": "cmt-a3cec939",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-delivery-cost-and-outcomes",
+    "label": "Delivery cost and outcome measures"
+  },
+  "author": "human",
+  "body": "Don't write in first person. Keep the tone factual and grounded",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-delivery-cost-and-outcomes"
+  },
+  "createdAt": "2026-12-29T16:53:28.889Z",
+  "signalId": "sig-e0d5f74b",
+  "resolutionNote": "Rewrote the page in a factual, grounded voice and removed first-person phrasing (for example, \"I'd ship\" and \"we can\"), with clearer headings and imperative descriptions.",
+  "resolvedAt": "2026-12-29T16:53:40.547Z",
+  "handledBy": "editor"
+}

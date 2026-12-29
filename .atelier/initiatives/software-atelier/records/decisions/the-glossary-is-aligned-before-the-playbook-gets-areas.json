@@ -1,0 +1,31 @@
+{
+  "id": "the-glossary-is-aligned-before-the-playbook-gets-areas",
+  "collection": "decisions",
+  "data": {
+    "id": "the-glossary-is-aligned-before-the-playbook-gets-areas",
+    "title": "The glossary is aligned before the Playbook gets its areas",
+    "verdict": "The areas of the embedded Playbook are not chosen yet. We first analyze the glossary thoroughly, get it right and aligned, and then work out a good list of areas from it.",
+    "rationale": "The glossary's areas group the code. A list of areas made from terms that are wrong, missing, or owned by the wrong side would carry these mistakes into the folders.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "the-embedded-playbook-has-its-own-layers-and-areas"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-playbook-areas",
+      "quote": "I think we should do a thorough analysis and come up with a good list. It starts by getting the glossary right and aligned, then we figure out the areas",
+      "at": "2026-12-29T05:57:05.001Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

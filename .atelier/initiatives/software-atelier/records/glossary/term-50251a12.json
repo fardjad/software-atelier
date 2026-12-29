@@ -5,13 +5,13 @@
     "id": "term-50251a12",
     "area": "Signals",
     "term": "Signal",
-    "definition": "What you send when you want something from an agent, such as comments, an answer, or a plan to execute. Agents and Atelier itself can send one too. It contains one or more tasks.",
+    "definition": "What you send when you want something from an agent, such as comments, an answer, or, in Hyperagentic, a plan to execute. Agents and Atelier itself can send one too. It contains one or more tasks.",
     "aliases": [],
     "invariants": [
       "A signal is for the workspace or for Self-Dev.",
       "Each task in a signal gets its own result."
     ],
-    "updatedAt": "2026-12-27T17:15:21.887Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-27T17:15:21.887Z"
+  "updatedAt": "2026-12-29T07:04:17.346Z"
 }

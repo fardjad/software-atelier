@@ -11,9 +11,9 @@
       "Pages that are open or aligned stay where they are, unless nothing needs them and you add them yourself.",
       "Pages that the Playbook groups go together. If something that stays needs a page too, the page stays, and the iteration gets a copy.",
       "A settled page also stays if you do not choose it.",
-      "Records, such as decisions, stay in the initiative."
+      "Decisions and other records stay in the initiative. In Hyperagentic, the records of a moved chain and of the grilling of a moved page are deleted."
     ],
-    "updatedAt": "2026-12-28T10:14:52.781Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-28T10:14:52.781Z"
+  "updatedAt": "2026-12-29T07:04:17.345Z"
 }

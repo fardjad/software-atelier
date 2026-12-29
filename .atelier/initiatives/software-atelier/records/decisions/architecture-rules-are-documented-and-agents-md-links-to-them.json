@@ -1,0 +1,28 @@
+{
+  "id": "architecture-rules-are-documented-and-agents-md-links-to-them",
+  "collection": "decisions",
+  "data": {
+    "id": "architecture-rules-are-documented-and-agents-md-links-to-them",
+    "title": "Architecture rules are documented, and AGENTS.md links to them",
+    "verdict": "Part of the solution is to document the architecture rules for maintainers. `AGENTS.md` is written efficiently: it references the documentation instead of repeating it.",
+    "rationale": "A layout that is only in the code and in this workspace is not one that maintainers and agents can follow. An agent gets `AGENTS.md` in every session, so it has to be short, and a rule that is written in two places can end up saying two things.\n\n**Example:** which area may import which is written in [Code organization](docs/maintainers/reference/code-organization.md), and `AGENTS.md` only says to read it before changing code.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.035Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-497d1373",
+      "quote": "one very important thing we should do is to document the architecture rules for maintainers and make sure AGENTS.md is written in a efficient way and references docs rather than repeating them. This should be part of our solution, add it to this page",
+      "at": "2026-12-29T17:11:39.877Z"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.035Z"
+}

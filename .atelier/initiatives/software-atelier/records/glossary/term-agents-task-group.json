@@ -5,13 +5,13 @@
     "id": "term-agents-task-group",
     "area": "Agents",
     "term": "Task group",
-    "definition": "Tasks that one instance gets together, because you sent them together about the same page. A task on its own is a group of one.",
+    "definition": "Tasks that one instance gets together, for example because you sent them together about the same page, they are in the same thread, or they waited for the same answer. A task on its own is a group of one.",
     "aliases": [],
     "invariants": [
       "Each task in the group still gets its own result.",
       "Cost is counted for the group, because the tasks share a context."
     ],
-    "updatedAt": "2026-12-27T17:15:23.355Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-27T17:15:23.355Z"
+  "updatedAt": "2026-12-29T07:04:17.346Z"
 }

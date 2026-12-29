@@ -1,0 +1,22 @@
+{
+  "id": "cmt-3f360cc6",
+  "phase": "discover",
+  "target": {
+    "kind": "page",
+    "id": "changing-initiatives-safely-with-agents",
+    "label": "Changing Initiatives Safely With Agents"
+  },
+  "author": "human",
+  "body": "Complete the page based on the summary and make sure the resulting summary is also written correctly and well",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/changing-initiatives-safely-with-agents"
+  },
+  "createdAt": "2026-12-29T18:26:01.196Z",
+  "signalId": "sig-34004fab",
+  "resolutionNote": "Completed the problem brief with the missing problem statement, affected people and failure modes, and current-state evidence, and rewrote its summary clearly.",
+  "resolvedAt": "2026-12-29T18:28:03.398Z",
+  "handledBy": "editor"
+}

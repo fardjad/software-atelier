@@ -1,0 +1,48 @@
+{
+  "id": "q-44eaa222",
+  "collection": "questions",
+  "data": {
+    "id": "q-44eaa222",
+    "phase": "discuss",
+    "title": "Core's word for an execution, more options",
+    "prompt": "The word is for tasks that belong together: the ones sent together plus their follow-ups, such as a retry or the final report. Their origin hears when all are finished. In Hyperagentic it stays an execution. It must not sound like task group, and Chain, Round, and Bundle are taken. You can also write your own.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Series",
+        "description": "A task series. Says that more can follow, and nothing else in Atelier uses it.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Run",
+        "description": "Short, as in 'a run of the plan'. The code already keeps a run history of what each instance worked on, which is something else."
+      },
+      {
+        "id": "option-3",
+        "label": "Dispatch",
+        "description": "Stresses that they were sent together. Fits follow-up tasks less well."
+      },
+      {
+        "id": "option-4",
+        "label": "Job",
+        "description": "Familiar, but easy to read as another word for task."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T17:05:18.678Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T17:05:00.479Z",
+    "updatedAt": "2026-12-29T17:05:18.678Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T17:05:18.727Z"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "the-work-goes-in-three-steps",
+  "collection": "decisions",
+  "data": {
+    "id": "the-work-goes-in-three-steps",
+    "title": "Glossary first, then layout, then plan",
+    "verdict": "The work goes step by step. First, the glossary is brought up to date and cleaned, and the areas are identified correctly. Second, the code layout is aligned with the glossary, and the rules of ports and adapters stay. Third, the refactoring and the actual alignment are planned.",
+    "rationale": "Each step builds on the one before. Folders named after a wrong term, or after an area that is not right, would carry the mistake into the code, and a plan needs a layout to move to.\n\n**Example:** if Task stays in the wrong area, the folders of two areas import each other, and the plan would move files into them anyway.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "the-glossary-is-aligned-before-the-playbook-gets-areas",
+      "code-is-split-by-layer-then-by-area"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-13739f5f",
+      "quote": "In general to be able to do this properly we should do it step by step.\n\nStep 1: make sure glossary is up to date and very clean and the areas are identified correctly.\n\nStep 2: align code layout with the glossary while preserving other rules about ports and adapter architecture\n\nStep 3: plan the refactor and the actual alignment",
+      "at": "2026-12-29T06:11:05.530Z"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

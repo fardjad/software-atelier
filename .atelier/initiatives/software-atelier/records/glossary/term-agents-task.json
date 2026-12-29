@@ -3,15 +3,15 @@
   "collection": "glossary",
   "data": {
     "id": "term-agents-task",
-    "area": "Agents",
+    "area": "Signals",
     "term": "Task",
-    "definition": "One thing that an agent is asked to do. It comes from a comment, an answer, an accepted decision, a source, a plan step, a finished execution, a question to the researcher, or a message to an idle instance.",
+    "definition": "One thing that an agent is asked to do. It comes, for example, from a comment, an answer, or a message to an idle instance. Hyperagentic also makes tasks from sources, questions to the researcher, accepted decisions, plan steps, and finished executions.",
     "aliases": [],
     "invariants": [
       "A task is ready, running, waiting, done, failed, or closed. The browser shows these as In line, Working, Needs you, Done, Not done, and Stopped.",
       "If you stop a task, it is closed. It is not given to another instance unless you send it again."
     ],
-    "updatedAt": "2026-12-27T22:55:11.344Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-28T00:07:43.589Z"
+  "updatedAt": "2026-12-29T07:04:17.346Z"
 }

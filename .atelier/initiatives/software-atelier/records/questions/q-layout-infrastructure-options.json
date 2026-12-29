@@ -1,0 +1,53 @@
+{
+  "id": "q-layout-infrastructure-options",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-infrastructure-options",
+    "phase": "discuss",
+    "title": "Which layout infrastructure gets",
+    "prompt": "You asked for several options with a recommendation. The section \"Infrastructure\" on [Layers first, then areas](page:solution-code-layout) shows the folders of each and compares them. When this was asked, A was the decided layout, so choosing another replaces that decision. You can also write what you would mix, or what still is unclear.\n\nSince then you replaced `cli/` with `commands/` and `composition/` under every layout, so read `cli/` in the folder trees as these two. B is then `web-server/`, `web-ui/`, `commands/`, `composition/`, `listener/`, `controller/instance/`, `protocol/`, and `adapters/`. Only `composition/` imports another program to start it, not `commands/`.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "program",
+        "label": "B. One folder for each program",
+        "description": "Flat list, and one import rule for all programs, with `composition/` as the one exception. Almost every file moves.",
+        "recommended": true
+      },
+      {
+        "id": "server-clients",
+        "label": "A. Server and clients (decided before this question)",
+        "description": "Shows who serves and who connects. One or two levels deeper than B. `clients/agents/` becomes `clients/controller/`, with `instance/` inside."
+      },
+      {
+        "id": "direction",
+        "label": "C. Inbound and outbound",
+        "description": "The textbook names. The programs outside the web server fit neither."
+      },
+      {
+        "id": "area",
+        "label": "D. By area",
+        "description": "Looks like model and application. Programs are mixed, and large files have to be split."
+      },
+      {
+        "id": "keep",
+        "label": "E. Keep today's folders, fix the mixed ones",
+        "description": "Smallest change. No single rule for the folders."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "program"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:49:30.247Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:39:03.115Z",
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

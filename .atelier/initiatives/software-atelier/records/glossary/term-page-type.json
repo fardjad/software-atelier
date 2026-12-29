@@ -1,0 +1,16 @@
+{
+  "id": "term-page-type",
+  "collection": "glossary",
+  "data": {
+    "id": "term-page-type",
+    "area": "Workspace",
+    "term": "Page type",
+    "definition": "The kind of a page. It says which page template the page starts from. In Hyperagentic, problem brief is one.",
+    "aliases": [],
+    "invariants": [
+      "Every page has one page type."
+    ],
+    "updatedAt": "2026-12-29T07:04:17.105Z"
+  },
+  "updatedAt": "2026-12-29T07:04:17.346Z"
+}

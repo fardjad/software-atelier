@@ -1,0 +1,42 @@
+{
+  "id": "q-37a8437a",
+  "collection": "questions",
+  "data": {
+    "id": "q-37a8437a",
+    "phase": "discuss",
+    "title": "Model page (currently model-code-and-domain)",
+    "prompt": "Choose the slug and title for the model page currently called \"Areas, use cases, and what runs between them\" (slug model-code-and-domain).",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "areas-use-cases-and-boundaries — \"Areas, use cases, and what runs between them\"",
+        "description": "Slug from the page's current title."
+      },
+      {
+        "id": "option-2",
+        "label": "model-code-layout — \"Areas, use cases, and what runs between them\"",
+        "description": "Phase prefix with a short chain stem."
+      },
+      {
+        "id": "option-3",
+        "label": "Current: model-code-and-domain — \"Areas, use cases, and what runs between them\"",
+        "description": "Keep the current slug and title."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T18:47:02.630Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T18:45:35.162Z",
+    "updatedAt": "2026-12-29T18:47:02.630Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T18:47:02.693Z"
+}

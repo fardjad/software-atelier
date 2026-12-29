@@ -1,0 +1,43 @@
+{
+  "id": "q-layout-playbook-area-list",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-playbook-area-list",
+    "phase": "discuss",
+    "title": "The areas of the embedded Playbook",
+    "prompt": "You asked for a thorough analysis after the glossary was aligned. I mapped the 19 Hyperagentic terms and the 42 files of `src/playbooks/hyperagentic/`. Which areas should `model/` and `application/` of the Playbook have?\n\nIn each option, the files that put everything together go to a `playbook/` folder, like `extending/` in Core: `playbook`, `client`, `server`, `templates`, `schemas`, `validators`, `policies`, `roles`, `collections`, `upgrades`, `id`. The large ones among them have to be divided by area. The imports are not clean yet: for example `approvals.ts` (decisions) and `needed-steps.ts` (plans) use `chains.ts`, while chains use plans. The model has to solve that. The glossary's Embedded Playbook section would get the same areas.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "four",
+        "label": "chains, decisions, plans, grilling",
+        "description": "By what you work with. `chains/`: Problem, Chain, Source (chain files, page states, start page, closing an iteration; 13 files). `decisions/`: Decision, Approval, Topic, One-way door, Question (8 files). `plans/`: Plan, Plan step, Check, Execution, Review, Measure, Build report (5 files). `grilling/`: Grilling, Grilling round, Fresh check (5 files).",
+        "recommended": true
+      },
+      {
+        "id": "three",
+        "label": "chains, decisions, plans",
+        "description": "Grilling goes into `decisions/`, because it is how open points get decided. One folder less, but `decisions/` gets 13 files and two subjects."
+      },
+      {
+        "id": "phases",
+        "label": "One area for each phase",
+        "description": "`discover/`, `discuss/`, `model/`, `plan/`. It matches what you see in the browser, but chains, questions, and grilling go across phases, so much of the code would sit in shared folders."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "four"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T07:25:13.651Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:22:10.326Z",
+    "updatedAt": "2026-12-29T07:25:13.651Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T07:25:13.711Z"
+}

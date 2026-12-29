@@ -1,0 +1,31 @@
+{
+  "id": "a-command-stops-if-an-extension-changed",
+  "collection": "decisions",
+  "data": {
+    "id": "a-command-stops-if-an-extension-changed",
+    "title": "A command stops if an extension changed",
+    "verdict": "If an extension changed since the web app loaded it, a command that needs the web app changes nothing and says to restart the web app.",
+    "rationale": "Commands use what the web app loaded, and it loads the code of extensions only when it starts. So no command runs old code without you knowing.\n\n**Example:** an agent adds a check to `extensions/meeting-notes/server.ts` and runs `atelier validate`. The command says to restart the web app, instead of checking without the new rule.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "a-command-without-the-web-app-stops-and-says-how-to-start-it"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.034Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-extension-code-changed",
+      "quote": "Stop and say to restart the web app",
+      "at": "2026-12-29T07:23:53.116Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.034Z"
+}

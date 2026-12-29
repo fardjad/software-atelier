@@ -1,0 +1,36 @@
+{
+  "id": "q-514cb0f0",
+  "collection": "questions",
+  "data": {
+    "id": "q-514cb0f0",
+    "phase": "discuss",
+    "title": "Glossary: add the four accepted terms",
+    "prompt": "You decided to add Documentation, Skill, MCP server, and Export, but they are not in the glossary. Their proposed definitions are under 'Second review > Missing' on the page 'Get the glossary right, then name the areas'. Should I add them as written? Write your own answer to change a definition.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Add them as written",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Do not add them yet"
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T07:01:40.757Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:01:22.369Z",
+    "updatedAt": "2026-12-29T07:01:40.757Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T07:01:40.799Z"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "cmt-ae0100eb",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my92kcpa",
+    "label": "\"Explore and research which measures can be produ…\" (Delivery measurement)",
+    "selector": "#page-solution-delivery-cost-and-outcomes",
+    "textSelection": {
+      "quote": "Explore and research which measures can be produced without changing the focus of Software Atelier and Hyperagentic playbook for DORA metrics (more info: https://dora.dev/research/?view=detail)",
+      "containerComponent": "markdown-viewer",
+      "heading": "Delivery measurement",
+      "pageSlug": "solution-delivery-cost-and-outcomes",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "this list seems to have only one item? if that's the case then it's weird and we should improve the way this is written without losing content",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-delivery-cost-and-outcomes",
+    "targetExcerpt": "Explore and research which measures can be produced without changing the focus of Software Atelier and Hyperagentic playbook for DORA metrics (more info: https://dora.dev/research/?view=detail)"
+  },
+  "createdAt": "2026-12-29T18:58:34.069Z",
+  "signalId": "sig-a1b2d10d",
+  "resolutionNote": "Rewrote the single-item \"Delivery measurement\" list as a plain paragraph under the page's Delivery measurement heading, and renamed the nested heading from \"Research for item 5.\" to \"Research question:\" while keeping all content intact.",
+  "resolvedAt": "2026-12-29T18:58:50.187Z",
+  "handledBy": "editor"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "problem-review-grilling-round-and-fresh-check-are-hyperagentic-terms",
+  "collection": "decisions",
+  "data": {
+    "id": "problem-review-grilling-round-and-fresh-check-are-hyperagentic-terms",
+    "title": "Problem, Review, Grilling round, and Fresh check are Hyperagentic terms",
+    "verdict": "The glossary gets Problem, Review, Grilling round, and Fresh check as Hyperagentic terms. Gap, Discussion, and Diagram are not added.",
+    "rationale": "They follow the rule in \"The glossary gets the missing terms\". A problem is a page of the type problem brief, which chains, decisions, and steps refer to. A review is a step that checks other steps and can send them back, in rounds. A grilling round is one pass of a grilling, with what it found and asked. A fresh check is a round by an agent that did not take part, which decides whether a grilling is finished.\n\nChain already explains Gap and names the discussion, and Diagram is an ordinary word.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Names and glossary",
+    "dependsOn": [
+      "the-work-goes-in-three-steps",
+      "the-glossary-gets-the-missing-terms"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-glossary-new-terms",
+      "quote": "Problem. Review. Grilling round. Fresh check",
+      "at": "2026-12-29T06:33:51.982Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

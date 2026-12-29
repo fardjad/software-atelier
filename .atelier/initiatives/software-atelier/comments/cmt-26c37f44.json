@@ -1,0 +1,33 @@
+{
+  "id": "cmt-26c37f44",
+  "phase": "plan",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8xkl4w",
+    "label": "\"Failed Strict workspace validation: bun run src/…\" (Build report: Partly done)",
+    "selector": "[data-atelier-component=\"build-report\"]",
+    "textSelection": {
+      "quote": "Failed Strict workspace validation: bun run src/bin.ts validate --strict --workspace .atelier exited 1: Workspace valid, but --strict fails for a warning: 8 pages, 531 records, 2 inline Mermaid blocks (0 errors, 2 warnings). Warnings are decision-without-page for record:decisions:commit-the-workspace-after-review and record:decisions:page-type-and-placeholder-are-terms, neither linked from a page.",
+      "prefix": "0; checked 325 files, no fixes applied.",
+      "suffix": "Blocked byStrict workspace validation (c",
+      "containerComponent": "build-report",
+      "heading": "Build report: Partly done"
+    }
+  },
+  "author": "human",
+  "body": "You might want to update this part now",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/plan-small-jobs",
+    "targetExcerpt": "Failed Strict workspace validation: bun run src/bin.ts validate --strict --workspace .atelier exited 1: Workspace valid, but --strict fails for a warning: 8 pages, 531 records, 2 inline Mermaid blocks (0 errors, 2 warnings). Warnings are decision-without-page for record:decisions:commit-the-workspace-after-review and record:decisions:page-type-and-placeholder-are-terms, neither linked from a page."
+  },
+  "agent": "implementer",
+  "createdAt": "2026-12-29T16:38:46.806Z",
+  "signalId": "sig-e1eaf66b",
+  "resolutionNote": "Re-ran strict workspace validation (`bun run src/bin.ts validate --strict --workspace .atelier`), which now passes with 0 errors and 0 warnings, and updated `record:report:default` (`status: \"passed\"`, `chk-jobs-validate` passed, blockers cleared, summary updated).",
+  "resolvedAt": "2026-12-29T16:39:26.938Z",
+  "handledBy": "implementer"
+}

@@ -5,10 +5,10 @@
     "id": "term-8cb27d40",
     "area": "Extending Atelier",
     "term": "Completion criterion",
-    "definition": "A rule that shows whether a phase is complete, such as that every question is answered. The cover of the phase shows it.",
+    "definition": "A rule that shows whether a phase is complete, such as, in Hyperagentic, that every question is answered. The cover of the phase shows it.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-27T17:15:25.283Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-27T17:15:25.283Z"
+  "updatedAt": "2026-12-29T07:04:17.346Z"
 }

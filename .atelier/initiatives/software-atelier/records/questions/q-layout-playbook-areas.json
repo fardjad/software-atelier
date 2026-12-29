@@ -1,0 +1,36 @@
+{
+  "id": "q-layout-playbook-areas",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-playbook-areas",
+    "phase": "discuss",
+    "title": "Which areas the embedded Playbook has",
+    "prompt": "The glossary has one area for the whole Playbook, Hyperagentic. Its own areas need names, which then also group these terms in the glossary.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "work",
+        "label": "Chains, decisions, planning, grilling",
+        "description": "Chains: problems and closing an iteration. Decisions: also questions and approvals. Planning: steps, checks, measures, and the report. Grilling: the rounds.",
+        "recommended": true
+      },
+      {
+        "id": "phases",
+        "label": "One area for each phase",
+        "description": "Discover, Discuss, Model, and Plan. Chains and grilling span several phases, so they need a fifth, shared area."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [],
+      "freeText": "I think we should do a thorough analysis and come up with a good list. It starts by getting the glossary right and aligned, then we figure out the areas",
+      "answeredAt": "2026-12-29T05:57:05.001Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T05:47:58.309Z",
+    "updatedAt": "2026-12-29T05:57:05.001Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T05:57:05.053Z"
+}

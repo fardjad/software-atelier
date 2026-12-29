@@ -1,0 +1,31 @@
+{
+  "id": "a-command-stops-if-the-web-app-runs-other-code",
+  "collection": "decisions",
+  "data": {
+    "id": "a-command-stops-if-the-web-app-runs-other-code",
+    "title": "A command stops if the web app runs other code",
+    "verdict": "If the web app runs other code than a command, the command changes nothing and says what to restart. A listener that is older than the web app says to start it again.",
+    "rationale": "Commands that go through the web app use its code, and after an update a web app that still runs has the old one. So old rules never check or save data without you knowing.\n\n**Example:** you update Atelier and run `atelier validate` without restarting `atelier serve`. The command says to restart the web app, instead of checking with the old rules.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Your own agents",
+    "dependsOn": [
+      "a-command-stops-if-an-extension-changed"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.035Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-command-other-version",
+      "quote": "Stop and say what to restart",
+      "at": "2026-12-29T11:31:10.304Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.035Z"
+}

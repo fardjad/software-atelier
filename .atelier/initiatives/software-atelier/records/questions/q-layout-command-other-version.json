@@ -1,0 +1,43 @@
+{
+  "id": "q-layout-command-other-version",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-command-other-version",
+    "phase": "discuss",
+    "title": "A command and a web app of different versions",
+    "prompt": "After you update Atelier, a web app that still runs has the old code. Today this does not matter, because each command runs the new code itself. Commands that go through the web server will use the old code.\n\nExample: you update Atelier and run `atelier validate` without restarting `atelier serve`. The old web app checks the workspace with the old rules, and does not see that the new version needs an upgrade of the data.\n\nAtelier can tell the difference: the web app already compares the code of the agent controller with its own (`code-version.ts`) and shows a controller that differs as outdated. In a clone of Atelier's repository every change of a source file counts. `bun run dev:self` restarts the web app by itself, but `atelier serve` from a clone would need a restart after each change.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "stop",
+        "label": "Stop and say what to restart",
+        "description": "As for a changed extension. The command changes nothing and says to restart the web app. A listener that is older than the web app says to start it again.",
+        "recommended": true
+      },
+      {
+        "id": "release",
+        "label": "Stop only for another release",
+        "description": "Compare version numbers only. Work on a clone is never stopped, but a web app with older source is not noticed."
+      },
+      {
+        "id": "warn",
+        "label": "Go on and warn",
+        "description": "As with the agent controller today. Nothing is blocked, but old rules can check and save data."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "stop"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T11:31:10.304Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:29:55.341Z",
+    "updatedAt": "2026-12-29T11:31:10.304Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T11:31:10.380Z"
+}

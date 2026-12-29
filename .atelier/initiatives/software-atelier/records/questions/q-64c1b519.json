@@ -1,0 +1,38 @@
+{
+  "id": "q-64c1b519",
+  "collection": "questions",
+  "data": {
+    "id": "q-64c1b519",
+    "phase": "discuss",
+    "title": "Public interface after AtelierService",
+    "prompt": "The model divides AtelierService into use cases. Playbooks, extensions, and library callers of the software-atelier package use it today (registerRoutes hands it out, and index.ts exports it). What should they get?\n\nModel page: Areas, use cases, and what runs between them (areas-use-cases-and-boundaries).",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Replace it with a narrow Atelier interface",
+        "description": "About ten methods, in the new entry point software-atelier/application. AtelierService is removed, so code that uses other methods of it breaks in one release.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Keep AtelierService as a facade",
+        "description": "Nothing breaks, but the wide interface stays and has to be kept up forever."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T17:01:50.615Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T17:00:21.367Z",
+    "updatedAt": "2026-12-29T18:50:31.037Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T18:50:31.037Z"
+}

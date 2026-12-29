@@ -1,0 +1,42 @@
+{
+  "id": "q-bcfaae80",
+  "collection": "questions",
+  "data": {
+    "id": "q-bcfaae80",
+    "phase": "discuss",
+    "title": "Names for the pages of the code-and-domain chain",
+    "prompt": "You asked to choose the slug and title for each page of this chain. I will rename the pages and update all references (dependsOn, chain record, plan steps, decisions, questions, and links) so the plan can continue. Pick an option for each page, or write the slug and title you want.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "problem-code-and-domain — \"Code and domain should align\"",
+        "description": "Phase-prefixed slug matching the other chain pages, current title."
+      },
+      {
+        "id": "option-2",
+        "label": "code-and-domain-alignment — \"Code and domain should align\"",
+        "description": "Descriptive stem without a phase prefix, current title."
+      },
+      {
+        "id": "option-3",
+        "label": "Current: code-and-domain-should-align — \"Code and domain should align\"",
+        "description": "Keep the current slug and title."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T18:46:34.224Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T18:45:34.689Z",
+    "updatedAt": "2026-12-29T18:46:34.224Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T18:46:34.291Z"
+}

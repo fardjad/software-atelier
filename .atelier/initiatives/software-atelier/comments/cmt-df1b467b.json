@@ -1,0 +1,23 @@
+{
+  "id": "cmt-df1b467b",
+  "phase": "discuss",
+  "target": {
+    "kind": "page",
+    "id": "solution-code-and-domain",
+    "label": "Layers first, then areas"
+  },
+  "author": "human",
+  "body": "Okay now that the glossary is up to date I want this page to be written in a way that reflects the final decisions made and we can have a section alternatives considered for completeness but the page should be very clear without noise or stale info",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T07:07:36.528Z",
+  "signalId": "sig-be4ae409",
+  "resolutionNote": "I rewrote [Layers first, then areas](page:solution-code-and-domain) to show the accepted decisions, with rejected options under \"Alternatives considered\". One choice is still open and no question asks it yet: the areas of the embedded Playbook. If you want them next, ask me to propose them on [Get the glossary right, then name the areas](page:align-the-glossary), which also still needs an update.",
+  "resolvedAt": "2026-12-29T07:08:53.420Z",
+  "handledBy": "architect"
+}

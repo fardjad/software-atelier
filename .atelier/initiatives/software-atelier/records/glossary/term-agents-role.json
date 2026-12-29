@@ -5,15 +5,15 @@
     "id": "term-agents-role",
     "area": "Agents",
     "term": "Role",
-    "definition": "The setup for one kind of work, such as the editor. It has system instructions, a model, tools, a cost limit, and a minimum and maximum number of instances. A plan step names one role. The Playbook defines most roles, and Core defines the assistant.",
+    "definition": "The setup for one kind of work, such as the editor in Hyperagentic. It has system instructions, a model, tools, a cost limit, and a minimum and maximum number of instances. The Playbook defines most roles, and Core defines the assistant. In Hyperagentic, a plan step can name a role.",
     "aliases": [],
     "invariants": [
       "A role does not run. Its instances do.",
       "An external agent can take one or more roles, but it brings its own model and tools.",
       "A role gives no rights. Its instructions say what it should do.",
-      "It is not a skill. A skill is a set of instructions that an agent can load."
+      "It is not a skill."
     ],
-    "updatedAt": "2026-12-27T22:55:10.114Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-27T22:55:10.114Z"
+  "updatedAt": "2026-12-29T07:04:17.345Z"
 }

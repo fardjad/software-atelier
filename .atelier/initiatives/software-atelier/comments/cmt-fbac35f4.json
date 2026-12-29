@@ -1,0 +1,35 @@
+{
+  "id": "cmt-fbac35f4",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8cc2s1",
+    "label": "\"instance\" (Options)",
+    "selector": "#page-solution-code-and-domain",
+    "textSelection": {
+      "quote": "instance",
+      "prefix": "ver/ web-ui/ cli/ listener/ controller/",
+      "suffix": "/ protocol/ adapters/",
+      "containerComponent": "markdown-viewer",
+      "heading": "Options",
+      "pageSlug": "solution-code-and-domain",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "also isn't an agent instance something that agents-controller manages?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
+    "targetExcerpt": "instance"
+  },
+  "createdAt": "2026-12-29T06:44:17.887Z",
+  "signalId": "sig-1560a40c",
+  "handledBy": "architect",
+  "resolutionNote": "Yes: the controller starts, manages, and stops the instances, so on [Layers first, then areas](/initiatives/software-atelier/pages/solution-code-and-domain) `instance/` now sits inside `controller/`. It keeps its own folder because it is a separate process and the only one that may load Pi. This also changes option A, the decided layout (`clients/controller/instance/` instead of `clients/agents/`), so if you choose A in the open layout question, that decision needs updating.",
+  "resolvedAt": "2026-12-29T06:45:57.002Z"
+}

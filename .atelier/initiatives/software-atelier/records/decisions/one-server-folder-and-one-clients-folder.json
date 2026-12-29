@@ -1,0 +1,44 @@
+{
+  "id": "one-server-folder-and-one-clients-folder",
+  "collection": "decisions",
+  "data": {
+    "id": "one-server-folder-and-one-clients-folder",
+    "title": "Infrastructure is split into the server and its clients",
+    "verdict": "`src/infrastructure/` has `server/<type>/` for what serves, `clients/<client>/` for what connects to it, and `protocol` and `adapters` beside them. The servers are `server/web/` and, once there is one, `server/mcp/`. The clients are `clients/web-ui/` (the React app), `clients/listener/` (`atelier listen`), `clients/agents/` with `controller/` and `instance/` for the built-in agents, and `clients/cli/` for the other commands. A client imports neither the server nor another client, except that the CLI starts them.",
+    "rationale": "There is one web server with several clients, so no client is grouped with it. Another way of serving, such as MCP, gets its own folder beside `web/`.\n\n**Example:** the React app moves from `web/client/` to `clients/web-ui/`, and the server code to `server/web/`.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "code-is-split-by-layer-then-by-area"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.036Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-cli-folder",
+      "quote": "As shown, with clients/cli/",
+      "at": "2026-12-29T06:20:57.055Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "infrastructure-is-split-into-server-clients-and-composition"
+      ],
+      "reason": "It has `clients/cli/` for the other commands, and lets the CLI start the other programs.",
+      "approval": {
+        "kind": "question",
+        "id": "q-99e6d469",
+        "quote": "Yes, replace it with the corrected version",
+        "at": "2026-12-29T06:49:16.102Z",
+        "answeredIn": "browser"
+      }
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.036Z"
+}

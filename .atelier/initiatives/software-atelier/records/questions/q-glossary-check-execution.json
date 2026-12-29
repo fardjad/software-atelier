@@ -1,0 +1,38 @@
+{
+  "id": "q-glossary-check-execution",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-check-execution",
+    "phase": "discuss",
+    "title": "Whether Check and Execution are Core terms",
+    "prompt": "The glossary gives both to Hyperagentic, but Core's tasks already list checks and report their results, and Core groups tasks that you send together into an execution. I recommend Core terms: any Playbook can use both.",
+    "kind": "single-choice",
+    "reversalCost": "one-way",
+    "options": [
+      {
+        "id": "core",
+        "label": "Core terms",
+        "description": "Check and Execution move to the area Signals. A plan's checks and its build report build on them in Hyperagentic.",
+        "recommended": true
+      },
+      {
+        "id": "playbook",
+        "label": "Hyperagentic terms",
+        "description": "They stay where they are, and Core's contract has to lose checks and executions, with a generic mechanism instead."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "playbook"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:24:03.089Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:03:46.748Z",
+    "updatedAt": "2026-12-29T06:24:03.089Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:24:03.195Z"
+}

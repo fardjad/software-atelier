@@ -1,0 +1,31 @@
+{
+  "id": "a-command-without-the-web-app-stops-and-says-how-to-start-it",
+  "collection": "decisions",
+  "data": {
+    "id": "a-command-without-the-web-app-stops-and-says-how-to-start-it",
+    "title": "Without the web app, a command stops and says how to start it",
+    "verdict": "A command that needs the web app and does not find it running stops and says how to start it. It does not start a server, neither in the background nor inside itself. `serve`, and `init` before there is a workspace, work without it.",
+    "rationale": "No processes are started unseen, and you know what runs. Scripts, CI, and agents have to start the web app first.\n\n**Example:** with no web app running, `atelier page patch` changes nothing and says how to start the web app.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-code-and-domain"
+    ],
+    "topic": "Your own agents",
+    "dependsOn": [
+      "the-cli-and-the-listener-are-clients-of-the-server"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-29T18:50:31.035Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-layout-command-without-server",
+      "quote": "Stop and say how to start it",
+      "at": "2026-12-29T06:38:25.726Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-29T18:50:31.035Z"
+}

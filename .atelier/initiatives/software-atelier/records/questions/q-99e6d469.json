@@ -1,0 +1,38 @@
+{
+  "id": "q-99e6d469",
+  "collection": "questions",
+  "data": {
+    "id": "q-99e6d469",
+    "phase": "discuss",
+    "title": "Replace the server and clients decision?",
+    "prompt": "I recorded your choice as \"commands/ and composition/ replace cli/\". The accepted decision \"Infrastructure is split into the server and its clients\" still says `clients/cli/`, and that the CLI starts the other programs. With your choice it would be `clients/commands/`, and `infrastructure/composition/` would start them.\n\nShould I replace it with a new version that says this and keeps the rest? Which layout infrastructure gets stays open either way.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Yes, replace it with the corrected version",
+        "description": "No two accepted decisions contradict each other. If you then choose another layout, this version is replaced too.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "No, leave it until I choose the layout",
+        "description": "The new decision counts for cli/ in the meantime, and the old text stays as it is until then."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:49:16.102Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:48:53.861Z",
+    "updatedAt": "2026-12-29T06:49:16.102Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:49:16.216Z"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "q-566c288b",
+  "collection": "questions",
+  "data": {
+    "id": "q-566c288b",
+    "phase": "discuss",
+    "title": "Glossary: two more missing terms",
+    "prompt": "Page type and Placeholder mean something special in Atelier and have no term. Page type is used to define Problem. Placeholder is the [[<id>:<kind>:<name>]] line that people who write a Playbook or extension need. Which do you want to add?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Page type and Placeholder",
+        "description": "Page type goes to Workspace, Placeholder to Extending Atelier.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Only Page type"
+      },
+      {
+        "id": "option-3",
+        "label": "Neither"
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T07:01:59.108Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:01:22.497Z",
+    "updatedAt": "2026-12-29T07:01:59.108Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T07:01:59.154Z"
+}

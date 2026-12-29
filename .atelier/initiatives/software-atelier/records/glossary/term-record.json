@@ -5,12 +5,12 @@
     "id": "term-record",
     "area": "Workspace",
     "term": "Record",
-    "definition": "One structured entry in an initiative, such as a decision, a question, or a term in this glossary. It has fixed fields, and a page has free text.",
+    "definition": "One structured entry in an initiative, such as a term in this glossary, or a decision or a question in Hyperagentic. It has fixed fields, and a page has free text.",
     "aliases": [],
     "invariants": [
       "Every record belongs to one record collection."
     ],
-    "updatedAt": "2026-12-27T17:21:56.566Z"
+    "updatedAt": "2026-12-29T06:36:39.860Z"
   },
-  "updatedAt": "2026-12-27T17:21:56.566Z"
+  "updatedAt": "2026-12-29T06:36:39.860Z"
 }

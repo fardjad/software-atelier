@@ -1,0 +1,38 @@
+{
+  "id": "q-layout-ports",
+  "collection": "questions",
+  "data": {
+    "id": "q-layout-ports",
+    "phase": "discuss",
+    "title": "Ports that several use cases need",
+    "prompt": "Each use case has `ports/`. Today storage is one port, `WorkspaceRepository`, with about 30 methods.\n\n**Example:** answering a question needs to read and save one record, and to send a signal. It does not need to delete pages.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "own",
+        "label": "Each use case declares only what it needs",
+        "description": "One adapter implements many small ports. The interfaces stay narrow, and some signatures appear more than once.",
+        "recommended": true
+      },
+      {
+        "id": "area",
+        "label": "Share ports within an area",
+        "description": "A port that several use cases need is in `application/<area>/ports/`. There is less repetition, and the interfaces are wider."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "own"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T05:55:33.111Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T05:47:58.309Z",
+    "updatedAt": "2026-12-29T05:55:33.111Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T05:55:33.162Z"
+}

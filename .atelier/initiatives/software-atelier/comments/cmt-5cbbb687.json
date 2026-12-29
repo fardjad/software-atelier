@@ -1,0 +1,33 @@
+{
+  "id": "cmt-5cbbb687",
+  "phase": "discover",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8yyc9m",
+    "label": "\"Describe the concrete pain, failure mode, or opp…\" (Make it easy to edit AGENTS.md in Agents section)",
+    "selector": "#page-make-it-easy-to-edit-agents-md-in-agents-section",
+    "textSelection": {
+      "quote": "Describe the concrete pain, failure mode, or opportunity, without prescribing a fix or architecture.",
+      "prefix": "Problem StatementComment on this section",
+      "suffix": "Who Is Affected & Current Failure ModesC",
+      "containerComponent": "page-card",
+      "heading": "Make it easy to edit AGENTS.md in Agents section",
+      "pageSlug": "make-it-easy-to-edit-agents-md-in-agents-section"
+    }
+  },
+  "author": "human",
+  "body": "Currently it's not possible to edit agents.md with atelier features (e.g. highlighting and commenting). I think we should have a convenient way of seeing and editing (and possibly automatically optimizing) agents.md.\n\nWhile we are there, we should probably allow managing skills (both universal/external and internal), mcps and plugins (for internal agents) easily",
+  "status": "resolved",
+  "context": {
+    "phase": "discover",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/make-it-easy-to-edit-agents-md-in-agents-section",
+    "targetExcerpt": "Describe the concrete pain, failure mode, or opportunity, without prescribing a fix or architecture."
+  },
+  "createdAt": "2026-12-29T17:17:28.099Z",
+  "signalId": "sig-2bc0fa8c",
+  "resolutionNote": "Filled the problem brief with the user's comment on editing AGENTS.md (with highlighting and comments) and managing skills, MCP servers, and Pi plugins, grounded in repo evidence with file and line citations. `atelier validate` passes.",
+  "resolvedAt": "2026-12-29T17:19:07.134Z",
+  "handledBy": "editor"
+}

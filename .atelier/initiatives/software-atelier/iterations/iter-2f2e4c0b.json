@@ -1,0 +1,85 @@
+{
+  "id": "iter-2f2e4c0b",
+  "number": 12,
+  "closedAt": "2026-12-29T16:42:57.354Z",
+  "summary": "Iteration #12 (2 pages)",
+  "pagesByPhase": {
+    "discover": [
+      {
+        "slug": "small-jobs",
+        "phase": "discover",
+        "pageType": "note",
+        "title": "Small jobs",
+        "summary": "Work that needs no decision.",
+        "body": "These need no decision. Each can be done at any time, also together with other work.\n\n| Job | Why |\n| --- | --- |\n| Run the checks of a plan once | The final review and the build report both run all checks, although nothing changed in between |\n| Make the npm package smaller | `client.js.map`, a file that only helps with debugging, takes 17 of its 23 MB |\n| Let `page upsert` clear a list | An empty `--depends-on \"\"` changes nothing and does not say so. Today only `apply-change-set` can remove the last page or record |\n| Count pages the same way in **Close iteration** | The button says \"Close with 2 pages\", and the result says \"3 pages\", because only the result counts the copy of a shared page |\n| Refuse the id of an archived question | An open question that was archived with its page can be deleted. A new question with the same id then holds no chain, unless a page shows it. Steps and decisions already refuse this |\n| Leave grillings out of **Reconcile** | The dialog offers a grilling whose plan changed. If an agent reconciles it, the plan no longer says \"This plan changed since it was grilled\", although nobody looked at the changes. Only a new grilling can settle it |\n| Delete the folders of tests | Tests leave folders in `/tmp`, by now more than 2,000 |\n| Label a waiting task **Needs you** | The inbox, the activity bar, and plan steps still say \"Waiting for you\", against [the decision](/initiatives/software-atelier/views/decisions#record-a-waiting-task-is-labeled-needs-you). `run-agents.md` and `extend-atelier.md` quote the old label |\n| Use the decided names in the browser | It still says \"Open Questions\", \"Executable Plan\", \"One-way\", \"Cheap to reverse\", and \"Cheap door\". [The decision](/initiatives/software-atelier/views/decisions#record-the-definitions-and-double-names-are-corrected) says Questions, Plan, One-way door, and Cheap |\n| Show which option of a question is recommended | An option can be marked as recommended, but `QuestionCard` in `src/playbooks/hyperagentic/client.tsx` does not show it |\n| Say which records **Close iteration** deletes | `docs/user/explanation/architecture.md` says that all records stay. The records of moved chains and grillings are deleted |\n| Correct when a plan step starts with an empty context | `docs/user/reference/built-in-agents.md` says that each step does. `docs/user/how-to/run-agents.md` says that an instance can be reused |"
+      }
+    ],
+    "plan": [
+      {
+        "slug": "plan-small-jobs",
+        "phase": "plan",
+        "pageType": "executable-plan",
+        "title": "Plan the small jobs",
+        "summary": "Five steps that do all twelve small jobs.",
+        "body": "Does all twelve [small jobs](page:small-jobs). None of them needs a decision.\n\n| Step | Jobs |\n| --- | --- |\n| Words and questions in the browser | **Needs you**, the decided names, and the recommended option |\n| Records and iterations | The page count of **Close iteration**, ids of archived questions, grillings in **Reconcile**, and the documentation of what Close iteration deletes |\n| Execution of plans | The checks of a plan left to its build report, and the documentation of when a step starts with an empty context |\n| Command line and package | Clearing a list with `page upsert`, and the size of the npm package |\n| Test folders | The folders that tests leave |\n\nThe steps run one after another, because some of them change the same files. Each runs the tests of what it changes. The full test suite and the strict validation run once, before the build report. Only the last step also runs the full suite, because it has to see which folders the tests leave. The plan has no review step."
+      }
+    ]
+  },
+  "phaseSnapshots": [
+    {
+      "id": "discover",
+      "label": "1. Discover",
+      "order": 10
+    },
+    {
+      "id": "discuss",
+      "label": "2. Discuss",
+      "order": 20,
+      "connectorLabel": "leads to decisions"
+    },
+    {
+      "id": "model",
+      "label": "3. Model",
+      "order": 30,
+      "connectorLabel": "leads to a model"
+    },
+    {
+      "id": "plan",
+      "label": "4. Plan",
+      "order": 40,
+      "connectorLabel": "leads to a plan"
+    }
+  ],
+  "collections": {
+    "decisions": [
+      "a-waiting-task-is-labeled-needs-you",
+      "the-definitions-and-double-names-are-corrected"
+    ],
+    "diagrams": []
+  },
+  "artifacts": {
+    "executedStepTitles": [
+      "Use the decided words in the browser, and show the recommended option",
+      "Correct Close iteration, archived question ids, and Reconcile",
+      "Leave the checks of a plan to its build report, and correct when a step starts with an empty context",
+      "Clear a list with page upsert, and shrink the npm package",
+      "Delete the folders that tests leave"
+    ],
+    "pageSteps": {
+      "small-jobs": [
+        "jobs-browser-words",
+        "jobs-iteration-records",
+        "jobs-plan-checks-context",
+        "jobs-cli-package",
+        "jobs-test-folders"
+      ]
+    },
+    "measures": [
+      "meas-jobs-package-size",
+      "meas-jobs-test-folders"
+    ],
+    "reportStatus": "passed",
+    "reportSummary": "All five steps of the plan \"Do the small jobs\" are done and all twelve jobs on page small-jobs are done: (1) Run the checks of a plan once — done; (2) Make the npm package smaller — done; (3) Let page upsert clear a list — done; (4) Count pages the same way in Close iteration — done; (5) Refuse the id of an archived question — done; (6) Leave grillings out of Reconcile — done; (7) Delete the folders of tests — done; (8) Label a waiting task Needs you — done; (9) Use the decided names in the browser — done; (10) Show which option of a question is recommended — done; (11) Say which records Close iteration deletes — done; (12) Correct when a plan step starts with an empty context — done. The full test suite (on the clean-environment rerun required by the plan), typecheck, lint/format, and strict workspace validation all passed. Changes are uncommitted."
+  },
+  "impactSummary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+}

@@ -1,0 +1,36 @@
+{
+  "id": "cmt-bb4241df",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8cais3",
+    "label": "\"cli\" (Options)",
+    "selector": "#page-solution-code-and-domain",
+    "textSelection": {
+      "quote": "cli",
+      "prefix": "infrastructure/ web-server/ web-ui/",
+      "suffix": "/ listener/ controller/ instance/ protoc",
+      "containerComponent": "markdown-viewer",
+      "heading": "Options",
+      "pageSlug": "solution-code-and-domain",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "so what makes this weird is that listener or controller are clis too. So can we come up with a better name? or is it intentional that we have cli here?",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
+    "targetExcerpt": "cli"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T06:43:05.315Z",
+  "signalId": "sig-21ee1aa7",
+  "resolutionNote": "You're right: `cli/` only meant \"the commands that do one thing and exit\", and the name doesn't say that. I suggest `commands/`, plus `start/` for reading the command line and starting the right program; please answer the new question under \"The name `cli/`\" on [Layers first, then areas](page:solution-code-and-domain).",
+  "resolvedAt": "2026-12-29T06:43:36.892Z",
+  "handledBy": "architect"
+}

@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-agents-result",
-    "area": "Agents",
+    "area": "Signals",
     "term": "Result",
-    "definition": "What came of a task: whether it was done, failed, or was skipped, a short summary, and what changed. The next step of a plan receives the results of the steps it depends on.",
+    "definition": "What came of a task: whether it was done, failed, or was skipped, a short summary, and what changed. In Hyperagentic, the next step of a plan receives the results of the steps it depends on.",
     "aliases": [],
     "invariants": [
       "A task that waits for you has no result yet."
     ],
-    "updatedAt": "2026-12-27T17:15:23.656Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-27T17:15:23.656Z"
+  "updatedAt": "2026-12-29T07:04:17.346Z"
 }

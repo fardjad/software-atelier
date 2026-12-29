@@ -1,0 +1,38 @@
+{
+  "id": "q-e35d3a0b",
+  "collection": "questions",
+  "data": {
+    "id": "q-e35d3a0b",
+    "phase": "discuss",
+    "title": "Glossary: area of Core and Playbook",
+    "prompt": "Extending Atelier is for terms that only matter to people who write a Playbook or an extension, but Core and Playbook are in it, and everyone meets them. The code folders do not change with this.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Move both to Workspace",
+        "description": "They follow your rule for the areas. Workspace then also explains what Atelier is made of.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Keep them in Extending Atelier",
+        "description": "They explain how Atelier can be extended."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T07:03:35.292Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T07:01:23.347Z",
+    "updatedAt": "2026-12-29T07:03:35.292Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T07:03:35.347Z"
+}

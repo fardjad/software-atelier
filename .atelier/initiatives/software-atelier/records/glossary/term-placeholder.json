@@ -1,0 +1,14 @@
+{
+  "id": "term-placeholder",
+  "collection": "glossary",
+  "data": {
+    "id": "term-placeholder",
+    "area": "Extending Atelier",
+    "term": "Placeholder",
+    "definition": "A line `[[<id>:<kind>:<name>]]` on a page, where a Playbook or an extension shows something. The first part names which one shows it.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T07:04:17.105Z"
+  },
+  "updatedAt": "2026-12-29T07:04:17.346Z"
+}

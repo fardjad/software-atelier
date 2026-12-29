@@ -1,0 +1,33 @@
+{
+  "id": "cmt-c29ad1f4",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8c3hdf",
+    "label": "\"Infrastructure\" (Infrastructure)",
+    "selector": "#page-solution-code-and-domain",
+    "textSelection": {
+      "quote": "Infrastructure",
+      "containerComponent": "page-card",
+      "heading": "Infrastructure",
+      "pageSlug": "solution-code-and-domain",
+      "inSavedContent": true
+    }
+  },
+  "author": "human",
+  "body": "I actually want multiple options and recommendations for this to choose from. I don't know how to best design this and need help",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
+    "targetExcerpt": "Infrastructure"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T06:37:36.901Z",
+  "signalId": "sig-7990b539",
+  "resolutionNote": "The \"Infrastructure\" section of [Layers first, then areas](/initiatives/software-atelier/pages/solution-code-and-domain) now compares five layouts, and I recommend B, one folder for each program. Choose one in the question below the recommendation, or write what is still unclear; your earlier decision (option A) counts until then.",
+  "resolvedAt": "2026-12-29T06:39:05.813Z",
+  "handledBy": "architect"
+}

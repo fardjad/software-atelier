@@ -1,0 +1,38 @@
+{
+  "id": "q-711e63c6",
+  "collection": "questions",
+  "data": {
+    "id": "q-711e63c6",
+    "phase": "discuss",
+    "title": "The port is taken",
+    "prompt": "After this change every workspace that uses commands needs a running web app, also each git worktree. Commands find it through a file in .atelier/.local/. What should `atelier serve` without --port do if port 4173 is taken? With --port it fails in both cases.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "Take the next free port and say which",
+        "description": "Starting a second workspace just works. Its address in the browser is not always the same.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Fail and ask for --port",
+        "description": "As today. The address is predictable, but you choose a port for every further workspace."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T17:04:06.360Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T17:00:21.882Z",
+    "updatedAt": "2026-12-29T17:04:06.360Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T17:04:06.416Z"
+}

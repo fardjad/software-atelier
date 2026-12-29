@@ -5,12 +5,12 @@
     "id": "term-agents-routing",
     "area": "Agents",
     "term": "Routing",
-    "definition": "Choosing the role or external agent, and then the instance, for a task. It is your choice or the one that Auto finds. The task goes to an instance when one is free and the other rules allow it, for example when the steps it depends on are done.",
+    "definition": "Choosing the role or external agent, and then the instance, for a task. It is your choice or the one that Auto finds. The task goes to an instance when one is free and the other rules allow it, which in Hyperagentic includes that the steps before a plan step are done.",
     "aliases": [],
     "invariants": [
       "Fixed rules decide this, not a model."
     ],
-    "updatedAt": "2026-12-27T17:15:24.078Z"
+    "updatedAt": "2026-12-29T07:04:17.105Z"
   },
-  "updatedAt": "2026-12-28T04:26:49.002Z"
+  "updatedAt": "2026-12-29T07:04:17.346Z"
 }

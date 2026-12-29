@@ -1,0 +1,38 @@
+{
+  "id": "q-glossary-extending-area",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-extending-area",
+    "phase": "discuss",
+    "title": "What Extending Atelier holds in the code",
+    "prompt": "**The question in one line:** the code of Core gets one folder for each glossary area. Does a rule that a Playbook author writes go into `extending/`, or next to the thing that the rule is about?\n\nThe glossary has four areas of Core:\n\n| Area | Example terms | Grouped by |\n| --- | --- | --- |\n| Workspace | Page, Record, Drifted, Page state | subject |\n| Signals | Comment, Task | subject |\n| Agents | Role, Controller | subject |\n| Extending Atelier | Playbook, Extension, Alignment policy, Archive policy | **who reads it** (authors of a Playbook or extension) |\n\n**Example: the alignment policy.** These are the rules of a Playbook for page states. Hyperagentic has the rule \"the plan follows the model\", so if you change a Model page, the Plan page becomes drifted.\n\n- A Playbook author writes this rule, so the glossary lists it under **Extending Atelier**.\n- The rule is about drift and page states, and Core's code that applies it belongs to **Workspace**.\n\nThe archive policy is similar: an author writes it, but it is about closing an iteration, which is Workspace.\n\n**Why it matters.** Today two files need each other:\n\n- `model/playbook.ts` describes what an alignment policy looks like. For that it uses the types for links and drift from `dependencies.ts`.\n- `model/dependencies.ts` works out drift and page states. For that it uses the alignment policy from `playbook.ts`.\n\nThat is harmless while both files are in one folder. If they go into `extending/` and `workspace/`, the two folders depend on each other, and you cannot understand or change one without the other.\n\n**A. Code sits with its subject (recommended)**\n\n```\nworkspace/   drift, page states, AlignmentPolicy, ArchivePolicy\nextending/   Playbook (puts the policies together), Extension, loading\n```\n\n`extending/` uses `workspace/`, never the other way round. The cost: you read \"Alignment policy\" under Extending Atelier in the glossary, but find its code in `workspace/`.\n\n**B. The folder matches the glossary**\n\n```\nworkspace/   drift, page states\nextending/   Playbook, Extension, loading, AlignmentPolicy, ArchivePolicy\n```\n\nYou find every term where the glossary lists it. The cost: the two folders depend on each other. To avoid that, `workspace/` has to describe for itself what it needs from a rule (a \"port\"), and `extending/` has to fit that description. The same thing is then described in two places.\n\nThe glossary stays as it is with both answers.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "subject",
+        "label": "Code sits with its subject",
+        "description": "A in the examples: the policies are in workspace/. The folders depend in one direction only, but the glossary area of these terms does not tell you the folder.",
+        "recommended": true
+      },
+      {
+        "id": "extending",
+        "label": "The folder matches the glossary",
+        "description": "B in the examples: the policies are in extending/. Every term is where the glossary lists it, but the folders depend on each other unless workspace/ gets its own description of the rules."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "subject"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:31:10.700Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:10:00.000Z",
+    "updatedAt": "2026-12-29T06:31:10.700Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:31:10.752Z"
+}

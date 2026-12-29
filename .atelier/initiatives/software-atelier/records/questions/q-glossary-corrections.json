@@ -1,0 +1,37 @@
+{
+  "id": "q-glossary-corrections",
+  "collection": "questions",
+  "data": {
+    "id": "q-glossary-corrections",
+    "phase": "discuss",
+    "title": "Correct the definitions and labels",
+    "prompt": "The page lists definitions that do not match the code, and things with two names. None of them needs a real choice. I recommend to correct them all.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "all",
+        "label": "Correct them all",
+        "recommended": true
+      },
+      {
+        "id": "definitions",
+        "label": "Only the definitions",
+        "description": "The labels in the browser stay."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "all"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-29T06:34:47.288Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-29T06:03:46.748Z",
+    "updatedAt": "2026-12-29T06:34:47.288Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-29T06:34:47.376Z"
+}

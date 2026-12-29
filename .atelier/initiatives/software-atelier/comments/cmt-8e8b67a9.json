@@ -1,0 +1,33 @@
+{
+  "id": "cmt-8e8b67a9",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my8au50x",
+    "label": "\"instance\" (solution-code-and-domain)",
+    "selector": "#page-solution-code-and-domain",
+    "textSelection": {
+      "quote": "instance",
+      "prefix": "startscliservercontrollerbrowserprotocol",
+      "suffix": "adapters",
+      "containerComponent": "inline-mermaid",
+      "pageSlug": "solution-code-and-domain"
+    }
+  },
+  "author": "human",
+  "body": "I'm not sure why instance is at this level",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-code-and-domain",
+    "targetExcerpt": "instance"
+  },
+  "agent": "architect",
+  "createdAt": "2026-12-29T06:02:21.309Z",
+  "signalId": "sig-256cfe4a",
+  "resolutionNote": "`instance` is at this level because the folders under `infrastructure/` are processes, and each instance is its own process: the agent controller starts it, and only it loads Pi. I added that explanation and a \"starts\" arrow in the diagram to \"Layers first, then areas\". The layout is unchanged, and if you'd rather have it inside `agent-controller/`, say so, since that would change your decision \"Infrastructure is split by program\".",
+  "resolvedAt": "2026-12-29T06:05:09.721Z",
+  "handledBy": "architect"
+}
