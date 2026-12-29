@@ -1,11 +1,9 @@
 export { AtelierService } from "./application/atelier-service.ts";
-export { PlaybookRegistry } from "./application/playbook-registry.ts";
-export type { DiagramSyntaxValidator } from "./application/ports/diagram-validator.ts";
-export type { EventBus, LiveEvent } from "./application/ports/event-bus.ts";
 export type {
+  DiagramSyntaxValidator,
   InitiativeSnapshot,
-  WorkspaceRepository,
-} from "./application/ports/repository.ts";
+} from "./application/extending/index.ts";
+export { PlaybookRegistry } from "./application/extending/index.ts";
 export { type RunCliOptions, runCli } from "./cli.ts";
 export {
   type BuildClientOptions,
@@ -15,6 +13,10 @@ export {
   resolveDocsDir,
   scanDocsExplorer,
 } from "./infrastructure/adapters/docs/filesystem-docs-scanner.ts";
+export type {
+  EventBus,
+  LiveEvent,
+} from "./infrastructure/adapters/events/event-bus.ts";
 export { InMemoryEventBus } from "./infrastructure/adapters/events/in-memory-event-bus.ts";
 export {
   type DiscoveredWorkspaceExtension,

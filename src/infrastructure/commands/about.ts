@@ -1,8 +1,10 @@
 /** What `--skill` and `--version` print. */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { allOperationsOf } from "../../application/contributors.ts";
-import { PlaybookRegistry } from "../../application/playbook-registry.ts";
+import {
+  allOperationsOf,
+  PlaybookRegistry,
+} from "../../application/extending/index.ts";
 import type { Operation, PlaybookBundle } from "../../model/index.ts";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
 import {

@@ -1,7 +1,5 @@
-import type {
-  InitiativeSnapshot,
-  RefusedInitiative,
-} from "../../application/ports/repository.ts";
+import type { InitiativeSnapshot } from "../../application/extending/index.ts";
+import type { RefusedInitiative } from "../../application/workspace/index.ts";
 import type {
   CollectionRecord,
   Comment,

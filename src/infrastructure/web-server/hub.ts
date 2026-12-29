@@ -10,16 +10,18 @@ import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
 import type { KnownTools } from "../../application/agents/index.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
-import { operationToolName } from "../../application/core-commands.ts";
-import { InitiativeNotFoundError } from "../../application/initiative-errors.ts";
-import type { EventBus } from "../../application/ports/event-bus.ts";
-import type { InitiativeRef } from "../../application/ports/repository.ts";
-import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
+import { operationToolName } from "../../application/extending/index.ts";
+import type { InitiativeRef } from "../../application/workspace/index.ts";
+import {
+  InitiativeNotFoundError,
+  WorkspaceVersionError,
+} from "../../application/workspace/index.ts";
 import {
   idInLocalName,
   operationText,
   type UserMessage,
 } from "../../model/index.ts";
+import type { EventBus } from "../adapters/events/event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../adapters/extensions/workspace-extensions.ts";
 import {
   type AgentsState,

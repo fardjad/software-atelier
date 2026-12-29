@@ -1,7 +1,4 @@
-import type {
-  EventBus,
-  LiveEvent,
-} from "../../../application/ports/event-bus.ts";
+import type { EventBus, LiveEvent } from "./event-bus.ts";
 
 export class InMemoryEventBus implements EventBus {
   readonly #listeners = new Set<(event: LiveEvent) => void>();

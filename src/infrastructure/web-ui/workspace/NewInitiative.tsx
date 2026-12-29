@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useState } from "react";
-import type { RefusedInitiative } from "../../../application/ports/repository.ts";
+import type { RefusedInitiative } from "../../../application/workspace/index.ts";
 import { initiativeIdFrom, type Playbook } from "../../../model/index.ts";
 import { createInitiative } from "../api.ts";
 import { useWarnBeforeLeaving } from "../drafts.ts";

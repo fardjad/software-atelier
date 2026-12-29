@@ -13,7 +13,7 @@ A new `"version"` in `package.json` on `main` starts a release. A workflow then 
 
 ## Cutting a release
 
-1. Update `"version"` in `package.json` (for example `0.3.0`). If the data of Core or of the embedded Playbook changed, check that its data version is higher as well, and that the instructions for the upgrade are complete. They are in `src/application/core-upgrades.ts` and `src/playbooks/hyperagentic/upgrades.ts`.
+1. Update `"version"` in `package.json` (for example `0.3.0`). If the data of Core or of the embedded Playbook changed, check that its data version is higher as well, and that the instructions for the upgrade are complete. They are in `src/application/workspace/check-versions/core-upgrades.ts` and `src/playbooks/hyperagentic/upgrades.ts`.
 2. Verify locally:
    ```bash
    bun run check

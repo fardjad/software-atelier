@@ -3,7 +3,7 @@
  * call: ids, revisions, and whether something is drifted.
  */
 
-import type { CompactOutline } from "../../application/atelier-service.ts";
+import type { CompactOutline } from "../../application/workspace/index.ts";
 import {
   type CollectionRecord,
   type CollectionSpec,

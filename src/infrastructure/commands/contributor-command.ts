@@ -6,12 +6,12 @@
 import type { AtelierService } from "../../application/atelier-service.ts";
 import {
   allOperationsOf,
+  CONTRIBUTOR_COMMANDS,
   type Contributor,
   collectionIn,
   describeOperation,
   describePhases,
-} from "../../application/contributors.ts";
-import { CONTRIBUTOR_COMMANDS } from "../../application/core-commands.ts";
+} from "../../application/extending/index.ts";
 import {
   computeRecordRevision,
   type Operation,

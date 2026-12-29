@@ -6,27 +6,25 @@ import {
   readPersonalSettings,
   readSharedSettings,
 } from "../../../application/agents/index.ts";
-import { CORE_DATA_VERSION } from "../../../application/core-upgrades.ts";
-import {
-  InitiativeIdError,
-  InitiativeNotFoundError,
-  NoInitiativeError,
-} from "../../../application/initiative-errors.ts";
+import type { AtelierRepository } from "../../../application/atelier-service.ts";
+import type { InitiativeSnapshot } from "../../../application/extending/index.ts";
 import type {
   InitiativeRef,
-  InitiativeSnapshot,
   RefusedInitiative,
-  Repository,
-} from "../../../application/ports/repository.ts";
+} from "../../../application/workspace/index.ts";
 import {
   assertCurrentVersions,
+  CORE_DATA_VERSION,
   completeLocalVersions,
   type GatePlaybook,
+  InitiativeIdError,
+  InitiativeNotFoundError,
   type LocalVersions,
+  NoInitiativeError,
   OLDEST_DATA_VERSION,
   type StoredInitiativeVersion,
   type StoredVersions,
-} from "../../../application/upgrade-gate.ts";
+} from "../../../application/workspace/index.ts";
 import {
   type ActiveAgents,
   bundlesFor,
@@ -187,7 +185,7 @@ const VALID_COLLECTION_RE = /^[a-z0-9][a-z0-9_-]*$/;
 /** How often a reader tries again before it waits for the writers to finish. */
 const READ_ATTEMPTS = 3;
 
-export class FilesystemRepository implements Repository {
+export class FilesystemRepository implements AtelierRepository {
   readonly #dir: string;
   #bundles: readonly PlaybookBundle[];
   readonly #files: WorkspaceFiles;

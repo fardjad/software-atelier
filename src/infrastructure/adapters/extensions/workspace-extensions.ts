@@ -4,14 +4,14 @@ import { pathToFileURL } from "node:url";
 import type { Hono } from "hono";
 import YAML from "yaml";
 import type { AtelierService } from "../../../application/atelier-service.ts";
-import { contributorIdProblem } from "../../../application/core-commands.ts";
-import type { EventBus } from "../../../application/ports/event-bus.ts";
+import { contributorIdProblem } from "../../../application/extending/index.ts";
 import type {
   ModelKeySupplier,
   Operation,
   Playbook,
   PlaybookBundle,
 } from "../../../model/index.ts";
+import type { EventBus } from "../events/event-bus.ts";
 
 /**
  * Storage-agnostic context passed to Playbook and Extension server modules.

@@ -7,7 +7,7 @@ import { AtelierService } from "../src/application/atelier-service.ts";
 import {
   CONTRIBUTOR_COMMANDS,
   CORE_COMMANDS,
-} from "../src/application/core-commands.ts";
+} from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";

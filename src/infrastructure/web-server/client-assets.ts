@@ -1,8 +1,8 @@
 import { watch } from "node:fs";
 import { join } from "node:path";
-import type { EventBus } from "../../application/ports/event-bus.ts";
 import { buildClient } from "../adapters/build-client.ts";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
+import type { EventBus } from "../adapters/events/event-bus.ts";
 import {
   buildStandaloneExtensions,
   type StandaloneExtensionBundle,

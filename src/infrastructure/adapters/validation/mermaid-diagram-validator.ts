@@ -1,4 +1,4 @@
-import type { DiagramSyntaxValidator } from "../../../application/ports/diagram-validator.ts";
+import type { DiagramSyntaxValidator } from "../../../application/extending/index.ts";
 import type {
   ExtractedMermaidBlock,
   MermaidParseFailure,

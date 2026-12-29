@@ -349,7 +349,7 @@ export const OLD_NAMES: readonly OldName[] = [
 
 /** Files about the past: the instructions for an upgrade, and the results of measurements. */
 const NAMES_THE_PAST =
-  /^src\/application\/(core-upgrades|upgrade-gate)\.ts$|^src\/playbooks\/[^/]+\/upgrades\.ts$|^test\/upgrade-gate\.test\.ts$|^test\/support\/exports-0\.2\.0\.json$|^scripts\/measurements\/[^/]+\.json$/;
+  /^src\/application\/workspace\/check-versions\/(core-upgrades|upgrade-gate)\.ts$|^src\/playbooks\/[^/]+\/upgrades\.ts$|^test\/upgrade-gate\.test\.ts$|^test\/support\/exports-0\.2\.0\.json$|^scripts\/measurements\/[^/]+\.json$/;
 
 export interface Place {
   readonly file: string;

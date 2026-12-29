@@ -5,13 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Glob } from "bun";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { allOperationsOf } from "../src/application/contributors.ts";
 import {
   actionsOf,
+  allOperationsOf,
   CONTRIBUTOR_COMMANDS,
   CORE_COMMANDS,
   isCoreCommand,
-} from "../src/application/core-commands.ts";
+} from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import {
   loadWorkspaceExtensions,

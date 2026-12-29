@@ -3,13 +3,13 @@ import { cp, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { CORE_DATA_VERSION } from "../src/application/core-upgrades.ts";
 import {
   assertCurrentVersions,
+  CORE_DATA_VERSION,
   type GatePlaybook,
   type StoredVersions,
   WorkspaceVersionError,
-} from "../src/application/upgrade-gate.ts";
+} from "../src/application/workspace/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";

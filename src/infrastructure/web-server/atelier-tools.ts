@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import type { AtelierService } from "../../application/atelier-service.ts";
-import { operationToolName } from "../../application/core-commands.ts";
+import { operationToolName } from "../../application/extending/index.ts";
 import {
   findOrigin,
   overviewLine,

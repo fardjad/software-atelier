@@ -4,8 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { operationToolName } from "../src/application/core-commands.ts";
-import { CORE_UPGRADES } from "../src/application/core-upgrades.ts";
+import { operationToolName } from "../src/application/extending/index.ts";
+import { CORE_UPGRADES } from "../src/application/workspace/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { buildStandaloneExtensions } from "../src/infrastructure/adapters/extensions/standalone-extension-builder.ts";
 import {

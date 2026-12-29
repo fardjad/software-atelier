@@ -29,7 +29,7 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 | Layer          | Folder                | What belongs there                                                                                 | Import rules                                                                                                                            |
 | -------------- | --------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Model          | `src/model/`          | Types, invariants, and pure rules, such as drift, revisions, validation, and the Playbook contract | Other model files and pure libraries; no `application/`, `infrastructure/`, or `playbooks/`; no filesystem, network, React, Hono, or Pi |
-| Application    | `src/application/`    | Use cases, `AtelierService`, registries, ports in `ports/`, and Core operations in `operations/`   | Model and its own ports; no concrete adapter from `infrastructure/`                                                                     |
+| Application    | `src/application/`    | Use cases with their ports, and `AtelierService`, which puts them together                         | Model and the other files of the application; no concrete adapter from `infrastructure/`                                                |
 | Infrastructure | `src/infrastructure/` | The programs, what they tell each other, what implements the ports, and what they share            | Application and model; it implements ports and calls use cases                                                                          |
 | Playbooks      | `src/playbooks/<id>/` | One Playbook for each folder                                                                       | Public Core entry points only; no internal `application/` or `infrastructure/` imports, and no filesystem access                        |
 
@@ -51,7 +51,7 @@ The folders in `src/infrastructure/` show which program loads what:
 A program imports no other program, and `controller/instance/` counts as one of its own. Only `composition/` imports a program, and only with `import()` when it starts it, so that each process loads only what it runs. `adapters/`, `protocol/`, and `shared/` import no program. `src/cli.ts` only exports what `composition/` offers.
 
 - Imports point inward: `infrastructure` can import `application`, and both can import `model`. Nothing in `model` imports outward.
-- Workspace storage is behind `WorkspaceRepository` in `src/application/ports/repository.ts`, implemented by `FilesystemRepository` in `src/infrastructure/adapters/persistence/`. Model and application code do not read or write workspace files.
+- Workspace storage is behind the `store` ports of the use cases, which `FilesystemRepository` in `src/infrastructure/adapters/persistence/` implements. Together they are the type `AtelierRepository`. Model and application code do not read or write workspace files.
 - Only `src/infrastructure/controller/instance/` loads the agent SDK (`@earendil-works/pi-coding-agent` and `pi-tui`). Other code takes only types from it. The MCP connections that the controller holds, in `adapters/mcp/`, use `@earendil-works/pi-mcp`. The rest of Core knows roles, tasks, and results, not Pi.
 - `src/playbooks/hyperagentic/` is not privileged. It uses the same public contract as an extension in `.atelier/extensions/<id>/` or a package. Its types, routes, screens, and tests must not need a private Core hook.
 
@@ -69,9 +69,24 @@ A program imports no other program, and `controller/instance/` counts as one of 
 An area may import only the areas above it in this table: `extending/` may import all of them, and `workspace/` imports none. It imports another area through the `index.ts` of that area, and its own files directly.
 
 - Each area declares its own part of the Playbook contract, and `extending/` puts the parts together into `Playbook` and `PlaybookBundle`.
-- `src/application/signals/` and `src/application/agents/` follow the same order and `index.ts` rule. A use case imports no port of another use case.
 - What hands a Playbook something of a higher area is in `extending/`, such as an operation with its context, the check before a record is saved, and a validator with its input.
 - Where an area needs something of a higher one, it declares the part that it reads or takes it as input. Search and impact in `workspace/` do this for comments and signals.
+
+## Areas of the application
+
+`src/application/` has the same four areas. Each has one folder for each use case, named after what it does:
+
+| Area         | Use cases                                                                                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspace/` | `manage-initiatives`, `read-content`, `search`, `save-page`, `save-record`, `apply-change-set`, `reconcile`, `close-iteration`, `check-versions`, `read-impact` |
+| `signals/`   | `send-signal`, `comment`, `claim-tasks`, `finish-tasks`, `ask-user`, `manage-inbox`, `read-signals`                                                             |
+| `agents/`    | `manage-roles`, `route-tasks`, `manage-instances`, `manage-external-agents`, `hold-project-files`, `manage-keys`                                                |
+| `extending/` | `load-playbooks`, `list-contributions`, `read-snapshot`, `run-operation`, `validate`                                                                            |
+
+- The folder of a use case has its code, a `ports/` folder that declares what it needs, and its tests. A port has only the methods that its use case calls. A use case imports no port of another use case.
+- What several use cases of an area share is next to their folders. Other areas import the area through its `index.ts`.
+- The areas follow the order of the model. An area gets what it needs from a higher one through a port, which the higher area implements. For example, `save-record` and `apply-change-set` declare the check before a save, and `load-playbooks` implements it.
+- `AtelierService` in `src/application/atelier-service.ts` creates the use cases and connects their ports. It has no rules of its own.
 
 ## Public entry points
 

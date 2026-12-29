@@ -1,7 +1,7 @@
 /** `atelier controller`: runs the agents of one initiative in this terminal. */
 
 import { createInterface, type Interface } from "node:readline";
-import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
+import { WorkspaceVersionError } from "../../application/workspace/index.ts";
 import { createKeySuppliers } from "../adapters/key-suppliers.ts";
 import { openProjectTrust } from "../adapters/project-trust.ts";
 import { systemSecretStore } from "../adapters/secret-store.ts";

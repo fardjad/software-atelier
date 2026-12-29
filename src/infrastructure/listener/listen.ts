@@ -4,7 +4,7 @@ import type { AtelierService } from "../../application/atelier-service.ts";
 import {
   InitiativeNotFoundError,
   NoInitiativeError,
-} from "../../application/initiative-errors.ts";
+} from "../../application/workspace/index.ts";
 import type { SignalTarget } from "../../model/index.ts";
 import {
   extensionFilesVersion,

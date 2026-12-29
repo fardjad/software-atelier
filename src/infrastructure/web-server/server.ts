@@ -13,9 +13,8 @@ import {
   InitiativeNotFoundError,
   NoInitiativeError,
   RecordIdError,
-} from "../../application/initiative-errors.ts";
-import type { EventBus } from "../../application/ports/event-bus.ts";
-import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
+  WorkspaceVersionError,
+} from "../../application/workspace/index.ts";
 import {
   type CommentTarget,
   type NewTask,
@@ -28,6 +27,7 @@ import {
 } from "../../model/index.ts";
 import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
+import type { EventBus } from "../adapters/events/event-bus.ts";
 import {
   buildStandaloneExtensions,
   type StandaloneExtensionBundle,

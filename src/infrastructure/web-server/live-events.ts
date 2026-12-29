@@ -3,7 +3,7 @@
  * allow only six HTTP connections to one server, and the seventh tab would not load.
  */
 import type { ServerWebSocket } from "bun";
-import type { EventBus } from "../../application/ports/event-bus.ts";
+import type { EventBus } from "../adapters/events/event-bus.ts";
 
 export interface EventsSocketData {
   readonly kind: "events";

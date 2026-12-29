@@ -3,7 +3,7 @@
  * they print JSON instead, and none of this is used.
  */
 
-import type { InitiativeSnapshot } from "../../application/ports/repository.ts";
+import type { InitiativeSnapshot } from "../../application/extending/index.ts";
 import type { FinishOutcome } from "../../application/signals/index.ts";
 import {
   type CollectionRecord,

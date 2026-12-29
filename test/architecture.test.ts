@@ -127,7 +127,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       ["src/index.ts", ["Playbook module"]],
     ]);
     // Historical instructions must still name the data and APIs of the releases they upgrade.
-    const historicalInstructions = "src/application/core-upgrades.ts";
+    const historicalInstructions =
+      "src/application/workspace/check-versions/core-upgrades.ts";
     const violations: string[] = [];
     for await (const source of new Bun.Glob("**/*.{ts,tsx,css}").scan("src")) {
       if (source.startsWith("playbooks/") || /\.test\.tsx?$/.test(source)) {
@@ -338,6 +339,9 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const root = "src/application";
     // An area may import the ones before it.
     const areas = ["workspace", "signals", "agents", "extending"];
+    expect((await readdir(root)).sort()).toEqual(
+      [...areas, "atelier-service.ts"].sort(),
+    );
     const wrong: string[] = [];
     for (const path of await listTsFilesRecursive("src")) {
       if (/\.test\.tsx?$/.test(path)) continue;

@@ -5,17 +5,17 @@ import {
   allOperationsOf,
   type Contributor,
   describeOperation,
-} from "../../application/contributors.ts";
-import {
-  InitiativeIdError,
-  RecordIdError,
-} from "../../application/initiative-errors.ts";
+} from "../../application/extending/index.ts";
 import {
   findOrigin,
   overviewLine,
   relatedOrigins,
   resultText,
 } from "../../application/signals/index.ts";
+import {
+  InitiativeIdError,
+  RecordIdError,
+} from "../../application/workspace/index.ts";
 import {
   computePageRevision,
   type MarkdownPatchHunk,
@@ -853,10 +853,10 @@ export async function runCommand(
     }
 
     case "impact get": {
-      const snap = await service.getSnapshot();
+      const impact = await service.getImpact();
       await print(
-        () => JSON.stringify(snap.impact, null, 2),
-        () => impactText(snap.impact, view),
+        () => JSON.stringify(impact, null, 2),
+        () => impactText(impact, view),
       );
       break;
     }

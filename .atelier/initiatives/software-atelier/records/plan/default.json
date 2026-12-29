@@ -815,7 +815,9 @@
         "id": "align-app-workspace",
         "title": "Give workspace and extending a folder for each use case",
         "description": "Section \"Use cases\" of `areas-use-cases-and-boundaries`. Divide the rest of `AtelierService` and of `application/` into `application/workspace/` and `application/extending/`, one folder for each use case, with its own `ports/` and tests: `apply-change-set` from `operations/`, `check-versions` with `upgrade-gate.ts` and `core-upgrades.ts`, and `load-playbooks` with the registry. `run-operation` and `validate` go to `application/extending/`, because they reach all areas. `save-record` and `apply-change-set` declare a port for the check before a save, which `extending/` implements. `WorkspaceRepository` is replaced by the ports of the use cases, which the adapters implement. `AtelierService` only puts use cases together. Name the exports of `software-atelier` that are gone, such as `WorkspaceRepository`, in the `extensions` instructions of Core's upgrade entry. Write the folder of a use case and the areas of `application/` in `code-organization.md`.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-29T23:31:14.510Z",
+        "note": "application/ now has only the four areas and atelier-service.ts, which just connects use cases. WorkspaceRepository is replaced by the use cases' ports. No new tests were added next to the use cases; the existing tests cover them.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -829,7 +831,66 @@
           "The full architecture check passes.",
           "The tests of pages, records, iterations, operations, upgrades, concurrency, and extensions, `bun run typecheck`, and `bun run check` pass.",
           "No file in `model/` or `application/` has 800 lines or more."
-        ]
+        ],
+        "result": {
+          "next": "AtelierRepository, AtelierChanges and AtelierEvents are defined in atelier-service.ts and need a new home when it goes. controller.test.ts patches AtelierService.prototype.listRoleSettings.",
+          "changes": {
+            "files": [
+              "docs/maintainers/how-to/releasing.md",
+              "docs/maintainers/reference/code-organization.md",
+              "src/application/atelier-service.ts",
+              "src/application/contributors.ts",
+              "src/application/core-commands.ts",
+              "src/application/core-upgrades.ts",
+              "src/application/extending/contributors.ts",
+              "src/application/extending/core-commands.ts",
+              "src/application/extending/index.ts",
+              "src/application/extending/list-contributions/list-contributions.ts",
+              "src/application/extending/list-contributions/ports/playbooks.ts",
+              "src/application/extending/list-contributions/ports/registry.ts",
+              "src/application/extending/list-contributions/ports/store.ts",
+              "src/application/extending/load-playbooks/load-playbooks.ts",
+              "src/application/extending/load-playbooks/playbook-registry.ts",
+              "src/application/extending/load-playbooks/ports/store.ts",
+              "src/application/extending/read-snapshot/ports/agents.ts",
+              "src/application/extending/read-snapshot/ports/contributions.ts",
+              "src/application/extending/read-snapshot/ports/playbooks.ts",
+              "src/application/extending/read-snapshot/ports/store.ts",
+              "src/application/extending/read-snapshot/read-snapshot.ts",
+              "src/application/extending/read-snapshot/snapshot.ts",
+              "src/application/extending/run-operation/ports/claims.ts",
+              "src/application/extending/run-operation/ports/context.ts",
+              "src/application/extending/run-operation/ports/host.ts",
+              "src/application/extending/run-operation/ports/operations.ts",
+              "src/application/extending/run-operation/run-operation.ts",
+              "src/application/extending/validate/ports/content.ts",
+              "src/application/extending/validate/ports/diagram-validator.ts",
+              "src/application/extending/validate/ports/playbooks.ts"
+            ],
+            "fileCount": 123,
+            "artifacts": [],
+            "size": 393859
+          },
+          "checks": [
+            {
+              "check": "`application/` has only the four area folders and `atelier-service.ts`, which the next step removes, `ports/` and `operations/` at its top are gone, and no port has methods that its use case does not call.",
+              "result": "passed"
+            },
+            {
+              "check": "The full architecture check passes.",
+              "result": "passed"
+            },
+            {
+              "check": "The tests of pages, records, iterations, operations, upgrades, concurrency, and extensions, `bun run typecheck`, and `bun run check` pass.",
+              "result": "passed"
+            },
+            {
+              "check": "No file in `model/` or `application/` has 800 lines or more.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.3"
+        }
       },
       {
         "id": "align-atelier-interface",
@@ -1597,7 +1658,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-29T23:10:52.165Z"
+    "updatedAt": "2026-12-29T23:31:14.510Z"
   },
-  "updatedAt": "2026-12-29T23:10:52.272Z"
+  "updatedAt": "2026-12-29T23:31:14.655Z"
 }

@@ -6,13 +6,13 @@ import { type Context, Hono } from "hono";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import {
   allOperationsOf,
+  CONTRIBUTOR_ROUTES,
   type Contributor,
   collectionIn,
   describeOperation,
   describePhases,
-} from "../../application/contributors.ts";
-import { CONTRIBUTOR_ROUTES } from "../../application/core-commands.ts";
-import type { EventBus } from "../../application/ports/event-bus.ts";
+} from "../../application/extending/index.ts";
+import type { EventBus } from "../adapters/events/event-bus.ts";
 import {
   type LoadedWorkspaceExtension,
   reportExtensionFailure,

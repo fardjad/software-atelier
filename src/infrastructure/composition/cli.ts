@@ -4,7 +4,7 @@
  */
 import { parseArgs } from "node:util";
 import { AtelierService } from "../../application/atelier-service.ts";
-import { actionsOf, isCoreCommand } from "../../application/core-commands.ts";
+import { actionsOf, isCoreCommand } from "../../application/extending/index.ts";
 import type { PlaybookBundle, SignalTarget } from "../../model/index.ts";
 import { GitChangeTracker } from "../adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../adapters/events/in-memory-event-bus.ts";

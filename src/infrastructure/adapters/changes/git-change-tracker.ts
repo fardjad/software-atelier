@@ -2,12 +2,21 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, rename, rm, stat, utimes } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type {
-  ChangeTracker,
-  DetectedChanges,
-} from "../../../application/ports/change-tracker.ts";
-import type { Repository } from "../../../application/ports/repository.ts";
+  AtelierChanges,
+  AtelierRepository,
+} from "../../../application/atelier-service.ts";
 import { DOTENV_PATH } from "../../shared/dotenv.ts";
 import { changesPlace, localPath } from "../persistence/local-files.ts";
+
+/** What changed while an agent worked, without what the agent said about it. */
+interface DetectedChanges {
+  /** Project files, relative to the project folder. */
+  readonly files: readonly string[];
+  /** Pages and records, such as `page:goals`. */
+  readonly artifacts: readonly string[];
+  /** The length of the changes themselves, in characters. */
+  readonly size: number;
+}
 
 /** Larger new files are left out, because each version would be stored. */
 const MAX_NEW_FILE = 5 * 1024 * 1024;
@@ -44,17 +53,20 @@ interface Changed {
  * Uses Git to compare the files of the project and of an initiative. Everything it stores is in a
  * repository of its own in the workspace, so the repository of the project stays as it is.
  */
-export class GitChangeTracker implements ChangeTracker {
+export class GitChangeTracker implements AtelierChanges {
   readonly #workspaceDir: string;
   readonly #dir: string;
-  readonly #workspace: Pick<Repository, "checkVersions" | "findInitiative">;
+  readonly #workspace: Pick<
+    AtelierRepository,
+    "checkVersions" | "findInitiative"
+  >;
   #project:
     | Promise<{ root: string; objects: string; index: string } | null>
     | undefined;
 
   constructor(
     workspaceDir: string,
-    workspace: Pick<Repository, "checkVersions" | "findInitiative">,
+    workspace: Pick<AtelierRepository, "checkVersions" | "findInitiative">,
   ) {
     this.#workspace = workspace;
     this.#workspaceDir = workspaceDir;
