@@ -14,7 +14,7 @@ title: Areas, use cases, and what runs between them
 summary: The imports between areas, the use cases, what Playbooks get instead of
   AtelierService, the generic mechanisms, and how a command finds and checks the
   web app.
-updatedAt: 2026-12-29T18:50:31.038Z
+updatedAt: 2026-12-29T23:45:53.869Z
 ---
 
 Follows [Layers first, then areas](page:solution-code-layout) and answers what it leaves for the model. The layout and the decisions there stay as they are.
@@ -100,7 +100,7 @@ Playbooks, extensions, and library callers [get a narrow interface](/initiatives
 `Atelier` has what the embedded Playbook calls today:
 
 - **Read:** `getSnapshot`, `getRecord`
-- **Change:** `upsertRecord`, `updateInitiative`, `runOperation`, `runExclusive`
+- **Change:** `upsertRecord`, `deleteRecord`, `updateInitiative`, `runOperation`, `runExclusive`. The editor of measures needs `deleteRecord`, which was added while the plan was carried out.
 - **Signals:** `emitSignal`, `isAwaited`, `listUnfinishedOrigins`, `findOpenSeries`
 
 `PlaybookServerContext` hands it to `registerRoutes` instead of `service`. A use case of a Playbook declares a port with the few of these that it needs, and `Atelier` fits it. Library callers make one with their adapters.
