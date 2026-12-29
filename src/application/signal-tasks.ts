@@ -19,6 +19,7 @@ import {
   type OriginOverview,
   type PlaybookBundle,
   type RecordRef,
+  type ResultField,
   type ResultFieldValues,
   type RoleCatalog,
   type Signal,
@@ -102,8 +103,10 @@ export interface FinishInput {
   readonly summary?: string;
   /** What the next agent should know, beyond the summary. */
   readonly next?: string;
-  /** What the agent reports in the result fields of the task origins, by their names. */
-  readonly resultFields?: ResultFieldValues;
+  /** Reported values by field name, or a reader for the fields declared by each task's origin. */
+  readonly resultFields?:
+    | ResultFieldValues
+    | ((fields: readonly ResultField[]) => ResultFieldValues);
   /** For a task that failed because of earlier work: the origins that have to be done again. */
   readonly about?: readonly string[];
   readonly waitsFor?: RecordRef;
@@ -638,9 +641,9 @@ export class SignalTasks {
     });
   }
 
-  /** Saves the same result for one or more tasks. */
+  /** Saves a result for one or more tasks. Each origin accepts its own result fields. */
   async finish(input: FinishInput): Promise<FinishOutcome> {
-    const { claimId, result } = input;
+    const { claimId, result, about } = input;
     if (result !== "waiting" && !input.summary?.trim()) {
       throw new Error(
         result === "done"
@@ -688,7 +691,7 @@ export class SignalTasks {
         }
       }
 
-      const found = await this.#findings(open, input);
+      const fieldsByTask = await this.#findings(open, input);
       const awaited = awaitedRecords(input);
       const settled: CollectionRecord[] = [];
       for (const ref of awaited) {
@@ -703,7 +706,7 @@ export class SignalTasks {
         at,
         ...(input.summary ? { summary: input.summary.trim() } : {}),
         ...(next ? { next } : {}),
-        ...found,
+        ...(about?.length ? { about: [...new Set(about)] } : {}),
         ...(detected ? { changes: shorten(detected.changes) } : {}),
         ...waitingFor(awaited),
         ...(input.waitingPages?.length
@@ -721,6 +724,7 @@ export class SignalTasks {
             signal,
             tasks.map((o) => o.task),
             outcome,
+            { fieldsByTask },
           );
         }
         if (result === "failed" || result === "skipped") {
@@ -811,7 +815,7 @@ export class SignalTasks {
           signal,
           rest,
           { kind: "done", summary, at: nowIso() },
-          true,
+          { wholeSignal: true },
         );
       } else if (
         claimId !== undefined &&
@@ -1154,36 +1158,51 @@ export class SignalTasks {
     return map;
   }
 
-  /** What an agent reports in result fields and about earlier work, if that makes sense. */
+  /** Validates what was reported and keeps the values accepted by each task's origin. */
   async #findings(
     open: readonly { readonly signal: Signal; readonly task: Task }[],
-    { result, resultFields = {}, about = [] }: FinishInput,
-  ): Promise<Pick<TaskResult, "resultFields" | "about">> {
-    const values: Record<string, unknown> = {};
-    const found: { about?: string[] } = {};
+    { result, resultFields, about = [] }: FinishInput,
+  ): Promise<ReadonlyMap<string, ResultFieldValues>> {
+    const accepted = new Map<string, ResultFieldValues>();
     for (const { signal, task } of open) {
       const { origin } = task;
       await this.#in(signal, async () => {
         const handler = await this.#handler(origin);
-        const records = handler ? await this.#records() : {};
         const fields = handler?.resultFields ?? [];
-        const unknown = Object.keys(resultFields).find(
-          (name) => !fields.some((field) => field.name === name),
-        );
+        const reported =
+          typeof resultFields === "function"
+            ? resultFields(fields)
+            : resultFields;
+        const unknown =
+          reported &&
+          Object.keys(reported).find(
+            (name) => !fields.some((field) => field.name === name),
+          );
         if (unknown) {
           throw new Error(
             `The task takes no "${unknown}". Nothing was changed.`,
           );
         }
-        for (const field of origin ? fields : []) {
-          const value = field.accept({
-            originId: origin?.id ?? "",
-            records,
-            result,
-            reported: resultFields[field.name],
-            taskCount: open.length,
-          });
-          if (value !== undefined) values[field.name] = value;
+        const records =
+          handler && (fields.length || about.length)
+            ? await this.#records()
+            : {};
+        if (origin) {
+          let values: Record<string, unknown> | undefined;
+          for (const field of fields) {
+            const value = field.accept({
+              originId: origin.id,
+              records,
+              result,
+              reported: reported?.[field.name],
+              taskCount: open.length,
+            });
+            if (value !== undefined) {
+              values ??= {};
+              values[field.name] = value;
+            }
+          }
+          if (values) accepted.set(task.id, values);
         }
         if (about.length === 0) return;
         if (result !== "failed") {
@@ -1205,13 +1224,9 @@ export class SignalTasks {
             );
           }
         }
-        found.about = [...new Set(about)];
       });
     }
-    return {
-      ...found,
-      ...(Object.keys(values).length > 0 ? { resultFields: values } : {}),
-    };
+    return accepted;
   }
 
   /** What changed since the claim, for work that others can read about. */
@@ -1987,21 +2002,29 @@ export class SignalTasks {
     signal: Signal,
     finished: readonly Task[],
     result: TaskResult,
-    wholeSignal = false,
+    {
+      wholeSignal,
+      fieldsByTask,
+    }: {
+      readonly wholeSignal?: boolean;
+      readonly fieldsByTask?: ReadonlyMap<string, ResultFieldValues>;
+    } = {},
   ): Promise<void> {
     await this.#in(signal, async () => {
       await this.#host.assertWritable();
       const results = new Map<string, TaskResult>();
       await this.#save(async () => {
         for (const task of finished) {
-          const handler = await this.#handler(task.origin);
-          // This finishes the whole signal, which says nothing about one task origin.
+          const resultFields = fieldsByTask?.get(task.id);
+          // Finishing the whole signal can close a task without finishing its origin.
+          const closes =
+            wholeSignal &&
+            (await this.#handler(task.origin))?.finishesWithSignal === false;
           const own: TaskResult = {
             ...result,
             taskId: task.id,
-            ...(wholeSignal && handler?.finishesWithSignal === false
-              ? { kind: "closed" }
-              : {}),
+            ...(resultFields ? { resultFields } : {}),
+            ...(closes ? { kind: "closed" } : {}),
           };
           results.set(task.id, own);
           await this.#saveToOrigin(task.origin, own, task.agent ?? "");

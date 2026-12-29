@@ -1,8 +1,7 @@
-import type { ResultField } from "../../model/index.ts";
+import type { ResultOption } from "../shared/result-fields.ts";
 
 /** The result fields add their options of `finish`. */
-export const helpText = (fields: readonly ResultField[]): string => {
-  const options = fields.flatMap((field) => field.option ?? []);
+export const helpText = (options: readonly ResultOption[]): string => {
   const usage = options.map((o) => `[--${o.name} ${o.value}]... `).join("");
   const lines = options.map((o) => `\n    --${o.name}: ${o.help}`).join("");
   return `atelier: a workspace in which you and your agents plan, decide, and review

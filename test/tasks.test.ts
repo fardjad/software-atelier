@@ -1,9 +1,10 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { AtelierService } from "../src/application/atelier-service.ts";
+import { runCli } from "../src/cli.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
@@ -683,10 +684,10 @@ test("a Playbook with an awaited record of another name lets an agent ask, wait,
   });
 });
 
-test("a task origin of another Playbook declares its own result fields", async () => {
+test("a grouped finish saves each task origin's own accepted result fields", async () => {
   const [builtin] = EMBEDDED_PLAYBOOK_BUNDLES;
   if (!builtin) throw new Error("No embedded Playbook");
-  const saved: unknown[] = [];
+  const saved: Record<string, unknown> = {};
   const custom: PlaybookBundle = {
     ...builtin,
     manifest: { ...builtin.manifest, id: "jobs", name: "Jobs" },
@@ -694,19 +695,19 @@ test("a task origin of another Playbook declares its own result fields", async (
       {
         kind: "job",
         wantsResult: () => true,
-        saveResult: async (_, result) => {
-          saved.push(result.resultFields);
+        saveResult: async (id, result) => {
+          saved[id] = result.resultFields;
         },
         resultFields: [
           {
             name: "owner",
             schema: { type: "string" },
             tell: () => "Name an owner.",
-            accept: ({ result, reported }) => {
+            accept: ({ originId, result, reported }) => {
               if (result === "done" && !reported) {
                 throw new Error("Name an owner.");
               }
-              return reported;
+              return `${originId}:${reported}`;
             },
           },
         ],
@@ -716,9 +717,11 @@ test("a task origin of another Playbook declares its own result fields", async (
   const { service } = await setup([...EMBEDDED_PLAYBOOK_BUNDLES, custom]);
   await service.createInitiative({ title: "Jobs", playbookId: "jobs" });
   await service.emitSignal({
-    tasks: [
-      { action: "comment", message: "Do it", origin: { kind: "job", id: "a" } },
-    ],
+    tasks: ["a", "b"].map((id) => ({
+      action: "comment",
+      message: `Do ${id}`,
+      origin: { kind: "job", id },
+    })),
   });
   const { claimId, ids, tasks } = await claim(service);
   expect(tasks[0]?.resultFields).toEqual({ owner: "Name an owner." });
@@ -730,5 +733,91 @@ test("a task origin of another Playbook declares its own result fields", async (
   } as const;
   await expect(service.finishTasks(done)).rejects.toThrow("Name an owner.");
   await service.finishTasks({ ...done, resultFields: { owner: "Sam" } });
-  expect(saved).toEqual([{ owner: "Sam" }]);
+  expect(saved).toEqual({ a: { owner: "a:Sam" }, b: { owner: "b:Sam" } });
+});
+
+test("finish takes the result flag of each task's Playbook", async () => {
+  const [builtin] = EMBEDDED_PLAYBOOK_BUNDLES;
+  if (!builtin) throw new Error("No embedded Playbook");
+  const saved: Record<string, unknown> = {};
+  const bundle = (id: string, flag: string): PlaybookBundle => ({
+    ...builtin,
+    manifest: { ...builtin.manifest, id, name: id },
+    taskOrigins: [
+      {
+        kind: "job",
+        wantsResult: () => true,
+        saveResult: async (id, result) => {
+          saved[id] = result.resultFields;
+        },
+        resultFields: [
+          {
+            name: "owner",
+            schema: { type: "string" },
+            tell: () => "Name an owner.",
+            accept: ({ reported }) => reported,
+            option: {
+              name: flag,
+              value: "<name>",
+              help: "Name the owner.",
+              parse: ([name]) => `${flag}:${name}`,
+            },
+          },
+        ],
+      },
+    ],
+  });
+  const playbooks = [
+    builtin,
+    bundle("jobs", "owner"),
+    bundle("elsewhere", "assignee"),
+  ];
+  const { dir, service } = await setup(playbooks);
+  for (const id of ["jobs", "elsewhere"]) {
+    await service.createInitiative({ title: id, playbookId: id });
+  }
+  const start = (id: string) =>
+    service.inInitiative(id, async () => {
+      await service.emitSignal({
+        tasks: [
+          { action: "comment", message: "Do it", origin: { kind: "job", id } },
+        ],
+      });
+      const { ids, claimId } = await claim(service);
+      return [
+        "finish",
+        ...ids,
+        "--claim",
+        claimId,
+        "--as",
+        "done",
+        "--summary",
+        "Done",
+        "--workspace",
+        dir,
+      ];
+    });
+  const jobs = await start("jobs");
+  const elsewhere = await start("elsewhere");
+
+  await runCli([...jobs, "--owner", "Sam"], { playbooks });
+  await expect(
+    runCli([...elsewhere, "--owner", "Sam"], { playbooks }),
+  ).rejects.toThrow("--owner");
+  await runCli([...elsewhere, "--assignee", "Rae"], { playbooks });
+  expect(saved).toEqual({
+    jobs: { owner: "owner:Sam" },
+    elsewhere: { owner: "assignee:Rae" },
+  });
+
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  try {
+    await runCli(["finish", "--help"], { playbooks });
+    const help = log.mock.calls[0]?.[0];
+    expect(help).toContain("--owner");
+    expect(help).toContain("--assignee");
+    expect(help).toContain("--check");
+  } finally {
+    log.mockRestore();
+  }
 });

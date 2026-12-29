@@ -45,7 +45,7 @@ import {
   unknownCommand,
 } from "../shared/command-line.ts";
 import type { Values } from "../shared/options.ts";
-import { resultFieldsOf } from "../shared/result-fields.ts";
+import { resultFieldsIn } from "../shared/result-fields.ts";
 import {
   artifactContextText,
   cliList,
@@ -94,22 +94,6 @@ function isTaskResultKind(value: string | undefined): value is TaskResultKind {
     value === "skipped" ||
     value === "waiting"
   );
-}
-
-/** What the options of the result fields report. */
-function resultFieldsIn(
-  service: AtelierService,
-  values: Values,
-): { readonly resultFields?: Readonly<Record<string, unknown>> } {
-  const given = resultFieldsOf(service.playbookRegistry.list()).flatMap(
-    ({ name, option }) => {
-      const typed = option && (values as Record<string, unknown>)[option.name];
-      return option && typed
-        ? [[name, option.parse(typed as readonly string[])] as const]
-        : [];
-    },
-  );
-  return given.length > 0 ? { resultFields: Object.fromEntries(given) } : {};
 }
 
 function parseRecordRef(value: string): RecordRef {
@@ -324,7 +308,7 @@ export async function runCommand(
         result,
         ...(values.summary ? { summary: values.summary } : {}),
         ...(values.next ? { next: values.next } : {}),
-        ...resultFieldsIn(service, values),
+        ...resultFieldsIn(values),
         ...(values.about ? { about: values.about } : {}),
         ...waitingFor(awaited),
       });

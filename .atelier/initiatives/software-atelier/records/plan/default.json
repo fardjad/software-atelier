@@ -419,9 +419,7 @@
         "id": "align-gen-tasks",
         "title": "Replace task source, execution, and checks in Core with task origin, series, and result fields",
         "description": "Section \"Generic mechanisms\" of `areas-use-cases-and-boundaries`, and the decisions `core-calls-it-task-origin`, `core-calls-an-execution-a-series`, and `check-and-execution-are-hyperagentic-terms`. `taskSources`, `source`, and `sourceId` become `taskOrigins`, `origin`, and `originId`; the Hyperagentic records called sources keep their name. `execution` and `afterExecution` become `series` and `afterSeries`. `checks` on tasks and results and `CheckResult` become `resultFields` of a task origin: a schema, what the agent is told, and a rule that may refuse a result. Hyperagentic keeps Execution, Check, and \"a failed check is not done\". What an agent types stays: Hyperagentic's result field also declares the option `--check` of `finish`, how its value is read, and its help text, and the parameter `checks` of the agent tool. Core passes them on and names no check. Where Core says step, it says origin, also in `result get <origin-id>`, `finish --about <origin-id>`, and the agent tools. Add the glossary terms Series, Task origin, and Result fields. Data: raise the data version of Core to 8 with one upgrade entry, and that of the Playbook to 6 if its data changes, with `git`, `local`, and `extensions` instructions for every place that stores these fields (check signals, inbox, run history, usage, and plan records). Later steps of this plan add to these same entries. Update `SKILL.md`, `cli.md`, `extend-atelier.md`, and `built-in-agents.md`.",
-        "status": "done",
-        "completedAt": "2026-12-29T19:50:12.928Z",
-        "note": "Core now uses task origins, series, and result fields, and Hyperagentic declares `checks` and `--check` itself (commit c316130). That commit also holds the uncommitted align-gen-awaited changes, because both edited the same files. Core data is version 8; the Playbook stays at 5 because its stored data did not change.",
+        "status": "pending",
         "role": "engineer",
         "contextGroup": "generic",
         "dependsOn": [
@@ -481,38 +479,18 @@
             ],
             "size": 256687
           },
-          "checks": [
-            {
-              "check": "Core's contract, storage, protocol, and tools have no source for task origins, no execution, and no checks, and a test Playbook uses `resultFields` without the Hyperagentic one.",
-              "result": "passed"
-            },
-            {
-              "check": "Executing a plan still groups its steps into one execution, records checks from `finish --check` and from the agent tool, refuses done with a failed check, and sends the report task at the end, shown by tests.",
-              "result": "passed"
-            },
-            {
-              "check": "`finish --help` still lists `--check`.",
-              "result": "passed"
-            },
-            {
-              "check": "A copy of this workspace, upgraded by following the printed prompt, passes `validate --strict` with the new code.",
-              "result": "passed"
-            },
-            {
-              "check": "The tests of tasks, plans, signals, and the upgrade gate, `bun run typecheck`, and `bun run check` pass.",
-              "result": "passed"
-            }
-          ],
           "taskId": "sig-7fee19a0.4"
+        },
+        "findings": {
+          "from": "align-review-generic",
+          "text": "Independent review found six issues. align-gen-tasks: (1) result field CLI options collide across Playbooks declaring the same field with different flags (shared/result-fields.ts, composition/cli.ts, commands/run.ts use all bundles); (2) grouped finish merges accepted result field values between tasks (application/signal-tasks.ts). align-gen-measures: (3) the sidebar Atelier Impact score disappeared; (4) search no longer finds archived Atelier Impact summaries (model/search.ts); (5) PlanMeasure is no longer exported from software-atelier/playbooks. align-gen-awaited: (6) unused second names in the awaited record contract (settled, answer, answerText, readReplies, ask userRequest/request)."
         }
       },
       {
         "id": "align-gen-awaited",
         "title": "Replace questions in Core with awaited records",
         "description": "Section \"Generic mechanisms\" of `areas-use-cases-and-boundaries`. `QuestionSupport`, `AskedQuestion`, and `isRecordSettled` become `awaitedRecords`, which says for each collection when a record is settled, what it asks, and how a reply is saved. What an agent asks the user is a `UserRequest`. Change `ask`, `answerQuestion`, the agent protocol and tools, the server routes, the browser, and the exports of `software-atelier/client` so that Core names no question. The Playbook keeps Question and implements the contract. Add the glossary term Awaited record. Add to the `extensions` instructions of the upgrade entry, and update `extend-atelier.md`. `UserRequest` needs an entry in `keep` of `old-names.ts`, because `names.test.ts` reads \"request\" as the old word for signal.",
-        "status": "done",
-        "completedAt": "2026-12-29T19:30:40.001Z",
-        "note": "Core now names no question: PlaybookBundle.awaitedRecords replaces QuestionSupport/AskedQuestion/isRecordSettled, agents ask with UserRequest and receive UserReply through reply(collection, id, reply). Hyperagentic implements the contract for questions and decisions; the agent protocol, tools, web hub, browser, upgrade instructions, extend guide, glossary, and old-names keep list are updated. Added a custom awaited-record test; typecheck, check, and the affected test suites pass.",
+        "status": "pending",
         "role": "engineer",
         "contextGroup": "generic",
         "dependsOn": [
@@ -528,34 +506,18 @@
           "`bun run typecheck`, `bun run check`, and the tests of what changed pass."
         ],
         "result": {
-          "checks": [
-            {
-              "check": "Core has no type, field, or export named after questions.",
-              "result": "not-run"
-            },
-            {
-              "check": "A test Playbook with an awaited record of another name lets an agent ask, wait, and get the reply.",
-              "result": "not-run"
-            },
-            {
-              "check": "Asking and answering in the embedded Playbook works as before, also for an external agent with `finish --waits-for`, shown by tests.",
-              "result": "not-run"
-            },
-            {
-              "check": "`bun run typecheck`, `bun run check`, and the tests of what changed pass.",
-              "result": "not-run"
-            }
-          ],
           "taskId": "sig-7fee19a0.5"
+        },
+        "findings": {
+          "from": "align-review-generic",
+          "text": "Independent review found six issues. align-gen-tasks: (1) result field CLI options collide across Playbooks declaring the same field with different flags (shared/result-fields.ts, composition/cli.ts, commands/run.ts use all bundles); (2) grouped finish merges accepted result field values between tasks (application/signal-tasks.ts). align-gen-measures: (3) the sidebar Atelier Impact score disappeared; (4) search no longer finds archived Atelier Impact summaries (model/search.ts); (5) PlanMeasure is no longer exported from software-atelier/playbooks. align-gen-awaited: (6) unused second names in the awaited record contract (settled, answer, answerText, readReplies, ask userRequest/request)."
         }
       },
       {
         "id": "align-gen-measures",
         "title": "Move measures to the Playbook and remove the rest of its words from Core",
         "description": "Section \"Generic mechanisms\" of `areas-use-cases-and-boundaries` and the decision `atelier-impact-is-a-core-term-that-hyperagentic-adds-to`. `RecordedMeasure`, `StoredImpact`, `saveImpact`, the settle rule `measures-recorded`, `recordedMeasureIds`, `impact save`, and the measure components of `software-atelier/client` leave Core. Hyperagentic keeps measures and the assessment of a plan (summary and outcome) as records of its own collections, with its own components, and uses the existing settle rules. `impact get` and Core's part of Atelier Impact keep what Core counts and do not call it measures. The example Playbook and the test extension in `test/support/` no longer import `MeasureList`. With `impact save` gone, every text that tells an agent to record measures, such as the task to check them and the cover of the Plan phase, says how to do it instead. Add the conversion of `impact/` to the Playbook's upgrade entry 6. An initiative with another Playbook can have data in `impact/` too, because Core saved it: the `extensions` instructions of Core's entry 8 say to move it into records of its own, and without them to leave the files and tell the user. They also name the exports that are gone. Remove the remaining Hyperagentic words from Core, such as in the agent instructions, the examples of the agent tools, the text of the static export, and `decision:<id>` in routing. Let the check of Core's words in `test/architecture.test.ts` cover all folders of Core and the Hyperagentic terms of the glossary, with each allowed exception named. The check looks for identifiers, literals, and labels that name a concept of the Playbook, not for every use of an everyday word such as check, source, plan, or review. An exception names one file or one name, never a whole folder or term. Update `SKILL.md`, `cli.md`, `extend-atelier.md`, and `architecture.md`, and write the boundary between Core and the Playbook in `code-organization.md`.",
-        "status": "done",
-        "completedAt": "2026-12-29T20:17:19.943Z",
-        "note": "Moved measures and assessments to Hyperagentic records and replaced Core-specific routing and role rules. Strict validation and static export passed on upgraded copies. Five measures, the outcome, twelve archived summaries, decisions and all page states matched. CLI, editor, chain, iteration, screen, routing, upgrade and project-wide boundary tests passed, as did typecheck and formatting.",
+        "status": "pending",
         "role": "engineer",
         "contextGroup": "generic",
         "dependsOn": [
@@ -609,29 +571,11 @@
             "artifacts": [],
             "size": 182385
           },
-          "checks": [
-            {
-              "check": "Core stores, serves, and exports nothing about measures, and the term check covers every folder of Core and passes.",
-              "result": "passed"
-            },
-            {
-              "check": "A test records a measure the way that the Playbook's tasks and instructions tell an agent to, and none of them names `impact save`.",
-              "result": "passed"
-            },
-            {
-              "check": "Atelier Impact shows the same measures, outcome, and one-way doors in Hyperagentic as before, also for a workspace upgraded by following the prompt, and page states that depend on measures are unchanged.",
-              "result": "passed"
-            },
-            {
-              "check": "A copy of this workspace upgraded by following the prompt passes `validate --strict`.",
-              "result": "passed"
-            },
-            {
-              "check": "The tests of impact, iterations, chains, screens, and the upgrade gate, `bun run export:pages` on that copy, `bun run typecheck`, and `bun run check` pass.",
-              "result": "passed"
-            }
-          ],
           "taskId": "sig-b148d29c.1"
+        },
+        "findings": {
+          "from": "align-review-generic",
+          "text": "Independent review found six issues. align-gen-tasks: (1) result field CLI options collide across Playbooks declaring the same field with different flags (shared/result-fields.ts, composition/cli.ts, commands/run.ts use all bundles); (2) grouped finish merges accepted result field values between tasks (application/signal-tasks.ts). align-gen-measures: (3) the sidebar Atelier Impact score disappeared; (4) search no longer finds archived Atelier Impact summaries (model/search.ts); (5) PlanMeasure is no longer exported from software-atelier/playbooks. align-gen-awaited: (6) unused second names in the awaited record contract (settled, answer, answerText, readReplies, ask userRequest/request)."
         }
       },
       {
@@ -641,7 +585,9 @@
         "status": "pending",
         "role": "reviewer",
         "dependsOn": [
-          "align-gen-measures"
+          "align-gen-measures",
+          "align-gen-tasks",
+          "align-gen-awaited"
         ],
         "carriesOut": [
           "problem-code-and-domain"
@@ -651,9 +597,33 @@
           "A Playbook without questions, measures, or checks meets no field named after them.",
           "The moves changed no behavior, and every finding is named with its step."
         ],
+        "result": {
+          "next": "Fix all six, then review align-glossary to align-gen-measures again with a fresh reviewer. Found clean: program import rules, spawned files, browser and binary build, step checks, settle rules. Upgraded copy keeps tasks, checks, executions, measures. Not tried: live controller and browser session.",
+          "changes": {
+            "files": [],
+            "fileCount": 0,
+            "artifacts": [],
+            "size": 0
+          },
+          "taskId": "sig-5f1384ae.1"
+        },
+        "findings": {
+          "from": "align-review-generic",
+          "text": "Independent review found six issues. align-gen-tasks: (1) result field CLI options collide across Playbooks declaring the same field with different flags (shared/result-fields.ts, composition/cli.ts, commands/run.ts use all bundles); (2) grouped finish merges accepted result field values between tasks (application/signal-tasks.ts). align-gen-measures: (3) the sidebar Atelier Impact score disappeared; (4) search no longer finds archived Atelier Impact summaries (model/search.ts); (5) PlanMeasure is no longer exported from software-atelier/playbooks. align-gen-awaited: (6) unused second names in the awaited record contract (settled, answer, answerText, readReplies, ask userRequest/request)."
+        },
         "rounds": {
           "max": 3,
-          "sent": []
+          "sent": [
+            {
+              "at": "2026-12-29T22:07:18.696Z",
+              "text": "Independent review found six issues. align-gen-tasks: (1) result field CLI options collide across Playbooks declaring the same field with different flags (shared/result-fields.ts, composition/cli.ts, commands/run.ts use all bundles); (2) grouped finish merges accepted result field values between tasks (application/signal-tasks.ts). align-gen-measures: (3) the sidebar Atelier Impact score disappeared; (4) search no longer finds archived Atelier Impact summaries (model/search.ts); (5) PlanMeasure is no longer exported from software-atelier/playbooks. align-gen-awaited: (6) unused second names in the awaited record contract (settled, answer, answerText, readReplies, ask userRequest/request).",
+              "about": [
+                "align-gen-tasks",
+                "align-gen-measures",
+                "align-gen-awaited"
+              ]
+            }
+          ]
         }
       },
       {
@@ -1492,7 +1462,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-29T20:17:19.943Z"
+    "updatedAt": "2026-12-29T22:07:18.696Z"
   },
-  "updatedAt": "2026-12-29T20:17:20.069Z"
+  "updatedAt": "2026-12-29T22:07:18.760Z"
 }

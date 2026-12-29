@@ -21,7 +21,7 @@ import {
   unknownCommand,
 } from "../shared/command-line.ts";
 import { OPTIONS, type Values } from "../shared/options.ts";
-import { resultFieldsOf } from "../shared/result-fields.ts";
+import { resultOptionsOf } from "../shared/result-fields.ts";
 import { helpText } from "./help.ts";
 
 const DEFAULT_PORT = 4173;
@@ -62,7 +62,7 @@ export async function runCli(
 ): Promise<void> {
   const [command, ...rest] = argv;
   const playbooks = options.playbooks ?? [];
-  const help = () => helpText(resultFieldsOf(playbooks));
+  const help = () => helpText(resultOptionsOf(playbooks));
 
   if (command === "--skill") {
     const { values } = parseArgs({
@@ -90,10 +90,8 @@ export async function runCli(
     parseArgs({
       options: {
         ...Object.fromEntries(
-          resultFieldsOf(bundles).flatMap(({ option }) =>
-            option
-              ? [[option.name, { type: "string", multiple: true } as const]]
-              : [],
+          resultOptionsOf(bundles).map(
+            ({ name }) => [name, { type: "string", multiple: true }] as const,
           ),
         ),
         ...OPTIONS.options,
