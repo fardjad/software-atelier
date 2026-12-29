@@ -1,0 +1,22 @@
+{
+  "id": "cmt-6b1f222f",
+  "phase": "plan",
+  "target": {
+    "kind": "page",
+    "id": "release-0-3-0",
+    "label": "Plan the release of version 0.3.0"
+  },
+  "author": "human",
+  "body": "Archive this too in the last iteration (add it to the last archived iteration)",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "urlPath": "/initiatives/software-atelier/pages/release-0-3-0"
+  },
+  "createdAt": "2026-12-28T23:03:08.575Z",
+  "signalId": "sig-e22c0e97",
+  "resolutionNote": "Added page `release-0-3-0` to the last archived iteration (`iter-24cbc168`, #10, now \"Iteration #10 (3 pages)\"), recorded its measure `meas-release-0-3-0-20261228` in the iteration artifacts, and removed the page from the active Plan phase. Drift stays at 0; validation has only the expected warning for this still-open comment, which resolves on completion.",
+  "resolvedAt": "2026-12-28T23:08:14.449Z",
+  "handledBy": "editor"
+}

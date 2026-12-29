@@ -1,0 +1,38 @@
+{
+  "id": "q-9dd741f6",
+  "collection": "questions",
+  "data": {
+    "id": "q-9dd741f6",
+    "phase": "discuss",
+    "title": "GitHub Actions access to check the 0.3.0 release workflow run",
+    "prompt": "Commit `79c2390` (\"Prepare release 0.3.0\", which sets `package.json` to `0.3.0`) is already pushed to `origin/main`, and the go-ahead decision `push-0-3-0-after-the-plan` is accepted.\n\nHowever:\n- `npm view software-atelier version` still returns `0.2.0`.\n- `git ls-remote --tags origin` does not show `v0.3.0` yet.\n- `gh auth status` reports that GitHub CLI is not logged in (`fardjad/software-atelier` is private, so unauthenticated API calls return 404).\n\nCould you either authenticate `gh` (`gh auth login`) so I can inspect the `.github/workflows/publish.yml` run and wait for/report its result, or share the workflow run status/result (e.g. if it is waiting for `npm` environment approval or failed)?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "option-1",
+        "label": "`gh` is now authenticated — check the workflow run",
+        "description": "I logged in with `gh auth login` (or triggered/approved the workflow); check the run again.",
+        "recommended": true
+      },
+      {
+        "id": "option-2",
+        "label": "Let me paste the workflow run result / status",
+        "description": "You will write the run URL/result or instructions in the text box."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "option-1"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-28T21:55:56.762Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-28T21:55:10.190Z",
+    "updatedAt": "2026-12-28T21:55:56.762Z",
+    "askedIn": "agent"
+  },
+  "updatedAt": "2026-12-28T21:55:56.802Z"
+}

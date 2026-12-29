@@ -1,0 +1,29 @@
+{
+  "id": "cmt-e7cff15d",
+  "phase": "plan",
+  "target": {
+    "kind": "ui-element",
+    "id": "[data-atelier-component=\"build-report\"]",
+    "label": "build-report",
+    "selector": "[data-atelier-component=\"build-report\"]"
+  },
+  "author": "human",
+  "body": "Markdown here is not rendered correctly",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": true,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/release-0-3-0",
+    "targetExcerpt": "Build report: Partly done12/28/2026, 10:15:00 PMThe release preparation for 0.3.0 is complete and all four plan checks pass (full test suite",
+    "viewport": {
+      "width": 3056,
+      "height": 1628
+    }
+  },
+  "createdAt": "2026-12-28T21:57:21.742Z",
+  "signalId": "sig-7f8b7489",
+  "resolutionNote": "Updated BuildReportBlock in src/playbooks/hyperagentic/client.tsx to render report.summary, check result details, and list items (remainingWork, blockers, deviations) with MarkdownViewer instead of plain text. Verified with bun run typecheck, bun run check, and confirmed http://localhost:4173 responds with HTTP 200.",
+  "resolvedAt": "2026-12-28T22:01:23.433Z",
+  "handledBy": "implementer"
+}

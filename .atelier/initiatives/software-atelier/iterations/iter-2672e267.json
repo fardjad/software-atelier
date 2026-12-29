@@ -1,0 +1,115 @@
+{
+  "id": "iter-2672e267",
+  "number": 11,
+  "closedAt": "2026-12-29T01:11:30.442Z",
+  "summary": "Iteration #11 (3 pages)",
+  "pagesByPhase": {
+    "discover": [
+      {
+        "slug": "problem-reload-misses-skill",
+        "phase": "discover",
+        "pageType": "problem-brief",
+        "title": "A reload sometimes misses a new skill",
+        "summary": "Seen in 2 of 36 reloads under heavy load. One cause is found and corrected.",
+        "body": "You can reload an agent so that it finds new skills and servers and keeps its context. Under heavy load, the skill or the tools of a new server were missing after 2 of 36 reloads.\n\n## Example\n\nYou add a skill for commit messages and click **Reload**. The agent works on without it, and nothing says so. A second reload finds it.\n\n## What we know\n\n- One cause was found and is corrected. Atelier saved the skills and tools it found with calls that could overtake each other, so an older, empty list could replace the new one. The controller now sends one save after the other.\n- Before the correction, 5 of 576 runs under load lost the new skill from the saved list. With it, none of 480 runs did.\n- The first sightings (a request without the skill) can come from the test: when the computer is busy, the first task needs a second request, and the test read that one as the request after the reload. The test now picks the right request.\n- No run showed an agent that lacked the skill after its reload.\n- The log of a failed run is `/tmp/atelier-reload-stale-save.log` until the computer restarts.\n\n## Continue\n\nThe options and the decision are in [Make a reload reliable](page:solution-reload-misses-skill)."
+      }
+    ],
+    "discuss": [
+      {
+        "slug": "solution-reload-misses-skill",
+        "phase": "discuss",
+        "pageType": "note",
+        "title": "Make a reload reliable",
+        "summary": "Find the cause, or check the result of a reload.",
+        "body": "Solves [A reload sometimes misses a new skill](page:problem-reload-misses-skill).\n\n[[hyperagentic:question:q-reload-misses-skill]]\n\n## Decision\n\n[Find the cause of reloads that miss a skill](/initiatives/software-atelier/views/decisions#record-find-the-cause-of-reloads-that-miss-a-skill). The work is done in commit `14e2a63`. Atelier now saves what a reload found one call after the other, so an older list cannot replace a newer one. [The problem page](page:problem-reload-misses-skill) says what was measured.\n\n## What is already decided\n\n- [Manage running agents in the browser](/initiatives/software-atelier/views/decisions#record-manage-running-agents-in-the-browser)\n- [Each agent has its own skills and tools](/initiatives/software-atelier/views/decisions#record-each-agent-has-its-own-skills-and-tools)\n\n## Options\n\n| Option | What it does | Cost |\n| --- | --- | --- |\n| Find the cause | Run the test many times under load, with a log of each step of the reload, until it fails | Unknown, but the result is certain |\n| Check after each reload | Atelier compares what the agent loaded with what should be there, and reloads once more | Small, but it hides the cause |\n| Leave it | A second reload helps | None |"
+      }
+    ],
+    "plan": [
+      {
+        "slug": "plan-reload-misses-skill",
+        "phase": "plan",
+        "pageType": "executable-plan",
+        "title": "Plan the correction of reloads that miss a skill",
+        "summary": "Run the reload test under load until it fails, correct the cause, and review the correction.",
+        "body": "Solves [A reload sometimes misses a new skill](page:problem-reload-misses-skill). Follows [Make a reload reliable](page:solution-reload-misses-skill) and [Find the cause of reloads that miss a skill](/initiatives/software-atelier/views/decisions#record-find-the-cause-of-reloads-that-miss-a-skill).\n\n## Intent & Scope\n\nFind why a reload sometimes leaves out a new skill or the tools of a new server, and correct that cause.\n\n**Example:** you add a skill for commit messages and click **Reload** once. The agent has the skill, also when the computer is busy.\n\n## Explicit Constraints & Non-Goals\n\n- No second reload that hides the cause.\n- No correction before a failed run whose log shows the cause.\n- The runs put load on the computer. They end by themselves and leave no processes behind.\n\n## Implementation Slices\n\n1. Log each step of a reload, run the test under load until a reload misses the skill or the tools, and find the cause.\n2. Correct the cause, add a test that fails without the correction, and run the load again.\n3. Review the correction.\n\nThe second step depends on what the first one finds. If the first one cannot make a reload miss, it stops and says what it tried.\n\nThe failure is within reach: in a trial with 48 copies of the test at once, 2 of 144 runs sent a request without the new skill. Other runs failed only because they ran out of time, so the steps count only runs where the log or the check shows that the skill or the tools were missing.\n\n## Documentation Impact\n\nNone is expected, because a reload should only do what it already promises. The second step checks this.\n\n## Deterministic Verification Checks\n\nEach step runs the tests of what it changes. The full test suite and the strict validation of the workspace run once, before the build report."
+      }
+    ]
+  },
+  "phaseSnapshots": [
+    {
+      "id": "discover",
+      "label": "1. Discover",
+      "order": 10
+    },
+    {
+      "id": "discuss",
+      "label": "2. Discuss",
+      "order": 20,
+      "connectorLabel": "leads to decisions"
+    },
+    {
+      "id": "model",
+      "label": "3. Model",
+      "order": 30,
+      "connectorLabel": "leads to a model"
+    },
+    {
+      "id": "plan",
+      "label": "4. Plan",
+      "order": 40,
+      "connectorLabel": "leads to a plan"
+    }
+  ],
+  "collections": {
+    "decisions": [
+      "each-agent-has-its-own-skills-and-tools",
+      "manage-running-agents-in-the-browser",
+      "find-the-cause-of-reloads-that-miss-a-skill"
+    ],
+    "diagrams": []
+  },
+  "artifacts": {
+    "executedStepTitles": [
+      "Run the reload test under load until it fails, and find the cause",
+      "Correct the cause of the missed reload",
+      "Review the correction of the reload"
+    ],
+    "chains": [
+      {
+        "problem": "problem-reload-misses-skill",
+        "pages": [
+          "problem-reload-misses-skill",
+          "solution-reload-misses-skill"
+        ],
+        "decisions": [
+          {
+            "id": "find-the-cause-of-reloads-that-miss-a-skill",
+            "title": "Find the cause of reloads that miss a skill",
+            "verdict": "The test for a reload runs under load, with a log of each step, until it fails. Then the cause is corrected. Atelier does not hide it with a second reload."
+          }
+        ],
+        "steps": [
+          {
+            "id": "reload-reproduce",
+            "title": "Run the reload test under load until it fails, and find the cause"
+          },
+          {
+            "id": "reload-fix",
+            "title": "Correct the cause of the missed reload"
+          },
+          {
+            "id": "reload-review",
+            "title": "Review the correction of the reload"
+          }
+        ]
+      }
+    ],
+    "measures": [
+      "meas-reload-under-load-20261229",
+      "meas-reload-in-use-20261229"
+    ],
+    "reportStatus": "passed",
+    "reportSummary": "Plan completed: all three steps (reload-reproduce, reload-fix, reload-review) are done and all four final checks passed. The cause was a stale-save race in `saveFound` in `src/infrastructure/agents/controller.ts`: it sent `found` saves without waiting for each other, and the app applies them under `WorkspaceLock`, whose retries are unordered, so an older `{\"skills\":[]}` could replace a newer `[\"fresh\"]` (the same code path saves servers/tools). Before the correction, 720 load runs (48 at once, 16 cores, LIMIT 120s, patience 90s) produced 5 natural misses of the new skill from the saved list in the 576 runs with a 180s claim; the 144 normal-3s-claim runs had no natural miss, and no run naturally missed saved tools (missing tools were only shown by a forced reordering simulation). The other failures were 14 wrong-request test faults, 5 timeouts, and 7 claim expiries, all explained. After the correction, 480 of 480 load runs passed without a miss, and a new load-free test fails without the fix and passes with it. Unexplained: no run showed an agent's next request actually missing the skill or tools after a successful reload; apparent misses occurred when the first task took a second request and the test treated it as the post-reload request, so the original 2-of-36 sighting was probably that test fault, but this is not proven. Also out of scope/uncovered: a reload with no instance running updates no saved skills. Changes are uncommitted."
+  },
+  "impactSummary": "All 4 Core vs. Embedded Playbook architectural fitness measures passed: 0 Hyperagentic refs in Core, custom 2-phase RFC Playbook E2E passed with 0 Core edits, all 7 Hyperagentic collections verified via uniform atelier record CLI (outline 3193 bytes), and real v1 .atelier/ workspace auto-migrated cleanly to v2.0.0 with 0 errors and 0 warnings."
+}

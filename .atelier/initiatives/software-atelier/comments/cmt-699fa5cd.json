@@ -1,0 +1,30 @@
+{
+  "id": "cmt-699fa5cd",
+  "phase": "plan",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my7vbzcs",
+    "label": "\"Build report: Partly done 12/28/2026, 11:46:33 P…\" (Build report: Partly done)",
+    "selector": "[data-atelier-component=\"build-report\"]",
+    "textSelection": {
+      "quote": "Build report: Partly done 12/28/2026, 11:46:33 PM Release 0.3.0 was prepared, reviewed, pushed to origin/main (9a79902, matching origin/main), and published. The push happened after the user's go-ahead in the accepted decision push-0-3-0-after-the-plan. GitHub Actions workflow run 52400037409 (Release, https://github.com/fardjad/software-atelier/actions/runs/52400037409) succeeded in all jobs: det",
+      "containerComponent": "build-report",
+      "heading": "Build report: Partly done"
+    }
+  },
+  "author": "human",
+  "body": "Is the report up to date?",
+  "status": "resolved",
+  "context": {
+    "phase": "plan",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/release-0-3-0",
+    "targetExcerpt": "Build report: Partly done 12/28/2026, 11:46:33 PM Release 0.3.0 was prepared, reviewed, pushed to origin/main (9a79902, matching origin/main), and published. The push happened after the user's go-ahead in the accepted decision push-0-3-0-after-the-plan. GitHub Actions workflow run 52400037409 (Release, https://github.com/fardjad/software-atelier/actions/runs/52400037409) succeeded in all jobs: det"
+  },
+  "createdAt": "2026-12-28T22:48:19.944Z",
+  "signalId": "sig-2b07649f",
+  "resolutionNote": "Yes, the final report matches the current state: `9a79902` is HEAD and `origin/main`, all six plan steps are done, npm latest is `0.3.0`, GitHub Release `v0.3.0` has the 6 archives and `checksums.txt`, and workflow run `52400037409` succeeded in `detect`, `npm`, and `binaries`. Re-running validation gives the same 13 pages / 457 records, typecheck and `bun run check` pass, and the `src/agent-instances.test.ts:368` failure still reproduces with the same `OTHER=kept` truncation, so `partial` remains accurate. Note that this final report update is only in the local working tree; commit `9a79902` still contains the earlier blocked report.",
+  "resolvedAt": "2026-12-28T22:49:05.811Z",
+  "handledBy": "editor"
+}

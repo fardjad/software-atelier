@@ -2,376 +2,226 @@
   "id": "default",
   "collection": "plan",
   "data": {
-    "title": "Plan the release of version 0.3.0",
-    "intent": "Release version 0.3.0: push the commits on this machine, set `version` in `package.json` to 0.3.0, and let `.github/workflows/publish.yml` publish to npm and create the GitHub Release `v0.3.0`. The user already gave the separate go-ahead in the accepted decision `push-0-3-0-after-the-plan`: when the checks of this plan pass, `release-push-and-publish` pushes to `main` and watches the release without another question.",
+    "title": "Plan the correction of reloads that miss a skill",
+    "intent": "Find why a reload of an agent sometimes leaves out a new skill or the tools of a new MCP server, and correct that cause. The accepted decision `find-the-cause-of-reloads-that-miss-a-skill` asks to run the reload test under load, with a log of each step, until it fails. A failure counts here if a reload missed the skill or the tools.",
     "constraints": [
-      "No push, npm publish, or tag until the checks of this plan pass; the accepted decision `push-0-3-0-after-the-plan` is the user's separate go-ahead to push then without another question.",
-      "Before pushing: check for sensitive data, try the upgrade on a workspace from version 0.2.0, and write release notes about the new names.",
+      "Atelier does not hide the problem with a second reload. A correction removes the cause, such as by reloading only when Pi can do it. Checking what was loaded and then reloading again does not count.",
+      "No correction before a failing run whose log shows the cause.",
+      "Load runs end by themselves, with a command timeout of at least 600s for each batch, and leave no processes behind.",
       "Never read or print real `.env` files or other secrets.",
-      "Keep the verdict of a replaced decision; the replacement is `plan-release-0-3-0`.",
       "Do not change the steps of other problems."
     ],
     "invariants": [
-      "Intermediate implementation steps run scoped tests, typecheck, check, and strict workspace validation; the full `bun test` suite runs once in the final report, with a command timeout of at least 600s (never 120s).",
-      "A workspace from version 0.2.0 opens in 0.3.0 only through the upgrade prompt and the instructions in it.",
-      "Files that are pushed and files that are published contain no secrets and no local `.env` files."
+      "A reload keeps the conversation of the agent.",
+      "A reload that was asked for while an agent works still happens after its work.",
+      "The steps run only the tests of what they change, `bun run typecheck`, and `bun run check`; the full `bun test` suite runs once in the final report, with a command timeout of at least 600s (never 120s)."
     ],
-    "steps": [
+    "steps": [],
+    "archivedSteps": [
       {
-        "id": "release-checks",
-        "title": "Check for sensitive data",
-        "description": "Check the files that would be pushed and published for sensitive data: tracked `.env` files, keys, tokens, and personal paths. Report what was found without printing any secret. No push and no publish in this step.",
+        "id": "reload-reproduce",
+        "title": "Run the reload test under load until it fails, and find the cause",
+        "description": "Add a temporary log of each step of a reload, turned on only for this investigation: in the controller (`reload` sent or put off, the servers it saw, what it saved) and in the instance (reload received, start and end of the `/atelier-reload` prompt, whether Pi ran the reload or skipped or failed it, the skills and servers it then has, the instructions and tools in the next request). The log goes to a file, also while the instance is idle: an `entry` from an idle instance is dropped, and warnings of Pi only reach the drawn console. Put the file outside the project and outside the temporary folders of the test, which are deleted after each run, such as directly in the system temp folder, and keep the log of a failed run. The log, and any delay that you add, do nothing unless an environment variable is set, because agents that start while you work load the same files.\n\nThen run `bun test src/agent-manage.test.ts -t \"a reload keeps the context and finds a new skill and server\"` again and again under load, such as 48 copies at once, until a reload misses the skill or the tools. Run it in batches that end by themselves. A trial on this computer (16 cores, three batches of 48 copies) gave 2 of 144 runs without `About fresh` in the request after the reload.\n\nNot every failure is such a miss, so read the log of each kind:\n- In the trial, 20 runs ended with `Never happened: done`. A busy computer alone can cause a time-out, but a skipped reload can also end in one (`Never happened: the skill`). For the load runs, raise `LIMIT` of the test and the patience in `src/testing/agent-harness.ts`, and restore them afterwards. This test uses `realInstances()`, which sets `patienceMs` to `15_000`, so raise that value: the initial `4000` has no effect here.\n- One run failed where the saved tools are compared, with no saved skills. The test waits there for the tools of `wiki`, but not for the saved skills, which are saved by a call of their own. Make it wait for both, and keep this change.\n\nLeads from reading the code, none of them confirmed:\n1. `handleReloadCommand` of Pi returns without a reload while a response streams or a compaction runs, and it catches errors of the reload. `instance.ts` then sees no error, and the controller has already set `instance.loaded`.\n2. `AgentSession.prompt` of Pi puts a prompt off and returns at once while it emits `agent_settled`, so `/atelier-reload` may run later than `instance.ts` thinks.\n3. Pi connects MCP servers in the background after a reload, and the next request waits at most 10 s for direct servers.\n4. `act(\"reload\")` in the controller does not await `openServers`, and each change of the servers saves the found tools on its own.\n\nA missing skill and missing tools may have different causes. If 500 runs do not miss, delay the suspected steps one at a time to force the miss. If that does not work either, finish as `failed`, say what you tried, and remove the logging code, because no later step runs. Do not guess a correction. Do not correct the reload in this step, and remove the delays before you finish it.",
         "status": "done",
-        "completedAt": "2026-12-28T21:03:10.819Z",
-        "note": "Checked 1179 git-tracked files, 248 files in `package.json` `files` (`npm pack --dry-run`), and `.atelier/` (1050 non-object files): no tracked `.env` files, no real keys or tokens (only test fixtures, placeholders, and code identifiers), and no real personal paths in tracked or published files (only generic `/home/me` and `/home/you` examples; `/home/far` appears only in gitignored `.atelier/.local/`).",
-        "role": "implementer",
+        "completedAt": "2026-12-29T00:47:37.932Z",
+        "note": "**Cause:** the save of what a reload found can be overtaken by an older one. `saveFound` in `controller.ts` sends `found` calls without waiting for each other. The app applies each under `WorkspaceLock`, which retries after a random pause and keeps no order (in a small script, the later call won 94 of 200 times). The older `{\"skills\":[]}` can then replace `[\"fresh\"]`.\n\n**Log:** `/tmp/atelier-reload-stale-save.log`. The `skills:[]` save is sent at 00:31:22.087 and `[\"fresh\"]` at 00:31:23.788. The answers arrive as `saved found {\"skills\":[\"fresh\"]}` at 24.046 and 24.119, then `saved found {\"skills\":[]}` at 24.327. The instance's `session.reload end` at 23.821 already has the skill, so the step that loses it is the save.\n\n**Runs** (48 copies at once, 16 cores, `LIMIT` 120 s, patience 90 s): 720 in total.\n- 576 had a claim of 180 s. 19 failed: 5 lost the new skill from the saved list (this cause), 9 read the wrong request (test fault) and 5 timed out, on `done`, the workspace lock or an unanswered save.\n- 144 had the normal claim of 3 s. 12 failed: 5 read the wrong request, and in 7 the claim ran out and the instance was removed before the reload, so nothing reported the skill.\n\n**Missing tools:** the same race can explain missing *saved* tools, because `servers` is saved the same way. No load run showed this. I forced it, and the skill case too, by sending the older empty value in place of each newer one (`/tmp/atelier-reload-forced-tools.log`, `/tmp/atelier-reload/forced-skills.log`). This is a simulation of the reordering, not a natural miss.\n\n**Unexplained:** no run showed an agent whose next request lacked the skill or tools after its reload. The failures that looked like that happen when the first task needs a second request, which the test takes for the one after the reload. So the first sighting (2 of 36) was probably this test fault, but that is not proven.\n\nThe logging stays in the code and does nothing unless `ATELIER_RELOAD_LOG` is set. Delays and raised limits are removed, the test now also waits for the saved skills, and `agent-manage.test.ts`, typecheck and check pass. I added the findings to the problem page.",
+        "role": "engineer",
+        "contextGroup": "reload",
         "dependsOn": [],
         "carriesOut": [
-          "problem-old-release"
+          "problem-reload-misses-skill"
         ],
         "acceptance": [
-          "The check covers the tracked files, the files in `package.json` `files`, and `.atelier/`.",
-          "The result names what was found, or says none was found, without printing any secret."
+          "The log of a failed run shows which step of the reload left out the skill or the tools. A miss that was forced with a delay is named as such.",
+          "The result gives the path of this log and the lines that show the cause, the load and the limits, how many runs there were, how many missed the skill or the tools, and how many failed for another reason.",
+          "The result says the cause in terms of the code, how to make it happen, and whether it explains both a missing skill and missing tools. It names what stays unexplained.",
+          "With the log turned off, `bun test src/agent-manage.test.ts`, `bun run typecheck`, and `bun run check` pass, and no added delay or raised limit is left.",
+          "No load process or test process of this step still runs."
         ],
         "result": {
-          "changes": {
-            "files": [],
-            "fileCount": 0,
-            "artifacts": [],
-            "size": 0
-          },
-          "checks": [
-            {
-              "check": "The check covers the tracked files, the files in `package.json` `files`, and `.atelier/`.",
-              "result": "passed"
-            },
-            {
-              "check": "The result names what was found, or says none was found, without printing any secret.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-e6c5d16f.1"
-        }
-      },
-      {
-        "id": "release-upgrade-trial",
-        "title": "Try the upgrade on a workspace from 0.2.0",
-        "description": "Create a workspace from version 0.2.0 (from the `v0.2.0` tag or an existing copy) in a temporary folder, open it with this version of Atelier, and follow the upgrade prompt as a coding agent would. Report every gap in the prompt or the instructions.",
-        "status": "done",
-        "completedAt": "2026-12-28T21:04:43.300Z",
-        "note": "Extracted `.atelier/` from tag `v0.2.0` into a temporary folder, triggered the upgrade prompt, and followed all Core (v2–v7) and Hyperagentic (v2–v5) instructions; `validate --strict` passed (22 pages, 241 records, 4 inline Mermaid blocks, 0 errors, 0 warnings) and `role list` / `impact get` succeeded, leaving the repo and `.atelier/` unchanged. The prompt and instructions were sufficient with no blocking gaps; one minor clarity gap is that Core v7 names `urlPath`, `selector`, and `containerComponent` in `comments/*.json` without noting they are nested under `context.urlPath`, `target.selector`, and `target.containerComponent`.",
-        "role": "implementer",
-        "dependsOn": [
-          "release-checks"
-        ],
-        "carriesOut": [
-          "problem-old-release"
-        ],
-        "acceptance": [
-          "The trial runs in a temporary folder and leaves the repository and `.atelier/` unchanged.",
-          "The result says whether the upgrade prompt and its instructions were enough, and names every gap."
-        ],
-        "result": {
-          "changes": {
-            "files": [],
-            "fileCount": 0,
-            "artifacts": [],
-            "size": 0
-          },
-          "checks": [
-            {
-              "check": "The trial runs in a temporary folder and leaves the repository and `.atelier/` unchanged.",
-              "result": "passed"
-            },
-            {
-              "check": "The result says whether the upgrade prompt and its instructions were enough, and names every gap.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-e6c5d16f.2"
-        }
-      },
-      {
-        "id": "release-notes",
-        "title": "Write the release notes about the new names",
-        "description": "Write the release notes for 0.3.0: the new names and commands, the upgrade gate, and what changed since 0.2.0. Save them in the repository where the release uses them, or say where they are.",
-        "status": "done",
-        "completedAt": "2026-12-28T21:05:55.399Z",
-        "note": "Wrote the 0.3.0 release notes in CHANGELOG.md covering the new names and commands, text output default, the upgrade gate with links to docs/user/how-to/upgrade-a-workspace.md, and major changes since 0.2.0. Verified with bun run check and bun test src/names.test.ts (76/76 passed).",
-        "role": "implementer",
-        "dependsOn": [
-          "release-checks"
-        ],
-        "carriesOut": [
-          "problem-old-release"
-        ],
-        "acceptance": [
-          "The notes name the new names and commands, the upgrade gate, and where to find the upgrade instructions.",
-          "`bun run check` passes for the changed files."
-        ],
-        "result": {
-          "next": "The 0.3.0 release notes are in CHANGELOG.md at the repository root. Note that .github/workflows/publish.yml still uses --generate-notes for the GitHub Release.",
+          "next": "Fix: make `found` saves apply in the order they were sent (controller `saveFound`, or hub `found` in hub.ts). Lock order is not FIFO, and hub.ts already works around the same thing for `setActiveAgents` with `connection.saving`. A test without load: make the older save arrive last.\n\nThe test also needs fixing: in `a reload keeps the context…`, `service.requests[1]` assumes the first task took one request. Pick the \"Who am I\" request instead. For load runs, also raise `claimForMs` (SLOWER = 3 s), otherwise claims expire.\n\nNot covered by the fix: a reload with no instance running updates no saved skills.\n\nRemove the temporary logging when done: `src/infrastructure/agents/reload-log.ts` (untracked) and the `reloadLog`/`logState`/`wrapReload` code in controller.ts and pi/instance.ts. Load scripts are in `/tmp/atelier-reload/` (`run.sh <name> 48`, memory capped at 18 GB); they are lost on reboot, and batch.sh still sets `RELOAD_CLAIM_MS`, which the test no longer reads.",
           "changes": {
             "files": [
-              "CHANGELOG.md"
+              "src/agent-manage.test.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/testing/agent-harness.ts"
             ],
-            "fileCount": 1,
-            "artifacts": [],
-            "size": 5195
-          },
-          "checks": [
-            {
-              "check": "The notes name the new names and commands, the upgrade gate, and where to find the upgrade instructions.",
-              "result": "passed"
-            },
-            {
-              "check": "`bun run check` passes for the changed files.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-e6c5d16f.3"
-        }
-      },
-      {
-        "id": "release-version",
-        "title": "Prepare the 0.3.0 version without pushing",
-        "description": "Set `version` in `package.json` to 0.3.0. Check that the data versions of Core and of the embedded Playbook are higher and that the upgrade instructions are complete in `src/application/core-upgrades.ts` and `src/playbooks/hyperagentic/upgrades.ts`. Run the local checks from `docs/maintainers/how-to/releasing.md`: `bun run check`, `bun run typecheck`, the scoped tests of the changed files, and `npm pack --dry-run`. Do not push and do not publish.",
-        "status": "done",
-        "completedAt": "2026-12-28T21:21:38.005Z",
-        "note": "Fixed `src/infrastructure/agents/controller.ts` so an instance's initial `\"skills\"` report updates its `context.key` (when `instance.context` was already created before startup skills loaded) instead of invalidating its context after its first task. Verified `package.json` is at `0.3.0`, `bun test src/agent-setup.test.ts` (9/9), full `bun test` (688/688), `bun run check`, `bun run typecheck`, and `npm pack --dry-run` all pass with nothing pushed or published.",
-        "role": "implementer",
-        "dependsOn": [
-          "release-upgrade-trial",
-          "release-notes"
-        ],
-        "carriesOut": [
-          "problem-old-release"
-        ],
-        "acceptance": [
-          "`package.json` has `version` 0.3.0.",
-          "`bun run check`, `bun run typecheck`, and `npm pack --dry-run` pass.",
-          "Nothing was pushed and nothing was published."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "src/infrastructure/agents/controller.ts"
-            ],
-            "fileCount": 1,
+            "fileCount": 4,
             "artifacts": [
-              "page:problem-sent-agent-project-files",
-              "page:solution-sent-agent-project-files",
-              "record:chains:chain-problem-sent-agent-project-files",
-              "record:questions:q-sent-agent-project-files"
+              "page:problem-reload-misses-skill"
             ],
-            "size": 8685
+            "size": 4557
           },
           "checks": [
             {
-              "check": "`package.json` has `version` 0.3.0.",
+              "check": "The log of a failed run shows which step of the reload left out the skill or the tools. A miss that was forced with a delay is named as such.",
               "result": "passed"
             },
             {
-              "check": "`bun run check`, `bun run typecheck`, and `npm pack --dry-run` pass.",
+              "check": "The result gives the path of this log and the lines that show the cause, the load and the limits, how many runs there were, how many missed the skill or the tools, and how many failed for another reason.",
               "result": "passed"
             },
             {
-              "check": "Nothing was pushed and nothing was published.",
+              "check": "The result says the cause in terms of the code, how to make it happen, and whether it explains both a missing skill and missing tools. It names what stays unexplained.",
+              "result": "passed"
+            },
+            {
+              "check": "With the log turned off, `bun test src/agent-manage.test.ts`, `bun run typecheck`, and `bun run check` pass, and no added delay or raised limit is left.",
+              "result": "passed"
+            },
+            {
+              "check": "No load process or test process of this step still runs.",
               "result": "passed"
             }
           ],
-          "taskId": "sig-e2e19151.1"
-        }
+          "taskId": "sig-18cb8c6f.1"
+        },
+        "inIteration": true,
+        "planInIteration": true
       },
       {
-        "id": "release-review",
-        "title": "Review the release preparation",
-        "description": "A fresh reviewer checks the steps before: the sensitive data check, the upgrade trial, the release notes, and the version change. Find problems that would break 0.3.0 for a user or that are not met by the decision.",
+        "id": "reload-fix",
+        "title": "Correct the cause of the missed reload",
+        "description": "Correct the cause that `reload-reproduce` found, without a second reload that hides it. Add a test that forces the order of events that failed, without relying on load, so that it fails without the correction. Then run the reload test again with the same number of copies at once and the same raised limits, and restore the limits afterwards. Remove the code of the temporary log, but keep the log file of the failed run, which `reload-review` reads. Keep a log line only if it tells the user that a reload did not happen. If `src/agent-instances.test.ts` fails because of variables that the shell passes on, run the tests again with only PATH, HOME, and TERM. If the cause can only be corrected in Pi itself, or the correction changes what the user sees or does, ask the user first.",
         "status": "done",
-        "completedAt": "2026-12-28T21:26:18.883Z",
-        "note": "The release preparation meets Plan the release of 0.3.0 (and Push 0.3.0 after the plan without asking again): the earlier blocking `bun test` failure in `release-version` is fixed in `src/infrastructure/agents/controller.ts` (initial `\"skills\"` report updates `instance.context.key` via `reportedSkills`), and `bun run check`, `bun run typecheck`, full `bun test` (688/688 pass, including `src/agent-setup.test.ts`), `npm pack --dry-run` (`software-atelier-0.3.0.tgz`, 248 files, no `.env`/`.atelier`), and `bun run check:binary` (8/8 pass) all succeed with nothing pushed or published. All four prior steps (`release-checks`, `release-upgrade-trial`, `release-notes`, `release-version`) have no blocking problems. Minor items that can stay: Core v7 instructions in `src/application/core-upgrades.ts` do not note that `urlPath`, `selector`, and `containerComponent` are nested under `context`/`target` in `comments/*.json` (`release-upgrade-trial`), and `.github/workflows/publish.yml` still uses `--generate-notes` for the GitHub Release (`release-notes`).",
+        "completedAt": "2026-12-29T00:57:24.475Z",
+        "note": "The controller now saves what it found one call after the other (`saveFound` in `controller.ts`), so an older list can no longer replace a newer one. A new test, `what an earlier report found never replaces a later one`, fails without this change and passes with it, and 480 of 480 load runs passed, against 5 lost skills in 576 before (48 at once, `LIMIT` 120 s, patience 90 s, claim 180 s).\n\nI chose the controller over the app because waiting for each answer keeps the order without depending on how the app takes the workspace lock. No run missed the saved tools even before, so for tools only the shared code path and the new test (which uses skills) show the correction. I also fixed the reload test so it reads the request after the reload, removed the temporary log and raised limits, and updated the problem page; the documentation on reload is still right.",
+        "role": "engineer",
+        "contextGroup": "reload",
+        "dependsOn": [
+          "reload-reproduce"
+        ],
+        "carriesOut": [
+          "problem-reload-misses-skill"
+        ],
+        "acceptance": [
+          "The cause is corrected, and Atelier does not check the result and reload again.",
+          "A test reproduces the cause without load. It fails without the correction and passes with it.",
+          "Under the same load and limits, no run misses the skill or the tools in at least 300 runs that get as far as these checks, or in three times the runs for each miss before the correction, if that is more. If there was no miss without a delay, 300 runs are enough, and the result says that only the new test shows that the correction works. The result explains every other failure.",
+          "The code of the temporary log and the raised limits are gone, the log file of the failed run is still there, and no load process still runs.",
+          "Documentation that describes reload is still right, or is updated.",
+          "`bun test src/agent-*.test.ts src/controller.test.ts src/infrastructure/agents`, `bun run typecheck`, and `bun run check` pass."
+        ],
+        "result": {
+          "next": "Changed: src/agent-manage.test.ts and src/infrastructure/agents/controller.ts (not committed). `reload-log.ts`, pi/instance.ts and agent-harness.ts are back to HEAD. The failed run's log is `/tmp/atelier-reload-stale-save.log`; load scripts are in `/tmp/atelier-reload/`.\n\n`agent-instances.test.ts > starts without keys and settings that are not for it` fails with the shell's variables; with only PATH, HOME and TERM all 176 tests pass.\n\nNot covered: a reload with no instance running updates no saved skills.",
+          "changes": {
+            "files": [
+              "src/agent-manage.test.ts",
+              "src/infrastructure/agents/controller.ts",
+              "src/infrastructure/agents/pi/instance.ts",
+              "src/infrastructure/agents/reload-log.ts"
+            ],
+            "fileCount": 4,
+            "artifacts": [
+              "page:problem-reload-misses-skill"
+            ],
+            "size": 14234
+          },
+          "checks": [
+            {
+              "check": "The cause is corrected, and Atelier does not check the result and reload again.",
+              "result": "passed"
+            },
+            {
+              "check": "A test reproduces the cause without load. It fails without the correction and passes with it.",
+              "result": "passed"
+            },
+            {
+              "check": "Under the same load and limits, no run misses the skill or the tools in at least 300 runs that get as far as these checks, or in three times the runs for each miss before the correction, if that is more. If there was no miss without a delay, 300 runs are enough, and the result says that only the new test shows that the correction works. The result explains every other failure.",
+              "result": "passed"
+            },
+            {
+              "check": "The code of the temporary log and the raised limits are gone, the log file of the failed run is still there, and no load process still runs.",
+              "result": "passed"
+            },
+            {
+              "check": "Documentation that describes reload is still right, or is updated.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun test src/agent-*.test.ts src/controller.test.ts src/infrastructure/agents`, `bun run typecheck`, and `bun run check` pass.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-18cb8c6f.2"
+        },
+        "inIteration": true,
+        "planInIteration": true
+      },
+      {
+        "id": "reload-review",
+        "title": "Review the correction of the reload",
+        "description": "Review the changes of `reload-reproduce` and `reload-fix`. Read the log of the failed run at the path in the result of `reload-reproduce`. Check that it supports the cause, that the correction removes it and does not only make it rarer, and that it opens no new race: a reload while the agent works or compacts, two reloads in a row, a task that arrives during a reload, and a reload after a login or a change of trust. To see the new test fail without the correction, use a copy of the project, so that the project files stay as they are.",
+        "status": "done",
+        "completedAt": "2026-12-29T00:59:42.873Z",
+        "note": "Reviewed reload-reproduce and reload-fix: /tmp/atelier-reload-stale-save.log confirms that an earlier `{\"skills\":[]}` save completed after `[\"fresh\"]`, and serializing `saveFound` in src/infrastructure/agents/controller.ts removes the race without hiding it behind a second reload. Confirmed in a temporary copy without the controller change that `what an earlier report found never replaces a later one` fails with `[\"old\"]` instead of `[\"new\"]`, while all 12 tests in src/agent-manage.test.ts, typecheck, and check pass with it. Checked reload while working/compacting, two reloads in a row, a task arriving during reload, and reload after login or trust change—no new race was introduced, and no temporary logging, delay, or raised limit remains.",
         "role": "reviewer",
         "dependsOn": [
-          "release-checks",
-          "release-upgrade-trial",
-          "release-notes",
-          "release-version"
+          "reload-reproduce",
+          "reload-fix"
         ],
         "carriesOut": [
-          "problem-old-release"
+          "problem-reload-misses-skill"
         ],
         "acceptance": [
-          "The review says whether the preparation meets [Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0).",
-          "Every problem found is named with the step it is about."
+          "The correction matches the accepted decision `find-the-cause-of-reloads-that-miss-a-skill`: the cause is corrected, and no second reload hides it.",
+          "The new test fails without the correction.",
+          "Each of the situations named in the description is checked, and no code of the temporary log, delay, or raised limit is left."
         ],
         "result": {
-          "next": "The working tree has uncommitted release-preparation changes (`package.json`, `CHANGELOG.md`, `src/infrastructure/agents/controller.ts`, `scripts/check-agents-binary.ts`, `scripts/compare-agent-models.ts`, `src/grilling.test.ts`, `src/infrastructure/agents/pi/outputs.test.ts`, plus `.atelier/` updates) that must be committed before pushing `main` in `release-push-and-publish`.",
           "changes": {
             "files": [],
             "fileCount": 0,
-            "artifacts": [
-              "page:solution-sent-agent-project-files"
-            ],
-            "size": 4924
+            "artifacts": [],
+            "size": 0
           },
           "checks": [
             {
-              "check": "The review says whether the preparation meets [Plan the release of 0.3.0](/initiatives/software-atelier/views/decisions#record-plan-release-0-3-0).",
+              "check": "The correction matches the accepted decision `find-the-cause-of-reloads-that-miss-a-skill`: the cause is corrected, and no second reload hides it.",
               "result": "passed"
             },
             {
-              "check": "Every problem found is named with the step it is about.",
+              "check": "The new test fails without the correction.",
+              "result": "passed"
+            },
+            {
+              "check": "Each of the situations named in the description is checked, and no code of the temporary log, delay, or raised limit is left.",
               "result": "passed"
             }
           ],
-          "taskId": "sig-e2e19151.2"
+          "taskId": "sig-18cb8c6f.3"
         },
         "rounds": {
           "max": 3,
-          "sent": [
-            {
-              "at": "2026-12-28T21:09:32.335Z",
-              "text": "The preparation does not yet meet Plan the release of 0.3.0 (and Push 0.3.0 after the plan without asking again): while release-checks, release-upgrade-trial, and release-notes meet the decision and nothing was pushed or published, release-version has two blocking issues. In release-version, `bun run check:binary` (required by `docs/maintainers/how-to/releasing.md` and `.github/workflows/ci.yml`) fails at `scripts/check-agents-binary.ts:280` because `PUT roles/editor/settings` omits `maxContextTokens: null`, and `bun run check` emits 10 Biome warnings in `src/grilling.test.ts` and `src/infrastructure/agents/pi/outputs.test.ts` that would appear in CI and release logs.",
-              "about": [
-                "release-version"
-              ]
-            },
-            {
-              "at": "2026-12-28T21:17:08.673Z",
-              "text": "The preparation does not yet meet Plan the release of 0.3.0 (and Push 0.3.0 after the plan without asking again): the two earlier findings in release-version are fixed (`bun run check` has 0 warnings, `bun run check:binary` passes all 8 checks, plus `bun run typecheck`, `bun run export:pages`, and `npm pack --dry-run` pass), and release-checks, release-upgrade-trial, and release-notes meet the decision with nothing pushed or published, but release-version has one blocking failure in `bun test`. Full `bun test` fails deterministically (687 pass, 1 fail) at `src/agent-setup.test.ts:166` (`ESRCH` on `process.kill(first, 0)`) because `src/infrastructure/agents/controller.ts` includes `knownSkills` (initially `[]`) in `contextKey(roleId)` before the first instance sends `case \"skills\"`, causing the controller to treat the instance's context as stale and shut down the instance and its MCP server right after its first task—which will fail CI and `.github/workflows/publish.yml` and breaks first-task warm reuse in realistic use. Minor items that can stay: Core v7 upgrade instructions in `src/application/core-upgrades.ts` do not note that `urlPath`, `selector`, and `containerComponent` are nested under `context`/`target` in `comments/*.json` (release-upgrade-trial), and `.github/workflows/publish.yml` still uses `--generate-notes` for the GitHub Release (release-notes).",
-              "about": [
-                "release-version"
-              ]
-            }
-          ]
-        }
-      },
-      {
-        "id": "release-push-and-publish",
-        "title": "Push and publish 0.3.0 after the user's go-ahead",
-        "description": "Only after the user gives the go-ahead following the review: commit the release preparation, push to `main`, and let `.github/workflows/publish.yml` publish to npm and create the GitHub Release `v0.3.0`. Report the run and its result. If the user has not given the go-ahead, finish this step as waiting for the answer.",
-        "status": "blocked",
-        "note": "Could not push `main` (commit `79c2390 Prepare release 0.3.0`) to `origin`: `git push origin main` failed with `git@github.com: Permission denied (publickey)` (no ssh-agent/key) and `gh auth status` reports not logged into GitHub. Please push `main` from an authenticated shell and check `.github/workflows/publish.yml` for `v0.3.0`.",
-        "role": "implementer",
-        "dependsOn": [
-          "release-review"
-        ],
-        "carriesOut": [
-          "problem-old-release"
-        ],
-        "acceptance": [
-          "The push happened only after the user's go-ahead.",
-          "The workflow run and its result are reported."
-        ],
-        "result": {
-          "changes": {
-            "files": [],
-            "fileCount": 0,
-            "artifacts": [],
-            "size": 0
-          },
-          "checks": [
-            {
-              "check": "The push happened only after the user's go-ahead.",
-              "result": "failed",
-              "note": "User go-ahead was present in record:decisions:push-0-3-0-after-the-plan, but `git push origin main` failed with `Permission denied (publickey)` and `gh auth status` is not logged in."
-            },
-            {
-              "check": "The workflow run and its result are reported.",
-              "result": "not-run",
-              "note": "Not run because `git push origin main` failed and no GitHub workflow run was triggered or observable without GitHub credentials."
-            }
-          ],
-          "taskId": "sig-bca0353d.1"
-        }
-      }
-    ],
-    "archivedSteps": [
-      {
-        "id": "sent-agent-leaves-project-files",
-        "title": "Tell a sent agent that its sender takes care of the project files",
-        "description": "Carry out [A sent agent leaves project files to its sender](/initiatives/software-atelier/views/decisions#record-a-sent-agent-leaves-project-files-to-its-sender). A sent agent has no claim (`claimId: \"\"` in `send()`), so in `src/infrastructure/agents/controller.ts` `place()` must answer a `work.sentBy` agent without calling the service, both for taking and for giving back: the agent that sent it takes care of the project files. `atelier_project_files` in `src/infrastructure/agents/pi/tools.ts` has to show that answer also when giving back, instead of its own two texts. Say the same in the instructions for sent agents (`sentPrompt`), because `TASK_INSTRUCTIONS` tells every agent to take the files. An agent with its own task, also a researcher, keeps the behaviour it has. Add a test with a sent researcher in `src/agent-researcher.test.ts`, and say it in `docs/user/reference/built-in-agents.md` under \"The researcher\".",
-        "status": "done",
-        "completedAt": "2026-12-28T21:26:51.866Z",
-        "note": "Updated `place()` and `sentPrompt` in `src/infrastructure/agents/controller.ts` and `atelier_project_files` in `src/infrastructure/agents/pi/tools.ts` so sent agents are told their sender takes care of the project files without calling the service. Added a test in `src/agent-researcher.test.ts`, documented the behavior in `docs/user/reference/built-in-agents.md`, and verified that `bun test src/agent-researcher.test.ts`, `bun run typecheck`, and `bun run check` pass.",
-        "role": "implementer",
-        "dependsOn": [],
-        "carriesOut": [
-          "problem-sent-agent-project-files"
-        ],
-        "acceptance": [
-          "A sent researcher that calls `atelier_project_files`, with `take` true and with `take` false, gets no error but the answer that the agent that sent it takes care of the project files, and the files are not taken or given back for it.",
-          "The instructions that a sent agent gets with its question say not to take the project files, because the agent that sent it takes care of them.",
-          "An agent with its own task takes and gives back the project files as before.",
-          "A test in `src/agent-researcher.test.ts` covers both calls and the instructions.",
-          "`docs/user/reference/built-in-agents.md` says that a sent researcher leaves the project files to the agent that sent it.",
-          "`bun test src/agent-researcher.test.ts`, `bun run typecheck`, and `bun run check` pass."
-        ],
-        "result": {
-          "changes": {
-            "files": [
-              "docs/user/reference/built-in-agents.md",
-              "src/agent-researcher.test.ts",
-              "src/infrastructure/agents/controller.ts",
-              "src/infrastructure/agents/pi/tools.ts"
-            ],
-            "fileCount": 4,
-            "artifacts": [],
-            "size": 4954
-          },
-          "checks": [
-            {
-              "check": "A sent researcher that calls `atelier_project_files`, with `take` true and with `take` false, gets no error but the answer that the agent that sent it takes care of the project files, and the files are not taken or given back for it.",
-              "result": "passed"
-            },
-            {
-              "check": "The instructions that a sent agent gets with its question say not to take the project files, because the agent that sent it takes care of them.",
-              "result": "passed"
-            },
-            {
-              "check": "An agent with its own task takes and gives back the project files as before.",
-              "result": "passed"
-            },
-            {
-              "check": "A test in `src/agent-researcher.test.ts` covers both calls and the instructions.",
-              "result": "passed"
-            },
-            {
-              "check": "`docs/user/reference/built-in-agents.md` says that a sent researcher leaves the project files to the agent that sent it.",
-              "result": "passed"
-            },
-            {
-              "check": "`bun test src/agent-researcher.test.ts`, `bun run typecheck`, and `bun run check` pass.",
-              "result": "passed"
-            }
-          ],
-          "taskId": "sig-94ad77f9.1"
+          "sent": []
         },
-        "inIteration": true
+        "inIteration": true,
+        "planInIteration": true
       }
     ],
     "checks": [
       {
-        "id": "chk-release-full-suite-20261228",
+        "id": "chk-reload-full-suite-20261229",
         "label": "Full test suite (timeout >= 600s)",
-        "description": "Run with a command timeout of at least 600s (never 120s) so the suite completes without timing out and retrying.",
+        "description": "Run with a command timeout of at least 600s (never 120s).",
         "command": "bun test",
         "kind": "acceptance"
       },
       {
-        "id": "chk-release-typecheck-20261228",
+        "id": "chk-reload-typecheck-20261229",
         "label": "Typecheck",
         "command": "bun run typecheck",
         "kind": "invariant"
       },
       {
-        "id": "chk-release-lint-20261228",
+        "id": "chk-reload-lint-20261229",
         "label": "Lint and format",
         "command": "bun run check",
         "kind": "invariant"
       },
       {
-        "id": "chk-release-validate-20261228",
+        "id": "chk-reload-validate-20261229",
         "label": "Strict workspace validation",
         "command": "bun run src/bin.ts validate --strict --workspace .atelier",
         "kind": "invariant"
@@ -379,14 +229,21 @@
     ],
     "measures": [
       {
-        "id": "meas-release-0-3-0-20261228",
-        "name": "Version 0.3.0 is published and works for a workspace from 0.2.0",
-        "target": "npm has 0.3.0, the GitHub Release v0.3.0 exists, and a workspace from 0.2.0 reaches the upgrade prompt",
-        "timeframe": "After the final report"
+        "id": "meas-reload-under-load-20261229",
+        "name": "A reload under load finds a new skill and server",
+        "target": "No missed skill or tools in at least 300 runs of the reload test under load",
+        "timeframe": "Before the final report",
+        "dataSource": "The result of `reload-fix`"
+      },
+      {
+        "id": "meas-reload-in-use-20261229",
+        "name": "Nobody has to reload twice",
+        "target": "No report of a new skill or server that was missing after one reload",
+        "timeframe": "Four weeks after the correction is in use"
       }
     ],
-    "reportInstruction": "Run the full `bun test` suite (with a command timeout of at least 600s, never 120s), `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` once after all steps and the review pass, and submit the build report. Report whether the push happened and what the workflow run and its result were; if CI failed, say what failed.",
-    "updatedAt": "2026-12-28T21:30:31.584Z"
+    "reportInstruction": "After all steps and the review pass, run `bun test` (with a command timeout of at least 600s, never 120s), `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` once, and submit the build report. Say what the cause was, how many runs under load missed the skill or the tools before the correction, how many ran without a miss after it, and what stays unexplained. If `src/agent-instances.test.ts` fails because of variables that the shell passes on, run the suite again with only PATH, HOME, and TERM.",
+    "updatedAt": "2026-12-29T01:11:30.229Z"
   },
-  "updatedAt": "2026-12-28T21:30:31.647Z"
+  "updatedAt": "2026-12-29T01:11:30.273Z"
 }

@@ -1,0 +1,34 @@
+{
+  "id": "cmt-bec348e6",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my80bzta",
+    "label": "\"Atelier's own Git calls (changed-files.ts, git-b…\" (Portable Git for Windows)",
+    "selector": "#page-solution-windows-commands",
+    "textSelection": {
+      "quote": "Atelier's own Git calls (changed-files.ts, git-baseline.ts) start git from PATH",
+      "suffix": ", not through Pi. If Windows has no Git",
+      "containerComponent": "markdown-viewer",
+      "heading": "Portable Git for Windows",
+      "pageSlug": "solution-windows-commands",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "We should make git optional. If the machine doesn't have git, then we should make the application work without some features/less features.",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-windows-commands",
+    "targetExcerpt": "Atelier's own Git calls (changed-files.ts, git-baseline.ts) start git from PATH"
+  },
+  "createdAt": "2026-12-29T01:08:18.641Z",
+  "signalId": "sig-d0cdd61a",
+  "resolutionNote": "Updated \"Portable Git for Windows\" on Support for agents on Windows: Git stays optional, the app should run without it with fewer features (no detected changes/diffs, no changed-file list when the web app is away, no Git baseline for warm context reuse), and the portable copy is only for the bash tool and Atelier's own calls when present. Noted that `changed-files.ts` still needs to handle a missing `git` instead of reporting an error. Left open the broader policy for all platforms and whether portable Git is still downloaded on Windows.",
+  "resolvedAt": "2026-12-29T01:09:31.572Z",
+  "handledBy": "editor"
+}

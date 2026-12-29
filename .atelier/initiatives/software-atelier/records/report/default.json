@@ -2,51 +2,46 @@
   "id": "default",
   "collection": "report",
   "data": {
-    "status": "partial",
-    "summary": "The release preparation for 0.3.0 is complete and all four plan checks pass (full test suite 689/689, typecheck, lint/format, strict workspace validation). Steps `release-checks`, `release-upgrade-trial`, `release-notes`, `release-version`, and `release-review` are done. Only `release-push-and-publish` remains blocked: the release-preparation commit `79c2390 Prepare release 0.3.0` is ready, but `git push origin main` failed with `git@github.com: Permission denied (publickey)` and `gh auth status` is not logged in, so nothing was pushed or published and no workflow run occurred.",
+    "status": "passed",
+    "summary": "Plan completed: all three steps (reload-reproduce, reload-fix, reload-review) are done and all four final checks passed. The cause was a stale-save race in `saveFound` in `src/infrastructure/agents/controller.ts`: it sent `found` saves without waiting for each other, and the app applies them under `WorkspaceLock`, whose retries are unordered, so an older `{\"skills\":[]}` could replace a newer `[\"fresh\"]` (the same code path saves servers/tools). Before the correction, 720 load runs (48 at once, 16 cores, LIMIT 120s, patience 90s) produced 5 natural misses of the new skill from the saved list in the 576 runs with a 180s claim; the 144 normal-3s-claim runs had no natural miss, and no run naturally missed saved tools (missing tools were only shown by a forced reordering simulation). The other failures were 14 wrong-request test faults, 5 timeouts, and 7 claim expiries, all explained. After the correction, 480 of 480 load runs passed without a miss, and a new load-free test fails without the fix and passes with it. Unexplained: no run showed an agent's next request actually missing the skill or tools after a successful reload; apparent misses occurred when the first task took a second request and the test treated it as the post-reload request, so the original 2-of-36 sighting was probably that test fault, but this is not proven. Also out of scope/uncovered: a reload with no instance running updates no saved skills. Changes are uncommitted.",
     "builtItems": [
-      "`release-checks`: checked 1179 git-tracked files, 248 files in `npm pack --dry-run`, and `.atelier/` for sensitive data; found no tracked `.env` files, real keys/tokens, or real personal paths in tracked or published files.",
-      "`release-upgrade-trial`: extracted `.atelier/` from tag `v0.2.0` into a temporary folder and followed the upgrade prompt and all Core (v2–v7) and Hyperagentic (v2–v5) instructions; `validate --strict` passed (22 pages, 241 records, 0 errors, 0 warnings).",
-      "`release-notes`: wrote the 0.3.0 release notes in `CHANGELOG.md`, covering the new names and commands, text output default, the upgrade gate, and major changes since 0.2.0.",
-      "`release-version`: set `package.json` version to 0.3.0, fixed `src/infrastructure/agents/controller.ts` so an instance's initial `\"skills\"` report updates `instance.context.key` instead of invalidating its context, and verified with tests, typecheck, and `npm pack --dry-run`.",
-      "`release-review`: reviewed the release preparation and confirmed all prior steps have no blocking problems; verified full tests, lint/format, typecheck, `npm pack --dry-run`, and `check:binary`.",
-      "Commit `79c2390 Prepare release 0.3.0` contains the release-preparation changes; it is not pushed."
+      "`reload-reproduce`: added temporary reload logging and ran 720 load trials; identified the stale `found` save race from `/tmp/atelier-reload-stale-save.log` (older `skills:[]` saved at 00:31:24.327 after `[\"fresh\"]` at 00:31:24.046/24.119 despite the instance already having the skill); made the reload test wait for saved skills as well as tools; updated the problem page. Temporary logging and raised limits were later removed as planned.",
+      "`reload-fix`: serialized `found` saves in `saveFound` in `src/infrastructure/agents/controller.ts` so an older list cannot replace a newer one, without hiding the issue behind a second reload; added regression test `what an earlier report found never replaces a later one` in `src/agent-manage.test.ts` (fails without the fix); fixed the reload test to read the request after the reload; removed temporary reload logging and restored test limits; verified 480 of 480 load runs passed with no miss; kept the failed-run log at `/tmp/atelier-reload-stale-save.log`; checked reload documentation is still accurate.",
+      "`reload-review`: reviewed the failed-run log, the controller fix, and the new test; confirmed in a temporary copy that the regression test fails without the controller change (`[\"old\"]` instead of `[\"new\"]`); checked reloads while working/compacting, two reloads in a row, a task arriving during reload, and reload after login/trust change with no new race; confirmed no temporary logging, delay, or raised limit remains.",
+      "Final working-tree changes: `src/infrastructure/agents/controller.ts` and `src/agent-manage.test.ts` (uncommitted), plus workspace updates to `page:problem-reload-misses-skill`.",
+      "Final checks: `bun test` (clean environment, 691 pass, 0 fail), `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` all passed."
     ],
     "checkResults": [
       {
-        "checkId": "chk-release-full-suite-20261228",
+        "checkId": "chk-reload-full-suite-20261229",
         "passed": true,
-        "details": "Ran `bun test` with a 900s command timeout: 689 pass, 0 fail, 4221 expect() calls across 64 files in 194.05s."
+        "details": "Ran with a 900s command timeout. The first `bun test` run failed only `instances > starts without keys and settings that are not for it` at `src/agent-instances.test.ts:368` because this shell's inherited environment overflowed Atelier's output truncation before `OTHER=kept` (690 pass, 1 fail). Per the plan, reran with only PATH, HOME, and TERM: that run hit an unrelated flake, `a plan step starts with an empty context after the step before it` at `src/agent-sessions.test.ts:341` (expected 1 instance, got 2; 690 pass, 1 fail). A second clean-environment run passed: 691 pass, 0 fail, 4301 expect() calls across 64 files in 184.46s."
       },
       {
-        "checkId": "chk-release-typecheck-20261228",
+        "checkId": "chk-reload-typecheck-20261229",
         "passed": true,
         "details": "`bun run typecheck` (`tsc --noEmit`) exited 0 with no errors."
       },
       {
-        "checkId": "chk-release-lint-20261228",
+        "checkId": "chk-reload-lint-20261229",
         "passed": true,
         "details": "`bun run check` (`biome check . && dprint check`) exited 0; checked 323 files, no fixes applied."
       },
       {
-        "checkId": "chk-release-validate-20261228",
+        "checkId": "chk-reload-validate-20261229",
         "passed": true,
-        "details": "`bun run src/bin.ts validate --strict --workspace .atelier` exited 0: 13 pages, 456 records, 0 inline Mermaid blocks, 0 errors, 0 warnings."
+        "details": "`bun run src/bin.ts validate --strict --workspace .atelier` exited 0: 11 pages, 457 records, 0 inline Mermaid blocks, 0 errors, 0 warnings."
       }
     ],
-    "blockers": [
-      "Push failed: `git push origin main` returned `git@github.com: Permission denied (publickey)` because no SSH key/agent is available, and `gh auth status` reports not logged into GitHub. Push main from an authenticated shell and check `.github/workflows/publish.yml` for `v0.3.0`. Because the push did not happen, no GitHub workflow run was triggered or observed, and npm 0.3.0 was not published."
-    ],
+    "blockers": [],
     "deviations": [
-      "`release-version` also fixed a bug in `src/infrastructure/agents/controller.ts` (initial `\"skills\"` report now updates `instance.context.key`), which went beyond setting the version but was needed because the earlier full `bun test` run failed in `src/agent-setup.test.ts`.",
-      "`.github/workflows/publish.yml` still uses `--generate-notes` for the GitHub Release, noted by `release-notes` as a minor item that can stay.",
-      "The Core v7 upgrade instructions in `src/application/core-upgrades.ts` do not note that `urlPath`, `selector`, and `containerComponent` in `comments/*.json` are nested under `context.urlPath`, `target.selector`, and `target.containerComponent`; noted by `release-upgrade-trial` as a minor clarity gap."
+      "The correction was made in the controller (`saveFound` in `src/infrastructure/agents/controller.ts`) rather than in the app/hub, so save order is preserved independently of `WorkspaceLock` behavior.",
+      "The reload test was also corrected to select the actual post-reload request instead of assuming `service.requests[1]`, and to wait for saved skills as well as tools; these fixed test faults found during reproduction rather than product behavior.",
+      "One clean-environment full-suite rerun failed an unrelated `agent-sessions.test.ts` instance-count assertion and passed on the next clean run; this flake is recorded in the full-suite check details."
     ],
-    "remainingWork": [
-      "`release-push-and-publish`: Push main to origin and let the workflow publish 0.3.0 to npm and create the GitHub Release v0.3.0, then verify CI is green, npm has 0.3.0, and the run logs no error or warning."
-    ],
+    "remainingWork": [],
     "machineryImprovements": [],
-    "updatedAt": "2026-12-28T21:15:00.000Z"
+    "updatedAt": "2026-12-29T01:10:00.000Z"
   },
-  "updatedAt": "2026-12-28T21:34:20.404Z"
+  "updatedAt": "2026-12-29T01:09:25.120Z"
 }
