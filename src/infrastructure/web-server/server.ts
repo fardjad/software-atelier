@@ -6,6 +6,7 @@ import type { ServerWebSocket } from "bun";
 import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
+import { saveRoleSettingsSchema } from "../../application/agents/index.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import {
   InitiativeIdError,
@@ -14,7 +15,6 @@ import {
   RecordIdError,
 } from "../../application/initiative-errors.ts";
 import type { EventBus } from "../../application/ports/event-bus.ts";
-import { saveRoleSettingsSchema } from "../../application/role-settings.ts";
 import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
 import {
   type CommentTarget,

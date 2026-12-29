@@ -6,10 +6,12 @@
 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
-import { describeTask } from "../../application/signal-tasks.ts";
-import type { InstanceClaimant } from "../../application/task-routing.ts";
-import { threadOf } from "../../application/threads.ts";
+import type {
+  ClaimedWork,
+  HeldTask,
+  InstanceClaimant,
+} from "../../application/signals/index.ts";
+import { describeTask, threadOf } from "../../application/signals/index.ts";
 import {
   DEFAULT_MAX_CONTEXT_TOKENS,
   MESSAGE_ACTION,

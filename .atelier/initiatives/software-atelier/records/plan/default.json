@@ -739,7 +739,9 @@
         "id": "align-app-signals-agents",
         "title": "Give signals and agents a folder for each use case",
         "description": "Section \"Use cases\" of `areas-use-cases-and-boundaries`. Divide `signal-tasks.ts`, the signal and agent methods of `AtelierService`, `task-routing.ts`, `threads.ts`, `source-overview.ts`, and `role-settings.ts` into `application/signals/` and `application/agents/`, one folder for each use case of the table, with its own `ports/` (decision `each-use-case-declares-its-own-ports`) and its tests. Routing, instances, and project files go to `agents/`. Claiming and finishing declare the ports of the table in `areas-use-cases-and-boundaries`, which `agents/` implements. `AtelierService` only passes on to the use cases for now. Add to the architecture check that `application/` follows the arrows through `index.ts`, and that a use case imports no port of another.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-29T23:10:52.165Z",
+        "note": "signals and agents have one folder per use case with its own ports, signal-tasks.ts and task-routing.ts are gone, and the architecture test checks the arrows and port imports.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -752,7 +754,62 @@
           "`signal-tasks.ts` and `task-routing.ts` are gone, and each use case of `signals/` and `agents/` has its folder with only the ports that it needs.",
           "`signals/` imports nothing of `agents/`.",
           "The tests of signals, tasks, routing, agents, and plan steps, `bun run typecheck`, and `bun run check` pass."
-        ]
+        ],
+        "result": {
+          "next": "atelier-service.ts is still 1975 lines of workspace and extending code plus wiring. Use cases get the rest from it through ports/host.ts.",
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "src/application/agent-tools.ts",
+              "src/application/agents/hold-project-files/hold-project-files.ts",
+              "src/application/agents/hold-project-files/ports/changes.ts",
+              "src/application/agents/hold-project-files/ports/host.ts",
+              "src/application/agents/hold-project-files/ports/routing.ts",
+              "src/application/agents/hold-project-files/ports/store.ts",
+              "src/application/agents/index.ts",
+              "src/application/agents/manage-external-agents/manage-external-agents.ts",
+              "src/application/agents/manage-external-agents/ports/host.ts",
+              "src/application/agents/manage-external-agents/ports/store.ts",
+              "src/application/agents/manage-instances/manage-instances.ts",
+              "src/application/agents/manage-instances/ports/files.ts",
+              "src/application/agents/manage-instances/ports/host.ts",
+              "src/application/agents/manage-instances/ports/store.ts",
+              "src/application/agents/manage-keys/manage-keys.ts",
+              "src/application/agents/manage-keys/ports/store.ts",
+              "src/application/agents/manage-roles/agent-tools.ts",
+              "src/application/agents/manage-roles/manage-roles.ts",
+              "src/application/agents/manage-roles/ports/host.ts",
+              "src/application/agents/manage-roles/ports/store.ts",
+              "src/application/agents/manage-roles/role-settings.test.ts",
+              "src/application/agents/manage-roles/role-settings.ts",
+              "src/application/agents/route-tasks/ports/host.ts",
+              "src/application/agents/route-tasks/ports/store.ts",
+              "src/application/agents/route-tasks/route-tasks.ts",
+              "src/application/agents/route-tasks/routing.ts",
+              "src/application/atelier-service.ts",
+              "src/application/earlier-changes.ts",
+              "src/application/origin-overview.ts"
+            ],
+            "fileCount": 91,
+            "artifacts": [],
+            "size": 398532
+          },
+          "checks": [
+            {
+              "check": "`signal-tasks.ts` and `task-routing.ts` are gone, and each use case of `signals/` and `agents/` has its folder with only the ports that it needs.",
+              "result": "passed"
+            },
+            {
+              "check": "`signals/` imports nothing of `agents/`.",
+              "result": "passed"
+            },
+            {
+              "check": "The tests of signals, tasks, routing, agents, and plan steps, `bun run typecheck`, and `bun run check` pass.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.2"
+        }
       },
       {
         "id": "align-app-workspace",
@@ -1540,7 +1597,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-29T22:58:16.507Z"
+    "updatedAt": "2026-12-29T23:10:52.165Z"
   },
-  "updatedAt": "2026-12-29T22:58:16.597Z"
+  "updatedAt": "2026-12-29T23:10:52.272Z"
 }

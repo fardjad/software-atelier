@@ -8,45 +8,20 @@ import {
   isAble,
   isTaskClaimable,
   isTaskFinal,
-  type NewTask,
   type RoleCatalog,
   type Signal,
   type Task,
   type TaskNeeds,
   type TaskOrigin,
-} from "../model/index.ts";
-import { threadOf } from "./threads.ts";
-
-/** Optional warm-context affinity filter for claiming compatible tasks in the same series. */
-export interface TaskAffinity {
-  readonly series: string;
-  readonly contextGroup?: string;
-  readonly afterOriginId?: string;
-}
-
-/** An instance of a built-in agent that asks for work. */
-export interface InstanceClaimant {
-  readonly agent: string;
-  readonly instance: string;
-  readonly initiativeId: string;
-  /** Only replies in these threads, because the instance still has their context. */
-  readonly threads?: readonly string[];
-  /** Another instance still has the context of these threads. */
-  readonly notThreads?: readonly string[];
-  /** Only tasks compatible with an idle instance's warm context. */
-  readonly affinity?: TaskAffinity;
-}
-
-/** An agent of the user that asks for work with its listener. */
-export interface ExternalClaimant {
-  readonly external: true;
-  readonly initiativeId: string;
-  readonly agent: string;
-  /** Without them, it takes all roles. */
-  readonly roles?: readonly string[];
-}
-
-export type Claimant = InstanceClaimant | ExternalClaimant;
+} from "../../../model/index.ts";
+import {
+  artifactOf,
+  type Claimant,
+  type ExternalClaimant,
+  nameOf,
+  threadOf,
+  touches,
+} from "../../signals/index.ts";
 
 /** Who has something or wants it. An agent never has to wait for itself. */
 interface Holder {
@@ -61,8 +36,6 @@ export interface Assignment {
   readonly active: boolean;
   /** The only external agent that gets the task. The user chose it, or it had the thread before. */
   readonly external?: string;
-  /** An external agent needs this role. Null means that any agent can do it. */
-  readonly role: string | null;
   /** The user chose this agent, and it is not there. The task waits for it. */
   readonly away?: string;
   /** Whether the task has the project files for itself from the start. */
@@ -70,6 +43,8 @@ export interface Assignment {
   /** Whether the role for the work requires a fresh context. */
   readonly freshContext: boolean;
   readonly needs: TaskNeeds | null;
+  /** An external agent needs this role. Null means that any agent can do it. */
+  readonly role: string | null;
 }
 
 export interface Holdup {
@@ -94,45 +69,6 @@ const waitReason = (reason: string | null | undefined): WaitReason | null =>
 export interface InitiativeRules {
   readonly catalog: RoleCatalog;
   readonly needsOf: (origin: TaskOrigin) => TaskNeeds | null;
-}
-
-export const nameOf = ({ target, message }: NewTask): string =>
-  target?.label ?? message.split("\n")[0]?.slice(0, 60) ?? "a task";
-
-const SCREEN_TARGETS: ReadonlySet<string> = new Set([
-  "section",
-  "view",
-  "ui-element",
-  "screen-region",
-  "text-selection",
-]);
-
-/** The page or record that a task is about, if that is known before it starts. */
-export function artifactOf({ action, target }: NewTask): string | null {
-  // A Self-Dev comment is about the screen and not about the page on it.
-  if (!target || action === "self-dev-edit") return null;
-  const page =
-    target.textSelection?.pageSlug ?? (target.kind === "page" && target.id);
-  if (page) return `page:${page}`;
-  // A contributed target can name its enclosing artifact just like a screen target.
-  return (
-    target.artifactId ??
-    (SCREEN_TARGETS.has(target.kind) ? null : `${target.kind}:${target.id}`)
-  );
-}
-
-/** Whether a task is about this page or record, or changed it along the way. */
-export function touches(artifact: string, task: Task): boolean {
-  if (artifactOf(task) === artifact) return true;
-  if (artifact.startsWith("page:") || artifact.startsWith("record:")) {
-    return task.changed?.includes(artifact) ?? false;
-  }
-  // Legacy contributed targets may name a record by id alone.
-  const id = artifact.slice(artifact.indexOf(":"));
-  return (
-    task.changed?.some((c) => c.startsWith("record:") && c.endsWith(id)) ??
-    false
-  );
 }
 
 export class TaskRouting {

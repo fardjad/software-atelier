@@ -1,8 +1,6 @@
 /** `atelier listen`: waits for work for an agent of the user, and prints it. */
-import {
-  type AtelierService,
-  LISTENING_TTL_MS,
-} from "../../application/atelier-service.ts";
+import { LISTENING_TTL_MS } from "../../application/agents/index.ts";
+import type { AtelierService } from "../../application/atelier-service.ts";
 import {
   InitiativeNotFoundError,
   NoInitiativeError,

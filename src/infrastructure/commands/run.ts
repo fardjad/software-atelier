@@ -15,7 +15,7 @@ import {
   overviewLine,
   relatedOrigins,
   resultText,
-} from "../../application/origin-overview.ts";
+} from "../../application/signals/index.ts";
 import {
   computePageRevision,
   type MarkdownPatchHunk,

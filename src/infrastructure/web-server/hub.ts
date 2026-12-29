@@ -8,7 +8,7 @@
 import { dirname } from "node:path";
 import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
-import type { KnownTools } from "../../application/agent-tools.ts";
+import type { KnownTools } from "../../application/agents/index.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import { operationToolName } from "../../application/core-commands.ts";
 import { InitiativeNotFoundError } from "../../application/initiative-errors.ts";

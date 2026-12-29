@@ -4,7 +4,7 @@ import {
   commentsIn,
   type NewTask,
   threadAgent,
-} from "../model/index.ts";
+} from "../../model/index.ts";
 
 const MAX_LISTED = 10;
 const MAX_LENGTH = 1000;

@@ -1,5 +1,5 @@
 /** Shows agents what others do, in as few words as possible. They ask if they need more. */
-import type { OriginOverview, OriginResult } from "../model/index.ts";
+import type { OriginOverview, OriginResult } from "../../model/index.ts";
 
 const MAX_SHOWN_RESULT = 2000;
 

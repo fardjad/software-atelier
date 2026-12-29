@@ -3,7 +3,7 @@
  * The names are `skill:<skill>`, `mcp:<server>`, `mcp:<server>/<tool>`, and `extension:<name>`,
  * and `*` matches anything.
  */
-import type { RunSettings } from "../model/index.ts";
+import type { RunSettings } from "../../../model/index.ts";
 
 export type ToolSettings = Pick<
   RunSettings,

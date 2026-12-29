@@ -334,6 +334,39 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(wrong).toEqual([]);
   });
 
+  test("the areas of application/ follow the arrows through index.ts, and a use case keeps its ports to itself", async () => {
+    const root = "src/application";
+    // An area may import the ones before it.
+    const areas = ["workspace", "signals", "agents", "extending"];
+    const wrong: string[] = [];
+    for (const path of await listTsFilesRecursive("src")) {
+      if (/\.test\.tsx?$/.test(path)) continue;
+      const [own = "", useCase] = relative(root, path).split("/");
+      const rank = areas.indexOf(own);
+      for (const imp of importsOf(path, await Bun.file(path).text())) {
+        if (!imp.startsWith(".")) continue;
+        const target = relative(process.cwd(), resolve(dirname(path), imp));
+        const [other = "", ...rest] = relative(root, target).split("/");
+        const area = areas.indexOf(other);
+        if (area < 0) {
+          // Inside an area, only the model is outside of it.
+          if (rank >= 0 && !target.startsWith("src/model/")) {
+            wrong.push(`${path} -> ${target}`);
+          }
+          continue;
+        }
+        if (rest.includes("ports") && !(other === own && rest[0] === useCase)) {
+          wrong.push(`${path}: port of another use case -> ${target}`);
+        }
+        if (other === own) continue;
+        if (rest.join("/") !== "index.ts" || (rank >= 0 && area > rank)) {
+          wrong.push(`${path} -> ${target}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   test("m-second-playbook-proof: custom 2-phase RFC Playbook works end-to-end with a route of its own, custom alignment, archive policy", async () => {
     const rfcSchema = z.object({
       id: z.string().min(1),

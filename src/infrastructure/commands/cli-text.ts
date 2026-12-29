@@ -4,7 +4,7 @@
  */
 
 import type { InitiativeSnapshot } from "../../application/ports/repository.ts";
-import type { FinishOutcome } from "../../application/signal-tasks.ts";
+import type { FinishOutcome } from "../../application/signals/index.ts";
 import {
   type CollectionRecord,
   type Comment,

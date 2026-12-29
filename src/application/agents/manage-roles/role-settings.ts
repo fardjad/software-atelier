@@ -3,7 +3,7 @@ import {
   type PersonalSettings,
   PI_OUTPUT_LIMITS,
   type RoleSettings,
-} from "../model/index.ts";
+} from "../../../model/index.ts";
 
 const thinking = z.enum(["off", "low", "medium", "high"]);
 

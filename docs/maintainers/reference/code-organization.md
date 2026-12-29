@@ -69,6 +69,7 @@ A program imports no other program, and `controller/instance/` counts as one of 
 An area may import only the areas above it in this table: `extending/` may import all of them, and `workspace/` imports none. It imports another area through the `index.ts` of that area, and its own files directly.
 
 - Each area declares its own part of the Playbook contract, and `extending/` puts the parts together into `Playbook` and `PlaybookBundle`.
+- `src/application/signals/` and `src/application/agents/` follow the same order and `index.ts` rule. A use case imports no port of another use case.
 - What hands a Playbook something of a higher area is in `extending/`, such as an operation with its context, the check before a record is saved, and a validator with its input.
 - Where an area needs something of a higher one, it declares the part that it reads or takes it as input. Search and impact in `workspace/` do this for comments and signals.
 

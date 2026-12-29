@@ -1,7 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { join } from "node:path";
 import YAML from "yaml";
-import type { KnownTools } from "../../../application/agent-tools.ts";
+import type { KnownTools } from "../../../application/agents/index.ts";
+import {
+  readPersonalSettings,
+  readSharedSettings,
+} from "../../../application/agents/index.ts";
 import { CORE_DATA_VERSION } from "../../../application/core-upgrades.ts";
 import {
   InitiativeIdError,
@@ -14,10 +18,6 @@ import type {
   RefusedInitiative,
   Repository,
 } from "../../../application/ports/repository.ts";
-import {
-  readPersonalSettings,
-  readSharedSettings,
-} from "../../../application/role-settings.ts";
 import {
   assertCurrentVersions,
   completeLocalVersions,

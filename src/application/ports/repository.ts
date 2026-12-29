@@ -26,7 +26,7 @@ import type {
   Signal,
   ValidationReport,
 } from "../../model/index.ts";
-import type { KnownTools } from "../agent-tools.ts";
+import type { KnownTools } from "../agents/index.ts";
 
 /** An initiative that is in the workspace, but cannot be used until somebody changes its files. */
 export interface RefusedInitiative {

@@ -1,4 +1,4 @@
-import type { FinishInput } from "../../application/signal-tasks.ts";
+import type { FinishInput } from "../../application/signals/index.ts";
 import type { PlaybookBundle, ResultField } from "../../model/index.ts";
 import { OPTIONS, type Values } from "./options.ts";
 

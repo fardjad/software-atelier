@@ -151,7 +151,7 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "What an agent asks the user",
       },
       {
-        files: /^src\/application\/atelier-service\.ts$/,
+        files: /^src\/application\/signals\/ask-user\/ask-user\.ts$/,
         text: /\brequests?\b/g,
         why: "What an agent asks the user, as a UserRequest",
       },

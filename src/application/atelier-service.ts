@@ -4,12 +4,8 @@ import {
   type ArchivedPhaseSnapshot,
   type ArtifactId,
   AtelierSearchIndex,
-  type AwaitedRecordSupport,
-  anchorInSavedPage,
   applyMarkdownPatches,
   assertRevision,
-  awaitedRecordOf,
-  awaitedRecordSupports,
   buildSearchRecords,
   type ChangeOrigin,
   type ChangeSet,
@@ -17,32 +13,23 @@ import {
   type CollectionRecord,
   type CollectionSpec,
   type Comment,
-  type CommentContext,
-  type CommentTarget,
   checkIterationChoice,
   computePageRevision,
   computeRecordRevision,
-  DEFAULT_CLAIM_MS,
   type DependencyEvaluationInput,
   type DocsExplorerReport,
   type EffectiveSettings,
-  EXTERNAL_AGENT_ID,
   type ExternalAgent,
   type ExternalAgentProfile,
   type ExternalAgentState,
-  effectiveSettings,
   evaluateValidation,
-  externalAgentStatus,
   extractMermaidBlocks,
-  extractPageHeadings,
   type Initiative,
   type InitiativeSummary,
   type Iteration,
   type IterationPage,
   type IterationSearchEntry,
-  isAwaitedRecordSettled,
   isSignalClaimExpired,
-  isTaskFinal,
   type MarkdownPatchHunk,
   missingPlaybook,
   type NewTask,
@@ -78,19 +65,26 @@ import {
   startingPage,
   suggestIteration,
   type TaskOrigin,
-  threadOf,
   toIterationPage,
   type UserMessage,
   type UserReply,
-  type UserRequest,
-  type UserRequestSupport,
-  userRequestSupportOf,
   type ValidationReport,
   validatorsOf,
-  waitingFor,
   withoutLinksTo,
 } from "../model/index.ts";
-import type { KnownTools, ToolSettings } from "./agent-tools.ts";
+import {
+  freeKeptPlaces,
+  HoldProjectFiles,
+  type KnownTools,
+  leaveFiles,
+  ManageExternalAgents,
+  ManageInstances,
+  ManageKeys,
+  ManageRoles,
+  RouteTasks,
+  type ToolSettings,
+  type WaitingTask,
+} from "./agents/index.ts";
 import {
   type Contributor,
   contributorOf,
@@ -109,17 +103,22 @@ import type {
   RefusedInitiative,
   Repository,
 } from "./ports/repository.ts";
-import { personalSettingsSchema, roleSettingsSchema } from "./role-settings.ts";
 import {
+  AskUser,
   type ClaimedWork,
+  ClaimTasks,
+  Comments,
   type FinishInput,
   type FinishOutcome,
+  FinishTasks,
   type HeldTask,
-  SignalTasks,
-  type WaitingTask,
-} from "./signal-tasks.ts";
-import type { Claimant, InstanceClaimant } from "./task-routing.ts";
-import { threadFor } from "./threads.ts";
+  type InstanceClaimant,
+  ManageInbox,
+  openInbox,
+  ReadSignals,
+  SendSignal,
+  Settlement,
+} from "./signals/index.ts";
 
 function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -153,16 +152,6 @@ export interface CompactOutline {
   readonly iterations: number;
 }
 
-export interface SignalContextBundle {
-  readonly targetSlug?: string;
-  readonly targetTitle?: string;
-  readonly targetSummary?: string;
-  readonly targetHeadings?: readonly string[];
-  readonly directUpstreams?: readonly string[];
-  readonly directDownstreams?: readonly string[];
-}
-
-/** A slug or an id becomes a file name, so it is checked before anything is saved. */
 function assertName(name: string): void {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) {
     throw new Error(
@@ -214,51 +203,26 @@ function preparePage(input: PageInput, existing: Page | undefined): Page {
   };
 }
 
-/** Long enough for a short restart of the web app. */
-const ACTIVE_AGENTS_TTL_MS = 60_000;
-const isSameProfile = (a: ExternalAgentProfile, b: ExternalAgentProfile) =>
-  a.name === b.name &&
-  [...(a.roles ?? [])].sort().join() === [...(b.roles ?? [])].sort().join();
-
-/** A listener that says nothing for this long is gone. */
-export const LISTENING_TTL_MS = 30_000;
-
-/** Now, or right after the last comment, because the time decides their order. */
-/** The size of the window only helps an agent if the comment is about a place on the screen. */
-function contextFor(
-  target: CommentTarget,
-  context: CommentContext,
-): CommentContext {
-  if (
-    context.selfDev ||
-    target.kind === "ui-element" ||
-    target.kind === "screen-region"
-  ) {
-    return context;
-  }
-  const { viewport: _, ...rest } = context;
-  return rest;
-}
-
-const timeAfter = (comments: readonly Comment[]): string => {
-  const now = Date.now();
-  const last = Math.max(
-    0,
-    ...comments
-      .map((c) => Date.parse(c.createdAt))
-      // The clock of somebody else can be wrong.
-      .filter((time) => time < now + 1000),
-  );
-  return new Date(Math.max(now, last + 1)).toISOString();
-};
-
 export class AtelierService {
   readonly #repo: Repository;
   readonly #events: EventBus;
   readonly #diagramValidator: DiagramSyntaxValidator | undefined;
   readonly #registry: PlaybookRegistry;
   readonly #origin: ChangeOrigin;
-  readonly #tasks: SignalTasks;
+  readonly #roles: ManageRoles;
+  readonly #routing: RouteTasks;
+  readonly #files: HoldProjectFiles;
+  readonly #instances: ManageInstances;
+  readonly #external: ManageExternalAgents;
+  readonly #keys: ManageKeys;
+  readonly #settlement: Settlement;
+  readonly #finish: FinishTasks;
+  readonly #send: SendSignal;
+  readonly #claims: ClaimTasks;
+  readonly #read: ReadSignals;
+  readonly #comments: Comments;
+  readonly #inbox: ManageInbox;
+  readonly #ask: AskUser;
   readonly #changes: ChangeTracker | undefined;
   readonly #initiativeNamed = new AsyncLocalStorage<boolean>();
   readonly #byAgent = new AsyncLocalStorage<readonly UserMessage[]>();
@@ -304,21 +268,140 @@ export class AtelierService {
         opts?.registry ?? new PlaybookRegistry(opts?.playbooks ?? []);
       this.#changes = opts?.changes;
     }
-    this.#tasks = new SignalTasks({
-      repo,
-      changes: this.#changes,
-      notify: (reason) => this.#notify(reason),
-      inInitiative: (id, fn) => this.inInitiative(id, fn),
-      assertWritable: () => this.#assertWritable(),
-      roles: () => this.listRoles(),
-      currentPlaybook: async () => {
-        const { playbookId } = await this.#repo.getInitiative();
-        return (await this.#hasPlaybook(playbookId))
-          ? (this.#getActiveBundle(playbookId) ?? {})
-          : null;
+    const notify = (reason: string) => this.#notify(reason);
+    const inInitiative = <T>(id: string, fn: () => Promise<T>) =>
+      this.inInitiative(id, fn);
+    const change = <T>(fn: () => Promise<T>) => this.#change(fn);
+    const assertWritable = () => this.#assertWritable();
+    const currentPlaybook = async () => {
+      const { playbookId } = await this.#repo.getInitiative();
+      return (await this.#hasPlaybook(playbookId))
+        ? (this.#getActiveBundle(playbookId) ?? {})
+        : null;
+    };
+    const getPage = (slug: string) => this.getPage(slug);
+    this.#roles = new ManageRoles({
+      store: repo,
+      host: {
+        notify,
+        change,
+        rolesOf: (playbookId) => this.#registry.roles(playbookId),
       },
-      upsertRecord: async (collection, id, data) => {
+    });
+    const roles = () => this.#roles.listRoles();
+    this.#routing = new RouteTasks({
+      store: repo,
+      host: { inInitiative, currentPlaybook, roles },
+    });
+    this.#files = new HoldProjectFiles({
+      store: repo,
+      host: { notify, inInitiative },
+      routing: this.#routing,
+      changes: this.#changes,
+    });
+    this.#instances = new ManageInstances({
+      store: repo,
+      host: { notify },
+      files: this.#files,
+    });
+    this.#external = new ManageExternalAgents({
+      store: repo,
+      host: {
+        notify,
+        roles,
+        allRoles: () =>
+          this.#registry
+            .list()
+            .flatMap((b) => this.#registry.roles(b.manifest.id).roles),
+        requireInitiative: async (id) => {
+          if (!(await repo.findInitiative(id))) {
+            throw new InitiativeNotFoundError(id);
+          }
+        },
+      },
+    });
+    this.#keys = new ManageKeys(repo);
+    this.#read = new ReadSignals({
+      store: repo,
+      playbook: { currentPlaybook },
+      changes: this.#changes,
+    });
+    const finishHost = {
+      notify,
+      inInitiative,
+      currentPlaybook,
+      assertWritable,
+      upsertRecord: async (
+        collection: string,
+        id: string,
+        data: Readonly<Record<string, unknown>>,
+      ) => {
         await this.upsertRecord(collection, data, id);
+      },
+    };
+    this.#settlement = new Settlement(repo, finishHost, this.#routing);
+    this.#finish = new FinishTasks({
+      store: repo,
+      host: finishHost,
+      routing: this.#routing,
+      places: { freePlaces: freeKeptPlaces, leave: leaveFiles },
+      settlement: this.#settlement,
+      changes: this.#changes,
+    });
+    this.#send = new SendSignal({
+      store: repo,
+      host: {
+        notify,
+        change,
+        inInitiative,
+        currentPlaybook,
+        assertWritable,
+      },
+      lifecycle: this.#settlement,
+      agents: {
+        of: (signals) => this.#routing.of(signals),
+        leftFiles: (claimId) => this.#files.leftFiles(claimId),
+      },
+      queue: this.#read,
+    });
+    this.#claims = new ClaimTasks({
+      store: repo,
+      host: {
+        notify,
+        inInitiative,
+        currentPlaybook,
+        assertWritable,
+        actionOwners: () => this.#actionOwners(),
+      },
+      routing: this.#routing,
+      files: this.#files,
+      lifecycle: this.#settlement,
+      context: {
+        overview: (kind) => this.#read.overview(kind),
+        changes: this.#changes,
+      },
+    });
+    this.#comments = new Comments({
+      store: repo,
+      host: {
+        notify,
+        change,
+        changeSource: (fn) => this.#changeSource(fn),
+        getPage,
+        send: (input) => this.emitSignal(input),
+      },
+    });
+    this.#inbox = new ManageInbox({ store: repo, host: { notify } });
+    this.#ask = new AskUser({
+      store: repo,
+      host: {
+        getPage,
+        upsertRecord: (collection, data, id) =>
+          this.upsertRecord(collection, data, id),
+        playbook: async () =>
+          this.#getActiveBundle((await this.getSnapshot()).playbook.id),
+        checkTasks: (claimId, taskIds) => this.checkTasks(claimId, taskIds),
+        finishTasks: (input) => this.finishTasks(input),
       },
     });
     this.#syncBundlesToRepo();
@@ -356,7 +439,7 @@ export class AtelierService {
   #changeSource<T>(fn: () => Promise<T>): Promise<T> {
     return this.#change(async () => {
       const result = await fn();
-      await this.#tasks.refreshStored();
+      await this.#settlement.refreshStored();
       return result;
     });
   }
@@ -477,147 +560,43 @@ export class AtelierService {
     return origins.flatMap((origin) => origin.resultFields ?? []);
   }
 
-  /** The settings of every role, with your own choices and where each value comes from. */
   listRoleSettings(): Promise<Readonly<Record<string, EffectiveSettings>>> {
-    return this.readTogether(() => this.#roleSettings());
+    return this.#roles.listRoleSettings();
   }
 
-  async #roleSettings(): Promise<Readonly<Record<string, EffectiveSettings>>> {
-    const { roles } = await this.listRoles();
-    const [shared, personal] = await Promise.all([
-      this.#repo.getSharedRoleSettings(),
-      this.#repo.getPersonalRoleSettings(),
-    ]);
-    return Object.fromEntries(
-      roles.map((role) => [
-        role.id,
-        effectiveSettings(role, shared[role.id], personal[role.id]),
-      ]),
-    );
-  }
-
-  /** Changes what everyone gets for some roles, or nothing if `change` throws for one. */
-  async changeSharedSettings(
+  changeSharedSettings(
     roleIds: readonly string[],
     change: (settings: RoleSettings) => Partial<RoleSettings>,
   ): Promise<Readonly<Record<string, EffectiveSettings>>> {
-    return this.#change(async () => {
-      const all = await this.listRoleSettings();
-      const next = roleIds.map((id) => {
-        const own = all[id];
-        if (!own) throw new Error(`There is no role "${id}".`);
-        const merged = roleSettingsSchema.parse({
-          ...own.shared,
-          ...change(own.shared),
-        });
-        if (merged.min > merged.max) {
-          throw new Error("The minimum of instances is above the maximum.");
-        }
-        // Values that nobody changed stay unset, so a later version can change their default.
-        const changed = Object.entries(merged).filter(
-          ([key, value]) =>
-            !Bun.deepEquals(value, own.shared[key as keyof RoleSettings]),
-        );
-        return { id, changed: Object.fromEntries(changed) };
-      });
-      const saved = await this.#repo.getSharedRoleSettings();
-      for (const { id, changed } of next) {
-        if (Object.keys(changed).length === 0) continue;
-        await this.#repo.saveSharedRoleSettings(id, {
-          ...saved[id],
-          ...changed,
-        });
-      }
-      this.#notify("role-settings-updated");
-      return this.listRoleSettings();
-    });
+    return this.#roles.changeSharedSettings(roleIds, change);
   }
 
-  /**
-   * Changes what some roles may use, or nothing if `change` throws for one. Skills and MCP
-   * servers are for everyone, and extensions of Pi only for you.
-   */
-  async changeRoleTools(
+  changeRoleTools(
     roleIds: readonly string[],
     change: (tools: ToolSettings) => ToolSettings,
   ): Promise<Readonly<Record<string, EffectiveSettings>>> {
-    return this.#change(async () => {
-      const all = await this.listRoleSettings();
-      const next = roleIds.map((id) => {
-        const own = all[id];
-        if (!own) throw new Error(`There is no role "${id}".`);
-        const { skillsOff, mcpTools } = own.shared;
-        const { extensionsOn } = own.settings;
-        return {
-          id,
-          own,
-          tools: change({ skillsOff, mcpTools, extensionsOn }),
-        };
-      });
-      const saved = await this.#repo.getSharedRoleSettings();
-      for (const { id, own, tools } of next) {
-        const { extensionsOn, ...shared } = tools;
-        const changed = Object.entries(shared).filter(
-          ([key, value]) =>
-            !Bun.deepEquals(value, own.shared[key as keyof typeof shared]),
-        );
-        if (changed.length > 0) {
-          await this.#repo.saveSharedRoleSettings(id, {
-            ...saved[id],
-            ...Object.fromEntries(changed),
-          });
-        }
-        if (!Bun.deepEquals(extensionsOn, own.settings.extensionsOn)) {
-          const { extensionsOn: _before, ...personal } = own.personal;
-          await this.#repo.savePersonalRoleSettings(id, {
-            ...personal,
-            ...(extensionsOn.length > 0 ? { extensionsOn } : {}),
-          });
-        }
-      }
-      this.#notify("role-settings-updated");
-      return this.listRoleSettings();
-    });
+    return this.#roles.changeRoleTools(roleIds, change);
   }
 
-  /** Saves your own settings. A missing model or thinking level means the shared one. */
-  async savePersonalSettings(
+  savePersonalSettings(
     roleId: string,
     settings: PersonalSettings,
   ): Promise<void> {
-    await this.#change(async () => {
-      if (!(await this.listRoleSettings())[roleId]) {
-        throw new Error(`There is no role "${roleId}".`);
-      }
-      await this.#repo.savePersonalRoleSettings(
-        roleId,
-        personalSettingsSchema.parse(settings),
-      );
-      this.#notify("role-settings-updated");
-    });
+    return this.#roles.savePersonalSettings(roleId, settings);
   }
 
   getKnownTools(): Promise<KnownTools> {
-    return this.#repo.getKnownTools();
+    return this.#roles.getKnownTools();
   }
 
-  /** Returns whether something changed. Skills and servers can arrive at the same time. */
-  async changeKnownTools(
+  changeKnownTools(
     change: (known: KnownTools) => KnownTools,
   ): Promise<boolean> {
-    return this.runExclusive(async () => {
-      const known = await this.#repo.getKnownTools();
-      const next = change(known);
-      if (JSON.stringify(next) === JSON.stringify(known)) return false;
-      await this.#repo.saveKnownTools(next);
-      return true;
-    });
+    return this.#roles.changeKnownTools(change);
   }
 
-  /** The built-in agents of the open or named initiative. */
-  async listRoles(): Promise<RoleCatalog> {
-    const { playbookId } = await this.#repo.getInitiative();
-    return this.#registry.roles(playbookId);
+  listRoles(): Promise<RoleCatalog> {
+    return this.#roles.listRoles();
   }
 
   /**
@@ -630,7 +609,7 @@ export class AtelierService {
     claimId?: string,
   ): Promise<OperationResult> {
     return this.#change(async () => {
-      if (claimId) await this.#tasks.assertHeld(claimId);
+      if (claimId) await this.#claims.assertHeld(claimId);
       const operations = await this.listOperations();
       const operation = operations.find((op) => op.name === name);
       if (!operation) {
@@ -658,15 +637,15 @@ export class AtelierService {
           const result = await this.#applyChangeSet(parseChangeSet(changes));
           if (claimId) {
             const ids = result.saved.map((s) => s.id);
-            await this.#tasks.noteChanged(claimId, ids);
+            await this.#finish.noteChanged(claimId, ids);
           }
           return result;
         },
-        sendTask: (item) => this.#tasks.emitOnce(item),
-        listTasks: () => this.#tasks.listTasks(),
-        noteSaved: (origin, ids) => this.#tasks.noteSaved(origin, ids),
+        sendTask: (item) => this.#send.emitOnce(item),
+        listTasks: () => this.#read.listTasks(),
+        noteSaved: (origin, ids) => this.#finish.noteSaved(origin, ids),
         noteAligned: (origin, aligned) =>
-          this.#tasks.noteAligned(origin, aligned),
+          this.#finish.noteAligned(origin, aligned),
         reconcile: async (alignments) => {
           const snap = await this.getSnapshot();
           await this.#repo.saveDependencyBaseline(
@@ -764,7 +743,7 @@ export class AtelierService {
     const [snapshot, holdups, active, external, playbookOf] = await Promise.all(
       [
         this.#repo.getSnapshot(),
-        this.#tasks.holdups(),
+        this.#routing.holdups(),
         this.#repo.getActiveAgents(),
         this.listExternalAgents(),
         this.#actionOwners(),
@@ -789,7 +768,11 @@ export class AtelierService {
     return {
       ...snapshot,
       ...(iterationSearchEntries ? { iterationSearchEntries } : {}),
-      inbox: this.#openInInbox(snapshot),
+      inbox: openInbox(
+        snapshot.inbox,
+        snapshot.records,
+        this.#getActiveBundle(snapshot.playbook.id),
+      ),
       pages: snapshot.pages.map((page) => {
         const type = snapshot.templates.find((t) => t.id === page.pageType);
         return type?.playbook ? { ...page, playbook: type.playbook } : page;
@@ -810,30 +793,6 @@ export class AtelierService {
       },
       ...holdups,
     };
-  }
-
-  /** The inbox, where an entry only asks about the records that are still not settled. */
-  #openInInbox({
-    inbox,
-    records,
-    playbook,
-  }: InitiativeSnapshot): InitiativeSnapshot["inbox"] {
-    const bundle = this.#getActiveBundle(playbook.id);
-    return inbox.map((entry) =>
-      entry.awaits
-        ? {
-            ...entry,
-            awaits: entry.awaits.filter((ref) => {
-              const record = records[ref.collection]?.find(
-                (r) => r.id === ref.id,
-              );
-              if (!record) return false;
-              const support = awaitedRecordOf(bundle, ref.collection);
-              return !support || !isAwaitedRecordSettled(support, record);
-            }),
-          }
-        : entry,
-    );
   }
 
   /** Adds the Playbook to a task if its action is from one. */
@@ -993,7 +952,7 @@ export class AtelierService {
   async deleteInitiative(id: string): Promise<void> {
     return this.runExclusive(async () => {
       await this.#repo.deleteInitiative(id);
-      await this.#tasks.refreshStored();
+      await this.#settlement.refreshStored();
       this.#notify("workspace-updated");
     });
   }
@@ -1431,7 +1390,7 @@ export class AtelierService {
     }
     for (const page of pages.values()) await this.#repo.savePage(page);
     await this.#recordSaved(snap, [...records.keys(), ...pages.keys()]);
-    await this.#tasks.refreshStored();
+    await this.#settlement.refreshStored();
     this.#notify("workspace-updated");
     return {
       conflicts,
@@ -1471,53 +1430,8 @@ export class AtelierService {
 
   // --- Comments (Core Primitive, Open Target Kinds) ---
 
-  async addComment(input: {
-    readonly phase: PhaseId;
-    readonly target: CommentTarget;
-    readonly body: string;
-    readonly author?: "human" | "agent";
-    readonly status?: Comment["status"];
-    readonly context?: CommentContext;
-    readonly agent?: string;
-    readonly replyTo?: string;
-  }): Promise<Comment> {
-    return this.#change(async () => {
-      let target = input.target;
-      const sel = target.textSelection;
-      if (
-        !input.replyTo &&
-        !input.context?.selfDev &&
-        target.kind === "text-selection" &&
-        sel?.pageSlug &&
-        sel.inSavedContent === true &&
-        sel.savedAnchor === undefined
-      ) {
-        const page = await this.getPage(sel.pageSlug);
-        if (page && anchorInSavedPage(page, sel)) {
-          target = {
-            ...target,
-            textSelection: { ...sel, savedAnchor: true },
-          };
-        }
-      }
-      const comment: Comment = {
-        id: makeId("cmt"),
-        phase: input.phase,
-        target,
-        author: input.author ?? "human",
-        body: input.body,
-        status: input.status ?? "queued",
-        ...(input.context
-          ? { context: contextFor(input.target, input.context) }
-          : {}),
-        ...(input.agent ? { agent: input.agent } : {}),
-        ...(input.replyTo ? { replyTo: input.replyTo } : {}),
-        createdAt: timeAfter(await this.#repo.listComments()),
-      };
-      await this.#repo.saveComment(comment);
-      this.#notify("comment-added");
-      return comment;
-    });
+  addComment(input: Parameters<Comments["addComment"]>[0]): Promise<Comment> {
+    return this.#comments.addComment(input);
   }
 
   /** The ids of the artifacts that do not have the given revision any more. */
@@ -1544,461 +1458,149 @@ export class AtelierService {
     );
   }
 
-  /** Adds a comment to the thread of another one. It is about the same thing. */
-  async replyToComment(
+  replyToComment(
     id: string,
     input: { readonly body: string; readonly agent?: string },
   ): Promise<Comment> {
-    return this.#change(async () => {
-      const comments = await this.#repo.listComments();
-      const comment = comments.find((c) => c.id === id);
-      if (!comment) throw new Error(`Comment "${id}" not found`);
-      const { phase, target, context } = comment;
-      return this.addComment({
-        ...input,
-        phase,
-        target,
-        ...(context ? { context } : {}),
-        replyTo: threadOf(comment),
-      });
-    });
+    return this.#comments.replyToComment(id, input);
   }
 
-  async updateComment(
+  updateComment(
     id: string,
-    patch: {
-      readonly body?: string;
-      readonly status?: Comment["status"];
-      readonly resolutionNote?: string;
-    },
+    patch: Parameters<Comments["updateComment"]>[1],
   ): Promise<Comment> {
-    return this.#changeSource(async () => {
-      const prev = (await this.#repo.listComments()).find((c) => c.id === id);
-      if (!prev) throw new Error(`Comment "${id}" not found`);
-      const now = nowIso();
-      const { unfinished, ...rest } = prev;
-      const updated: Comment = {
-        ...rest,
-        ...(unfinished && patch.status === undefined ? { unfinished } : {}),
-        ...(patch.body !== undefined ? { body: patch.body } : {}),
-        ...(patch.status !== undefined ? { status: patch.status } : {}),
-        ...(patch.resolutionNote !== undefined
-          ? { resolutionNote: patch.resolutionNote }
-          : {}),
-        updatedAt: now,
-        ...(patch.status === "resolved" ? { resolvedAt: now } : {}),
-      };
-      await this.#repo.saveComment(updated);
-      this.#notify("comment-updated");
-      return updated;
-    });
+    return this.#comments.updateComment(id, patch);
   }
 
-  async deleteComment(id: string): Promise<void> {
-    return this.#changeSource(async () => {
-      await this.#repo.deleteComment(id);
-      this.#notify("comment-updated");
-    });
+  deleteComment(id: string): Promise<void> {
+    return this.#comments.deleteComment(id);
   }
 
-  async sendQueuedComments(
-    target: SignalTarget = "workspace",
-  ): Promise<Signal | null> {
-    return this.#change(async () => {
-      const comments = await this.#repo.listComments();
-      const queued = comments.filter(
-        (c) =>
-          c.status === "queued" &&
-          Boolean(c.context?.selfDev) === (target === "self-dev"),
-      );
-      if (queued.length === 0) return null;
-
-      const signal = await this.emitSignal({
-        signalTarget: target,
-        tasks: queued.map((c) => ({
-          action: target === "self-dev" ? "self-dev-edit" : "comment",
-          phase: c.phase,
-          target: c.target,
-          message: c.body,
-          ...(c.agent ? { chosenAgent: c.agent } : {}),
-          ...threadFor(comments, c),
-          origin: { kind: "comment", id: c.id },
-          ...(c.context ? { metadata: { context: c.context } } : {}),
-        })),
-      });
-
-      for (const c of queued) {
-        await this.#repo.saveComment({
-          ...c,
-          status: "sent",
-          signalId: signal.id,
-        });
-      }
-      this.#notify("comment-updated");
-      return signal;
-    });
+  sendQueuedComments(target?: SignalTarget): Promise<Signal | null> {
+    return this.#comments.sendQueuedComments(target);
   }
 
   // --- Signals & Inbox (Core Primitive) ---
 
-  async emitSignal(input: {
+  emitSignal(input: {
     readonly signalTarget?: SignalTarget;
     readonly tasks: readonly NewTask[];
   }): Promise<Signal> {
-    return this.#change(() => this.#tasks.emit(input));
+    return this.#send.send(input);
   }
 
   /** True if a task continues once an agent receives this record, such as an awaited record with a reply. */
-  async isAwaited(collection: string, id: string): Promise<boolean> {
-    return this.#tasks.isAwaited({ collection, id });
+  isAwaited(collection: string, id: string): Promise<boolean> {
+    return this.#read.isAwaited({ collection, id });
   }
 
   /** Ids of the origins of this kind that an agent has, or can still pick up. */
-  async listUnfinishedOrigins(kind: string): Promise<readonly string[]> {
-    return this.#tasks.unfinishedOrigins(kind);
+  listUnfinishedOrigins(kind: string): Promise<readonly string[]> {
+    return this.#read.unfinishedOrigins(kind);
   }
 
   /** The series that an origin still belongs to, because its last task was not done. */
-  async findOpenSeries(origin: TaskOrigin): Promise<string | undefined> {
-    return this.#tasks.openSeries(origin);
+  findOpenSeries(origin: TaskOrigin): Promise<string | undefined> {
+    return this.#read.openSeries(origin);
   }
 
-  /**
-   * Claims everything an agent can do now in the next signal: tasks that are ready, and tasks
-   * whose claim expired because the agent holding them went away.
-   */
-  async claimNextSignal(
-    target?: SignalTarget,
-    claimForMs: number = DEFAULT_CLAIM_MS,
-    onSkipped?: (initiativeId: string) => void,
-    /** Who asks. Without it, it is an agent that can do everything and has no name. */
-    by?: Claimant,
-    /** Only these tasks, for an instance that waits for an answer. */
-    only?: readonly string[],
-  ): Promise<
-    | (ClaimedWork & {
-        readonly contextBundle?: SignalContextBundle;
-        /** Work in other signals that waited for the same answer. */
-        readonly together: readonly ClaimedWork[];
-      })
-    | null
-  > {
-    const claimed = await this.#tasks.claimNext(
-      target,
-      claimForMs,
-      onSkipped,
-      by,
-      only,
-    );
-    if (!claimed) return null;
-    const work = await this.#tasks.prepare(claimed.work);
-    const { together } = claimed;
-    const contextBundle = await this.inInitiative(
-      work.signal.initiativeId,
-      () => this.#buildWarmSignalContext(work.tasks[0]),
-    );
-    const playbookOf = await this.#actionOwners();
-    const named = (each: ClaimedWork): ClaimedWork => ({
-      ...each,
-      tasks: each.tasks.map(playbookOf),
-    });
-    return {
-      ...named(work),
-      together: together.map(named),
-      ...(contextBundle ? { contextBundle } : {}),
-    };
+  claimNextSignal(
+    ...input: Parameters<ClaimTasks["claimNext"]>
+  ): ReturnType<ClaimTasks["claimNext"]> {
+    return this.#claims.claimNext(...input);
   }
 
-  async #buildWarmSignalContext(
-    first: NewTask | undefined,
-  ): Promise<SignalContextBundle | undefined> {
-    if (!first) return undefined;
-    const slug =
-      first.target?.textSelection?.pageSlug ??
-      (first.target?.kind === "page" ? first.target.id : undefined);
-    if (!slug) return undefined;
-    const snap = await this.#repo.getSnapshot();
-    const page = snap.pages.find((p) => p.slug === slug);
-    if (!page) return undefined;
-    const driftNode = snap.drift.nodes.find(
-      (n) => n.id === pageArtifactId(page.slug),
-    );
-    return {
-      targetSlug: page.slug,
-      targetTitle: page.title,
-      targetSummary: page.summary,
-      targetHeadings: extractPageHeadings(page.body),
-      directUpstreams: driftNode?.directUpstreams ?? [],
-      directDownstreams: driftNode?.directDownstreams ?? [],
-    };
-  }
-
-  /** Extends a claim so long-running work is not offered to another listener. */
-  async renewSignalClaim(
+  renewSignalClaim(
     id: string,
     claimId: string,
-    claimForMs: number = DEFAULT_CLAIM_MS,
+    claimForMs?: number,
   ): Promise<Signal> {
-    return this.#tasks.renew(id, claimId, claimForMs);
+    return this.#claims.renew(id, claimId, claimForMs);
   }
 
-  /** Returns claimed work to the queue and invalidates the previous claim. */
-  async releaseSignal(id: string, claimId?: string): Promise<Signal> {
-    return this.#tasks.release(id, claimId);
+  releaseSignal(id: string, claimId?: string): Promise<Signal> {
+    return this.#claims.release(id, claimId);
   }
 
-  async cancelSignal(id: string, taskId?: string): Promise<Signal> {
-    return this.#tasks.cancel(id, taskId);
+  cancelSignal(id: string, taskId?: string): Promise<Signal> {
+    return this.#send.cancel(id, taskId);
   }
 
-  /**
-   * Saves which built-in agents run for an initiative. This has to be repeated before `ttlMs` is
-   * over. Null means that they stopped.
-   */
-  async setActiveAgents(
+  setActiveAgents(
     localName: string,
     active: Omit<ActiveAgents, "expiresAt"> | null,
-    ttlMs: number = ACTIVE_AGENTS_TTL_MS,
+    ttlMs?: number,
   ): Promise<void> {
-    await this.runExclusive(async () => {
-      const before = await this.#repo.getActiveAgentsOf(localName);
-      const expiresAt = new Date(Date.now() + ttlMs).toISOString();
-      await this.#repo.saveActiveAgents(
-        localName,
-        active && { ...active, expiresAt },
-      );
-      const same =
-        before &&
-        active &&
-        Date.parse(before.expiresAt) > Date.now() &&
-        Bun.deepEquals(
-          [before.roles, before.instances],
-          [active.roles, active.instances],
-        );
-      if (!same && (before || active)) this.#notify("signal-updated");
-    });
+    return this.#instances.setActiveAgents(localName, active, ttlMs);
   }
 
-  /** Takes the project files for a claim, or gives them back. Returns why it has to wait. */
-  async setProjectPlace(
-    claimId: string,
-    take: boolean,
-  ): Promise<string | null> {
-    return this.#tasks.setProjectPlace(claimId, take);
+  setProjectPlace(claimId: string, take: boolean): Promise<string | null> {
+    return this.#files.setProjectPlace(claimId, take);
   }
 
-  /** See `SignalTasks.takeProjectFiles`. */
-  async takeProjectFiles(
+  takeProjectFiles(
     claimId: string,
   ): Promise<{ readonly wait?: string; readonly note?: string }> {
-    return this.#tasks.takeProjectFiles(claimId);
+    return this.#files.takeProjectFiles(claimId);
   }
 
-  /** Starts a task for what the user typed to an instance, which has it from the start. */
-  async startMessage(
+  startMessage(
     message: string,
     claimForMs: number,
     by: Pick<InstanceClaimant, "agent" | "instance">,
   ): Promise<ClaimedWork> {
-    await this.#assertWritable();
-    return this.#tasks.startMessage(message, claimForMs, by);
+    return this.#claims.startMessage(message, claimForMs, by);
   }
 
-  /** Call this when an instance has stopped working on tasks that no longer run. */
-  async freePlaces(taskIds: readonly string[]): Promise<void> {
-    await this.#tasks.freePlaces(taskIds);
+  freePlaces(taskIds: readonly string[]): Promise<void> {
+    return this.#instances.freePlaces(taskIds);
   }
 
-  /** See `SignalTasks.forgetInstances`. */
-  async forgetInstances(initiativeId: string): Promise<void> {
-    await this.#tasks.forgetInstances(initiativeId);
+  forgetInstances(initiativeId: string): Promise<void> {
+    return this.#instances.forgetInstances(initiativeId);
   }
 
   /** Tasks of this initiative that wait for a built-in agent. */
   listWaitingForAgents(): Promise<readonly WaitingTask[]> {
-    return this.#tasks.waitingForAgents();
+    return this.#routing.waitingForAgents();
   }
 
-  /** The agents that the user runs in any initiative, with those that are not there now. */
   listExternalAgents(): Promise<readonly ExternalAgentState[]> {
-    return this.readTogether(() => this.#externalAgents());
+    return this.#external.listExternalAgents();
   }
 
-  async #externalAgents(): Promise<readonly ExternalAgentState[]> {
-    const agents = await this.#repo.getExternalAgents();
-    if (agents.length === 0) return [];
-    const signals = await this.#repo.listSignals();
-    return agents.map((agent) => {
-      const { listeningUntil: _until, before: _before, ...rest } = agent;
-      return { ...rest, status: externalAgentStatus(agent, signals) };
-    });
-  }
-
-  /**
-   * A listener says who it is. It repeats this before `ttlMs` is over. Returns the agent with what
-   * the user changed.
-   */
-  async announceExternalAgent(
+  announceExternalAgent(
     agent: Omit<ExternalAgent, "listeningUntil" | "before">,
-    ttlMs: number = LISTENING_TTL_MS,
+    ttlMs?: number,
   ): Promise<ExternalAgent> {
-    const { id, initiativeId, roles } = agent;
-    if (!EXTERNAL_AGENT_ID.test(id)) {
-      throw new Error(
-        `Invalid agent "${id}": use lowercase letters, digits, dots, and dashes, such as claude-code.`,
-      );
-    }
-    const catalogs = this.#registry
-      .list()
-      .map((b) => this.#registry.roles(b.manifest.id));
-    if (catalogs.some((c) => c.roles.some((r) => r.id === id))) {
-      throw new Error(
-        `"${id}" is a role in Atelier. Use another name for the external agent.`,
-      );
-    }
-    this.#checkRoles(roles);
-    return this.runExclusive(async () => {
-      if (!(await this.#repo.findInitiative(initiativeId))) {
-        throw new InitiativeNotFoundError(initiativeId);
-      }
-      const agents = await this.#repo.getExternalAgents();
-      const isSame = (a: ExternalAgent) =>
-        a.id === id && a.initiativeId === initiativeId;
-      const listeningUntil = new Date(Date.now() + ttlMs).toISOString();
-      const saved = agents.find(isSame);
-      const keepsChange =
-        saved?.before !== undefined &&
-        [saved.before, saved].some((p) => isSameProfile(p, agent));
-      const { name: _name, roles: _roles, ...rest } = agent;
-      const profile = keepsChange ? saved : agent;
-      const next: ExternalAgent = {
-        ...rest,
-        name: profile.name,
-        ...(profile.roles ? { roles: profile.roles } : {}),
-        ...(keepsChange && saved.before ? { before: saved.before } : {}),
-        listeningUntil,
-      };
-      await this.#repo.saveExternalAgents(
-        agents.some(isSame)
-          ? agents.map((a) => (isSame(a) ? next : a))
-          : [...agents, next],
-      );
-      return next;
-    });
+    return this.#external.announceExternalAgent(agent, ttlMs);
   }
 
-  /**
-   * Changes the name and the roles of an agent in this initiative. Its id stays, so threads
-   * and tasks that wait for it still find it.
-   */
-  async changeExternalAgent(
+  changeExternalAgent(
     id: string,
     profile: ExternalAgentProfile,
   ): Promise<void> {
-    const name = profile.name.trim();
-    if (!name) throw new Error("The agent needs a name.");
-    this.#checkRoles(profile.roles);
-    await this.runExclusive(async () => {
-      const { id: initiativeId } = await this.#repo.getInitiative();
-      const agents = await this.#repo.getExternalAgents();
-      const here = agents.filter((a) => a.initiativeId === initiativeId);
-      const agent = here.find((a) => a.id === id);
-      if (!agent) throw new Error(`There is no external agent "${id}".`);
-      const others = [
-        ...(await this.listRoles()).roles,
-        ...here.filter((a) => a !== agent),
-      ];
-      if (others.some((a) => a.name.toLowerCase() === name.toLowerCase())) {
-        throw new Error(`Another agent is called ${name} already.`);
-      }
-      const { roles: _roles, ...rest } = agent;
-      const next: ExternalAgent = {
-        ...rest,
-        name,
-        ...(profile.roles?.length ? { roles: profile.roles } : {}),
-        before: agent.before ?? {
-          name: agent.name,
-          ...(agent.roles ? { roles: agent.roles } : {}),
-        },
-      };
-      await this.#repo.saveExternalAgents(
-        agents.map((a) => (a === agent ? next : a)),
-      );
-      this.#notify("signal-updated");
-    });
+    return this.#external.changeExternalAgent(id, profile);
   }
 
-  #checkRoles(roles: readonly string[] | undefined): void {
-    const known = new Set(
-      this.#registry
-        .list()
-        .flatMap((b) =>
-          this.#registry.roles(b.manifest.id).roles.map((r) => r.id),
-        ),
-    );
-    const unknown = roles?.find((r) => !known.has(r));
-    if (unknown) {
-      throw new Error(
-        `Unknown role "${unknown}". Known: ${[...known].sort().join(", ")}.`,
-      );
-    }
+  forgetExternalAgent(id: string): Promise<void> {
+    return this.#external.forgetExternalAgent(id);
   }
 
-  /** Takes an agent that is not there from the list. It comes back when it listens again. */
-  async forgetExternalAgent(id: string): Promise<void> {
-    await this.runExclusive(async () => {
-      const initiativeId = await this.#repo.currentInitiativeId();
-      const isSame = (a: Pick<ExternalAgent, "id" | "initiativeId">) =>
-        a.id === id && a.initiativeId === initiativeId;
-      const agent = (await this.listExternalAgents()).find(isSame);
-      if (!agent) throw new Error(`There is no external agent "${id}".`);
-      if (agent.status !== "away") {
-        throw new Error(
-          `${agent.name} is still there. Stop its listener first.`,
-        );
-      }
-      const agents = await this.#repo.getExternalAgents();
-      await this.#repo.saveExternalAgents(agents.filter((a) => !isSame(a)));
-      this.#notify("signal-updated");
-    });
-  }
-
-  /**
-   * Says that the external agent of a claim is still there, so that it can finish its work and
-   * listen again without looking gone in between.
-   */
-  async stayForNext(claimId: string): Promise<ExternalAgent | undefined> {
-    const signals = await this.#repo.listSignals();
-    const agents = await this.#repo.getExternalAgents();
-    const agent = agents.find((a) =>
-      signals.some(
-        (s) =>
-          s.initiativeId === a.initiativeId &&
-          s.tasks.some(
-            (t) => t.claimId === claimId && !t.instance && t.agent === a.id,
-          ),
-      ),
-    );
-    if (!agent) return undefined;
-    const { listeningUntil: _until, before: _before, ...rest } = agent;
-    await this.announceExternalAgent(rest);
-    return agent;
+  stayForNext(claimId: string): Promise<ExternalAgent | undefined> {
+    return this.#external.stayForNext(claimId);
   }
 
   getActiveAgents(): Promise<Readonly<Record<string, ActiveAgents>>> {
-    return this.#repo.getActiveAgents();
+    return this.#instances.getActiveAgents();
   }
 
-  /** Those of an initiative that can be on another branch now. */
   getActiveAgentsOf(localName: string): Promise<ActiveAgents | null> {
-    return this.#repo.getActiveAgentsOf(localName);
+    return this.#instances.getActiveAgentsOf(localName);
   }
 
-  // --- What the controllers saved in the password store ---
-
-  /** The names of its keys and logins. The values are only in the password store. */
   listSavedKeys(localName: string): Promise<readonly string[]> {
-    return this.#repo.listSavedKeys(localName);
+    return this.#keys.listSavedKeys(localName);
   }
 
   changeSavedKeys(
@@ -2008,274 +1610,104 @@ export class AtelierService {
       readonly remove?: readonly string[];
     },
   ): Promise<void> {
-    return this.runExclusive(async () => {
-      const before = await this.#repo.listSavedKeys(localName);
-      const kept = before.filter((n) => !change.remove?.includes(n));
-      await this.#repo.saveSavedKeys(localName, [
-        ...new Set([...kept, ...(change.add ?? [])]),
-      ]);
-    });
+    return this.#keys.changeSavedKeys(localName, change);
   }
 
-  /** The keys and logins of deleted initiatives, which a controller has to remove. */
   listKeysOfDeleted(): Promise<Readonly<Record<string, readonly string[]>>> {
-    return this.#repo.listKeysOfDeleted();
+    return this.#keys.listKeysOfDeleted();
   }
 
   forgetKeysOfDeleted(
     localName: string,
     names: readonly string[],
   ): Promise<void> {
-    return this.runExclusive(() =>
-      this.#repo.forgetKeysOfDeleted(localName, names),
-    );
+    return this.#keys.forgetKeysOfDeleted(localName, names);
   }
 
-  /** What became of tasks that an agent holds. The user can withdraw them at any time. */
-  async checkTasks(
+  checkTasks(
     claimId: string,
     taskIds: readonly string[],
   ): Promise<readonly HeldTask[]> {
-    await this.#tasks.refreshStored();
-    return this.#tasks.held(claimId, taskIds);
+    return this.#claims.check(claimId, taskIds);
   }
 
-  /** Finishes one or more claimed tasks with the same result. */
-  async finishTasks(input: FinishInput): Promise<FinishOutcome> {
-    return this.#tasks.finish(input);
+  finishTasks(input: FinishInput): Promise<FinishOutcome> {
+    return this.#finish.finish(input);
   }
 
-  /**
-   * Saves what an agent asks the user, and lets the tasks wait for the reply. With `id`, they wait
-   * for a record that somebody asked already. `answer` is set if there is one already, and then
-   * the tasks go on. With `more`, they wait until all of them have a reply.
-   */
-  async ask(input: {
-    readonly claimId: string;
-    readonly taskIds: readonly string[];
-    readonly claimForMs?: number;
-    readonly userRequest?: UserRequest;
-    readonly more?: readonly UserRequest[];
-    readonly id?: string;
-    readonly pages: readonly string[];
-  }): Promise<{
-    readonly id: string;
-    readonly collection: string;
-    readonly userRequest: UserRequest;
-    readonly more?: readonly {
-      readonly id: string;
-      readonly userRequest: UserRequest;
-    }[];
-    readonly answer?: string;
-  }> {
-    const {
-      claimId,
-      taskIds,
-      claimForMs,
-      userRequest,
-      more = [],
-      pages,
-    } = input;
-    const support = await this.#userRequests();
-    const { collection } = support;
-    const lost = (await this.checkTasks(claimId, taskIds)).find((t) => !t.held);
-    if (lost) throw new Error(lost.reason ?? `You do not have "${lost.id}".`);
-    for (const slug of pages) {
-      if (!(await this.getPage(slug))) {
-        throw new Error(`There is no page "${slug}".`);
-      }
-    }
-    const id = input.id ?? makeId("q");
-    if (userRequest) {
-      await this.upsertRecord(collection, support.create(userRequest), id);
-    }
-    const others: { id: string; userRequest: UserRequest }[] = [];
-    for (const other of more) {
-      const otherId = makeId("q");
-      await this.upsertRecord(collection, support.create(other), otherId);
-      others.push({ id: otherId, userRequest: other });
-    }
-    const { answer, answers } = await this.finishTasks({
-      claimId,
-      taskIds,
-      result: "waiting",
-      ...waitingFor(
-        [id, ...others.map((o) => o.id)].map((i) => ({ collection, id: i })),
-      ),
-      waitingPages: pages,
-      ...(claimForMs ? { claimForMs } : {}),
-    });
-    const record = await this.getRecord(collection, id);
-    if (!record) throw new Error(`There is no record "${collection}/${id}".`);
-    const savedRequest = support.read(record);
-    return {
-      id,
-      collection,
-      userRequest: savedRequest,
-      ...(others.length > 0 ? { more: others } : {}),
-      ...(answer
-        ? { answer: await this.readAnswers(answers ?? [answer]) }
-        : {}),
-    };
+  ask(input: Parameters<AskUser["ask"]>[0]): ReturnType<AskUser["ask"]> {
+    return this.#ask.ask(input);
   }
 
-  /** Saves what the user replied. Whoever waits for the record can go on. */
-  async reply(collection: string, id: string, reply: UserReply): Promise<void>;
-  async reply(id: string, reply: UserReply): Promise<void>;
-  async reply(
+  reply(collection: string, id: string, reply: UserReply): Promise<void>;
+  reply(id: string, reply: UserReply): Promise<void>;
+  reply(
     collectionOrId: string,
     idOrReply: string | UserReply,
     maybeReply?: UserReply,
   ): Promise<void> {
-    const [collection, id, reply] =
-      typeof idOrReply === "string"
-        ? [collectionOrId, idOrReply, maybeReply as UserReply]
-        : [(await this.#userRequests()).collection, collectionOrId, idOrReply];
-    const support = await this.#supportOf(collection);
-    await this.runExclusive(async () => {
-      const record = await this.getRecord(collection, id);
-      if (!record) throw new Error(`There is no record "${collection}/${id}".`);
-      if (isAwaitedRecordSettled(support, record)) {
-        throw new Error("This record has a reply already.");
-      }
-      if (reply.selected.length === 0 && !reply.text.trim()) {
-        throw new Error("The reply is empty.");
-      }
-      await this.upsertRecord(collection, support.reply(record, reply), id);
-    });
+    return typeof idOrReply === "string"
+      ? this.#ask.reply(collectionOrId, idOrReply, maybeReply as UserReply)
+      : this.#ask.reply(collectionOrId, idOrReply);
   }
 
-  /** The ids of the tasks of all initiatives that are not finished, failed, or withdrawn. */
-  async listUnfinishedTasks(): Promise<ReadonlySet<string>> {
-    const signals = await this.#repo.listSignals();
-    return new Set(
-      signals.flatMap((s) =>
-        s.tasks.filter((t) => !isTaskFinal(t)).map((t) => t.id),
-      ),
-    );
+  listUnfinishedTasks(): Promise<ReadonlySet<string>> {
+    return this.#read.listUnfinishedTasks();
   }
 
-  /** See `SignalTasks.whyGone`. */
-  async whyGone(taskIds: readonly string[]): Promise<string | null> {
-    return this.#tasks.whyGone(taskIds);
+  whyGone(taskIds: readonly string[]): Promise<string | null> {
+    return this.#read.whyGone(taskIds);
   }
 
-  /** The replies in the words of the user. */
-  async readAnswers(records: readonly CollectionRecord[]): Promise<string> {
-    const [first, ...others] = records;
-    if (first && others.length === 0) {
-      return (await this.#supportOf(first.collection)).replyText(first);
-    }
-    const lines: string[] = [];
-    for (const record of records) {
-      const support = await this.#supportOf(record.collection);
-      lines.push(
-        `- ${support.read(record).title}: ${support.replyText(record)}`,
-      );
-    }
-    return lines.join("\n");
+  readAnswers(records: readonly CollectionRecord[]): Promise<string> {
+    return this.#ask.readAnswers(records);
   }
 
-  async #supportOf(
-    collection: string,
-  ): Promise<
-    AwaitedRecordSupport & UserRequestSupport & { readonly collection: string }
-  > {
-    const { playbook } = await this.getSnapshot();
-    const all = awaitedRecordOf(this.#getActiveBundle(playbook.id), collection);
-    const support = userRequestSupportOf(all);
-    if (all && support) {
-      return { ...all, collection: all.collection ?? collection, ...support };
-    }
-    throw new Error(
-      `The Playbook of this initiative does not say what a reply to "${collection}" saves. Finish the task as skipped, and say what you need to know.`,
-    );
-  }
-
-  async #userRequests(
-    collection?: string,
-  ): Promise<UserRequestSupport & { readonly collection: string }> {
-    if (collection) return this.#supportOf(collection);
-    const { playbook } = await this.getSnapshot();
-    const bundle = this.#getActiveBundle(playbook.id);
-    for (const all of awaitedRecordSupports(bundle)) {
-      const support = userRequestSupportOf(all);
-      if (support)
-        return { ...all, collection: all.collection ?? "", ...support };
-    }
-    throw new Error(
-      "The Playbook of this initiative has no awaited record that an agent can ask about, so nothing can wait for one. Finish the task as skipped, and say what you need to know.",
-    );
-  }
-
-  /** What others did or do, for the origins that agents can read about. */
   listOriginOverview(): Promise<readonly OriginOverview[]> {
-    return this.readTogether(() => this.#tasks.overview());
+    return this.#read.listOriginOverview();
   }
 
-  /** The changes of an origin, or of one file, page, or record. Null if they are not here. */
-  async readOriginChanges(
+  readOriginChanges(
     origin: OriginOverview,
     only?: string,
   ): Promise<string | null> {
-    const taskId = origin.result?.taskId;
-    return (taskId && (await this.#changes?.read(taskId, only))) ?? null;
+    return this.#read.readOriginChanges(origin, only);
   }
 
-  /** Finishes all remaining work of a signal. Omitting `claimId` skips the ownership check. */
-  async finishSignal(
-    id: string,
-    summary: string,
-    claimId?: string,
-  ): Promise<Signal> {
-    return this.#tasks.finishSignal(id, summary, claimId);
+  finishSignal(id: string, summary: string, claimId?: string): Promise<Signal> {
+    return this.#finish.finishSignal(id, summary, claimId);
   }
 
-  /** Offers failed or skipped tasks to an agent again. */
-  async sendTasksAgain(
+  sendTasksAgain(
     signalId: string,
     taskIds?: readonly string[],
     agent?: string,
   ): Promise<Signal> {
-    return this.#tasks.sendAgain(signalId, taskIds, agent);
+    return this.#send.sendAgain(signalId, taskIds, agent);
   }
 
-  /** Gives a task that nobody started yet to another agent. An empty `agent` means Auto. */
-  async chooseTaskAgent(
+  chooseTaskAgent(
     signalId: string,
     taskId: string,
     agent: string,
   ): Promise<Signal> {
-    return this.#tasks.chooseTaskAgent(signalId, taskId, agent);
+    return this.#send.chooseTaskAgent(signalId, taskId, agent);
   }
 
-  async sendCommentAgain(commentId: string, agent?: string): Promise<Signal> {
-    return this.#change(() => this.#tasks.sendCommentAgain(commentId, agent));
+  sendCommentAgain(commentId: string, agent?: string): Promise<Signal> {
+    return this.#send.sendCommentAgain(commentId, agent);
   }
 
-  async markInboxRead(id?: string): Promise<void> {
-    return this.runExclusive(async () => {
-      const inbox = (await this.#repo.listInbox()).map((e) =>
-        !id || e.id === id ? { ...e, read: true } : e,
-      );
-      await this.#repo.saveInbox(inbox);
-      this.#notify("workspace-updated");
-    });
+  markInboxRead(id?: string): Promise<void> {
+    return this.#inbox.markRead(id);
   }
 
-  async deleteInboxItem(id: string): Promise<void> {
-    return this.runExclusive(async () => {
-      const inbox = (await this.#repo.listInbox()).filter((e) => e.id !== id);
-      await this.#repo.saveInbox(inbox);
-      this.#notify("workspace-updated");
-    });
+  deleteInboxItem(id: string): Promise<void> {
+    return this.#inbox.delete(id);
   }
 
-  async clearInbox(): Promise<void> {
-    return this.runExclusive(async () => {
-      await this.#repo.saveInbox([]);
-      this.#notify("workspace-updated");
-    });
+  clearInbox(): Promise<void> {
+    return this.#inbox.clear();
   }
 
   // --- Drift & Alignment (Core Primitive + Playbook Policy) ---
