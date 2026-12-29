@@ -1,5 +1,5 @@
 /** Reload, restart, and the MCP servers that all agents share. */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -126,6 +126,36 @@ describe("reload", () => {
     );
     expect(told.data).toMatchObject({ settings: { skillsOff: ["mine"] } });
     expect(web.instances[1]?.has("reload")).toBe(false);
+  });
+
+  test("what an earlier report found never replaces a later one", async () => {
+    const web = await start();
+    const call = web.app.call.bind(web.app);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sent: Promise<unknown>[] = [];
+    let first = true;
+    // The first save is slow, as when it waits for the lock of the workspace.
+    spyOn(web.app, "call").mockImplementation((name, input) => {
+      if (name !== "found") return call(name, input);
+      const answer = first
+        ? held.then(() => call(name, input))
+        : call(name, input);
+      first = false;
+      sent.push(answer);
+      return answer;
+    });
+    const events = web.instances[0]?.events;
+    events?.hear("skills", { names: ["old"], problems: [] });
+    events?.hear("skills", { names: ["new"], problems: [] });
+    // Whatever is sent already arrives before the first one.
+    await Promise.all(sent.slice(1));
+    release();
+    await until("both saves", () => sent.length === 2);
+    await Promise.all(sent);
+    expect((await web.user.getKnownTools()).skills).toEqual(["new"]);
   });
 });
 
@@ -418,10 +448,11 @@ test(
       () => tab.state().mcpServers.filter((s) => s.status !== "connecting")[1],
     );
     await until("the skill", () => tab.state().skills.includes("fresh"));
-    await until(
-      "the saved tools",
-      async () => (await web.user.getKnownTools()).mcpTools.wiki,
-    );
+    // The skills and the tools are saved by calls of their own.
+    await until("the saved tools", async () => {
+      const known = await web.user.getKnownTools();
+      return known.skills.includes("fresh") && known.mcpTools.wiki;
+    });
     expect(await web.user.getKnownTools()).toEqual({
       skills: ["fresh"],
       extensions: [],
@@ -433,7 +464,12 @@ test(
     });
     const signal = await web.user.sendQueuedComments();
     if (!signal) throw new Error("Nothing was sent");
-    const asked = await until("request", () => service.requests[1]);
+    // A busy computer can give the first task more than one request.
+    const asked = await until("request", () =>
+      service.requests.find((r) =>
+        r.messages.some((m) => m.text.includes("Who am I")),
+      ),
+    );
     // The conversation is still there.
     expect(JSON.stringify(asked.messages)).toContain("Hello");
     expect(asked.system).toContain("About fresh");

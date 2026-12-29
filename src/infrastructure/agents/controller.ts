@@ -1797,12 +1797,14 @@ export function createController(options: {
 
   // --- Skills and MCP servers ---
 
+  let saving: Promise<unknown> = Promise.resolve();
   const saveFound = (found: {
     readonly skills?: readonly string[];
     readonly extensions?: readonly string[];
     readonly servers?: Readonly<Record<string, readonly string[] | null>>;
   }) => {
-    callUntilAnswered("found", found).catch(report);
+    // One after the other: saves at the same time can apply in any order.
+    saving = saving.then(() => callUntilAnswered("found", found)).catch(report);
   };
 
   /** Tells the settings which extensions of Pi there are. */
