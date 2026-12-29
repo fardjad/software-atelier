@@ -1,6 +1,13 @@
 import { Maximize2, Minimize2, ZoomIn, ZoomOut } from "lucide-react";
 import mermaid from "mermaid";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
@@ -29,14 +36,19 @@ function isDarkModeActive(): boolean {
 }
 
 /**
- * Lets a rendered diagram fill its container. Mermaid keeps its theme colors in the same
- * `style` attribute, so override single properties and never replace the attribute.
+ * Shows a rendered diagram at its natural size times `--diagram-zoom`, and shrinks it if the
+ * container is narrower. Mermaid keeps its theme colors in the same `style` attribute, so
+ * override single properties and never replace the attribute.
  */
-export function fitDiagramToContainer(svg: SVGElement): void {
-  svg.style.maxWidth = "none";
+export function sizeDiagram(svg: SVGElement): void {
+  const naturalWidth = Number(svg.getAttribute("viewBox")?.split(/[\s,]+/)[2]);
+  if (naturalWidth > 0) {
+    svg.style.maxWidth = `calc(${naturalWidth}px * var(--diagram-zoom, 1))`;
+  }
   svg.style.width = "100%";
   svg.style.height = "auto";
-  svg.style.minHeight = "180px";
+  svg.style.display = "block";
+  svg.style.margin = "0 auto";
 }
 
 function InlineMermaidBlock({
@@ -82,7 +94,7 @@ function InlineMermaidBlock({
           bindFunctions?.(containerRef.current);
           const svgEl = containerRef.current.querySelector("svg");
           if (svgEl) {
-            fitDiagramToContainer(svgEl);
+            sizeDiagram(svgEl);
           }
           for (const link of containerRef.current.querySelectorAll("a")) {
             const href =
@@ -154,7 +166,7 @@ function InlineMermaidBlock({
           <button
             type="button"
             onClick={() =>
-              setZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))
+              setZoom((z) => Math.max(0.25, Number((z - 0.15).toFixed(2))))
             }
             className="at-btn-secondary p-1"
             title="Zoom out"
@@ -191,10 +203,12 @@ function InlineMermaidBlock({
       <div className={`overflow-auto p-4 ${expanded ? "min-h-0 flex-1" : ""}`}>
         <div
           ref={containerRef}
-          style={{
-            width: `${Math.round(zoom * 100)}%`,
-            minWidth: "100%",
-          }}
+          style={
+            {
+              "--diagram-zoom": zoom,
+              width: `${Math.round(zoom * 100)}%`,
+            } as CSSProperties
+          }
         />
       </div>
     </div>

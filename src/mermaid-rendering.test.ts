@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import mermaid from "mermaid";
-import { fitDiagramToContainer } from "./infrastructure/web/client/components/MarkdownViewer.tsx";
+import { sizeDiagram } from "./infrastructure/web/client/components/MarkdownViewer.tsx";
 
 test.each([
   ["flowchart", "flowchart LR\n  A[One] --> B[Two]"],
@@ -16,7 +16,7 @@ test.each([
     container.innerHTML = svg;
     const el = container.querySelector("svg") as unknown as SVGElement;
 
-    fitDiagramToContainer(el);
+    sizeDiagram(el);
 
     const style = el.getAttribute("style") ?? "";
     const used = new Set(
@@ -24,6 +24,6 @@ test.each([
     );
     expect(used.size).toBeGreaterThan(0);
     for (const name of used) expect(style).toContain(`${name}:`);
-    expect(el.style.maxWidth).toBe("none");
+    expect(el.style.maxWidth).toContain("var(--diagram-zoom");
   },
 );
