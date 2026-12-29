@@ -52,8 +52,7 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
           .join("\n"),
         phase: d.linkedPhases?.[0] ?? "discuss",
         dependsOn: d.dependsOn ?? [],
-        sectionTitle:
-          d.reversalCost === "one-way" ? "One-way door" : "Cheap door",
+        sectionTitle: d.reversalCost === "one-way" ? "One-way door" : "Cheap",
       };
     },
   },
@@ -76,7 +75,7 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
   },
   {
     id: "questions",
-    label: "Open Questions",
+    label: "Questions",
     cardinality: "list",
     phase: "discuss",
     archiveRelevance: "none",
@@ -104,6 +103,8 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
     label: "Grillings",
     cardinality: "list",
     archiveRelevance: "none",
+    noReconcile:
+      "Only the next round of its grilling, or a new grilling of the page, settles it.",
     validate: (data) =>
       grillingSchema.parse(data) as unknown as Record<string, unknown>,
     summarize: (raw) => {
@@ -197,7 +198,7 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
   },
   {
     id: "plan",
-    label: "Executable Plan",
+    label: "Plan",
     cardinality: "singleton",
     phase: "plan",
     archiveRelevance: "none",
@@ -238,7 +239,7 @@ export const HYPERAGENTIC_COLLECTIONS: readonly CollectionSpec[] = [
     summarize: (raw) => {
       const p = raw as unknown as ExecutablePlan;
       return {
-        title: p.title ?? "Executable Plan",
+        title: p.title ?? "Plan",
         searchText: [
           p.title,
           p.intent,

@@ -787,8 +787,20 @@ function QuestionCard({
                   }}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-semibold">
+                  <div className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
                     <MarkdownViewer content={opt.label} inline />
+                    {opt.recommended && (
+                      <span
+                        className="shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                        style={{
+                          backgroundColor: "var(--accent-subtle)",
+                          borderColor: "var(--accent-bg)",
+                          color: "var(--accent-text)",
+                        }}
+                      >
+                        Recommended
+                      </span>
+                    )}
                   </div>
                   {opt.description && (
                     <div className="mt-1">
@@ -970,7 +982,7 @@ const PLAN_STEP_BADGE: Record<
     border: "var(--danger-text)",
   },
   waiting: {
-    label: "Waiting for you",
+    label: "Needs you",
     bg: "var(--warn-subtle)",
     fg: "var(--warn-text)",
     border: "var(--warn-border)",
@@ -1498,7 +1510,7 @@ function ExecutablePlanBlock({
               {stepTasks.size > waitingSteps
                 ? ` · ${stepTasks.size - waitingSteps} with the agent`
                 : ""}
-              {waitingSteps > 0 ? ` · ${waitingSteps} waiting for you` : ""}
+              {waitingSteps > 0 ? ` · ${waitingSteps} needs you` : ""}
               {blockedSteps > 0 ? ` · ${blockedSteps} blocked` : ""}
               {doneSteps > 0 ? ` · ${doneSteps} done` : ""}
               {archivedSteps.length > 0
@@ -2132,7 +2144,7 @@ const HYPERAGENTIC_SIDEBAR_VIEWS: readonly SidebarViewSpec[] = [
                         color: "var(--danger-text)",
                       }}
                     >
-                      One-way
+                      One-way door
                     </span>
                   )}
                 </div>
@@ -2555,7 +2567,7 @@ const DECISION_CHECKS: readonly {
 ];
 
 const REVERSAL_COSTS = [
-  { id: "one-way", label: "One-way" },
+  { id: "one-way", label: "One-way door" },
   { id: "cheap", label: "Cheap" },
 ] as const;
 
@@ -2846,7 +2858,7 @@ function DecisionsView({
                         >
                           {dec.reversalCost === "one-way"
                             ? "One-way door"
-                            : "Cheap to reverse"}
+                            : "Cheap"}
                         </span>
                       </div>
                     </div>
@@ -3912,7 +3924,7 @@ const HYPERAGENTIC_VIEWS: PlaybookViewsSpec = {
                           color: "var(--warn-text)",
                         }}
                       >
-                        One-way
+                        One-way door
                       </span>
                     )}
                   </div>

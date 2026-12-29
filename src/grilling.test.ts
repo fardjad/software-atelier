@@ -13,7 +13,7 @@ import {
   type PhaseOutlineProps,
 } from "./infrastructure/web/client/components/PhaseOutline.tsx";
 import { createAtelierAppWithExtensions } from "./infrastructure/web/server.ts";
-import { inboxKindOf } from "./model/index.ts";
+import { driftToReconcile, inboxKindOf } from "./model/index.ts";
 import { HYPERAGENTIC_CLIENT } from "./playbooks/hyperagentic/client.tsx";
 import {
   changesOf,
@@ -99,7 +99,7 @@ async function setup(pageType = "note") {
     (await service.getSnapshot()).drift.nodes.find(
       (n) => n.id === "record:grillings:grill-login",
     )?.drifted;
-  return { service, post, edit, round, state, isDrifted };
+  return { app, service, post, edit, round, state, isDrifted };
 }
 
 const question = (id: string) => ({ id, title: `Which ${id}?` });
@@ -271,6 +271,56 @@ test("a grilled plan only counts as changed if its text changes", async () => {
   expect(await isDrifted()).toBe(false);
   await plan({ id: "b", description: "Something else" });
   expect(await isDrifted()).toBe(true);
+});
+
+test("only the grilling itself settles a drifted grilling, not Reconcile", async () => {
+  const { app, service, post, edit, round, isDrifted } = await setup();
+  await service.upsertPage({
+    ...{ slug: "other", phase: "plan", pageType: "note", dependsOn: ["login"] },
+    ...{ title: "Other", summary: "", body: "Uses the login" },
+  });
+  await post("grillings", { page: "login" });
+  await round();
+  const driftedIds = async () =>
+    (await service.getSnapshot()).drift.nodes
+      .filter((n) => n.drifted)
+      .map((n) => n.id);
+  const grilling = "record:grillings:grill-login";
+  const reconcile = async (ids?: string[]) =>
+    app.request("/api/initiatives/a/reconcile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+
+  await edit("New text");
+  expect(await driftedIds()).toContain("page:other");
+  expect(await isDrifted()).toBe(true);
+  // The browser offers this in the Reconcile dialog, and counts it.
+  const offered = driftToReconcile((await service.getSnapshot()).drift);
+  expect(offered.map((n) => n.id)).toEqual(["page:other"]);
+
+  // `atelier reconcile` calls this, with or without ids.
+  await expect(
+    service.markArtifactsReconciled(["page:other", grilling]),
+  ).rejects.toThrow(`leaves out "${grilling}". Only the next round`);
+  expect((await reconcile([grilling])).ok).toBe(false);
+  expect(await driftedIds()).toContain("page:other");
+  await service.markArtifactsReconciled();
+  expect(await driftedIds()).toEqual([grilling]);
+  expect((await reconcile()).ok).toBe(true);
+  expect(await isDrifted()).toBe(true);
+  await edit("Newer text");
+  expect((await reconcile(["page:other"])).ok).toBe(true);
+  expect(await driftedIds()).toEqual([grilling]);
+
+  // A saved round settles it, and so does a new grilling.
+  await round();
+  expect(await isDrifted()).toBe(false);
+  await edit("Text after the grilling");
+  expect(await isDrifted()).toBe(true);
+  await post("grillings", { page: "login" });
+  expect(await isDrifted()).toBe(false);
 });
 
 /** A grilled plan, with a way to change its steps like an agent or the user would. */

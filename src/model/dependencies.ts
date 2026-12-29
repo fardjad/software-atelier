@@ -60,6 +60,8 @@ export interface ArtifactDriftNode {
   readonly directUpstreams: readonly ArtifactId[];
   readonly directDownstreams: readonly ArtifactId[];
   readonly driftReasons: readonly DriftReason[];
+  /** Why Reconcile leaves it out. The `noReconcile` of its collection. */
+  readonly noReconcile?: string;
 }
 
 export interface InitiativeDriftReport {
@@ -114,6 +116,7 @@ interface RawArtifactNode {
   readonly phase: PhaseId;
   readonly label: string;
   readonly contentHash: string;
+  readonly noReconcile?: string;
 }
 
 function collectArtifacts(
@@ -160,6 +163,7 @@ function collectArtifacts(
         phase,
         label,
         contentHash: fingerprintText(JSON.stringify(content)),
+        ...(spec?.noReconcile ? { noReconcile: spec.noReconcile } : {}),
       });
     }
   }
@@ -556,6 +560,7 @@ export function evaluateDependencyDrift(
       label: raw.label,
       contentHash: raw.contentHash,
       drifted,
+      ...(raw.noReconcile ? { noReconcile: raw.noReconcile } : {}),
       directUpstreams: directIn.map((e) => e.from),
       directDownstreams: directOut.map((e) => e.to),
       driftReasons,
@@ -571,6 +576,13 @@ export function evaluateDependencyDrift(
     driftedCount,
     driftedByPhase,
   };
+}
+
+/** The drifted artifacts that Reconcile can confirm. */
+export function driftToReconcile(
+  drift: Pick<InitiativeDriftReport, "nodes">,
+): readonly ArtifactDriftNode[] {
+  return drift.nodes.filter((n) => n.drifted && !n.noReconcile);
 }
 
 /** The current content of every artifact, and of what each one directly depends on. */

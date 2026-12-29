@@ -47,6 +47,12 @@ export interface CollectionSpec<
    * default is the whole record.
    */
   readonly contentOf?: (record: T) => Readonly<Record<string, unknown>>;
+  /**
+   * Set it if confirming a drifted record cannot settle it, and say what does. Reconcile then
+   * leaves the records of this collection out. An operation can still reconcile them with
+   * `ctx.reconcile`.
+   */
+  readonly noReconcile?: string;
 }
 
 export type CollectionRecordsMap = Readonly<

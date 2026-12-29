@@ -1,6 +1,9 @@
 import { ArrowRight, BarChart3, FileText, Folder } from "lucide-react";
 import { InitiativeLink, type PlaybookViewsSpec } from "../../client.ts";
-import { evaluatePhaseCompletion } from "../../model/index.ts";
+import {
+  driftToReconcile,
+  evaluatePhaseCompletion,
+} from "../../model/index.ts";
 import { chainsOf } from "./chains.ts";
 import {
   lastIteration,
@@ -21,6 +24,7 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
   onOpenImpact,
 }) => {
   const waiting = whatWaits(snapshot);
+  const toReconcile = driftToReconcile(snapshot.drift).length;
   const plan = planInProgress(snapshot);
   const phases = pagesByPhase(snapshot);
   const chains = chainsOf(snapshot);
@@ -84,7 +88,7 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
         </p>
       </div>
 
-      {snapshot.drift.driftedCount > 0 && (
+      {toReconcile > 0 && (
         <p
           data-atelier-component="initiative-drift-panel"
           className="border p-4 text-xs font-semibold"
@@ -94,8 +98,8 @@ export const StartPage: PlaybookViewsSpec["initiativeHome"] = ({
             color: "var(--warn-text)",
           }}
         >
-          {snapshot.drift.driftedCount} of {snapshot.drift.totalCount} pages and
-          records are drifted. Choose Reconcile at the top to see them.
+          {toReconcile} of {snapshot.drift.totalCount} pages and records are
+          drifted. Choose Reconcile at the top to see them.
         </p>
       )}
 

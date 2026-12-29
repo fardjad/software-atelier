@@ -910,8 +910,9 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
       stopWatching();
       stopAgentWatch();
       client.close();
-      agents.close();
+      agents.beginClose();
       await server.stop(true);
+      await agents.close();
     },
   };
 }

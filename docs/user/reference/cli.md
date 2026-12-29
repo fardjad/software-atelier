@@ -135,6 +135,8 @@ In a workspace without an initiative, you can start the web app and a listener, 
 
 Reading and saving a page or a record prints its `revision`. Pass it with `--if-revision` when you save, and the command fails if somebody else changed the content in between.
 
+Pass `--depends-on ""` to `page upsert` to clear its list of dependencies; omitting `--depends-on` keeps the existing list.
+
 ### Pages and records
 
 | Command             | What it does                                                                                                                                                 | Options                                                                                                      |
@@ -147,7 +149,9 @@ Reading and saving a page or a record prints its `revision`. Pass it with `--if-
 
 The id of an artifact is `page:<slug>` or `record:<collection>:<id>`.
 
-Saving a page or a record does not clear its drifted mark. Run `reconcile` after you checked it, or use an operation that does this. Without `--id`, `reconcile` confirms everything, so only do that if you checked everything.
+Saving a page or a record does not clear its drifted mark. Run `reconcile` after you checked it, or use an operation that does this. Without `--id`, `reconcile` confirms everything, so only do that if you checked everything. Passing an empty `--id` (such as `--id ""`) is refused, as are empty `--phases` and `--kind` lists.
+
+`reconcile` leaves out the records of the collections that the Playbook excludes from it. In the embedded Playbook these are the grillings, of plans and of other pages: only the next round of a grilling, or a new grilling of the page, clears their mark. Without `--id` they stay drifted. If `--id` names one, the command says why and reconciles nothing. The dialog **Reconcile** in the browser leaves them out too, and does not count them.
 
 `validate` ends with exit code 1 if it finds an error, and with `--strict` also for a warning.
 

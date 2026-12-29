@@ -274,6 +274,17 @@ const WORKSPACE_COMMANDS: ReadonlySet<string> = new Set([
   "recovery activate",
 ]);
 
+function parseNonEmptyList(raw: string, option: string): string[] {
+  const items = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (items.length === 0) {
+    throw new Error(`${option} must not be empty.`);
+  }
+  return items;
+}
+
 const unknownCommand = (words: readonly string[]) =>
   new Error(
     `There is no command "${["atelier", ...words].join(" ")}". \`atelier --help\` lists all commands, and \`atelier --skill\` has the instructions for agents.`,
@@ -1050,12 +1061,9 @@ export async function runCli(
         const initiative = await service.updateInitiative({
           ...(values.title ? { title: values.title } : {}),
           ...(values.goal ? { goal: values.goal } : {}),
-          ...(values.phases
+          ...(values.phases !== undefined
             ? {
-                enabledPhases: values.phases
-                  .split(",")
-                  .map((p) => p.trim())
-                  .filter(Boolean),
+                enabledPhases: parseNonEmptyList(values.phases, "--phases"),
               }
             : {}),
         });
@@ -1268,7 +1276,7 @@ export async function runCli(
           ...(values.parent !== undefined
             ? { parentSlug: values.parent || null }
             : {}),
-          ...(values["depends-on"]
+          ...(values["depends-on"] !== undefined
             ? {
                 dependsOn: values["depends-on"]
                   .split(",")
@@ -1529,14 +1537,12 @@ export async function runCli(
       }
 
       case "reconcile": {
-        const ids = values.id
-          ? values.id
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean)
-          : args.length > 0
-            ? args
-            : undefined;
+        const ids =
+          values.id !== undefined
+            ? parseNonEmptyList(values.id, "--id")
+            : args.length > 0
+              ? args
+              : undefined;
         const result = await service.markArtifactsReconciled(ids);
         await print(
           () => JSON.stringify({ ok: true, ...result }),
@@ -1579,12 +1585,12 @@ export async function runCli(
           ...(values.page ? { pageSlug: values.page } : {}),
           ...(values.tree ? { subtreeSlug: values.tree } : {}),
           ...(values.collection ? { collection: values.collection } : {}),
-          ...(values.kind
+          ...(values.kind !== undefined
             ? {
-                kinds: values.kind
-                  .split(",")
-                  .map((k) => k.trim())
-                  .filter(Boolean) as SearchRecordKind[],
+                kinds: parseNonEmptyList(
+                  values.kind,
+                  "--kind",
+                ) as SearchRecordKind[],
               }
             : {}),
           ...(values.limit ? { limit: Number(values.limit) } : {}),

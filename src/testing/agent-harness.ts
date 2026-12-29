@@ -33,7 +33,15 @@ import { startModelService } from "./model-service.ts";
 export const cleanups: (() => Promise<unknown>)[] = [];
 // Bun scopes hooks to the test file that registers them, but caches this module.
 export async function cleanUpAgents() {
-  for (const clean of cleanups.splice(0).reverse()) await clean();
+  let firstError: unknown;
+  for (const clean of cleanups.splice(0).reverse()) {
+    try {
+      await clean();
+    } catch (err) {
+      firstError ??= err;
+    }
+  }
+  if (firstError !== undefined) throw firstError;
 }
 
 export const FAST: Partial<ControllerTimes> = {
@@ -318,11 +326,20 @@ export async function realInstances(
     patienceMs = 4000;
   });
   const home = await mkdtemp(join(tmpdir(), "atelier-home-"));
-  cleanups.push(() => rm(home, { recursive: true, force: true }));
-  return createStartInstance({
+  const start = createStartInstance({
     retryDelayMs: 10,
     env: { ...process.env, HOME: home, ...env },
   });
+  const started: ReturnType<StartInstance>[] = [];
+  cleanups.push(async () => {
+    await Promise.all(started.map((p) => p.quit()));
+    await rm(home, { recursive: true, force: true });
+  });
+  return (setup, events) => {
+    const proc = start(setup, events);
+    started.push(proc);
+    return proc;
+  };
 }
 
 export function modelService(

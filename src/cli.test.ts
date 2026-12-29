@@ -80,3 +80,117 @@ test("impact save checks everything before it saves", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 }, 20_000);
+
+test("page upsert --depends-on '' clears dependencies while omitting it keeps them", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-cli-"));
+  const cli = async (...args: string[]) => {
+    const proc = Bun.spawn(
+      [
+        ...[process.execPath, "run", "src/bin.ts", ...args],
+        ...["--format", "json", "--workspace", dir],
+      ],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    if (code !== 0) throw new Error(stderr);
+    return JSON.parse(stdout) as { readonly dependsOn?: readonly string[] };
+  };
+
+  try {
+    await cli("init", "--title", "Payments");
+    await cli(
+      "page",
+      "upsert",
+      ...["--slug", "a", "--phase", "discover", "--title", "A"],
+    );
+    await cli(
+      "page",
+      "upsert",
+      ...["--slug", "b", "--phase", "discover", "--title", "B"],
+      ...["--depends-on", "a"],
+    );
+    expect((await cli("page", "get", "b")).dependsOn).toEqual(["a"]);
+
+    await cli(
+      "page",
+      "upsert",
+      ...["--slug", "b", "--phase", "discover", "--title", "B2"],
+    );
+    expect((await cli("page", "get", "b")).dependsOn).toEqual(["a"]);
+
+    await cli(
+      "page",
+      "upsert",
+      ...["--slug", "b", "--phase", "discover", "--title", "B3"],
+      ...["--depends-on", ""],
+    );
+    expect((await cli("page", "get", "b")).dependsOn).toBeUndefined();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test("reconcile --id '' and other empty list options are refused", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-cli-"));
+  const cli = async (...args: string[]) => {
+    const proc = Bun.spawn(
+      [
+        ...[process.execPath, "run", "src/bin.ts", ...args],
+        ...["--format", "json", "--workspace", dir],
+      ],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    return { stdout, stderr, code };
+  };
+
+  try {
+    await cli("init", "--title", "Payments");
+    await cli(
+      "page",
+      "upsert",
+      ...["--slug", "a", "--phase", "discover", "--title", "A"],
+      ...["--body", "Body of A"],
+    );
+    await cli(
+      "page",
+      "upsert",
+      ...["--slug", "b", "--phase", "discover", "--title", "B"],
+      ...["--depends-on", "a"],
+      ...["--body", "Body of B"],
+    );
+    await cli(
+      "page",
+      "upsert",
+      ...["--slug", "a", "--phase", "discover", "--title", "A updated"],
+      ...["--body", "New body"],
+    );
+
+    const emptyId = await cli("reconcile", "--id", "");
+    expect(emptyId.code).toBe(1);
+    expect(emptyId.stderr).toContain("--id must not be empty");
+
+    const drift = JSON.parse((await cli("drift")).stdout) as {
+      readonly drifted: readonly { readonly id: string }[];
+    };
+    expect(drift.drifted.map((d) => d.id)).toContain("page:b");
+
+    const emptyPhases = await cli("initiative", "update", "--phases", " , ");
+    expect(emptyPhases.code).toBe(1);
+    expect(emptyPhases.stderr).toContain("--phases must not be empty");
+
+    const emptyKind = await cli("search", "A", "--kind", "");
+    expect(emptyKind.code).toBe(1);
+    expect(emptyKind.stderr).toContain("--kind must not be empty");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 20_000);

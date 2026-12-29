@@ -48,7 +48,6 @@
     "!src/testing",
     "scripts/build-client.ts",
     "dist/client/client.js",
-    "dist/client/client.js.map",
     "dist/client/styles.css",
     "docs",
     "references",

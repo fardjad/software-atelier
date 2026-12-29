@@ -279,6 +279,19 @@ describe("closing an iteration", () => {
       "shown",
     ]);
     expect(await chain("a")).toMatchObject({ gap: null });
+
+    // An archived question can still change, but its id stays taken after it was deleted.
+    const save = () =>
+      service.upsertRecord(
+        "questions",
+        { id: "asked", title: "Again?", phase: "discover" },
+        "asked",
+      );
+    await save();
+    await service.deleteRecord("questions", "asked");
+    await expect(save()).rejects.toThrow(
+      'An iteration already has a question with the id "asked". Choose another one.',
+    );
   });
 
   test("keeps the whole chain of a kept page", async () => {
@@ -616,8 +629,11 @@ describe("the browser", () => {
     expect(html).toContain("stays for &quot;Page b&quot;");
     expect(html).toContain("Other pages (1)");
     expect(html).toContain("Page idea");
-    // The problem moves, its discussion stays, and nothing is added yet.
-    expect(html).toMatch(/Close with 1(<!-- -->| )*page/);
+    // The problem moves, its discussion stays, the iteration gets a copy of it, and nothing is
+    // added yet. The button counts like the result does.
+    expect(html).toMatch(/Close with 2(<!-- -->| )*pages/);
+    const { summary } = await all.service.closeIteration();
+    expect(summary).toBe("Iteration #1 (2 pages)");
   });
 
   test("without groups, the dialog has only the settled pages", async () => {

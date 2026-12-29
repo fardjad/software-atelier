@@ -18,6 +18,7 @@ The pages follow [Diátaxis](https://diataxis.fr/): a tutorial to learn, guides 
 
 ## For maintainers
 
-| Type   | Page                                                 | Read it to                                 |
-| ------ | ---------------------------------------------------- | ------------------------------------------ |
-| How-to | [Releasing Atelier](maintainers/how-to/releasing.md) | Publish to npm, GitHub Releases, and Pages |
+| Type      | Page                                                            | Read it to                                                                      |
+| --------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| How-to    | [Releasing Atelier](maintainers/how-to/releasing.md)            | Publish to npm, GitHub Releases, and Pages                                      |
+| Reference | [Code organization](maintainers/reference/code-organization.md) | Know where code belongs, who owns a term, and which checks guard the boundaries |

@@ -183,6 +183,8 @@ export const playbookBundle: PlaybookBundle = {
 };
 ```
 
+A record drifts when something that it builds on changes, and Reconcile confirms that it still fits. If confirming cannot settle the records of a collection, such as a review that has to be done again, give the collection a `noReconcile` text that says what settles them. Reconcile in the browser then leaves them out, and `atelier reconcile` shows your text if somebody names one. An operation can still reconcile them with `ctx.reconcile`, and it has to, because nothing else clears their mark.
+
 Agents see each record as one line in the lists that they read, with the title from `summarize`. To show more, such as the owner of an action, give the collection a `line` function that returns that text. Atelier adds the id and the revision.
 
 Core does the rest. It saves each record in a file of its own, and adds commands, routes, search, and drift:
@@ -253,7 +255,7 @@ const interviews: TaskSourceHandler = {
 };
 ```
 
-- With the kind `waiting`, the entry says **Waiting for you** and links the records in `awaits`. It does so while `isRecordSettled` says that one of them is not settled. The bar at the top says the same.
+- With the kind `waiting`, the entry says **Needs you** and links the records in `awaits`. It does so while `isRecordSettled` says that one of them is not settled. The bar at the top says the same.
 - With the kind `stopped`, the entry says **Stopped**. It can have records in `awaits` too.
 - `link` leads to a page, and with `anchor` to an element on it.
 - Return `null` for no entry, and `undefined` for the usual one.

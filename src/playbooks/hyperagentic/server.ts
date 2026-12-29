@@ -250,7 +250,7 @@ export function registerHyperagenticServerRoutes(
         note?: string;
       };
       const rec = await service.getRecord("plan", "default");
-      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
       const now = new Date().toISOString();
       const nextSteps = plan.steps.map(({ waitsFor, alsoWaitsFor, ...s }) =>
@@ -313,7 +313,7 @@ export function registerHyperagenticServerRoutes(
   router.post("/plan/archive-done", async (c) => {
     return service.runExclusive(async () => {
       const rec = await service.getRecord("plan", "default");
-      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
       const now = new Date().toISOString();
       const done = plan.steps.filter((s) => (s.status ?? "pending") === "done");
@@ -342,7 +342,7 @@ export function registerHyperagenticServerRoutes(
   router.delete("/plan/archived", async (c) => {
     return service.runExclusive(async () => {
       const rec = await service.getRecord("plan", "default");
-      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
       const { pages, iterations } = await service.getSnapshot();
       const next = withoutArchivedSteps(plan, pages, iterations);
@@ -371,7 +371,7 @@ export function registerHyperagenticServerRoutes(
     }
     return service.runExclusive(async () => {
       const rec = await service.getRecord("plan", "default");
-      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
       const whole = `exe-${crypto.randomUUID().slice(0, 8)}`;
       const sent = await sendSteps(service, plan, {
@@ -396,7 +396,7 @@ export function registerHyperagenticServerRoutes(
     };
     return service.runExclusive(async () => {
       const rec = await service.getRecord("plan", "default");
-      if (!rec) return c.json({ error: "No Executable Plan saved" }, 404);
+      if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const before = rec.data as unknown as ExecutablePlan;
       const busy = await service.listUnfinishedSources(PLAN_STEP_SOURCE);
       if (busy.includes(id)) {

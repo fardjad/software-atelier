@@ -2220,8 +2220,21 @@ export class AtelierService {
   }> {
     return this.#change(async () => {
       const snap = await this.getSnapshot();
+      const leftOut = new Map(
+        snap.drift.nodes.flatMap((n) =>
+          n.noReconcile ? [[n.id, n.noReconcile] as const] : [],
+        ),
+      );
+      const named = ids?.find((id) => leftOut.has(id));
+      if (named) {
+        throw new Error(
+          `Nothing was reconciled, because Reconcile leaves out "${named}". ${leftOut.get(named)}`,
+        );
+      }
       const targetIds =
-        ids && ids.length > 0 ? ids : snap.drift.nodes.map((n) => n.id);
+        ids && ids.length > 0
+          ? ids
+          : snap.drift.nodes.map((n) => n.id).filter((id) => !leftOut.has(id));
       await this.#repo.saveDependencyBaseline(
         recordArtifactBaseline(
           this.#dependencyInput(snap),

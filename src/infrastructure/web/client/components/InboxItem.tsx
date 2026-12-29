@@ -13,7 +13,7 @@ import { SendAgainButton } from "./SendAgainButton.tsx";
 const KIND_LABEL = {
   failed: "Failed",
   skipped: "Skipped",
-  waiting: "Waiting for you",
+  waiting: "Needs you",
   stopped: "Stopped",
 } as const;
 

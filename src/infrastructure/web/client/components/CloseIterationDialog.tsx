@@ -87,6 +87,8 @@ export function CloseIterationDialog({
   );
   const pageOf = new Map(candidates.pages.map((p) => [p.slug, p]));
   const copies = new Set(choice.copies.map((p) => p.slug));
+  // The iteration counts a copy as a page, too.
+  const count = choice.pages.length + choice.copies.length;
   const phases = playbook.phases
     .map(({ id, label }) => ({
       id,
@@ -273,8 +275,7 @@ export function CloseIterationDialog({
             className="at-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
           >
             <Archive className="h-3.5 w-3.5" />
-            Close with {choice.pages.length}{" "}
-            {choice.pages.length === 1 ? "page" : "pages"}
+            Close with {count} {count === 1 ? "page" : "pages"}
           </button>
         </div>
       </div>

@@ -1,5 +1,16 @@
 # Agent instructions
 
+## Project docs
+
+Read the documentation before changing the repository. Keep this file short, and put project rules in the pages it links to.
+
+- [Documentation index](docs/README.md) lists the guides, references, and explanations for users and maintainers.
+- [Code organization](docs/maintainers/reference/code-organization.md) says where code belongs, the Core and Playbook boundaries, the layers, and the checks to run.
+- [How Atelier works](docs/user/explanation/architecture.md) explains Core, the embedded Playbook, extensions, signals, drift, and upgrades.
+- [Extend Atelier](docs/user/how-to/extend-atelier.md) describes the public contract for Playbooks and extensions.
+- [Releasing Atelier](docs/maintainers/how-to/releasing.md) has the release process and the full verification list.
+- [Glossary](docs/user/reference/glossary.md) is the vocabulary and ownership map.
+
 ## Dotenv safety
 
 Never read, inspect, print, or place the contents of real `.env` files into model context. This includes all filename variants and nested files. Do not expose their contents in tool output, logs, diffs, or generated context. Applications and deterministic scripts may read them without exposing their contents.
@@ -16,11 +27,11 @@ If `HERDR_ENV` is `1`, look for a tab named "Software Atelier Processes" in your
 
 Each process has its own pane with this label:
 
-| Pane         | Command                                                                                                                          |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `web app`    | `bun run dev:self`                                                                                                               |
-| `controller` | `bun run atelier controller --initiative <id>`                                                                                   |
-| `listener`   | `bun run src/bin.ts listen --agent claude-code --name "Claude Code" --initiative <id> --workspace .atelier --once \| tee <file>` |
+| Pane         | Command                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `web app`    | `bun run dev:self`                                                                                                            |
+| `controller` | `bun run atelier controller --initiative <id>`                                                                                |
+| `listener`   | `bun run atelier listen --agent claude-code --name "Claude Code" --initiative <id> --workspace .atelier --once \| tee <file>` |
 
 - Find the panes by tab name and label, because their IDs change. Create the ones that are missing.
 - Start the web app first. It restarts by itself when the code changes, but the controller and the listener do not. Restart those when code that they use has changed.

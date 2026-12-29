@@ -1,6 +1,8 @@
 /** Controllers with real instances of Pi, and a service that plays the model. */
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { findEnvKeys } from "../node_modules/@earendil-works/pi-ai/dist/env-api-keys.js";
@@ -456,6 +458,10 @@ describe("instances", () => {
         await setUpAgents();
       await git(project, "init", "-q");
       const sent = await comment("Break it", "goals", "implementer");
+      const controllerTmp = await mkdtemp(
+        join(tmpdir(), "atelier-controller-tmp-"),
+      );
+      cleanups.push(() => rm(controllerTmp, { recursive: true, force: true }));
       const controller = Bun.spawn(
         [
           process.execPath,
@@ -464,7 +470,11 @@ describe("instances", () => {
           initiativeId,
           service.address,
         ],
-        { stdout: "ignore", stderr: "inherit" },
+        {
+          stdout: "ignore",
+          stderr: "inherit",
+          env: { ...process.env, TMPDIR: controllerTmp },
+        },
       );
       cleanups.push(async () => controller.kill("SIGKILL"));
       const pids = [

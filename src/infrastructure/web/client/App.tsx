@@ -34,6 +34,7 @@ import {
   type CommentTarget,
   commentAnchorStatus,
   type DocsExplorerReport,
+  driftToReconcile,
   localNameOf,
   type PhaseId,
   resolvePageTemplate,
@@ -687,6 +688,7 @@ export function App() {
   });
 
   const settledCount = suggestIteration(snapshot, {}).length;
+  const toReconcile = driftToReconcile(snapshot.drift);
   const closeProps =
     !readOnly && settledCount + snapshot.addablePages.length > 0
       ? { onCloseIteration: () => setClosingIteration(true) }
@@ -1072,20 +1074,19 @@ export function App() {
               </span>
             </button>
 
-            {snapshot.drift && snapshot.drift.driftedCount > 0 && (
+            {toReconcile.length > 0 && (
               <button
                 type="button"
                 data-atelier-component="header-drift-action"
                 onClick={() => {
-                  const drifted = snapshot.drift.nodes.filter((n) => n.drifted);
                   setReconcilePreview({
                     targetLabel: snapshot.initiative.title,
                     phase: activePhase,
                     targetId: "initiative-drift",
-                    driftedPages: drifted,
+                    driftedPages: toReconcile,
                   });
                 }}
-                title={`${snapshot.drift.driftedCount} pages or records are drifted. Reconcile them, or ask an agent to do it.`}
+                title={`${toReconcile.length} pages or records are drifted. Reconcile them, or ask an agent to do it.`}
                 className="inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-semibold transition hover:opacity-90"
                 style={{
                   backgroundColor: "var(--warn-subtle)",
@@ -1094,7 +1095,7 @@ export function App() {
                 }}
               >
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                <span>{snapshot.drift.driftedCount} drifted · Reconcile</span>
+                <span>{toReconcile.length} drifted · Reconcile</span>
               </button>
             )}
 

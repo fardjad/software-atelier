@@ -133,7 +133,7 @@ An operation can read the current state, apply a change set, and reconcile artif
 
 ### Iterations
 
-When you close an iteration, Atelier moves settled pages into it, together with the ids of the decisions that belong to them. You choose what goes into it, and Atelier suggests everything that is settled. The other pages and all records stay where they are. Links to a page that moved open it in its iteration. Pages that stay lose their links to the pages that moved, so that a new page with an old slug does not get them.
+When you close an iteration, Atelier moves settled pages into it, together with the ids of the decisions that belong to them. You choose what goes into it, and Atelier suggests everything that is settled. The other pages stay where they are, and so do decisions and other records. In the Hyperagentic Playbook, the records of the chains that moved and of the grillings of the pages that moved are deleted. Links to a page that moved open it in its iteration. Pages that stay lose their links to the pages that moved, so that a new page with an old slug does not get them.
 
 A Playbook can put pages into groups that belong together, such as the [chains](#the-chain-of-a-problem) of the embedded Playbook. Then:
 

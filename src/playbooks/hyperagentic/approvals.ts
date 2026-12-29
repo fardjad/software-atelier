@@ -22,6 +22,7 @@ export function checkRecord(ctx: RecordSaveContext): Data {
   if (ctx.collection === "chains") return checkChain(ctx);
   if (ctx.collection === "plan") return checkPlan(ctx);
   if (ctx.collection === "questions") {
+    checkQuestionId(ctx);
     return recordWhereAsked({ ...ctx, data: recordWhereAnswered(ctx) });
   }
   return ctx.data;
@@ -162,6 +163,18 @@ function checkDecisionId({ id, previous, iterations }: RecordSaveContext) {
   if (!previous && isTaken) {
     throw new Error(
       `An iteration already has a decision with the id "${id}". Choose another one.`,
+    );
+  }
+}
+
+/** A question with the id of an archived one would belong to the archived page. */
+function checkQuestionId({ id, previous, iterations }: RecordSaveContext) {
+  const isTaken = iterations.some((it) =>
+    artifactsOf(it).openQuestions?.includes(id),
+  );
+  if (!previous && isTaken) {
+    throw new Error(
+      `An iteration already has a question with the id "${id}". Choose another one.`,
     );
   }
 }

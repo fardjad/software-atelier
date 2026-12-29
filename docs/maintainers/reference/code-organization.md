@@ -1,0 +1,65 @@
+# Code organization
+
+This page says where code belongs and which boundaries to keep. The [glossary](../../user/reference/glossary.md) is the vocabulary and ownership map. [How Atelier works](../../user/explanation/architecture.md) describes the same boundaries from the product side.
+
+## Ownership comes from the glossary
+
+The glossary has five areas. The area of a term says who owns it and where its code belongs.
+
+| Area              | Owner                                            | What belongs there                                                                                                                     |
+| ----------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace         | Core                                             | Initiatives, pages, records, iterations, drift, validation, upgrades, and operations                                                   |
+| Signals           | Core                                             | Comments, signals, tasks, claims, threads, the queue, and the inbox                                                                    |
+| Agents            | Core, with roles and task sources from Playbooks | The role contract, running agents, the controller, external agents, and the Pi adapter; Playbooks add their own roles and task sources |
+| Extending Atelier | Core                                             | The Playbook and extension contracts, registry, operations, placeholders, routes, and public entry points                              |
+| Hyperagentic      | The embedded Playbook                            | Its phases, page templates, record collections, rules, operations, roles, views, routes, upgrades, and data                            |
+
+- Start with the glossary area. A term in the Hyperagentic area belongs to `src/playbooks/hyperagentic/`, including its types, rules, stored data, routes, and views. Core may provide a generic mechanism, but it does not name or special-case that concept.
+- A term in a Core area belongs to Core and works with any Playbook. Core does not assume a phase, page type, record collection, rule, operation, or action name from a Playbook. The only role in Core is the general assistant.
+- When a term changes owner, move its type, rule, storage handling, route, and view together, and update the glossary.
+- The glossary areas decide ownership. Inside Core, code still follows the layer split below.
+
+## Layers and imports
+
+| Layer          | Folder                | What belongs there                                                                                                      | Import rules                                                                                                                            |
+| -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Model          | `src/model/`          | Types, invariants, and pure rules, such as drift, revisions, validation, and the Playbook contract                      | Other model files and pure libraries; no `application/`, `infrastructure/`, or `playbooks/`; no filesystem, network, React, Hono, or Pi |
+| Application    | `src/application/`    | Use cases, `AtelierService`, registries, ports in `ports/`, and Core operations in `operations/`                        | Model and its own ports; no concrete adapter from `infrastructure/`                                                                     |
+| Infrastructure | `src/infrastructure/` | Adapters for persistence, HTTP and the browser, agents, extensions, documentation, changes, events, handoff, validation | Application and model; it implements ports and calls use cases                                                                          |
+| Playbooks      | `src/playbooks/<id>/` | One Playbook for each folder                                                                                            | Public Core entry points only; no internal `application/` or `infrastructure/` imports, and no filesystem access                        |
+
+- Imports point inward: `infrastructure` can import `application`, and both can import `model`. Nothing in `model` imports outward.
+- Workspace storage is behind `WorkspaceRepository` in `src/application/ports/repository.ts`, implemented by `FilesystemRepository` in `src/infrastructure/persistence/`. Model and application code do not read or write workspace files.
+- Only `src/infrastructure/agents/pi/` imports the Pi packages (`@earendil-works/*`). The rest of Core knows roles, tasks, and results, not Pi.
+- `src/playbooks/hyperagentic/` is not privileged. It uses the same public contract as an extension in `.atelier/extensions/<id>/` or a package. Its types, routes, screens, and tests must not need a private Core hook.
+
+## Public entry points
+
+A Playbook or extension imports only the public entry points:
+
+| Entry point              | Package export               | Used for                                            |
+| ------------------------ | ---------------------------- | --------------------------------------------------- |
+| `src/index.ts`           | `software-atelier`           | Server and library code, and server-side extensions |
+| `src/client.ts`          | `software-atelier/client`    | Browser screens, blocks, views, and placeholders    |
+| `src/model/index.ts`     | `software-atelier/model`     | Model types, rules, and Playbook contracts          |
+| `src/cli.ts`             | `software-atelier/cli`       | The command line                                    |
+| `src/playbooks/index.ts` | `software-atelier/playbooks` | The embedded Playbook bundle for library callers    |
+
+Inside this repository a Playbook imports the same public files, such as `../../model/index.ts` and `../../client.ts`. No module in `src/model/`, `src/application/`, or `src/infrastructure/` imports a concrete Playbook. `src/bin.ts` passes the embedded bundle to the CLI, and callers of the library pass the bundles they want. The files of an extension and its routes are described in [Extend Atelier](../../user/how-to/extend-atelier.md).
+
+## Names, tests, and checks
+
+- Use glossary terms in types, functions, filenames, commands, routes, and documentation. `src/names.test.ts` rejects old names, and its list of replacements is in `src/testing/old-names.ts`.
+- Keep tests next to the code as `src/<name>.test.ts`. Shared helpers and fixtures live in `src/testing/` and are not published.
+- The architectural checks are in `src/atelier.test.ts`. They guard the Core and Playbook boundary, public-only imports and no filesystem access for Playbooks, Pi isolation, a second custom Playbook, and the uniform record primitives. When you add a boundary or a new area of leakage, add a check there.
+- `src/docs.test.ts` checks the glossary page, links between documentation pages, and the examples in the guides.
+
+Run these checks before you finish a change:
+
+```bash
+bun run check
+bun run typecheck
+bun test
+```
+
+CI also runs `bun run check:binary` and `bun run export:pages`. The [release guide](../how-to/releasing.md) has the complete verification list.

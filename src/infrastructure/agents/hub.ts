@@ -89,7 +89,8 @@ export interface AgentHub {
   };
   /** Ends them, because the workspace needs an upgrade. */
   readonly stopControllers: () => void;
-  readonly close: () => void;
+  readonly beginClose: () => void;
+  readonly close: () => Promise<void>;
 }
 
 /** Everything about the agents of one initiative. */
@@ -243,6 +244,11 @@ export function createAgentHub(options: {
     initiative ? rooms.get(initiative.localName) : undefined;
   const last = new WeakMap<Socket, string>();
   let closing = false;
+  const pending = new Set<Promise<unknown>>();
+  const track = (promise: Promise<unknown>) => {
+    pending.add(promise);
+    void promise.finally(() => pending.delete(promise));
+  };
   const report = (err: unknown) => {
     // What is still running when the web app stops cannot finish.
     // The web app already said that the workspace needs an upgrade.
@@ -335,7 +341,11 @@ export function createAgentHub(options: {
       sentSetup: "",
       waiting: [],
       groups,
-      loaded: load(id, groups).catch(report),
+      loaded: (() => {
+        const p = load(id, groups).catch(report);
+        track(p);
+        return p;
+      })(),
       known: { skills: [], mcpTools: {}, extensions: [] },
       outdated: false,
       usage: NO_USAGE,
@@ -417,6 +427,7 @@ export function createAgentHub(options: {
   const queued = new Map<string, Promise<void>>();
   /** One at a time, because an older one that ends last would bring old settings back. */
   const refresh = (localName: string): Promise<void> => {
+    if (closing) return Promise.resolve();
     // It has not read anything yet, so it will see what just changed.
     const waiting = queued.get(localName);
     if (waiting) return waiting;
@@ -429,10 +440,12 @@ export function createAgentHub(options: {
         return read(localName);
       });
     queued.set(localName, next);
+    track(next.catch(() => {}));
     return next;
   };
 
   const read = async (localName: string) => {
+    if (closing) return;
     const room = roomOf(localName);
     await room.loaded;
     await service.inInitiative(localName, async () => {
@@ -802,10 +815,20 @@ export function createAgentHub(options: {
     }
     // It would keep the place although nobody is there.
     if (data.gone) return;
+    const answerFn = answer(data, initiative);
     data.peer = createPeer({
       send: (message) => void ws.send(JSON.stringify(message)),
-      answer: answer(data, initiative),
-      hear: (name, value) => hear(room, ws, localName, name, value),
+      answer: (name, input) => {
+        const p = answerFn(name, input);
+        track(p.catch(() => {}));
+        return p;
+      },
+      hear: (name, value) =>
+        track(
+          Promise.resolve(hear(room, ws, localName, name, value)).catch(
+            () => {},
+          ),
+        ),
     });
     room.controller = ws;
     room.outdated = data.code !== null && data.code !== code;
@@ -983,22 +1006,24 @@ export function createAgentHub(options: {
       open: (ws) => {
         const { data } = ws;
         if (data.kind === "controller") {
-          connectController(ws).catch((err) => {
-            report(err);
-            ws.close(1011, "The web app had a problem");
-          });
+          track(
+            connectController(ws).catch((err) => {
+              report(err);
+              ws.close(1011, "The web app had a problem");
+            }),
+          );
         } else if (data.kind === "console") {
           openConsole(ws);
         } else {
           const { localName = "" } = data.initiative ?? {};
           roomOf(localName).tabs.add(ws);
-          refresh(localName).catch(report);
+          track(refresh(localName).catch(report));
         }
       },
-      message: onMessage,
+      message: (ws, message) => track(Promise.resolve(onMessage(ws, message))),
       close: (ws) => {
         if (ws.data.kind === "controller") {
-          disconnectController(ws).catch(report);
+          track(disconnectController(ws).catch(report));
         } else if (ws.data.kind === "console") {
           closeConsole(ws);
         } else {
@@ -1011,11 +1036,20 @@ export function createAgentHub(options: {
         controller?.close(REFUSED, VERSIONS_DIFFER);
       }
     },
-    close: () => {
+    beginClose: () => {
       closing = true;
       unsubscribe();
       clearTimeout(publishing);
       clearTimeout(refreshing);
+    },
+    close: async () => {
+      closing = true;
+      unsubscribe();
+      clearTimeout(publishing);
+      clearTimeout(refreshing);
+      while (pending.size > 0) {
+        await Promise.allSettled([...pending]);
+      }
     },
   };
 }

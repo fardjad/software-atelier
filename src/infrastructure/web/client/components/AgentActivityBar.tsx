@@ -48,7 +48,7 @@ function progressOf(signal: Signal): string | null {
   const tasks = signal.tasks;
   if (tasks.length < 2) return null;
   const waiting = tasks.filter((t) => t.status === "waiting").length;
-  return `${tasks.filter(isTaskFinal).length} of ${tasks.length}${waiting > 0 ? `, ${waiting} waiting for you` : ""}`;
+  return `${tasks.filter(isTaskFinal).length} of ${tasks.length}${waiting > 0 ? `, ${waiting} needs you` : ""}`;
 }
 
 /** Says so if an agent finished without doing everything. */
@@ -239,7 +239,7 @@ export function AgentActivityBar({
         >
           <Icon className="h-3.5 w-3.5 shrink-0" />
           <span className="shrink-0 font-bold uppercase">
-            {isAsking ? "Waiting for you" : finishedLabel(shownDone)}
+            {isAsking ? "Needs you" : finishedLabel(shownDone)}
           </span>
           <span className={isAsking ? "min-w-0" : "truncate"}>
             {isAsking

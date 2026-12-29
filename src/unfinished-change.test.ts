@@ -1,5 +1,5 @@
 /** A change of several files is finished after a crash, and no reader sees only a part of it. */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { chmod, cp, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -55,6 +55,12 @@ const temporary = async () => {
 
 /** The initiative "a" has four pages and a saved key. "other" is open. */
 let template: string | undefined;
+afterAll(async () => {
+  if (template) {
+    await rm(template, { recursive: true, force: true });
+    template = undefined;
+  }
+});
 async function workspace(): Promise<string> {
   if (!template) {
     template = await mkdtemp(join(tmpdir(), "atelier-template-"));
