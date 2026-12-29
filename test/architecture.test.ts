@@ -309,6 +309,31 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(violations).toEqual([]);
   });
 
+  test("the areas of model/ follow the arrows, and import each other through index.ts", async () => {
+    const root = "src/model";
+    // An area may import the ones before it.
+    const areas = ["workspace", "signals", "agents", "extending"];
+    const entries = await readdir(root);
+    expect(entries.sort()).toEqual([...areas, "index.ts"].sort());
+    const wrong: string[] = [];
+    for (const [rank, area] of areas.entries()) {
+      for (const path of await listTsFilesRecursive(`${root}/${area}`)) {
+        if (/\.test\.tsx?$/.test(path)) continue;
+        for (const imp of importsOf(path, await Bun.file(path).text())) {
+          if (!imp.startsWith(".")) continue;
+          const target = relative(root, resolve(dirname(path), imp));
+          const [other = ""] = target.split("/");
+          if (other === area) continue;
+          const allowed = areas.indexOf(other);
+          if (allowed < 0 || allowed > rank || target !== `${other}/index.ts`) {
+            wrong.push(`${path} -> ${root}/${target}`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   test("m-second-playbook-proof: custom 2-phase RFC Playbook works end-to-end with a route of its own, custom alignment, archive policy", async () => {
     const rfcSchema = z.object({
       id: z.string().min(1),

@@ -16,7 +16,7 @@ import {
 } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
-import type { ValidationIssue } from "../../../model/validation.ts";
+import type { ValidationIssue } from "../../../model/workspace/index.ts";
 import type { CollectedChange } from "./workspace-files.ts";
 
 /** The file system calls that make a change durable. Tests replace them to fail or to stop. */

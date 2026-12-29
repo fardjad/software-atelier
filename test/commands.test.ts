@@ -194,7 +194,12 @@ describe("commands in texts", () => {
       "src/**/*.{ts,tsx}",
     ]) {
       for await (const file of new Glob(pattern).scan(ROOT)) {
-        if (/\.test\.ts$|old-names|core-upgrades|\/upgrades\.ts$/.test(file)) {
+        // Notes of earlier releases name commands that existed then.
+        if (
+          /^CHANGELOG\.md$|\.test\.ts$|old-names|core-upgrades|\/upgrades\.ts$/.test(
+            file,
+          )
+        ) {
           continue;
         }
         const text = await Bun.file(join(ROOT, file)).text();

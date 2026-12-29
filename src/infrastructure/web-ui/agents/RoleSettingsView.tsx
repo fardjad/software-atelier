@@ -3,7 +3,7 @@ import {
   DEFAULT_MAX_CONTEXT_TOKENS,
   DEFAULT_OUTPUT_SETTINGS,
   PI_OUTPUT_LIMITS,
-} from "../../../model/roles.ts";
+} from "../../../model/agents/index.ts";
 import {
   type AgentsState,
   type ModelInfo,

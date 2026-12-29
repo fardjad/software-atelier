@@ -1,7 +1,7 @@
 /** What `composition/`, the commands, and the listener share about the command line. */
 import { resolve } from "node:path";
 import type { ExternalAgent, SignalTarget } from "../../model/index.ts";
-import { shellQuote } from "../../model/shell-quote.ts";
+import { shellQuote } from "./shell-quote.ts";
 
 export function resolveWorkspaceDir(flag?: string): string {
   return resolve(flag ?? process.env.ATELIER_WORKSPACE ?? ".atelier");

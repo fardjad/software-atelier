@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import {
   EXTERNAL_AGENT_ID,
   externalAgentIdFrom,
-} from "../../../model/external-agents.ts";
-import { shellQuote } from "../../../model/shell-quote.ts";
+} from "../../../model/agents/index.ts";
+import { shellQuote } from "../../shared/shell-quote.ts";
 import { connectPrompt } from "./connect-prompt.ts";
 
 const promptFor = (name: string, roles: readonly string[] = []) =>

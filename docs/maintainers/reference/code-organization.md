@@ -55,6 +55,23 @@ A program imports no other program, and `controller/instance/` counts as one of 
 - Only `src/infrastructure/controller/instance/` loads the agent SDK (`@earendil-works/pi-coding-agent` and `pi-tui`). Other code takes only types from it. The MCP connections that the controller holds, in `adapters/mcp/`, use `@earendil-works/pi-mcp`. The rest of Core knows roles, tasks, and results, not Pi.
 - `src/playbooks/hyperagentic/` is not privileged. It uses the same public contract as an extension in `.atelier/extensions/<id>/` or a package. Its types, routes, screens, and tests must not need a private Core hook.
 
+## Areas of the model
+
+`src/model/` has one folder for each area of Core, and the public `index.ts`. Code goes into the folder of the area that it is about, even if the glossary lists its term under another area.
+
+| Folder       | What belongs there                                                                        |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `workspace/` | Initiatives, pages, records, iterations, drift, page states, and the policies about them  |
+| `signals/`   | Signals, tasks and results, comments, threads, awaited records, and the inbox             |
+| `agents/`    | Roles and external agents                                                                 |
+| `extending/` | The Playbook and extension contract as a whole, and whatever needs several areas for that |
+
+An area may import only the areas above it in this table: `extending/` may import all of them, and `workspace/` imports none. It imports another area through the `index.ts` of that area, and its own files directly.
+
+- Each area declares its own part of the Playbook contract, and `extending/` puts the parts together into `Playbook` and `PlaybookBundle`.
+- What hands a Playbook something of a higher area is in `extending/`, such as an operation with its context, the check before a record is saved, and a validator with its input.
+- Where an area needs something of a higher one, it declares the part that it reads or takes it as input. Search and impact in `workspace/` do this for comments and signals.
+
 ## Public entry points
 
 A Playbook or extension imports only the public entry points:

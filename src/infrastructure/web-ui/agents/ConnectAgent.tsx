@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   EXTERNAL_AGENT_ID,
   externalAgentIdFrom,
-} from "../../../model/external-agents.ts";
+} from "../../../model/agents/index.ts";
 import type { ClientSnapshot } from "../api.ts";
 import { connectPrompt } from "./connect-prompt.ts";
 import { RoleChoice } from "./RoleChoice.tsx";

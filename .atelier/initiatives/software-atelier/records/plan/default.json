@@ -658,7 +658,9 @@
         "id": "align-model-areas",
         "title": "Divide model/ into the four areas",
         "description": "Sections \"Which area imports which\" and \"Terms\" of `areas-use-cases-and-boundaries`, decisions `code-is-split-by-layer-then-by-area` and `core-code-sits-with-its-subject`. Create `model/{workspace,signals,agents,extending}/`, each with an `index.ts` that other areas import. Divide the mixed files: of `initiative.ts`, comments, their targets, and the inbox go to `signals/`, and initiatives, pages, and iterations to `workspace/`; of `playbook.ts`, completion, alignment, archive, upgrade, and the check before a record is deleted go to `workspace/`, task origins, awaited records, and `UserMessage` to `signals/`, roles to `agents/`, and `extending/` puts the parts together into `Playbook` and `PlaybookBundle`. `signals.ts`, `tasks.ts`, and `threads.ts` are `signals/`, `roles.ts` and `external-agents.ts` are `agents/`, and the rest is by subject. `RecordRef` and `SignalAction` move to `workspace/`. What hands a Playbook something of a higher area goes to `extending/` too: `Operation` and `OperationContext` (tasks), the check before a record is saved with `RecordSaveContext` (comments and messages), and `PlaybookValidator`, `ValidationInput`, and the function that runs the validators (comments, roles, and the Playbook). `workspace/` keeps `ChangeSet`, `OperationResult`, `OperationState`, the validation issues and report, the checks of pages and records, and the part of the context that reads and saves, which `apply-change-set` needs. Where else `workspace/` needs something of a higher area, such as the Playbook, comments in search, or signals in impact, it declares the part that it reads or takes it as input. `software-atelier/model` exports what it did. Add the areas, their arrows, and `index.ts` to the architecture check and `code-organization.md`.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-29T22:58:16.507Z",
+        "note": "model/ is divided into workspace, signals, agents, and extending, each with an index, and the architecture test checks the arrows. The public model exports are the same.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -672,14 +674,72 @@
           "`software-atelier/model` exports the same names, apart from what the contract of an area renames.",
           "`bun run typecheck`, `bun run check`, and the tests of what changed pass.",
           "No file in `model/` has 800 lines or more. `dependencies.ts` has more today."
-        ]
+        ],
+        "result": {
+          "next": "shell-quote moved to infrastructure/shared. Add new public names of area indexes to model/index.ts explicitly.",
+          "changes": {
+            "files": [
+              "docs/maintainers/reference/code-organization.md",
+              "src/infrastructure/adapters/docs/filesystem-docs-scanner.ts",
+              "src/infrastructure/adapters/persistence/unfinished-change.ts",
+              "src/infrastructure/shared/command-line.ts",
+              "src/infrastructure/shared/shell-quote.ts",
+              "src/infrastructure/web-ui/agents/ConnectAgent.tsx",
+              "src/infrastructure/web-ui/agents/RoleSettingsView.tsx",
+              "src/infrastructure/web-ui/agents/connect-prompt.test.ts",
+              "src/infrastructure/web-ui/agents/connect-prompt.ts",
+              "src/model/agents/external-agents.ts",
+              "src/model/agents/index.ts",
+              "src/model/agents/roles.ts",
+              "src/model/collections.ts",
+              "src/model/dependencies.ts",
+              "src/model/docs.ts",
+              "src/model/extending/bundles.ts",
+              "src/model/extending/index.ts",
+              "src/model/extending/operations.ts",
+              "src/model/extending/playbook.ts",
+              "src/model/extending/record-save.ts",
+              "src/model/extending/validation.ts",
+              "src/model/external-agents.ts",
+              "src/model/impact.ts",
+              "src/model/index.ts",
+              "src/model/initiative-names.ts",
+              "src/model/initiative.ts",
+              "src/model/iteration-choice.ts",
+              "src/model/markdown-patch.ts",
+              "src/model/operation-text.ts",
+              "src/model/operations.ts"
+            ],
+            "fileCount": 83,
+            "artifacts": [],
+            "size": 407041
+          },
+          "checks": [
+            {
+              "check": "`model/` has only the four area folders and its public `index.ts`, and the check of arrows and area interfaces passes.",
+              "result": "passed"
+            },
+            {
+              "check": "`software-atelier/model` exports the same names, apart from what the contract of an area renames.",
+              "result": "passed"
+            },
+            {
+              "check": "`bun run typecheck`, `bun run check`, and the tests of what changed pass.",
+              "result": "passed"
+            },
+            {
+              "check": "No file in `model/` has 800 lines or more. `dependencies.ts` has more today.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.1"
+        }
       },
       {
         "id": "align-app-signals-agents",
         "title": "Give signals and agents a folder for each use case",
         "description": "Section \"Use cases\" of `areas-use-cases-and-boundaries`. Divide `signal-tasks.ts`, the signal and agent methods of `AtelierService`, `task-routing.ts`, `threads.ts`, `source-overview.ts`, and `role-settings.ts` into `application/signals/` and `application/agents/`, one folder for each use case of the table, with its own `ports/` (decision `each-use-case-declares-its-own-ports`) and its tests. Routing, instances, and project files go to `agents/`. Claiming and finishing declare the ports of the table in `areas-use-cases-and-boundaries`, which `agents/` implements. `AtelierService` only passes on to the use cases for now. Add to the architecture check that `application/` follows the arrows through `index.ts`, and that a use case imports no port of another.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -699,7 +759,6 @@
         "title": "Give workspace and extending a folder for each use case",
         "description": "Section \"Use cases\" of `areas-use-cases-and-boundaries`. Divide the rest of `AtelierService` and of `application/` into `application/workspace/` and `application/extending/`, one folder for each use case, with its own `ports/` and tests: `apply-change-set` from `operations/`, `check-versions` with `upgrade-gate.ts` and `core-upgrades.ts`, and `load-playbooks` with the registry. `run-operation` and `validate` go to `application/extending/`, because they reach all areas. `save-record` and `apply-change-set` declare a port for the check before a save, which `extending/` implements. `WorkspaceRepository` is replaced by the ports of the use cases, which the adapters implement. `AtelierService` only puts use cases together. Name the exports of `software-atelier` that are gone, such as `WorkspaceRepository`, in the `extensions` instructions of Core's upgrade entry. Write the folder of a use case and the areas of `application/` in `code-organization.md`.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -720,7 +779,6 @@
         "title": "Replace AtelierService with the narrow Atelier interface",
         "description": "Decision `playbooks-get-a-narrow-atelier-interface` and section \"What Playbooks and extensions get\" of `areas-use-cases-and-boundaries`. Add `src/application/index.ts`, with only types and no import of `infrastructure/`, as `software-atelier/application`, with `Atelier` and its methods as the model lists them. `PlaybookServerContext` hands `atelier` to `registerRoutes`. Remove `AtelierService`: the web app, commands, listener, and hub use the use cases, `software-atelier` gives library callers a function that makes an `Atelier` from their adapters, and `test/support/` builds what tests need. `recordAnchor` moves to `model/workspace/`, and the snapshot type comes from the new entry point. Update `package.json` `exports`, `extend-atelier.md`, `architecture.md`, `code-organization.md` (the new entry point), `CHANGELOG.md`, and the `extensions` instructions of the upgrade entry.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -741,7 +799,6 @@
         "title": "Give the Playbook model and application layers with its four areas",
         "description": "Decisions `the-embedded-playbook-has-its-own-layers-and-areas`, `the-playbook-has-four-areas`, and `the-embedded-playbook-has-no-privileges`. Move the rules of `src/playbooks/hyperagentic/` to `model/` and `application/`, each with `chains/`, `decisions/`, `plans/`, `grilling/`, and `playbook/`. Divide the large files by area: templates, schemas, validators, policies, roles, collections, and upgrades; `playbook/` puts them together. Add the use cases of the model's table, one folder each in `application/`, with a port that has only the methods of `Atelier` that it calls; the logic of `server.ts` and the operations moves into them. Where a lower area needs a higher one, it declares a port or takes it as input: `decisions/answer-question` asks `grilling/` whether a running grilling waits for the answer and has it go on, `plans/execute-plan` has `grilling/` mark the grillings of the plan as executed, and the checks of decisions, questions, and plan steps read what an iteration archived of its chains. `start-page.ts` moves inward. `model/` and `application/` import Core only from `software-atelier/model` and `software-atelier/application`. Add to the architecture check the Playbook's arrows (`playbook`, `chains`, `grilling`, `plans`, `decisions`) and its public imports.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "playbook",
         "dependsOn": [
@@ -764,7 +821,6 @@
         "title": "Divide the Playbook's screens and routes by area",
         "description": "Move `client.tsx` and the other `.tsx` files, `server.ts`, and the part of `playbook.ts` that adds its routes to `infrastructure/` of the Playbook, divided like Core's (`web-ui/`, `web-server/`, only what it has code for), with the areas inside. Divide `client.tsx` (about 4,100 lines) by area into modules with narrow interfaces; screens and routes behave as before. The folder of the Playbook keeps only entry files at its top. Update the paths that the build, `package.json`, and documentation name, and describe the Playbook's layout in `code-organization.md`.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "playbook",
         "dependsOn": [
@@ -785,7 +841,6 @@
         "title": "Review the areas, use cases, Atelier interface, and Playbook layers",
         "description": "Review the steps from `align-model-areas` to `align-playbook-screens` against `solution-code-layout` and `areas-use-cases-and-boundaries`. Check that modules are deep and interfaces narrow, not only that the import check passes: ports as wide as the old repository, `index.ts` files that export everything, and use cases that only pass on are findings. Check that locking, revisions, and all-or-nothing saves survived the split, and that another Playbook or extension can do what the embedded one does.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "reviewer",
         "dependsOn": [
           "align-playbook-screens"
@@ -808,7 +863,6 @@
         "title": "Let commands find the web app and tell which code it runs",
         "description": "Section \"Commands and the web app\" of `areas-use-cases-and-boundaries`, decision `serve-takes-the-next-free-port`. Without `--port`, `serve` takes the next free port and says which. The web app writes its address to `.atelier/.local/web-app.json` and removes it when it ends; a second web app for a workspace does not start. It keeps a content hash of each file that it loaded (Atelier, Playbooks, extensions, the packages they import, also those of `runCli`; check that this works in the standalone program, which has the hashes of Atelier from its build), and answers with its workspace, version, and whether those files changed. A function in `shared/` compares this with the code of the caller and says which is older, as the table of the model says. The routes of Playbooks and extensions read templates and phases again. The controller finds the web app through the file, unless it gets `--port`. This replaces `codeVersion` where the model says so. Commands do not use it yet. Update `cli.md` and `run-agents.md`.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -829,7 +883,6 @@
         "title": "Send commands through the web app",
         "description": "Decisions `the-cli-and-the-listener-are-clients-of-the-server`, `a-command-without-the-web-app-stops-and-says-how-to-start-it`, `a-command-stops-if-an-extension-changed`, `a-command-stops-if-the-web-app-runs-other-code`, `no-command-is-exempt-from-stopping`, and `agents-let-atelier-through-their-sandbox`; read \"Commands and the listener use the web server\" on `solution-code-layout`. All commands go through the web app, also those of Playbooks and extensions, except `serve`, `init` before there is a workspace, `recovery activate`, `--version`, `--skill` without `--workspace`, and the help of Atelier's own commands; `listen` and `export` follow in the next step. A command reads a file that its arguments name, such as `--json <path>`, itself, relative to its own folder, and sends the content. The web app reads no path that a request names, as it writes to none. A change still counts as `cli` and only the browser's as `browser`, and the web app knows whether the command named the initiative. A command ignores `HTTP_PROXY` for the web app, says which extension failed to load, and after a broken connection says that it does not know whether it saved. Without a web app, it checks the version files itself and prints the same upgrade prompt or read error as today, and otherwise says how to start one and that a sandbox may block it. An earlier web app, without this API, can answer on port 4173, but the command cannot tell whose it is. It then says to restart it if it serves this workspace, and otherwise how to start one. `scripts/measure-agent-workflow.ts` and every test that runs a command (one that starts `bin.ts` or calls `startCli`) start a web app from this step on, with a helper in `test/support/`. Among them is `test/docs.test.ts`, which runs the commands of `getting-started.md` and of the extension guide, so the guides say that one has to run. Update the upgrade prompt and `upgrade-a-workspace.md`, `SKILL.md` and `run-agents.md` (sandboxes, containers, VMs, run `atelier` on its own), `cli.md`, `extend-atelier.md` (operations run in the web app, with its folder, environment, and terminal), `architecture.md`, and `CHANGELOG.md`.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -851,7 +904,6 @@
         "title": "Send the listener and export through the web app",
         "description": "Decision `the-listener-waits-for-the-web-app` and the sections on the listener, `export`, and `recovery activate` on `solution-code-layout`. `atelier listen` claims through the web app with an id for each claim request, waits without a web app, after an extension changed, or while the web app is older, and ends if it is older itself. It loads no extensions, so `restart-on-fix.ts` goes. `export` gets data and production assets from the web app and writes `--out` itself; the web app writes to no folder that a request names. `recovery activate` works on the files and without the web app: with `--stop` it stops it, also an earlier one, and without it, it refuses while one runs. Give CI an export: a script starts a web app, exports, and stops it, and `export:pages` uses it. If a web app of the workspace runs already, the script exports with that one and leaves it running, because a second one does not start. Update `export-static-site.md`, `extend-atelier.md` (a listener no longer restarts after a fix), `run-agents.md`, `cli.md`, and `AGENTS.md` where it names these processes.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "engineer",
         "contextGroup": "web-app",
         "dependsOn": [
@@ -873,7 +925,6 @@
         "title": "Review the way of commands, listener, and export through the web app",
         "description": "Review `align-web-app`, `align-commands`, and `align-listener-export`. The web app accepts any local request, so look for ways in which an agent could act as the user, write outside its sandbox, or change another workspace. Check lost connections, two web apps, a worktree with the same initiative ids, a listener across a restart, and whether each message says what to do.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "reviewer",
         "dependsOn": [
           "align-listener-export"
@@ -896,7 +947,6 @@
         "title": "Complete the architecture rules and shorten AGENTS.md",
         "description": "Decision `architecture-rules-are-documented-and-agents-md-links-to-them`. Check that `code-organization.md` has every rule of `solution-code-layout` and `areas-use-cases-and-boundaries`, each written once, and that it matches the code and `test/architecture.test.ts`. `AGENTS.md` keeps what an agent needs each time: the dotenv rules, where answers about the workspace go, and links that say when to read them (code organization before changing code, the documentation index for the rest). Move the section about processes in Herdr to a how-to for maintainers, with a link to read if `HERDR_ENV` is 1, and add how to run Atelier while you change its data format. Check `architecture.md`, the documentation index, and the changelog.",
         "status": "pending",
-        "note": "This needs \"Divide model/ into the four areas\" first, which was not done.",
         "role": "implementer",
         "dependsOn": [
           "align-review-commands"
@@ -1490,7 +1540,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-29T22:44:26.833Z"
+    "updatedAt": "2026-12-29T22:58:16.507Z"
   },
-  "updatedAt": "2026-12-29T22:44:26.939Z"
+  "updatedAt": "2026-12-29T22:58:16.597Z"
 }

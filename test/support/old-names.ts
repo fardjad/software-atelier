@@ -53,7 +53,8 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "The documentation of the project",
       },
       {
-        files: /^src\/(infrastructure\/adapters\/docs\/|model\/docs\.ts)/,
+        files:
+          /^src\/(infrastructure\/adapters\/docs\/|model\/workspace\/docs\.ts)/,
         why: "The documentation of the project",
       },
       { text: /\bmarkdown documents?\b/g, why: "What a page is made of" },

@@ -7,7 +7,7 @@ import {
   type DocsTreeNode,
   extractMarkdownHeadings,
   humanizeDocSegment,
-} from "../../../model/docs.ts";
+} from "../../../model/workspace/index.ts";
 
 interface ParsedFrontmatter {
   readonly body: string;

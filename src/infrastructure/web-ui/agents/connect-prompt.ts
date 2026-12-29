@@ -1,6 +1,6 @@
 /** What the user gives to an agent of their own, so that it works for one initiative. */
-import { externalAgentIdFrom } from "../../../model/external-agents.ts";
-import { shellQuote } from "../../../model/shell-quote.ts";
+import { externalAgentIdFrom } from "../../../model/agents/index.ts";
+import { shellQuote } from "../../shared/shell-quote.ts";
 
 export function connectPrompt(input: {
   /** What the user calls the agent. */
