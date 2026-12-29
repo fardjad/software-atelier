@@ -289,7 +289,7 @@ const asks: AwaitedRecordSupport = {
 
 - A built-in agent asks for a `UserRequest`: a title, a text, and optional options. The user replies with a `UserReply`: the positions of the selected options and free text.
 - `create` saves a new record for a `UserRequest`; `read` turns a record back into a `UserRequest`; `reply` saves a `UserReply`; and `replyText` writes the reply in the words of the user.
-- A collection without `create` and the other methods can still say when its records are settled, so a task can wait for them. An initiative whose Playbook has no awaited record that an agent can ask about cannot wait that way.
+- `isSettled` is required for every awaited collection. A collection with only `isSettled` can be used to wait for existing records. To let a built-in agent ask the user, provide all four methods above as well.
 
 To mark pages in the sidebar, return their slugs from `pagesWaitingForUser` in the `views` of `client.tsx`.
 

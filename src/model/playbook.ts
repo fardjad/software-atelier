@@ -322,9 +322,7 @@ export interface UserReply {
 export interface AwaitedRecordSupport {
   readonly collection?: string;
   /** When the record needs no further reply. */
-  readonly isSettled?: (record: CollectionRecord) => boolean;
-  /** Another name for `isSettled`, kept for a Playbook that writes it this way. */
-  readonly settled?: (record: CollectionRecord) => boolean;
+  readonly isSettled: (record: CollectionRecord) => boolean;
   /** What an agent asks, as the data of a new record of this collection. */
   readonly create?: (
     userRequest: UserRequest,
@@ -336,15 +334,8 @@ export interface AwaitedRecordSupport {
     record: CollectionRecord,
     reply: UserReply,
   ) => Readonly<Record<string, unknown>>;
-  /** Another name for `reply`. */
-  readonly answer?: (
-    record: CollectionRecord,
-    reply: UserReply,
-  ) => Readonly<Record<string, unknown>>;
   /** The reply in the words of the user. */
   readonly replyText?: (record: CollectionRecord) => string;
-  /** Another name for `replyText`. */
-  readonly answerText?: (record: CollectionRecord) => string;
 }
 
 /** A collection of awaited records in which built-in agents can ask the user. */
@@ -385,7 +376,7 @@ export const isAwaitedRecordSettled = (
   support: AwaitedRecordSupport,
   record: CollectionRecord,
 ): boolean => {
-  const check = support.isSettled ?? support.settled;
+  const check = support.isSettled;
   if (!check) {
     throw new Error(
       `The Playbook does not say when a record of "${support.collection ?? record.collection}" is settled.`,
@@ -400,8 +391,8 @@ export const userRequestSupportOf = (
 ): UserRequestSupport | undefined => {
   const create = support?.create;
   const read = support?.read;
-  const reply = support?.reply ?? support?.answer;
-  const replyText = support?.replyText ?? support?.answerText;
+  const reply = support?.reply;
+  const replyText = support?.replyText;
   return create && read && reply && replyText
     ? { create, read, reply, replyText }
     : undefined;

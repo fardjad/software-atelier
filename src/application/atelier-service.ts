@@ -2038,7 +2038,6 @@ export class AtelierService {
     readonly taskIds: readonly string[];
     readonly claimForMs?: number;
     readonly userRequest?: UserRequest;
-    readonly request?: UserRequest;
     readonly more?: readonly UserRequest[];
     readonly id?: string;
     readonly pages: readonly string[];
@@ -2046,16 +2045,20 @@ export class AtelierService {
     readonly id: string;
     readonly collection: string;
     readonly userRequest: UserRequest;
-    readonly request: UserRequest;
     readonly more?: readonly {
       readonly id: string;
       readonly userRequest: UserRequest;
-      readonly request: UserRequest;
     }[];
     readonly answer?: string;
   }> {
-    const { claimId, taskIds, claimForMs, more = [], pages } = input;
-    const userRequest = input.userRequest ?? input.request;
+    const {
+      claimId,
+      taskIds,
+      claimForMs,
+      userRequest,
+      more = [],
+      pages,
+    } = input;
     const support = await this.#userRequests();
     const { collection } = support;
     const lost = (await this.checkTasks(claimId, taskIds)).find((t) => !t.held);
@@ -2069,15 +2072,11 @@ export class AtelierService {
     if (userRequest) {
       await this.upsertRecord(collection, support.create(userRequest), id);
     }
-    const others: {
-      id: string;
-      userRequest: UserRequest;
-      request: UserRequest;
-    }[] = [];
+    const others: { id: string; userRequest: UserRequest }[] = [];
     for (const other of more) {
       const otherId = makeId("q");
       await this.upsertRecord(collection, support.create(other), otherId);
-      others.push({ id: otherId, userRequest: other, request: other });
+      others.push({ id: otherId, userRequest: other });
     }
     const { answer, answers } = await this.finishTasks({
       claimId,
@@ -2096,7 +2095,6 @@ export class AtelierService {
       id,
       collection,
       userRequest: savedRequest,
-      request: savedRequest,
       ...(others.length > 0 ? { more: others } : {}),
       ...(answer
         ? { answer: await this.readAnswers(answers ?? [answer]) }
@@ -2130,21 +2128,6 @@ export class AtelierService {
     });
   }
 
-  /** Another name for `reply`, for callers that say answer. */
-  async answer(collection: string, id: string, reply: UserReply): Promise<void>;
-  async answer(id: string, reply: UserReply): Promise<void>;
-  async answer(
-    collectionOrId: string,
-    idOrReply: string | UserReply,
-    maybeReply?: UserReply,
-  ): Promise<void> {
-    if (typeof idOrReply === "string") {
-      await this.reply(collectionOrId, idOrReply, maybeReply as UserReply);
-    } else {
-      await this.reply(collectionOrId, idOrReply);
-    }
-  }
-
   /** The ids of the tasks of all initiatives that are not finished, failed, or withdrawn. */
   async listUnfinishedTasks(): Promise<ReadonlySet<string>> {
     const signals = await this.#repo.listSignals();
@@ -2174,11 +2157,6 @@ export class AtelierService {
       );
     }
     return lines.join("\n");
-  }
-
-  /** Another name for `readAnswers`, for callers that say replies. */
-  readReplies(records: readonly CollectionRecord[]): Promise<string> {
-    return this.readAnswers(records);
   }
 
   async #supportOf(
