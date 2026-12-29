@@ -34,17 +34,20 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 
 The folders in `src/infrastructure/` show which program loads what:
 
-| Folder                 | What belongs there                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `controller/`          | `atelier controller`, which runs the agents                                                                               |
-| `controller/instance/` | The process of one agent instance, which runs Pi. The controller starts it without importing its code                     |
-| `web-server/`          | The HTTP and WebSocket server, and the static export                                                                      |
-| `web-ui/`              | The React app. Code for one area is in `workspace/`, `signals/`, `agents/`, or `extending/`                               |
-| `protocol/`            | What the programs tell each other                                                                                         |
-| `adapters/`            | What implements the ports, such as persistence and extension loading, the build of the React app, and the embedded assets |
-| `shared/`              | Code that several programs use, with no port and no protocol                                                              |
+| Folder                 | What belongs there                                                                                                         | May import, besides `application/` and `model/`                 |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `composition/`         | Reads the command line, creates the adapters, and starts a program                                                         | `adapters/`, `shared/`, `protocol/`, and each program it starts |
+| `commands/`            | The commands that do one thing and exit, their output, and the static export                                               | `adapters/`, `shared/`, `protocol/`                             |
+| `listener/`            | `atelier listen`                                                                                                           | `adapters/`, `shared/`, `protocol/`                             |
+| `web-server/`          | The HTTP and WebSocket server, and what only it uses                                                                       | `adapters/`, `shared/`, `protocol/`                             |
+| `web-ui/`              | The React app. Code for one area is in `workspace/`, `signals/`, `agents/`, or `extending/`                                | `shared/`, `protocol/`                                          |
+| `controller/`          | `atelier controller`, which runs the agents                                                                                | `adapters/`, `shared/`, `protocol/`                             |
+| `controller/instance/` | The process of one agent instance, which runs Pi. The controller starts it without importing its code                      | `adapters/`, `shared/`, `protocol/`                             |
+| `protocol/`            | What the programs tell each other                                                                                          | nothing else                                                    |
+| `adapters/`            | What implements the ports, such as persistence and extension loading, the build of the browser app, and the embedded files | `shared/`, `protocol/`                                          |
+| `shared/`              | Code that several programs use, with no port and no protocol                                                               | `adapters/`, `protocol/`                                        |
 
-A program imports no other program, and `controller/instance/` counts as one of its own. `adapters/`, `protocol/`, and `shared/` import no program.
+A program imports no other program, and `controller/instance/` counts as one of its own. Only `composition/` imports a program, and only with `import()` when it starts it, so that each process loads only what it runs. `adapters/`, `protocol/`, and `shared/` import no program. `src/cli.ts` only exports what `composition/` offers.
 
 - Imports point inward: `infrastructure` can import `application`, and both can import `model`. Nothing in `model` imports outward.
 - Workspace storage is behind `WorkspaceRepository` in `src/application/ports/repository.ts`, implemented by `FilesystemRepository` in `src/infrastructure/adapters/persistence/`. Model and application code do not read or write workspace files.

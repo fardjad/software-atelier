@@ -2,6 +2,9 @@
  * What the commands of the CLI print for a person or a model that runs them. With `--format json`,
  * they print JSON instead, and none of this is used.
  */
+
+import type { InitiativeSnapshot } from "../../application/ports/repository.ts";
+import type { FinishOutcome } from "../../application/signal-tasks.ts";
 import {
   type CollectionRecord,
   type Comment,
@@ -16,7 +19,7 @@ import {
   type Page,
   type PageTemplate,
   type ValidationReport,
-} from "../model/index.ts";
+} from "../../model/index.ts";
 import {
   artifactText,
   type Drifted,
@@ -25,9 +28,7 @@ import {
   pageLine,
   TEXT_LIMIT,
   type TextLimit,
-} from "./agent-text.ts";
-import type { InitiativeSnapshot } from "./ports/repository.ts";
-import type { FinishOutcome } from "./signal-tasks.ts";
+} from "../shared/agent-text.ts";
 
 export const NO_LIMIT: TextLimit = {
   lines: Number.POSITIVE_INFINITY,

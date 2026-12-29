@@ -8,7 +8,7 @@ import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
 import { buildStandaloneExtensions } from "../adapters/extensions/standalone-extension-builder.ts";
 import { discoverWorkspaceExtensions } from "../adapters/extensions/workspace-extensions.ts";
-import { hasClient, prebuiltAssetsDir } from "./client-assets.ts";
+import { hasClient, prebuiltAssetsDir } from "../adapters/prebuilt-client.ts";
 
 /**
  * Writes the files of the browser to `assets/`, with the code of the extensions. It fails if that

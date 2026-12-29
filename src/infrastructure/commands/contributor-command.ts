@@ -2,19 +2,28 @@
  * The command of a Playbook or an extension, such as `atelier hyperagentic record list decisions`.
  * It reaches everything that the Playbook or the extension registered.
  */
+
+import type { AtelierService } from "../../application/atelier-service.ts";
+import {
+  allOperationsOf,
+  type Contributor,
+  collectionIn,
+  describeOperation,
+  describePhases,
+} from "../../application/contributors.ts";
+import { CONTRIBUTOR_COMMANDS } from "../../application/core-commands.ts";
 import {
   computeRecordRevision,
   type Operation,
   type OperationResult,
   operationText,
-} from "../model/index.ts";
+} from "../../model/index.ts";
 import {
   driftedOf,
   recordContains,
   recordLines,
   recordsText,
-} from "./agent-text.ts";
-import type { AtelierService } from "./atelier-service.ts";
+} from "../shared/agent-text.ts";
 import {
   cliList,
   completeRecord,
@@ -24,14 +33,6 @@ import {
   onCommandLine,
   templatesText,
 } from "./cli-text.ts";
-import {
-  allOperationsOf,
-  type Contributor,
-  collectionIn,
-  describeOperation,
-  describePhases,
-} from "./contributors.ts";
-import { CONTRIBUTOR_COMMANDS } from "./core-commands.ts";
 
 export interface ContributorCommandInput {
   readonly service: AtelierService;

@@ -1,0 +1,109 @@
+export const HELP = `atelier: a workspace in which you and your agents plan, decide, and review
+
+Usage: atelier <command> [options]
+
+Work with the browser and with agents:
+  serve [--port <n>] [--self-dev]
+  listen --agent <id> --initiative <id> [--name <text>] [--role <role>]... [--target workspace|self-dev] [--once]
+         [--claim-for <minutes>]
+    --agent: who listens, such as claude-code. The user can choose this agent for a task.
+    --initiative: the agent only gets work of this one.
+    --name: what the user sees. Without it, that is the id.
+    --role: a role that the agent takes, such as reviewer. Without it, the agent takes all of them.
+  finish <task-id>... --claim <claim-id> --as done|failed|skipped --summary <text> [--next <text>]
+         [--check <number>=passed|failed|not-run[: <note>]]... [--about <step-id>]...
+    --next: what the agent that continues should know. Atelier lists the changed files itself.
+    --check: the result of one of the \`checks\` of the task. One that you leave out counts as not run.
+    --about: with failed, an earlier step that has to be done again because of what you found.
+  finish <task-id>... --claim <claim-id> --waits-for <collection>/<id>... [--summary <text>]
+  signal finish <signal-id> --summary <text> [--claim <claim-id>] [--verbose]
+    Marks everything that is left in a signal as done.
+  signal renew <signal-id> --claim <claim-id> [--claim-for <minutes>]
+  signal release <signal-id> [--claim <claim-id>]
+  result list [<step-id>]
+  result get <step-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]
+
+Finishing a change after a crash:
+  recovery activate [--stop] [--wait <minutes>] [--force]
+    Turns it on for a workspace that an earlier version used. It refuses while other Atelier
+    processes use the workspace, because an earlier version could overwrite a half-saved change.
+    --stop: pause new work, wait for built-in agents to finish theirs, and stop these processes.
+    --wait: how long to wait for them. Without it, 60 minutes.
+    --force: you stopped everything yourself, on a system where Atelier cannot check that.
+
+Built-in agents:
+  controller --initiative <id> [--port <n>]
+    Runs the agents of one initiative until you press Ctrl+C. The web app has to run on this port.
+  role list
+  role tools [<role>,...|all]
+  role set-tools <role>,...|all [--disable <name>,...] [--enable <name>,...]
+    Names: skill:<skill>, mcp:<server>, mcp:<server>/<tool>. A * matches anything. --disable applies first.
+  agent list
+    Lists external agents that listen or have listened.
+
+Initiatives:
+  init --title <t> [--id <initiative-id>] [--goal <g>] [--playbook <id>]
+  initiative list
+  initiative get
+  initiative create --title <t> [--id <initiative-id>] [--goal <g>] [--playbook <id>]
+  initiative open --id <initiative-id>
+  initiative update [--title <t>] [--goal <g>] [--phases p1,p2]
+  playbook list
+
+Pages:
+  outline [--phase <p>]
+  page list [--phase <p>] [--verbose]
+  page get <slug> [--no-guidance]
+  page upsert --slug <s> --phase <p> --title <t> [--type <page type>] [--order <n>] [--parent <slug>] [--depends-on a,b]
+              --summary <s> --body <b> [--if-revision <rev>] [--verbose]
+  page patch <slug> [--section <heading> [--append] --replace <text> | --find <old> --replace <new> | --json <edits>]
+             [--if-revision <rev>] [--verbose]
+  page delete --slug <s>
+  page scaffold [--phase <p>] [--verbose]
+    Creates the pages that the templates of the Playbook suggest.
+
+Pages and records:
+  artifact get <id>
+    A page or a record with what it builds on, what builds on it, and its comments. The id is page:<slug> or
+    record:<collection>:<id>.
+  drift [--all]
+  reconcile [--id id1,id2] [--verbose]
+  validate [--strict]
+  search <query> [--scope all|docs|workspace] [--path <prefix>] [--phase <p>] [--page <slug>] [--tree <slug>]
+         [--collection <name>] [--kind <csv>] [--limit <n>]
+  operation list
+  operation describe <name>
+  operation run <name> --json <path-or-json>
+
+Iterations and Atelier Impact:
+  iteration list [--verbose]
+  iteration close [--summary <text>] [--keep <slug>]... [--add <slug>]... [--verbose]
+    Moves everything that is settled into a new iteration. Pages that the Playbook groups go
+    together, and a page that something else still needs stays, with a copy in the iteration.
+    --keep: a page that stays, together with the pages that belong to it.
+    --add: a page that is not settled, if nothing needs it any more.
+  impact get
+  impact save --json <path-or-json> [--verbose]
+  export --out <dir>
+    Writes a website that shows the initiative and cannot change it.
+
+Playbooks and extensions:
+  <id> --help
+    Each Playbook and extension has a command with its records, page templates, phases, and operations.
+
+Output:
+  Commands print short text, with the ids and revisions that the next command needs.
+  --format json       Print JSON instead, for a script. listen, record get, operation describe, and
+                      --help of an operation print JSON without it.
+  --no-limit          Print a list completely. Without it, a list over 350 lines or 10 KB says how many
+                      entries there are and how to get the rest.
+  --from <n>          Start a list at this entry.
+  --verbose           Print what is listed or saved completely.
+
+Options:
+  --workspace <dir>   The folder of the workspace. Without it, .atelier
+  --initiative <id>   Read or change this initiative instead of the open one
+  --skill             Print the instructions for agents, including extensions with --workspace
+  --version, -V       Print version and exit
+  --help, -h          Show this help
+`;

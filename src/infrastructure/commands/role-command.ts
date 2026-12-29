@@ -1,7 +1,8 @@
 /** `atelier role` and `atelier agent`: what roles there are, and what each one may use. */
-import type { RoleCatalog } from "../model/index.ts";
-import { changeTools, listTools } from "./agent-tools.ts";
-import type { AtelierService } from "./atelier-service.ts";
+
+import { changeTools, listTools } from "../../application/agent-tools.ts";
+import type { AtelierService } from "../../application/atelier-service.ts";
+import type { RoleCatalog } from "../../model/index.ts";
 import { cliList, type ListView, listView } from "./cli-text.ts";
 
 export const ROLE_USAGE = `Usage: atelier role list [--format json]

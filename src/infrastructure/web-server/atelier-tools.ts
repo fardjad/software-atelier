@@ -5,20 +5,6 @@
  */
 
 import { z } from "zod";
-import {
-  artifactText,
-  type Drifted,
-  driftedOf,
-  foundHit,
-  listText,
-  outlineText,
-  type ReadArtifact,
-  recordContains,
-  recordLines,
-  recordsText,
-  searchedHits,
-  searchText,
-} from "../../application/agent-text.ts";
 import type { AtelierService } from "../../application/atelier-service.ts";
 import { operationToolName } from "../../application/core-commands.ts";
 import {
@@ -36,6 +22,20 @@ import {
 } from "../../model/index.ts";
 import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
 import type { ToolInfo, ToolResult } from "../protocol/controller.ts";
+import {
+  artifactText,
+  type Drifted,
+  driftedOf,
+  foundHit,
+  listText,
+  outlineText,
+  type ReadArtifact,
+  recordContains,
+  recordLines,
+  recordsText,
+  searchedHits,
+  searchText,
+} from "../shared/agent-text.ts";
 
 interface ToolContext {
   readonly service: AtelierService;

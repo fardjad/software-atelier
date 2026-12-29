@@ -1,6 +1,5 @@
-import { existsSync, watch } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { watch } from "node:fs";
+import { join } from "node:path";
 import type { EventBus } from "../../application/ports/event-bus.ts";
 import { buildClient } from "../adapters/build-client.ts";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
@@ -9,18 +8,13 @@ import {
   type StandaloneExtensionBundle,
 } from "../adapters/extensions/standalone-extension-builder.ts";
 import { discoverWorkspaceExtensions } from "../adapters/extensions/workspace-extensions.ts";
+import {
+  hasClient,
+  prebuiltAssetsDir,
+  skillRoot,
+} from "../adapters/prebuilt-client.ts";
 
-const skillRoot = dirname(
-  dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
-);
 const selfDevAssetsDir = join(skillRoot, ".tmp");
-export const prebuiltAssetsDir = join(skillRoot, "dist/client");
-
-export function hasClient(dir: string): boolean {
-  return (
-    existsSync(join(dir, "client.js")) && existsSync(join(dir, "styles.css"))
-  );
-}
 
 export function defaultClientAssetsDir(): string {
   return hasClient(prebuiltAssetsDir) ? prebuiltAssetsDir : selfDevAssetsDir;

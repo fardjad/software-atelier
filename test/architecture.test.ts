@@ -70,6 +70,9 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       ...(await listTsFilesRecursive("src/infrastructure/web-ui")),
       ...(await listTsFilesRecursive("src/infrastructure/shared")),
       ...(await listTsFilesRecursive("src/infrastructure/adapters/extensions")),
+      ...(await listTsFilesRecursive("src/infrastructure/composition")),
+      ...(await listTsFilesRecursive("src/infrastructure/commands")),
+      ...(await listTsFilesRecursive("src/infrastructure/listener")),
       "src/cli.ts",
       "src/client.ts",
     ];
@@ -132,7 +135,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(wrong).toEqual([]);
   });
 
-  test("no program imports another, and shared/ imports no program", async () => {
+  test("only composition/ imports a program", async () => {
     const root = "src/infrastructure/";
     // The longer folder first, because instances are not part of the controller.
     const programs = [
@@ -140,6 +143,8 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       "controller/",
       "web-server/",
       "web-ui/",
+      "listener/",
+      "commands/",
     ];
     const programOf = (path: string) =>
       programs.find((folder) => path.startsWith(root + folder));
@@ -148,7 +153,16 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       if (/\.test\.tsx?$/.test(path)) continue;
       // `adapters/`, `protocol/`, and `shared/` are no programs, so they import none.
       const own = programOf(path);
-      for (const imp of importsOf(path, await Bun.file(path).text())) {
+      const text = await Bun.file(path).text();
+      const composes = path.startsWith(`${root}composition/`);
+      // `composition/` imports a program only when it starts it.
+      const imports = composes
+        ? tsTranspiler
+            .scan(text)
+            .imports.filter((i) => i.kind === "import-statement")
+            .map((i) => i.path)
+        : importsOf(path, text);
+      for (const imp of imports) {
         if (!imp.startsWith(".")) continue;
         const target = relative(process.cwd(), resolve(dirname(path), imp));
         const other = programOf(target);

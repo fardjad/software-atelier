@@ -216,7 +216,9 @@ test("the help lists every command with its actions, and each of them exists", a
   );
   for (const name of names)
     expect(stdout).toMatch(new RegExp(`^  ${name}\\b`, "m"));
-  expect(oldNamesIn("src/cli.ts", stdout)).toEqual([]);
+  expect(oldNamesIn("src/infrastructure/composition/help.ts", stdout)).toEqual(
+    [],
+  );
 
   // These two run until somebody stops them.
   const others = names.filter((n) => n !== "serve" && n !== "controller");

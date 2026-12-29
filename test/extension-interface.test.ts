@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import { operationToolName } from "../src/application/core-commands.ts";
 import { CORE_UPGRADES } from "../src/application/core-upgrades.ts";
-import { runRoleCommand } from "../src/application/role-command.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { buildStandaloneExtensions } from "../src/infrastructure/adapters/extensions/standalone-extension-builder.ts";
 import {
@@ -17,6 +16,7 @@ import {
   registerExtensionPlaybooks,
 } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { runRoleCommand } from "../src/infrastructure/commands/role-command.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import exportsBefore from "./support/exports-0.2.0.json";
 import { showWithExtension, writeExtension } from "./support/extension.ts";

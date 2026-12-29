@@ -2,6 +2,8 @@
  * Text for a model to read. It is shorter than JSON, and keeps what an agent needs for its next
  * call: ids, revisions, and whether something is drifted.
  */
+
+import type { CompactOutline } from "../../application/atelier-service.ts";
 import {
   type CollectionRecord,
   type CollectionSpec,
@@ -10,8 +12,7 @@ import {
   oneLine,
   type Page,
   type SearchHit,
-} from "../model/index.ts";
-import type { CompactOutline } from "./atelier-service.ts";
+} from "../../model/index.ts";
 
 export interface TextLimit {
   readonly lines: number;

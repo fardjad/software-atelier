@@ -9,8 +9,8 @@ import type { ClientSnapshot, PlaybookClient } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { buildStandaloneExtensions } from "../src/infrastructure/adapters/extensions/standalone-extension-builder.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { exportStaticSite } from "../src/infrastructure/commands/static-export.ts";
 import { createLiveClientAssets } from "../src/infrastructure/web-server/client-assets.ts";
-import { exportStaticSite } from "../src/infrastructure/web-server/static-export.ts";
 import { MissingScreen } from "../src/infrastructure/web-ui/extending/MissingScreen.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import {

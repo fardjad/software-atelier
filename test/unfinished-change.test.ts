@@ -12,8 +12,8 @@ import {
   type Disk,
   journalPath,
 } from "../src/infrastructure/adapters/persistence/unfinished-change.ts";
+import { exportStaticSite } from "../src/infrastructure/commands/static-export.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
-import { exportStaticSite } from "../src/infrastructure/web-server/static-export.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { MANY, manyPage } from "./support/many-pages.ts";
 
