@@ -5,14 +5,14 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { registerPlaybookClient } from "../src/infrastructure/web/client/block-registry.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import {
   PhaseOutline,
   type PhaseOutlineProps,
-} from "../src/infrastructure/web/client/components/PhaseOutline.tsx";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web/server.ts";
+} from "../src/infrastructure/web-ui/components/PhaseOutline.tsx";
+import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
 import { driftToReconcile, inboxKindOf } from "../src/model/index.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
 import {

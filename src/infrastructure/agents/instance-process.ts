@@ -9,7 +9,10 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getEmbeddedAssets, INSTANCE_ARGUMENT } from "../../embedded-assets.ts";
+import {
+  getEmbeddedAssets,
+  INSTANCE_ARGUMENT,
+} from "../adapters/embedded-assets.ts";
 import { BUN_OPTIONS } from "./bun-options.ts";
 import {
   endCommands,

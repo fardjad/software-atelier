@@ -8,9 +8,9 @@ import {
   relatedSources,
   resultText,
 } from "../src/application/source-overview.ts";
-import { GitChangeTracker } from "../src/infrastructure/changes/git-change-tracker.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
+import { GitChangeTracker } from "../src/infrastructure/adapters/changes/git-change-tracker.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import type { SourceOverview } from "../src/model/index.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";

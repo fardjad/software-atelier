@@ -1,4 +1,11 @@
 export {
+  AgentChoice,
+  type AutoRule,
+  handledBy,
+  TaskAgentChoice,
+  WithAgentChoice,
+} from "./infrastructure/web-ui/agents/AgentChoice.tsx";
+export {
   addComment,
   type ClientSnapshot,
   type Contributor,
@@ -19,7 +26,14 @@ export {
   searchInitiative,
   sendQueuedComments,
   upsertRecord,
-} from "./infrastructure/web/client/api.ts";
+} from "./infrastructure/web-ui/api.ts";
+export { InitiativeLink } from "./infrastructure/web-ui/components/AtelierLink.tsx";
+export { HoverTip } from "./infrastructure/web-ui/components/HoverTip.tsx";
+export { MarkdownViewer } from "./infrastructure/web-ui/components/MarkdownViewer.tsx";
+export {
+  useDraft,
+  useWarnBeforeLeaving,
+} from "./infrastructure/web-ui/drafts.ts";
 export {
   type BlockRenderer,
   type BlockRenderProps,
@@ -43,20 +57,12 @@ export {
   type SidebarViewRenderProps,
   type SidebarViewSpec,
   type WorkspaceClientExtension,
-} from "./infrastructure/web/client/block-registry.ts";
-export {
-  AgentChoice,
-  type AutoRule,
-  handledBy,
-  TaskAgentChoice,
-  WithAgentChoice,
-} from "./infrastructure/web/client/components/AgentChoice.tsx";
-export { InitiativeLink } from "./infrastructure/web/client/components/AtelierLink.tsx";
+} from "./infrastructure/web-ui/extending/block-registry.ts";
 export {
   AwaitedRecordLink,
   recordAnchor,
-} from "./infrastructure/web/client/components/AwaitedRecordLink.tsx";
-export { HoverTip } from "./infrastructure/web/client/components/HoverTip.tsx";
+} from "./infrastructure/web-ui/signals/AwaitedRecordLink.tsx";
+export { TaskWaitNotice } from "./infrastructure/web-ui/signals/TaskWaitNotice.tsx";
 export {
   CheckMeasuresButton,
   ClaimTimeChart,
@@ -69,11 +75,5 @@ export {
   MeasureScore,
   OutcomeBadge,
   PhaseCommentsChart,
-} from "./infrastructure/web/client/components/ImpactParts.tsx";
-export { MarkdownViewer } from "./infrastructure/web/client/components/MarkdownViewer.tsx";
-export { TaskWaitNotice } from "./infrastructure/web/client/components/TaskWaitNotice.tsx";
-export {
-  useDraft,
-  useWarnBeforeLeaving,
-} from "./infrastructure/web/client/drafts.ts";
-export { sectionElementId } from "./infrastructure/web/client/page-sections.ts";
+} from "./infrastructure/web-ui/workspace/ImpactParts.tsx";
+export { sectionElementId } from "./infrastructure/web-ui/workspace/page-sections.ts";

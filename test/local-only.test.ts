@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { startAtelierServer } from "../src/infrastructure/web/server.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 
 test("the server only accepts requests made on this machine by its own page", async () => {

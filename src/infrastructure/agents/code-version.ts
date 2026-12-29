@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getEmbeddedAssets } from "../../embedded-assets.ts";
+import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
 
 const SOURCE = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -24,7 +24,7 @@ export function codeVersion(dir: string = SOURCE): string {
       const path = join(folder, entry.name);
       if (entry.isDirectory()) {
         // The browser has its own way to get new code.
-        if (entry.name !== "client") visit(path);
+        if (entry.name !== "web-ui") visit(path);
       } else if (/(?<!\.test)\.tsx?$/.test(entry.name)) {
         const { size, mtimeMs } = statSync(path);
         hash.update(`${relative(dir, path)}\0${size}\0${mtimeMs}\0`);

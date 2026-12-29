@@ -3,10 +3,10 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { WorkspaceLock } from "../src/infrastructure/persistence/workspace-lock.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web/server.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { WorkspaceLock } from "../src/infrastructure/adapters/persistence/workspace-lock.ts";
+import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { Signal } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 
@@ -346,7 +346,7 @@ describe("concurrent writes", () => {
       [
         process.execPath,
         "-e",
-        `import { WorkspaceLock } from "${import.meta.dir}/../src/infrastructure/persistence/workspace-lock.ts";
+        `import { WorkspaceLock } from "${import.meta.dir}/../src/infrastructure/adapters/persistence/workspace-lock.ts";
          await new WorkspaceLock(${JSON.stringify(path)}).run(async () => { console.log("held"); await Bun.sleep(60000); });`,
       ],
       { stdout: "pipe" },

@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import type { PlaybookServerContext } from "../src/infrastructure/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web/server.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import type { PlaybookServerContext } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import {
   applyMarkdownPatches,
   type PlaybookBundle,
@@ -51,8 +51,10 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const coreFiles = [
       ...(await listTsFilesRecursive("src/model")),
       ...(await listTsFilesRecursive("src/application")),
-      ...(await listTsFilesRecursive("src/infrastructure/web")),
-      ...(await listTsFilesRecursive("src/infrastructure/extensions")),
+      ...(await listTsFilesRecursive("src/infrastructure/web-server")),
+      ...(await listTsFilesRecursive("src/infrastructure/web-ui")),
+      ...(await listTsFilesRecursive("src/infrastructure/shared")),
+      ...(await listTsFilesRecursive("src/infrastructure/adapters/extensions")),
       "src/cli.ts",
       "src/client.ts",
     ];

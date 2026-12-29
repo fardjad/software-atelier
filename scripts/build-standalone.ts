@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildClient } from "./build-client.ts";
+import { buildClient } from "../src/infrastructure/adapters/build-client.ts";
 import { writeStandaloneEntries } from "./standalone-entries.ts";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));

@@ -7,9 +7,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web/server.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 

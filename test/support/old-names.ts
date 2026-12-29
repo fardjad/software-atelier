@@ -53,7 +53,7 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "The documentation of the project",
       },
       {
-        files: /^src\/(infrastructure\/docs\/|model\/docs\.ts)/,
+        files: /^src\/(infrastructure\/adapters\/docs\/|model\/docs\.ts)/,
         why: "The documentation of the project",
       },
       { text: /\bmarkdown documents?\b/g, why: "What a page is made of" },
@@ -108,7 +108,7 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "Somebody else saved in between, or a program is older. That is not drift",
       },
       {
-        files: /^src\/infrastructure\/(agents|web\/client\/agents)\//,
+        files: /^src\/infrastructure\/(agents|protocol|web-ui\/agents)\//,
         text: /\boutdated\b/g,
         why: "A controller that runs older code than the web app",
       },
@@ -146,7 +146,7 @@ export const OLD_NAMES: readonly OldName[] = [
     keep: [
       {
         files:
-          /^src\/infrastructure\/(agents|web\/(server|local|client\/(agents\/|api|drafts|main|shown-initiative)))|^test\/support\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents)\.md$/,
+          /^src\/infrastructure\/(agents|protocol|web-server\/(server|local)|web-ui\/(agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents)\.md$/,
         why: "A request to a web server or a model",
       },
       {

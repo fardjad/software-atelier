@@ -6,7 +6,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
-import { getEmbeddedAssets } from "../../embedded-assets.ts";
+import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
 
 export const BUN_OPTIONS = ["--no-env-file", `--config=${devNull}`] as const;
 

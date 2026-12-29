@@ -17,15 +17,6 @@ import {
   type TaskDelivery,
   type UserMessage,
 } from "../../model/index.ts";
-import type { AppLink } from "./app-link.ts";
-import { filesChangedSince } from "./changed-files.ts";
-import { getErrorMessage } from "./errors.ts";
-import {
-  captureGitBaseline,
-  diffGitBaseline,
-  type GitBaseline,
-} from "./git-baseline.ts";
-import type { McpConnections, McpEvents } from "./mcp-connections.ts";
 import {
   type AgentAction,
   type AgentInstance,
@@ -35,7 +26,16 @@ import {
   type Entry,
   type GroupTask,
   type TaskGroup,
-} from "./model.ts";
+} from "../protocol/agents.ts";
+import type { AppLink } from "./app-link.ts";
+import { filesChangedSince } from "./changed-files.ts";
+import { getErrorMessage } from "./errors.ts";
+import {
+  captureGitBaseline,
+  diffGitBaseline,
+  type GitBaseline,
+} from "./git-baseline.ts";
+import type { McpConnections, McpEvents } from "./mcp-connections.ts";
 import type { ModelAccesses } from "./model-access.ts";
 import { DisconnectedError } from "./peer.ts";
 import type { ProjectTrust } from "./project-trust.ts";

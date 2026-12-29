@@ -13,8 +13,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
-import { localPath, runsPlace } from "../persistence/local-files.ts";
-import type { Entry, TaskGroup } from "./model.ts";
+import { localPath, runsPlace } from "../adapters/persistence/local-files.ts";
+import type { Entry, TaskGroup } from "../protocol/agents.ts";
 
 /** Older ones are deleted. */
 export const MAX_KEPT = 200;

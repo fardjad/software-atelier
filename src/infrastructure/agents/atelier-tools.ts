@@ -33,7 +33,7 @@ import {
   type Operation,
   type SearchScopeFilter,
 } from "../../model/index.ts";
-import { scanDocsExplorer } from "../docs/filesystem-docs-scanner.ts";
+import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
 
 export interface ToolInfo {
   readonly name: string;

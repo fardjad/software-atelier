@@ -57,24 +57,27 @@ import {
   relatedSources,
   resultText,
 } from "./application/source-overview.ts";
-import { getEmbeddedAssets } from "./embedded-assets.ts";
-import { GitChangeTracker } from "./infrastructure/changes/git-change-tracker.ts";
-import { scanDocsExplorer } from "./infrastructure/docs/filesystem-docs-scanner.ts";
-import { InMemoryEventBus } from "./infrastructure/events/in-memory-event-bus.ts";
+import { GitChangeTracker } from "./infrastructure/adapters/changes/git-change-tracker.ts";
+import { scanDocsExplorer } from "./infrastructure/adapters/docs/filesystem-docs-scanner.ts";
+import { getEmbeddedAssets } from "./infrastructure/adapters/embedded-assets.ts";
+import { InMemoryEventBus } from "./infrastructure/adapters/events/in-memory-event-bus.ts";
 import {
   extensionFilesVersion,
   isAbandoned,
   restartProcess,
-} from "./infrastructure/extensions/restart-on-fix.ts";
+} from "./infrastructure/adapters/extensions/restart-on-fix.ts";
 import {
   loadWorkspaceExtensions,
   registerExtensionPlaybooks,
-} from "./infrastructure/extensions/workspace-extensions.ts";
-import { activateIfAlone, handOff } from "./infrastructure/handoff/cutover.ts";
-import { FilesystemRepository } from "./infrastructure/persistence/filesystem-repository.ts";
-import { MermaidDiagramValidator } from "./infrastructure/validation/mermaid-diagram-validator.ts";
-import { startAtelierServer } from "./infrastructure/web/server.ts";
-import { exportStaticSite } from "./infrastructure/web/static-export.ts";
+} from "./infrastructure/adapters/extensions/workspace-extensions.ts";
+import {
+  activateIfAlone,
+  handOff,
+} from "./infrastructure/adapters/handoff/cutover.ts";
+import { FilesystemRepository } from "./infrastructure/adapters/persistence/filesystem-repository.ts";
+import { MermaidDiagramValidator } from "./infrastructure/adapters/validation/mermaid-diagram-validator.ts";
+import { startAtelierServer } from "./infrastructure/web-server/server.ts";
+import { exportStaticSite } from "./infrastructure/web-server/static-export.ts";
 import {
   computePageRevision,
   type ExternalAgent,

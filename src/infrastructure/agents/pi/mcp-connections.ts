@@ -29,9 +29,9 @@ import {
   startMcpSignIn,
   waitForLoopbackSignIn,
 } from "@earendil-works/pi-mcp/oauth";
+import type { McpServer } from "../../protocol/agents.ts";
 import { getErrorMessage } from "../errors.ts";
 import type { McpConnections, McpEvents } from "../mcp-connections.ts";
-import type { McpServer } from "../model.ts";
 import { withoutModelVariables } from "../model-variables.ts";
 import type { SecretStore } from "../secret-store.ts";
 import { readConfigValue } from "./config-value.ts";

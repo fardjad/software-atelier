@@ -4,8 +4,8 @@
  */
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { timeInLocalName } from "../../model/index.ts";
-import { localPath, usagePlace } from "../persistence/local-files.ts";
-import { type AgentsUsage, NO_USAGE, type Totals } from "./model.ts";
+import { localPath, usagePlace } from "../adapters/persistence/local-files.ts";
+import { type AgentsUsage, NO_USAGE, type Totals } from "../protocol/agents.ts";
 
 export interface UsageEntry {
   /** When it ended, as an ISO time. */

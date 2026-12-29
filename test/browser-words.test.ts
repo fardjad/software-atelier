@@ -6,8 +6,8 @@ import type {
   ClientSnapshot,
   SidebarViewRenderProps,
 } from "../src/client.ts";
-import { AgentActivityBar } from "../src/infrastructure/web/client/components/AgentActivityBar.tsx";
-import { InboxItem } from "../src/infrastructure/web/client/components/InboxItem.tsx";
+import { AgentActivityBar } from "../src/infrastructure/web-ui/signals/AgentActivityBar.tsx";
+import { InboxItem } from "../src/infrastructure/web-ui/signals/InboxItem.tsx";
 import type { InboxEntry, Page, Signal } from "../src/model/index.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
 import { HYPERAGENTIC_COLLECTIONS } from "../src/playbooks/hyperagentic/collections.ts";

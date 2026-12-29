@@ -7,16 +7,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import {
   buildGroupNodes,
   buildPhaseChildren,
   PhaseOutline,
   type PhaseOutlineProps,
   rangeBetween,
-} from "../src/infrastructure/web/client/components/PhaseOutline.tsx";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web/server.ts";
+} from "../src/infrastructure/web-ui/components/PhaseOutline.tsx";
 import type { Page, PlaybookBundle, Task } from "../src/model/index.ts";
 import {
   ChainList,

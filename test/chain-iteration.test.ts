@@ -7,15 +7,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { registerPlaybookClient } from "../src/infrastructure/web/client/block-registry.ts";
-import { CloseIterationDialog } from "../src/infrastructure/web/client/components/CloseIterationDialog.tsx";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { findPage } from "../src/infrastructure/shared/navigation.ts";
+import { registerPlaybookClient } from "../src/infrastructure/web-ui/extending/block-registry.ts";
+import { CloseIterationDialog } from "../src/infrastructure/web-ui/workspace/CloseIterationDialog.tsx";
 import {
   IterationsView,
   isOwnPage,
-} from "../src/infrastructure/web/client/components/IterationsView.tsx";
-import { findPage } from "../src/infrastructure/web/client/navigation.ts";
+} from "../src/infrastructure/web-ui/workspace/IterationsView.tsx";
 import {
   type Iteration,
   listIterationPages,

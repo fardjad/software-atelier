@@ -4,12 +4,12 @@
  */
 import { basename, relative } from "node:path";
 import { AtelierService } from "../../src/application/atelier-service.ts";
-import { InMemoryEventBus } from "../../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../../src/infrastructure/persistence/filesystem-repository.ts";
+import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
   DISK,
   type Disk,
-} from "../../src/infrastructure/persistence/unfinished-change.ts";
+} from "../../src/infrastructure/adapters/persistence/unfinished-change.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 import { MANY, manyPage } from "./many-pages.ts";
 

@@ -9,7 +9,7 @@ import {
   localPath,
   namesIn,
   outputsPlace,
-} from "../persistence/local-files.ts";
+} from "../adapters/persistence/local-files.ts";
 
 /** Whose output it is. Without tasks, it belongs to the instance. */
 export interface OutputOwner {

@@ -18,15 +18,7 @@ import {
   operationText,
   type UserMessage,
 } from "../../model/index.ts";
-import type { LoadedWorkspaceExtension } from "../extensions/workspace-extensions.ts";
-import {
-  ATELIER_TOOLS,
-  operationTool,
-  runAtelierTool,
-} from "./atelier-tools.ts";
-import { codeVersion, sourceFolder } from "./code-version.ts";
-import { getErrorMessage } from "./errors.ts";
-import { REFUSED } from "./hub-codes.ts";
+import type { LoadedWorkspaceExtension } from "../adapters/extensions/workspace-extensions.ts";
 import {
   type AgentsState,
   type AgentsUsage,
@@ -39,7 +31,15 @@ import {
   isOverDay,
   NO_USAGE,
   type TaskGroup,
-} from "./model.ts";
+} from "../protocol/agents.ts";
+import {
+  ATELIER_TOOLS,
+  operationTool,
+  runAtelierTool,
+} from "./atelier-tools.ts";
+import { codeVersion, sourceFolder } from "./code-version.ts";
+import { getErrorMessage } from "./errors.ts";
+import { REFUSED } from "./hub-codes.ts";
 import { createPeer, type Peer } from "./peer.ts";
 import type { ControllerSetup } from "./protocol.ts";
 import { createRunHistory, MAX_KEPT } from "./run-history.ts";

@@ -4,9 +4,9 @@ import type {
   EffectiveSettings,
   Role,
 } from "../../model/index.ts";
+import type { Entry } from "../protocol/agents.ts";
 import type { ToolInfo } from "./atelier-tools.ts";
 import type { KeyExtension } from "./key-suppliers.ts";
-import type { Entry } from "./model.ts";
 import type { OfferedModel } from "./model-access.ts";
 import type { UsageEntry } from "./usage-log.ts";
 

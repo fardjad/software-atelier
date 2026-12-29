@@ -1,0 +1,226 @@
+/**
+ * The handoff to the way of saving that can finish a change after a crash. A program from before it
+ * takes the write lock without looking for an unfinished change, so none may write any more when it
+ * becomes active.
+ */
+import { join } from "node:path";
+import type { Signal } from "../../../model/index.ts";
+import {
+  activateRecovery,
+  finishUnfinishedChange,
+  isRecoveryActive,
+  pauseClaims,
+} from "../persistence/unfinished-change.ts";
+import { WorkspaceLock } from "../persistence/workspace-lock.ts";
+import {
+  atelierProcesses,
+  lineOf,
+  listProcesses,
+  type ProcessEntry,
+  type Writer,
+  withDescendants,
+} from "./workspace-writers.ts";
+
+const STOP_MS = 10_000;
+
+/**
+ * Where nothing was ever saved on this machine, the repository makes recovery active with the first
+ * change.
+ */
+const isUnused = async (workspaceDir: string): Promise<boolean> =>
+  !(await Bun.file(join(workspaceDir, ".local", "versions.json")).exists());
+
+/** The other Atelier processes of the workspace, or null if they cannot be listed. */
+async function writersOf(workspaceDir: string): Promise<{
+  readonly processes: readonly ProcessEntry[];
+  readonly writers: readonly Writer[];
+  /** Whether a controller started this process, directly or through others. */
+  readonly fromController: boolean;
+} | null> {
+  const processes = await listProcesses();
+  if (!processes) return null;
+  const own = lineOf(processes, process.pid);
+  const all = await atelierProcesses(workspaceDir, processes);
+  return {
+    processes,
+    writers: all.filter((w) => !own.has(w.pid)),
+    fromController: all.some(
+      (w) => w.command === "controller" && own.has(w.pid),
+    ),
+  };
+}
+
+const listed = (writers: readonly Writer[]): string =>
+  writers.map((w) => `  ${w.pid}  atelier ${w.command}`).join("\n");
+
+const signal = (pid: number, name: NodeJS.Signals): void => {
+  try {
+    process.kill(pid, name);
+  } catch {
+    // It is gone already.
+  }
+};
+
+/** Stops the writers and what they started, and waits until they are gone. */
+async function stopAll(
+  processes: readonly ProcessEntry[],
+  writers: readonly Writer[],
+): Promise<void> {
+  const targets = withDescendants(
+    processes,
+    writers.map((w) => w.pid),
+  );
+  const own = lineOf(processes, process.pid);
+  const running = async () =>
+    ((await listProcesses()) ?? [])
+      .map((p) => p.pid)
+      .filter((pid) => targets.has(pid) && !own.has(pid));
+  for (const name of ["SIGTERM", "SIGKILL"] as const) {
+    for (const pid of await running()) signal(pid, name);
+    const until = Date.now() + STOP_MS;
+    while (Date.now() < until) {
+      if ((await running()).length === 0) return;
+      await Bun.sleep(100);
+    }
+  }
+  const left = await running();
+  if (left.length > 0) {
+    throw new Error(
+      `These processes did not stop: ${left.join(", ")}. Nothing was changed.`,
+    );
+  }
+}
+
+/** Built-in agents lose their work if their controller stops while they do it. */
+const workOfInstances = (signals: readonly Signal[]): readonly string[] =>
+  signals.flatMap((s) =>
+    s.tasks
+      .filter(
+        (t) =>
+          t.status === "running" &&
+          t.instance !== undefined &&
+          Date.parse(t.claimExpiresAt ?? "") > Date.now(),
+      )
+      .map((t) => t.id),
+  );
+
+export interface Handoff {
+  readonly workspaceDir: string;
+  /** Those of all initiatives. */
+  readonly listSignals: () => Promise<readonly Signal[]>;
+  /** Stop the other processes. Without it, any of them refuses the handoff. */
+  readonly stop?: boolean;
+  /** The user says that all are stopped. For systems where this cannot be checked. */
+  readonly force?: boolean;
+  /** How long to wait for built-in agents to finish their tasks. */
+  readonly waitMs?: number;
+  readonly log: (text: string) => void;
+}
+
+/**
+ * Makes recovery active, once no other process of the workspace can write. Returns what to tell the
+ * user.
+ */
+export async function handOff({
+  workspaceDir,
+  listSignals,
+  stop = false,
+  force = false,
+  waitMs = 60 * 60_000,
+  log,
+}: Handoff): Promise<string> {
+  if (await isRecoveryActive(workspaceDir)) {
+    return "Recovery is active already. Nothing was changed.";
+  }
+  if (await isUnused(workspaceDir)) {
+    return "Nothing is saved on this machine yet, so recovery is active with the first change.";
+  }
+  const first = await writersOf(workspaceDir);
+  if (!first && !force) {
+    throw new Error(
+      "Atelier cannot list the processes on this system. Stop the web app, the controllers, the listeners, and every other atelier command of this workspace, and then run this again with --force. Nothing was changed.",
+    );
+  }
+  if (first?.fromController) {
+    throw new Error(
+      "A controller started this command, so it would stop with it. Run it in a terminal of your own. Nothing was changed.",
+    );
+  }
+  if (first && first.writers.length > 0 && !stop) {
+    throw new Error(
+      `These processes use the workspace:\n${listed(first.writers)}\nStop them and run this again, or run it with --stop. Nothing was changed.`,
+    );
+  }
+
+  const resume = await pauseClaims(workspaceDir);
+  try {
+    if (stop) {
+      const until = Date.now() + waitMs;
+      for (let told = ""; ; await Bun.sleep(500)) {
+        const busy = workOfInstances(await listSignals()).join(", ");
+        if (!busy) break;
+        if (Date.now() >= until) {
+          throw new Error(
+            `Built-in agents still work on: ${busy}. Nothing was changed.`,
+          );
+        }
+        if (busy !== told) {
+          log(`Waiting for the built-in agents to finish: ${busy}`);
+        }
+        told = busy;
+      }
+    }
+    const lock = new WorkspaceLock(
+      join(workspaceDir, ".local", "write.lock"),
+      undefined,
+      () => finishUnfinishedChange(workspaceDir),
+    );
+    // Waits for the one that writes now, and keeps all others waiting.
+    await lock.run(async () => {
+      const found = await writersOf(workspaceDir);
+      if (found && found.writers.length > 0) {
+        if (!stop) {
+          throw new Error(
+            `These processes started meanwhile:\n${listed(found.writers)}\nNothing was changed.`,
+          );
+        }
+        log(`Stopping:\n${listed(found.writers)}`);
+        await stopAll(found.processes, found.writers);
+        const left = await writersOf(workspaceDir);
+        if (left && left.writers.length > 0) {
+          throw new Error(
+            `These processes use the workspace again:\n${listed(left.writers)}\nNothing was changed. Something starts them again, so stop that first.`,
+          );
+        }
+      }
+      await activateRecovery(workspaceDir);
+    });
+  } finally {
+    await resume();
+  }
+  return "Recovery is active. Start the web app, the controllers, and the listeners again.";
+}
+
+/**
+ * For the web app when it starts: makes recovery active if no other process can be writing.
+ * Otherwise returns what to tell the user.
+ */
+export async function activateIfAlone(
+  workspaceDir: string,
+): Promise<string | null> {
+  if (
+    (await isRecoveryActive(workspaceDir)) ||
+    (await isUnused(workspaceDir))
+  ) {
+    return null;
+  }
+  const hint =
+    "Changes are not finished after a crash yet. Run `atelier recovery activate --stop` in a terminal to change that.";
+  const lock = new WorkspaceLock(join(workspaceDir, ".local", "write.lock"));
+  return lock.run(async () => {
+    const found = await writersOf(workspaceDir);
+    if (!found || found.writers.length > 0) return hint;
+    await activateRecovery(workspaceDir);
+    return null;
+  });
+}

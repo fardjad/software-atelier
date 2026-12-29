@@ -79,7 +79,7 @@ export async function writeStandaloneEntries(
     `import skillMd from "repo:SKILL.md" with { type: "text" };`,
     `import thirdPartyLicensesMd from "repo:THIRD_PARTY_LICENSES.md" with { type: "text" };`,
     `import { startCli } from "repo:src/cli.ts";`,
-    `import { setEmbeddedAssets } from "repo:src/embedded-assets.ts";`,
+    `import { setEmbeddedAssets } from "repo:src/infrastructure/adapters/embedded-assets.ts";`,
     `import { EMBEDDED_PLAYBOOK_BUNDLES } from "repo:src/playbooks/index.ts";`,
     ...files.map(
       ({ source }, i) =>
@@ -97,7 +97,7 @@ export async function writeStandaloneEntries(
     `await startCli(Bun.argv.slice(2), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES });`,
   ]);
   const entry = await write("entry.ts", [
-    `import { INSTANCE_ARGUMENT } from "repo:src/embedded-assets.ts";`,
+    `import { INSTANCE_ARGUMENT } from "repo:src/infrastructure/adapters/embedded-assets.ts";`,
     `if (Bun.argv[2] === INSTANCE_ARGUMENT) await import("./instance.ts");`,
     `else await import("./program.ts");`,
   ]);

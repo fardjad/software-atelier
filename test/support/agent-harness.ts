@@ -2,6 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "../../src/application/atelier-service.ts";
+import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-change-tracker.ts";
+import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import type { LoadedWorkspaceExtension } from "../../src/infrastructure/adapters/extensions/workspace-extensions.ts";
+import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { linkToApp } from "../../src/infrastructure/agents/app-link.ts";
 import { BUN_OPTIONS } from "../../src/infrastructure/agents/bun-options.ts";
 import {
@@ -11,20 +15,16 @@ import {
   type StartInstance,
 } from "../../src/infrastructure/agents/controller.ts";
 import { createStartInstance } from "../../src/infrastructure/agents/instance-process.ts";
-import {
-  type AgentsState,
-  NO_ACCESS,
-} from "../../src/infrastructure/agents/model.ts";
 import type { ModelAccesses } from "../../src/infrastructure/agents/model-access.ts";
 import type {
   ControllerSetup,
   InstanceSetup,
 } from "../../src/infrastructure/agents/protocol.ts";
-import { GitChangeTracker } from "../../src/infrastructure/changes/git-change-tracker.ts";
-import { InMemoryEventBus } from "../../src/infrastructure/events/in-memory-event-bus.ts";
-import type { LoadedWorkspaceExtension } from "../../src/infrastructure/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../../src/infrastructure/persistence/filesystem-repository.ts";
-import { startAtelierServer } from "../../src/infrastructure/web/server.ts";
+import {
+  type AgentsState,
+  NO_ACCESS,
+} from "../../src/infrastructure/protocol/agents.ts";
+import { startAtelierServer } from "../../src/infrastructure/web-server/server.ts";
 import { localNameOf, type Signal } from "../../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
 

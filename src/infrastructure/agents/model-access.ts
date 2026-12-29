@@ -4,8 +4,8 @@
  * controller, except to the instance that needs the key for a request.
  */
 import { z } from "zod";
-import type { ModelAccess, ModelInfo, Retention } from "./model.ts";
-import { NO_ACCESS } from "./model.ts";
+import type { ModelAccess, ModelInfo, Retention } from "../protocol/agents.ts";
+import { NO_ACCESS } from "../protocol/agents.ts";
 import { modelErrorKind } from "./model-errors.ts";
 import type { SecretStore } from "./secret-store.ts";
 

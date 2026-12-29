@@ -3,26 +3,26 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import {
-  fetchSnapshot,
-  openInitiative,
-} from "../src/infrastructure/web/client/api.ts";
-import {
-  addressOfPageLink,
-  currentAddress,
-  currentPath,
-  hrefOf,
-} from "../src/infrastructure/web/client/browser-address.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
   formatAddress,
   type PhaseViewTarget,
   parseAddress,
   resolveNavigationState,
-} from "../src/infrastructure/web/client/navigation.ts";
-import { setShownInitiative } from "../src/infrastructure/web/client/shown-initiative.ts";
-import { createAtelierApp } from "../src/infrastructure/web/server.ts";
+} from "../src/infrastructure/shared/navigation.ts";
+import { createAtelierApp } from "../src/infrastructure/web-server/server.ts";
+import {
+  fetchSnapshot,
+  openInitiative,
+} from "../src/infrastructure/web-ui/api.ts";
+import {
+  addressOfPageLink,
+  currentAddress,
+  currentPath,
+  hrefOf,
+} from "../src/infrastructure/web-ui/browser-address.ts";
+import { setShownInitiative } from "../src/infrastructure/web-ui/shown-initiative.ts";
 import type { Iteration } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 
@@ -184,10 +184,10 @@ describe("a tab", () => {
 
       // A reload runs the code again, and only the storage of the tab stays.
       const url = new URL(
-        "../src/infrastructure/web/client/shown-initiative.ts",
+        "../src/infrastructure/web-ui/shown-initiative.ts",
         import.meta.url,
       ).href;
-      const again: typeof import("../src/infrastructure/web/client/shown-initiative.ts") =
+      const again: typeof import("../src/infrastructure/web-ui/shown-initiative.ts") =
         await import(`${url}?after-reload`);
       const [kept] = stored.values();
       expect(again.getShownInitiative()).toBe(kept ?? "");

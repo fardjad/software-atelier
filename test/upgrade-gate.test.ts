@@ -10,12 +10,12 @@ import {
   type StoredVersions,
   WorkspaceVersionError,
 } from "../src/application/upgrade-gate.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { BUN_OPTIONS } from "../src/infrastructure/agents/bun-options.ts";
 import { createRunHistory } from "../src/infrastructure/agents/run-history.ts";
 import { createUsageLog } from "../src/infrastructure/agents/usage-log.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { startAtelierServer } from "../src/infrastructure/web/server.ts";
+import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { localNameOf } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 

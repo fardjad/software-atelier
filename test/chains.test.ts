@@ -7,9 +7,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import type { ClientSnapshot } from "../src/client.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { PAGE_STATE_HELP } from "../src/infrastructure/web/client/components/HoverTip.tsx";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { PAGE_STATE_HELP } from "../src/infrastructure/web-ui/components/HoverTip.tsx";
 import {
   type AlignmentEvalContext,
   type AlignmentPolicy,

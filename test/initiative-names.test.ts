@@ -3,6 +3,8 @@ import { cp, mkdtemp, readdir, realpath, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
   openProjectKeys,
   savedKeysOf,
@@ -10,9 +12,7 @@ import {
 import { createRunHistory } from "../src/infrastructure/agents/run-history.ts";
 import type { SecretStore } from "../src/infrastructure/agents/secret-store.ts";
 import { createUsageLog } from "../src/infrastructure/agents/usage-log.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { startAtelierServer } from "../src/infrastructure/web/server.ts";
+import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import {
   type Initiative,
   initiativeIdFrom,

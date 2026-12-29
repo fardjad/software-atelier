@@ -1,5 +1,5 @@
 /** What the controller needs from the MCP servers. It does not know the client behind this. */
-import type { McpServer } from "./model.ts";
+import type { McpServer } from "../protocol/agents.ts";
 
 export interface McpConnections {
   /** Reads the configuration again, and checks all servers. */

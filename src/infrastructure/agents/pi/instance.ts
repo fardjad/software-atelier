@@ -25,10 +25,10 @@ import {
 import type { TUI } from "@earendil-works/pi-tui";
 import type { AskedQuestion } from "../../../model/index.ts";
 import { DEFAULT_MAX_CONTEXT_TOKENS } from "../../../model/index.ts";
+import type { Entry } from "../../protocol/agents.ts";
 import { endCommands, MARK_VARIABLE, serverMark } from "../commands.ts";
 import { getErrorMessage } from "../errors.ts";
 import { TASK_INSTRUCTIONS } from "../instructions.ts";
-import type { Entry } from "../model.ts";
 import {
   explainModelError,
   modelErrorKind,

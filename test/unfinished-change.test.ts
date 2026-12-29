@@ -5,15 +5,15 @@ import { chmod, cp, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
   DISK,
   type Disk,
   journalPath,
-} from "../src/infrastructure/persistence/unfinished-change.ts";
-import { startAtelierServer } from "../src/infrastructure/web/server.ts";
-import { exportStaticSite } from "../src/infrastructure/web/static-export.ts";
+} from "../src/infrastructure/adapters/persistence/unfinished-change.ts";
+import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
+import { exportStaticSite } from "../src/infrastructure/web-server/static-export.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { MANY, manyPage } from "./support/many-pages.ts";
 

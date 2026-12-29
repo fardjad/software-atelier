@@ -12,13 +12,13 @@ import {
   CORE_COMMANDS,
   isCoreCommand,
 } from "../src/application/core-commands.ts";
-import { InMemoryEventBus } from "../src/infrastructure/events/in-memory-event-bus.ts";
+import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import {
   loadWorkspaceExtensions,
   registerExtensionPlaybooks,
-} from "../src/infrastructure/extensions/workspace-extensions.ts";
-import { FilesystemRepository } from "../src/infrastructure/persistence/filesystem-repository.ts";
-import { createAtelierAppWithExtensions } from "../src/infrastructure/web/server.ts";
+} from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
+import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 import { oldNamesIn } from "./support/old-names.ts";
 

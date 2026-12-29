@@ -25,15 +25,28 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 
 ## Layers and imports
 
-| Layer          | Folder                | What belongs there                                                                                                      | Import rules                                                                                                                            |
-| -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Model          | `src/model/`          | Types, invariants, and pure rules, such as drift, revisions, validation, and the Playbook contract                      | Other model files and pure libraries; no `application/`, `infrastructure/`, or `playbooks/`; no filesystem, network, React, Hono, or Pi |
-| Application    | `src/application/`    | Use cases, `AtelierService`, registries, ports in `ports/`, and Core operations in `operations/`                        | Model and its own ports; no concrete adapter from `infrastructure/`                                                                     |
-| Infrastructure | `src/infrastructure/` | Adapters for persistence, HTTP and the browser, agents, extensions, documentation, changes, events, handoff, validation | Application and model; it implements ports and calls use cases                                                                          |
-| Playbooks      | `src/playbooks/<id>/` | One Playbook for each folder                                                                                            | Public Core entry points only; no internal `application/` or `infrastructure/` imports, and no filesystem access                        |
+| Layer          | Folder                | What belongs there                                                                                 | Import rules                                                                                                                            |
+| -------------- | --------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Model          | `src/model/`          | Types, invariants, and pure rules, such as drift, revisions, validation, and the Playbook contract | Other model files and pure libraries; no `application/`, `infrastructure/`, or `playbooks/`; no filesystem, network, React, Hono, or Pi |
+| Application    | `src/application/`    | Use cases, `AtelierService`, registries, ports in `ports/`, and Core operations in `operations/`   | Model and its own ports; no concrete adapter from `infrastructure/`                                                                     |
+| Infrastructure | `src/infrastructure/` | The programs, what they tell each other, what implements the ports, and what they share            | Application and model; it implements ports and calls use cases                                                                          |
+| Playbooks      | `src/playbooks/<id>/` | One Playbook for each folder                                                                       | Public Core entry points only; no internal `application/` or `infrastructure/` imports, and no filesystem access                        |
+
+The folders in `src/infrastructure/` show which program loads what:
+
+| Folder        | What belongs there                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `web-server/` | The HTTP and WebSocket server, and the static export                                                                      |
+| `web-ui/`     | The React app. Code for one area is in `workspace/`, `signals/`, `agents/`, or `extending/`                               |
+| `protocol/`   | What the programs tell each other                                                                                         |
+| `adapters/`   | What implements the ports, such as persistence and extension loading, the build of the React app, and the embedded assets |
+| `shared/`     | Code that several programs use, with no port and no protocol                                                              |
+| `agents/`     | The agent controller and the agent instances                                                                              |
+
+`web-ui/` imports no other program. `adapters/` and `shared/` import no program.
 
 - Imports point inward: `infrastructure` can import `application`, and both can import `model`. Nothing in `model` imports outward.
-- Workspace storage is behind `WorkspaceRepository` in `src/application/ports/repository.ts`, implemented by `FilesystemRepository` in `src/infrastructure/persistence/`. Model and application code do not read or write workspace files.
+- Workspace storage is behind `WorkspaceRepository` in `src/application/ports/repository.ts`, implemented by `FilesystemRepository` in `src/infrastructure/adapters/persistence/`. Model and application code do not read or write workspace files.
 - Only `src/infrastructure/agents/pi/` imports the Pi packages (`@earendil-works/*`). The rest of Core knows roles, tasks, and results, not Pi.
 - `src/playbooks/hyperagentic/` is not privileged. It uses the same public contract as an extension in `.atelier/extensions/<id>/` or a package. Its types, routes, screens, and tests must not need a private Core hook.
 
