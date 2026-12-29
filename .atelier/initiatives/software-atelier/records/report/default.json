@@ -2,46 +2,81 @@
   "id": "default",
   "collection": "report",
   "data": {
-    "status": "passed",
-    "summary": "Plan completed: all three steps (reload-reproduce, reload-fix, reload-review) are done and all four final checks passed. The cause was a stale-save race in `saveFound` in `src/infrastructure/agents/controller.ts`: it sent `found` saves without waiting for each other, and the app applies them under `WorkspaceLock`, whose retries are unordered, so an older `{\"skills\":[]}` could replace a newer `[\"fresh\"]` (the same code path saves servers/tools). Before the correction, 720 load runs (48 at once, 16 cores, LIMIT 120s, patience 90s) produced 5 natural misses of the new skill from the saved list in the 576 runs with a 180s claim; the 144 normal-3s-claim runs had no natural miss, and no run naturally missed saved tools (missing tools were only shown by a forced reordering simulation). The other failures were 14 wrong-request test faults, 5 timeouts, and 7 claim expiries, all explained. After the correction, 480 of 480 load runs passed without a miss, and a new load-free test fails without the fix and passes with it. Unexplained: no run showed an agent's next request actually missing the skill or tools after a successful reload; apparent misses occurred when the first task took a second request and the test treated it as the post-reload request, so the original 2-of-36 sighting was probably that test fault, but this is not proven. Also out of scope/uncovered: a reload with no instance running updates no saved skills. Changes are uncommitted.",
+    "status": "blocked",
+    "summary": "The plan is not finished: only 1 of 21 steps is done (align-glossary), align-test-layout is blocked, and the other 19 steps are pending behind it. Of the seven checks, chk-align-typecheck, chk-align-lint, chk-align-architecture, chk-align-binary, chk-align-upgrade, and chk-align-export passed; chk-align-full-suite failed on the pre-existing environment issue at test/agent-instances.test.ts:370. Measures: the current architecture test reports 0 Core imports/literals of the Playbook, but the planned exhaustive term check and the area/program/use-case rules were not added; the largest file in model/ and application/ is still src/application/atelier-service.ts at 2,495 lines (target under 800 not met); src/playbooks/hyperagentic still has 44 files at its top level (target entry files only not met). No workspace upgrade is needed yet because the data-format steps were not implemented; leave this project's .atelier as it is, and once the plan is finished upgrade the workspace and start Atelier from the project again.",
     "builtItems": [
-      "`reload-reproduce`: added temporary reload logging and ran 720 load trials; identified the stale `found` save race from `/tmp/atelier-reload-stale-save.log` (older `skills:[]` saved at 00:31:24.327 after `[\"fresh\"]` at 00:31:24.046/24.119 despite the instance already having the skill); made the reload test wait for saved skills as well as tools; updated the problem page. Temporary logging and raised limits were later removed as planned.",
-      "`reload-fix`: serialized `found` saves in `saveFound` in `src/infrastructure/agents/controller.ts` so an older list cannot replace a newer one, without hiding the issue behind a second reload; added regression test `what an earlier report found never replaces a later one` in `src/agent-manage.test.ts` (fails without the fix); fixed the reload test to read the request after the reload; removed temporary reload logging and restored test limits; verified 480 of 480 load runs passed with no miss; kept the failed-run log at `/tmp/atelier-reload-stale-save.log`; checked reload documentation is still accurate.",
-      "`reload-review`: reviewed the failed-run log, the controller fix, and the new test; confirmed in a temporary copy that the regression test fails without the controller change (`[\"old\"]` instead of `[\"new\"]`); checked reloads while working/compacting, two reloads in a row, a task arriving during reload, and reload after login/trust change with no new race; confirmed no temporary logging, delay, or raised limit remains.",
-      "Final working-tree changes: `src/infrastructure/agents/controller.ts` and `src/agent-manage.test.ts` (uncommitted), plus workspace updates to `page:problem-reload-misses-skill`.",
-      "Final checks: `bun test` (clean environment, 691 pass, 0 fail), `bun run typecheck`, `bun run check`, and `bun run src/bin.ts validate --strict --workspace .atelier` all passed."
+      "Divided the Embedded Playbook part of the glossary into Chains, Decisions, Plans, Grilling, and Playbook; adapted the glossary page generator and regenerated docs/user/reference/glossary.md; updated the areas table in docs/maintainers/reference/code-organization.md."
     ],
     "checkResults": [
       {
-        "checkId": "chk-reload-full-suite-20261229",
-        "passed": true,
-        "details": "Ran with a 900s command timeout. The first `bun test` run failed only `instances > starts without keys and settings that are not for it` at `src/agent-instances.test.ts:368` because this shell's inherited environment overflowed Atelier's output truncation before `OTHER=kept` (690 pass, 1 fail). Per the plan, reran with only PATH, HOME, and TERM: that run hit an unrelated flake, `a plan step starts with an empty context after the step before it` at `src/agent-sessions.test.ts:341` (expected 1 instance, got 2; 690 pass, 1 fail). A second clean-environment run passed: 691 pass, 0 fail, 4301 expect() calls across 64 files in 184.46s."
+        "checkId": "chk-align-full-suite",
+        "passed": false,
+        "details": "Ran `bun test` with a 600s timeout: 700 pass, 1 fail, 701 tests across 65 files in 182.08s (exit 1). Failure: `instances > starts without keys and settings that are not for it` at test/agent-instances.test.ts:370; the inherited 255 environment variables cause the output of `env` to be truncated before `OTHER=kept`."
       },
       {
-        "checkId": "chk-reload-typecheck-20261229",
+        "checkId": "chk-align-typecheck",
         "passed": true,
-        "details": "`bun run typecheck` (`tsc --noEmit`) exited 0 with no errors."
+        "details": "`bun run typecheck` (tsc --noEmit) exited 0."
       },
       {
-        "checkId": "chk-reload-lint-20261229",
+        "checkId": "chk-align-lint",
         "passed": true,
-        "details": "`bun run check` (`biome check . && dprint check`) exited 0; checked 323 files, no fixes applied."
+        "details": "`bun run check` (biome check . && dprint check) exited 0; 325 files checked."
       },
       {
-        "checkId": "chk-reload-validate-20261229",
+        "checkId": "chk-align-architecture",
         "passed": true,
-        "details": "`bun run src/bin.ts validate --strict --workspace .atelier` exited 0: 11 pages, 457 records, 0 inline Mermaid blocks, 0 errors, 0 warnings."
+        "details": "`bun test test/architecture.test.ts` passed: 8 pass, 0 fail. The later plan steps that add area, program, use-case, and Playbook boundary rules are not done."
+      },
+      {
+        "checkId": "chk-align-binary",
+        "passed": true,
+        "details": "`bun run check:binary` exited 0; all 8 standalone-program checks passed (binary size 222 MB)."
+      },
+      {
+        "checkId": "chk-align-upgrade",
+        "passed": true,
+        "details": "In temporary copy /tmp/atelier-align-upgrade-csTd6j: the new code printed no upgrade prompt because the copy is already at Core data version 7 and Playbook data version 5 (the data-changing steps align-gen-tasks and align-gen-measures were not done). Started its web app on a free port and ran `bun run src/bin.ts validate --strict`: passed with 11 pages, 543 records, 9 inline Mermaid blocks, 0 errors, 0 warnings."
+      },
+      {
+        "checkId": "chk-align-export",
+        "passed": true,
+        "details": "In the same temporary copy, `bun run export:pages` exited 0: built dist/client/client.js and styles.css and exported the workspace to dist/pages."
       }
     ],
-    "blockers": [],
-    "deviations": [
-      "The correction was made in the controller (`saveFound` in `src/infrastructure/agents/controller.ts`) rather than in the app/hub, so save order is preserved independently of `WorkspaceLock` behavior.",
-      "The reload test was also corrected to select the actual post-reload request instead of assuming `service.requests[1]`, and to wait for saved skills as well as tools; these fixed test faults found during reproduction rather than product behavior.",
-      "One clean-environment full-suite rerun failed an unrelated `agent-sessions.test.ts` instance-count assertion and passed on the next clean run; this flake is recorded in the full-suite check details."
+    "blockers": [
+      "align-test-layout is blocked: its `bun test` acceptance check failed (700/701 passed) because test/agent-instances.test.ts:370 fails when 255 inherited environment variables truncate the `env` output before `OTHER=kept`.",
+      "All 19 later steps (align-infra-web through align-docs) wait on align-test-layout directly or through its dependency chain, so no further step can go on until it is unblocked."
     ],
-    "remainingWork": [],
+    "deviations": [
+      "Only align-glossary is marked done; align-test-layout is blocked and 19 steps remain pending, so most of the planned folders, generic mechanisms, Playbook layers, command routing through the web app, and documentation changes were not done.",
+      "The changes of align-glossary and the partial file moves of align-test-layout are present in the working tree but not committed, contrary to the plan's per-step commit constraint.",
+      "No upgrade prompt was available in the temporary copy because the steps that raise the data versions were not implemented."
+    ],
+    "remainingWork": [
+      "align-test-layout: Move shared test helpers and spanning tests to test/ (blocked)",
+      "align-infra-web: Give the web app, the browser app, and the adapters their folders",
+      "align-infra-agents: Split the agents folder by program",
+      "align-infra-commands: Divide cli.ts into composition, commands, and listener",
+      "align-gen-tasks: Replace task source, execution, and checks in Core with task origin, series, and result fields",
+      "align-gen-awaited: Replace questions in Core with awaited records",
+      "align-gen-measures: Move measures to the Playbook and remove the rest of its words from Core",
+      "align-review-generic: Review the moves of infrastructure and the generic mechanisms",
+      "align-model-areas: Divide model/ into the four areas",
+      "align-app-signals-agents: Give signals and agents a folder for each use case",
+      "align-app-workspace: Give workspace and extending a folder for each use case",
+      "align-atelier-interface: Replace AtelierService with the narrow Atelier interface",
+      "align-playbook-core: Give the Playbook model and application layers with its four areas",
+      "align-playbook-screens: Divide the Playbook's screens and routes by area",
+      "align-review-areas: Review the areas, use cases, Atelier interface, and Playbook layers",
+      "align-web-app: Let commands find the web app and tell which code it runs",
+      "align-commands: Send commands through the web app",
+      "align-listener-export: Send the listener and export through the web app",
+      "align-review-commands: Review the way of commands, listener, and export through the web app",
+      "align-docs: Complete the architecture rules and shorten AGENTS.md"
+    ],
     "machineryImprovements": [],
-    "updatedAt": "2026-12-29T01:10:00.000Z"
+    "updatedAt": "2026-12-29T18:28:35.000Z"
   },
-  "updatedAt": "2026-12-29T01:09:25.120Z"
+  "updatedAt": "2026-12-29T18:28:41.277Z"
 }
