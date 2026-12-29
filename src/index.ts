@@ -1,8 +1,4 @@
-export { AtelierService } from "./application/atelier-service.ts";
-export type {
-  DiagramSyntaxValidator,
-  InitiativeSnapshot,
-} from "./application/extending/index.ts";
+export type { DiagramSyntaxValidator } from "./application/extending/index.ts";
 export { PlaybookRegistry } from "./application/extending/index.ts";
 export { type RunCliOptions, runCli } from "./cli.ts";
 export {
@@ -30,6 +26,15 @@ export {
 } from "./infrastructure/adapters/extensions/workspace-extensions.ts";
 export { FilesystemRepository } from "./infrastructure/adapters/persistence/filesystem-repository.ts";
 export { MermaidDiagramValidator } from "./infrastructure/adapters/validation/mermaid-diagram-validator.ts";
+export {
+  type AtelierOptions,
+  createAtelier,
+} from "./infrastructure/shared/atelier.ts";
+export type {
+  AtelierChanges,
+  AtelierEvents,
+  AtelierRepository,
+} from "./infrastructure/shared/atelier-adapters.ts";
 export { mountContributorRoutes } from "./infrastructure/web-server/contributor-routes.ts";
 export {
   createAtelierApp,

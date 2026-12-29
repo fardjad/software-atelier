@@ -4,7 +4,6 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Glob } from "bun";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import {
   actionsOf,
   allOperationsOf,
@@ -20,6 +19,7 @@ import {
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 import { oldNamesIn } from "./support/old-names.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -86,16 +86,18 @@ async function setup() {
     await Bun.write(join(dir, "extensions", name, "server.js"), code);
   }
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
   const extensions = await loadWorkspaceExtensions(dir);
-  registerExtensionPlaybooks(service, extensions);
-  await service.createInitiative({ title: "Rfc", playbookId: "rfc" });
-  await service.createInitiative({ title: "Login" });
-  await service.upsertPage({
+  registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
+  await useCases.manageInitiatives.createInitiative({
+    title: "Rfc",
+    playbookId: "rfc",
+  });
+  await useCases.manageInitiatives.createInitiative({ title: "Login" });
+  await useCases.savePage.upsertPage({
     slug: "spec",
     phase: "discuss",
     title: "Spec",
@@ -103,14 +105,14 @@ async function setup() {
     body: "## A\n\nText",
   });
   const { app } = await createAtelierAppWithExtensions({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
     selfDev: false,
     extensions,
   });
-  return { dir, service, app };
+  return { dir, useCases, app };
 }
 
 let ws: Awaited<ReturnType<typeof setup>>;
@@ -260,7 +262,7 @@ test("an unknown command points to the help and the instructions", async () => {
 describe("the command of a Playbook", () => {
   test("lists everything that it registers", async () => {
     const { stdout } = await run(PLAYBOOK, "--help");
-    const own = ws.service.playbookRegistry
+    const own = ws.useCases.loadPlaybooks.registry
       .contributors()
       .find((c) => c.id === PLAYBOOK);
     if (!own) throw new Error("No Playbook");
@@ -423,7 +425,7 @@ describe("routes", () => {
 });
 
 test("results have no old names in their fields and fixed values", async () => {
-  await ws.service.upsertPage({
+  await ws.useCases.savePage.upsertPage({
     slug: "login",
     phase: "model",
     title: "Login",
@@ -431,8 +433,12 @@ test("results have no old names in their fields and fixed values", async () => {
     body: "Text",
     dependsOn: ["page:spec"],
   });
-  await ws.service.patchPage("spec", [{ find: "Text", replace: "More" }]);
-  await ws.service.emitSignal({ tasks: [{ action: "x", message: "Go" }] });
+  await ws.useCases.savePage.patchPage("spec", [
+    { find: "Text", replace: "More" },
+  ]);
+  await ws.useCases.sendSignal.send({
+    tasks: [{ action: "x", message: "Go" }],
+  });
 
   const outputs = await Promise.all(
     [

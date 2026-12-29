@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { resultText } from "../src/application/signals/index.ts";
 import { GitChangeTracker } from "../src/infrastructure/adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
@@ -19,6 +18,7 @@ import {
   setUpAgents,
   until,
 } from "./support/agent-harness.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 import { finishCall } from "./support/model-service.ts";
 
 afterEach(cleanUpAgents);
@@ -56,12 +56,11 @@ async function setup({ inGit = true } = {}) {
   const workspace = join(project, ".atelier");
   await mkdir(workspace);
   const repo = new FilesystemRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES);
-  const service = new AtelierService(repo, new InMemoryEventBus(), {
-    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
+  const useCases = createTestUseCases(repo, new InMemoryEventBus(), {
     changes: new GitChangeTracker(workspace, repo),
   });
-  await service.createInitiative({ title: "A" });
-  await service.upsertRecord("plan", {
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
+  await useCases.saveRecord.upsertRecord("plan", {
     title: "P",
     steps: [
       { id: "a", title: "First" },
@@ -71,7 +70,7 @@ async function setup({ inGit = true } = {}) {
     ],
   });
   const send = (...ids: readonly string[]) =>
-    service.emitSignal({
+    useCases.sendSignal.send({
       tasks: ids.map((id) => ({
         action: "execute-plan",
         phase: "plan",
@@ -80,10 +79,10 @@ async function setup({ inGit = true } = {}) {
       })),
     });
   const claim = async () => {
-    const work = await service.claimNextSignal();
+    const work = await useCases.claimTasks.claimNext();
     if (!work) throw new Error("Nothing to claim");
     const finish = (index: number, summary: string, next?: string) =>
-      service.finishTasks({
+      useCases.finishTasks.finish({
         taskIds: [work.tasks[index]?.id ?? ""],
         claimId: work.signal.tasks[index]?.claimId ?? "",
         result: "done",
@@ -93,11 +92,13 @@ async function setup({ inGit = true } = {}) {
     return { ...work, finish };
   };
   const step = async (id: string): Promise<OriginOverview> => {
-    const found = (await service.listOriginOverview()).find((s) => s.id === id);
+    const found = (await useCases.readSignals.listOriginOverview()).find(
+      (s) => s.id === id,
+    );
     if (!found) throw new Error(`No step ${id}`);
     return found;
   };
-  return { project, service, write, send, claim, step };
+  return { project, useCases, write, send, claim, step };
 }
 
 describe("the work of others", () => {
@@ -115,8 +116,8 @@ describe("the work of others", () => {
   });
 
   test("an initiative that gets another id keeps what the task changed in the project", async () => {
-    const { project, service, write, send, claim, step } = await setup();
-    await service.upsertRecord("questions", { title: "Q" }, "q1");
+    const { project, useCases, write, send, claim, step } = await setup();
+    await useCases.saveRecord.upsertRecord("questions", { title: "Q" }, "q1");
     await send("a");
     const first = await claim();
     await write("src/old.ts", "two\n");
@@ -128,18 +129,20 @@ describe("the work of others", () => {
       files: ["src/old.ts"],
       artifacts: [],
     });
-    expect(await service.readOriginChanges(await step("a"))).toContain("+two");
+    expect(
+      await useCases.readSignals.readOriginChanges(await step("a")),
+    ).toContain("+two");
   });
 
   test("the next agent gets the result, and one line for other steps", async () => {
-    const { project, service, write, send, claim, step } = await setup();
+    const { project, useCases, write, send, claim, step } = await setup();
     await send("a");
     const first = await claim();
     expect(first.tasks[0]?.context).toBeUndefined();
     await write("src/old.ts", "two\n");
     await write("src/new file.ts", "new\n");
     await write("ignored/big.log", "log\n");
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "glossary",
       { term: "T", area: "A", definition: "D" },
       "t1",
@@ -170,7 +173,7 @@ describe("the work of others", () => {
   });
 
   test("changes can be opened for a step or for one file", async () => {
-    const { service, write, send, claim, step } = await setup();
+    const { useCases, write, send, claim, step } = await setup();
     await send("a", "b");
     const work = await claim();
     await write("src/old.ts", "two\n");
@@ -179,21 +182,25 @@ describe("the work of others", () => {
     await work.finish(1, "Second");
 
     const a = await step("a");
-    const all = await service.readOriginChanges(a);
+    const all = await useCases.readSignals.readOriginChanges(a);
     expect(all).toContain("+two");
     expect(all?.length).toBe(a.result?.changes?.size ?? -1);
     // Each result covers only what changed after the one before it.
     const b = await step("b");
     expect(b.result?.changes?.files).toEqual(["src/other.ts"]);
-    expect(await service.readOriginChanges(b, "src/other.ts")).toContain(
-      "+three",
+    expect(
+      await useCases.readSignals.readOriginChanges(b, "src/other.ts"),
+    ).toContain("+three");
+    expect(await useCases.readSignals.readOriginChanges(b, "src/old.ts")).toBe(
+      "",
     );
-    expect(await service.readOriginChanges(b, "src/old.ts")).toBe("");
-    expect(await service.readOriginChanges(await step("x"))).toBeNull();
+    expect(
+      await useCases.readSignals.readOriginChanges(await step("x")),
+    ).toBeNull();
   });
 
   test("dotenv files and the repository of the project are left alone", async () => {
-    const { project, service, write, send, claim, step } = await setup();
+    const { project, useCases, write, send, claim, step } = await setup();
     await write("deep/.env.local", "SECRET=before\n");
     await git(project, "add", "-f", "deep/.env.local");
     await git(project, "commit", "-q", "-m", "Tracked by mistake");
@@ -211,15 +218,19 @@ describe("the work of others", () => {
     expect([await objects(), await index()]).toEqual(before);
     const a = await step("a");
     expect(a.result?.changes?.files).toEqual(["src/env.ts"]);
-    expect(await service.readOriginChanges(a)).not.toContain("SECRET");
+    expect(await useCases.readSignals.readOriginChanges(a)).not.toContain(
+      "SECRET",
+    );
   });
 
   test("a project without Git still shows changed pages and records", async () => {
-    const { service, write, send, claim, step } = await setup({ inGit: false });
+    const { useCases, write, send, claim, step } = await setup({
+      inGit: false,
+    });
     await send("a");
     const work = await claim();
     await write("src/old.ts", "two\n");
-    await service.upsertPage({
+    await useCases.savePage.upsertPage({
       slug: "goals",
       phase: "discover",
       title: "Goals",
@@ -248,12 +259,12 @@ describe("the work of others", () => {
 async function share(options: { readonly reportInstruction?: string } = {}) {
   const web = await setUpAgents();
   const { user, initiativeId } = web;
-  await user.changeSharedSettings(["reviewer"], () => ({
+  await user.manageRoles.changeSharedSettings(["reviewer"], () => ({
     model: "a/model",
     min: 0,
     max: 1,
   }));
-  await user.upsertRecord("plan", {
+  await user.saveRecord.upsertRecord("plan", {
     title: "P",
     ...options,
     steps: [
@@ -281,20 +292,20 @@ async function share(options: { readonly reportInstruction?: string } = {}) {
       )
     ).status;
   const steps = async () => {
-    const plan = (await user.getRecord("plan", "default"))?.data as
+    const plan = (await user.readContent.getRecord("plan", "default"))?.data as
       | ExecutablePlan
       | undefined;
     return Object.fromEntries((plan?.steps ?? []).map((s) => [s.id, s]));
   };
   const reports = async () =>
-    (await user.getSnapshot()).signals.filter(
+    (await user.readSnapshot.getSnapshot()).signals.filter(
       (s) => s.tasks[0]?.action === "report-plan",
     );
   const { instances } = web.connect();
   /** The instance that has a task for this step now. */
   const doing = (id: string) =>
     until(`an agent for ${id}`, async () => {
-      const { signals } = await user.getSnapshot();
+      const { signals } = await user.readSnapshot.getSnapshot();
       const task = signals
         .flatMap((s) => s.tasks)
         .findLast((t) => t.origin?.id === id && t.status === "running");
@@ -382,7 +393,7 @@ describe("a plan that several agents share", () => {
     expect(await plan.reports()).toHaveLength(0);
 
     const own = await setup();
-    await own.service.emitSignal({
+    await own.useCases.sendSignal.send({
       tasks: ["a", "b"].map((id) => ({
         action: "execute-plan",
         origin: { kind: "plan-step", id },
@@ -393,7 +404,9 @@ describe("a plan that several agents share", () => {
     const work = await own.claim();
     await work.finish(0, "One");
     await work.finish(1, "Two");
-    expect((await own.service.getSnapshot()).signals).toHaveLength(1);
+    expect(
+      (await own.useCases.readSnapshot.getSnapshot()).signals,
+    ).toHaveLength(1);
   });
 
   test("a failed check is not done, and one that did not run says so", async () => {
@@ -422,15 +435,15 @@ describe("a plan that several agents share", () => {
       { check: "`bun test` passes", result: "passed" },
       { check: "It is documented", result: "not-run" },
     ]);
-    const [source] = await plan.user.listOriginOverview();
+    const [source] = await plan.user.readSignals.listOriginOverview();
     expect(resultText(source as OriginOverview)).toContain(
       "Not run: It is documented",
     );
   });
 
   test("`finish --check` records the checks of a step, and refuses done with a failed one", async () => {
-    const { project, service, send, claim, step } = await setup();
-    await service.upsertRecord("plan", {
+    const { project, useCases, send, claim, step } = await setup();
+    await useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: [{ id: "a", title: "First", acceptance: ["It works"] }],
     });
@@ -462,9 +475,9 @@ describe("a plan that several agents share", () => {
   });
 
   test("a report cannot say that a check passed which did not run", async () => {
-    const { service } = await setup();
+    const { useCases } = await setup();
     const report = (check: object) =>
-      service.upsertRecord("report", {
+      useCases.saveRecord.upsertRecord("report", {
         summary: "Done",
         checkResults: [{ checkId: "tests", details: "", ...check }],
       });
@@ -589,9 +602,9 @@ describe("a plan that several agents share", () => {
     await stops({});
     // The user put the step on hold. A review that is tried again keeps its limit.
     const { user } = plan;
-    const saved = (await user.getRecord("plan", "default"))
+    const saved = (await user.readContent.getRecord("plan", "default"))
       ?.data as unknown as ExecutablePlan;
-    await user.upsertRecord("plan", {
+    await user.saveRecord.upsertRecord("plan", {
       ...saved,
       steps: saved.steps.map((s) =>
         s.id === "a"
@@ -611,14 +624,19 @@ describe("a plan that several agents share", () => {
     const plan = await share();
     const { user, initiativeId } = plan;
     const as = async (agent: string) => {
-      const work = await user.claimNextSignal(undefined, undefined, undefined, {
-        external: true,
-        initiativeId,
-        agent,
-      });
+      const work = await user.claimTasks.claimNext(
+        undefined,
+        undefined,
+        undefined,
+        {
+          external: true,
+          initiativeId,
+          agent,
+        },
+      );
       const ids = work?.tasks?.map((t) => t.origin?.id) ?? [];
       const finish = (id: string, more: object = {}) =>
-        user.finishTasks({
+        user.finishTasks.finish({
           taskIds: (work?.tasks ?? [])
             .filter((t) => t.origin?.id === id)
             .map((t) => t.id),
@@ -630,7 +648,11 @@ describe("a plan that several agents share", () => {
       return { ids, finish, work };
     };
     for (const id of ["claude", "other", "codex"]) {
-      await user.announceExternalAgent({ id, initiativeId, name: id });
+      await user.manageExternalAgents.announceExternalAgent({
+        id,
+        initiativeId,
+        name: id,
+      });
     }
     await plan.post("plan/execute", {
       maxRounds: 1,
@@ -673,7 +695,7 @@ describe("a plan that several agents share", () => {
 
   test("a review runs checks only while nobody changes project files", async () => {
     const plan = await share();
-    await plan.user.upsertRecord("plan", {
+    await plan.user.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: [
         { id: "a", title: "First", role: "implementer" },
@@ -698,9 +720,9 @@ describe("a plan that several agents share", () => {
     expect(await place({ checks: true })).toEqual({});
     implementer.settle();
     await until("the reason", async () =>
-      Object.values((await plan.user.getSnapshot()).taskHoldups ?? {}).includes(
-        'Project files are in use by "Review"',
-      ),
+      Object.values(
+        (await plan.user.readSnapshot.getSnapshot()).taskHoldups ?? {},
+      ).includes('Project files are in use by "Review"'),
     );
     expect(await place({ release: true })).toEqual({});
     expect(await place({ release: true })).toEqual({ kept: true });
@@ -714,7 +736,7 @@ test("only one agent commits at a time, and only the files of its task", async (
     const wait = "sleep 0.4";
     return `echo ${file} > ${file} && echo start >> log.txt && git add ${file} && ${wait} && git commit -q -m ${file} -- ${file} && echo end >> log.txt`;
   };
-  const service = modelService(({ messages, last, taskIds }) => {
+  const useCases = modelService(({ messages, last, taskIds }) => {
     if (messages.at(-1)?.role !== "user") return finishCall(taskIds);
     const file = last.includes("Do one") ? "one.md" : "two.md";
     return { tool: "bash", input: { command: commit(file) } };
@@ -728,14 +750,17 @@ test("only one agent commits at a time, and only the files of its task", async (
   ]) {
     await git(web.project, ...args);
   }
-  await web.user.changeSharedSettings(["assistant", "editor"], () => ({
-    model: "a/model",
-    shell: true,
-  }));
+  await web.user.manageRoles.changeSharedSettings(
+    ["assistant", "editor"],
+    () => ({
+      model: "a/model",
+      shell: true,
+    }),
+  );
   // The user prepared this, and no agent may take it along.
   await Bun.write(join(web.project, "mine.txt"), "mine\n");
   await git(web.project, "add", "mine.txt");
-  web.connect(SLOWER, accessTo(service.address), await realInstances());
+  web.connect(SLOWER, accessTo(useCases.address), await realInstances());
   const both = [
     await web.comment("Do one", "goals", "editor"),
     await web.comment("Do two", "costs", "assistant"),

@@ -63,6 +63,11 @@ export function recordArtifactId(collection: string, id: string): string {
   return `record:${collection}:${id}`;
 }
 
+/** The element id a view gives to a record, so that a link can scroll to it. */
+export function recordAnchor(id: string): string {
+  return `record-${id}`;
+}
+
 export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

@@ -1,4 +1,4 @@
-import type { InitiativeSnapshot } from "../../application/extending/index.ts";
+import type { InitiativeSnapshot } from "../../application/index.ts";
 import type { RefusedInitiative } from "../../application/workspace/index.ts";
 import type {
   CollectionRecord,

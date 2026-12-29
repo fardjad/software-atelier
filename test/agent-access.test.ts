@@ -439,8 +439,10 @@ ${extra}`,
       tab.state().groups[0]?.reason?.includes("does not offer"),
     );
     // The external agent does not get it meanwhile.
-    expect(await user.claimNextSignal()).toBeNull();
-    await user.savePersonalSettings("editor", { model: "other/model" });
+    expect(await user.claimTasks.claimNext()).toBeNull();
+    await user.manageRoles.savePersonalSettings("editor", {
+      model: "other/model",
+    });
     const editor = await instance();
     expect(editor.setup.settings.model).toBe("other/model");
   });

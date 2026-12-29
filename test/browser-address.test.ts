@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
@@ -25,6 +24,7 @@ import {
 import { setShownInitiative } from "../src/infrastructure/web-ui/shown-initiative.ts";
 import type { Iteration } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
 const VIEWS: Readonly<Record<string, PhaseViewTarget>> = {
   "": { kind: "initiative-home" },
@@ -129,16 +129,15 @@ describe("an address", () => {
 
 describe("a tab", () => {
   async function withServer(
-    run: (service: AtelierService) => Promise<void>,
+    run: (useCases: UseCases) => Promise<void>,
   ): Promise<void> {
     const workspaceDir = await mkdtemp(join(tmpdir(), "atelier-address-"));
-    const service = new AtelierService(
+    const useCases = createTestUseCases(
       new FilesystemRepository(workspaceDir, EMBEDDED_PLAYBOOK_BUNDLES),
       new InMemoryEventBus(),
-      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
     );
     const app = createAtelierApp({
-      service,
+      useCases,
       events: new InMemoryEventBus(),
       workspaceDir,
       port: 0,
@@ -148,9 +147,9 @@ describe("a tab", () => {
       app.request(`http://localhost${path}`, init),
     );
     try {
-      await service.createInitiative({ title: "First" });
-      await service.createInitiative({ title: "Second" });
-      await run(service);
+      await useCases.manageInitiatives.createInitiative({ title: "First" });
+      await useCases.manageInitiatives.createInitiative({ title: "Second" });
+      await run(useCases);
     } finally {
       setShownInitiative(null);
       await rm(workspaceDir, { recursive: true, force: true });
@@ -162,16 +161,16 @@ describe("a tab", () => {
   };
 
   test("shows the initiative in the address, whichever is open", () =>
-    withServer(async (service) => {
+    withServer(async (useCases) => {
       expect(await shownFor("/")).toBe("second");
       expect(await shownFor("/initiatives/first/pages/x")).toBe("first");
-      await service.openInitiative("second");
+      await useCases.manageInitiatives.openInitiative("second");
       expect(await shownFor("/initiatives/first")).toBe("first");
       expect(await shownFor("/initiatives/second")).toBe("second");
     }));
 
   test("keeps its initiative in the documentation and after a reload", () =>
-    withServer(async (service) => {
+    withServer(async (useCases) => {
       const stored = new Map<string, string>();
       setGlobal("sessionStorage", {
         getItem: (key: string) => stored.get(key) ?? null,
@@ -179,7 +178,7 @@ describe("a tab", () => {
         removeItem: (key: string) => stored.delete(key),
       });
       expect(await shownFor("/initiatives/first")).toBe("first");
-      await service.openInitiative("second");
+      await useCases.manageInitiatives.openInitiative("second");
       expect(await shownFor("/docs/docs/guide.md")).toBe("first");
 
       // A reload runs the code again, and only the storage of the tab stays.
@@ -195,12 +194,12 @@ describe("a tab", () => {
     }));
 
   test("says so if the initiative in the address is not there", () =>
-    withServer(async (service) => {
-      const initiatives = await service.listInitiatives();
+    withServer(async (useCases) => {
+      const initiatives = await useCases.manageInitiatives.listInitiatives();
       const first = initiatives.find((i) => i.id === "first");
       if (!first) throw new Error("There is no first initiative");
       await openInitiative(first);
-      await service.deleteInitiative("first");
+      await useCases.manageInitiatives.deleteInitiative("first");
       await expect(shownFor("/initiatives/first")).rejects.toThrow("not found");
       setShownInitiative(null);
       expect(await shownFor("/")).toBe("second");

@@ -5,10 +5,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { $, Glob } from "bun";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 import { glossaryPage, type Term } from "./support/glossary-page.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -156,14 +156,15 @@ test("the tutorial leads from a problem to an archived chain", async () => {
     await nextIs("1 decision to accept");
     // What the user clicks, and what the agent does with the step.
     const events = new InMemoryEventBus();
-    const service = new AtelierService(
+    const useCases = createTestUseCases(
       new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       events,
-      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
+      { origin: "browser" },
     );
-    const [decision] = (await service.getSnapshot()).records.decisions ?? [];
+    const [decision] =
+      (await useCases.readSnapshot.getSnapshot()).records.decisions ?? [];
     if (!decision) throw new Error("No decision");
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "decisions",
       {
         ...decision.data,
@@ -175,7 +176,7 @@ test("the tutorial leads from a problem to an archived chain", async () => {
     await nextIs("No steps in the plan yet");
     await run(plan);
     await nextIs("0 of 1 step done");
-    await service.emitSignal({
+    await useCases.sendSignal.send({
       tasks: [
         {
           ...{ action: "execute-plan", phase: "plan", message: "Do it" },
@@ -183,15 +184,15 @@ test("the tutorial leads from a problem to an archived chain", async () => {
         },
       ],
     });
-    const work = await service.claimNextSignal();
-    await service.finishTasks({
+    const work = await useCases.claimTasks.claimNext();
+    await useCases.finishTasks.finish({
       taskIds: work?.tasks.map((t) => t.id) ?? [],
       claimId: work?.claimId ?? "",
       result: "done",
       summary: "Built",
     });
     await run(close);
-    const [iteration] = await service.listIterations();
+    const [iteration] = await useCases.readContent.listIterations();
     expect(iteration?.artifacts?.chains).toMatchObject([
       {
         problem: "01-problem-brief",

@@ -3,25 +3,24 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Window } from "happy-dom";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { markQuote } from "../src/infrastructure/web-ui/signals/comment-places.ts";
 import type { CommentTarget } from "../src/model/index.ts";
 import { findQuote } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
 let dir: string;
-let service: AtelierService;
+let useCases: UseCases;
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "atelier-comments-"));
-  service = new AtelierService(
+  useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  await service.createInitiative({ title: "Login" });
+  await useCases.manageInitiatives.createInitiative({ title: "Login" });
 });
 
 afterAll(() => rm(dir, { recursive: true, force: true }));
@@ -35,7 +34,7 @@ const comment = (
   selfDev = false,
   status: "queued" | "resolved" = "queued",
 ) =>
-  service.addComment({
+  useCases.comments.addComment({
     phase: "discuss",
     target,
     body,
@@ -48,7 +47,7 @@ const comment = (
   });
 
 const orphans = async () =>
-  (await service.validateInitiative()).issues
+  (await useCases.validate.validateInitiative()).issues
     .filter((i) => i.code === "comment-orphaned-target")
     .map((i) => i.artifactId);
 
@@ -100,7 +99,7 @@ test("a quote is marked in all elements that it goes through", () => {
 });
 
 test("validation reports open comments on deleted records and pages", async () => {
-  await service.upsertRecord(
+  await useCases.saveRecord.upsertRecord(
     "questions",
     { title: "Which login?", phase: "discuss", kind: "free-text", options: [] },
     "q-login",
@@ -117,7 +116,7 @@ test("validation reports open comments on deleted records and pages", async () =
   await comment(text({}));
   expect(await orphans()).toEqual([]);
 
-  await service.deleteRecord("questions", "q-login");
+  await useCases.saveRecord.deleteRecord("questions", "q-login");
   const onPage = await comment(
     text({ textSelection: { quote: "Which", pageSlug: "gone" } }),
   );
@@ -140,12 +139,14 @@ test("only a comment about a place on the screen has the size of the window", as
 
 test("search finds the assessment and individual measure results", async () => {
   const find = async (query: string) =>
-    (await service.search(query)).hits.filter((h) => h.kind === "record");
+    (await useCases.search.search(query)).hits.filter(
+      (h) => h.kind === "record",
+    );
   expect(await find("onboarding")).toEqual([]);
-  await service.upsertRecord("assessment", {
+  await useCases.saveRecord.upsertRecord("assessment", {
     summary: "Onboarding takes one day less.",
   });
-  await service.upsertRecord(
+  await useCases.saveRecord.upsertRecord(
     "measures",
     {
       id: "m-tickets",

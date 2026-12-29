@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
@@ -39,6 +38,7 @@ import {
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
 import { StartPage } from "../src/playbooks/hyperagentic/StartPage.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -54,14 +54,14 @@ async function setup(
   const dir = await mkdtemp(join(tmpdir(), "atelier-list-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, bundles),
     events,
     { playbooks: bundles, origin: "browser" },
   );
-  await service.createInitiative({ title: "A" });
-  for (const { slug } of (await service.getSnapshot()).pages) {
-    await service.deletePage(slug);
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
+  for (const { slug } of (await useCases.readSnapshot.getSnapshot()).pages) {
+    await useCases.savePage.deletePage(slug);
   }
   const page = (
     slug: string,
@@ -70,14 +70,14 @@ async function setup(
     dependsOn: readonly string[] = [],
     body = `About ${slug}`,
   ) =>
-    service.upsertPage({
+    useCases.savePage.upsertPage({
       ...{ slug, pageType, phase, dependsOn, body },
       title: `The page ${slug}`,
       summary: "",
     });
   await page("slow", "problem-brief", "discover");
   const { app } = await createAtelierAppWithExtensions({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
@@ -93,7 +93,7 @@ async function setup(
       },
     );
   const decide = (more: object = {}) =>
-    service.upsertRecord(
+    useCases.saveRecord.upsertRecord(
       "decisions",
       {
         ...{ title: "Do it", verdict: "Yes", status: "accepted" },
@@ -104,13 +104,13 @@ async function setup(
       "do-it",
     );
   const needsModel = (value: boolean) =>
-    service.upsertRecord(
+    useCases.saveRecord.upsertRecord(
       "chains",
       { problem: "slow", needsModel: value },
       "chain-slow",
     );
   const snapshot = async () =>
-    (await service.getSnapshot()) as unknown as ClientSnapshot;
+    (await useCases.readSnapshot.getSnapshot()) as unknown as ClientSnapshot;
   const task = async () => {
     const snap = await snapshot();
     const chains = chainsOf(snap);
@@ -124,7 +124,7 @@ async function setup(
     );
   };
   return {
-    service,
+    useCases,
     dir,
     page,
     closeGap,
@@ -217,25 +217,27 @@ test("the list, the start page, and the command agree with each other", async ()
 });
 
 test("a finished chain says so, and an empty list says how to start", async () => {
-  const { service, page, decide, needsModel, show } = await setup();
+  const { useCases, page, decide, needsModel, show } = await setup();
   await page("about-slow", "note", "discuss", ["slow"]);
   await decide();
   await needsModel(false);
   const step = { id: "a", title: "A", carriesOut: ["slow"], status: "done" };
-  await service.upsertRecord("plan", { title: "P", steps: [step] });
-  await service.markArtifactsReconciled();
+  await useCases.saveRecord.upsertRecord("plan", { title: "P", steps: [step] });
+  await useCases.reconcile.markArtifactsReconciled();
   const html = await show();
   expect(html).toContain("Finished");
   expect(html).toContain("1 of 1 step done");
   expect(html).toContain("All chains are finished.");
 
-  await service.deletePage("slow");
+  await useCases.savePage.deletePage("slow");
   expect(await show()).toContain("There is no problem yet.");
 });
 
 test("a task for a missing discussion turns on its phase, and is sent once", async () => {
-  const { service, closeGap, show, snapshot } = await setup();
-  await service.updateInitiative({ enabledPhases: ["discover", "plan"] });
+  const { useCases, closeGap, show, snapshot } = await setup();
+  await useCases.manageInitiatives.updateInitiative({
+    enabledPhases: ["discover", "plan"],
+  });
   expect((await closeGap("slow", { gap: "no-step" })).status).toBe(409);
   expect((await closeGap("gone", { gap: "no-step" })).status).toBe(404);
   const send = () =>
@@ -268,21 +270,21 @@ describe("what a task says", () => {
   });
 
   test("steps are added to the plan, and a plan without a page is written anew", async () => {
-    const { service, page, decide, needsModel, task } = await setup();
+    const { useCases, page, decide, needsModel, task } = await setup();
     await page("talk", "note", "discuss", ["slow"]);
     await decide();
     await needsModel(false);
     await page("the-plan", "executable-plan", "plan");
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
     expect(await task()).toContain("leave its other steps");
-    await service.deletePage("the-plan");
+    await useCases.savePage.deletePage("the-plan");
     const anew = await task();
     expect(anew).toContain("write the plan anew");
     expect(anew).toContain("give the measures new ids");
   });
 
   test("a problem that needs no work leaves the plan", async () => {
-    const { service, page, decide, task, show } = await setup();
+    const { useCases, page, decide, task, show } = await setup();
     await page("talk", "note", "discuss", ["slow", "loud"]);
     await page("own", "note", "discuss", ["slow"]);
     await page("loud", "problem-brief", "discover");
@@ -290,9 +292,9 @@ describe("what a task says", () => {
       { id: "a", title: "A", carriesOut: ["slow"] },
       { id: "b", title: "B", carriesOut: ["loud"], dependsOn: ["a"] },
     ];
-    await service.upsertRecord("plan", { title: "P", steps });
+    await useCases.saveRecord.upsertRecord("plan", { title: "P", steps });
     await decide({ noWork: true });
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
     const text = await task();
     expect(text).toContain("still open: `a`");
     // The other problem still has work on the shared page.
@@ -314,9 +316,9 @@ test("a page with the text of a replaced template is not described yet", async (
       ),
     },
   }));
-  const { service, page, show } = await setup(bundles);
+  const { useCases, page, show } = await setup(bundles);
   await page("slow", "problem-brief", "discover", [], "Fill this in");
-  const { data } = await service.runOperation("list-chains", {});
+  const { data } = await useCases.runOperation.runOperation("list-chains", {});
   expect(data).toMatchObject({ chains: [{ gap: { kind: "not-described" } }] });
   expect(await show()).toContain("Problem not described yet");
 });
@@ -334,7 +336,7 @@ describe("the line on a page", () => {
     );
 
   test("each page of a chain leads to its other parts", async () => {
-    const { service, page, decide, needsModel, snapshot } = await setup();
+    const { useCases, page, decide, needsModel, snapshot } = await setup();
     await page("talk", "note", "discuss", ["slow"]);
     await page("shape", "note", "model", ["talk"]);
     await page("the-plan", "executable-plan", "plan");
@@ -342,8 +344,11 @@ describe("the line on a page", () => {
     await decide();
     await needsModel(true);
     const step = { id: "a", title: "A", carriesOut: ["slow", "gone"] };
-    await service.upsertRecord("plan", { title: "P", steps: [step] });
-    await service.markArtifactsReconciled();
+    await useCases.saveRecord.upsertRecord("plan", {
+      title: "P",
+      steps: [step],
+    });
+    await useCases.reconcile.markArtifactsReconciled();
     const snap = await snapshot();
     const plan = "/pages/the-plan#plan-step-a";
     const parts = {
@@ -398,7 +403,7 @@ describe("the sidebar by problem", () => {
     ({ id: phase, phase, label: phase, kind: "phase", children }) as never;
 
   test("each problem has its pages, its steps, and its first gap", async () => {
-    const { service, page, decide, needsModel, snapshot } = await setup();
+    const { useCases, page, decide, needsModel, snapshot } = await setup();
     await page("loud", "problem-brief", "discover");
     await page("talk", "note", "discuss", ["slow", "loud"]);
     await page("idea", "note", "discuss");
@@ -406,8 +411,11 @@ describe("the sidebar by problem", () => {
     await decide();
     await needsModel(false);
     const step = { id: "a", title: "Build it", carriesOut: ["slow"] };
-    await service.upsertRecord("plan", { title: "P", steps: [step] });
-    await service.markArtifactsReconciled();
+    await useCases.saveRecord.upsertRecord("plan", {
+      title: "P",
+      steps: [step],
+    });
+    await useCases.reconcile.markArtifactsReconciled();
     const snap = await snapshot();
     const view = (viewId: string, badge: string) => ({
       ...{ id: viewId, label: viewId, kind: "view", badge },

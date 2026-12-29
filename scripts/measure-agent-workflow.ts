@@ -10,9 +10,12 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import {
+  createUseCases,
+  type UseCases,
+} from "../src/infrastructure/shared/atelier.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -67,8 +70,8 @@ class Agent {
   }
 }
 
-function openService(workspace: string): AtelierService {
-  return new AtelierService(
+function openUseCases(workspace: string): UseCases {
+  return createUseCases(
     new FilesystemRepository(workspace, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
     { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
@@ -91,10 +94,10 @@ const DECISION = {
   approval: { kind: "quote", quote: "Yes, 15 minutes" },
 };
 
-async function seedPages(service: AtelierService): Promise<void> {
-  await service.upsertRecord("decisions", DECISION, "dec-expiry");
+async function seedPages(useCases: UseCases): Promise<void> {
+  await useCases.saveRecord.upsertRecord("decisions", DECISION, "dec-expiry");
   for (const slug of PAGES) {
-    await service.upsertPage({
+    await useCases.savePage.upsertPage({
       slug,
       phase: "discuss",
       pageType: "decision-log",
@@ -108,20 +111,20 @@ async function seedPages(service: AtelierService): Promise<void> {
 
 /** Four comments in one request. The last one cannot be done. */
 async function measureComments(workspace: string): Promise<ScenarioResult> {
-  const service = openService(workspace);
-  await service.createInitiative({ title: "A" });
-  await seedPages(service);
+  const useCases = openUseCases(workspace);
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
+  await seedPages(useCases);
   const targets = [...PAGES, "login"];
   const ids: string[] = [];
   for (const slug of targets) {
-    const comment = await service.addComment({
+    const comment = await useCases.comments.addComment({
       phase: "discuss",
       target: { kind: "page", id: slug, label: slug },
       body: slug === "login" && ids.length === 3 ? "Attach the log" : "Use 10",
     });
     ids.push(comment.id);
   }
-  await service.sendQueuedComments();
+  await useCases.comments.sendQueuedComments();
 
   const agent = new Agent(workspace);
   const signal = JSON.parse(
@@ -130,7 +133,7 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
       "--agent",
       "tester",
       "--initiative",
-      (await service.getInitiative()).id,
+      (await useCases.manageInitiatives.getInitiative()).id,
       "--once",
     ),
   ) as {
@@ -177,7 +180,7 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
     "The log could not be attached because it does not exist.",
   );
 
-  const { comments } = await openService(workspace).getSnapshot();
+  const { comments } = await openUseCases(workspace).readSnapshot.getSnapshot();
   const expected = ["resolved", "resolved", "resolved", "sent"];
   const correct = ids.filter(
     (id, i) => comments.find((c) => c.id === id)?.status === expected[i],
@@ -190,11 +193,11 @@ async function measureComments(workspace: string): Promise<ScenarioResult> {
 
 /** One approved decision that changes three pages. */
 async function measureDecision(workspace: string): Promise<ScenarioResult> {
-  const service = openService(workspace);
-  await service.createInitiative({ title: "A" });
-  await seedPages(service);
-  await service.markArtifactsReconciled();
-  await service.upsertRecord(
+  const useCases = openUseCases(workspace);
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
+  await seedPages(useCases);
+  await useCases.reconcile.markArtifactsReconciled();
+  await useCases.saveRecord.upsertRecord(
     "decisions",
     {
       ...DECISION,
@@ -228,7 +231,7 @@ async function measureDecision(workspace: string): Promise<ScenarioResult> {
     }),
   );
 
-  const snap = await openService(workspace).getSnapshot();
+  const snap = await openUseCases(workspace).readSnapshot.getSnapshot();
   const correct = PAGES.filter(
     (slug) =>
       snap.pages.find((p) => p.slug === slug)?.body.includes("10 minutes") &&

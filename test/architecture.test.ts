@@ -3,7 +3,6 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { PlaybookServerContext } from "../src/infrastructure/adapters/extensions/workspace-extensions.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
@@ -17,19 +16,20 @@ import {
   EMBEDDED_PLAYBOOK_BUNDLES,
   HYPERAGENTIC_PLAYBOOK_BUNDLE,
 } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
-async function makeTempService(
+async function makeTempWorkspace(
   bundles: readonly PlaybookBundle[] = EMBEDDED_PLAYBOOK_BUNDLES,
 ) {
   const dir = await mkdtemp(join(tmpdir(), "atelier-v2-test-"));
   const repo = new FilesystemRepository(dir, bundles);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(repo, events, { playbooks: bundles });
-  await service.createInitiative({
+  const useCases = createTestUseCases(repo, events, { playbooks: bundles });
+  await useCases.manageInitiatives.createInitiative({
     title: "Test Initiative",
     goal: "Verify Core v2",
   });
-  return { dir, repo, events, service };
+  return { dir, repo, events, useCases };
 }
 
 async function listTsFilesRecursive(dir: string): Promise<string[]> {
@@ -218,7 +218,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     }[] = [
       {
         name: "internal application/infrastructure import",
-        re: /from\s+["'][^"']*(?:application|infrastructure)\//,
+        re: /from\s+["'][^"']*(?:application\/(?!index\.ts["'])|infrastructure\/)/,
       },
       {
         name: "direct filesystem import",
@@ -241,6 +241,15 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     }
 
     expect(violations).toEqual([]);
+  });
+
+  test("the public application entry point is types-only and does not import infrastructure", async () => {
+    const path = "src/application/index.ts";
+    const text = await Bun.file(path).text();
+    expect(tsTranspiler.transformSync(text).trim()).toBe("");
+    expect(
+      importsOf(path, text).filter((imp) => imp.includes("infrastructure/")),
+    ).toEqual([]);
   });
 
   test("layers only point inward, and model/ does no I/O", async () => {
@@ -339,9 +348,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     const root = "src/application";
     // An area may import the ones before it.
     const areas = ["workspace", "signals", "agents", "extending"];
-    expect((await readdir(root)).sort()).toEqual(
-      [...areas, "atelier-service.ts"].sort(),
-    );
+    expect((await readdir(root)).sort()).toEqual([...areas, "index.ts"].sort());
     const wrong: string[] = [];
     for (const path of await listTsFilesRecursive("src")) {
       if (/\.test\.tsx?$/.test(path)) continue;
@@ -481,17 +488,19 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       },
     };
 
-    const { dir, service, events } = await makeTempService([rfcPlaybookBundle]);
+    const { dir, useCases, events } = await makeTempWorkspace([
+      rfcPlaybookBundle,
+    ]);
     try {
       // Upsert custom RFC record + page referencing it
-      const rec = await service.upsertRecord(
+      const rec = await useCases.saveRecord.upsertRecord(
         "rfcs",
         { id: "RFC-42", title: "Adopt Event Sourcing", status: "draft" },
         "RFC-42",
       );
       expect(rec.collection).toBe("rfcs");
 
-      await service.upsertPage({
+      await useCases.savePage.upsertPage({
         slug: "rfc-001",
         phase: "draft",
         pageType: "rfc-proposal",
@@ -499,35 +508,36 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         summary: "Covers RFC-42",
         body: "See `RFC-42` for ledger status.",
       });
-      await service.markArtifactsReconciled();
+      await useCases.reconcile.markArtifactsReconciled();
 
       // Still aligned (not settled) while RFC-42 status === "draft"
-      const before = await service.getSnapshot();
+      const before = await useCases.readSnapshot.getSnapshot();
       expect(before.pageStates["rfc-001"]).toBe("aligned");
 
       // Ratify RFC-42 -> settles automatically via declarative AlignmentPolicy!
-      await service.upsertRecord(
+      await useCases.saveRecord.upsertRecord(
         "rfcs",
         { id: "RFC-42", title: "Adopt Event Sourcing", status: "ratified" },
         "RFC-42",
       );
-      await service.markArtifactsReconciled();
-      const settled = await service.getSnapshot();
+      await useCases.reconcile.markArtifactsReconciled();
+      const settled = await useCases.readSnapshot.getSnapshot();
       expect(settled.pageStates["rfc-001"]).toBe("settled");
 
       // Search indexes the custom collection
-      const searchRes = await service.search("Event Sourcing");
+      const searchRes = await useCases.search.search("Event Sourcing");
       expect(searchRes.hits.some((h) => h.collection === "rfcs")).toBe(true);
 
       // Archive iteration snapshots pagesByPhase["draft"] + collections.rfcs
-      const archived = await service.closeIteration("RFC #42 archived");
+      const archived =
+        await useCases.closeIteration.closeIteration("RFC #42 archived");
       expect(archived.pagesByPhase.draft?.length).toBe(1);
       expect(archived.collections?.rfcs).toEqual(["RFC-42"]);
 
       // Its own route is below the initiative.
-      const { id } = await service.getInitiative();
+      const { id } = await useCases.manageInitiatives.getInitiative();
       const { app } = await createAtelierAppWithExtensions({
-        service,
+        useCases,
         events,
         workspaceDir: dir,
         port: 0,
@@ -569,11 +579,11 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
   });
 
   test("m-uniform-record-cli-parity: all Hyperagentic collections work through uniform record primitives, search, drift, and <3 KB outline", async () => {
-    const { dir, service } = await makeTempService([
+    const { dir, useCases } = await makeTempWorkspace([
       HYPERAGENTIC_PLAYBOOK_BUNDLE,
     ]);
     try {
-      await service.upsertRecord("decisions", {
+      await useCases.saveRecord.upsertRecord("decisions", {
         id: "dec-1",
         title: "Use Hexagonal Architecture",
         verdict: "Inward-only dependencies",
@@ -582,7 +592,7 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         status: "accepted",
         approval: { kind: "quote", quote: "Yes, do that" },
       });
-      await service.upsertRecord("questions", {
+      await useCases.saveRecord.upsertRecord("questions", {
         id: "q-1",
         phase: "discuss",
         title: "Which adapter?",
@@ -592,13 +602,13 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         options: [{ id: "fs", label: "Filesystem" }],
         status: "open",
       });
-      await service.upsertRecord("glossary", {
+      await useCases.saveRecord.upsertRecord("glossary", {
         id: "term-1",
         area: "Core",
         term: "Record Collection",
         definition: "Storage-agnostic typed records",
       });
-      await service.upsertRecord("diagrams", {
+      await useCases.saveRecord.upsertRecord("diagrams", {
         id: "diag-1",
         phase: "model",
         title: "Context Diagram",
@@ -606,13 +616,13 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         kind: "mermaid",
         mermaidSource: "flowchart LR\n  A --> B",
       });
-      await service.upsertRecord("sources", {
+      await useCases.saveRecord.upsertRecord("sources", {
         id: "src-1",
         title: "Audit Notes",
         kind: "note",
         content: "Observed baseline reality",
       });
-      await service.upsertRecord("plan", {
+      await useCases.saveRecord.upsertRecord("plan", {
         title: "Plan v2",
         intent: "Ship clean Core",
         steps: [
@@ -624,12 +634,12 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         measures: [],
         reportInstruction: "Submit report",
       });
-      await service.upsertRecord("report", {
+      await useCases.saveRecord.upsertRecord("report", {
         status: "passed",
         summary: "All checks green",
       });
 
-      const outline = await service.getOutline();
+      const outline = await useCases.readContent.getOutline();
       expect(Object.keys(outline.collections).sort()).toEqual([
         "assessment",
         "chains",
@@ -647,12 +657,12 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
         3072,
       );
 
-      const searchHit = await service.search("Hexagonal Architecture");
+      const searchHit = await useCases.search.search("Hexagonal Architecture");
       expect(searchHit.hits.some((h) => h.collection === "decisions")).toBe(
         true,
       );
 
-      const validation = await service.validateInitiative();
+      const validation = await useCases.validate.validateInitiative();
       expect(validation.valid).toBe(true);
     } finally {
       await rm(dir, { recursive: true, force: true });

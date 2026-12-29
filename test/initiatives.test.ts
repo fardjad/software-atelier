@@ -2,11 +2,11 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -15,12 +15,12 @@ afterEach(async () => {
 
 function open(dir: string, origin: "browser" | "cli" = "cli") {
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
+    { origin },
   );
-  return { service, events };
+  return { useCases, events };
 }
 
 const SPEC = {
@@ -35,22 +35,27 @@ const SPEC = {
 async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-initiatives-"));
   cleanups.push(() => rm(dir, { recursive: true, force: true }));
-  const { service } = open(dir);
-  const a = (await service.createInitiative({ title: "A" })).id;
-  await service.upsertPage(SPEC);
-  const comment = await service.addComment({
+  const { useCases } = open(dir);
+  const a = (await useCases.manageInitiatives.createInitiative({ title: "A" }))
+    .id;
+  await useCases.savePage.upsertPage(SPEC);
+  const comment = await useCases.comments.addComment({
     phase: "discuss",
     target: { kind: "page", id: "spec", label: "Spec" },
     body: "Use 10",
   });
-  await service.sendQueuedComments();
-  const b = (await service.createInitiative({ title: "B" })).id;
-  await service.upsertPage(SPEC);
-  const claimed = await service.claimNextSignal();
+  await useCases.comments.sendQueuedComments();
+  const b = (await useCases.manageInitiatives.createInitiative({ title: "B" }))
+    .id;
+  await useCases.savePage.upsertPage(SPEC);
+  const claimed = await useCases.claimTasks.claimNext();
   if (!claimed) throw new Error("Nothing to claim");
   const bodyIn = (id: string) =>
-    service.inInitiative(id, async () => (await service.getPage("spec"))?.body);
-  return { dir, service, a, b, comment, signal: claimed.signal, bodyIn };
+    useCases.contentChanges.inInitiative(
+      id,
+      async () => (await useCases.readContent.getPage("spec"))?.body,
+    );
+  return { dir, useCases, a, b, comment, signal: claimed.signal, bodyIn };
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
@@ -67,7 +72,7 @@ async function cli(dir: string, ...args: readonly string[]) {
 }
 
 test("an agent changes the initiative it names while another one is open", async () => {
-  const { dir, service, a, b, bodyIn } = await setup();
+  const { dir, useCases, a, b, bodyIn } = await setup();
   const patch = ["page", "patch", "spec", "--find", "15", "--replace", "10"];
 
   const forgotten = await cli(dir, ...patch);
@@ -84,72 +89,82 @@ test("an agent changes the initiative it names while another one is open", async
   }
   expect(await bodyIn(a)).toBe("Expires after 10 minutes.");
   expect(await bodyIn(b)).toBe(SPEC.body);
-  expect((await service.getSnapshot()).openInitiativeId).toBe(b);
+  expect((await useCases.readSnapshot.getSnapshot()).openInitiativeId).toBe(b);
 
   const unknown = await cli(dir, "outline", "--initiative", "ws-nope");
   expect(unknown.stderr).toContain('Initiative "ws-nope" not found');
 }, 20_000);
 
 test("a result reaches the initiative the work came from", async () => {
-  const { service, a, b, comment, signal } = await setup();
+  const { useCases, a, b, comment, signal } = await setup();
   expect(signal.initiativeId).toBe(a);
-  await service.finishSignal(signal.id, "Done", signal.claimId);
+  await useCases.finishTasks.finishSignal(signal.id, "Done", signal.claimId);
 
-  const inA = await service.inInitiative(a, () => service.getSnapshot());
+  const inA = await useCases.contentChanges.inInitiative(a, () =>
+    useCases.readSnapshot.getSnapshot(),
+  );
   expect(inA.comments.find((c) => c.id === comment.id)?.status).toBe(
     "resolved",
   );
   expect(inA.inbox[0]).toMatchObject({ summary: "Done", initiativeId: a });
   // Each initiative has its own inbox, so B neither shows this nor clears it.
-  expect((await service.getSnapshot()).inbox).toEqual([]);
-  await service.clearInbox();
+  expect((await useCases.readSnapshot.getSnapshot()).inbox).toEqual([]);
+  await useCases.manageInbox.clear();
   const inbox = async () =>
-    (await service.inInitiative(a, () => service.getSnapshot())).inbox;
+    (
+      await useCases.contentChanges.inInitiative(a, () =>
+        useCases.readSnapshot.getSnapshot(),
+      )
+    ).inbox;
   expect(await inbox()).toHaveLength(1);
-  await service.inInitiative(a, () => service.clearInbox());
+  await useCases.contentChanges.inInitiative(a, () =>
+    useCases.manageInbox.clear(),
+  );
   expect(await inbox()).toEqual([]);
 
   // Nothing is held any more, so commands use the open initiative as before.
-  await service.patchPage("spec", [{ find: "15", replace: "20" }]);
-  expect((await service.getSnapshot()).initiative.id).toBe(b);
-  expect((await service.getPage("spec"))?.body).toContain("20");
+  await useCases.savePage.patchPage("spec", [{ find: "15", replace: "20" }]);
+  expect((await useCases.readSnapshot.getSnapshot()).initiative.id).toBe(b);
+  expect((await useCases.readContent.getPage("spec"))?.body).toContain("20");
 });
 
 test("opening another initiative does not move work that is in progress", async () => {
-  const { service, a, b, bodyIn } = await setup();
-  await service.openInitiative(a);
-  await service.inInitiative(a, async () => {
-    await service.openInitiative(b);
-    await service.patchPage("spec", [{ find: "15", replace: "10" }]);
+  const { useCases, a, b, bodyIn } = await setup();
+  await useCases.manageInitiatives.openInitiative(a);
+  await useCases.contentChanges.inInitiative(a, async () => {
+    await useCases.manageInitiatives.openInitiative(b);
+    await useCases.savePage.patchPage("spec", [{ find: "15", replace: "10" }]);
   });
   expect(await bodyIn(a)).toContain("10");
   expect(await bodyIn(b)).toBe(SPEC.body);
 });
 
 test("an agent gets a signal with the page of its initiative", async () => {
-  const { service, a, comment, signal } = await setup();
+  const { useCases, a, comment, signal } = await setup();
   // Another one is open.
-  await expect(service.releaseSignal(signal.id)).rejects.toThrow(
+  await expect(useCases.claimTasks.release(signal.id)).rejects.toThrow(
     `belongs to the initiative "${a}"`,
   );
-  await service.inInitiative(a, () => service.releaseSignal(signal.id));
-  const claimed = await service.claimNextSignal();
+  await useCases.contentChanges.inInitiative(a, () =>
+    useCases.claimTasks.release(signal.id),
+  );
+  const claimed = await useCases.claimTasks.claimNext();
   expect(claimed?.signal.initiativeId).toBe(a);
   expect(claimed?.contextBundle?.targetSlug).toBe("spec");
-  await service.inInitiative(a, () =>
-    service.finishSignal(claimed?.signal.id ?? "", "Done"),
+  await useCases.contentChanges.inInitiative(a, () =>
+    useCases.finishTasks.finishSignal(claimed?.signal.id ?? "", "Done"),
   );
-  const { comments } = await service.inInitiative(a, () =>
-    service.getSnapshot(),
+  const { comments } = await useCases.contentChanges.inInitiative(a, () =>
+    useCases.readSnapshot.getSnapshot(),
   );
   expect(comments.find((c) => c.id === comment.id)?.status).toBe("resolved");
 });
 
 test("a browser tab reads and changes the initiative it shows", async () => {
   const { dir, a, b, bodyIn } = await setup();
-  const { service, events } = open(dir, "browser");
+  const { useCases, events } = open(dir, "browser");
   const { server, close } = await startAtelierServer({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
@@ -165,8 +180,8 @@ test("a browser tab reads and changes the initiative it shows", async () => {
   const body = JSON.stringify({ ...SPEC, body: "From the tab" });
   expect((await request("/pages", { method: "POST", body })).status).toBe(200);
   // Playbook routes run in the same initiative.
-  await service.inInitiative(a, () =>
-    service.upsertRecord("questions", { title: "Q" }, "q1"),
+  await useCases.contentChanges.inInitiative(a, () =>
+    useCases.saveRecord.upsertRecord("questions", { title: "Q" }, "q1"),
   );
   const answer = await request("/playbooks/hyperagentic/questions/q1/answer", {
     method: "POST",
@@ -179,21 +194,23 @@ test("a browser tab reads and changes the initiative it shows", async () => {
 });
 
 test("an initiative neither shows nor counts the signals of another one", async () => {
-  const { service, a, b } = await setup();
+  const { useCases, a, b } = await setup();
   for (const [id, count] of [
     [a, 1],
     [b, 2],
   ] as const) {
-    await service.inInitiative(id, async () => {
+    await useCases.contentChanges.inInitiative(id, async () => {
       for (let i = 0; i < count; i++) {
-        await service.emitSignal({
+        await useCases.sendSignal.send({
           tasks: [{ action: "tidy", message: `${id} ${i}` }],
         });
       }
     });
   }
   const of = (id: string) =>
-    service.inInitiative(id, () => service.getSnapshot());
+    useCases.contentChanges.inInitiative(id, () =>
+      useCases.readSnapshot.getSnapshot(),
+    );
   const [inA, inB] = [await of(a), await of(b)];
   // The setup sends a comment too.
   expect(inA.signals).toHaveLength(2);
@@ -206,7 +223,7 @@ test("an initiative neither shows nor counts the signals of another one", async 
 });
 
 test("a saved signal has one list, and its status follows from it", async () => {
-  const { dir, service, a, signal } = await setup();
+  const { dir, useCases, a, signal } = await setup();
   const [stored] = await Bun.file(join(dir, ".local", "signals.json")).json();
   expect(Object.keys(stored).sort()).toEqual([
     "claimedAt",
@@ -217,9 +234,11 @@ test("a saved signal has one list, and its status follows from it", async () => 
     "tasks",
   ]);
   expect(signal.status).toBe("claimed");
-  await service.inInitiative(a, () => service.finishSignal(signal.id, "Done"));
-  const { signals } = await service.inInitiative(a, () =>
-    service.getSnapshot(),
+  await useCases.contentChanges.inInitiative(a, () =>
+    useCases.finishTasks.finishSignal(signal.id, "Done"),
+  );
+  const { signals } = await useCases.contentChanges.inInitiative(a, () =>
+    useCases.readSnapshot.getSnapshot(),
   );
   expect(signals[0]).toMatchObject({ status: "done", summary: "Done" });
 });

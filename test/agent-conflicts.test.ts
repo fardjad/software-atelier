@@ -19,7 +19,7 @@ async function start() {
   const web = await setUpAgents();
   const { user, initiativeId } = web;
   const page = (slug: string, body: string, dependsOn: string[] = []) =>
-    user.upsertPage({
+    user.savePage.upsertPage({
       slug,
       phase: "discover",
       pageType: "note",
@@ -29,7 +29,7 @@ async function start() {
       dependsOn,
     });
   const decide = (verdict: string, status = "accepted") =>
-    user.upsertRecord(
+    user.saveRecord.upsertRecord(
       "decisions",
       {
         title: "Expiry",
@@ -41,9 +41,11 @@ async function start() {
       },
       "dec-a",
     );
-  const body = async (slug: string) => (await user.getPage(slug))?.body;
+  const body = async (slug: string) =>
+    (await user.readContent.getPage(slug))?.body;
   const accept = async (apply = true) => {
-    const revision = (await user.getRecord("decisions", "dec-a"))?.revision;
+    const revision = (await user.readContent.getRecord("decisions", "dec-a"))
+      ?.revision;
     const res = await fetch(
       `${web.url()}/api/initiatives/${initiativeId}/playbooks/hyperagentic/decisions/dec-a/accept`,
       {
@@ -55,11 +57,11 @@ async function start() {
     expect(res.status).toBe(200);
   };
   const signals = async () =>
-    (await user.getSnapshot()).signals.filter(
+    (await user.readSnapshot.getSnapshot()).signals.filter(
       (s) => s.tasks[0]?.action === "apply-decision",
     );
   const holdups = async () =>
-    Object.values((await user.getSnapshot()).taskHoldups ?? {});
+    Object.values((await user.readSnapshot.getSnapshot()).taskHoldups ?? {});
   await page("goals", "The price is 10.");
   return { ...web, page, decide, body, accept, signals, holdups };
 }
@@ -174,7 +176,7 @@ describe("two requests about one page", () => {
     const editor = await instance();
     await until("task", () => editor.taskIds()[0]);
     const { revision } = await read(editor, "goals");
-    await web.user.updateComment(sent.id, { status: "resolved" });
+    await web.user.comments.updateComment(sent.id, { status: "resolved" });
     await expect(
       save(editor, "goals", { revision, body: "The price is 20." }),
     ).rejects.toThrow("no longer have this task. The comment was resolved.");
@@ -209,7 +211,8 @@ describe("a decision that changes", () => {
   ) =>
     tool<Result>(instance, "hyperagentic_incorporate_decision", {
       decision: "dec-a",
-      revision: (await web.user.getRecord("decisions", "dec-a"))?.revision,
+      revision: (await web.user.readContent.getRecord("decisions", "dec-a"))
+        ?.revision,
       pages: [{ slug, revision: (await read(instance, slug)).revision, body }],
     });
 
@@ -235,7 +238,9 @@ describe("a decision that changes", () => {
     expect((await web.signals()).map((s) => s.tasks[0]?.status)).toEqual([
       "closed",
     ]);
-    await web.user.runOperation("request-decision-task", { decision: "dec-a" });
+    await web.user.runOperation.runOperation("request-decision-task", {
+      decision: "dec-a",
+    });
     // The new task waits until the old one has really stopped.
     await until("interrupt", () => editor.has("interrupt") || editor.stopped);
     editor.settle();
@@ -249,7 +254,7 @@ describe("a decision that changes", () => {
     for (const slug of slugs) {
       expect((await web.body(slug))?.trim()).toBe("5 minutes");
     }
-    const { drift } = await web.user.getSnapshot();
+    const { drift } = await web.user.readSnapshot.getSnapshot();
     const drifted = drift.nodes.filter((n) => n.driftReasons.length > 0);
     expect(drifted.map((n) => n.id)).toEqual([]);
   });
@@ -270,8 +275,9 @@ describe("a decision that changes", () => {
       "ready",
     ]);
     // Other words around the same verdict change nothing for the pages.
-    const { data } = (await web.user.getRecord("decisions", "dec-a")) ?? {};
-    await web.user.upsertRecord(
+    const { data } =
+      (await web.user.readContent.getRecord("decisions", "dec-a")) ?? {};
+    await web.user.saveRecord.upsertRecord(
       "decisions",
       { ...data, rationale: "Shorter is safer" },
       "dec-a",
@@ -281,7 +287,7 @@ describe("a decision that changes", () => {
 
   test("an agent that recorded it requests the task, which starts afterwards", async () => {
     const web = await start();
-    await web.user.changeSharedSettings(["architect"], () => ({
+    await web.user.manageRoles.changeSharedSettings(["architect"], () => ({
       model: "a/model",
     }));
     const { instances } = web.connect();

@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import type { Atelier } from "../../application/index.ts";
 import type { PlaybookServerContext } from "../../index.ts";
 import {
   awaitedRecords,
@@ -38,17 +39,17 @@ import type {
 /**
  * Embedded Hyperagentic Playbook server routes.
  * Core mounts these below `/api/initiatives/<initiative>/playbooks/hyperagentic/`
- * and only passes services, never its own app or paths in the workspace.
+ * and passes the Atelier interface, never its own app or paths in the workspace.
  */
 export function registerHyperagenticServerRoutes(
   ctx: PlaybookServerContext,
 ): void {
-  const { router, service } = ctx;
+  const { router, atelier } = ctx;
   registerMeasureRoutes(ctx);
 
   // Answer a question and optionally emit an answer-question signal
   router.post("/questions/:id/answer", async (c) => {
-    return service.runExclusive(async () => {
+    return atelier.runExclusive(async () => {
       const id = c.req.param("id");
       const body = (await c.req.json()) as {
         selectedOptionIds?: readonly string[];
@@ -56,17 +57,17 @@ export function registerHyperagenticServerRoutes(
         emitSignal?: boolean;
         agent?: string;
       };
-      const existing = await service.getRecord("questions", id);
+      const existing = await atelier.getRecord("questions", id);
       if (!existing)
         return c.json({ error: `Question "${id}" not found` }, 404);
       const q = existing.data as unknown as Question;
-      const updated = await service.upsertRecord(
+      const updated = await atelier.upsertRecord(
         "questions",
         withAnswer(q, body.selectedOptionIds ?? [], body.freeText ?? ""),
         id,
       );
       // A grilling goes on with all answers of a round, and not with each one.
-      const { records } = await service.getSnapshot();
+      const { records } = await atelier.getSnapshot();
       const grilling = (records.grillings ?? [])
         .map((r) => r.data as unknown as Grilling)
         .find(
@@ -75,7 +76,7 @@ export function registerHyperagenticServerRoutes(
         );
       if (grilling) {
         if (openQuestions(grilling, records).length === 0) {
-          await service.runOperation("continue-grilling", {
+          await atelier.runOperation("continue-grilling", {
             page: grilling.page,
           });
         }
@@ -84,9 +85,9 @@ export function registerHyperagenticServerRoutes(
       // Work that waits for this question gets the answer with its own task.
       if (
         body.emitSignal !== false &&
-        !(await service.isAwaited("questions", id))
+        !(await atelier.isAwaited("questions", id))
       ) {
-        await service.emitSignal({
+        await atelier.emitSignal({
           signalTarget: "workspace",
           tasks: [
             {
@@ -124,7 +125,7 @@ export function registerHyperagenticServerRoutes(
 
   const run = async (c: Context, name: string, input: unknown) => {
     try {
-      const { conflicts } = await service.runOperation(name, input);
+      const { conflicts } = await atelier.runOperation(name, input);
       const [first] = conflicts;
       return first
         ? c.json({ error: first.reason }, 409)
@@ -155,11 +156,11 @@ export function registerHyperagenticServerRoutes(
     if (!revision) {
       return c.json({ error: "Say which revision you accept" }, 400);
     }
-    const decision = await service.getRecord("decisions", id);
+    const decision = await atelier.getRecord("decisions", id);
     if (!decision) return c.json({ error: `Decision "${id}" not found` }, 404);
-    return service.runExclusive(async () => {
+    return atelier.runExclusive(async () => {
       if (!apply && expectedPages !== undefined) {
-        const snap = await service.getSnapshot();
+        const snap = await atelier.getSnapshot();
         const current = pagesWithEarlierVersion(id, {
           tasks: snap.signals.flatMap((s) => s.tasks),
           pages: snap.pages,
@@ -178,14 +179,14 @@ export function registerHyperagenticServerRoutes(
           );
         }
       }
-      const saved = await service.upsertRecord(
+      const saved = await atelier.upsertRecord(
         "decisions",
         { ...decision.data, status: "accepted", approval: { kind: "button" } },
         id,
         { ifRevision: revision },
       );
       // Accept alone only corrects pages that already have an earlier version.
-      await service.runOperation("request-decision-task", {
+      await atelier.runOperation("request-decision-task", {
         decision: id,
         earlierOnly: !apply,
         ...(agent ? { agent } : {}),
@@ -211,7 +212,7 @@ export function registerHyperagenticServerRoutes(
     if (!revision) {
       return c.json({ error: "Say which revision you confirm" }, 400);
     }
-    const decision = await service.getRecord("decisions", id);
+    const decision = await atelier.getRecord("decisions", id);
     if (!decision) return c.json({ error: `Decision "${id}" not found` }, 404);
     const { status, approval, noWorkApproval, replacement } =
       decision.data as unknown as Decision;
@@ -234,7 +235,7 @@ export function registerHyperagenticServerRoutes(
               : {}),
           };
     return c.json(
-      await service.upsertRecord(
+      await atelier.upsertRecord(
         "decisions",
         { ...decision.data, ...confirmed },
         id,
@@ -245,13 +246,13 @@ export function registerHyperagenticServerRoutes(
 
   // Update a single Executable Plan step status
   router.patch("/plan/steps/:stepId", async (c) => {
-    return service.runExclusive(async () => {
+    return atelier.runExclusive(async () => {
       const stepId = c.req.param("stepId");
       const body = (await c.req.json()) as {
         status: PlanStepStatus;
         note?: string;
       };
-      const rec = await service.getRecord("plan", "default");
+      const rec = await atelier.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
       const now = new Date().toISOString();
@@ -265,7 +266,7 @@ export function registerHyperagenticServerRoutes(
             }
           : { ...s, ...waitingFor(awaitedRecords({ waitsFor, alsoWaitsFor })) },
       );
-      const saved = await service.upsertRecord(
+      const saved = await atelier.upsertRecord(
         "plan",
         {
           ...(plan as unknown as Record<string, unknown>),
@@ -285,8 +286,8 @@ export function registerHyperagenticServerRoutes(
       gap?: string;
       chosenAgent?: string;
     };
-    return service.runExclusive(async () => {
-      const snap = await service.getSnapshot();
+    return atelier.runExclusive(async () => {
+      const snap = await atelier.getSnapshot();
       const chains = chainsOf(snap);
       const chain = chains.find(
         (x) => x.problem.slug === c.req.param("problem"),
@@ -296,25 +297,25 @@ export function registerHyperagenticServerRoutes(
       if (!task || chain.gap?.kind !== gap) {
         return c.json({ error: "The chain changed. Look at it again." }, 409);
       }
-      const busy = await service.listUnfinishedOrigins(CHAIN_GAP_ORIGIN);
+      const busy = await atelier.listUnfinishedOrigins(CHAIN_GAP_ORIGIN);
       if (busy.includes(gapOriginId(chain))) return c.json({ sent: false });
       // The sidebar would not show a page in a phase that is turned off.
       const { enabledPhases } = snap.initiative;
       const phase = gapPhase(chain);
       if (!enabledPhases.includes(phase)) {
-        await service.updateInitiative({
+        await atelier.updateInitiative({
           enabledPhases: [...enabledPhases, phase],
         });
       }
-      await service.emitSignal({ signalTarget: "workspace", tasks: [task] });
+      await atelier.emitSignal({ signalTarget: "workspace", tasks: [task] });
       return c.json({ sent: true }, 201);
     });
   });
 
   // Archive completed plan steps into plan.archivedSteps
   router.post("/plan/archive-done", async (c) => {
-    return service.runExclusive(async () => {
-      const rec = await service.getRecord("plan", "default");
+    return atelier.runExclusive(async () => {
+      const rec = await atelier.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
       const now = new Date().toISOString();
@@ -326,7 +327,7 @@ export function registerHyperagenticServerRoutes(
         ...(plan.archivedSteps ?? []),
         ...done.map((s) => ({ ...s, completedAt: s.completedAt ?? now })),
       ];
-      const saved = await service.upsertRecord(
+      const saved = await atelier.upsertRecord(
         "plan",
         {
           ...(plan as unknown as Record<string, unknown>),
@@ -342,13 +343,13 @@ export function registerHyperagenticServerRoutes(
 
   // Delete the archived steps that no page needs
   router.delete("/plan/archived", async (c) => {
-    return service.runExclusive(async () => {
-      const rec = await service.getRecord("plan", "default");
+    return atelier.runExclusive(async () => {
+      const rec = await atelier.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
-      const { pages, iterations } = await service.getSnapshot();
+      const { pages, iterations } = await atelier.getSnapshot();
       const next = withoutArchivedSteps(plan, pages, iterations);
-      const saved = await service.upsertRecord(
+      const saved = await atelier.upsertRecord(
         "plan",
         { ...next, updatedAt: new Date().toISOString() },
         "default",
@@ -371,18 +372,18 @@ export function registerHyperagenticServerRoutes(
     if (!Number.isInteger(maxRounds) || maxRounds < 0) {
       return c.json({ error: "The number of rounds has to be 0 or more" }, 400);
     }
-    return service.runExclusive(async () => {
-      const rec = await service.getRecord("plan", "default");
+    return atelier.runExclusive(async () => {
+      const rec = await atelier.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const plan = rec.data as unknown as ExecutablePlan;
       const whole = `exe-${crypto.randomUUID().slice(0, 8)}`;
-      const sent = await sendSteps(service, plan, {
+      const sent = await sendSteps(atelier, plan, {
         ...(body.stepIds ? { stepIds: body.stepIds } : {}),
         agents: body.agents ?? {},
         // A step that is tried again still belongs to its execution. Any other is on its own.
         executionOf: async (id) =>
           body.stepIds
-            ? service.findOpenSeries({ kind: PLAN_STEP_ORIGIN, id })
+            ? atelier.findOpenSeries({ kind: PLAN_STEP_ORIGIN, id })
             : whole,
         maxRounds,
       });
@@ -396,11 +397,11 @@ export function registerHyperagenticServerRoutes(
     const body = (await c.req.json().catch(() => ({}))) as {
       agents?: Readonly<Record<string, string>>;
     };
-    return service.runExclusive(async () => {
-      const rec = await service.getRecord("plan", "default");
+    return atelier.runExclusive(async () => {
+      const rec = await atelier.getRecord("plan", "default");
       if (!rec) return c.json({ error: "No Plan saved" }, 404);
       const before = rec.data as unknown as ExecutablePlan;
-      const busy = await service.listUnfinishedOrigins(PLAN_STEP_ORIGIN);
+      const busy = await atelier.listUnfinishedOrigins(PLAN_STEP_ORIGIN);
       if (busy.includes(id)) {
         return c.json({ error: "An agent already has this step." }, 409);
       }
@@ -412,12 +413,12 @@ export function registerHyperagenticServerRoutes(
         );
       }
       const { plan, about } = opened;
-      const execution = await service.findOpenSeries({
+      const execution = await atelier.findOpenSeries({
         kind: PLAN_STEP_ORIGIN,
         id,
       });
       const isBusy = (step: string) => busy.includes(step);
-      const sent = await sendSteps(service, plan, {
+      const sent = await sendSteps(atelier, plan, {
         stepIds: [...about, id, ...leftBehind(plan, id, isBusy)],
         agents: body.agents ?? {},
         executionOf: async () => execution,
@@ -436,7 +437,14 @@ interface MissingStep {
 
 /** Creates a task for each of these steps, or for all that are open, unless it has one. */
 async function sendSteps(
-  service: PlaybookServerContext["service"],
+  atelier: Pick<
+    Atelier,
+    | "emitSignal"
+    | "findOpenSeries"
+    | "getSnapshot"
+    | "listUnfinishedOrigins"
+    | "upsertRecord"
+  >,
   plan: ExecutablePlan,
   options: {
     readonly stepIds?: readonly string[];
@@ -453,7 +461,7 @@ async function sendSteps(
 > {
   const { agents } = options;
   const selected = options.stepIds ? new Set(options.stepIds) : null;
-  const busy = new Set(await service.listUnfinishedOrigins(PLAN_STEP_ORIGIN));
+  const busy = new Set(await atelier.listUnfinishedOrigins(PLAN_STEP_ORIGIN));
   let steps = plan.steps.filter(({ id, status = "pending" }) => {
     if (busy.has(id) || status === "done" || status === "on-hold") {
       return false;
@@ -502,7 +510,7 @@ async function sendSteps(
   if (maxRounds !== undefined) {
     for (const s of steps) {
       if (!isReview(s)) continue;
-      const before = await service.findOpenSeries({
+      const before = await atelier.findOpenSeries({
         kind: PLAN_STEP_ORIGIN,
         id: s.id,
       });
@@ -516,7 +524,7 @@ async function sendSteps(
     startsRounds.size > 0 ||
     steps.some((s) => s.status === "blocked" || s.status === "waiting")
   ) {
-    await service.upsertRecord(
+    await atelier.upsertRecord(
       "plan",
       {
         ...plan,
@@ -549,23 +557,23 @@ async function sendSteps(
       ...(execution ? { series: execution } : {}),
     });
   }
-  const signal = await service.emitSignal({
+  const signal = await atelier.emitSignal({
     signalTarget: "workspace",
     tasks,
   });
-  await markPlanAsExecuted(service);
+  await markPlanAsExecuted(atelier);
   return { signal, missing };
 }
 
 /** Steps lose the mark of what a grilling changed once the user sends the plan. */
 async function markPlanAsExecuted(
-  service: PlaybookServerContext["service"],
+  atelier: Pick<Atelier, "getSnapshot" | "upsertRecord">,
 ): Promise<void> {
-  const { records } = await service.getSnapshot();
+  const { records } = await atelier.getSnapshot();
   for (const { id, data } of records.grillings ?? []) {
     const grilling = data as unknown as Grilling;
     if (!grilling.dependsOn.includes(PLAN) || grilling.executedAt) continue;
-    await service.upsertRecord(
+    await atelier.upsertRecord(
       "grillings",
       { ...data, executedAt: new Date().toISOString() },
       id,

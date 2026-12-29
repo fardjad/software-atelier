@@ -28,10 +28,10 @@ async function start(
 ) {
   const web = await setUpAgents();
   const change = (settings: Partial<RoleSettings>) =>
-    web.user.changeSharedSettings(["editor"], () => settings);
+    web.user.manageRoles.changeSharedSettings(["editor"], () => settings);
   await change(editor);
   const page = (slug: string, body: string) =>
-    web.user.upsertPage({
+    web.user.savePage.upsertPage({
       slug,
       phase: "discover",
       pageType: "note",
@@ -49,7 +49,7 @@ async function start(
   const all = () =>
     instances.flatMap((i) => tasksOf(i).map((t) => ({ ...t, instance: i })));
   const add = (body: string, slug = "goals") =>
-    web.user.addComment({
+    web.user.comments.addComment({
       phase: "discover",
       target: { kind: "page", id: slug },
       body,
@@ -57,12 +57,12 @@ async function start(
       agent: "editor",
     });
   const send = async () => {
-    const signal = await web.user.sendQueuedComments();
+    const signal = await web.user.comments.sendQueuedComments();
     if (!signal) throw new Error("Nothing was sent");
     return signal;
   };
   const reply = async (id: string, body: string, agent?: string) => {
-    const comment = await web.user.replyToComment(id, {
+    const comment = await web.user.comments.replyToComment(id, {
       body,
       ...(agent ? { agent } : {}),
     });
@@ -122,7 +122,7 @@ describe("comments that are sent together", () => {
     await expect(ask()).rejects.toThrow(`First finish ${id}.3`);
     await instance.finish("failed", "Not possible", [`${id}.3`]);
     await ask();
-    const tasks = (await web.user.getSnapshot()).signals.find(
+    const tasks = (await web.user.readSnapshot.getSnapshot()).signals.find(
       (s) => s.id === id,
     )?.tasks;
     expect(tasks?.map((t) => [t.status, t.summary]).slice(0, 3)).toEqual([
@@ -217,10 +217,10 @@ describe("a reply", () => {
 
   test("goes to the agent that had the thread last, unless another one is chosen", async () => {
     const web = await start();
-    await web.user.changeSharedSettings(["architect"], () => ({
+    await web.user.manageRoles.changeSharedSettings(["architect"], () => ({
       model: "a/model",
     }));
-    const root = await web.user.addComment({
+    const root = await web.user.comments.addComment({
       phase: "discover",
       target: { kind: "page", id: "goals" },
       body: "Weigh the options",
@@ -233,7 +233,7 @@ describe("a reply", () => {
     // A reply waits for what comes before it in the thread.
     const early = await web.reply(root.id, "Also the price");
     await Bun.sleep(80);
-    const snapshot = await web.user.getSnapshot();
+    const snapshot = await web.user.readSnapshot.getSnapshot();
     expect(snapshot.taskHoldups?.[`${early.signal.id}.1`]).toContain(
       "After your earlier comment in this thread",
     );
@@ -260,13 +260,15 @@ describe("a reply", () => {
     expect(fourth.fresh).toBe(false);
     await web.complete(fourth.instance);
     // If that agent is off, the usual rules decide.
-    await web.user.changeSharedSettings(["editor"], () => ({ active: false }));
+    await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
+      active: false,
+    }));
     await until("off", async () => {
-      const { agents } = await web.user.getSnapshot();
+      const { agents } = await web.user.readSnapshot.getSnapshot();
       return !agents?.running.includes("editor");
     });
     await web.reply(root.id, "One more");
-    expect(await web.user.claimNextSignal()).toMatchObject({
+    expect(await web.user.claimTasks.claimNext()).toMatchObject({
       tasks: [
         { thread: { earlier: expect.stringContaining("Weigh the options") } },
       ],
@@ -293,8 +295,10 @@ test("Pi keeps the context for a reply, and empties it for something else", asyn
   const root = await web.comment("Shorten the goals");
   await done(root);
   expect(controller.state().instances[0]?.contextTokens).toBeGreaterThan(0);
-  const comment = await web.user.replyToComment(root.id, { body: "Again" });
-  const signal = await web.user.sendQueuedComments();
+  const comment = await web.user.comments.replyToComment(root.id, {
+    body: "Again",
+  });
+  const signal = await web.user.comments.sendQueuedComments();
   if (!signal) throw new Error("Nothing was sent");
   await done({ id: comment.id, signal });
   await done(await web.comment("Something else", "roles"));
@@ -324,7 +328,7 @@ test("a plan step starts with an empty context after the step before it", async 
     role: "implementer",
     dependsOn,
   });
-  await web.user.upsertRecord("plan", {
+  await web.user.saveRecord.upsertRecord("plan", {
     title: "Rename a word",
     steps: [step("first"), step("second", ["first"])],
   });
@@ -333,7 +337,7 @@ test("a plan step starts with an empty context after the step before it", async 
     { method: "POST", body: "{}" },
   );
   await until("both steps done", async () => {
-    const plan = await web.user.getRecord("plan", "default");
+    const plan = await web.user.readContent.getRecord("plan", "default");
     const data = plan?.data as unknown as ExecutablePlan | undefined;
     return data?.steps.every((s) => s.status === "done");
   });

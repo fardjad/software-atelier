@@ -2,13 +2,13 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import { checkNeededFor } from "../src/playbooks/hyperagentic/decision-checks.ts";
 import type { Decision } from "../src/playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -26,15 +26,15 @@ async function setup() {
   dirs.push(dir);
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli") =>
-    new AtelierService(
+    createTestUseCases(
       new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       events,
-      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
+      { origin },
     );
   const agent = open("cli");
-  const { id } = await agent.createInitiative({ title: "A" });
+  const { id } = await agent.manageInitiatives.createInitiative({ title: "A" });
   const { app } = await createAtelierAppWithExtensions({
-    service: open("browser"),
+    useCases: open("browser"),
     events,
     workspaceDir: dir,
     port: 0,
@@ -52,9 +52,9 @@ async function setup() {
     return { status: res.status, body: await res.json() };
   };
   const save = async (data: object) =>
-    (await agent.upsertRecord("decisions", { ...data }, "d")).data;
+    (await agent.saveRecord.upsertRecord("decisions", { ...data }, "d")).data;
   const comment = (body: string, author: "human" | "agent" = "human") =>
-    agent.addComment({
+    agent.comments.addComment({
       phase: "discuss",
       target: { kind: "page", id: "p", label: "P" },
       body,
@@ -68,7 +68,7 @@ test("a new decision is proposed, and accepting it needs a real approval", async
   expect((await save(PROPOSAL)).status).toBe("proposed");
   await expect(save(ACCEPTED)).rejects.toThrow("Only the user can accept");
 
-  await agent.upsertRecord("questions", { title: "Which?" }, "open");
+  await agent.saveRecord.upsertRecord("questions", { title: "Which?" }, "open");
   const byAgent = await comment("I approve", "agent");
   for (const [approval, reason] of [
     [{ kind: "comment", id: "nope" }, "not found"],
@@ -80,9 +80,9 @@ test("a new decision is proposed, and accepting it needs a real approval", async
   ] as const) {
     await expect(save({ ...ACCEPTED, approval })).rejects.toThrow(reason);
   }
-  expect((await agent.getRecord("decisions", "d"))?.data.status).toBe(
-    "proposed",
-  );
+  expect(
+    (await agent.readContent.getRecord("decisions", "d"))?.data.status,
+  ).toBe("proposed");
 });
 
 test("an approval keeps the words of the user when the comment is deleted", async () => {
@@ -92,7 +92,7 @@ test("an approval keeps the words of the user when the comment is deleted", asyn
   const saved = await save({ ...ACCEPTED, approval });
   expect(saved.approval).toMatchObject({ id, quote: "Yes, 15 minutes" });
 
-  await agent.deleteComment(id);
+  await agent.comments.deleteComment(id);
   // Saving it again, with or without a status and approval, changes neither.
   expect((await save({ ...saved, title: "New title" })).approval).toEqual(
     saved.approval,
@@ -146,16 +146,20 @@ test("it is recorded whether an answer came from the browser or the CLI", async 
     answeredIn: "browser",
   };
   const question = { title: "Which?", options };
-  await agent.upsertRecord("questions", question, "browser");
+  await agent.saveRecord.upsertRecord("questions", question, "browser");
   await post("questions/browser/answer", {
     selectedOptionIds: ["ten"],
   });
   // An agent cannot claim that its answer came from the browser.
   const reported = { ...question, status: "answered", answer };
-  await agent.upsertRecord("questions", reported, "cli");
+  await agent.saveRecord.upsertRecord("questions", reported, "cli");
   // Saving an answered question again does not change where it was answered.
-  const stored = await agent.getRecord("questions", "browser");
-  await agent.upsertRecord("questions", { ...stored?.data }, "browser");
+  const stored = await agent.readContent.getRecord("questions", "browser");
+  await agent.saveRecord.upsertRecord(
+    "questions",
+    { ...stored?.data },
+    "browser",
+  );
 
   for (const id of ["browser", "cli"]) {
     const approval = { kind: "question", id };
@@ -171,13 +175,13 @@ test("it is recorded whether an answer came from the browser or the CLI", async 
 test("the user accepts the version they see with a button", async () => {
   const { agent, post, save } = await setup();
   await save(PROPOSAL);
-  const seen = (await agent.getRecord("decisions", "d"))?.revision;
+  const seen = (await agent.readContent.getRecord("decisions", "d"))?.revision;
   await save({ ...PROPOSAL, verdict: "A different one" });
   const accept = (revision?: string) =>
     post("decisions/d/accept", { revision });
   expect((await accept(seen)).status).toBe(409);
 
-  const now = (await agent.getRecord("decisions", "d"))?.revision;
+  const now = (await agent.readContent.getRecord("decisions", "d"))?.revision;
   expect((await accept(now)).body.data).toMatchObject({
     status: "accepted",
     verdict: "A different one",
@@ -188,13 +192,16 @@ test("the user accepts the version they see with a button", async () => {
 test("the rules also apply to change sets and the web API", async () => {
   const { agent, post } = await setup();
   const record = { collection: "decisions", id: "d", data: ACCEPTED };
-  const { conflicts } = await agent.runOperation("apply-change-set", {
-    records: [record],
-  });
+  const { conflicts } = await agent.runOperation.runOperation(
+    "apply-change-set",
+    {
+      records: [record],
+    },
+  );
   expect(conflicts[0]?.reason).toContain("Only the user can accept");
   const viaApi = await post("records/decisions", { id: "d", data: ACCEPTED });
   expect(JSON.stringify(viaApi.body)).toContain("Only the user can accept");
-  expect(await agent.getRecord("decisions", "d")).toBeNull();
+  expect(await agent.readContent.getRecord("decisions", "d")).toBeNull();
 });
 
 test("only the user confirms an approval, and nothing that depends on it drifts", async () => {
@@ -205,7 +212,7 @@ test("only the user confirms an approval, and nothing that depends on it drifts"
   const saved = await save({ ...ACCEPTED, approval: byAgent });
   expect(saved.approval).not.toHaveProperty("confirmedAt");
   // This one was accepted before approvals existed.
-  await agent.upsertRecord(
+  await agent.saveRecord.upsertRecord(
     "decisions",
     { ...ACCEPTED, approval: quote("Yes") },
     "old",
@@ -228,14 +235,15 @@ test("only the user confirms an approval, and nothing that depends on it drifts"
       updatedAt: data.updatedAt,
     }),
   );
-  await agent.upsertRecord(
+  await agent.saveRecord.upsertRecord(
     "decisions",
     { ...PROPOSAL, dependsOn: ["d", "old"] },
     "later",
   );
-  const read = async (id: string) => await agent.getRecord("decisions", id);
+  const read = async (id: string) =>
+    await agent.readContent.getRecord("decisions", id);
   const drifted = async () =>
-    (await agent.getSnapshot()).drift.nodes
+    (await agent.readSnapshot.getSnapshot()).drift.nodes
       .filter((n) => n.drifted)
       .map((n) => n.id);
 
@@ -267,7 +275,7 @@ test("only the user confirms an approval, and nothing that depends on it drifts"
 test("only the user replaces a decision, and what builds on it is reported", async () => {
   const { agent, post, save } = await setup();
   const saveAs = (id: string, data: object) =>
-    agent.upsertRecord("decisions", { ...data }, id);
+    agent.saveRecord.upsertRecord("decisions", { ...data }, id);
   await saveAs("new", { ...ACCEPTED, approval: quote("Take the new one") });
   await saveAs("idea", PROPOSAL);
   const old = await save({ ...ACCEPTED, approval: quote("15 is fine") });
@@ -313,20 +321,24 @@ test("only the user replaces a decision, and what builds on it is reported", asy
   await expect(save({ ...PROPOSAL, verdict: "20" })).rejects.toThrow("Keep");
   await expect(save(old)).rejects.toThrow("before the decision was replaced");
 
-  const { validation } = await agent.getSnapshot();
+  const { validation } = await agent.readSnapshot.getSnapshot();
   expect(
     validation.issues
       .filter((i) => i.code === "builds-on-replaced-decision")
       .map((i) => i.artifactId),
   ).toEqual(["record:decisions:later"]);
-  const { conflicts } = await agent.runOperation("request-decision-task", {
-    decision: "d",
-  });
+  const { conflicts } = await agent.runOperation.runOperation(
+    "request-decision-task",
+    {
+      decision: "d",
+    },
+  );
   expect(conflicts[0]?.reason).toContain("replaced by new");
 
-  const { revision } = (await agent.getRecord("decisions", "d")) ?? {};
+  const { revision } =
+    (await agent.readContent.getRecord("decisions", "d")) ?? {};
   await post("decisions/d/confirm", { revision });
-  const { data } = (await agent.getRecord("decisions", "d")) ?? {};
+  const { data } = (await agent.readContent.getRecord("decisions", "d")) ?? {};
   expect(data?.replacement).toMatchObject({
     approval: { ...approval, confirmedAt: expect.any(String) },
   });
@@ -346,7 +358,8 @@ test("the user confirms both approvals of a decision not to act at once", async 
     noWork: true,
     noWorkApproval: quote("Leave it"),
   });
-  const revision = (await agent.listRecords("decisions"))[0]?.revision;
+  const revision = (await agent.readContent.listRecords("decisions"))[0]
+    ?.revision;
   const { status, body } = await post("decisions/d/confirm", { revision });
   expect(status).toBe(200);
   const { data } = body as { data: Decision };

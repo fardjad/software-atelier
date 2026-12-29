@@ -2,26 +2,24 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 async function startWorkspace() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-live-"));
   const open = () => {
     const events = new InMemoryEventBus();
     const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
-    const service = new AtelierService(repo, events, {
-      playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
-    });
-    return { events, service };
+    const useCases = createTestUseCases(repo, events);
+    return { events, useCases };
   };
-  const { events, service } = open();
-  await service.createInitiative({ title: "A" });
+  const { events, useCases } = open();
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
   const { server, close } = await startAtelierServer({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
@@ -31,7 +29,7 @@ async function startWorkspace() {
     dir,
     events,
     url: server.url,
-    agent: open().service,
+    agent: open().useCases,
     stop: async () => {
       await close();
       await rm(dir, { recursive: true, force: true });
@@ -59,16 +57,18 @@ test("the server announces changes written by another process, and reading cause
 
     const page = { slug: "p", phase: "discover", title: "P", summary: "" };
     expect(
-      await announcedAfter(() => agent.upsertPage({ ...page, body: "one" })),
+      await announcedAfter(() =>
+        agent.savePage.upsertPage({ ...page, body: "one" }),
+      ),
     ).toBeGreaterThan(0);
-    const { id } = await agent.emitSignal({
+    const { id } = await agent.sendSignal.send({
       tasks: [{ action: "comment", message: "Fix this" }],
     });
-    expect(await announcedAfter(() => agent.claimNextSignal())).toBeGreaterThan(
-      0,
-    );
     expect(
-      await announcedAfter(() => agent.finishSignal(id, "done")),
+      await announcedAfter(() => agent.claimTasks.claimNext()),
+    ).toBeGreaterThan(0);
+    expect(
+      await announcedAfter(() => agent.finishTasks.finishSignal(id, "done")),
     ).toBeGreaterThan(0);
   } finally {
     await stop();

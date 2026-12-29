@@ -87,7 +87,7 @@ const loginServer = () => {
 async function start(settings: Partial<RoleSettings> = {}) {
   const web = await setUpAgents();
   const change = (next: Partial<RoleSettings>) =>
-    web.user.changeSharedSettings(["editor"], () => next);
+    web.user.manageRoles.changeSharedSettings(["editor"], () => next);
   await change({ min: 1, max: 1, ...settings });
   const running = web.connect();
   const tab = await web.watch();
@@ -118,7 +118,9 @@ describe("reload", () => {
 
   test("changed skills or tools only reload the instances of that agent", async () => {
     const web = await start();
-    await web.user.changeSharedSettings(["implementer"], () => ({ min: 1 }));
+    await web.user.manageRoles.changeSharedSettings(["implementer"], () => ({
+      min: 1,
+    }));
     await until("both", () => web.status("implementer-1")?.status === "idle");
     await web.change({ skillsOff: ["mine"] });
     const told = await until("reload", () =>
@@ -155,7 +157,9 @@ describe("reload", () => {
     release();
     await until("both saves", () => sent.length === 2);
     await Promise.all(sent);
-    expect((await web.user.getKnownTools()).skills).toEqual(["new"]);
+    expect((await web.user.manageRoles.getKnownTools()).skills).toEqual([
+      "new",
+    ]);
   });
 });
 
@@ -353,12 +357,14 @@ test("the settings show what was found before and what could not be read", async
   await user.setServers({ wiki: testServer, empty: {} });
   const service = modelService(() => "Hello");
   const web = await setUpAgents();
-  await web.user.changeKnownTools(() => ({
+  await web.user.manageRoles.changeKnownTools(() => ({
     skills: ["old"],
     extensions: [],
     mcpTools: { old: ["x"] },
   }));
-  await web.user.changeSharedSettings(["editor"], () => ({ min: 1 }));
+  await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
+    min: 1,
+  }));
   const tab = await web.watch();
   await until("state", () => tab.state().skills.includes("old"));
   expect(tab.state().mcpServers).toMatchObject([
@@ -450,19 +456,19 @@ test(
     await until("the skill", () => tab.state().skills.includes("fresh"));
     // The skills and the tools are saved by calls of their own.
     await until("the saved tools", async () => {
-      const known = await web.user.getKnownTools();
+      const known = await web.user.manageRoles.getKnownTools();
       return known.skills.includes("fresh") && known.mcpTools.wiki;
     });
-    expect(await web.user.getKnownTools()).toEqual({
+    expect(await web.user.manageRoles.getKnownTools()).toEqual({
       skills: ["fresh"],
       extensions: [],
       mcpTools: { wiki: ["search", "delete_page"], login: [] },
     });
 
-    const comment = await web.user.replyToComment(root.id, {
+    const comment = await web.user.comments.replyToComment(root.id, {
       body: "Who am I?",
     });
-    const signal = await web.user.sendQueuedComments();
+    const signal = await web.user.comments.sendQueuedComments();
     if (!signal) throw new Error("Nothing was sent");
     // A busy computer can give the first task more than one request.
     const asked = await until("request", () =>

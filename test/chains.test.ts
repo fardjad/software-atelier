@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import type { ClientSnapshot } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
@@ -29,6 +28,7 @@ import type {
 } from "../src/playbooks/hyperagentic/schemas.ts";
 import { HYPERAGENTIC_PAGE_TEMPLATES } from "../src/playbooks/hyperagentic/templates.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -43,15 +43,15 @@ async function setup() {
   dirs.push(dir);
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli") =>
-    new AtelierService(
+    createTestUseCases(
       new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       events,
-      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
+      { origin },
     );
-  const service = open("cli");
-  await service.createInitiative({ title: "A" });
-  for (const page of (await service.getSnapshot()).pages) {
-    await service.deletePage(page.slug);
+  const useCases = open("cli");
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
+  for (const page of (await useCases.readSnapshot.getSnapshot()).pages) {
+    await useCases.savePage.deletePage(page.slug);
   }
   const page = (
     slug: string,
@@ -60,7 +60,7 @@ async function setup() {
     dependsOn: readonly string[] = [],
     body = `About ${slug}`,
   ) =>
-    service.upsertPage({
+    useCases.savePage.upsertPage({
       slug,
       phase,
       pageType,
@@ -73,14 +73,14 @@ async function setup() {
     await page(name, "discover", "problem-brief");
     await page(`about-${name}`, "discuss", "note", [name]);
   }
-  await service.markArtifactsReconciled();
+  await useCases.reconcile.markArtifactsReconciled();
   const drifted = async () =>
-    (await service.getSnapshot()).drift.nodes
+    (await useCases.readSnapshot.getSnapshot()).drift.nodes
       .filter((n) => n.drifted)
       .map((n) => n.id)
       .sort();
   const warnings = async () =>
-    (await service.getSnapshot()).validation.issues
+    (await useCases.readSnapshot.getSnapshot()).validation.issues
       .filter((i) =>
         [
           "chain-missing-page",
@@ -93,11 +93,22 @@ async function setup() {
   /** Decides about a problem, so that only its steps are left. */
   const decide = async (name: string, needsModel: boolean) => {
     const decision = { ...ACCEPTED, problems: [name] };
-    await service.upsertRecord("decisions", decision, `about-it-${name}`);
+    await useCases.saveRecord.upsertRecord(
+      "decisions",
+      decision,
+      `about-it-${name}`,
+    );
     const chain = { problem: name, needsModel };
-    await service.upsertRecord("chains", chain, `chain-${name}`);
+    await useCases.saveRecord.upsertRecord("chains", chain, `chain-${name}`);
   };
-  return { service, browser: open("browser"), page, drifted, warnings, decide };
+  return {
+    useCases,
+    browser: open("browser"),
+    page,
+    drifted,
+    warnings,
+    decide,
+  };
 }
 
 const quote = (text: string) => ({ kind: "quote", quote: text });
@@ -106,12 +117,12 @@ const ACCEPTED = { ...DECISION, status: "accepted", approval: quote("Yes") };
 
 describe("the links of a chain", () => {
   test("a record says whether a problem needs a model, and nothing drifts", async () => {
-    const { service, page, drifted } = await setup();
+    const { useCases, page, drifted } = await setup();
     // The link to the problem is in the text, so its slug alone would name the record too.
     await page("list", "discuss", "note", ["slow"], "See [it](page:slow).");
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
     const save = (needsModel: boolean) =>
-      service.upsertRecord(
+      useCases.saveRecord.upsertRecord(
         "chains",
         { problem: "slow", needsModel },
         "chain-slow",
@@ -127,10 +138,10 @@ describe("the links of a chain", () => {
   });
 
   test("a problem never gets two records", async () => {
-    const { service } = await setup();
+    const { useCases } = await setup();
     for (const id of ["slow", "chain-loud", undefined]) {
       await expect(
-        service.upsertRecord("chains", { problem: "slow" }, id),
+        useCases.saveRecord.upsertRecord("chains", { problem: "slow" }, id),
       ).rejects.toThrow('needs the id "chain-slow"');
     }
   });
@@ -151,25 +162,25 @@ describe("the links of a chain", () => {
   });
 
   test("what depends on a decision or on the plan drifts if a link changes", async () => {
-    const { service, page, drifted } = await setup();
-    await service.upsertRecord("decisions", ACCEPTED, "dec-one");
+    const { useCases, page, drifted } = await setup();
+    await useCases.saveRecord.upsertRecord("decisions", ACCEPTED, "dec-one");
     const plan = {
       title: "P",
       steps: [{ id: "a", title: "A" }] as object[],
     };
-    await service.upsertRecord("plan", plan);
+    await useCases.saveRecord.upsertRecord("plan", plan);
     await page("note-one", "plan", "note", ["dec-one"]);
     await page("note-two", "plan", "note", ["record:plan:default"]);
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
 
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "decisions",
       { ...ACCEPTED, problems: ["slow"] },
       "dec-one",
     );
     expect(await drifted()).toEqual(["page:note-one"]);
-    await service.markArtifactsReconciled();
-    await service.upsertRecord("plan", {
+    await useCases.reconcile.markArtifactsReconciled();
+    await useCases.saveRecord.upsertRecord("plan", {
       ...plan,
       steps: [{ id: "a", title: "A", carriesOut: ["slow"] }],
     });
@@ -177,11 +188,14 @@ describe("the links of a chain", () => {
   });
 
   test("validation warns about links that lead nowhere or are missing", async () => {
-    const { service, page, warnings } = await setup();
+    const { useCases, page, warnings } = await setup();
     await page("the-plan", "plan", "executable-plan");
     const step = { id: "a", title: "A" };
-    await service.upsertRecord("plan", { title: "P", steps: [step] });
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord("plan", {
+      title: "P",
+      steps: [step],
+    });
+    await useCases.saveRecord.upsertRecord(
       "decisions",
       { ...ACCEPTED, noWork: true },
       "dec-one",
@@ -191,7 +205,7 @@ describe("the links of a chain", () => {
       ["plan-names-no-page", "record:plan:default"],
     ]);
 
-    await service.upsertRecord("plan", {
+    await useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: [
         { ...step, carriesOut: ["slow", "gone"] },
@@ -199,12 +213,16 @@ describe("the links of a chain", () => {
         { id: "r", title: "R" },
       ],
     });
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "decisions",
       { ...DECISION, problems: ["slow", "gone"] },
       "dec-one",
     );
-    await service.upsertRecord("chains", { problem: "gone" }, "chain-gone");
+    await useCases.saveRecord.upsertRecord(
+      "chains",
+      { problem: "gone" },
+      "chain-gone",
+    );
     expect(await warnings()).toEqual([
       ["chain-missing-page", "record:chains:chain-gone"],
       ["chain-missing-page", "record:decisions:dec-one"],
@@ -213,33 +231,49 @@ describe("the links of a chain", () => {
   });
 
   test("validation does not warn about a page that is in an iteration", async () => {
-    const { service, page, warnings, decide } = await setup();
+    const { useCases, page, warnings, decide } = await setup();
     await page("the-plan", "plan", "executable-plan");
     await decide("slow", false);
     const step = { id: "a", title: "A", carriesOut: ["slow"] };
-    await service.upsertRecord("plan", {
+    await useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: [{ ...step, status: "done" }],
     });
-    await service.markArtifactsReconciled();
-    await service.closeIteration("First", ["slow", "about-slow"]);
-    expect(await service.getPage("slow")).toBeNull();
-    await service.upsertRecord("plan", { title: "P", steps: [step] });
-    await service.upsertRecord(
+    await useCases.reconcile.markArtifactsReconciled();
+    await useCases.closeIteration.closeIteration("First", [
+      "slow",
+      "about-slow",
+    ]);
+    expect(await useCases.readContent.getPage("slow")).toBeNull();
+    await useCases.saveRecord.upsertRecord("plan", {
+      title: "P",
+      steps: [step],
+    });
+    await useCases.saveRecord.upsertRecord(
       "decisions",
       { ...DECISION, problems: ["slow"] },
       "dec-one",
     );
-    await service.upsertRecord("chains", { problem: "slow" }, "chain-slow");
+    await useCases.saveRecord.upsertRecord(
+      "chains",
+      { problem: "slow" },
+      "chain-slow",
+    );
     expect(await warnings()).toEqual([]);
   });
 });
 
 describe("a decision not to act", () => {
   test("adding it to an accepted decision needs an approval of its own", async () => {
-    const { service, browser } = await setup();
-    const save = async (data: object, by = service) =>
-      (await by.upsertRecord("decisions", { ...DECISION, ...data }, "d")).data;
+    const { useCases, browser } = await setup();
+    const save = async (data: object, by = useCases) =>
+      (
+        await by.saveRecord.upsertRecord(
+          "decisions",
+          { ...DECISION, ...data },
+          "d",
+        )
+      ).data;
     const { approval } = await save(ACCEPTED);
     const noWork = { problems: ["slow"], noWork: true };
 
@@ -279,10 +313,10 @@ describe("a decision not to act", () => {
   });
 
   test("accepting a decision also approves that it needs no work", async () => {
-    const { service, browser } = await setup();
+    const { useCases, browser } = await setup();
     const noWork = { ...DECISION, problems: ["slow"], noWork: true };
-    await service.upsertRecord("decisions", noWork, "d");
-    const { data } = await browser.upsertRecord(
+    await useCases.saveRecord.upsertRecord("decisions", noWork, "d");
+    const { data } = await browser.saveRecord.upsertRecord(
       "decisions",
       { ...noWork, status: "accepted", approval: { kind: "button" } },
       "d",
@@ -290,7 +324,7 @@ describe("a decision not to act", () => {
     expect(data).toMatchObject({ status: "accepted", noWork: true });
     expect(data.noWorkApproval).toBeUndefined();
     // So does the approval of a new verdict.
-    const changed = await service.upsertRecord(
+    const changed = await useCases.saveRecord.upsertRecord(
       "decisions",
       { ...noWork, verdict: "Never", approval: quote("Never do it") },
       "d",
@@ -299,8 +333,9 @@ describe("a decision not to act", () => {
   });
 
   test("the card says it before the user accepts the decision", async () => {
-    const { service } = await setup();
-    const snapshot = (await service.getSnapshot()) as unknown as ClientSnapshot;
+    const { useCases } = await setup();
+    const snapshot =
+      (await useCases.readSnapshot.getSnapshot()) as unknown as ClientSnapshot;
     const show = (decision: object) =>
       renderToStaticMarkup(
         createElement(DecisionProblems, {
@@ -326,16 +361,16 @@ describe("a decision not to act", () => {
 });
 
 test("a new grilling keeps the questions that the earlier ones left open", async () => {
-  const { service } = await setup();
+  const { useCases } = await setup();
   const run = async (name: string, input: object = {}) => {
-    const { conflicts } = await service.runOperation(name, {
+    const { conflicts } = await useCases.runOperation.runOperation(name, {
       page: "slow",
       ...input,
     });
     expect(conflicts).toEqual([]);
   };
   const grilling = async () => {
-    const { records } = await service.getSnapshot();
+    const { records } = await useCases.readSnapshot.getSnapshot();
     const found = grillingOf(records, "slow") as Grilling;
     return { ...found, open: allOpenQuestions(found, records) };
   };
@@ -349,8 +384,8 @@ test("a new grilling keeps the questions that the earlier ones left open", async
   await run("stop-grilling");
   expect((await grilling()).open).toEqual(["one", "two"]);
 
-  const answered = await service.getRecord("questions", "one");
-  await service.upsertRecord(
+  const answered = await useCases.readContent.getRecord("questions", "one");
+  await useCases.saveRecord.upsertRecord(
     "questions",
     {
       ...answered?.data,
@@ -376,11 +411,11 @@ describe("what drifts", () => {
   });
 
   test("a page that names no page of the phase before depends on all of them", async () => {
-    const { service, page, drifted } = await setup();
+    const { useCases, page, drifted } = await setup();
     await page("index", "discuss", "note");
     // A page of its own phase does not say what it builds on in Discover.
     await page("summary", "discuss", "note", ["about-slow"]);
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
     await page("slow", "discover", "problem-brief", [], "It takes a minute");
     expect(await drifted()).toEqual([
       "page:about-slow",
@@ -390,19 +425,19 @@ describe("what drifts", () => {
   });
 
   test("a page that names its pages does not depend on others that it links to", async () => {
-    const { service, page, drifted } = await setup();
-    await service.upsertRecord("decisions", ACCEPTED, "dec-one");
+    const { useCases, page, drifted } = await setup();
+    await useCases.saveRecord.upsertRecord("decisions", ACCEPTED, "dec-one");
     await page("other-model", "model", "note", ["about-loud"]);
     const links =
       "Unlike [loud](page:loud), [this](page:other-model), and dec-one";
     await page("about-slow", "discuss", "note", ["slow"], links);
     await page("model", "model", "note", ["about-slow"], links);
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
 
     await page("loud", "discover", "problem-brief", [], "Changed");
     await page("other-model", "model", "note", ["about-loud"], "Changed");
     expect(await drifted()).toEqual(["page:about-loud"]);
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "decisions",
       { ...ACCEPTED, rationale: "Changed" },
       "dec-one",
@@ -415,15 +450,15 @@ describe("what drifts", () => {
   });
 
   test("a source marks only the pages that name it", async () => {
-    const { service, page, drifted } = await setup();
+    const { useCases, page, drifted } = await setup();
     const log = { title: "Log", content: "One" };
-    await service.upsertRecord("sources", log, "log-file");
+    await useCases.saveRecord.upsertRecord("sources", log, "log-file");
     expect(await drifted()).toEqual(["page:loud", "page:slow"]);
     await page("slow", "discover", "problem-brief", ["log-file"]);
     // The other problem has nothing to do with it any more. This one was drifted before.
     expect(await drifted()).toEqual(["page:slow"]);
-    await service.markArtifactsReconciled();
-    await service.upsertRecord(
+    await useCases.reconcile.markArtifactsReconciled();
+    await useCases.saveRecord.upsertRecord(
       "sources",
       { ...log, content: "Two" },
       "log-file",
@@ -432,16 +467,16 @@ describe("what drifts", () => {
   });
 
   test("a one-way door marks the models of its problems, and the plan", async () => {
-    const { service, page, drifted } = await setup();
+    const { useCases, page, drifted } = await setup();
     await page("both", "discuss", "note", ["slow", "loud"]);
     await page("slow-model", "model", "note", ["about-slow"]);
     await page("loud-model", "model", "note", ["about-loud"]);
     await page("shared-model", "model", "note", ["both"]);
     await page("shared-loud", "model", "note", ["both", "loud"]);
     await page("the-plan", "plan", "executable-plan", ["slow-model"]);
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
     const door = { ...ACCEPTED, reversalCost: "one-way" };
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "decisions",
       { ...door, problems: ["slow"] },
       "dec-one",
@@ -451,7 +486,7 @@ describe("what drifts", () => {
       "page:slow-model",
       "page:the-plan",
     ]);
-    await service.upsertRecord("decisions", door, "dec-one");
+    await useCases.saveRecord.upsertRecord("decisions", door, "dec-one");
     expect(await drifted()).toContain("page:loud-model");
   });
 
@@ -484,9 +519,13 @@ describe("closing an iteration", () => {
   /** A finished plan. Its page names one model, and only `slow` names a source. */
   async function finished() {
     const all = await setup();
-    const { service, page, decide } = all;
+    const { useCases, page, decide } = all;
     await decide("slow", true);
-    await service.upsertRecord("sources", { title: "Log" }, "log-file");
+    await useCases.saveRecord.upsertRecord(
+      "sources",
+      { title: "Log" },
+      "log-file",
+    );
     await page("slow", "discover", "problem-brief", ["log-file"]);
     await page("slow-model", "model", "note", ["about-slow"]);
     await page("loud-model", "model", "note", ["about-loud"]);
@@ -496,22 +535,25 @@ describe("closing an iteration", () => {
       "record:plan:default",
     ]);
     const step = { id: "a", title: "A", status: "done", carriesOut: ["slow"] };
-    await service.upsertRecord("plan", { title: "P", steps: [step] });
-    await service.markArtifactsReconciled();
+    await useCases.saveRecord.upsertRecord("plan", {
+      title: "P",
+      steps: [step],
+    });
+    await useCases.reconcile.markArtifactsReconciled();
     return { ...all, step };
   }
 
   test("marks nothing that stays, and keeps what was drifted", async () => {
-    const { service, page, drifted } = await finished();
+    const { useCases, page, drifted } = await finished();
     await page("index", "discuss", "note");
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
     await page("loud", "discover", "problem-brief", [], "Changed");
     const before = ["page:about-loud", "page:index"];
     expect(await drifted()).toEqual(before);
-    await service.closeIteration("First", SLOW);
+    await useCases.closeIteration.closeIteration("First", SLOW);
     expect(await drifted()).toEqual(before);
     // The new dependencies count from now on.
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "sources",
       { title: "Log", content: "New" },
       "log-file",
@@ -520,29 +562,29 @@ describe("closing an iteration", () => {
   });
 
   test("a drift ends if only a page that leaves caused it", async () => {
-    const { service, page, drifted } = await finished();
+    const { useCases, page, drifted } = await finished();
     await page("index", "discuss", "note");
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
     await page("slow", "discover", "problem-brief", ["log-file"], "Changed");
     expect(await drifted()).toEqual(["page:about-slow", "page:index"]);
-    await service.markArtifactsReconciled(["page:about-slow"]);
-    await service.closeIteration("First", SLOW);
+    await useCases.reconcile.markArtifactsReconciled(["page:about-slow"]);
+    await useCases.closeIteration.closeIteration("First", SLOW);
     expect(await drifted()).toEqual([]);
   });
 
   test("the steps that it moves do not count as a change of the plan", async () => {
     for (const wasDrifted of [false, true]) {
-      const { service, step, drifted } = await finished();
+      const { useCases, step, drifted } = await finished();
       if (wasDrifted) {
-        await service.upsertRecord("plan", {
+        await useCases.saveRecord.upsertRecord("plan", {
           title: "P",
           intent: "Something else",
           steps: [step],
         });
       }
       expect((await drifted()).includes("page:on-plan")).toBe(wasDrifted);
-      await service.closeIteration("First", ["the-plan"]);
-      const plan = await service.getRecord("plan", "default");
+      await useCases.closeIteration.closeIteration("First", ["the-plan"]);
+      const plan = await useCases.readContent.getRecord("plan", "default");
       expect(plan?.data.steps).toEqual([]);
       expect((await drifted()).includes("page:on-plan")).toBe(wasDrifted);
     }
@@ -564,23 +606,23 @@ describe("page states", () => {
   /** Both problems have a decision and need no model. */
   async function decided() {
     const all = await setup();
-    const { service, page, decide } = all;
+    const { useCases, page, decide } = all;
     await decide("slow", false);
     await decide("loud", false);
     await page("the-plan", "plan", "executable-plan");
     await page("idea", "discuss", "note", ["slow", "loud"]);
     await page("notes", "plan", "note", ["the-plan"]);
     const plan = (steps: readonly object[], more: object = {}) =>
-      service.upsertRecord("plan", { title: "P", steps, ...more });
+      useCases.saveRecord.upsertRecord("plan", { title: "P", steps, ...more });
     const states = async () => {
-      await service.markArtifactsReconciled();
-      return (await service.getSnapshot()).pageStates;
+      await useCases.reconcile.markArtifactsReconciled();
+      return (await useCases.readSnapshot.getSnapshot()).pageStates;
     };
     return { ...all, plan, states };
   }
 
   test("a page in a chain follows its chain, and one in two the slower one", async () => {
-    const { service, page, plan, states } = await decided();
+    const { useCases, page, plan, states } = await decided();
     expect(await states()).toMatchObject({
       slow: "open",
       "about-slow": "open",
@@ -595,7 +637,7 @@ describe("page states", () => {
       idea: "aligned",
       "the-plan": "aligned",
     });
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "questions",
       { title: "Which?", phase: "discuss", status: "open" },
       "q-loud",
@@ -627,18 +669,20 @@ describe("page states", () => {
   });
 
   test("a drifted page is open", async () => {
-    const { service, page, plan, states } = await decided();
+    const { useCases, page, plan, states } = await decided();
     await plan([step("n", ["notes"])]);
     expect((await states()).notes).toBe("settled");
     await page("the-plan", "plan", "executable-plan", [], "Changed");
-    expect((await service.getSnapshot()).pageStates.notes).toBe("open");
+    expect((await useCases.readSnapshot.getSnapshot()).pageStates.notes).toBe(
+      "open",
+    );
   });
 
   test("the page of the plan waits for its own measures", async () => {
-    const { service, plan, states } = await decided();
+    const { useCases, plan, states } = await decided();
     const page = async () => (await states())["the-plan"];
     const record = (id: string, observed = "Yes") =>
-      service.upsertRecord(
+      useCases.saveRecord.upsertRecord(
         "measures",
         { id, name: id, target: "", observed, status: "met" },
         id,
@@ -709,9 +753,9 @@ describe("groups of pages", () => {
   });
 
   test("each problem is a group with its pages, steps, state, and first gap", async () => {
-    const { service, page, decide } = await setup();
+    const { useCases, page, decide } = await setup();
     const groups = async () => {
-      const { pageGrouping } = await service.getSnapshot();
+      const { pageGrouping } = await useCases.readSnapshot.getSnapshot();
       expect(pageGrouping?.label).toBe("By problem");
       return Object.fromEntries(
         pageGrouping?.groups.map((g) => [g.id, g]) ?? [],
@@ -719,13 +763,13 @@ describe("groups of pages", () => {
     };
     await decide("slow", false);
     await page("both", "discuss", "note", ["slow", "loud"]);
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
     expect(await groups()).toMatchObject({
       slow: { state: "open", gap: "No steps in the plan yet", links: [] },
       loud: { state: "open", gap: "No accepted decision yet" },
     });
     const steps = [step("a", ["slow"]), step("b", ["both"], "pending")];
-    await service.upsertRecord("plan", { title: "P", steps });
+    await useCases.saveRecord.upsertRecord("plan", { title: "P", steps });
     const { slow, loud } = await groups();
     expect(slow).toMatchObject({ state: "aligned", gap: "1 of 2 steps done" });
     expect(slow?.pages[0]).toBe("slow");
@@ -741,11 +785,11 @@ describe("groups of pages", () => {
     ]);
 
     await page("the-plan", "plan", "executable-plan");
-    await service.upsertRecord("plan", {
+    await useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: steps.map((s) => ({ ...s, status: "done" })),
     });
-    await service.markArtifactsReconciled();
+    await useCases.reconcile.markArtifactsReconciled();
     const finished = (await groups()).slow;
     expect(finished?.state).toBe("settled");
     expect(finished).not.toHaveProperty("gap");
@@ -753,15 +797,15 @@ describe("groups of pages", () => {
   });
 
   test("pages that nothing needs can be archived although they are not settled", async () => {
-    const { service, page } = await setup();
+    const { useCases, page } = await setup();
     const addable = async () =>
-      [...(await service.getSnapshot()).addablePages].sort();
+      [...(await useCases.readSnapshot.getSnapshot()).addablePages].sort();
     await page("the-plan", "plan", "executable-plan");
     await page("idea", "plan", "note");
     await page("named", "plan", "note");
     await page("log", "discuss", "decision-log");
     const plan = (...steps: object[]) =>
-      service.upsertRecord("plan", { title: "P", steps });
+      useCases.saveRecord.upsertRecord("plan", { title: "P", steps });
     // The decision log is about no problem.
     const others = (await addable()).filter(
       (slug) => !["idea", "named", "the-plan"].includes(slug),

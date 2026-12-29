@@ -2,12 +2,12 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -24,23 +24,30 @@ async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-plan-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
+    { origin: "browser" },
   );
-  await service.createInitiative({ title: "A" });
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
   const { app } = await createAtelierAppWithExtensions({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
     selfDev: false,
   });
   const savePlan = (...ids: readonly string[]) =>
-    service.upsertRecord("plan", { title: "P", steps: ids.map(step) });
+    useCases.saveRecord.upsertRecord("plan", {
+      title: "P",
+      steps: ids.map(step),
+    });
   await savePlan("a", "b", "c");
-  await service.upsertRecord("questions", { title: "Which?" }, "q1");
+  await useCases.saveRecord.upsertRecord(
+    "questions",
+    { title: "Which?" },
+    "q1",
+  );
 
   const api = (method: string, path: string, body: object = {}) =>
     app.request(`/api/initiatives/a/playbooks/hyperagentic/${path}`, {
@@ -52,12 +59,12 @@ async function setup() {
     (await api("POST", "plan/execute", stepIds.length ? { stepIds } : {}))
       .status;
   const steps = async () => {
-    const plan = await service.getRecord("plan", "default");
+    const plan = await useCases.readContent.getRecord("plan", "default");
     const data = plan?.data as unknown as ExecutablePlan | undefined;
     return Object.fromEntries((data?.steps ?? []).map((s) => [s.id, s]));
   };
   const claim = async () => {
-    const claimed = await service.claimNextSignal();
+    const claimed = await useCases.claimTasks.claimNext();
     if (!claimed) return null;
     const { signal, tasks } = claimed;
     return {
@@ -76,7 +83,7 @@ async function setup() {
       result: "done" | "failed" | "skipped" | "waiting",
       summary?: string,
     ) =>
-      service.finishTasks({
+      useCases.finishTasks.finish({
         taskIds: ids.map((id) => claimed.task[id] ?? ""),
         claimId: claimed.claimId,
         result,
@@ -87,11 +94,11 @@ async function setup() {
   };
   const answer = () =>
     api("POST", "questions/q1/answer", { freeText: "This one" });
-  return { service, api, savePlan, execute, steps, claim, start, answer };
+  return { useCases, api, savePlan, execute, steps, claim, start, answer };
 }
 
 test("a step and one that depends on it wait for an answer while another finishes", async () => {
-  const { service, steps, claim, start, answer } = await setup();
+  const { useCases, steps, claim, start, answer } = await setup();
   const { finish } = await start();
   await finish(["a", "b"], "waiting");
   await finish(["c"], "done", "Built c");
@@ -110,7 +117,7 @@ test("a step and one that depends on it wait for an answer while another finishe
   ]);
   expect((await steps()).a?.status).toBe("pending");
   expect((await steps()).a?.waitsFor).toBeUndefined();
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     taskIds: Object.values(next?.task ?? {}),
     claimId: next?.claimId ?? "",
     result: "done",
@@ -124,7 +131,7 @@ test("a step and one that depends on it wait for an answer while another finishe
 });
 
 test("a failed step shows its reason and runs again, and a dependent step is skipped", async () => {
-  const { service, steps, execute, start } = await setup();
+  const { useCases, steps, execute, start } = await setup();
   const { signal, finish } = await start();
   await finish(["a"], "failed", "No access");
   await finish(["b"], "skipped", "Step a failed");
@@ -138,7 +145,7 @@ test("a failed step shows its reason and runs again, and a dependent step is ski
   expect((await steps()).a?.status).toBe("pending");
   // The step is with an agent again, so its old task cannot be sent a second time.
   await expect(
-    service.sendTasksAgain(signal.id, [`${signal.id}.1`]),
+    useCases.sendSignal.sendAgain(signal.id, [`${signal.id}.1`]),
   ).rejects.toThrow("already has it");
   await again.finish(["a"], "done", "Built a");
   expect((await steps()).a).toMatchObject({ status: "done", note: "Built a" });
@@ -148,10 +155,10 @@ test("a failed step shows its reason and runs again, and a dependent step is ski
 });
 
 test("finishing the signal leaves unfinished steps open", async () => {
-  const { service, steps, start } = await setup();
+  const { useCases, steps, start } = await setup();
   const { signal, claimId, finish } = await start();
   await finish(["a"], "done", "Built a");
-  await service.finishSignal(signal.id, "All done", claimId);
+  await useCases.finishTasks.finishSignal(signal.id, "All done", claimId);
   expect(await steps()).toMatchObject({
     a: { status: "done" },
     b: { status: "pending" },
@@ -175,18 +182,18 @@ test("holding or removing a step wins over the result of the agent", async () =>
 });
 
 test("executing twice does not create a second task for a step", async () => {
-  const { service, execute } = await setup();
+  const { useCases, execute } = await setup();
   await execute("a");
   await execute();
   expect(await execute()).toBe(400);
-  const { signals } = await service.getSnapshot();
+  const { signals } = await useCases.readSnapshot.getSnapshot();
   const sources = signals.flatMap((s) => s.tasks.map((t) => t.origin?.id));
   expect(sources).toEqual(["a", "b", "c"]);
 });
 
 test("clearing the archive removes dependencies on the steps in it", async () => {
-  const { service, api, steps } = await setup();
-  await service.upsertRecord("plan", {
+  const { useCases, api, steps } = await setup();
+  await useCases.saveRecord.upsertRecord("plan", {
     title: "P",
     steps: [
       { ...step("a"), status: "done" },
@@ -196,9 +203,9 @@ test("clearing the archive removes dependencies on the steps in it", async () =>
   });
   await api("POST", "plan/archive-done");
   expect((await steps()).c?.dependsOn).toEqual(["a", "b"]);
-  expect((await service.validateInitiative()).valid).toBe(true);
+  expect((await useCases.validate.validateInitiative()).valid).toBe(true);
   await api("DELETE", "plan/archived");
   expect((await steps()).b?.dependsOn).toEqual([]);
   expect((await steps()).c?.dependsOn).toEqual(["b"]);
-  expect((await service.validateInitiative()).valid).toBe(true);
+  expect((await useCases.validate.validateInitiative()).valid).toBe(true);
 });

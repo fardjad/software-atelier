@@ -17,7 +17,7 @@ async function start(
 ) {
   const web = await setUpAgents();
   const change = (agent: string, settings: Partial<RoleSettings>) =>
-    web.user.changeSharedSettings([agent], () => settings);
+    web.user.manageRoles.changeSharedSettings([agent], () => settings);
   await change("editor", editor);
   const running = web.connect({ minuteMs });
   const { controller, instances } = running;

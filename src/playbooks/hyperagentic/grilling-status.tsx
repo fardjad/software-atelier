@@ -25,12 +25,12 @@ import {
   isStaticReadOnlyMode,
   MarkdownViewer,
   type PlaybookPageStatusProps,
-  recordAnchor,
   sectionElementId,
 } from "../../client.ts";
 import {
   type Page,
   type PhaseId,
+  recordAnchor,
   recordArtifactId,
 } from "../../model/index.ts";
 import { stepAnchor } from "./chains.ts";

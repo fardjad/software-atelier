@@ -6,7 +6,6 @@ import {
   readPersonalSettings,
   readSharedSettings,
 } from "../../../application/agents/index.ts";
-import type { AtelierRepository } from "../../../application/atelier-service.ts";
 import type { InitiativeSnapshot } from "../../../application/extending/index.ts";
 import type {
   InitiativeRef,
@@ -73,6 +72,7 @@ import {
   validatorsOf,
   withTasks,
 } from "../../../model/index.ts";
+import type { AtelierRepository } from "../../shared/atelier-adapters.ts";
 import {
   deleteLocalFiles,
   type LocalPlace,

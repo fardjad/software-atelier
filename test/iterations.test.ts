@@ -2,13 +2,13 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { findPage } from "../src/infrastructure/shared/navigation.ts";
 import { createAtelierApp } from "../src/infrastructure/web-server/server.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -22,14 +22,13 @@ async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-iterations-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  await service.createInitiative({ title: "A" });
-  for (const page of (await service.getSnapshot()).pages) {
-    await service.deletePage(page.slug);
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
+  for (const page of (await useCases.readSnapshot.getSnapshot()).pages) {
+    await useCases.savePage.deletePage(page.slug);
   }
   const add = (
     slug: string,
@@ -38,7 +37,7 @@ async function setup() {
     body: string,
     more: object = {},
   ) =>
-    service.upsertPage({
+    useCases.savePage.upsertPage({
       slug,
       ...more,
       pageType,
@@ -59,26 +58,26 @@ async function setup() {
     status: "done",
     carriesOut: ["built", "left"],
   });
-  await service.upsertRecord("plan", {
+  await useCases.saveRecord.upsertRecord("plan", {
     title: "P",
     steps: [step("b")],
     archivedSteps: [step("a")],
   });
-  await service.markArtifactsReconciled();
+  await useCases.reconcile.markArtifactsReconciled();
   const plan = async () =>
-    (await service.getRecord("plan", "default"))
+    (await useCases.readContent.getRecord("plan", "default"))
       ?.data as unknown as ExecutablePlan;
   const slugs = async () =>
-    (await service.getSnapshot()).pages.map((p) => p.slug).sort();
-  return { dir, service, events, plan, slugs };
+    (await useCases.readSnapshot.getSnapshot()).pages.map((p) => p.slug).sort();
+  return { dir, useCases, events, plan, slugs };
 }
 
 test("only the chosen pages go into an iteration, and links still find them", async () => {
-  const { service, events, dir, plan, slugs } = await setup();
-  const { pageStates, initiative } = await service.getSnapshot();
+  const { useCases, events, dir, plan, slugs } = await setup();
+  const { pageStates, initiative } = await useCases.readSnapshot.getSnapshot();
   expect(Object.values(pageStates)).toEqual(["settled", "settled", "settled"]);
   const app = createAtelierApp({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
@@ -97,12 +96,12 @@ test("only the chosen pages go into an iteration, and links still find them", as
 
   expect((await close({ pages: ["built"], summary: "First" })).ok).toBe(true);
   expect(await slugs()).toEqual(["left", "the-plan"]);
-  const [first] = await service.listIterations();
+  const [first] = await useCases.readContent.listIterations();
   expect(first?.artifacts?.executedStepTitles).toEqual([]);
   // The page of the plan stays, so its steps do too.
   expect((await plan()).steps).toHaveLength(1);
 
-  const snapshot = await service.getSnapshot();
+  const snapshot = await useCases.readSnapshot.getSnapshot();
   expect(snapshot.validation?.issues ?? []).toEqual([]);
   expect(snapshot.drift.driftedCount).toBe(0);
   expect(findPage("built", snapshot)?.view).toEqual({
@@ -113,20 +112,22 @@ test("only the chosen pages go into an iteration, and links still find them", as
 });
 
 test("an iteration lists the steps that were archived before, but only once", async () => {
-  const { service, plan } = await setup();
+  const { useCases, plan } = await setup();
   const archived = async () => {
     const { steps, archivedSteps } = await plan();
     expect(steps).toEqual([]);
     return archivedSteps?.map((s) => [s.id, s.inIteration, s.planInIteration]);
   };
   // The pages that these steps carried out stay, so they still need them.
-  const first = await service.closeIteration("First", ["the-plan"]);
+  const first = await useCases.closeIteration.closeIteration("First", [
+    "the-plan",
+  ]);
   expect(first.artifacts?.executedStepTitles).toEqual([]);
   expect(await archived()).toEqual([
     ["a", undefined, true],
     ["b", undefined, true],
   ]);
-  const second = await service.closeIteration("Second");
+  const second = await useCases.closeIteration.closeIteration("Second");
   expect(second.artifacts?.executedStepTitles).toEqual(["Step a", "Step b"]);
   expect(await archived()).toEqual([
     ["a", true, true],

@@ -3,7 +3,6 @@
  * It reaches everything that the Playbook or the extension registered.
  */
 
-import type { AtelierService } from "../../application/atelier-service.ts";
 import {
   allOperationsOf,
   CONTRIBUTOR_COMMANDS,
@@ -24,6 +23,7 @@ import {
   recordLines,
   recordsText,
 } from "../shared/agent-text.ts";
+import type { UseCases } from "../shared/atelier.ts";
 import {
   cliList,
   completeRecord,
@@ -35,7 +35,7 @@ import {
 } from "./cli-text.ts";
 
 export interface ContributorCommandInput {
-  readonly service: AtelierService;
+  readonly useCases: UseCases;
   readonly contributor: Contributor;
   /** Everything after the id of the Playbook or the extension. */
   readonly args: readonly string[];
@@ -71,7 +71,7 @@ const short = (value: unknown): CommandOutput => ({
 export async function runContributorCommand(
   input: ContributorCommandInput,
 ): Promise<CommandOutput | null> {
-  const { service, contributor, args } = input;
+  const { useCases, contributor, args } = input;
   const [first, second] = args;
   const operation = allOperationsOf(contributor).find((o) => o.name === first);
   // What describes an input or a result stays JSON.
@@ -90,9 +90,9 @@ export async function runContributorCommand(
       );
     }
     if (!contributor.operationsForAll.includes(operation)) {
-      await service.checkContributor(contributor);
+      await useCases.listContributions.checkContributor(contributor);
     }
-    const result = await service.runOperation(first, data);
+    const result = await useCases.runOperation.runOperation(first, data);
     return operationOutput(operation, result, input);
   }
 
@@ -100,7 +100,7 @@ export async function runContributorCommand(
     ? CONTRIBUTOR_COMMANDS[first as keyof typeof CONTRIBUTOR_COMMANDS]
     : [];
   if (second === undefined || !actions.includes(second)) return null;
-  await service.checkContributor(contributor);
+  await useCases.listContributions.checkContributor(contributor);
   const { json, verbose, view } = input;
   if (first === "template") {
     return json
@@ -156,7 +156,7 @@ async function runRecordCommand(
   input: ContributorCommandInput,
   action: string,
 ): Promise<CommandOutput> {
-  const { service, contributor, verbose, ifRevision, json, view, match } =
+  const { useCases, contributor, verbose, ifRevision, json, view, match } =
     input;
   const [, , collection, given = input.id] = input.args;
   const usage = `Usage: atelier ${contributor.id} record ${
@@ -169,10 +169,11 @@ async function runRecordCommand(
   if (!collection) throw new Error(usage);
   const spec = collectionIn(contributor, collection);
 
-  const drifted = async () => driftedOf((await service.getSnapshot()).drift);
+  const drifted = async () =>
+    driftedOf((await useCases.readSnapshot.getSnapshot()).drift);
 
   if (action === "list") {
-    const all = await service.listRecords(collection, input.phase);
+    const all = await useCases.readContent.listRecords(collection, input.phase);
     const records = match
       ? all.filter((record) => recordContains(record, match))
       : all;
@@ -222,7 +223,7 @@ async function runRecordCommand(
     if (typeof data !== "object" || data === null || Array.isArray(data)) {
       throw new Error(usage);
     }
-    const saved = await service.upsertRecord(
+    const saved = await useCases.saveRecord.upsertRecord(
       collection,
       data as Readonly<Record<string, unknown>>,
       given,
@@ -243,7 +244,7 @@ async function runRecordCommand(
   const id = given ?? (spec.cardinality === "singleton" ? "default" : null);
   if (!id) throw new Error(usage);
   if (action === "delete") {
-    const result = await service.deleteRecord(collection, id);
+    const result = await useCases.saveRecord.deleteRecord(collection, id);
     if (json) return short({ ok: true, collection, id, ...result });
     return {
       text: result.deleted
@@ -251,7 +252,7 @@ async function runRecordCommand(
         : `There was no record:${collection}:${id}. Nothing was deleted.`,
     };
   }
-  const record = await service.getRecord(collection, id);
+  const record = await useCases.readContent.getRecord(collection, id);
   if (!record) {
     throw new Error(
       `There is no record "${id}" in ${collection}. \`atelier ${contributor.id} record list ${collection}\` lists them.`,

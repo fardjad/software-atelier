@@ -77,7 +77,7 @@ describe("instances", () => {
         return finishCall([task], "done", "Added a line");
       });
       const { user, comment, connect, taskOf, watch } = await setUpAgents();
-      await user.upsertPage({
+      await user.savePage.upsertPage({
         slug: "goals",
         phase: "discover",
         title: "Goals",
@@ -99,9 +99,9 @@ describe("instances", () => {
         "closed",
         "done",
       ]);
-      const page = await user.getPage("goals");
+      const page = await user.readContent.getPage("goals");
       for (const i of [0, 1, 3]) expect(page?.body).toContain(tasks[i]?.id);
-      const comments = (await user.getSnapshot()).comments;
+      const comments = (await user.readSnapshot.getSnapshot()).comments;
       expect(
         comments.find((c) => c.id === sent[2]?.id)?.unfinished?.reason,
       ).toBe("Nobody decided on a price");
@@ -143,7 +143,7 @@ describe("instances", () => {
       const { project, user, comment, connect, taskOf, watch } =
         await setUpAgents();
       await Bun.write(join(project, "long.txt"), "x".repeat(45_000));
-      await user.changeSharedSettings(["editor"], () => ({
+      await user.manageRoles.changeSharedSettings(["editor"], () => ({
         model: "large/model",
         costLimit: null,
       }));
@@ -434,7 +434,7 @@ describe("instances", () => {
       expect(told?.last).toContain("- half.txt");
 
       // A second attempt hears about it as well, and a later task does not.
-      await user.sendTasksAgain(first.signal.id);
+      await user.sendSignal.sendAgain(first.signal.id);
       await until(
         "again",
         () =>
@@ -490,12 +490,12 @@ describe("instances", () => {
       await until("gone", () => !pids.some(alive));
       // You chose the implementer, so only a new instance of it gets the task.
       const next = "implementer-9";
-      await user.setActiveAgents(localName, {
+      await user.manageInstances.setActiveAgents(localName, {
         roles: [{ id: "implementer" }],
         instances: [next],
       });
       const mine = await until("the task", () =>
-        user.claimNextSignal(undefined, undefined, undefined, {
+        user.claimTasks.claimNext(undefined, undefined, undefined, {
           agent: "implementer",
           instance: next,
           initiativeId,

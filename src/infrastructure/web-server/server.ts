@@ -7,7 +7,6 @@ import { type Context, Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
 import { saveRoleSettingsSchema } from "../../application/agents/index.ts";
-import type { AtelierService } from "../../application/atelier-service.ts";
 import {
   InitiativeIdError,
   InitiativeNotFoundError,
@@ -38,6 +37,11 @@ import {
   registerExtensionPlaybooks,
 } from "../adapters/extensions/workspace-extensions.ts";
 import type { SavedKeys } from "../protocol/saved-keys.ts";
+import {
+  type AtelierInputs,
+  resolveUseCases,
+  type UseCases,
+} from "../shared/atelier.ts";
 import { parseAddress } from "../shared/navigation.ts";
 import {
   type ClientAssets,
@@ -167,8 +171,7 @@ const signalEmitSchema = z.object({
   ),
 });
 
-export interface ServerOptions {
-  readonly service: AtelierService;
+interface ServerConfig {
   readonly events: EventBus;
   readonly workspaceDir: string;
   readonly port: number;
@@ -181,8 +184,13 @@ export interface ServerOptions {
   readonly clientAssets?: ClientAssets;
 }
 
-export function createAtelierApp(options: ServerOptions): Hono {
-  const { service, workspaceDir, selfDev } = options;
+export type ServerOptions = ServerConfig & AtelierInputs;
+type ServerInput = ServerConfig &
+  ({ readonly useCases: UseCases } | AtelierInputs);
+
+export function createAtelierApp(options: ServerInput): Hono {
+  const { workspaceDir, selfDev } = options;
+  const useCases = resolveUseCases(options);
   const embedded = getEmbeddedAssets();
   const assets: ClientAssets = options.clientAssets ?? {
     dir: options.assetsDir ?? defaultClientAssetsDir(),
@@ -199,19 +207,19 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   // The branch can change while the web app runs, so every request compares the versions.
   app.use("/api/*", async (_c, next) => {
-    await service.checkVersions();
+    await useCases.checkVersions.checkVersions();
     await next();
   });
 
   // Every route for the content of an initiative names it, so it never changes another one.
   app.use(`${INITIATIVE_ROUTE}/*`, (c, next) =>
-    service.inInitiative(c.req.param("initiative") ?? "", next),
+    useCases.contentChanges.inInitiative(c.req.param("initiative") ?? "", next),
   );
   const own = new Hono();
   /** The path can have the id or the local name of the initiative. */
   const here = async (c: Context) => {
     const name = c.req.param("initiative") ?? "";
-    const found = await service.findInitiative(name);
+    const found = await useCases.manageInitiatives.findInitiative(name);
     if (!found) throw new InitiativeNotFoundError(name);
     return found;
   };
@@ -327,11 +335,13 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   app.get("/api/initiatives", async (c) =>
     c.json(
-      await service.readTogether(async () => ({
-        openInitiativeId: await service.getOpenInitiativeId(),
-        initiatives: await service.listInitiatives(),
-        refusedInitiatives: await service.listRefusedInitiatives(),
-        playbooks: await service.listPlaybooks(),
+      await useCases.store.readTogether(async () => ({
+        openInitiativeId:
+          await useCases.manageInitiatives.getOpenInitiativeId(),
+        initiatives: await useCases.manageInitiatives.listInitiatives(),
+        refusedInitiatives:
+          await useCases.manageInitiatives.listRefusedInitiatives(),
+        playbooks: await useCases.listContributions.listPlaybooks(),
       })),
     ),
   );
@@ -343,27 +353,27 @@ export function createAtelierApp(options: ServerOptions): Hono {
       playbookId?: string;
       id?: string;
     };
-    return c.json(await service.createInitiative(body), 201);
+    return c.json(await useCases.manageInitiatives.createInitiative(body), 201);
   });
 
   // The controllers keep the names of what they save in the password store here.
   app.get("/api/saved-keys", async (c) =>
     c.json({
       folder: await realpath(options.workspaceDir),
-      deleted: await service.listKeysOfDeleted(),
+      deleted: await useCases.manageKeys.listKeysOfDeleted(),
     } satisfies Omit<SavedKeys, "initiative">),
   );
 
   app.post("/api/saved-keys", async (c) => {
     const { initiative, remove } = deletedKeysSchema.parse(await c.req.json());
-    await service.forgetKeysOfDeleted(initiative, remove);
+    await useCases.manageKeys.forgetKeysOfDeleted(initiative, remove);
     return c.json({ ok: true });
   });
 
   // --- One initiative, below `/api/initiatives/<id>` ---
 
   own.get("/", async (c) => {
-    const snap = await service.getSnapshot();
+    const snap = await useCases.readSnapshot.getSnapshot();
     return c.json({
       ...snap,
       selfDev,
@@ -371,10 +381,12 @@ export function createAtelierApp(options: ServerOptions): Hono {
     });
   });
 
-  own.get("/outline", async (c) => c.json(await service.getOutline()));
+  own.get("/outline", async (c) =>
+    c.json(await useCases.readContent.getOutline()),
+  );
 
   own.get("/validation", async (c) =>
-    c.json(await service.validateInitiative()),
+    c.json(await useCases.validate.validateInitiative()),
   );
 
   own.get("/search", async (c) => {
@@ -407,7 +419,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
         : {}),
       ...(limitRaw ? { limit: Number(limitRaw) } : {}),
     };
-    const result = await service.search(q, filter, docs);
+    const result = await useCases.search.search(q, filter, docs);
     return c.json({ query: q, filter, ...result });
   });
 
@@ -415,22 +427,25 @@ export function createAtelierApp(options: ServerOptions): Hono {
     const { localName } = await here(c);
     return c.json({
       localName,
-      names: await service.listSavedKeys(localName),
+      names: await useCases.manageKeys.listSavedKeys(localName),
     } satisfies SavedKeys["initiative"]);
   });
 
   own.post("/saved-keys", async (c) => {
     const change = savedKeysSchema.parse(await c.req.json());
-    await service.changeSavedKeys((await here(c)).localName, change);
+    await useCases.manageKeys.changeSavedKeys(
+      (await here(c)).localName,
+      change,
+    );
     return c.json({ ok: true });
   });
 
   own.post("/open", async (c) =>
-    c.json(await service.openInitiative((await here(c)).id)),
+    c.json(await useCases.manageInitiatives.openInitiative((await here(c)).id)),
   );
 
   own.delete("/", async (c) => {
-    await service.deleteInitiative((await here(c)).id);
+    await useCases.manageInitiatives.deleteInitiative((await here(c)).id);
     return c.json({ ok: true });
   });
 
@@ -448,13 +463,13 @@ export function createAtelierApp(options: ServerOptions): Hono {
     if (body.goal !== undefined) patch.goal = body.goal;
     if (body.enabledPhases !== undefined)
       patch.enabledPhases = body.enabledPhases;
-    return c.json(await service.updateInitiative(patch));
+    return c.json(await useCases.manageInitiatives.updateInitiative(patch));
   });
 
   // Pages (Core)
   own.post("/pages", async (c) => {
     const parsed = pageUpsertSchema.parse(await c.req.json());
-    const saved = await service.upsertPage({
+    const saved = await useCases.savePage.upsertPage({
       slug: parsed.slug,
       phase: parsed.phase,
       ...(parsed.pageType ? { pageType: parsed.pageType as PageType } : {}),
@@ -474,7 +489,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   own.patch("/pages/:slug/move", async (c) => {
     const body = pageMoveSchema.parse(await c.req.json());
-    const moved = await service.movePage({
+    const moved = await useCases.savePage.movePage({
       slug: c.req.param("slug"),
       phase: body.phase,
       ...(body.parentSlug !== undefined ? { parentSlug: body.parentSlug } : {}),
@@ -484,14 +499,14 @@ export function createAtelierApp(options: ServerOptions): Hono {
   });
 
   own.delete("/pages/:slug", async (c) => {
-    await service.deletePage(c.req.param("slug"));
+    await useCases.savePage.deletePage(c.req.param("slug"));
     return c.json({ ok: true });
   });
 
   // Comments (Core)
   own.post("/comments", async (c) => {
     const parsed = commentCreateSchema.parse(await c.req.json());
-    const comment = await service.addComment({
+    const comment = await useCases.comments.addComment({
       phase: parsed.phase,
       target: parsed.target as CommentTarget,
       body: parsed.body,
@@ -524,7 +539,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
 
   own.post("/comments/:id/reply", async (c) => {
     const { agent, body } = commentReplySchema.parse(await c.req.json());
-    const comment = await service.replyToComment(c.req.param("id"), {
+    const comment = await useCases.comments.replyToComment(c.req.param("id"), {
       body,
       ...(agent ? { agent } : {}),
     });
@@ -542,11 +557,13 @@ export function createAtelierApp(options: ServerOptions): Hono {
     if (parsed.status !== undefined) patch.status = parsed.status;
     if (parsed.resolutionNote !== undefined)
       patch.resolutionNote = parsed.resolutionNote;
-    return c.json(await service.updateComment(c.req.param("id"), patch));
+    return c.json(
+      await useCases.comments.updateComment(c.req.param("id"), patch),
+    );
   });
 
   own.delete("/comments/:id", async (c) => {
-    await service.deleteComment(c.req.param("id"));
+    await useCases.comments.deleteComment(c.req.param("id"));
     return c.json({ ok: true });
   });
 
@@ -554,7 +571,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     const body = (await c.req.json().catch(() => ({}))) as {
       signalTarget?: SignalTarget;
     };
-    const sig = await service.sendQueuedComments(
+    const sig = await useCases.comments.sendQueuedComments(
       body.signalTarget ?? "workspace",
     );
     return c.json({ signal: sig });
@@ -563,7 +580,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
   // Signals & Inbox (Core)
   own.post("/signals", async (c) => {
     const parsed = signalEmitSchema.parse(await c.req.json());
-    const sig = await service.emitSignal({
+    const sig = await useCases.sendSignal.send({
       signalTarget: parsed.signalTarget as SignalTarget,
       tasks: parsed.tasks as unknown as readonly NewTask[],
     });
@@ -578,7 +595,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
       })
       .parse(await c.req.json().catch(() => ({})));
     return c.json(
-      await service.sendTasksAgain(c.req.param("id"), taskIds, agent),
+      await useCases.sendSignal.sendAgain(c.req.param("id"), taskIds, agent),
       201,
     );
   });
@@ -588,7 +605,11 @@ export function createAtelierApp(options: ServerOptions): Hono {
       .object({ taskId: z.string(), agent: z.string() })
       .parse(await c.req.json());
     return c.json(
-      await service.chooseTaskAgent(c.req.param("id"), taskId, agent),
+      await useCases.sendSignal.chooseTaskAgent(
+        c.req.param("id"),
+        taskId,
+        agent,
+      ),
     );
   });
 
@@ -596,7 +617,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     const { name, roles } = z
       .object({ name: z.string(), roles: z.array(z.string()) })
       .parse(await c.req.json());
-    await service.changeExternalAgent(c.req.param("id"), {
+    await useCases.manageExternalAgents.changeExternalAgent(c.req.param("id"), {
       name,
       roles,
     });
@@ -604,7 +625,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
   });
 
   own.delete("/external-agents/:id", async (c) => {
-    await service.forgetExternalAgent(c.req.param("id"));
+    await useCases.manageExternalAgents.forgetExternalAgent(c.req.param("id"));
     return c.json({ ok: true });
   });
 
@@ -613,20 +634,20 @@ export function createAtelierApp(options: ServerOptions): Hono {
       .object({ agent: z.string().optional() })
       .parse(await c.req.json().catch(() => ({})));
     return c.json(
-      await service.sendCommentAgain(c.req.param("id"), agent),
+      await useCases.sendSignal.sendCommentAgain(c.req.param("id"), agent),
       201,
     );
   });
 
   own.post("/signals/:id/release", async (c) => {
-    return c.json(await service.releaseSignal(c.req.param("id")));
+    return c.json(await useCases.claimTasks.release(c.req.param("id")));
   });
 
   own.post("/signals/:id/cancel", async (c) => {
     const { taskId } = z
       .object({ taskId: z.string().optional() })
       .parse(await c.req.json().catch(() => ({})));
-    return c.json(await service.cancelSignal(c.req.param("id"), taskId));
+    return c.json(await useCases.sendSignal.cancel(c.req.param("id"), taskId));
   });
 
   own.put("/roles/:id/settings", async (c) => {
@@ -634,24 +655,24 @@ export function createAtelierApp(options: ServerOptions): Hono {
     const { shared, personal } = saveRoleSettingsSchema.parse(
       await c.req.json(),
     );
-    await service.changeSharedSettings([roleId], () => shared);
-    await service.savePersonalSettings(roleId, personal);
+    await useCases.manageRoles.changeSharedSettings([roleId], () => shared);
+    await useCases.manageRoles.savePersonalSettings(roleId, personal);
     return c.json({ ok: true });
   });
 
   own.post("/inbox/read", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { id?: string };
-    await service.markInboxRead(body.id);
+    await useCases.manageInbox.markRead(body.id);
     return c.json({ ok: true });
   });
 
   own.delete("/inbox/:id", async (c) => {
-    await service.deleteInboxItem(c.req.param("id"));
+    await useCases.manageInbox.delete(c.req.param("id"));
     return c.json({ ok: true });
   });
 
   own.delete("/inbox", async (c) => {
-    await service.clearInbox();
+    await useCases.manageInbox.clear();
     return c.json({ ok: true });
   });
 
@@ -660,7 +681,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
     const body = (await c.req.json().catch(() => ({}))) as {
       ids?: readonly string[];
     };
-    return c.json(await service.markArtifactsReconciled(body.ids));
+    return c.json(await useCases.reconcile.markArtifactsReconciled(body.ids));
   });
 
   own.post("/iterations/close", async (c) => {
@@ -670,7 +691,7 @@ export function createAtelierApp(options: ServerOptions): Hono {
         pages: z.array(z.string()).optional(),
       })
       .parse(await c.req.json().catch(() => ({})));
-    return c.json(await service.closeIteration(summary, pages));
+    return c.json(await useCases.closeIteration.closeIteration(summary, pages));
   });
 
   app.route(INITIATIVE_ROUTE, own);
@@ -701,11 +722,12 @@ export function createAtelierApp(options: ServerOptions): Hono {
 }
 
 export async function createAtelierAppWithExtensions(
-  options: ServerOptions,
+  options: ServerInput,
 ): Promise<{
   readonly app: Hono;
   readonly loadedExtensions: readonly string[];
 }> {
+  const useCases = resolveUseCases(options);
   const embedded = getEmbeddedAssets();
   const standaloneExtensions =
     options.standaloneExtensions ??
@@ -719,11 +741,11 @@ export async function createAtelierAppWithExtensions(
       : null);
   const extensions =
     options.extensions ?? (await loadWorkspaceExtensions(options.workspaceDir));
-  registerExtensionPlaybooks(options.service, extensions);
-  const app = createAtelierApp({ ...options, standaloneExtensions });
+  registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
+  const app = createAtelierApp({ ...options, useCases, standaloneExtensions });
   const loadedExtensions = await mountContributorRoutes({
     app,
-    service: options.service,
+    useCases,
     events: options.events,
     extensions,
   });
@@ -774,13 +796,13 @@ function watchWorkspace(
 
 /** Says it once in the terminal, and ends the controllers, if the workspace needs an upgrade. */
 function watchVersions(
-  service: AtelierService,
+  useCases: UseCases,
   stopControllers: () => void,
 ): () => Promise<void> {
   let shown: string | undefined;
   return async () => {
     try {
-      await service.checkVersions();
+      await useCases.checkVersions.checkVersions();
       if (shown) console.log("[atelier] The workspace can be used again.");
       shown = undefined;
     } catch (err) {
@@ -799,17 +821,16 @@ const EXTERNAL_AGENTS_INTERVAL_MS = 3000;
  * Publishes a change when an external agent comes or goes. A listener says often that it is still
  * there, and one that is gone says nothing, so watching its file is not enough.
  */
-function watchExternalAgents(
-  service: AtelierService,
-  events: EventBus,
-): () => void {
+function watchExternalAgents(useCases: UseCases, events: EventBus): () => void {
   let before: string | undefined;
   let busy = false;
   const check = async () => {
     if (busy) return;
     busy = true;
     try {
-      const now = JSON.stringify(await service.listExternalAgents());
+      const now = JSON.stringify(
+        await useCases.manageExternalAgents.listExternalAgents(),
+      );
       if (before !== undefined && now !== before) {
         events.publish({
           type: "workspace-updated",
@@ -836,7 +857,7 @@ const isEvents = (
   ws: ServerWebSocket<SocketData>,
 ): ws is ServerWebSocket<EventsSocketData> => ws.data.kind === "events";
 
-export async function startAtelierServer(options: ServerOptions): Promise<{
+export async function startAtelierServer(options: ServerInput): Promise<{
   readonly app: Hono;
   readonly server: Bun.Server<SocketData>;
   readonly loadedExtensions: readonly string[];
@@ -844,17 +865,19 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
 }> {
   // A new workspace has no folder yet, and nothing could be watched.
   await mkdir(options.workspaceDir, { recursive: true });
+  const useCases = resolveUseCases(options);
   // An initiative can use the Playbook of an extension, so load them before opening it.
   const extensions =
     options.extensions ?? (await loadWorkspaceExtensions(options.workspaceDir));
-  registerExtensionPlaybooks(options.service, extensions);
+  registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
   const client = await createLiveClientAssets(options, options.events);
   const { app, loadedExtensions } = await createAtelierAppWithExtensions({
     ...options,
+    useCases,
     extensions,
     clientAssets: client.assets,
   });
-  const agents = createAgentHub({ ...options, extensions });
+  const agents = createAgentHub({ ...options, useCases, extensions });
   // Only the agents code gets the sockets that it opened itself.
   const ofAgents = (ws: ServerWebSocket<SocketData>) =>
     ws as ServerWebSocket<AgentsSocketData>;
@@ -896,9 +919,9 @@ export async function startAtelierServer(options: ServerOptions): Promise<{
     options.workspaceDir,
     options.events,
     client.rebuild,
-    watchVersions(options.service, agents.stopControllers),
+    watchVersions(useCases, agents.stopControllers),
   );
-  const stopAgentWatch = watchExternalAgents(options.service, options.events);
+  const stopAgentWatch = watchExternalAgents(useCases, options.events);
   return {
     app,
     server,

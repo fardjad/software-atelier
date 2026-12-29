@@ -1,10 +1,10 @@
-import type { ClientSnapshot } from "../../client.ts";
-import { recordAnchor } from "../../client.ts";
+import type { InitiativeSnapshot } from "../../application/index.ts";
 import {
   type Iteration,
   type Page,
   type PlaybookPhase,
   placeholdersIn,
+  recordAnchor,
 } from "../../model/index.ts";
 import { checkNeededFor } from "./decision-checks.ts";
 import type { Decision, ExecutablePlan, Question } from "./schemas.ts";
@@ -19,7 +19,7 @@ export interface WaitingItem {
 }
 
 type StartPageData = Pick<
-  ClientSnapshot,
+  InitiativeSnapshot,
   "initiative" | "playbook" | "pages" | "records" | "iterations"
 >;
 

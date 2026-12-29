@@ -9,7 +9,6 @@ import { dirname } from "node:path";
 import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
 import type { KnownTools } from "../../application/agents/index.ts";
-import type { AtelierService } from "../../application/atelier-service.ts";
 import { operationToolName } from "../../application/extending/index.ts";
 import type { InitiativeRef } from "../../application/workspace/index.ts";
 import {
@@ -38,6 +37,7 @@ import {
 } from "../protocol/agents.ts";
 import type { ControllerSetup, UsageEntry } from "../protocol/controller.ts";
 import { REFUSED } from "../protocol/hub-codes.ts";
+import type { UseCases } from "../shared/atelier.ts";
 import { codeVersion, sourceFolder } from "../shared/code-version.ts";
 import { getErrorMessage } from "../shared/errors.ts";
 import { createPeer, type Peer } from "../shared/peer.ts";
@@ -226,11 +226,11 @@ const activeSchema = z.object({
 
 export function createAgentHub(options: {
   readonly workspaceDir: string;
-  readonly service: AtelierService;
+  readonly useCases: UseCases;
   readonly events: EventBus;
   readonly extensions: readonly LoadedWorkspaceExtension[];
 }): AgentHub {
-  const { service, events, workspaceDir } = options;
+  const { useCases, events, workspaceDir } = options;
   const cwd = dirname(workspaceDir);
   const keyExtensions = options.extensions.flatMap((x) =>
     x.path && x.module.modelKeys ? [{ name: x.id, module: x.path }] : [],
@@ -258,7 +258,8 @@ export function createAgentHub(options: {
       console.error(`[atelier] ${getErrorMessage(err)}`);
   };
 
-  const mayWrite = (localName: string) => service.checkLocalData(localName);
+  const mayWrite = (localName: string) =>
+    useCases.checkVersions.checkLocalData(localName);
   const history = createRunHistory(workspaceDir, mayWrite);
   const usageLog = createUsageLog(workspaceDir, mayWrite);
   const outputs = createSavedOutputs(workspaceDir, mayWrite);
@@ -289,12 +290,14 @@ export function createAgentHub(options: {
     // Listed first, so that a task cannot start in between and lose its new output.
     const saved = await outputs.list();
     if (saved.length === 0) return;
-    const unfinished = await service.listUnfinishedTasks();
+    const unfinished = await useCases.readSignals.listUnfinishedTasks();
     for (const output of saved) {
       const { controller, instance, tasks } = output.owner;
       if (tasks.some((id) => unfinished.has(id))) continue;
       if (tasks.length === 0) {
-        const active = await service.getActiveAgentsOf(output.initiative);
+        const active = await useCases.manageInstances.getActiveAgentsOf(
+          output.initiative,
+        );
         const runs =
           active &&
           Date.parse(active.expiresAt) > Date.now() &&
@@ -445,7 +448,7 @@ export function createAgentHub(options: {
     if (closing) return;
     const room = roomOf(localName);
     await room.loaded;
-    await service.inInitiative(localName, async () => {
+    await useCases.contentChanges.inInitiative(localName, async () => {
       const [
         catalog,
         settings,
@@ -455,13 +458,13 @@ export function createAgentHub(options: {
         config,
         resultFields,
       ] = await Promise.all([
-        service.listRoles(),
-        service.listRoleSettings(),
-        service.listWaitingForAgents(),
-        service.getKnownTools(),
-        service.listOperations(),
-        service.getInitiative(),
-        service.listResultFields(),
+        useCases.manageRoles.listRoles(),
+        useCases.manageRoles.listRoleSettings(),
+        useCases.routeTasks.waitingForAgents(),
+        useCases.manageRoles.getKnownTools(),
+        useCases.listContributions.listOperations(),
+        useCases.manageInitiatives.getInitiative(),
+        useCases.listContributions.listResultFields(),
       ]);
       // Last, because it can change while the rest is read.
       const usage = await usageLog.read(localName);
@@ -506,7 +509,7 @@ export function createAgentHub(options: {
   /** An initiative can be deleted, get another id, or be on another branch. */
   const closeGoneRooms = async () => {
     for (const [localName, room] of [...rooms]) {
-      const now = await service.findInitiative(localName);
+      const now = await useCases.manageInitiatives.findInitiative(localName);
       if (now?.localName === localName) continue;
       const id = idInLocalName(localName);
       room.controller?.close(
@@ -554,7 +557,7 @@ export function createAgentHub(options: {
       claim: async (input) => {
         const { agent, instance, claimForMs } = claimSchema.parse(input);
         if (await overDay(localName)) return null;
-        return service.claimNextSignal(undefined, claimForMs, undefined, {
+        return useCases.claimTasks.claimNext(undefined, claimForMs, undefined, {
           agent,
           instance,
           initiativeId,
@@ -563,17 +566,19 @@ export function createAgentHub(options: {
       },
       /** Which of these pages and records are not what an instance has read any more. */
       changed: async (input) =>
-        service.findChanged(z.record(z.string(), z.string()).parse(input)),
+        useCases.readContent.findChanged(
+          z.record(z.string(), z.string()).parse(input),
+        ),
       hold: async (input) => {
         const { claimId, signalIds, taskIds, claimForMs } =
           holdSchema.parse(input);
-        const tasks = await service.checkTasks(claimId, taskIds);
+        const tasks = await useCases.claimTasks.check(claimId, taskIds);
         if (claimForMs === undefined || !tasks.some((t) => t.held)) {
           return { tasks };
         }
         for (const id of signalIds) {
           try {
-            const signal = await service.renewSignalClaim(
+            const signal = await useCases.claimTasks.renew(
               id,
               claimId,
               claimForMs,
@@ -588,22 +593,25 @@ export function createAgentHub(options: {
         }
         return { tasks };
       },
-      finish: async (input) => service.finishTasks(finishSchema.parse(input)),
+      finish: async (input) =>
+        useCases.finishTasks.finish(finishSchema.parse(input)),
       /** Keeps what was found on this machine, for the settings and the CLI. */
       found: async (input) => {
         const { skills, servers, extensions } = foundSchema.parse(input);
-        const changed = await service.changeKnownTools((known) => ({
-          skills: skills ? [...new Set(skills)].sort() : known.skills,
-          extensions: extensions ?? known.extensions,
-          mcpTools: servers
-            ? Object.fromEntries(
-                Object.entries(servers).map(([name, tools]) => [
-                  name,
-                  tools ?? known.mcpTools[name] ?? [],
-                ]),
-              )
-            : known.mcpTools,
-        }));
+        const changed = await useCases.manageRoles.changeKnownTools(
+          (known) => ({
+            skills: skills ? [...new Set(skills)].sort() : known.skills,
+            extensions: extensions ?? known.extensions,
+            mcpTools: servers
+              ? Object.fromEntries(
+                  Object.entries(servers).map(([name, tools]) => [
+                    name,
+                    tools ?? known.mcpTools[name] ?? [],
+                  ]),
+                )
+              : known.mcpTools,
+          }),
+        );
         if (!changed) return;
         await refresh(localName);
         publish();
@@ -614,18 +622,18 @@ export function createAgentHub(options: {
           .parse(input);
         for (const id of signalIds) {
           // Some of them can be finished, which is fine.
-          await service.releaseSignal(id, claimId).catch(() => {});
+          await useCases.claimTasks.release(id, claimId).catch(() => {});
         }
       },
       free: async (input) =>
-        service.freePlaces(z.array(z.string()).parse(input)),
+        useCases.manageInstances.freePlaces(z.array(z.string()).parse(input)),
       place: async (input) => {
         const { claimId, take } = z
           .object({ claimId: z.string(), take: z.boolean() })
           .parse(input);
         return take
-          ? service.takeProjectFiles(claimId)
-          : service.setProjectPlace(claimId, false);
+          ? useCases.holdProjectFiles.takeProjectFiles(claimId)
+          : useCases.holdProjectFiles.setProjectPlace(claimId, false);
       },
       /** Lets one instance at a time use the index of Git. Says whether it is this one. */
       commit: async (input) => {
@@ -640,7 +648,7 @@ export function createAgentHub(options: {
       ask: async (input) => {
         const { request, id, ...rest } = askSchema.parse(input);
         if (!request && !id) throw new Error("There is no request.");
-        const saved = await service.ask({
+        const saved = await useCases.askUser.ask({
           ...rest,
           ...(id ? { id } : request ? { userRequest: request } : {}),
         });
@@ -661,27 +669,28 @@ export function createAgentHub(options: {
       },
       answer: async (input) => {
         const { collection, id, ...own } = answerSchema.parse(input);
-        await service.reply(collection, id, own);
+        await useCases.askUser.reply(collection, id, own);
       },
       /** Gives an instance its tasks back once their awaited record has a reply. */
       continue: async (input) => {
         const { agent, instance, claimForMs, taskIds } =
           continueSchema.parse(input);
-        const work = await service.claimNextSignal(
+        const work = await useCases.claimTasks.claimNext(
           undefined,
           claimForMs,
           undefined,
           { agent, instance, initiativeId },
           taskIds,
         );
-        if (!work) return { withdrawn: await service.whyGone(taskIds) };
+        if (!work)
+          return { withdrawn: await useCases.readSignals.whyGone(taskIds) };
         const task = work.tasks.find((t) => t.answer);
         const answers = task?.answers ?? (task?.answer ? [task.answer] : []);
         return {
           work,
           answer:
             answers.length > 0
-              ? await service.readAnswers(answers)
+              ? await useCases.askUser.readAnswers(answers)
               : "The awaited record was deleted.",
         };
       },
@@ -690,23 +699,27 @@ export function createAgentHub(options: {
         const problem = await overDay(localName);
         if (problem) throw new Error(`${problem}.`);
         return {
-          ...(await service.startMessage(text, claimForMs, by)),
+          ...(await useCases.claimTasks.startMessage(text, claimForMs, by)),
           together: [],
         };
       },
       operation: async (input) => {
         const { name, input: own, claimId } = toolCallSchema.parse(input);
-        return service.runOperation(name, own, claimId);
+        return useCases.runOperation.runOperation(name, own, claimId);
       },
       tool: async (input) => {
         const { name, input: own, claimId } = toolCallSchema.parse(input);
-        const operation = (await service.listOperations()).find(
-          (o) => operationToolName(o) === name,
-        );
+        const operation = (
+          await useCases.listContributions.listOperations()
+        ).find((o) => operationToolName(o) === name);
         if (!operation) {
-          return runAtelierTool(name, own, { service, workspaceDir });
+          return runAtelierTool(name, own, { useCases, workspaceDir });
         }
-        const data = await service.runOperation(operation.name, own, claimId);
+        const data = await useCases.runOperation.runOperation(
+          operation.name,
+          own,
+          claimId,
+        );
         return { text: operationText(data), data };
       },
       /** A folder for the full text of an output. The instance writes it there itself. */
@@ -723,7 +736,7 @@ export function createAgentHub(options: {
         const { ttlMs, roles, instances } = activeSchema.parse(input);
         // It has stopped in the meantime. This would block the next controller.
         if (connection.gone) return;
-        const saved = service.setActiveAgents(
+        const saved = useCases.manageInstances.setActiveAgents(
           localName,
           {
             roles: roles.map(({ id, problem }) => ({
@@ -743,11 +756,14 @@ export function createAgentHub(options: {
     return async (name: string, input: unknown) => {
       const call = Object.hasOwn(calls, name) ? calls[name] : undefined;
       if (!call) throw new Error(`The web app does not know "${name}".`);
-      return service.inInitiative(localName, () =>
+      return useCases.contentChanges.inInitiative(localName, () =>
         // This is what the user chose or typed. No tool of an agent leads here.
         name === "answer"
           ? call(input)
-          : service.asAgent(() => call(input), messagesIn(input)),
+          : useCases.contentChanges.asAgent(
+              () => call(input),
+              messagesIn(input),
+            ),
       );
     };
   };
@@ -809,7 +825,7 @@ export function createAgentHub(options: {
     if (data.kind !== "controller") return;
     const { initiative, initiativeId, controllerId } = data;
     try {
-      await service.checkVersions();
+      await useCases.checkVersions.checkVersions();
     } catch (err) {
       if (!(err instanceof WorkspaceVersionError)) throw err;
       ws.close(REFUSED, VERSIONS_DIFFER);
@@ -821,7 +837,7 @@ export function createAgentHub(options: {
     }
     const { id, localName } = initiative;
     const room = roomOf(localName);
-    const owner = await service.getActiveAgentsOf(localName);
+    const owner = await useCases.manageInstances.getActiveAgentsOf(localName);
     const other =
       owner?.controllerId !== undefined &&
       owner.controllerId !== controllerId &&
@@ -834,7 +850,7 @@ export function createAgentHub(options: {
       return;
     }
     if (owner?.controllerId !== controllerId) {
-      await service.forgetInstances(id);
+      await useCases.manageInstances.forgetInstances(id);
     }
     // It would keep the place although nobody is there.
     if (data.gone) return;
@@ -886,18 +902,19 @@ export function createAgentHub(options: {
     }
     publish();
     await data.saving;
-    const active = await service.getActiveAgentsOf(localName);
+    const active = await useCases.manageInstances.getActiveAgentsOf(localName);
     if (active?.controllerId !== data.controllerId) return;
     // It does not come back while its initiative is away.
-    const isGone = !(await service.findInitiative(localName));
+    const isGone =
+      !(await useCases.manageInitiatives.findInitiative(localName));
     if (isGone) rooms.delete(localName);
     if (data.done || isGone) {
-      await service.setActiveAgents(localName, null);
+      await useCases.manageInstances.setActiveAgents(localName, null);
       return;
     }
     // It may come back, so the external agent gets nothing until then. Another one can take over.
     const { expiresAt, controllerId: _gone, ...rest } = active;
-    await service.setActiveAgents(
+    await useCases.manageInstances.setActiveAgents(
       localName,
       rest,
       Math.max(0, Date.parse(expiresAt) - Date.now()),
@@ -994,7 +1011,7 @@ export function createAgentHub(options: {
     const initiativeId = decodeURIComponent(inPath);
     const controllerId = searchParams.get("controller");
     // Before an upgrade of the workspace, nothing is found, and a controller gets the reason.
-    const initiative = await service
+    const initiative = await useCases.manageInitiatives
       .findInitiative(initiativeId)
       .catch(() => null);
     if (section === "record" && id && initiative) {

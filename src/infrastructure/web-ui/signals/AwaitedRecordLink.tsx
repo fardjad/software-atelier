@@ -1,11 +1,6 @@
-import type { RecordRef } from "../../../model/index.ts";
+import { type RecordRef, recordAnchor } from "../../../model/index.ts";
 import type { ClientSnapshot } from "../api.ts";
 import { listSidebarViews } from "../extending/block-registry.ts";
-
-/** The element id a view gives to a record, so that a link can scroll to it. */
-export function recordAnchor(id: string): string {
-  return `record-${id}`;
-}
 
 /** Links to the record that some work waits for. */
 export function AwaitedRecordLink({

@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../../src/application/atelier-service.ts";
 import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-change-tracker.ts";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../../src/infrastructure/adapters/extensions/workspace-extensions.ts";
@@ -27,6 +26,7 @@ import type {
 import { startAtelierServer } from "../../src/infrastructure/web-server/server.ts";
 import { localNameOf, type Signal } from "../../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./atelier.ts";
 
 export { accessTo, SLOWER } from "./agent-setup.ts";
 
@@ -142,19 +142,20 @@ export async function setUpAgents(
   const open = (origin: "browser" | "cli") => {
     const events = new InMemoryEventBus();
     const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
-    const service = new AtelierService(repo, events, {
-      playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
+    const useCases = createTestUseCases(repo, events, {
       origin,
       changes: new GitChangeTracker(dir, repo),
     });
-    return { events, service };
+    return { events, useCases };
   };
-  const { service: user } = open("cli");
-  const initiative = await user.createInitiative({ title: "Test project" });
+  const { useCases: user } = open("cli");
+  const initiative = await user.manageInitiatives.createInitiative({
+    title: "Test project",
+  });
   const { id: initiativeId } = initiative;
   const localName = localNameOf(initiative);
   for (const agent of ["editor", "implementer", "assistant"]) {
-    await user.changeSharedSettings([agent], () => ({
+    await user.manageRoles.changeSharedSettings([agent], () => ({
       model: "a/model",
       min: 0,
       max: 1,
@@ -163,9 +164,12 @@ export async function setUpAgents(
 
   let port = 0;
   let close = async () => {};
+  let webUseCases: UseCases;
   const startWeb = async () => {
+    const browser = open("browser");
+    webUseCases = browser.useCases;
     const web = await startAtelierServer({
-      ...open("browser"),
+      ...browser,
       workspaceDir: dir,
       port,
       selfDev: false,
@@ -250,25 +254,29 @@ export async function setUpAgents(
   };
 
   const comment = async (body: string, page = "goals", agent?: string) => {
-    const { id } = await user.addComment({
+    const { id } = await user.comments.addComment({
       phase: "discover",
       target: { kind: "page", id: page },
       body,
       author: "human",
       ...(agent ? { agent } : {}),
     });
-    const signal = await user.sendQueuedComments();
+    const signal = await user.comments.sendQueuedComments();
     if (!signal) throw new Error("Nothing was sent");
     return { id, signal };
   };
   const taskOf = async ({ signal }: { readonly signal: Signal }) =>
-    (await user.getSnapshot()).signals.find((s) => s.id === signal.id)
-      ?.tasks?.[0];
+    (await user.readSnapshot.getSnapshot()).signals.find(
+      (s) => s.id === signal.id,
+    )?.tasks?.[0];
 
   return {
     project,
     dir,
     user,
+    get webRoles() {
+      return webUseCases.manageRoles;
+    },
     initiativeId,
     localName,
     url,

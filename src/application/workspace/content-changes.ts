@@ -96,7 +96,7 @@ export class ContentChanges {
    */
   asAgent<T>(
     fn: () => Promise<T>,
-    messages: readonly UserMessage[],
+    messages: readonly UserMessage[] = [],
   ): Promise<T> {
     return this.#byAgent.run(messages, fn);
   }

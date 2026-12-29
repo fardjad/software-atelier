@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { runRoleCommand } from "../src/infrastructure/commands/role-command.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
 /** What agents found on this machine. Nobody signed in to jira, so its tools are unknown. */
 const KNOWN = {
@@ -28,17 +28,16 @@ const KNOWN = {
 
 describe("tools of a role", () => {
   let workspaceDir = "";
-  let service: AtelierService;
+  let useCases: UseCases;
   beforeEach(async () => {
     workspaceDir = mkdtempSync(join(tmpdir(), "atelier-agents-cli-"));
-    service = new AtelierService(
+    useCases = createTestUseCases(
       new FilesystemRepository(workspaceDir, EMBEDDED_PLAYBOOK_BUNDLES),
       new InMemoryEventBus(),
-      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
     );
-    await service.createInitiative({ title: "A" });
-    await service.changeKnownTools(() => KNOWN);
-    await service.changeSharedSettings(["researcher"], () => ({
+    await useCases.manageInitiatives.createInitiative({ title: "A" });
+    await useCases.manageRoles.changeKnownTools(() => KNOWN);
+    await useCases.manageRoles.changeSharedSettings(["researcher"], () => ({
       skillsOff: ["git-commit-hygiene"],
       mcpTools: {
         confluence: ["search", "get_page", "get_comments"],
@@ -54,7 +53,7 @@ describe("tools of a role", () => {
     json = false,
   ) =>
     runRoleCommand({
-      service,
+      useCases,
       action,
       args,
       enable: change.enable,
@@ -62,7 +61,7 @@ describe("tools of a role", () => {
       json,
     });
   const saved = async (id: string) => {
-    const own = (await service.listRoleSettings())[id]?.shared;
+    const own = (await useCases.manageRoles.listRoleSettings())[id]?.shared;
     return { skillsOff: own?.skillsOff, mcpTools: own?.mcpTools };
   };
 
@@ -115,7 +114,7 @@ describe("tools of a role", () => {
 
   test("an extension is off until it is turned on by name, and only for you", async () => {
     const extensionsOf = async (id: string) =>
-      (await service.listRoleSettings())[id];
+      (await useCases.manageRoles.listRoleSettings())[id];
     expect(await run(["tools", "editor"])).toContain("off  extension:rtk.ts");
     // It runs code, so a broad pattern does not turn it on.
     await run(["set-tools", "editor"], { enable: "*" });
@@ -155,16 +154,19 @@ describe("tools of a role", () => {
 test("the browser and the CLI change the same settings, for one initiative", async () => {
   const dir = mkdtempSync(join(tmpdir(), "atelier-agents-web-"));
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  const first = await service.createInitiative({ title: "A" });
-  const { id: second } = await service.createInitiative({ title: "B" });
-  await service.changeKnownTools(() => KNOWN);
+  const first = await useCases.manageInitiatives.createInitiative({
+    title: "A",
+  });
+  const { id: second } = await useCases.manageInitiatives.createInitiative({
+    title: "B",
+  });
+  await useCases.manageRoles.changeKnownTools(() => KNOWN);
   const { server, close } = await startAtelierServer({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
@@ -183,8 +185,8 @@ test("the browser and the CLI change the same settings, for one initiative", asy
       },
     );
   const editorOf = (initiative: string) =>
-    service.inInitiative(initiative, async () => {
-      const own = (await service.listRoleSettings()).editor;
+    useCases.contentChanges.inInitiative(initiative, async () => {
+      const own = (await useCases.manageRoles.listRoleSettings()).editor;
       if (!own) throw new Error("No editor");
       return own;
     });
@@ -205,9 +207,9 @@ test("the browser and the CLI change the same settings, for one initiative", asy
       ...before,
       extensionsOn: [],
     });
-    const listed = await service.inInitiative(first.id, () =>
+    const listed = await useCases.contentChanges.inInitiative(first.id, () =>
       runRoleCommand({
-        service,
+        useCases,
         action: "tools",
         args: ["editor"],
         enable: undefined,

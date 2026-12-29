@@ -29,7 +29,7 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 | Layer          | Folder                | What belongs there                                                                                 | Import rules                                                                                                                            |
 | -------------- | --------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Model          | `src/model/`          | Types, invariants, and pure rules, such as drift, revisions, validation, and the Playbook contract | Other model files and pure libraries; no `application/`, `infrastructure/`, or `playbooks/`; no filesystem, network, React, Hono, or Pi |
-| Application    | `src/application/`    | Use cases with their ports, and `AtelierService`, which puts them together                         | Model and the other files of the application; no concrete adapter from `infrastructure/`                                                |
+| Application    | `src/application/`    | Use cases with their ports and the public application types                                        | Model and the other files of the application; no concrete adapter from `infrastructure/`                                                |
 | Infrastructure | `src/infrastructure/` | The programs, what they tell each other, what implements the ports, and what they share            | Application and model; it implements ports and calls use cases                                                                          |
 | Playbooks      | `src/playbooks/<id>/` | One Playbook for each folder                                                                       | Public Core entry points only; no internal `application/` or `infrastructure/` imports, and no filesystem access                        |
 
@@ -86,19 +86,20 @@ An area may import only the areas above it in this table: `extending/` may impor
 - The folder of a use case has its code, a `ports/` folder that declares what it needs, and its tests. A port has only the methods that its use case calls. A use case imports no port of another use case.
 - What several use cases of an area share is next to their folders. Other areas import the area through its `index.ts`.
 - The areas follow the order of the model. An area gets what it needs from a higher one through a port, which the higher area implements. For example, `save-record` and `apply-change-set` declare the check before a save, and `load-playbooks` implements it.
-- `AtelierService` in `src/application/atelier-service.ts` creates the use cases and connects their ports. It has no rules of its own.
+- `src/infrastructure/shared/atelier.ts` connects the use cases to their adapters. Core programs call the use cases directly; Playbook and extension routes get only the `Atelier` interface.
 
 ## Public entry points
 
 A Playbook or extension imports only the public entry points:
 
-| Entry point              | Package export               | Used for                                            |
-| ------------------------ | ---------------------------- | --------------------------------------------------- |
-| `src/index.ts`           | `software-atelier`           | Server and library code, and server-side extensions |
-| `src/client.ts`          | `software-atelier/client`    | Browser screens, blocks, views, and placeholders    |
-| `src/model/index.ts`     | `software-atelier/model`     | Model types, rules, and Playbook contracts          |
-| `src/cli.ts`             | `software-atelier/cli`       | The command line                                    |
-| `src/playbooks/index.ts` | `software-atelier/playbooks` | The embedded Playbook bundle for library callers    |
+| Entry point                | Package export                 | Used for                                                   |
+| -------------------------- | ------------------------------ | ---------------------------------------------------------- |
+| `src/index.ts`             | `software-atelier`             | Server and library code, and server-side extensions        |
+| `src/application/index.ts` | `software-atelier/application` | Application types only: `Atelier` and `InitiativeSnapshot` |
+| `src/client.ts`            | `software-atelier/client`      | Browser screens, blocks, views, and placeholders           |
+| `src/model/index.ts`       | `software-atelier/model`       | Model types, rules, and Playbook contracts                 |
+| `src/cli.ts`               | `software-atelier/cli`         | The command line                                           |
+| `src/playbooks/index.ts`   | `software-atelier/playbooks`   | The embedded Playbook bundle for library callers           |
 
 Inside this repository a Playbook imports the same public files, such as `../../model/index.ts` and `../../client.ts`. No module in `src/model/`, `src/application/`, or `src/infrastructure/` imports a concrete Playbook. `src/bin.ts` passes the embedded bundle to the CLI, and callers of the library pass the bundles they want. The files of an extension and its routes are described in [Extend Atelier](../../user/how-to/extend-atelier.md).
 

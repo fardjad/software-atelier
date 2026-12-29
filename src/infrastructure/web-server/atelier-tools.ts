@@ -5,7 +5,6 @@
  */
 
 import { z } from "zod";
-import type { AtelierService } from "../../application/atelier-service.ts";
 import { operationToolName } from "../../application/extending/index.ts";
 import {
   findOrigin,
@@ -36,9 +35,10 @@ import {
   searchedHits,
   searchText,
 } from "../shared/agent-text.ts";
+import type { UseCases } from "../shared/atelier.ts";
 
 interface ToolContext {
-  readonly service: AtelierService;
+  readonly useCases: UseCases;
   readonly workspaceDir: string;
 }
 
@@ -86,16 +86,16 @@ const found = z.looseObject({
   revision: z.string(),
 });
 
-const driftedArtifacts = async (service: AtelierService): Promise<Drifted> =>
-  driftedOf((await service.getSnapshot()).drift);
+const driftedArtifacts = async (useCases: UseCases): Promise<Drifted> =>
+  driftedOf((await useCases.readSnapshot.getSnapshot()).drift);
 
 const readOne = async (
-  service: AtelierService,
+  useCases: UseCases,
   id: string,
 ): Promise<ReadArtifact> => {
   const [kind = "", collection = "", ...rest] = id.split(":");
   if (kind === "page") {
-    const page = await service.getPage(id.slice("page:".length));
+    const page = await useCases.readContent.getPage(id.slice("page:".length));
     if (!page) throw new Error(`There is no page "${id}".`);
     return { id, revision: computePageRevision(page), ...page };
   }
@@ -104,7 +104,10 @@ const readOne = async (
       `"${id}" is not an id. Use page:<slug> or record:<collection>:<id>.`,
     );
   }
-  const record = await service.getRecord(collection, rest.join(":"));
+  const record = await useCases.readContent.getRecord(
+    collection,
+    rest.join(":"),
+  );
   if (!record) throw new Error(`There is no record "${id}".`);
   return { id, revision: computeRecordRevision(record), record };
 };
@@ -124,9 +127,9 @@ const TOOLS: readonly Tool[] = [
       pages: z.array(z.looseObject({ slug: z.string(), title: z.string() })),
       collections: z.record(z.string(), z.number()),
     }),
-    run: async ({ phase, from }, { service }) => {
-      const outline = await service.getOutline();
-      const drifted = await driftedArtifacts(service);
+    run: async ({ phase, from }, { useCases }) => {
+      const outline = await useCases.readContent.getOutline();
+      const drifted = await driftedArtifacts(useCases);
       return {
         text: outlineText(outline, drifted, {
           phase,
@@ -144,9 +147,9 @@ const TOOLS: readonly Tool[] = [
     complete: true,
     schema: z.object({ ids: z.array(artifactId).min(1).max(20) }),
     output: z.array(found),
-    run: async ({ ids }, { service }) => {
-      const data = await Promise.all(ids.map((id) => readOne(service, id)));
-      const drifted = await driftedArtifacts(service);
+    run: async ({ ids }, { useCases }) => {
+      const data = await Promise.all(ids.map((id) => readOne(useCases, id)));
+      const drifted = await driftedArtifacts(useCases);
       return {
         text: data.map((one) => artifactText(one, drifted)).join("\n\n"),
         data,
@@ -169,9 +172,9 @@ const TOOLS: readonly Tool[] = [
       from,
     }),
     output: z.array(found),
-    run: async ({ collection, match, from }, { service }) => {
-      const all = await service.listRecords(collection);
-      const line = recordLines(await service.listCollections());
+    run: async ({ collection, match, from }, { useCases }) => {
+      const all = await useCases.readContent.listRecords(collection);
+      const line = recordLines(await useCases.readContent.listCollections());
       const data = all
         .filter((record) => !match || recordContains(record, match))
         .map((record) => ({
@@ -186,7 +189,7 @@ const TOOLS: readonly Tool[] = [
           total: all.length,
           match,
           from,
-          drifted: await driftedArtifacts(service),
+          drifted: await driftedArtifacts(useCases),
         }),
         // Everything, also what the text has no room for.
         data: data.slice((from ?? 1) - 1),
@@ -216,7 +219,7 @@ const TOOLS: readonly Tool[] = [
     ),
     run: async (
       { query, collection, page, limit, from },
-      { service, workspaceDir },
+      { useCases, workspaceDir },
     ) => {
       const filter: SearchScopeFilter = {
         scope: "all",
@@ -225,15 +228,15 @@ const TOOLS: readonly Tool[] = [
         ...(collection ? { collection } : {}),
         ...(page ? { pageSlug: page } : {}),
       };
-      const { hits } = await service.search(
+      const { hits } = await useCases.search.search(
         query,
         filter,
         scanDocsExplorer(workspaceDir),
       );
       const searched = searchedHits(
         hits,
-        (await service.getSnapshot()).records,
-        await service.listCollections(),
+        (await useCases.readSnapshot.getSnapshot()).records,
+        await useCases.readContent.listCollections(),
       );
       const start = (from ?? 1) - 1;
       return {
@@ -254,8 +257,8 @@ const TOOLS: readonly Tool[] = [
       id: z.string().optional().describe("Only what is related to this origin"),
       from,
     }),
-    run: async ({ id, from }, { service }) => {
-      const origins = await service.listOriginOverview();
+    run: async ({ id, from }, { useCases }) => {
+      const origins = await useCases.readSignals.listOriginOverview();
       const shown = id
         ? relatedOrigins(findOrigin(origins, id), origins)
         : origins;
@@ -283,12 +286,15 @@ const TOOLS: readonly Tool[] = [
         .optional()
         .describe("Only the changes of this path, page, or record"),
     }),
-    run: async ({ id, changes, file }, { service }) => {
-      const origin = findOrigin(await service.listOriginOverview(), id);
+    run: async ({ id, changes, file }, { useCases }) => {
+      const origin = findOrigin(
+        await useCases.readSignals.listOriginOverview(),
+        id,
+      );
       return {
         text:
           changes || file
-            ? ((await service.readOriginChanges(origin, file)) ??
+            ? ((await useCases.readSignals.readOriginChanges(origin, file)) ??
               "The changes are not on this computer.")
             : resultText(origin),
       };
@@ -346,6 +352,6 @@ export async function runAtelierTool(
   const found = TOOLS.find((t) => t.name === name);
   if (!found) throw new Error(`There is no tool "${name}".`);
   return READING_TOOLS.has(name)
-    ? context.service.readTogether(() => found.run(input, context))
+    ? context.useCases.store.readTogether(() => found.run(input, context))
     : found.run(input, context);
 }

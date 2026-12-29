@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path";
 import type {
   AtelierChanges,
   AtelierRepository,
-} from "../../../application/atelier-service.ts";
+} from "../../shared/atelier-adapters.ts";
 import { DOTENV_PATH } from "../../shared/dotenv.ts";
 import { changesPlace, localPath } from "../persistence/local-files.ts";
 

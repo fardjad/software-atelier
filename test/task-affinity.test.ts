@@ -6,15 +6,15 @@ import { cleanUpAgents, setUpAgents } from "./support/agent-harness.ts";
 
 afterEach(cleanUpAgents);
 
-async function openService() {
+async function openWorkspace() {
   const web = await setUpAgents();
-  const [init] = await web.user.listInitiatives();
+  const [init] = await web.user.manageInitiatives.listInitiatives();
   if (!init) throw new Error("missing initiative");
-  await web.user.setActiveAgents(localNameOf(init), {
+  await web.user.manageInstances.setActiveAgents(localNameOf(init), {
     roles: [{ id: "engineer" }, { id: "reviewer" }],
     instances: ["engineer-1", "engineer-2", "engineer-3"],
   });
-  return { service: web.user, initiativeId: init.id };
+  return { useCases: web.user, initiativeId: init.id };
 }
 
 test("stepTask and asNewTask preserve contextGroup and dependsOn", () => {
@@ -59,8 +59,8 @@ test("stepTask and asNewTask preserve contextGroup and dependsOn", () => {
 });
 
 test("claimNextSignal delivers effectiveRole and enforces affinity while preserving notThreads", async () => {
-  const { service, initiativeId } = await openService();
-  await service.upsertRecord(
+  const { useCases, initiativeId } = await openWorkspace();
+  await useCases.saveRecord.upsertRecord(
     "plan",
     {
       title: "Demo",
@@ -110,7 +110,7 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
   );
 
   // Emit two tasks in execution exe-1 and a reassigned review task
-  await service.emitSignal({
+  await useCases.sendSignal.send({
     signalTarget: "workspace",
     tasks: [
       {
@@ -134,12 +134,17 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
   });
 
   // Claim with affinity for cg-a / afterOriginId s1 -> must pick S2 over S3
-  const claimed = await service.claimNextSignal(undefined, 60_000, undefined, {
-    agent: "engineer",
-    instance: "engineer-1",
-    initiativeId,
-    affinity: { series: "exe-1", contextGroup: "cg-a", afterOriginId: "s1" },
-  });
+  const claimed = await useCases.claimTasks.claimNext(
+    undefined,
+    60_000,
+    undefined,
+    {
+      agent: "engineer",
+      instance: "engineer-1",
+      initiativeId,
+      affinity: { series: "exe-1", contextGroup: "cg-a", afterOriginId: "s1" },
+    },
+  );
   expect(claimed?.tasks).toHaveLength(1);
   expect(claimed?.tasks[0]?.origin?.id).toBe("s2");
   expect(claimed?.tasks[0]?.effectiveRole).toBe("engineer");
@@ -147,16 +152,21 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
   expect(claimed?.tasks[0]?.dependsOn).toEqual(["s1"]);
 
   // Wrong execution returns null
-  const miss = await service.claimNextSignal(undefined, 60_000, undefined, {
-    agent: "engineer",
-    instance: "engineer-1",
-    initiativeId,
-    affinity: { series: "exe-other", contextGroup: "cg-b" },
-  });
+  const miss = await useCases.claimTasks.claimNext(
+    undefined,
+    60_000,
+    undefined,
+    {
+      agent: "engineer",
+      instance: "engineer-1",
+      initiativeId,
+      affinity: { series: "exe-other", contextGroup: "cg-b" },
+    },
+  );
   expect(miss).toBeNull();
 
   // Reassigned review task still delivers effectiveRole: "reviewer"
-  await service.emitSignal({
+  await useCases.sendSignal.send({
     signalTarget: "workspace",
     tasks: [
       {
@@ -174,23 +184,28 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
   const s2TaskId = claimed?.tasks[0]?.id;
   const s2ClaimId = claimed?.claimId;
   if (!s2TaskId || !s2ClaimId) throw new Error("missing s2 claim");
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     taskIds: [s2TaskId],
     claimId: s2ClaimId,
     result: "done",
     summary: "Done s2",
   });
 
-  const revClaim = await service.claimNextSignal(undefined, 60_000, undefined, {
-    agent: "engineer",
-    instance: "engineer-2",
-    initiativeId,
-  });
+  const revClaim = await useCases.claimTasks.claimNext(
+    undefined,
+    60_000,
+    undefined,
+    {
+      agent: "engineer",
+      instance: "engineer-2",
+      initiativeId,
+    },
+  );
   expect(revClaim?.tasks[0]?.origin?.id).toBe("s3");
   const s3TaskId = revClaim?.tasks[0]?.id;
   const s3ClaimId = revClaim?.claimId;
   if (!s3TaskId || !s3ClaimId) throw new Error("missing s3 claim");
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     taskIds: [s3TaskId],
     claimId: s3ClaimId,
     result: "done",
@@ -198,14 +213,14 @@ test("claimNextSignal delivers effectiveRole and enforces affinity while preserv
   });
 
   expect(
-    await service.claimNextSignal(undefined, 60_000, undefined, {
+    await useCases.claimTasks.claimNext(undefined, 60_000, undefined, {
       agent: "engineer",
       instance: "engineer-1",
       initiativeId,
       affinity: { series: "exe-1", contextGroup: "cg-a" },
     }),
   ).toBeNull();
-  const revClaim2 = await service.claimNextSignal(
+  const revClaim2 = await useCases.claimTasks.claimNext(
     undefined,
     60_000,
     undefined,

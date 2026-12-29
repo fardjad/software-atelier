@@ -3,7 +3,6 @@
  * when it starts it, so that each process loads and watches only what it runs.
  */
 import { parseArgs } from "node:util";
-import { AtelierService } from "../../application/atelier-service.ts";
 import { actionsOf, isCoreCommand } from "../../application/extending/index.ts";
 import type { PlaybookBundle, SignalTarget } from "../../model/index.ts";
 import { GitChangeTracker } from "../adapters/changes/git-change-tracker.ts";
@@ -15,6 +14,7 @@ import {
 import { activateIfAlone } from "../adapters/handoff/cutover.ts";
 import { FilesystemRepository } from "../adapters/persistence/filesystem-repository.ts";
 import { MermaidDiagramValidator } from "../adapters/validation/mermaid-diagram-validator.ts";
+import { createUseCases } from "../shared/atelier.ts";
 import {
   parseClaimForMs,
   resolveWorkspaceDir,
@@ -153,7 +153,7 @@ export async function runCli(
   const workspaceDir = resolveWorkspaceDir(values.workspace);
   const repo = new FilesystemRepository(workspaceDir, playbooks);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(repo, events, {
+  const useCases = createUseCases(repo, events, {
     diagramValidator: new MermaidDiagramValidator(),
     playbooks,
     origin: name === "serve" ? "browser" : "cli",
@@ -161,11 +161,11 @@ export async function runCli(
   });
 
   const extensions = await loadWorkspaceExtensions(workspaceDir);
-  registerExtensionPlaybooks(service, extensions);
-  await service.checkVersions();
+  registerExtensionPlaybooks(useCases.loadPlaybooks, extensions);
+  await useCases.checkVersions.checkVersions();
   if (command === "finish") {
     try {
-      parsed = parse(true, service.playbookRegistry.list());
+      parsed = parse(true, useCases.loadPlaybooks.registry.list());
     } catch (err) {
       const [reason] = (err as Error).message.split(". ");
       throw new Error(`${reason}. \`atelier --help\` lists all options.`);
@@ -175,7 +175,7 @@ export async function runCli(
   }
 
   const context = {
-    service,
+    useCases,
     repo,
     workspaceDir,
     command,
@@ -185,16 +185,16 @@ export async function runCli(
   };
 
   if (!isCoreCommand(command)) {
-    const contributor = (await service.listContributors()).find(
-      (c) => c.id === command,
-    );
+    const contributor = (
+      await useCases.listContributions.listContributors()
+    ).find((c) => c.id === command);
     if (!contributor) throw unknownCommand([command]);
     if (optionProblem) throw optionProblem;
     const { runContributor } = await import("../commands/run.ts");
     const run = () => runContributor(context, contributor);
     return values.initiative === undefined
       ? run()
-      : service.inInitiative(values.initiative, run);
+      : useCases.contentChanges.inInitiative(values.initiative, run);
   }
 
   // A listener waits if its initiative is not here, so it looks for it by itself.
@@ -202,7 +202,7 @@ export async function runCli(
   if (WORKSPACE_COMMANDS.has(name)) {
     throw new Error(`"${name}" does not take --initiative.`);
   }
-  return service.inInitiative(values.initiative, execute);
+  return useCases.contentChanges.inInitiative(values.initiative, execute);
 
   async function execute(): Promise<void> {
     if (name === "serve") return serve();
@@ -221,7 +221,7 @@ export async function runCli(
     }
     const { startAtelierServer } = await import("../web-server/server.ts");
     const { server } = await startAtelierServer({
-      service,
+      useCases,
       events,
       workspaceDir,
       port,
@@ -237,7 +237,7 @@ export async function runCli(
   async function listen(): Promise<void> {
     const { runListener } = await import("../listener/listen.ts");
     await runListener({
-      service,
+      useCases,
       workspaceDir,
       workspaceFlag: values.workspace,
       initiativeId: values.initiative,

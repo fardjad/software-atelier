@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { linkToApp } from "../src/infrastructure/controller/app-link.ts";
 import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import type { OperationResult } from "../src/model/index.ts";
@@ -45,30 +44,31 @@ describe("controller", () => {
   });
 
   test("keeps new settings if older ones took longer to read", async () => {
-    const { user, watch } = await setUp();
+    const { user, watch, webRoles } = await setUp();
     const tab = await watch();
     const limit = () => tab.state().settings.editor?.costLimit;
-    const readSettings = AtelierService.prototype.listRoleSettings;
+    const readSettings = webRoles.listRoleSettings.bind(webRoles);
     let slow = 0;
     let ended = false;
-    const spy = spyOn(
-      AtelierService.prototype,
-      "listRoleSettings",
-    ).mockImplementation(async function (this: AtelierService) {
-      const found = await readSettings.call(this);
-      // Saving them reads them as well.
-      if (this === user) return found;
-      slow += 1;
-      if (slow === 1) {
-        await Bun.sleep(400);
-        ended = true;
-      }
-      return found;
-    });
+    const spy = spyOn(webRoles, "listRoleSettings").mockImplementation(
+      async () => {
+        const found = await readSettings();
+        slow += 1;
+        if (slow === 1) {
+          await Bun.sleep(400);
+          ended = true;
+        }
+        return found;
+      },
+    );
     try {
-      await user.changeSharedSettings(["editor"], () => ({ costLimit: 7 }));
+      await user.manageRoles.changeSharedSettings(["editor"], () => ({
+        costLimit: 7,
+      }));
       await until("the slow read", () => slow > 0);
-      await user.changeSharedSettings(["editor"], () => ({ costLimit: 8 }));
+      await user.manageRoles.changeSharedSettings(["editor"], () => ({
+        costLimit: 8,
+      }));
       await until("its end", () => ended);
       await until("the new limit", () => limit() === 8);
       await Bun.sleep(150);
@@ -83,7 +83,8 @@ describe("controller", () => {
       await setUp();
     const first = connect({ activeMs: 5000 });
     const owner = async () =>
-      (await user.getActiveAgents())[initiativeId]?.controllerId;
+      (await user.manageInstances.getActiveAgents())[initiativeId]
+        ?.controllerId;
     await until("known", owner);
     const second = connect();
     expect(await until("refused", second.refused)).toContain("already runs");
@@ -145,7 +146,7 @@ describe("controller", () => {
       Date.parse((await taskOf(sent))?.claimExpiresAt ?? ""),
     ).toBeGreaterThan(Date.now());
     // The claim and the sign of life end, and the external agent takes the task.
-    const mine = await until("yours", () => user.claimNextSignal());
+    const mine = await until("yours", () => user.claimTasks.claimNext());
     await startWeb();
     await until("interrupted", () => editor.has("interrupt"));
     await Bun.sleep(100);
@@ -163,7 +164,7 @@ describe("controller", () => {
     const first = connect();
     const editor = await first.instance();
     await until("task", () => editor.taskIds().length === 1);
-    expect(await user.claimNextSignal()).toBeNull();
+    expect(await user.claimTasks.claimNext()).toBeNull();
     await first.controller.stop();
     expect(editor.stopped).toBe(true);
     expect((await taskOf(sent))?.status).toBe("ready");
@@ -171,14 +172,16 @@ describe("controller", () => {
     // A sign of life that was still being saved must not outlive the goodbye.
     await until(
       "released",
-      async () => !(await user.getActiveAgents())[initiativeId],
+      async () => !(await user.manageInstances.getActiveAgents())[initiativeId],
     );
 
     const second = connect();
     const again = await second.instance();
     await until("task", () => again.taskIds().length === 1);
     second.crash();
-    const mine = await until("after the claim", () => user.claimNextSignal());
+    const mine = await until("after the claim", () =>
+      user.claimTasks.claimNext(),
+    );
     expect(mine.tasks.map((i) => i.message)).toEqual(["Shorten the goals"]);
   });
 
@@ -199,12 +202,12 @@ describe("controller", () => {
     // No other instance picks it up, but you can send it again.
     await Bun.sleep(100);
     expect(instances).toHaveLength(1);
-    await user.sendCommentAgain(stopped.id);
+    await user.sendSignal.sendCommentAgain(stopped.id);
     await until("again", () => editor.told.filter((t) => t.name === "task")[1]);
 
     // The place is free only after the process is gone, because it does not listen.
     editor.obedient = false;
-    await user.deleteComment(stopped.id);
+    await user.comments.deleteComment(stopped.id);
     await until("interrupted", () => editor.told.at(-1)?.name === "interrupt");
     await comment("Another one about the goals");
     await Bun.sleep(80);
@@ -292,9 +295,9 @@ describe("controller", () => {
       ...decision,
       approval: { kind: "comment", id: sent.id },
     });
-    expect((await user.getRecord("decisions", "d1"))?.data.status).toBe(
-      "accepted",
-    );
+    expect(
+      (await user.readContent.getRecord("decisions", "d1"))?.data.status,
+    ).toBe("accepted");
   });
 
   test.each([
@@ -332,11 +335,13 @@ describe("controller", () => {
       expect(await first.child.exited).toBe(1);
       expect(first.output()).toContain("is not here any more");
 
-      const next = await user.createInitiative({ title: "Test project" });
+      const next = await user.manageInitiatives.createInitiative({
+        title: "Test project",
+      });
       expect(next.id).toBe(initiativeId);
       const again = await watch();
       expect(again.state().usage.total.cost).toBe(0);
-      expect(await user.getActiveAgents()).toEqual({});
+      expect(await user.manageInstances.getActiveAgents()).toEqual({});
     },
   );
 
@@ -364,7 +369,7 @@ describe("controller", () => {
     // Nothing is left that would keep tasks away from the external agent.
     await until(
       "inactive",
-      async () => !(await user.getActiveAgents())[initiativeId],
+      async () => !(await user.manageInstances.getActiveAgents())[initiativeId],
     );
   });
 });

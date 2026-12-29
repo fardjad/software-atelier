@@ -3,43 +3,44 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { listText } from "../src/infrastructure/shared/agent-text.ts";
 import { runAtelierTool } from "../src/infrastructure/web-server/atelier-tools.ts";
 import { operationText } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
 let workspaceDir = "";
-let service: AtelierService;
+let useCases: UseCases;
 beforeEach(async () => {
   workspaceDir = mkdtempSync(join(tmpdir(), "atelier-text-"));
-  service = new AtelierService(
+  useCases = createTestUseCases(
     new FilesystemRepository(
       join(workspaceDir, ".atelier"),
       EMBEDDED_PLAYBOOK_BUNDLES,
     ),
     new InMemoryEventBus(),
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  await service.createInitiative({ title: "Tickets" });
+  await useCases.manageInitiatives.createInitiative({ title: "Tickets" });
 });
 afterEach(() => rmSync(workspaceDir, { recursive: true, force: true }));
 
 const call = (name: string, input: object) =>
   runAtelierTool(name, input, {
-    service,
+    useCases,
     workspaceDir: join(workspaceDir, ".atelier"),
   });
 const read = async (id: string) =>
   (await call("atelier_read", { ids: [id] })).text;
 const apply = async (changes: object) =>
-  operationText(await service.runOperation("apply-change-set", changes));
+  operationText(
+    await useCases.runOperation.runOperation("apply-change-set", changes),
+  );
 const revisionIn = (text: string) => /^revision: (\S+)$/m.exec(text)?.[1];
 
 const page = (slug: string, title: string, body: string) =>
-  service.upsertPage({
+  useCases.savePage.upsertPage({
     slug,
     phase: "discover",
     pageType: "note",
@@ -48,7 +49,7 @@ const page = (slug: string, title: string, body: string) =>
     body,
   });
 const decision = (id: string, title: string) =>
-  service.upsertRecord(
+  useCases.saveRecord.upsertRecord(
     "decisions",
     { title, verdict: "A refund takes two weeks.", status: "proposed" },
     id,
@@ -100,7 +101,9 @@ test("leads from a search to a page and a record, which can both be changed", as
   expect(
     await apply({ pages: [{ ...change, revision: revisionIn(before) }] }),
   ).toStartWith("saved:\n- page:goals  revision ");
-  expect((await service.getPage("goals"))?.body).toContain("one week");
+  expect((await useCases.readContent.getPage("goals"))?.body).toContain(
+    "one week",
+  );
   // The old revision is refused, and the reason names the one that counts.
   expect(
     await apply({ pages: [{ ...change, revision: revisionIn(before) }] }),
@@ -133,7 +136,9 @@ test("leads from a search to a page and a record, which can both be changed", as
       },
     ],
   });
-  expect((await service.getRecord("decisions", "refund-time"))?.data).toEqual(
+  expect(
+    (await useCases.readContent.getRecord("decisions", "refund-time"))?.data,
+  ).toEqual(
     expect.objectContaining({
       verdict: "One week.",
       title: "Time of a refund",
@@ -184,7 +189,7 @@ test("says clearly that there is nothing", async () => {
 
 test("shows the first of a long list, and how to get the rest or a part", async () => {
   for (let i = 1; i <= 120; i++) {
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "sources",
       {
         title: `Source ${i} ${"about refunds ".repeat(8)}`,

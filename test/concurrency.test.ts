@@ -2,13 +2,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { WorkspaceLock } from "../src/infrastructure/adapters/persistence/workspace-lock.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { Signal } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 
@@ -21,17 +21,18 @@ afterEach(async () => {
 function openWorkspace(dir: string) {
   const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(repo, events, {
-    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
-  });
-  return { dir, repo, events, service };
+  const useCases = createTestUseCases(repo, events);
+  return { dir, repo, events, useCases };
 }
 
 async function makeWorkspace() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-concurrency-"));
   dirs.push(dir);
   const ws = openWorkspace(dir);
-  await ws.service.createInitiative({ title: "Test", goal: "Concurrency" });
+  await ws.useCases.manageInitiatives.createInitiative({
+    title: "Test",
+    goal: "Concurrency",
+  });
   return ws;
 }
 
@@ -61,55 +62,63 @@ const pageInput = {
 
 describe("signal claims", () => {
   test("an abandoned claim is offered again and the old agent cannot complete it", async () => {
-    const { service } = await makeWorkspace();
-    const { id } = await service.emitSignal(signalInput);
+    const { useCases } = await makeWorkspace();
+    const { id } = await useCases.sendSignal.send(signalInput);
 
-    const first = await service.claimNextSignal(undefined, 400);
+    const first = await useCases.claimTasks.claimNext(undefined, 400);
     expect(first?.signal.id).toBe(id);
-    expect(await service.claimNextSignal()).toBeNull();
+    expect(await useCases.claimTasks.claimNext()).toBeNull();
 
     await Bun.sleep(450);
-    const second = await service.claimNextSignal();
+    const second = await useCases.claimTasks.claimNext();
     expect(second?.signal.id).toBe(id);
     expect(second?.signal.claimId).not.toBe(first?.signal.claimId as string);
     expect(second?.signal.claimedAt).toBe(first?.signal.claimedAt as string);
 
     await expect(
-      service.finishSignal(id, "late", first?.signal.claimId),
+      useCases.finishTasks.finishSignal(id, "late", first?.signal.claimId),
     ).rejects.toThrow("no longer valid");
-    const done = await service.finishSignal(id, "done", second?.signal.claimId);
+    const done = await useCases.finishTasks.finishSignal(
+      id,
+      "done",
+      second?.signal.claimId,
+    );
     expect(done.status).toBe("done");
     expect(done.summary).toBe("done");
   });
 
   test("renewing keeps a claim, releasing returns it, and finishing still works without a claim", async () => {
-    const { service } = await makeWorkspace();
-    const { id } = await service.emitSignal(signalInput);
-    const first = await service.claimNextSignal(undefined, 20);
-    await service.renewSignalClaim(id, first?.signal.claimId as string);
+    const { useCases } = await makeWorkspace();
+    const { id } = await useCases.sendSignal.send(signalInput);
+    const first = await useCases.claimTasks.claimNext(undefined, 20);
+    await useCases.claimTasks.renew(id, first?.signal.claimId as string);
     await Bun.sleep(40);
-    expect(await service.claimNextSignal()).toBeNull();
+    expect(await useCases.claimTasks.claimNext()).toBeNull();
 
-    await service.releaseSignal(id);
+    await useCases.claimTasks.release(id);
     await expect(
-      service.renewSignalClaim(id, first?.signal.claimId as string),
+      useCases.claimTasks.renew(id, first?.signal.claimId as string),
     ).rejects.toThrow("no longer valid");
-    expect((await service.claimNextSignal())?.signal.id).toBe(id);
-    expect((await service.finishSignal(id, "ok")).status).toBe("done");
-    await expect(service.releaseSignal(id)).rejects.toThrow("already done");
+    expect((await useCases.claimTasks.claimNext())?.signal.id).toBe(id);
+    expect((await useCases.finishTasks.finishSignal(id, "ok")).status).toBe(
+      "done",
+    );
+    await expect(useCases.claimTasks.release(id)).rejects.toThrow(
+      "already done",
+    );
   });
 
   test("nobody changes a signal through the address of another initiative", async () => {
-    const { dir, repo, events, service } = await makeWorkspace();
-    const { id: here } = await service.getInitiative();
-    const { id: ready } = await service.emitSignal(signalInput);
-    const { id: running } = await service.emitSignal(signalInput);
-    const { id: failed } = await service.emitSignal(signalInput);
+    const { dir, repo, events, useCases } = await makeWorkspace();
+    const { id: here } = await useCases.manageInitiatives.getInitiative();
+    const { id: ready } = await useCases.sendSignal.send(signalInput);
+    const { id: running } = await useCases.sendSignal.send(signalInput);
+    const { id: failed } = await useCases.sendSignal.send(signalInput);
     const end = async (id: string, result: "failed" | null) => {
-      const claimed = await service.claimNextSignal();
+      const claimed = await useCases.claimTasks.claimNext();
       expect(claimed?.signal.id).toBe(id);
       if (!claimed || !result) return;
-      await service.finishTasks({
+      await useCases.finishTasks.finish({
         taskIds: claimed.tasks.map((t) => t.id),
         claimId: claimed.claimId,
         result,
@@ -120,10 +129,13 @@ describe("signal claims", () => {
     await end(ready, null);
     await end(running, null);
     await end(failed, "failed");
-    await service.releaseSignal(ready);
-    const other = await service.createInitiative({ title: "Other", goal: "" });
+    await useCases.claimTasks.release(ready);
+    const other = await useCases.manageInitiatives.createInitiative({
+      title: "Other",
+      goal: "",
+    });
     const { app } = await createAtelierAppWithExtensions({
-      service,
+      useCases,
       events,
       workspaceDir: dir,
       port: 0,
@@ -163,11 +175,14 @@ describe("signal claims", () => {
   });
 
   test("without a claim, the CLI finishes and releases only what is in the initiative", async () => {
-    const { dir, service } = await makeWorkspace();
-    const { id: here } = await service.getInitiative();
-    const { id } = await service.emitSignal(signalInput);
-    const claimed = await service.claimNextSignal();
-    await service.createInitiative({ title: "Other", goal: "" });
+    const { dir, useCases } = await makeWorkspace();
+    const { id: here } = await useCases.manageInitiatives.getInitiative();
+    const { id } = await useCases.sendSignal.send(signalInput);
+    const claimed = await useCases.claimTasks.claimNext();
+    await useCases.manageInitiatives.createInitiative({
+      title: "Other",
+      goal: "",
+    });
     const release = ["signal", "release", id];
     const finish = ["signal", "finish", id, "--summary", "Done"];
     for (const args of [release, finish]) {
@@ -179,10 +194,10 @@ describe("signal claims", () => {
     expect((await cli(dir, ...release, ...named)).code).toBe(0);
     expect((await cli(dir, ...finish, ...named)).code).toBe(0);
     // The claim is enough.
-    const again = await service.inInitiative(here, () =>
-      service.emitSignal(signalInput),
+    const again = await useCases.contentChanges.inInitiative(here, () =>
+      useCases.sendSignal.send(signalInput),
     );
-    const next = await service.claimNextSignal();
+    const next = await useCases.claimTasks.claimNext();
     expect(next?.signal.id).toBe(again.id);
     expect(next?.claimId).not.toBe(claimed?.claimId);
     const claim = ["--claim", next?.claimId ?? ""];
@@ -191,13 +206,13 @@ describe("signal claims", () => {
   }, 20_000);
 
   test("listeners in separate processes never claim the same signal", async () => {
-    const { dir, service } = await makeWorkspace();
-    const { id } = await service.getInitiative();
+    const { dir, useCases } = await makeWorkspace();
+    const { id } = await useCases.manageInitiatives.getInitiative();
     const listeners = Array.from({ length: 4 }, () =>
       cli(dir, "listen", "--agent", "tester", "--initiative", id, "--once"),
     );
     const emitted = await Promise.all(
-      Array.from({ length: 4 }, () => service.emitSignal(signalInput)),
+      Array.from({ length: 4 }, () => useCases.sendSignal.send(signalInput)),
     );
     const claimed = (await Promise.all(listeners)).map(
       (r) => (JSON.parse(r.stdout) as Signal).id,
@@ -208,29 +223,29 @@ describe("signal claims", () => {
 
 describe("concurrent writes", () => {
   test("comments added while signals are finished are kept", async () => {
-    const { dir, service } = await makeWorkspace();
-    const other = openWorkspace(dir).service;
-    const { id } = await service.emitSignal(signalInput);
+    const { dir, useCases } = await makeWorkspace();
+    const other = openWorkspace(dir).useCases;
+    const { id } = await useCases.sendSignal.send(signalInput);
     const added = await Promise.all([
       ...Array.from({ length: 15 }, (_, i) =>
-        (i % 2 ? service : other).addComment({
+        (i % 2 ? useCases : other).comments.addComment({
           phase: "discover",
           target,
           body: `Comment ${i}`,
         }),
       ),
-      other.finishSignal(id, "done"),
+      other.finishTasks.finishSignal(id, "done"),
     ]);
     const kept = new Set(
-      (await service.getSnapshot()).comments.map((c) => c.id),
+      (await useCases.readSnapshot.getSnapshot()).comments.map((c) => c.id),
     );
     for (const item of added.slice(0, 15)) expect(kept.has(item.id)).toBe(true);
   });
 
   test("patches from separate processes are all applied", async () => {
-    const { dir, service } = await makeWorkspace();
+    const { dir, useCases } = await makeWorkspace();
     const names = ["a", "b", "c", "d", "e"];
-    await service.upsertPage({
+    await useCases.savePage.upsertPage({
       ...pageInput,
       body: names.map((n) => `todo-${n}`).join("\n\n"),
     });
@@ -249,27 +264,27 @@ describe("concurrent writes", () => {
       ),
     );
     expect(results.map((r) => r.code)).toEqual([0, 0, 0, 0, 0]);
-    expect((await service.getPage("p"))?.body).toBe(
+    expect((await useCases.readContent.getPage("p"))?.body).toBe(
       names.map((n) => `done-${n}`).join("\n\n"),
     );
   }, 20_000);
 
   test("a write based on an old revision is rejected and saves nothing", async () => {
-    const { dir, service } = await makeWorkspace();
-    await service.upsertPage({ ...pageInput, body: "one" });
-    const read = await service.getPage("p");
+    const { dir, useCases } = await makeWorkspace();
+    await useCases.savePage.upsertPage({ ...pageInput, body: "one" });
+    const read = await useCases.readContent.getPage("p");
     const ifRevision = read?.revision as string;
-    const saved = await service.upsertPage({
+    const saved = await useCases.savePage.upsertPage({
       ...pageInput,
       body: "two",
       ifRevision,
     });
-    expect((await service.getPage("p"))?.revision).toBe(
+    expect((await useCases.readContent.getPage("p"))?.revision).toBe(
       saved.revision as string,
     );
 
     await expect(
-      service.upsertPage({ ...pageInput, body: "lost", ifRevision }),
+      useCases.savePage.upsertPage({ ...pageInput, body: "lost", ifRevision }),
     ).rejects.toThrow("changed since revision");
     const viaCli = await cli(
       dir,
@@ -284,20 +299,20 @@ describe("concurrent writes", () => {
       ifRevision,
     );
     expect(viaCli.code).not.toBe(0);
-    expect((await service.getPage("p"))?.body).toBe("two");
+    expect((await useCases.readContent.getPage("p"))?.body).toBe("two");
 
-    const rec = await service.upsertRecord("glossary", {
+    const rec = await useCases.saveRecord.upsertRecord("glossary", {
       id: "t",
       term: "T",
       definition: "one",
     });
-    await service.upsertRecord("glossary", {
+    await useCases.saveRecord.upsertRecord("glossary", {
       id: "t",
       term: "T",
       definition: "two",
     });
     await expect(
-      service.upsertRecord(
+      useCases.saveRecord.upsertRecord(
         "glossary",
         { id: "t", term: "T", definition: "lost" },
         "t",
@@ -305,9 +320,9 @@ describe("concurrent writes", () => {
       ),
     ).rejects.toThrow("changed since revision");
 
-    await service.deletePage("p");
+    await useCases.savePage.deletePage("p");
     await expect(
-      service.upsertPage({
+      useCases.savePage.upsertPage({
         ...pageInput,
         body: "back",
         ifRevision: saved.revision as string,
@@ -316,15 +331,18 @@ describe("concurrent writes", () => {
   }, 20_000);
 
   test("the HTTP API answers 409 with the current revision", async () => {
-    const { dir, events, service } = await makeWorkspace();
+    const { dir, events, useCases } = await makeWorkspace();
     const { app } = await createAtelierAppWithExtensions({
-      service,
+      useCases,
       events,
       workspaceDir: dir,
       port: 0,
       selfDev: false,
     });
-    const page = await service.upsertPage({ ...pageInput, body: "one" });
+    const page = await useCases.savePage.upsertPage({
+      ...pageInput,
+      body: "one",
+    });
     const save = (revision: string, body: string) =>
       app.request("/api/initiatives/test/pages", {
         method: "POST",
@@ -336,11 +354,11 @@ describe("concurrent writes", () => {
     expect(conflict.status).toBe(409);
     expect(
       ((await conflict.json()) as { currentRevision: string }).currentRevision,
-    ).toBe((await service.getPage("p"))?.revision as string);
+    ).toBe((await useCases.readContent.getPage("p"))?.revision as string);
   });
 
   test("the lock is released when its holder is killed, and saves leave no temporary files", async () => {
-    const { dir, service } = await makeWorkspace();
+    const { dir, useCases } = await makeWorkspace();
     const path = join(dir, ".local", "write.lock");
     const holder = Bun.spawn(
       [
@@ -357,7 +375,7 @@ describe("concurrent writes", () => {
     ).rejects.toThrow("Timed out");
     holder.kill("SIGKILL");
     await holder.exited;
-    await service.upsertPage({ ...pageInput, body: "after crash" });
+    await useCases.savePage.upsertPage({ ...pageInput, body: "after crash" });
 
     const files = await readdir(dir, { recursive: true });
     expect(files.filter((f) => f.endsWith(".tmp"))).toEqual([]);

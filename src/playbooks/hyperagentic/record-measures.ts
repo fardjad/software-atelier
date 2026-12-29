@@ -14,7 +14,7 @@ const editorInput = z.object({
 
 export function registerMeasureRoutes({
   router,
-  service,
+  atelier,
 }: PlaybookServerContext) {
   router.put("/impact", async (c) => {
     const input = editorInput.safeParse(await c.req.json().catch(() => null));
@@ -27,9 +27,9 @@ export function registerMeasureRoutes({
       return c.json({ error: "Each measure needs a distinct id." }, 400);
     }
 
-    return service.runExclusive(async () => {
-      const current = await service.listRecords("measures");
-      const assessment = await service.getRecord("assessment", "default");
+    return atelier.runExclusive(async () => {
+      const current = (await atelier.getSnapshot()).records.measures ?? [];
+      const assessment = await atelier.getRecord("assessment", "default");
       if (
         assessment?.revision !== revisions.assessment ||
         current.length !== Object.keys(revisions.measures).length ||
@@ -51,7 +51,7 @@ export function registerMeasureRoutes({
         return c.json({ error: `Invalid new measure id: ${invalid.id}` }, 400);
       }
       for (const { id } of measures) {
-        if (!previous.has(id) && (await service.getRecord("measures", id))) {
+        if (!previous.has(id) && (await atelier.getRecord("measures", id))) {
           return c.json(
             { error: `The measure id ${id} is already in use.` },
             409,
@@ -65,17 +65,17 @@ export function registerMeasureRoutes({
           !parsed.success ||
           JSON.stringify(parsed.data) !== JSON.stringify(measure)
         ) {
-          await service.upsertRecord("measures", measure, measure.id);
+          await atelier.upsertRecord("measures", measure, measure.id);
         }
       }
       for (const { id } of current) {
-        if (!ids.has(id)) await service.deleteRecord("measures", id);
+        if (!ids.has(id)) await atelier.deleteRecord("measures", id);
       }
       if (
         assessment?.data.summary !== summary ||
         assessment?.data.outcome !== outcome
       ) {
-        await service.upsertRecord("assessment", {
+        await atelier.upsertRecord("assessment", {
           summary,
           ...(outcome ? { outcome } : {}),
         });

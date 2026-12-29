@@ -77,7 +77,7 @@ async function start(
     ),
   ]);
   await symlink(join(project, ".env"), join(project, "harmless.txt"));
-  await web.user.changeSharedSettings(["editor"], () => settings);
+  await web.user.manageRoles.changeSharedSettings(["editor"], () => settings);
   const trustFile = join(home, "trusted.json");
   if (trusted) {
     await (await openProjectTrust(project, trustFile)).answer(true);
@@ -224,7 +224,7 @@ describe("what an instance gets", () => {
       );
       await web.setServer("codemode");
       for (let i = 1; i <= 100; i++) {
-        await web.user.upsertRecord(
+        await web.user.saveRecord.upsertRecord(
           "sources",
           {
             title: `Source ${i} ${"with a long title ".repeat(8)}`,
@@ -373,14 +373,14 @@ describe("the project and the code", () => {
     const { instance, logged } = web.connect({}, undefined, undefined, {
       appUrl: "http://localhost:4173",
     });
-    await web.user.addComment({
+    await web.user.comments.addComment({
       phase: "discover",
       target: { kind: "ui-element", id: "header" },
       body: "Make it blue",
       author: "human",
       context: { phase: "discover", selfDev: true },
     });
-    await web.user.sendQueuedComments("self-dev");
+    await web.user.comments.sendQueuedComments("self-dev");
     const implementer = await instance();
     const prompt = await until("task", () => implementer.prompt());
     expect(implementer.setup.role.id).toBe("implementer");

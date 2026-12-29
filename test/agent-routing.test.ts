@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
@@ -13,6 +12,7 @@ import {
 } from "../src/model/index.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -36,21 +36,21 @@ async function setup() {
   dirs.push(dir);
   const events = new InMemoryEventBus();
   const open = (origin: "browser" | "cli" = "browser") =>
-    new AtelierService(
+    createTestUseCases(
       new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
       events,
-      { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin },
+      { origin },
     );
-  const service = open();
-  await service.createInitiative({ title: "A" });
+  const useCases = open();
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
   const { app } = await createAtelierAppWithExtensions({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
     selfDev: false,
   });
-  const { initiative: first } = await service.getSnapshot();
+  const { initiative: first } = await useCases.readSnapshot.getSnapshot();
   const home = first.id;
 
   /** Says which agents run, as a controller would. */
@@ -58,7 +58,7 @@ async function setup() {
     agents: readonly string[] = ALL,
     { instances = ALL, noModel = "", ttl = 60_000, initiative = first } = {},
   ) =>
-    service.setActiveAgents(
+    useCases.manageInstances.setActiveAgents(
       localNameOf(initiative),
       {
         roles: agents.map((id) => ({
@@ -75,7 +75,7 @@ async function setup() {
     initiative = home,
     claimForMs?: number,
   ) => {
-    const work = await service.claimNextSignal(
+    const work = await useCases.claimTasks.claimNext(
       undefined,
       claimForMs,
       undefined,
@@ -90,7 +90,7 @@ async function setup() {
         index?: number,
         waitsFor?: string,
       ) =>
-        service.finishTasks({
+        useCases.finishTasks.finish({
           taskIds: work.tasks
             .filter((_, i) => index === undefined || i === index)
             .map((t) => t.id),
@@ -104,7 +104,7 @@ async function setup() {
     };
   };
   const send = (...tasks: readonly (Partial<NewTask> & object)[]) =>
-    service.emitSignal({
+    useCases.sendSignal.send({
       tasks: tasks.map((task, i) => ({
         action: "comment",
         phase: "plan",
@@ -113,7 +113,7 @@ async function setup() {
       })),
     });
   const savePlan = (steps: readonly object[], archivedSteps: object[] = []) =>
-    service.upsertRecord("plan", {
+    useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: steps.map((s) => ({
         title: `Step ${(s as { id: string }).id}`,
@@ -142,16 +142,18 @@ async function setup() {
     };
   };
   const steps = async () => {
-    const data = (await service.getRecord("plan", "default"))
+    const data = (await useCases.readContent.getRecord("plan", "default"))
       ?.data as unknown as ExecutablePlan;
     return Object.fromEntries(
       data.steps.map((s) => [s.id, `${s.status}: ${s.note ?? ""}`]),
     );
   };
   const holdups = async () =>
-    Object.values((await service.getSnapshot()).taskHoldups ?? {});
+    Object.values(
+      (await useCases.readSnapshot.getSnapshot()).taskHoldups ?? {},
+    );
   return {
-    service,
+    useCases,
     open,
     home,
     activate,
@@ -206,10 +208,14 @@ describe("which agent gets a task", () => {
   });
 
   test("an answer goes back to an agent of the user, if that one asked", async () => {
-    const { activate, claim, open, plan, service } = await setup();
+    const { activate, claim, open, plan, useCases } = await setup();
     await activate();
-    const ask = (id: string, by = service) =>
-      by.upsertRecord("questions", { title: id, askedIn: "browser" }, id);
+    const ask = (id: string, by = useCases) =>
+      by.saveRecord.upsertRecord(
+        "questions",
+        { title: id, askedIn: "browser" },
+        id,
+      );
     const answer = async (id: string) =>
       expect(
         (await plan("POST", `questions/${id}/answer`, { freeText: "Yes" }))
@@ -217,9 +223,9 @@ describe("which agent gets a task", () => {
       ).toBe(200);
 
     await ask("from-outside", open("cli"));
-    await service.asAgent(() => ask("from-inside"));
+    await useCases.contentChanges.asAgent(() => ask("from-inside"));
     // Saving it again does not change who asked.
-    await service.asAgent(() => ask("from-outside"));
+    await useCases.contentChanges.asAgent(() => ask("from-outside"));
     await answer("from-outside");
     expect(await claim("architect")).toBeNull();
     const own = await claim();
@@ -233,11 +239,11 @@ describe("which agent gets a task", () => {
   });
 
   test("an answer that only selects an option goes to a cheaper agent", async () => {
-    const { activate, claim, plan, service } = await setup();
+    const { activate, claim, plan, useCases } = await setup();
     await activate();
     const answer = async (id: string, body: object) => {
-      await service.asAgent(() =>
-        service.upsertRecord(
+      await useCases.contentChanges.asAgent(() =>
+        useCases.saveRecord.upsertRecord(
           "questions",
           { title: id, options: [{ id: "yes", label: "Yes" }] },
           id,
@@ -269,7 +275,7 @@ describe("which agent gets a task", () => {
   });
 
   test("two agents share a signal, and each gets its own tasks", async () => {
-    const { activate, claim, send, service } = await setup();
+    const { activate, claim, send, useCases } = await setup();
     await activate();
     const target = { kind: "page", id: "goals" };
     await send(
@@ -285,7 +291,9 @@ describe("which agent gets a task", () => {
     expect(await claim("editor")).toBeNull();
     await editor?.finish();
     await architect?.finish();
-    expect((await service.getSnapshot()).signals[0]?.status).toBe("done");
+    expect((await useCases.readSnapshot.getSnapshot()).signals[0]?.status).toBe(
+      "done",
+    );
   });
 
   test("without a controller, the external agent gets everything", async () => {
@@ -308,7 +316,7 @@ describe("which agent gets a task", () => {
   });
 
   test("the external agent gets what is left while a controller runs", async () => {
-    const { activate, claim, savePlan, execute, send, open, service } =
+    const { activate, claim, savePlan, execute, send, open, useCases } =
       await setup();
     await activate(["editor"]);
     await savePlan([{ id: "a" }, { id: "b", role: "implementer" }]);
@@ -321,9 +329,12 @@ describe("which agent gets a task", () => {
 
     // The web app restarts, and the entry it saved is still valid.
     const restarted = open();
-    expect(await restarted.claimNextSignal()).toBeNull();
-    const { initiative } = await service.getSnapshot();
-    await restarted.setActiveAgents(localNameOf(initiative), null);
+    expect(await restarted.claimTasks.claimNext()).toBeNull();
+    const { initiative } = await useCases.readSnapshot.getSnapshot();
+    await restarted.manageInstances.setActiveAgents(
+      localNameOf(initiative),
+      null,
+    );
     expect((await claim())?.ids).toEqual(["for the editor"]);
   });
 
@@ -351,7 +362,7 @@ describe("agents that the user runs", () => {
   /** An agent with a listener that says who it is. */
   const setupOwn = async () => {
     const all = await setup();
-    const { service, home } = all;
+    const { useCases, home } = all;
     const listen = (
       id: string,
       can?: readonly string[],
@@ -359,7 +370,7 @@ describe("agents that the user runs", () => {
       target?: "workspace" | "self-dev",
       initiativeId = home,
     ) =>
-      service.announceExternalAgent(
+      useCases.manageExternalAgents.announceExternalAgent(
         {
           id,
           initiativeId,
@@ -375,7 +386,7 @@ describe("agents that the user runs", () => {
       claimForMs?: number,
       initiativeId = home,
     ) => {
-      const work = await service.claimNextSignal(
+      const work = await useCases.claimTasks.claimNext(
         undefined,
         claimForMs,
         undefined,
@@ -390,7 +401,7 @@ describe("agents that the user runs", () => {
       return {
         ids: work.tasks.map(nameOf),
         finish: (options: { waitsFor?: string } = {}) =>
-          service.finishTasks({
+          useCases.finishTasks.finish({
             taskIds: work.tasks.map((t) => t.id),
             claimId: work.claimId,
             result: options.waitsFor ? "waiting" : "done",
@@ -402,7 +413,9 @@ describe("agents that the user runs", () => {
       };
     };
     const statusOf = async (id: string) =>
-      (await service.listExternalAgents()).find((a) => a.id === id)?.status;
+      (await useCases.manageExternalAgents.listExternalAgents()).find(
+        (a) => a.id === id,
+      )?.status;
     return { ...all, listen, claimAs, statusOf };
   };
 
@@ -423,7 +436,7 @@ describe("agents that the user runs", () => {
   });
 
   test("another choice ends a claim that ran out, but only on that task", async () => {
-    const { service, claimAs, listen, send } = await setupOwn();
+    const { useCases, claimAs, listen, send } = await setupOwn();
     await listen("first");
     await listen("other");
     const signal = await send(
@@ -431,23 +444,23 @@ describe("agents that the user runs", () => {
       { message: "b", chosenAgent: "first" },
     );
     expect((await claimAs("first", undefined, 20))?.ids).toEqual(["a", "b"]);
-    const { signals } = await service.getSnapshot();
+    const { signals } = await useCases.readSnapshot.getSnapshot();
     const [a, b] = signals.find((s) => s.id === signal.id)?.tasks ?? [];
     await Bun.sleep(40);
-    await service.chooseTaskAgent(signal.id, a?.id ?? "", "other");
+    await useCases.sendSignal.chooseTaskAgent(signal.id, a?.id ?? "", "other");
     const claimId = b?.claimId ?? "";
     // "other" has not taken it yet.
-    await service.renewSignalClaim(signal.id, claimId);
+    await useCases.claimTasks.renew(signal.id, claimId);
     const done = { claimId, result: "done", summary: "Late" } as const;
     await expect(
-      service.finishTasks({ ...done, taskIds: [a?.id ?? ""] }),
+      useCases.finishTasks.finish({ ...done, taskIds: [a?.id ?? ""] }),
     ).rejects.toThrow("does not hold task");
-    await service.finishTasks({ ...done, taskIds: [b?.id ?? ""] });
+    await useCases.finishTasks.finish({ ...done, taskIds: [b?.id ?? ""] });
     expect((await claimAs("other"))?.ids).toEqual(["a"]);
   });
 
   test("a task waits for an agent that is not there, until you choose another", async () => {
-    const { activate, claimAs, listen, send, service, holdups } =
+    const { activate, claimAs, listen, send, useCases, holdups } =
       await setupOwn();
     await listen("claude", undefined, -1);
     await listen("other");
@@ -459,12 +472,12 @@ describe("agents that the user runs", () => {
     expect(await claimAs("other")).toBeNull();
 
     const task = signal.tasks[0]?.id ?? "";
-    await service.chooseTaskAgent(signal.id, task, "other");
+    await useCases.sendSignal.chooseTaskAgent(signal.id, task, "other");
     expect(await holdups()).toEqual([]);
     expect(await claimAs("other")).not.toBeNull();
-    await expect(service.chooseTaskAgent(signal.id, task, "")).rejects.toThrow(
-      "already started",
-    );
+    await expect(
+      useCases.sendSignal.chooseTaskAgent(signal.id, task, ""),
+    ).rejects.toThrow("already started");
   });
 
   test("a task also waits for a built-in agent that you chose and that does not run", async () => {
@@ -503,7 +516,7 @@ describe("agents that the user runs", () => {
   });
 
   test("a missing role clears when you choose an agent or give an agent the role", async () => {
-    const { claimAs, listen, send, service } = await setupOwn();
+    const { claimAs, listen, send, useCases } = await setupOwn();
     await listen("claude", ["engineer"]);
     const chosen = await send({
       action: "comment",
@@ -511,12 +524,20 @@ describe("agents that the user runs", () => {
     });
     const [chosenTask] = chosen.tasks;
     if (!chosenTask) throw new Error("Missing comment task");
-    expect((await service.getSnapshot()).taskMissingRoles).toEqual({
+    expect(
+      (await useCases.readSnapshot.getSnapshot()).taskMissingRoles,
+    ).toEqual({
       [chosenTask.id]: "editor",
     });
     expect(await claimAs("claude", ["engineer"])).toBeNull();
-    await service.chooseTaskAgent(chosen.id, chosenTask.id, "claude");
-    expect((await service.getSnapshot()).taskMissingRoles).toBeUndefined();
+    await useCases.sendSignal.chooseTaskAgent(
+      chosen.id,
+      chosenTask.id,
+      "claude",
+    );
+    expect(
+      (await useCases.readSnapshot.getSnapshot()).taskMissingRoles,
+    ).toBeUndefined();
     const first = await claimAs("claude", ["engineer"]);
     expect(first?.ids).toEqual(["Choose an agent"]);
     await first?.finish();
@@ -527,16 +548,20 @@ describe("agents that the user runs", () => {
     });
     const [reassignedTask] = reassigned.tasks;
     if (!reassignedTask) throw new Error("Missing comment task");
-    expect((await service.getSnapshot()).taskMissingRoles).toEqual({
+    expect(
+      (await useCases.readSnapshot.getSnapshot()).taskMissingRoles,
+    ).toEqual({
       [reassignedTask.id]: "editor",
     });
-    await service.changeExternalAgent("claude", {
+    await useCases.manageExternalAgents.changeExternalAgent("claude", {
       name: "CLAUDE",
       roles: ["editor"],
     });
     const listener = await listen("claude", ["engineer"]);
     expect(listener.roles).toEqual(["editor"]);
-    expect((await service.getSnapshot()).taskMissingRoles).toBeUndefined();
+    expect(
+      (await useCases.readSnapshot.getSnapshot()).taskMissingRoles,
+    ).toBeUndefined();
     expect((await claimAs("claude", listener.roles))?.ids).toEqual([
       "Give the role",
     ]);
@@ -584,55 +609,63 @@ describe("agents that the user runs", () => {
   });
 
   test("a reply and an answer go back to the agent that had them", async () => {
-    const { activate, claim, claimAs, listen, service, plan } =
+    const { activate, claim, claimAs, listen, useCases, plan } =
       await setupOwn();
     await activate();
     await listen("claude");
-    const { id } = await service.addComment({
+    const { id } = await useCases.comments.addComment({
       phase: "plan",
       target: { kind: "page", id: "goals" },
       body: "First",
       author: "human",
       agent: "claude",
     });
-    await service.sendQueuedComments();
-    await service.upsertRecord("questions", { title: "Which?" }, "which");
+    await useCases.comments.sendQueuedComments();
+    await useCases.saveRecord.upsertRecord(
+      "questions",
+      { title: "Which?" },
+      "which",
+    );
     await (await claimAs("claude"))?.finish({ waitsFor: "which" });
     await plan("POST", "questions/which/answer", { freeText: "This" });
     expect(await claim("editor")).toBeNull();
     await (await claimAs("claude"))?.finish();
 
-    await service.replyToComment(id, { body: "Second" });
-    await service.sendQueuedComments();
+    await useCases.comments.replyToComment(id, { body: "Second" });
+    await useCases.comments.sendQueuedComments();
     expect(await claim("editor")).toBeNull();
     expect(await claimAs("claude")).not.toBeNull();
   });
 
   test("the instance that asked gets the answer, also if another agent had the thread", async () => {
-    const { activate, claim, claimAs, listen, service, plan } =
+    const { activate, claim, claimAs, listen, useCases, plan } =
       await setupOwn();
     await activate();
     await listen("claude");
-    const { id } = await service.addComment({
+    const { id } = await useCases.comments.addComment({
       phase: "plan",
       target: { kind: "page", id: "goals" },
       body: "First",
       author: "human",
       agent: "claude",
     });
-    await service.sendQueuedComments();
+    await useCases.comments.sendQueuedComments();
     await (await claimAs("claude"))?.finish();
     await listen("claude", undefined, -1);
-    await service.replyToComment(id, { body: "Second" });
-    await service.sendQueuedComments();
-    await service.upsertRecord("questions", { title: "Which?" }, "which");
+    await useCases.comments.replyToComment(id, { body: "Second" });
+    await useCases.comments.sendQueuedComments();
+    await useCases.saveRecord.upsertRecord(
+      "questions",
+      { title: "Which?" },
+      "which",
+    );
     await (await claim("editor"))?.finish("waiting", undefined, "which");
     await listen("claude");
     await plan("POST", "questions/which/answer", { freeText: "This" });
 
-    const signal = (await service.getSnapshot()).signals.at(-1);
+    const signal = (await useCases.readSnapshot.getSnapshot()).signals.at(-1);
     await expect(
-      service.chooseTaskAgent(
+      useCases.sendSignal.chooseTaskAgent(
         signal?.id ?? "",
         signal?.tasks?.[0]?.id ?? "",
         "claude",
@@ -643,7 +676,7 @@ describe("agents that the user runs", () => {
   });
 
   test("you can choose another agent if the one you chose dies", async () => {
-    const { claimAs, listen, send, service, holdups } = await setupOwn();
+    const { claimAs, listen, send, useCases, holdups } = await setupOwn();
     const signal = await send({ chosenAgent: "claude" });
     expect(await claimAs("claude", undefined, -1)).not.toBeNull();
     await listen("other");
@@ -651,7 +684,7 @@ describe("agents that the user runs", () => {
       "Waits for claude, which is not listening",
     ]);
     const task = signal.tasks[0]?.id ?? "";
-    await service.chooseTaskAgent(signal.id, task, "other");
+    await useCases.sendSignal.chooseTaskAgent(signal.id, task, "other");
     expect(await claimAs("other")).not.toBeNull();
   });
 
@@ -665,7 +698,7 @@ describe("agents that the user runs", () => {
   });
 
   test("the user can change its name and roles", async () => {
-    const { api, claimAs, listen, savePlan, execute, send, service, holdups } =
+    const { api, claimAs, listen, savePlan, execute, send, useCases, holdups } =
       await setupOwn();
     await listen("critic", ["reviewer"]);
     await savePlan([{ id: "a", role: "implementer" }]);
@@ -676,7 +709,7 @@ describe("agents that the user runs", () => {
     expect((await change("Maker", ["implementer"])).status).toBe(200);
     // Its listener still runs with the old command, and says the same as before.
     const agent = async () =>
-      (await service.getSnapshot()).agents?.external?.[0];
+      (await useCases.readSnapshot.getSnapshot()).agents?.external?.[0];
     await listen("critic", ["reviewer"]);
     expect(await agent()).toMatchObject({
       id: "critic",
@@ -688,11 +721,11 @@ describe("agents that the user runs", () => {
     await work?.finish();
 
     // The next command has the change, and an old one still does not undo it.
-    const [home] = (await service.listExternalAgents()).map(
-      (a) => a.initiativeId,
-    );
+    const [home] = (
+      await useCases.manageExternalAgents.listExternalAgents()
+    ).map((a) => a.initiativeId);
     const say = (name: string, roles: readonly string[]) =>
-      service.announceExternalAgent({
+      useCases.manageExternalAgents.announceExternalAgent({
         id: "critic",
         initiativeId: home ?? "",
         name,
@@ -721,19 +754,23 @@ describe("agents that the user runs", () => {
   });
 
   test("it only works for the initiative that it listens for", async () => {
-    const { claimAs, home, listen, send, service, holdups } = await setupOwn();
-    const other = await service.createInitiative({ title: "B" });
-    await service.openInitiative(home);
+    const { claimAs, home, listen, send, useCases, holdups } = await setupOwn();
+    const other = await useCases.manageInitiatives.createInitiative({
+      title: "B",
+    });
+    await useCases.manageInitiatives.openInitiative(home);
     await listen("claude", undefined, undefined, undefined, other.id);
     await send({ chosenAgent: "claude" });
     expect(await holdups()).toEqual([
       "Waits for claude, which is not listening",
     ]);
     expect(await claimAs("claude", undefined, undefined, other.id)).toBeNull();
-    expect((await service.getSnapshot()).agents?.external).toEqual([]);
+    expect(
+      (await useCases.readSnapshot.getSnapshot()).agents?.external,
+    ).toEqual([]);
     await listen("claude");
     expect(await claimAs("claude")).not.toBeNull();
-    const states = await service.listExternalAgents();
+    const states = await useCases.manageExternalAgents.listExternalAgents();
     expect(states.map((a) => [a.initiativeId, a.status])).toEqual([
       [other.id, "listening"],
       [home, "working"],
@@ -743,17 +780,19 @@ describe("agents that the user runs", () => {
     ).rejects.toThrow("not found");
 
     // An agent can finish its work if the initiative is deleted in the meantime.
-    const claimId = (await service.getSnapshot()).signals[0]?.tasks?.[0]
-      ?.claimId;
-    await service.deleteInitiative(home);
-    await service.stayForNext(claimId ?? "");
+    const claimId = (await useCases.readSnapshot.getSnapshot()).signals[0]
+      ?.tasks?.[0]?.claimId;
+    await useCases.manageInitiatives.deleteInitiative(home);
+    await useCases.manageExternalAgents.stayForNext(claimId ?? "");
     expect(
-      (await service.listExternalAgents()).map((a) => a.initiativeId),
+      (await useCases.manageExternalAgents.listExternalAgents()).map(
+        (a) => a.initiativeId,
+      ),
     ).toEqual([other.id]);
   });
 
   test("finishing a signal leaves the work of others alone", async () => {
-    const { claimAs, listen, send, service } = await setupOwn();
+    const { claimAs, listen, send, useCases } = await setupOwn();
     await listen("claude");
     await listen("other", ["reviewer"]);
     const signal = await send(
@@ -761,15 +800,17 @@ describe("agents that the user runs", () => {
       { message: "two", chosenAgent: "other" },
     );
     await claimAs("claude");
-    await service.finishSignal(signal.id, "Done");
+    await useCases.finishTasks.finishSignal(signal.id, "Done");
     const statuses = async () =>
-      (await service.getSnapshot()).signals[0]?.tasks?.map((t) => t.status);
+      (await useCases.readSnapshot.getSnapshot()).signals[0]?.tasks?.map(
+        (t) => t.status,
+      );
     expect(await statuses()).toEqual(["done", "ready"]);
     expect((await claimAs("other", ["reviewer"]))?.ids).toEqual(["two"]);
   });
 
   test("says who it is, and can be removed when it is gone", async () => {
-    const { listen, service, statusOf, api } = await setupOwn();
+    const { listen, useCases, statusOf, api } = await setupOwn();
     await expect(listen("Claude Code")).rejects.toThrow("Invalid agent");
     await expect(listen("editor")).rejects.toThrow("is a role in Atelier");
     await expect(listen("claude", ["dance"])).rejects.toThrow(
@@ -777,14 +818,16 @@ describe("agents that the user runs", () => {
     );
     await listen("claude");
     expect(await statusOf("claude")).toBe("listening");
-    await expect(service.forgetExternalAgent("claude")).rejects.toThrow(
-      "still there",
-    );
+    await expect(
+      useCases.manageExternalAgents.forgetExternalAgent("claude"),
+    ).rejects.toThrow("still there");
     await listen("claude", undefined, -1);
     expect(await statusOf("claude")).toBe("away");
     const res = await api("DELETE", "external-agents/claude");
     expect(res.status).toBe(200);
-    expect(await service.listExternalAgents()).toEqual([]);
+    expect(await useCases.manageExternalAgents.listExternalAgents()).toEqual(
+      [],
+    );
   });
 });
 
@@ -835,34 +878,44 @@ describe("the order of steps", () => {
   });
 
   test("steps on hold, removed, or cancelled skip what comes after", async () => {
-    const { activate, savePlan, execute, steps, plan, api, service } =
+    const { activate, savePlan, execute, steps, plan, api, useCases } =
       await setup();
     await activate();
     await savePlan(chain);
     await execute();
     await plan("PATCH", "plan/steps/a", { status: "on-hold" });
     expect((await steps()).c).toContain("needs");
-    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
+    expect(await useCases.readSignals.unfinishedOrigins("plan-step")).toEqual(
+      [],
+    );
 
     await plan("PATCH", "plan/steps/a", { status: "pending" });
     const { signal } = await execute();
     const first = `${signal?.id}.1`;
     await api("POST", `signals/${signal?.id}/cancel`, { taskId: first });
-    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
+    expect(await useCases.readSignals.unfinishedOrigins("plan-step")).toEqual(
+      [],
+    );
 
     await execute();
     await savePlan(chain.slice(1));
-    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
+    expect(await useCases.readSignals.unfinishedOrigins("plan-step")).toEqual(
+      [],
+    );
   });
 
   test("a waiting step keeps the ones after it waiting", async () => {
-    const { activate, claim, savePlan, execute, service } = await setup();
+    const { activate, claim, savePlan, execute, useCases } = await setup();
     await activate();
-    await service.upsertRecord("questions", { title: "Which?" }, "q");
+    await useCases.saveRecord.upsertRecord(
+      "questions",
+      { title: "Which?" },
+      "q",
+    );
     await savePlan(chain);
     await execute();
     await (await claim("implementer"))?.finish("waiting", undefined, "q");
-    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([
+    expect(await useCases.readSignals.unfinishedOrigins("plan-step")).toEqual([
       "a",
       "b",
       "c",
@@ -883,33 +936,37 @@ describe("the order of steps", () => {
   });
 
   test("no step is stuck if the external agent disappears with a plan", async () => {
-    const { claim, savePlan, execute, steps, service, plan } = await setup();
+    const { claim, savePlan, execute, steps, useCases, plan } = await setup();
     await savePlan(chain);
     await execute();
     const lost = await claim(undefined, undefined, 1);
     await Bun.sleep(5);
     // It reports back late, so it is still there and keeps the rest.
     const late = [lost?.signal.id ?? "", lost?.claimId ?? ""] as const;
-    await service.renewSignalClaim(...late);
+    await useCases.claimTasks.renew(...late);
     await lost?.finish("failed", 0);
     expect((await steps()).b).toBe("pending: ");
-    await service.releaseSignal(lost?.signal.id ?? "", lost?.claimId);
+    await useCases.claimTasks.release(lost?.signal.id ?? "", lost?.claimId);
     expect(await claim()).toBeNull();
     expect((await steps()).b).toContain("needs");
-    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
+    expect(await useCases.readSignals.unfinishedOrigins("plan-step")).toEqual(
+      [],
+    );
 
     // The same if its claim expires.
     await execute("a", "b", "c");
     await claim(undefined, undefined, 1);
     await Bun.sleep(5);
     await plan("PATCH", "plan/steps/a", { status: "on-hold" });
-    expect(await service.listUnfinishedOrigins("plan-step")).toEqual([]);
+    expect(await useCases.readSignals.unfinishedOrigins("plan-step")).toEqual(
+      [],
+    );
   });
 });
 
 describe("project files and pages", () => {
   test("only one claim changes project files, and research continues", async () => {
-    const { activate, claim, savePlan, execute, holdups, service } =
+    const { activate, claim, savePlan, execute, holdups, useCases } =
       await setup();
     await activate();
     await savePlan([
@@ -925,27 +982,38 @@ describe("project files and pages", () => {
     expect(await holdups()).toEqual(['Project files are in use by "Step a"']);
     // An agent that needs the files later has to wait as well.
     expect(
-      await service.setProjectPlace(researcher?.claimId ?? "", true),
+      await useCases.holdProjectFiles.setProjectPlace(
+        researcher?.claimId ?? "",
+        true,
+      ),
     ).toContain("Step a");
     await a?.finish();
     expect(
-      await service.setProjectPlace(researcher?.claimId ?? "", true),
+      await useCases.holdProjectFiles.setProjectPlace(
+        researcher?.claimId ?? "",
+        true,
+      ),
     ).toBeNull();
     expect(await claim("engineer")).toBeNull();
-    await service.setProjectPlace(researcher?.claimId ?? "", false);
+    await useCases.holdProjectFiles.setProjectPlace(
+      researcher?.claimId ?? "",
+      false,
+    );
     expect((await claim("engineer"))?.ids).toEqual(["b"]);
   });
 
   test("the place is shared by all initiatives and the external agent", async () => {
-    const { activate, claim, savePlan, execute, service, send, home } =
+    const { activate, claim, savePlan, execute, useCases, send, home } =
       await setup();
-    const other = await service.createInitiative({ title: "B" });
-    await service.openInitiative(home);
+    const other = await useCases.manageInitiatives.createInitiative({
+      title: "B",
+    });
+    await useCases.manageInitiatives.openInitiative(home);
     await activate();
     await activate(ALL, { initiative: other });
     await savePlan([{ id: "a", role: "implementer" }]);
     await execute();
-    await service.inInitiative(other.id, () =>
+    await useCases.contentChanges.inInitiative(other.id, () =>
       send({ action: "self-dev-edit", message: "elsewhere" }),
     );
     const a = await claim("implementer");
@@ -991,10 +1059,14 @@ describe("project files and pages", () => {
   });
 
   test("an agent that waits or still stops keeps its place", async () => {
-    const { activate, claim, savePlan, execute, service, plan, holdups } =
+    const { activate, claim, savePlan, execute, useCases, plan, holdups } =
       await setup();
     await activate();
-    await service.upsertRecord("questions", { title: "Which?" }, "q");
+    await useCases.saveRecord.upsertRecord(
+      "questions",
+      { title: "Which?" },
+      "q",
+    );
     await savePlan([
       { id: "a", role: "implementer" },
       { id: "b", role: "engineer" },
@@ -1014,22 +1086,22 @@ describe("project files and pages", () => {
     await execute();
     await activate();
     expect(await claim("implementer")).toBeNull();
-    await service.freePlaces(b?.tasks.map((t) => t.id) ?? []);
+    await useCases.manageInstances.freePlaces(b?.tasks.map((t) => t.id) ?? []);
     expect((await claim("implementer"))?.ids).toEqual(["c"]);
   });
 });
 
 test("finish and release without a claim leave built-in agents alone", async () => {
-  const { activate, claim, send, service } = await setup();
+  const { activate, claim, send, useCases } = await setup();
   await activate(["editor"]);
   const signal = await send(
     { message: "one" },
     { message: "two", action: "grill" },
   );
   const editor = await claim("editor");
-  await service.releaseSignal(signal.id);
-  await service.finishSignal(signal.id, "Done");
-  const tasks = (await service.getSnapshot()).signals[0]?.tasks;
+  await useCases.claimTasks.release(signal.id);
+  await useCases.finishTasks.finishSignal(signal.id, "Done");
+  const tasks = (await useCases.readSnapshot.getSnapshot()).signals[0]?.tasks;
   expect(tasks?.map((t) => t.status)).toEqual(["running", "done"]);
   await editor?.finish();
 });
@@ -1071,7 +1143,7 @@ describe("choosing an agent", () => {
   });
 
   test("a step goes to the chosen agent, and the plan does not say so", async () => {
-    const { activate, claim, savePlan, plan, service } = await setup();
+    const { activate, claim, savePlan, plan, useCases } = await setup();
     await activate();
     await savePlan([{ id: "a", role: "implementer" }]);
     await plan("POST", "plan/execute", { agents: { a: "architect" } });
@@ -1079,18 +1151,21 @@ describe("choosing an agent", () => {
     const work = await claim("architect");
     expect(work?.ids).toEqual(["a"]);
     await work?.finish();
-    const saved = JSON.stringify(await service.getRecord("plan", "default"));
+    const saved = JSON.stringify(
+      await useCases.readContent.getRecord("plan", "default"),
+    );
     expect(saved).not.toContain("architect");
-    const task = (await service.getSnapshot()).signals[0]?.tasks?.[0];
+    const task = (await useCases.readSnapshot.getSnapshot()).signals[0]
+      ?.tasks?.[0];
     expect(task).toMatchObject({ agent: "architect", status: "done" });
   });
 
   test("Accept only saves, and Accept and apply reserves the decision for the editor", async () => {
-    const { activate, claim, plan, send, service } = await setup();
+    const { activate, claim, plan, send, useCases } = await setup();
     await activate();
     const propose = async (id: string) =>
       (
-        await service.upsertRecord(
+        await useCases.saveRecord.upsertRecord(
           "decisions",
           { title: `Use ${id}`, verdict: "Yes", rationale: "", kind: "cheap" },
           id,
@@ -1099,25 +1174,25 @@ describe("choosing an agent", () => {
     await plan("POST", "decisions/d1/accept", {
       revision: await propose("d1"),
     });
-    expect((await service.getSnapshot()).signals).toEqual([]);
+    expect((await useCases.readSnapshot.getSnapshot()).signals).toEqual([]);
     const res = await plan("POST", "decisions/d2/accept", {
       revision: await propose("d2"),
       apply: true,
     });
     expect(res.status).toBe(200);
-    expect((await service.getSnapshot()).signals).toHaveLength(1);
+    expect((await useCases.readSnapshot.getSnapshot()).signals).toHaveLength(1);
     const work = await claim("editor");
     expect(work?.tasks[0]?.target).toMatchObject({
       kind: "decision",
       id: "d2",
       artifactId: "record:decisions:d2",
     });
-    expect((await service.getRecord("decisions", "d2"))?.data.status).toBe(
-      "accepted",
-    );
+    expect(
+      (await useCases.readContent.getRecord("decisions", "d2"))?.data.status,
+    ).toBe("accepted");
     // An outdated decision is not accepted, so nothing is sent either.
     await plan("POST", "decisions/d2/accept", { revision: "old", apply: true });
-    expect((await service.getSnapshot()).signals).toHaveLength(1);
+    expect((await useCases.readSnapshot.getSnapshot()).signals).toHaveLength(1);
     await send({
       message: "Clarify the decision",
       chosenAgent: "architect",

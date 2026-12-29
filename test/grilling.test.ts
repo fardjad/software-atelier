@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
@@ -31,6 +30,7 @@ import type {
   PlanStep,
 } from "../src/playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -43,21 +43,21 @@ async function setup(pageType = "note") {
   const dir = await mkdtemp(join(tmpdir(), "atelier-grilling-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
+    { origin: "browser" },
   );
-  await service.createInitiative({ title: "A" });
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
   const { app } = await createAtelierAppWithExtensions({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
     selfDev: false,
   });
   const edit = (body: string) =>
-    service.upsertPage({
+    useCases.savePage.upsertPage({
       slug: "login",
       phase: "plan",
       pageType,
@@ -76,18 +76,21 @@ async function setup(pageType = "note") {
     ).status;
   /** Does the next round like an agent, and returns what it was asked to do. */
   const round = async (input: object = {}, save = true) => {
-    const claimed = await service.claimNextSignal();
+    const claimed = await useCases.claimTasks.claimNext();
     if (!claimed) return null;
     const item = claimed.tasks[0];
     if (save) {
-      const { conflicts } = await service.runOperation("save-grilling-round", {
-        page: "login",
-        summary: "Looked at it",
-        ...input,
-      });
+      const { conflicts } = await useCases.runOperation.runOperation(
+        "save-grilling-round",
+        {
+          page: "login",
+          summary: "Looked at it",
+          ...input,
+        },
+      );
       expect(conflicts).toEqual([]);
     }
-    await service.finishTasks({
+    await useCases.finishTasks.finish({
       taskIds: claimed.tasks.map((t) => t.id),
       claimId: claimed.claimId,
       result: "done",
@@ -96,19 +99,19 @@ async function setup(pageType = "note") {
     return item?.message ?? "";
   };
   const state = async () =>
-    (await service.getRecord("grillings", "grill-login"))
+    (await useCases.readContent.getRecord("grillings", "grill-login"))
       ?.data as unknown as Grilling;
   const isDrifted = async () =>
-    (await service.getSnapshot()).drift.nodes.find(
+    (await useCases.readSnapshot.getSnapshot()).drift.nodes.find(
       (n) => n.id === "record:grillings:grill-login",
     )?.drifted;
-  return { app, service, post, edit, round, state, isDrifted };
+  return { app, useCases, post, edit, round, state, isDrifted };
 }
 
 const question = (id: string) => ({ id, title: `Which ${id}?` });
 
 test("a grilling waits for all answers and ends when a fresh agent finds nothing", async () => {
-  const { service, post, edit, round, state, isDrifted } = await setup();
+  const { useCases, post, edit, round, state, isDrifted } = await setup();
   expect(await post("grillings", { page: "login", note: "The errors" })).toBe(
     201,
   );
@@ -150,7 +153,9 @@ test("a grilling waits for all answers and ends when a fresh agent finds nothing
   expect(await isDrifted()).toBe(false);
   await edit("Changed later");
   expect(await isDrifted()).toBe(true);
-  expect((await service.getSnapshot()).validation.issues).toEqual([]);
+  expect((await useCases.readSnapshot.getSnapshot()).validation.issues).toEqual(
+    [],
+  );
 });
 
 test("a grilling stops at its limit, after one round, or when the user says so", async () => {
@@ -242,26 +247,27 @@ test("a single round has no check, also at the limit", async () => {
 });
 
 test("you choose an agent for the rounds and one for the check", async () => {
-  const { service, post, round } = await setup();
+  const { useCases, post, round } = await setup();
   await post("grillings", { page: "login", agent: "a", freshAgent: "b" });
   const chosen = async () =>
-    (await service.getSnapshot()).signals.at(-1)?.tasks[0]?.chosenAgent;
+    (await useCases.readSnapshot.getSnapshot()).signals.at(-1)?.tasks[0]
+      ?.chosenAgent;
   expect(await chosen()).toBe("a");
   expect(await round()).toBeNull();
   for (const id of ["a", "b"]) {
-    const { signals } = await service.getSnapshot();
+    const { signals } = await useCases.readSnapshot.getSnapshot();
     const signal = signals.at(-1);
     const task = signal?.tasks?.[0]?.id ?? "";
     expect(await chosen()).toBe(id);
-    await service.chooseTaskAgent(signal?.id ?? "", task, "");
+    await useCases.sendSignal.chooseTaskAgent(signal?.id ?? "", task, "");
     await round();
   }
 });
 
 test("a grilled plan only counts as changed if its text changes", async () => {
-  const { service, post, round, isDrifted } = await setup("executable-plan");
+  const { useCases, post, round, isDrifted } = await setup("executable-plan");
   const plan = (step: object) =>
-    service.upsertRecord("plan", {
+    useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: [{ id: "a", title: "Build it", ...step }],
     });
@@ -277,15 +283,15 @@ test("a grilled plan only counts as changed if its text changes", async () => {
 });
 
 test("only the grilling itself settles a drifted grilling, not Reconcile", async () => {
-  const { app, service, post, edit, round, isDrifted } = await setup();
-  await service.upsertPage({
+  const { app, useCases, post, edit, round, isDrifted } = await setup();
+  await useCases.savePage.upsertPage({
     ...{ slug: "other", phase: "plan", pageType: "note", dependsOn: ["login"] },
     ...{ title: "Other", summary: "", body: "Uses the login" },
   });
   await post("grillings", { page: "login" });
   await round();
   const driftedIds = async () =>
-    (await service.getSnapshot()).drift.nodes
+    (await useCases.readSnapshot.getSnapshot()).drift.nodes
       .filter((n) => n.drifted)
       .map((n) => n.id);
   const grilling = "record:grillings:grill-login";
@@ -300,16 +306,18 @@ test("only the grilling itself settles a drifted grilling, not Reconcile", async
   expect(await driftedIds()).toContain("page:other");
   expect(await isDrifted()).toBe(true);
   // The browser offers this in the Reconcile dialog, and counts it.
-  const offered = driftToReconcile((await service.getSnapshot()).drift);
+  const offered = driftToReconcile(
+    (await useCases.readSnapshot.getSnapshot()).drift,
+  );
   expect(offered.map((n) => n.id)).toEqual(["page:other"]);
 
   // `atelier reconcile` calls this, with or without ids.
   await expect(
-    service.markArtifactsReconciled(["page:other", grilling]),
+    useCases.reconcile.markArtifactsReconciled(["page:other", grilling]),
   ).rejects.toThrow(`leaves out "${grilling}". Only the next round`);
   expect((await reconcile([grilling])).ok).toBe(false);
   expect(await driftedIds()).toContain("page:other");
-  await service.markArtifactsReconciled();
+  await useCases.reconcile.markArtifactsReconciled();
   expect(await driftedIds()).toEqual([grilling]);
   expect((await reconcile()).ok).toBe(true);
   expect(await isDrifted()).toBe(true);
@@ -339,7 +347,7 @@ async function planSetup() {
     steps: readonly (string | ReturnType<typeof step>)[],
     more: object = {},
   ) =>
-    base.service.upsertRecord("plan", {
+    base.useCases.saveRecord.upsertRecord("plan", {
       title: "P",
       steps: steps.map((s) => (typeof s === "string" ? step(s) : s)),
       ...more,
@@ -358,7 +366,7 @@ const nothing = {
 };
 
 test("a grilling finds the steps that its rounds changed, added, removed, and renamed", async () => {
-  const { post, round, step, plan, changes, state, service } =
+  const { post, round, step, plan, changes, state, useCases } =
     await planSetup();
   await plan(["a", "b", "c", "d"]);
   await post("grillings", { page: "login" });
@@ -389,15 +397,16 @@ test("a grilling finds the steps that its rounds changed, added, removed, and re
     changed: ["b"],
     removed: [{ id: "c", title: "Step c" }],
   });
-  expect((await inboxOf(service))[0]?.summary).toEndWith(
+  expect((await inboxOf(useCases))[0]?.summary).toEndWith(
     " 2 steps changed during the grilling.",
   );
-  const { issues } = (await service.getSnapshot()).validation;
+  const { issues } = (await useCases.readSnapshot.getSnapshot()).validation;
   expect(issues.filter((i) => i.severity === "error")).toEqual([]);
 });
 
 test("a grilling ignores what execution writes, and sees checks and the text of a plan", async () => {
-  const { post, round, step, plan, changes, edit, service } = await planSetup();
+  const { post, round, step, plan, changes, edit, useCases } =
+    await planSetup();
   await plan(["a"]);
   await post("grillings", { page: "login" });
   await plan([step("a", { status: "done", note: "Built" })], {
@@ -410,13 +419,14 @@ test("a grilling ignores what execution writes, and sees checks and the text of 
   await round();
   expect(await changes()).toEqual({ ...nothing, plan: true, text: true });
   await round();
-  expect((await inboxOf(service))[0]?.summary).toEndWith(
+  expect((await inboxOf(useCases))[0]?.summary).toEndWith(
     " No steps changed during the grilling.",
   );
 });
 
 test("changes of the user while a question was open do not count", async () => {
-  const { service, post, round, step, plan, changes, edit } = await planSetup();
+  const { useCases, post, round, step, plan, changes, edit } =
+    await planSetup();
   await plan(["a", "b", "c"]);
   await post("grillings", { page: "login" });
   await round({ questions: [question("q1")] });
@@ -429,7 +439,9 @@ test("changes of the user while a question was open do not count", async () => {
     step("a", { description: "Mine" }),
     step("b", { role: "x" }),
   ]);
-  await service.runOperation("continue-grilling", { page: "login" });
+  await useCases.runOperation.runOperation("continue-grilling", {
+    page: "login",
+  });
   await round();
   expect(await changes()).toEqual({ ...nothing, changed: ["b"] });
 });
@@ -456,26 +468,26 @@ test("a moved step counts, an inserted one does not move others, and a move back
 });
 
 test("a round that is sent again after a failure starts from its first state", async () => {
-  const { service, post, round, plan, step, changes } = await planSetup();
+  const { useCases, post, round, plan, step, changes } = await planSetup();
   await plan(["a"]);
   await post("grillings", { page: "login" });
-  const claimed = await service.claimNextSignal();
+  const claimed = await useCases.claimTasks.claimNext();
   const taskIds = claimed?.tasks.map((t) => t.id) ?? [];
   await plan([step("a", { title: "Half done" })]);
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     taskIds,
     claimId: claimed?.claimId ?? "",
     result: "failed",
     summary: "Crashed",
   });
-  const signal = (await service.getSnapshot()).signals.at(-1);
-  await service.sendTasksAgain(signal?.id ?? "", taskIds);
+  const signal = (await useCases.readSnapshot.getSnapshot()).signals.at(-1);
+  await useCases.sendSignal.sendAgain(signal?.id ?? "", taskIds);
   await round();
   expect(await changes()).toEqual({ ...nothing, changed: ["a"] });
 });
 
 test("sections are told apart by their headings, also two with the same one", async () => {
-  const { post, round, edit, state, service } = await setup();
+  const { post, round, edit, state, useCases } = await setup();
   const page = (intro: string, first: string, second: string) =>
     edit(
       `${intro}\n\n## Example\n\n${first}\n\n\`\`\`\n# no heading\n\`\`\`\n\n## Example\n\n${second}`,
@@ -490,7 +502,7 @@ test("sections are told apart by their headings, also two with the same one", as
   });
   expect(JSON.stringify(await state())).not.toContain("Rewritten");
   await round();
-  expect((await inboxOf(service))[0]?.summary).toEndWith(
+  expect((await inboxOf(useCases))[0]?.summary).toEndWith(
     " 2 sections changed during the grilling.",
   );
 
@@ -502,10 +514,10 @@ test("sections are told apart by their headings, also two with the same one", as
 });
 
 test("a grilling from before the comparison stays valid and says no number", async () => {
-  const { post, round, state, service } = await setup();
+  const { post, round, state, useCases } = await setup();
   await post("grillings", { page: "login" });
   const { start: _start, ...older } = await state();
-  await service.upsertRecord(
+  await useCases.saveRecord.upsertRecord(
     "grillings",
     older as unknown as Record<string, unknown>,
     older.id,
@@ -513,24 +525,24 @@ test("a grilling from before the comparison stays valid and says no number", asy
   await round();
   await round();
   expect(changesOf(await state())).toBeUndefined();
-  expect((await inboxOf(service))[0]?.summary).toBe(
+  expect((await inboxOf(useCases))[0]?.summary).toBe(
     'The grilling of "Login" passed after 2 rounds with no open points.',
   );
 });
 
 /** The inbox, newest first, as the browser gets it. */
-const inboxOf = async (service: AtelierService) =>
-  (await service.getSnapshot()).inbox;
+const inboxOf = async (useCases: UseCases) =>
+  (await useCases.readSnapshot.getSnapshot()).inbox;
 
 test("the inbox says what a round needs, and nothing if the next one starts", async () => {
-  const { service, post, round } = await setup();
+  const { useCases, post, round } = await setup();
   const newest = async () => {
-    const [entry] = await inboxOf(service);
+    const [entry] = await inboxOf(useCases);
     if (!entry) throw new Error("The inbox is empty");
     return { ...entry, shownKind: inboxKindOf(entry) };
   };
   const waiting = async () =>
-    pagesWithOpenQuestions((await service.getSnapshot()).records);
+    pagesWithOpenQuestions((await useCases.readSnapshot.getSnapshot()).records);
   const answer = (id: string) =>
     post(`questions/${id}/answer`, { freeText: "A" });
   await post("grillings", { page: "login" });
@@ -558,9 +570,9 @@ test("the inbox says what a round needs, and nothing if the next one starts", as
   await answer("q3");
   expect((await newest()).shownKind).toBeUndefined();
 
-  const before = (await inboxOf(service)).length;
+  const before = (await inboxOf(useCases)).length;
   await round({ found: ["A gap, corrected"] });
-  expect(await inboxOf(service)).toHaveLength(before);
+  expect(await inboxOf(useCases)).toHaveLength(before);
   await round();
   expect(await newest()).toMatchObject({
     summary:
@@ -571,8 +583,8 @@ test("the inbox says what a round needs, and nothing if the next one starts", as
 });
 
 test("the inbox says that a grilling stopped, and failed rounds look as before", async () => {
-  const { service, post, round } = await setup();
-  const newest = async () => (await inboxOf(service))[0];
+  const { useCases, post, round } = await setup();
+  const newest = async () => (await inboxOf(useCases))[0];
   await post("grillings", { page: "login", maxRounds: 2 });
   await round({ found: ["One"] });
   await round({ found: ["Two", "Three"] });
@@ -602,8 +614,8 @@ test("the inbox says that a grilling stopped, and failed rounds look as before",
   });
 
   await post("grillings", { page: "login" });
-  const claimed = await service.claimNextSignal();
-  await service.finishTasks({
+  const claimed = await useCases.claimTasks.claimNext();
+  await useCases.finishTasks.finish({
     taskIds: claimed?.tasks.map((t) => t.id) ?? [],
     claimId: claimed?.claimId ?? "",
     result: "failed",
@@ -617,15 +629,15 @@ test("the inbox says that a grilling stopped, and failed rounds look as before",
 });
 
 test("the sidebar marks a page with an open question, also in a folded group", async () => {
-  const { service, post, round } = await setup();
+  const { useCases, post, round } = await setup();
   registerPlaybookClient(
     { id: PLAYBOOK_ID, playbookId: PLAYBOOK_ID },
     HYPERAGENTIC_CLIENT,
   );
   await post("grillings", { page: "login" });
   await round({ questions: [question("q1")] });
-  for (const { id } of await inboxOf(service)) {
-    await service.deleteInboxItem(id);
+  for (const { id } of await inboxOf(useCases)) {
+    await useCases.manageInbox.delete(id);
   }
 
   /** Draws the sidebar with what the browser saved about it. */
@@ -647,7 +659,7 @@ test("the sidebar marks a page with an open question, also in a folded group", a
     try {
       return renderToStaticMarkup(
         createElement(PhaseOutline, {
-          snapshot: await service.getSnapshot(),
+          snapshot: await useCases.readSnapshot.getSnapshot(),
           activePhase: "plan",
           activeView: { kind: "initiative-home" },
         } as unknown as PhaseOutlineProps),
@@ -680,7 +692,7 @@ test("the sidebar marks a page with an open question, also in a folded group", a
 });
 
 test("the grilling box renders all four states, tracks reordered steps, hides buttons in static mode, and clears marks on execute", async () => {
-  const { service, post, round } = await setup("executable-plan");
+  const { useCases, post, round } = await setup("executable-plan");
   const step = (id: string, title: string): PlanStep => ({
     id,
     title,
@@ -691,7 +703,7 @@ test("the grilling box renders all four states, tracks reordered steps, hides bu
     dependsOn: [],
   });
   const saveSteps = async (steps: readonly PlanStep[]) => {
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "plan",
       {
         title: "Login plan",
@@ -711,10 +723,10 @@ test("the grilling box renders all four states, tracks reordered steps, hides bu
   ]);
 
   const renderBox = async (
-    targetService: AtelierService = service,
+    targetService: UseCases = useCases,
     readOnly = false,
   ) => {
-    const snapshot = await targetService.getSnapshot();
+    const snapshot = await targetService.readSnapshot.getSnapshot();
     const page = snapshot.pages.find((p) => p.slug === "login");
     expect(page).toBeDefined();
     if (!page) throw new Error("missing login page");
@@ -779,20 +791,20 @@ test("the grilling box renders all four states, tracks reordered steps, hides bu
   expect(passedHtml).toContain("Grill again");
 
   // Static read-only export hides buttons
-  const staticHtml = await renderBox(service, true);
+  const staticHtml = await renderBox(useCases, true);
   expect(staticHtml).toContain("Passed");
   expect(staticHtml).not.toContain("Go to Execute");
   expect(staticHtml).not.toContain("Grill again");
   expect(staticHtml).not.toContain("<button");
 
   // Executing the plan clears the grilling marks
-  const beforeExec = await service.getSnapshot();
+  const beforeExec = await useCases.readSnapshot.getSnapshot();
   const grillingBefore = beforeExec.records.grillings?.find(
     (r) => r.id === "grill-login",
   )?.data as unknown as Grilling;
   expect(markedByGrilling(grillingBefore).has("s3")).toBe(true);
   await post("plan/execute", {});
-  const afterExec = await service.getSnapshot();
+  const afterExec = await useCases.readSnapshot.getSnapshot();
   const grillingAfter = afterExec.records.grillings?.find(
     (r) => r.id === "grill-login",
   )?.data as unknown as Grilling;
@@ -804,10 +816,10 @@ test("the grilling box renders all four states, tracks reordered steps, hides bu
   await note.post("grillings", { page: "login", repeat: false });
   await note.edit("Intro\n\n## Details\n\nNew text with example.");
   await note.round({ found: ["Details lacked an example."] });
-  const stoppedHtml = await renderBox(note.service);
+  const stoppedHtml = await renderBox(note.useCases);
   expect(stoppedHtml).toContain('data-state="stopped"');
   expect(stoppedHtml).toContain("Stopped");
-  const snap = await note.service.getSnapshot();
+  const snap = await note.useCases.readSnapshot.getSnapshot();
   const page = snap.pages.find((p) => p.slug === "login");
   if (!page) throw new Error("missing login page");
   const marks = grillingSectionMarks(page, snap as never);

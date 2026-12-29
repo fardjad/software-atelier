@@ -1,6 +1,5 @@
 /** `atelier listen`: waits for work for an agent of the user, and prints it. */
 import { LISTENING_TTL_MS } from "../../application/agents/index.ts";
-import type { AtelierService } from "../../application/atelier-service.ts";
 import {
   InitiativeNotFoundError,
   NoInitiativeError,
@@ -11,12 +10,13 @@ import {
   isAbandoned,
   restartProcess,
 } from "../adapters/extensions/restart-on-fix.ts";
+import type { UseCases } from "../shared/atelier.ts";
 import { listenAgainCommand } from "../shared/command-line.ts";
 
-async function listOfInitiatives(service: AtelierService): Promise<string> {
+async function listOfInitiatives(useCases: UseCases): Promise<string> {
   const [known, refused] = await Promise.all([
-    service.listInitiatives(),
-    service.listRefusedInitiatives(),
+    useCases.manageInitiatives.listInitiatives(),
+    useCases.manageInitiatives.listRefusedInitiatives(),
   ]);
   const names = known.map((i) => `${i.id} (${i.title})`);
   return [
@@ -28,7 +28,7 @@ async function listOfInitiatives(service: AtelierService): Promise<string> {
 }
 
 export async function runListener(options: {
-  readonly service: AtelierService;
+  readonly useCases: UseCases;
   readonly workspaceDir: string;
   /** What `--workspace` said, to name it again in the next command. */
   readonly workspaceFlag: string | undefined;
@@ -41,7 +41,7 @@ export async function runListener(options: {
   readonly claimForMs: number | undefined;
 }): Promise<void> {
   const {
-    service,
+    useCases,
     workspaceDir,
     workspaceFlag,
     initiativeId,
@@ -58,7 +58,7 @@ export async function runListener(options: {
   }
   if (!initiativeId) {
     throw new Error(
-      `Say with --initiative for which initiative the agent works. ${await listOfInitiatives(service)}`,
+      `Say with --initiative for which initiative the agent works. ${await listOfInitiatives(useCases)}`,
     );
   }
   const agent = {
@@ -82,13 +82,15 @@ export async function runListener(options: {
       await restartProcess();
     }
     heldBack = false;
-    await service.checkVersions();
-    const found = await service.findInitiative(localName ?? initiativeId);
+    await useCases.checkVersions.checkVersions();
+    const found = await useCases.manageInitiatives.findInitiative(
+      localName ?? initiativeId,
+    );
     if (!found) {
-      const others = await service.listInitiatives();
+      const others = await useCases.manageInitiatives.listInitiatives();
       if (!localName && others.length > 0) {
         throw new Error(
-          `There is no initiative "${initiativeId}". ${await listOfInitiatives(service)}`,
+          `There is no initiative "${initiativeId}". ${await listOfInitiatives(useCases)}`,
         );
       }
       if (!saidThatItWaits) {
@@ -113,10 +115,10 @@ export async function runListener(options: {
     const own = { ...agent, initiativeId: found.id };
     const claim = async () => {
       if (Date.now() - announcedAt > LISTENING_TTL_MS / 3) {
-        await service.announceExternalAgent(own);
+        await useCases.manageExternalAgents.announceExternalAgent(own);
         announcedAt = Date.now();
       }
-      return service.claimNextSignal(
+      return useCases.claimTasks.claimNext(
         target,
         claimForMs,
         (initiativeId) => {
@@ -171,7 +173,7 @@ export async function runListener(options: {
             workspaceFlag,
             target,
             // With what the user changed in the meantime.
-            await service.announceExternalAgent(own),
+            await useCases.manageExternalAgents.announceExternalAgent(own),
           ),
         },
       };

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { cp, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import {
   assertCurrentVersions,
   CORE_DATA_VERSION,
@@ -18,6 +17,7 @@ import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import { localNameOf } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -30,12 +30,11 @@ const PLAYBOOK_VERSION = PLAYBOOK.dataVersion ?? 1;
 
 function open(dir: string) {
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  return { service, events };
+  return { useCases, events };
 }
 
 async function folder() {
@@ -47,26 +46,28 @@ async function folder() {
 /** A workspace with an initiative A that has a comment for an agent. */
 async function workspace(title = "Payments") {
   const dir = await folder();
-  const { service } = open(dir);
-  const initiative = await service.createInitiative({ title });
-  await service.upsertPage({
+  const { useCases } = open(dir);
+  const initiative = await useCases.manageInitiatives.createInitiative({
+    title,
+  });
+  await useCases.savePage.upsertPage({
     slug: "spec",
     phase: "discuss",
     title: "Spec",
     summary: "",
     body: "Text",
   });
-  await sendComment(service);
-  return { dir, service, a: initiative.id, nameOfA: localNameOf(initiative) };
+  await sendComment(useCases);
+  return { dir, useCases, a: initiative.id, nameOfA: localNameOf(initiative) };
 }
 
-async function sendComment(service: AtelierService) {
-  const comment = await service.addComment({
+async function sendComment(useCases: UseCases) {
+  const comment = await useCases.comments.addComment({
     phase: "discuss",
     target: { kind: "page", id: "spec", label: "Spec" },
     body: "Shorter",
   });
-  await service.sendQueuedComments();
+  await useCases.comments.sendQueuedComments();
   return comment;
 }
 
@@ -139,7 +140,7 @@ async function cli(dir: string, ...args: readonly string[]) {
 /** What the gate says, or null if the workspace can be used. */
 async function gateOf(dir: string): Promise<WorkspaceVersionError | null> {
   try {
-    await open(dir).service.checkVersions();
+    await open(dir).useCases.checkVersions.checkVersions();
     return null;
   } catch (err) {
     if (err instanceof WorkspaceVersionError) return err;
@@ -325,8 +326,10 @@ describe("data in Git and on this machine", () => {
       { recursive: true },
     );
     expect(await gateOf(dir)).toBeNull();
-    const { service } = open(dir);
-    await service.inInitiative(other.a, () => sendComment(service));
+    const { useCases } = open(dir);
+    await useCases.contentChanges.inInitiative(other.a, () =>
+      sendComment(useCases),
+    );
     const { initiatives } = await read(join(dir, ".local", "versions.json"));
     expect(Object.keys(initiatives).sort()).toEqual(
       [nameOfA, other.nameOfA].sort(),
@@ -358,20 +361,24 @@ describe("data in Git and on this machine", () => {
     expect(prompt).not.toContain("playbookDataVersion` in these files");
     await setVersions(dir, prompt);
     expect(await gateOf(dir)).toBeNull();
-    expect((await open(dir).service.getSnapshot()).signals).toHaveLength(1);
+    expect(
+      (await open(dir).useCases.readSnapshot.getSnapshot()).signals,
+    ).toHaveLength(1);
   });
 });
 
 describe("an initiative that is only on another branch", () => {
   /** B is on another branch, and has work, an inbox, costs, and a conversation here. */
   async function away() {
-    const { dir, service, a } = await workspace();
-    const initiative = await service.createInitiative({ title: "Billing" });
+    const { dir, useCases, a } = await workspace();
+    const initiative = await useCases.manageInitiatives.createInitiative({
+      title: "Billing",
+    });
     const b = initiative.id;
     const nameOfB = localNameOf(initiative);
-    const comment = await sendComment(service);
-    await service.inInitiative(b, async () => {
-      await service.savePersonalSettings("editor", { model: "m" });
+    const comment = await sendComment(useCases);
+    await useCases.contentChanges.inInitiative(b, async () => {
+      await useCases.manageRoles.savePersonalSettings("editor", { model: "m" });
     });
     await createUsageLog(dir).add(nameOfB, {
       at: new Date().toISOString(),
@@ -408,14 +415,16 @@ describe("an initiative that is only on another branch", () => {
   test("keeps its open work, and nobody gets it", async () => {
     const { dir, b, comment, leave, back, signalOfB } = await away();
     await leave();
-    const { service } = open(dir);
-    const claimed = await service.claimNextSignal();
+    const { useCases } = open(dir);
+    const claimed = await useCases.claimTasks.claimNext();
     expect(claimed?.signal.initiativeId).not.toBe(b);
-    expect(await service.claimNextSignal()).toBeNull();
-    await service.updateInitiative({ title: "A2" });
+    expect(await useCases.claimTasks.claimNext()).toBeNull();
+    await useCases.manageInitiatives.updateInitiative({ title: "A2" });
     expect((await signalOfB())?.tasks[0]?.status).toBe("ready");
     await back();
-    await service.inInitiative(b, () => service.deleteComment(comment.id));
+    await useCases.contentChanges.inInitiative(b, () =>
+      useCases.comments.deleteComment(comment.id),
+    );
     expect((await signalOfB())?.tasks[0]?.status).toBe("closed");
   });
 
@@ -431,7 +440,9 @@ describe("an initiative that is only on another branch", () => {
     await setVersions(dir, first);
     expect(await gateOf(dir)).toBeNull();
     // The upgraded workspace is used before the other branch is.
-    await open(dir).service.updateInitiative({ title: "A2" });
+    await open(dir).useCases.manageInitiatives.updateInitiative({
+      title: "A2",
+    });
 
     await back();
     const second = (await gateOf(dir))?.prompt ?? "";
@@ -447,16 +458,16 @@ describe("an initiative that is only on another branch", () => {
 
 test("a branch that is not upgraded stops programs that run", async () => {
   const { dir, a } = await workspace();
-  const { service, events } = open(dir);
-  const { claimId } = (await service.claimNextSignal())?.signal ?? {};
-  await service.releaseSignal(
-    (await service.getSnapshot()).signals[0]?.id ?? "",
+  const { useCases, events } = open(dir);
+  const { claimId } = (await useCases.claimTasks.claimNext())?.signal ?? {};
+  await useCases.claimTasks.release(
+    (await useCases.readSnapshot.getSnapshot()).signals[0]?.id ?? "",
     claimId,
   );
   // Another agent has it, so that the listener waits.
-  await service.claimNextSignal();
+  await useCases.claimTasks.claimNext();
   const { server, close } = await startAtelierServer({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
@@ -479,7 +490,7 @@ test("a branch that is not upgraded stops programs that run", async () => {
     ).json()) as {
       readonly agents: { readonly external: readonly unknown[] };
     };
-    const active = await service.getActiveAgents();
+    const active = await useCases.manageInstances.getActiveAgents();
     return agents.external.length > 0 && active[a] !== undefined;
   };
   for (const end = Date.now() + 10_000; !(await runs()); ) {

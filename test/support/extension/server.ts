@@ -1,4 +1,6 @@
 /** An extension that uses every part of the interface. The tests and `check:binary` load it. */
+import type { PlaybookServerContext } from "software-atelier";
+import type { Atelier } from "software-atelier/application";
 import type {
   ModelKeySupplier,
   Operation,
@@ -98,3 +100,19 @@ export const playbookBundle: PlaybookBundle = {
 export const modelKeys: ModelKeySupplier = {
   getKey: async () => ({ key: "sk-from-extension" }),
 };
+
+export function registerRoutes({
+  router,
+  atelier,
+}: PlaybookServerContext): void {
+  const workspace: Pick<Atelier, "getSnapshot" | "upsertRecord"> = atelier;
+  router.post("/reviewer/:id", async (c) => {
+    const { initiative } = await workspace.getSnapshot();
+    const saved = await workspace.upsertRecord(
+      "reviewers",
+      { initiative: initiative.id },
+      c.req.param("id"),
+    );
+    return c.json(saved.data, 201);
+  });
+}

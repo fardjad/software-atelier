@@ -1,6 +1,5 @@
 /** The commands that do one thing with the workspace and exit. */
 import { resolve } from "node:path";
-import type { AtelierService } from "../../application/atelier-service.ts";
 import {
   allOperationsOf,
   type Contributor,
@@ -39,6 +38,7 @@ import {
   searchedHits,
   searchText,
 } from "../shared/agent-text.ts";
+import type { UseCases } from "../shared/atelier.ts";
 import {
   listenAgainCommand,
   parseClaimForMs,
@@ -75,7 +75,7 @@ import { exportStaticSite } from "./static-export.ts";
 const SEARCH_COUNT = 40;
 
 export interface CommandContext {
-  readonly service: AtelierService;
+  readonly useCases: UseCases;
   readonly repo: FilesystemRepository;
   readonly workspaceDir: string;
   /** The command, such as `page` of `page list`. */
@@ -146,13 +146,13 @@ export async function runContributor(
   context: CommandContext,
   contributor: Contributor,
 ): Promise<void> {
-  const { service, command, args, values } = context;
+  const { useCases, command, args, values } = context;
   const { asJson, view } = outputOf(context);
   const verbose = Boolean(values.verbose);
   const ifRevision = values["if-revision"];
   const { json } = values;
   const result = await runContributorCommand({
-    service,
+    useCases,
     contributor,
     args,
     help: values.help,
@@ -179,22 +179,23 @@ export async function runCommand(
   name: string,
   context: CommandContext,
 ): Promise<void> {
-  const { service, repo, workspaceDir, action, args, values } = context;
+  const { useCases, repo, workspaceDir, action, args, values } = context;
   const { asJson, view, print } = outputOf(context);
   const verbose = Boolean(values.verbose);
   const ifRevision = values["if-revision"];
 
-  const drifted = async () => driftedOf((await service.getSnapshot()).drift);
+  const drifted = async () =>
+    driftedOf((await useCases.readSnapshot.getSnapshot()).drift);
 
   function coreOperation(name: string | undefined): Operation {
-    const known = service.playbookRegistry.coreOperations();
+    const known = useCases.loadPlaybooks.registry.coreOperations();
     const names = known.map((o) => o.name).join(", ");
     if (!name) {
       throw new Error(`Say which operation you mean. Core has: ${names}.`);
     }
     const found = known.find((o) => o.name === name);
     if (found) return found;
-    const [owner] = service.playbookRegistry
+    const [owner] = useCases.loadPlaybooks.registry
       .contributors()
       .filter((c) => allOperationsOf(c).some((o) => o.name === name));
     throw new Error(
@@ -205,7 +206,7 @@ export async function runCommand(
   }
 
   async function createInitiative(title: string): Promise<void> {
-    const initiative = await service
+    const initiative = await useCases.manageInitiatives
       .createInitiative({
         title,
         ...(values.id ? { id: values.id } : {}),
@@ -252,8 +253,10 @@ export async function runCommand(
           "Usage: atelier signal finish <signal-id> --summary <text>",
         );
       }
-      const agent = values.claim && (await service.stayForNext(values.claim));
-      const completed = await service.finishSignal(
+      const agent =
+        values.claim &&
+        (await useCases.manageExternalAgents.stayForNext(values.claim));
+      const completed = await useCases.finishTasks.finishSignal(
         id,
         values.summary,
         values.claim,
@@ -301,8 +304,10 @@ export async function runCommand(
           "Usage: atelier finish <task-id>... --claim <claim-id> (--as done|failed|skipped --summary <text> [--next <text>] [--<result field>]... [--about <origin-id>]... | --waits-for <collection>/<id>...)",
         );
       }
-      const agent = await service.stayForNext(values.claim);
-      const outcome = await service.finishTasks({
+      const agent = await useCases.manageExternalAgents.stayForNext(
+        values.claim,
+      );
+      const outcome = await useCases.finishTasks.finish({
         taskIds: args,
         claimId: values.claim,
         result,
@@ -334,7 +339,7 @@ export async function runCommand(
     }
 
     case "result list": {
-      const origins = await service.listOriginOverview();
+      const origins = await useCases.readSignals.listOriginOverview();
       const id = args[0];
       const shown = id
         ? relatedOrigins(findOrigin(origins, id), origins)
@@ -361,12 +366,18 @@ export async function runCommand(
           "Usage: atelier result get <origin-id> [--changes [--file <path, page:<slug>, or record:<collection>:<id>>]]",
         );
       }
-      const origin = findOrigin(await service.listOriginOverview(), id);
+      const origin = findOrigin(
+        await useCases.readSignals.listOriginOverview(),
+        id,
+      );
       if (!values.changes) {
         console.log(resultText(origin));
         break;
       }
-      const changes = await service.readOriginChanges(origin, values.file);
+      const changes = await useCases.readSignals.readOriginChanges(
+        origin,
+        values.file,
+      );
       if (changes === null) {
         throw new Error(
           `The changes of "${id}" are not on this machine. Use Git, or read the files.`,
@@ -383,7 +394,7 @@ export async function runCommand(
           "Usage: atelier signal renew <signal-id> --claim <claim-id>",
         );
       }
-      const renewed = await service.renewSignalClaim(
+      const renewed = await useCases.claimTasks.renew(
         id,
         values.claim,
         parseClaimForMs(values["claim-for"]),
@@ -404,7 +415,7 @@ export async function runCommand(
     case "signal release": {
       const id = args[0];
       if (!id) throw new Error("Usage: atelier signal release <signal-id>");
-      const released = await service.releaseSignal(id, values.claim);
+      const released = await useCases.claimTasks.release(id, values.claim);
       await print(
         () =>
           JSON.stringify({
@@ -424,7 +435,7 @@ export async function runCommand(
           'Usage: atelier init --title "<title>" [--id <id>] [--goal <goal>] [--playbook <id>]',
         );
       }
-      const [first] = await service.listInitiatives();
+      const [first] = await useCases.manageInitiatives.listInitiatives();
       if (first) {
         throw new Error(
           `This workspace has an initiative already: "${first.id}" (${first.title}). Nothing was changed. To create another one, use atelier initiative create --title "<title>".`,
@@ -435,7 +446,7 @@ export async function runCommand(
     }
 
     case "initiative update": {
-      const initiative = await service.updateInitiative({
+      const initiative = await useCases.manageInitiatives.updateInitiative({
         ...(values.title ? { title: values.title } : {}),
         ...(values.goal ? { goal: values.goal } : {}),
         ...(values.phases !== undefined
@@ -458,7 +469,7 @@ export async function runCommand(
     }
 
     case "playbook list": {
-      const list = await service.listPlaybooks();
+      const list = await useCases.listContributions.listPlaybooks();
       await print(
         () => JSON.stringify({ playbooks: list }, null, 2),
         () =>
@@ -475,8 +486,9 @@ export async function runCommand(
     }
 
     case "initiative list": {
-      const initiatives = await service.listInitiatives();
-      const refusedInitiatives = await service.listRefusedInitiatives();
+      const initiatives = await useCases.manageInitiatives.listInitiatives();
+      const refusedInitiatives =
+        await useCases.manageInitiatives.listRefusedInitiatives();
       await print(
         () =>
           JSON.stringify(
@@ -501,7 +513,7 @@ export async function runCommand(
     case "initiative open": {
       const id = values.id ?? args[0];
       if (!id) throw new Error("Required: --id <initiative-id>");
-      const initiative = await service.openInitiative(id);
+      const initiative = await useCases.manageInitiatives.openInitiative(id);
       await print(
         () => JSON.stringify(initiative, null, 2),
         () =>
@@ -511,7 +523,7 @@ export async function runCommand(
     }
 
     case "page scaffold": {
-      const created = await service.scaffoldMissingTemplates(
+      const created = await useCases.savePage.scaffoldMissingTemplates(
         values.phase as PhaseId | undefined,
       );
       await print(
@@ -542,7 +554,7 @@ export async function runCommand(
     }
 
     case "outline": {
-      const outline = await service.getOutline();
+      const outline = await useCases.readContent.getOutline();
       await print(
         () => JSON.stringify(outline),
         async () =>
@@ -563,7 +575,7 @@ export async function runCommand(
     case "artifact get": {
       const targetId = args[0];
       if (!targetId) throw new Error("Usage: atelier artifact get <id>");
-      const ctx = await service.getContextFor(targetId);
+      const ctx = await useCases.readContent.getContextFor(targetId);
       await print(
         () => JSON.stringify(ctx, null, 2),
         () =>
@@ -577,7 +589,7 @@ export async function runCommand(
     }
 
     case "initiative get": {
-      const snap = await service.getSnapshot();
+      const snap = await useCases.readSnapshot.getSnapshot();
       await print(
         () => JSON.stringify(snap, null, 2),
         () => initiativeText(snap),
@@ -586,7 +598,7 @@ export async function runCommand(
     }
 
     case "page list": {
-      const pages = await service.listPages(values.phase);
+      const pages = await useCases.readContent.listPages(values.phase);
       await print(
         () =>
           JSON.stringify(
@@ -619,7 +631,7 @@ export async function runCommand(
     case "page get": {
       const slug = args[0] ?? values.slug;
       if (!slug) throw new Error("Usage: atelier page get <slug>");
-      const page = await service.getPage(slug);
+      const page = await useCases.readContent.getPage(slug);
       if (!page) {
         throw new Error(
           `Page "${slug}" not found. \`atelier outline\` lists the pages.`,
@@ -641,7 +653,7 @@ export async function runCommand(
       if (!values.slug || !values.phase || !values.title) {
         throw new Error("Required: --slug, --phase, --title");
       }
-      const page = await service.upsertPage({
+      const page = await useCases.savePage.upsertPage({
         slug: values.slug,
         phase: values.phase,
         ...(values.type ? { pageType: values.type as PageType } : {}),
@@ -712,7 +724,7 @@ export async function runCommand(
       } else {
         throw new Error("Provide --json, --section, or --find/--replace.");
       }
-      const res = await service.patchPage(
+      const res = await useCases.savePage.patchPage(
         slug,
         hunks,
         ifRevision !== undefined ? { ifRevision } : {},
@@ -740,7 +752,7 @@ export async function runCommand(
     case "page delete": {
       const slug = values.slug ?? args[0];
       if (!slug) throw new Error("Required: --slug <slug>");
-      await service.deletePage(slug);
+      await useCases.savePage.deletePage(slug);
       await print(
         () => JSON.stringify({ ok: true, slug }),
         () => `Deleted page:${slug}.`,
@@ -749,7 +761,7 @@ export async function runCommand(
     }
 
     case "operation list": {
-      const operations = service.playbookRegistry
+      const operations = useCases.loadPlaybooks.registry
         .coreOperations()
         .map(({ name, description }) => ({ name, description }));
       await print(
@@ -770,7 +782,7 @@ export async function runCommand(
     case "operation run": {
       const operation = coreOperation(args[0]);
       if (!values.json) throw new Error("Required: --json <path-or-json>");
-      const result = await service.runOperation(
+      const result = await useCases.runOperation.runOperation(
         operation.name,
         await readJsonArg(values.json),
       );
@@ -789,7 +801,7 @@ export async function runCommand(
     case "role set-tools": {
       console.log(
         await runRoleCommand({
-          service,
+          useCases,
           action,
           args,
           enable: values.enable,
@@ -802,16 +814,19 @@ export async function runCommand(
     }
 
     case "agent list": {
-      console.log(await listExternalAgentsText(service, asJson, view));
+      console.log(await listExternalAgentsText(useCases, asJson, view));
       break;
     }
 
     case "iteration close": {
       const { keep = [], add = [] } = values;
-      const iteration = await service.closeIteration(
+      const iteration = await useCases.closeIteration.closeIteration(
         values.summary,
         keep.length + add.length > 0
-          ? suggestIteration(await service.getSnapshot(), { keep, add })
+          ? suggestIteration(await useCases.readSnapshot.getSnapshot(), {
+              keep,
+              add,
+            })
           : undefined,
       );
       await print(
@@ -831,7 +846,7 @@ export async function runCommand(
     }
 
     case "iteration list": {
-      const list = await service.listIterations();
+      const list = await useCases.readContent.listIterations();
       await print(
         () =>
           JSON.stringify(
@@ -853,7 +868,7 @@ export async function runCommand(
     }
 
     case "impact get": {
-      const impact = await service.getImpact();
+      const impact = await useCases.readImpact.getImpact();
       await print(
         () => JSON.stringify(impact, null, 2),
         () => impactText(impact, view),
@@ -862,7 +877,7 @@ export async function runCommand(
     }
 
     case "drift": {
-      const { drift } = await service.getSnapshot();
+      const { drift } = await useCases.readSnapshot.getSnapshot();
       const all = Boolean(values.all) || verbose;
       await print(
         () =>
@@ -892,7 +907,7 @@ export async function runCommand(
           : args.length > 0
             ? args
             : undefined;
-      const result = await service.markArtifactsReconciled(ids);
+      const result = await useCases.reconcile.markArtifactsReconciled(ids);
       await print(
         () => JSON.stringify({ ok: true, ...result }),
         () =>
@@ -911,7 +926,7 @@ export async function runCommand(
     }
 
     case "validate": {
-      const report = await service.validateInitiative();
+      const report = await useCases.validate.validateInitiative();
       const failed =
         !report.valid ||
         Boolean(values.strict && report.summary.warningCount > 0);
@@ -947,7 +962,7 @@ export async function runCommand(
       /** As many as the index gives without a limit of its own. */
       const count = view.limit === NO_LIMIT ? Infinity : filter.limit;
       if (asJson) {
-        const { hits } = await service.search(
+        const { hits } = await useCases.search.search(
           query,
           { ...filter, ...(count === Infinity ? { limit: count } : {}) },
           docs,
@@ -958,16 +973,20 @@ export async function runCommand(
         break;
       }
       // All of them, to say how many there are.
-      const { hits } = await service.search(
+      const { hits } = await useCases.search.search(
         query,
         { ...filter, limit: Infinity },
         docs,
       );
-      const { records } = await service.getSnapshot();
+      const { records } = await useCases.readSnapshot.getSnapshot();
       console.log(
         searchText(
           query,
-          searchedHits(hits, records, await service.listCollections()),
+          searchedHits(
+            hits,
+            records,
+            await useCases.readContent.listCollections(),
+          ),
           {
             from: view.from,
             count: count ?? SEARCH_COUNT,
@@ -984,7 +1003,7 @@ export async function runCommand(
     case "export": {
       if (!values.out) throw new Error("Required: --out <dir>");
       const outDir = resolve(values.out);
-      await exportStaticSite({ service, workspaceDir, outDir });
+      await exportStaticSite({ useCases, workspaceDir, outDir });
       await print(
         () => JSON.stringify({ ok: true, outDir }),
         () => `Exported to ${outDir}.`,

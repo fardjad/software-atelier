@@ -3,14 +3,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { runCli } from "../src/cli.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import { atelierFor } from "../src/infrastructure/shared/atelier.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { PlaybookBundle } from "../src/model/index.ts";
 import { registerHyperagenticServerRoutes } from "../src/playbooks/hyperagentic/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -20,7 +21,7 @@ afterEach(async () => {
 });
 
 function open(dir: string, playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
-  return new AtelierService(
+  return createTestUseCases(
     new FilesystemRepository(dir, playbooks),
     new InMemoryEventBus(),
     { playbooks },
@@ -30,28 +31,29 @@ function open(dir: string, playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
 async function setup(playbooks = EMBEDDED_PLAYBOOK_BUNDLES) {
   const dir = await mkdtemp(join(tmpdir(), "atelier-tasks-"));
   dirs.push(dir);
-  const service = open(dir, playbooks);
-  const { id: initiative } = await service.createInitiative({ title: "A" });
-  return { dir, service, initiative };
+  const useCases = open(dir, playbooks);
+  const { id: initiative } = await useCases.manageInitiatives.createInitiative({
+    title: "A",
+  });
+  return { dir, useCases, initiative };
 }
-type Service = AtelierService;
 
 /** Queues one comment for each text and sends them together. */
-async function sendComments(service: Service, ...texts: readonly string[]) {
+async function sendComments(useCases: UseCases, ...texts: readonly string[]) {
   for (const body of texts) {
-    await service.addComment({
+    await useCases.comments.addComment({
       phase: "discover",
       target: { kind: "page", id: "p", label: "P" },
       body,
     });
   }
-  const signal = await service.sendQueuedComments();
+  const signal = await useCases.comments.sendQueuedComments();
   if (!signal) throw new Error("Nothing was sent");
   return signal;
 }
 
-async function claim(service: Service, claimForMs?: number) {
-  const claimed = await service.claimNextSignal(undefined, claimForMs);
+async function claim(useCases: UseCases, claimForMs?: number) {
+  const claimed = await useCases.claimTasks.claimNext(undefined, claimForMs);
   if (!claimed) throw new Error("Nothing to claim");
   const { signal, tasks, together } = claimed;
   return {
@@ -63,10 +65,10 @@ async function claim(service: Service, claimForMs?: number) {
   };
 }
 
-const askQuestion = (service: Service, id = "q1") =>
-  service.upsertRecord("questions", { title: "10 or 20?" }, id);
-const answerQuestion = (service: Service, id = "q1") =>
-  service.upsertRecord(
+const askQuestion = (useCases: UseCases, id = "q1") =>
+  useCases.saveRecord.upsertRecord("questions", { title: "10 or 20?" }, id);
+const answerQuestion = (useCases: UseCases, id = "q1") =>
+  useCases.saveRecord.upsertRecord(
     "questions",
     {
       title: "10 or 20?",
@@ -77,29 +79,31 @@ const answerQuestion = (service: Service, id = "q1") =>
   );
 const waitsFor = { collection: "questions", id: "q1" };
 
-async function commentsByBody(service: Service) {
-  const { comments } = await service.getSnapshot();
+async function commentsByBody(useCases: UseCases) {
+  const { comments } = await useCases.readSnapshot.getSnapshot();
   return Object.fromEntries(comments.map((c) => [c.body, c]));
 }
-async function signalById(service: Service, id: string) {
-  const found = (await service.getSnapshot()).signals.find((s) => s.id === id);
+async function signalById(useCases: UseCases, id: string) {
+  const found = (await useCases.readSnapshot.getSnapshot()).signals.find(
+    (s) => s.id === id,
+  );
   if (!found) throw new Error(`No signal ${id}`);
   return found;
 }
 
 test("each comment gets its own result", async () => {
-  const { service } = await setup();
-  const { id } = await sendComments(service, "a", "b", "c", "d");
-  const { claimId, ids } = await claim(service);
+  const { useCases } = await setup();
+  const { id } = await sendComments(useCases, "a", "b", "c", "d");
+  const { claimId, ids } = await claim(useCases);
   for (const taskId of ids.slice(0, 3)) {
-    await service.finishTasks({
+    await useCases.finishTasks.finish({
       taskIds: [taskId],
       claimId,
       result: "done",
       summary: `Did ${taskId}`,
     });
   }
-  const last = await service.finishTasks({
+  const last = await useCases.finishTasks.finish({
     taskIds: ids.slice(3),
     claimId,
     result: "failed",
@@ -107,7 +111,7 @@ test("each comment gets its own result", async () => {
   });
   expect(last.remaining).toEqual([]);
 
-  const comments = await commentsByBody(service);
+  const comments = await commentsByBody(useCases);
   expect(comments.a?.status).toBe("resolved");
   expect(comments.b?.resolutionNote).toBe(`Did ${ids[1]}`);
   expect(comments.d?.status).toBe("sent");
@@ -115,20 +119,20 @@ test("each comment gets its own result", async () => {
     kind: "failed",
     reason: "The page is gone",
   });
-  const { inbox } = await service.getSnapshot();
+  const { inbox } = await useCases.readSnapshot.getSnapshot();
   expect(inbox.map((e) => e.kind)).toEqual([
     "failed",
     undefined,
     undefined,
     undefined,
   ]);
-  expect((await signalById(service, id)).status).toBe("done");
+  expect((await signalById(useCases, id)).status).toBe("done");
 });
 
 test("after a claim expires, the next agent gets only unfinished work", async () => {
-  const { service } = await setup();
-  await sendComments(service, "a", "b");
-  const first = await claim(service, 20);
+  const { useCases } = await setup();
+  await sendComments(useCases, "a", "b");
+  const first = await claim(useCases, 20);
   await Bun.sleep(40);
   // Nobody else has taken it yet, but a claim that ran out saves no result.
   const didA = {
@@ -137,55 +141,59 @@ test("after a claim expires, the next agent gets only unfinished work", async ()
     result: "done",
     summary: "Did a",
   } as const;
-  await expect(service.finishTasks(didA)).rejects.toThrow("ran out");
+  await expect(useCases.finishTasks.finish(didA)).rejects.toThrow("ran out");
   await expect(
-    service.finishSignal(first.signal.id, "Did both", first.claimId),
+    useCases.finishTasks.finishSignal(
+      first.signal.id,
+      "Did both",
+      first.claimId,
+    ),
   ).rejects.toThrow("ran out");
   // Long enough to save a result on a busy computer.
-  await service.renewSignalClaim(first.signal.id, first.claimId, 250);
+  await useCases.claimTasks.renew(first.signal.id, first.claimId, 250);
   // Finishing renews the claim on the rest.
-  await service.finishTasks(didA);
+  await useCases.finishTasks.finish(didA);
   await Bun.sleep(300);
-  expect(await service.claimNextSignal()).toBeNull();
+  expect(await useCases.claimTasks.claimNext()).toBeNull();
 
-  await service.releaseSignal(first.signal.id);
-  const second = await claim(service);
+  await useCases.claimTasks.release(first.signal.id);
+  const second = await claim(useCases);
   expect(second.tasks.map((i) => i.message)).toEqual(["b"]);
   const late = { taskIds: second.ids, result: "done", summary: "x" } as const;
   for (const claimId of [first.claimId, ""]) {
-    await expect(service.finishTasks({ ...late, claimId })).rejects.toThrow(
-      "does not hold task",
-    );
+    await expect(
+      useCases.finishTasks.finish({ ...late, claimId }),
+    ).rejects.toThrow("does not hold task");
   }
-  await service.finishTasks({ ...late, claimId: second.claimId });
+  await useCases.finishTasks.finish({ ...late, claimId: second.claimId });
 });
 
 test("finishing a signal finishes ready, claimed, expired, and released work", async () => {
-  const { service } = await setup();
-  const pending = await sendComments(service, "pending");
-  await service.finishSignal(pending.id, "ok");
-  const claimed = await sendComments(service, "claimed");
-  await claim(service);
-  await service.finishSignal(claimed.id, "ok");
-  const expired = await sendComments(service, "expired");
-  await claim(service, 1);
+  const { useCases } = await setup();
+  const pending = await sendComments(useCases, "pending");
+  await useCases.finishTasks.finishSignal(pending.id, "ok");
+  const claimed = await sendComments(useCases, "claimed");
+  await claim(useCases);
+  await useCases.finishTasks.finishSignal(claimed.id, "ok");
+  const expired = await sendComments(useCases, "expired");
+  await claim(useCases, 1);
   await Bun.sleep(5);
-  await service.finishSignal(expired.id, "ok");
-  const released = await sendComments(service, "released");
-  await claim(service);
-  await service.releaseSignal(released.id);
-  await service.finishSignal(released.id, "ok");
+  await useCases.finishTasks.finishSignal(expired.id, "ok");
+  const released = await sendComments(useCases, "released");
+  await claim(useCases);
+  await useCases.claimTasks.release(released.id);
+  await useCases.finishTasks.finishSignal(released.id, "ok");
 
-  for (const comment of Object.values(await commentsByBody(service))) {
+  for (const comment of Object.values(await commentsByBody(useCases))) {
     expect(comment.status).toBe("resolved");
   }
 });
 
 test("a waiting task continues with its answer, which finishing the signal leaves alone", async () => {
-  const { service } = await setup();
-  const { id } = await sendComments(service, "a", "b");
-  const { claimId, ids } = await claim(service);
-  await askQuestion(service);
+  const { useCases } = await setup();
+  const { id } = await sendComments(useCases, "a", "b");
+  const { claimId, ids } = await claim(useCases);
+  await askQuestion(useCases);
   const wait = {
     taskIds: ids.slice(0, 1),
     claimId,
@@ -193,43 +201,47 @@ test("a waiting task continues with its answer, which finishing the signal leave
     waitsFor,
   } as const;
   await expect(
-    service.finishTasks({
+    useCases.finishTasks.finish({
       ...wait,
       waitsFor: { collection: "questions", id: "nope" },
     }),
   ).rejects.toThrow("not found");
-  await service.finishTasks(wait);
+  await useCases.finishTasks.finish(wait);
 
-  await service.finishSignal(id, "Did b", claimId);
-  expect((await signalById(service, id)).status).toBe("waiting");
-  expect(await service.claimNextSignal()).toBeNull();
-  expect((await commentsByBody(service)).a?.unfinished?.waitsFor).toEqual(
+  await useCases.finishTasks.finishSignal(id, "Did b", claimId);
+  expect((await signalById(useCases, id)).status).toBe("waiting");
+  expect(await useCases.claimTasks.claimNext()).toBeNull();
+  expect((await commentsByBody(useCases)).a?.unfinished?.waitsFor).toEqual(
     waitsFor,
   );
 
-  await answerQuestion(service);
-  expect(await service.isAwaited("questions", "q1")).toBe(true);
-  await service.finishSignal(id, "again");
-  expect((await commentsByBody(service)).a?.status).toBe("sent");
+  await answerQuestion(useCases);
+  expect(
+    await useCases.readSignals.isAwaited({ collection: "questions", id: "q1" }),
+  ).toBe(true);
+  await useCases.finishTasks.finishSignal(id, "again");
+  expect((await commentsByBody(useCases)).a?.status).toBe("sent");
 
-  const next = await claim(service);
+  const next = await claim(useCases);
   expect(next.tasks).toMatchObject([
     { message: "a", answer: { data: { answer: { freeText: "10" } } } },
   ]);
-  expect(await service.isAwaited("questions", "q1")).toBe(false);
-  await service.finishSignal(id, "Did a", next.claimId);
-  const done = await signalById(service, id);
+  expect(
+    await useCases.readSignals.isAwaited({ collection: "questions", id: "q1" }),
+  ).toBe(false);
+  await useCases.finishTasks.finishSignal(id, "Did a", next.claimId);
+  const done = await signalById(useCases, id);
   expect(done.status).toBe("done");
   expect(done.waitedMs).toBeGreaterThan(0);
 });
 
 test("a question answered before the task waits is delivered at once", async () => {
-  const { service } = await setup();
-  await sendComments(service, "a");
-  const { claimId, ids } = await claim(service);
-  await askQuestion(service);
-  await answerQuestion(service);
-  const { answer, finished, remaining } = await service.finishTasks({
+  const { useCases } = await setup();
+  await sendComments(useCases, "a");
+  const { claimId, ids } = await claim(useCases);
+  await askQuestion(useCases);
+  await answerQuestion(useCases);
+  const { answer, finished, remaining } = await useCases.finishTasks.finish({
     taskIds: ids,
     claimId,
     result: "waiting",
@@ -241,17 +253,17 @@ test("a question answered before the task waits is delivered at once", async () 
 });
 
 test("a task that waits for several questions continues once, with all answers", async () => {
-  const { service } = await setup();
+  const { useCases } = await setup();
   for (const id of ["q1", "q2", "q3"]) {
-    await service.upsertRecord("questions", { title: id }, id);
+    await useCases.saveRecord.upsertRecord("questions", { title: id }, id);
   }
   const ref = (id: string) => ({ collection: "questions", id });
   const answer = (id: string) =>
-    service.reply("questions", id, { selected: [], text: `To ${id}` });
-  const { id } = await sendComments(service, "a");
-  const first = await claim(service);
+    useCases.askUser.reply("questions", id, { selected: [], text: `To ${id}` });
+  const { id } = await sendComments(useCases, "a");
+  const first = await claim(useCases);
   const wait = (claimId: string) =>
-    service.finishTasks({
+    useCases.finishTasks.finish({
       taskIds: first.ids,
       claimId,
       result: "waiting",
@@ -261,22 +273,24 @@ test("a task that waits for several questions continues once, with all answers",
   await answer("q1");
   const outcome = await wait(first.claimId);
   expect(outcome.finished).toEqual(first.ids);
-  expect((await commentsByBody(service)).a?.unfinished?.alsoWaitsFor).toEqual([
+  expect((await commentsByBody(useCases)).a?.unfinished?.alsoWaitsFor).toEqual([
     ref("q2"),
     ref("q3"),
   ]);
-  expect(await service.isAwaited("questions", "q2")).toBe(true);
+  expect(
+    await useCases.readSignals.isAwaited({ collection: "questions", id: "q2" }),
+  ).toBe(true);
 
   await answer("q2");
-  expect(await service.claimNextSignal()).toBeNull();
+  expect(await useCases.claimTasks.claimNext()).toBeNull();
   // A deleted question holds nothing up.
-  await service.deleteRecord("questions", "q3");
-  const next = await claim(service);
+  await useCases.saveRecord.deleteRecord("questions", "q3");
+  const next = await claim(useCases);
   expect(next.tasks[0]?.answers?.map((r) => r.id)).toEqual(["q1", "q2"]);
-  expect(await service.claimNextSignal()).toBeNull();
+  expect(await useCases.claimTasks.claimNext()).toBeNull();
 
   // Everything is settled now, so the task does not have to wait again.
-  const again = await service.finishTasks({
+  const again = await useCases.finishTasks.finish({
     taskIds: next.ids,
     claimId: next.claimId,
     result: "waiting",
@@ -285,56 +299,56 @@ test("a task that waits for several questions continues once, with all answers",
   });
   expect(again.answers).toHaveLength(2);
   expect(again.remaining).toEqual(next.ids);
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     taskIds: next.ids,
     claimId: next.claimId,
     result: "waiting",
     waitsFor: ref("q1"),
   });
-  await service.finishSignal(id, "Done", next.claimId);
-  expect((await commentsByBody(service)).a?.status).toBe("resolved");
+  await useCases.finishTasks.finishSignal(id, "Done", next.claimId);
+  expect((await commentsByBody(useCases)).a?.status).toBe("resolved");
 });
 
 test("tasks that wait for the same question are delivered together", async () => {
-  const { service } = await setup();
-  await askQuestion(service);
+  const { useCases } = await setup();
+  await askQuestion(useCases);
   for (const text of ["a", "b"]) {
-    await sendComments(service, text);
-    const { claimId, ids } = await claim(service);
-    await service.finishTasks({
+    await sendComments(useCases, text);
+    const { claimId, ids } = await claim(useCases);
+    await useCases.finishTasks.finish({
       taskIds: ids,
       claimId,
       result: "waiting",
       waitsFor,
     });
   }
-  await answerQuestion(service);
-  const { claimId, ids, together } = await claim(service);
+  await answerQuestion(useCases);
+  const { claimId, ids, together } = await claim(useCases);
   const otherIds = together.flatMap((w) => w.tasks.map((t) => t.id));
   expect(otherIds).toHaveLength(1);
-  const { remaining } = await service.finishTasks({
+  const { remaining } = await useCases.finishTasks.finish({
     taskIds: [...ids, ...otherIds],
     claimId,
     result: "done",
     summary: "Both",
   });
   expect(remaining).toEqual([]);
-  expect((await commentsByBody(service)).b?.resolutionNote).toBe("Both");
+  expect((await commentsByBody(useCases)).b?.resolutionNote).toBe("Both");
 });
 
 test("withdrawn work is not delivered, and its result is not saved", async () => {
-  const { service } = await setup();
-  await sendComments(service, "deleted", "resolved", "kept", "late");
-  const comments = await commentsByBody(service);
-  await service.deleteComment(comments.deleted?.id ?? "");
-  await service.updateComment(comments.resolved?.id ?? "", {
+  const { useCases } = await setup();
+  await sendComments(useCases, "deleted", "resolved", "kept", "late");
+  const comments = await commentsByBody(useCases);
+  await useCases.comments.deleteComment(comments.deleted?.id ?? "");
+  await useCases.comments.updateComment(comments.resolved?.id ?? "", {
     status: "resolved",
   });
-  const { claimId, tasks, ids } = await claim(service);
+  const { claimId, tasks, ids } = await claim(useCases);
   expect(tasks.map((i) => i.message)).toEqual(["kept", "late"]);
 
-  await service.deleteComment(comments.late?.id ?? "");
-  const { finished, withdrawn } = await service.finishTasks({
+  await useCases.comments.deleteComment(comments.late?.id ?? "");
+  const { finished, withdrawn } = await useCases.finishTasks.finish({
     taskIds: ids,
     claimId,
     result: "done",
@@ -347,35 +361,41 @@ test("withdrawn work is not delivered, and its result is not saved", async () =>
 });
 
 test("deleting a waiting comment closes its task, and deleting its question continues it", async () => {
-  const { service } = await setup();
-  await askQuestion(service);
-  const { id } = await sendComments(service, "a", "b");
-  const { claimId, ids } = await claim(service);
-  await service.finishTasks({
+  const { useCases } = await setup();
+  await askQuestion(useCases);
+  const { id } = await sendComments(useCases, "a", "b");
+  const { claimId, ids } = await claim(useCases);
+  await useCases.finishTasks.finish({
     taskIds: ids,
     claimId,
     result: "waiting",
     waitsFor,
   });
-  await service.deleteComment((await commentsByBody(service)).a?.id ?? "");
-  expect((await signalById(service, id)).tasks?.[0]?.status).toBe("closed");
-  await service.deleteRecord("questions", "q1");
-  const { tasks } = await claim(service);
+  await useCases.comments.deleteComment(
+    (await commentsByBody(useCases)).a?.id ?? "",
+  );
+  expect((await signalById(useCases, id)).tasks?.[0]?.status).toBe("closed");
+  await useCases.saveRecord.deleteRecord("questions", "q1");
+  const { tasks } = await claim(useCases);
   expect(tasks.map((i) => i.message)).toEqual(["b"]);
   expect(tasks[0]?.answer).toBeUndefined();
 });
 
 test("deleting an initiative removes its signals", async () => {
-  const { service, initiative } = await setup();
-  await sendComments(service, "a");
-  const { claimId, ids } = await claim(service);
-  const { id: b } = await service.createInitiative({ title: "B" });
-  await service.inInitiative(b, () => sendComments(service, "in B"));
-  await service.deleteInitiative(initiative);
-  const { signals } = await service.getSnapshot();
+  const { useCases, initiative } = await setup();
+  await sendComments(useCases, "a");
+  const { claimId, ids } = await claim(useCases);
+  const { id: b } = await useCases.manageInitiatives.createInitiative({
+    title: "B",
+  });
+  await useCases.contentChanges.inInitiative(b, () =>
+    sendComments(useCases, "in B"),
+  );
+  await useCases.manageInitiatives.deleteInitiative(initiative);
+  const { signals } = await useCases.readSnapshot.getSnapshot();
   expect(signals.map((s) => s.tasks[0]?.message)).toEqual(["in B"]);
   await expect(
-    service.finishTasks({
+    useCases.finishTasks.finish({
       taskIds: ids,
       claimId,
       result: "done",
@@ -385,45 +405,47 @@ test("deleting an initiative removes its signals", async () => {
 });
 
 test("failed work without a comment or step can be sent again once", async () => {
-  const { service } = await setup();
-  const { id } = await service.emitSignal({
+  const { useCases } = await setup();
+  const { id } = await useCases.sendSignal.send({
     tasks: [{ action: "tidy", message: "Tidy up" }],
   });
-  const { claimId, ids } = await claim(service);
+  const { claimId, ids } = await claim(useCases);
   await expect(
-    service.finishTasks({ taskIds: ids, claimId, result: "failed" }),
+    useCases.finishTasks.finish({ taskIds: ids, claimId, result: "failed" }),
   ).rejects.toThrow("Say why");
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     taskIds: ids,
     claimId,
     result: "failed",
     summary: "No access",
   });
-  const again = await service.sendTasksAgain(id);
-  await expect(service.sendTasksAgain(id)).rejects.toThrow("no failed");
-  expect((await claim(service)).signal.id).toBe(again.id);
-  expect((await signalById(service, id)).tasks?.[0]?.summary).toBe("No access");
+  const again = await useCases.sendSignal.sendAgain(id);
+  await expect(useCases.sendSignal.sendAgain(id)).rejects.toThrow("no failed");
+  expect((await claim(useCases)).signal.id).toBe(again.id);
+  expect((await signalById(useCases, id)).tasks?.[0]?.summary).toBe(
+    "No access",
+  );
 });
 
 test("a failed comment is sent again, also without its old task", async () => {
-  const { dir, service } = await setup();
-  await sendComments(service, "a");
-  const { claimId, ids } = await claim(service);
-  await service.finishTasks({
+  const { dir, useCases } = await setup();
+  await sendComments(useCases, "a");
+  const { claimId, ids } = await claim(useCases);
+  await useCases.finishTasks.finish({
     taskIds: ids,
     claimId,
     result: "skipped",
     summary: "Not my work",
   });
   await Bun.write(join(dir, ".local", "signals.json"), "[]");
-  const comment = (await commentsByBody(service)).a;
-  const again = await service.sendCommentAgain(comment?.id ?? "");
-  expect((await commentsByBody(service)).a).toMatchObject({
+  const comment = (await commentsByBody(useCases)).a;
+  const again = await useCases.sendSignal.sendCommentAgain(comment?.id ?? "");
+  expect((await commentsByBody(useCases)).a).toMatchObject({
     status: "sent",
     signalId: again.id,
   });
-  expect((await commentsByBody(service)).a?.unfinished).toBeUndefined();
-  expect((await claim(service)).tasks[0]?.message).toBe("a");
+  expect((await commentsByBody(useCases)).a?.unfinished).toBeUndefined();
+  expect((await claim(useCases)).tasks[0]?.message).toBe("a");
 });
 
 async function cli(dir: string, ...args: readonly string[]) {
@@ -443,11 +465,11 @@ async function cli(dir: string, ...args: readonly string[]) {
 }
 
 /** Answers through the web API, like the button in the browser. */
-async function answerInBrowser(service: Service) {
+async function answerInBrowser(useCases: UseCases) {
   const router = new Hono();
   registerHyperagenticServerRoutes({
     router,
-    service,
+    atelier: atelierFor(useCases),
     id: "",
     basePath: "",
     events: new InMemoryEventBus(),
@@ -457,15 +479,15 @@ async function answerInBrowser(service: Service) {
 }
 
 test("an agent finishes tasks one by one through the CLI", async () => {
-  const { dir, service } = await setup();
-  await sendComments(service, "a", "b", "c");
+  const { dir, useCases } = await setup();
+  await sendComments(useCases, "a", "b", "c");
   expect((await cli(dir, "listen", "--once")).stderr).toContain(
     "Say which agent listens",
   );
   expect(
     (await cli(dir, "listen", "--agent", "tester", "--once")).stderr,
   ).toContain(`Say with --initiative for which initiative`);
-  const { id } = await service.getInitiative();
+  const { id } = await useCases.manageInitiatives.getInitiative();
   const listen = () =>
     cli(dir, "listen", "--agent", "tester", "--initiative", id, "--once");
   const { json: signal } = await listen();
@@ -481,29 +503,29 @@ test("an agent finishes tasks one by one through the CLI", async () => {
   expect((await finish(b, "--as", "failed")).stderr).toContain("Say why");
   await finish(b, "--as", "failed", "--summary", "No log");
 
-  await askQuestion(service);
+  await askQuestion(useCases);
   await finish(c, "--waits-for", "questions/q1");
-  await answerInBrowser(service);
+  await answerInBrowser(useCases);
   const { json: next } = await listen();
   expect(next.tasks).toMatchObject([{ id: c, answer: { id: "q1" } }]);
   // The answer came with the task, so no separate signal was sent.
-  expect(await service.claimNextSignal()).toBeNull();
+  expect(await useCases.claimTasks.claimNext()).toBeNull();
 }, 20_000);
 
 test("an answer that came early is delivered once", async () => {
-  const { service } = await setup();
-  await sendComments(service, "a");
-  const { claimId, ids } = await claim(service);
-  await askQuestion(service);
-  await answerInBrowser(service);
-  const { answer } = await service.finishTasks({
+  const { useCases } = await setup();
+  await sendComments(useCases, "a");
+  const { claimId, ids } = await claim(useCases);
+  await askQuestion(useCases);
+  await answerInBrowser(useCases);
+  const { answer } = await useCases.finishTasks.finish({
     taskIds: ids,
     claimId,
     result: "waiting",
     waitsFor,
   });
   expect(answer?.id).toBe("q1");
-  expect(await service.claimNextSignal()).toBeNull();
+  expect(await useCases.claimTasks.claimNext()).toBeNull();
 });
 
 test("an initiative with a broken Playbook does not hold back work from others", async () => {
@@ -514,18 +536,18 @@ test("an initiative with a broken Playbook does not hold back work from others",
     manifest: { ...builtin.manifest, id: "custom" },
   };
   const all = [...EMBEDDED_PLAYBOOK_BUNDLES, custom];
-  const { dir, service, initiative } = await setup(all);
-  const { id } = await service.createInitiative({
+  const { dir, useCases, initiative } = await setup(all);
+  const { id } = await useCases.manageInitiatives.createInitiative({
     title: "B",
     playbookId: "custom",
   });
-  await sendComments(service, "in B");
-  await service.openInitiative(initiative);
-  await sendComments(service, "in A");
+  await sendComments(useCases, "in B");
+  await useCases.manageInitiatives.openInitiative(initiative);
+  await sendComments(useCases, "in A");
 
   const skipped: string[] = [];
   const broken = open(dir);
-  const next = await broken.claimNextSignal(undefined, undefined, (i) =>
+  const next = await broken.claimTasks.claimNext(undefined, undefined, (i) =>
     skipped.push(i),
   );
   expect(next?.tasks[0]?.message).toBe("in A");
@@ -534,9 +556,9 @@ test("an initiative with a broken Playbook does not hold back work from others",
 });
 
 test("the user can cancel work that no agent has started, and send it again", async () => {
-  const { dir, service } = await setup();
+  const { dir, useCases } = await setup();
   const { app } = await createAtelierAppWithExtensions({
-    service,
+    useCases,
     events: new InMemoryEventBus(),
     workspaceDir: dir,
     port: 0,
@@ -544,21 +566,21 @@ test("the user can cancel work that no agent has started, and send it again", as
   });
   const cancel = (id: string) =>
     app.request(`/api/initiatives/a/signals/${id}/cancel`, { method: "POST" });
-  const signal = await sendComments(service, "one", "two");
+  const signal = await sendComments(useCases, "one", "two");
   expect((await cancel(signal.id)).status).toBe(200);
-  expect(await service.claimNextSignal()).toBeNull();
-  const [first] = (await service.getSnapshot()).comments;
+  expect(await useCases.claimTasks.claimNext()).toBeNull();
+  const [first] = (await useCases.readSnapshot.getSnapshot()).comments;
   expect(first).toMatchObject({
     status: "sent",
     unfinished: { kind: "skipped", reason: "You cancelled this." },
   });
 
-  await service.sendCommentAgain(first?.id ?? "");
-  const again = await claim(service);
+  await useCases.sendSignal.sendCommentAgain(first?.id ?? "");
+  const again = await claim(useCases);
   expect(again.tasks.map((i) => i.message)).toEqual(["one"]);
   // An agent works on it now, so it is too late.
   expect((await cancel(again.signal.id)).ok).toBe(false);
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     taskIds: again.ids,
     claimId: again.claimId,
     result: "done",
@@ -567,27 +589,27 @@ test("the user can cancel work that no agent has started, and send it again", as
 });
 
 test("cancelling leaves work that waits for an answer alone", async () => {
-  const { service } = await setup();
-  const { id } = await sendComments(service, "one", "two");
-  const { ids, claimId } = await claim(service);
-  await askQuestion(service);
-  await service.finishTasks({
+  const { useCases } = await setup();
+  const { id } = await sendComments(useCases, "one", "two");
+  const { ids, claimId } = await claim(useCases);
+  await askQuestion(useCases);
+  await useCases.finishTasks.finish({
     taskIds: ids.slice(0, 1),
     claimId,
     result: "waiting",
     waitsFor: { collection: "questions", id: "q1" },
   });
-  await service.releaseSignal(id);
-  await service.cancelSignal(id);
-  await answerQuestion(service);
-  expect((await claim(service)).tasks.map((i) => i.message)).toEqual(["one"]);
+  await useCases.claimTasks.release(id);
+  await useCases.sendSignal.cancel(id);
+  await answerQuestion(useCases);
+  expect((await claim(useCases)).tasks.map((i) => i.message)).toEqual(["one"]);
 });
 
 test("comments that are written in the same moment keep their order", async () => {
-  const { service } = await setup();
+  const { useCases } = await setup();
   const texts = Array.from({ length: 12 }, (_, i) => `Comment ${i}`);
-  const { id } = await sendComments(service, ...texts);
-  const { signal } = await claim(service);
+  const { id } = await sendComments(useCases, ...texts);
+  const { signal } = await claim(useCases);
   expect(signal.id).toBe(id);
   expect(signal.tasks.map((i) => i.message)).toEqual(texts);
 });
@@ -639,13 +661,16 @@ test("a Playbook with an awaited record of another name lets an agent ask, wait,
       },
     ],
   };
-  const { service } = await setup([...EMBEDDED_PLAYBOOK_BUNDLES, custom]);
-  await service.createInitiative({ title: "Awaited", playbookId: "asks" });
-  await service.emitSignal({
+  const { useCases } = await setup([...EMBEDDED_PLAYBOOK_BUNDLES, custom]);
+  await useCases.manageInitiatives.createInitiative({
+    title: "Awaited",
+    playbookId: "asks",
+  });
+  await useCases.sendSignal.send({
     tasks: [{ action: "comment", message: "Ask the user" }],
   });
-  const { claimId, ids } = await claim(service);
-  const asked = await service.ask({
+  const { claimId, ids } = await claim(useCases);
+  const asked = await useCases.askUser.ask({
     claimId,
     taskIds: ids,
     userRequest: {
@@ -656,18 +681,22 @@ test("a Playbook with an awaited record of another name lets an agent ask, wait,
     pages: [],
   });
   expect(asked.collection).toBe("asks");
-  expect(await service.getRecord("asks", asked.id)).toMatchObject({
+  expect(await useCases.readContent.getRecord("asks", asked.id)).toMatchObject({
     data: { title: "Which?", text: "Pick one", status: "open" },
   });
-  expect(await service.isAwaited("asks", asked.id)).toBe(true);
-  expect(await service.claimNextSignal()).toBeNull();
+  expect(
+    await useCases.readSignals.isAwaited({ collection: "asks", id: asked.id }),
+  ).toBe(true);
+  expect(await useCases.claimTasks.claimNext()).toBeNull();
 
-  await service.reply("asks", asked.id, { selected: [1], text: "B" });
-  expect((await service.getRecord("asks", asked.id))?.data.status).toBe(
-    "replied",
-  );
-  const next = await claim(service);
-  expect(await service.isAwaited("asks", asked.id)).toBe(false);
+  await useCases.askUser.reply("asks", asked.id, { selected: [1], text: "B" });
+  expect(
+    (await useCases.readContent.getRecord("asks", asked.id))?.data.status,
+  ).toBe("replied");
+  const next = await claim(useCases);
+  expect(
+    await useCases.readSignals.isAwaited({ collection: "asks", id: asked.id }),
+  ).toBe(false);
   expect(next.tasks[0]?.answer).toMatchObject({
     collection: "asks",
     id: asked.id,
@@ -676,7 +705,7 @@ test("a Playbook with an awaited record of another name lets an agent ask, wait,
     selected: [1],
     text: "B",
   });
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     taskIds: next.ids,
     claimId: next.claimId,
     result: "done",
@@ -714,16 +743,19 @@ test("a grouped finish saves each task origin's own accepted result fields", asy
       },
     ],
   };
-  const { service } = await setup([...EMBEDDED_PLAYBOOK_BUNDLES, custom]);
-  await service.createInitiative({ title: "Jobs", playbookId: "jobs" });
-  await service.emitSignal({
+  const { useCases } = await setup([...EMBEDDED_PLAYBOOK_BUNDLES, custom]);
+  await useCases.manageInitiatives.createInitiative({
+    title: "Jobs",
+    playbookId: "jobs",
+  });
+  await useCases.sendSignal.send({
     tasks: ["a", "b"].map((id) => ({
       action: "comment",
       message: `Do ${id}`,
       origin: { kind: "job", id },
     })),
   });
-  const { claimId, ids, tasks } = await claim(service);
+  const { claimId, ids, tasks } = await claim(useCases);
   expect(tasks[0]?.resultFields).toEqual({ owner: "Name an owner." });
   const done = {
     taskIds: ids,
@@ -731,8 +763,13 @@ test("a grouped finish saves each task origin's own accepted result fields", asy
     result: "done",
     summary: "Ok",
   } as const;
-  await expect(service.finishTasks(done)).rejects.toThrow("Name an owner.");
-  await service.finishTasks({ ...done, resultFields: { owner: "Sam" } });
+  await expect(useCases.finishTasks.finish(done)).rejects.toThrow(
+    "Name an owner.",
+  );
+  await useCases.finishTasks.finish({
+    ...done,
+    resultFields: { owner: "Sam" },
+  });
   expect(saved).toEqual({ a: { owner: "a:Sam" }, b: { owner: "b:Sam" } });
 });
 
@@ -772,18 +809,21 @@ test("finish takes the result flag of each task's Playbook", async () => {
     bundle("jobs", "owner"),
     bundle("elsewhere", "assignee"),
   ];
-  const { dir, service } = await setup(playbooks);
+  const { dir, useCases } = await setup(playbooks);
   for (const id of ["jobs", "elsewhere"]) {
-    await service.createInitiative({ title: id, playbookId: id });
+    await useCases.manageInitiatives.createInitiative({
+      title: id,
+      playbookId: id,
+    });
   }
   const start = (id: string) =>
-    service.inInitiative(id, async () => {
-      await service.emitSignal({
+    useCases.contentChanges.inInitiative(id, async () => {
+      await useCases.sendSignal.send({
         tasks: [
           { action: "comment", message: "Do it", origin: { kind: "job", id } },
         ],
       });
-      const { ids, claimId } = await claim(service);
+      const { ids, claimId } = await claim(useCases);
       return [
         "finish",
         ...ids,

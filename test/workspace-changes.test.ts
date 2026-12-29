@@ -4,7 +4,6 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
@@ -13,6 +12,7 @@ import {
   WorkspaceFiles,
 } from "../src/infrastructure/adapters/persistence/workspace-files.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -53,14 +53,12 @@ class FailingFiles extends WorkspaceFiles {
 function open(dir: string, files?: WorkspaceFiles) {
   const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES, files);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(repo, events, {
-    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
-  });
+  const useCases = createTestUseCases(repo, events);
   const published: string[] = [];
   events.subscribe((event) => {
     if (event.type === "workspace-updated") published.push(event.reason);
   });
-  return { repo, events, service, published };
+  return { repo, events, useCases, published };
 }
 
 /** Every file and folder with its content. */
@@ -101,48 +99,53 @@ const record = (id: string, title: string) => ({
 async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-changes-"));
   dirs.push(dir);
-  const { repo, service } = open(dir);
-  await service.createInitiative({ title: "A" });
-  for (const { slug } of (await service.getSnapshot()).pages) {
-    await service.deletePage(slug);
+  const { repo, useCases } = open(dir);
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
+  for (const { slug } of (await useCases.readSnapshot.getSnapshot()).pages) {
+    await useCases.savePage.deletePage(slug);
   }
-  await service.upsertPage(page("built", "It is built."));
-  await service.upsertPage({
+  await useCases.savePage.upsertPage(page("built", "It is built."));
+  await useCases.savePage.upsertPage({
     ...page("left", "See [this](page:built)."),
     dependsOn: ["built"],
   });
-  await service.upsertPage({
+  await useCases.savePage.upsertPage({
     ...page("the-plan", "What to do."),
     phase: "plan",
     pageType: "executable-plan",
   });
-  await service.upsertRecord("plan", {
+  await useCases.saveRecord.upsertRecord("plan", {
     title: "P",
     steps: [{ id: "a", title: "A", status: "done", carriesOut: ["built"] }],
   });
-  await service.markArtifactsReconciled();
+  await useCases.reconcile.markArtifactsReconciled();
   await repo.saveRecord("notes", record("old", "Before"));
   await repo.saveRecord("notes", record("gone", "Here"));
 
   const { localName } = (await repo.findInitiative("a")) ?? { localName: "" };
-  await service.emitSignal({ tasks: [{ action: "comment", message: "Do" }] });
-  const claimed = await service.claimNextSignal();
+  await useCases.sendSignal.send({
+    tasks: [{ action: "comment", message: "Do" }],
+  });
+  const claimed = await useCases.claimTasks.claimNext();
   const taskId = claimed?.tasks[0]?.id ?? "";
   const claimId = claimed?.claimId ?? "";
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     taskIds: [taskId],
     claimId,
     result: "done",
     summary: "Done",
   });
-  await service.announceExternalAgent({
+  await useCases.manageExternalAgents.announceExternalAgent({
     id: "claude-code",
     name: "Claude Code",
     initiativeId: "a",
   });
-  await service.setActiveAgents(localName, { roles: [], instances: [] });
-  await service.changeSavedKeys(localName, { add: ["a/key"] });
-  await service.savePersonalSettings("architect", {});
+  await useCases.manageInstances.setActiveAgents(localName, {
+    roles: [],
+    instances: [],
+  });
+  await useCases.manageKeys.changeSavedKeys(localName, { add: ["a/key"] });
+  await useCases.manageRoles.savePersonalSettings("architect", {});
   const agents = join(dir, ".local", "agents");
   const local = [
     join(agents, "runs", localName, "run-1.json"),
@@ -154,28 +157,26 @@ async function setup() {
   ];
   for (const path of local) await Bun.write(path, "{}\n");
 
-  await service.createInitiative({ title: "Other" });
+  await useCases.manageInitiatives.createInitiative({ title: "Other" });
   return { dir, localName, local };
 }
-
-type Service = ReturnType<typeof open>["service"];
 
 const CHANGES: ReadonlyArray<
   readonly [
     string,
-    (service: Service) => Promise<unknown>,
-    (service: Service) => Promise<void>,
+    (useCases: UseCases) => Promise<unknown>,
+    (useCases: UseCases) => Promise<void>,
   ]
 > = [
   [
     "closing an iteration",
-    (service) =>
-      service.inInitiative("a", () =>
-        service.closeIteration("Done", ["built", "the-plan"]),
+    (useCases) =>
+      useCases.contentChanges.inInitiative("a", () =>
+        useCases.closeIteration.closeIteration("Done", ["built", "the-plan"]),
       ),
-    (service) =>
-      service.inInitiative("a", async () => {
-        const { pages, iterations } = await service.getSnapshot();
+    (useCases) =>
+      useCases.contentChanges.inInitiative("a", async () => {
+        const { pages, iterations } = await useCases.readSnapshot.getSnapshot();
         expect(pages.map((p) => [p.slug, p.dependsOn])).toEqual([
           ["left", undefined],
         ]);
@@ -184,37 +185,42 @@ const CHANGES: ReadonlyArray<
   ],
   [
     "saving a change set",
-    (service) =>
-      service.inInitiative("a", async () => {
-        const left = (await service.getSnapshot()).pages.find(
+    (useCases) =>
+      useCases.contentChanges.inInitiative("a", async () => {
+        const left = (await useCases.readSnapshot.getSnapshot()).pages.find(
           (p) => p.slug === "left",
         );
-        return service.runOperation("apply-change-set", {
+        return useCases.runOperation.runOperation("apply-change-set", {
           pages: [
             { slug: "left", revision: left?.revision, body: "Changed." },
             { slug: "new", phase: "discuss", title: "New", body: "New." },
           ],
         });
       }),
-    (service) =>
-      service.inInitiative("a", async () => {
-        expect((await service.getPage("left"))?.body).toBe("Changed.");
-        expect((await service.getPage("new"))?.body).toBe("New.");
+    (useCases) =>
+      useCases.contentChanges.inInitiative("a", async () => {
+        expect((await useCases.readContent.getPage("left"))?.body).toBe(
+          "Changed.",
+        );
+        expect((await useCases.readContent.getPage("new"))?.body).toBe("New.");
       }),
   ],
   [
     "creating an initiative",
-    (service) => service.createInitiative({ title: "Third" }),
-    async (service) => {
-      expect(await service.getOpenInitiativeId()).toBe("third");
-      await service.checkVersions();
+    (useCases) =>
+      useCases.manageInitiatives.createInitiative({ title: "Third" }),
+    async (useCases) => {
+      expect(await useCases.manageInitiatives.getOpenInitiativeId()).toBe(
+        "third",
+      );
+      await useCases.checkVersions.checkVersions();
     },
   ],
   [
     "deleting an initiative",
-    (service) => service.deleteInitiative("a"),
-    async (service) => {
-      const left = await service.listInitiatives();
+    (useCases) => useCases.manageInitiatives.deleteInitiative("a"),
+    async (useCases) => {
+      const left = await useCases.manageInitiatives.listInitiatives();
       expect(left.map((i) => i.id)).toEqual(["other"]);
     },
   ],
@@ -227,26 +233,26 @@ describe("a collected change", () => {
       const { dir } = await setup();
       const before = await contentOf(dir);
       const counting = new FailingFiles(async () => {});
-      await change(open(dir, counting).service);
+      await change(open(dir, counting).useCases);
       expect(await contentOf(dir)).toEqual(before);
 
       const failing = new FailingFiles(commit);
       failing.failAt = counting.steps;
       const failed = open(dir, failing);
-      await expect(change(failed.service)).rejects.toThrow("disk is full");
+      await expect(change(failed.useCases)).rejects.toThrow("disk is full");
       expect(await contentOf(dir)).toEqual(before);
       expect(failed.published).toEqual([]);
 
       const saved = open(dir, new WorkspaceFiles(commit));
-      await change(saved.service);
-      await isSaved(open(dir).service);
+      await change(saved.useCases);
+      await isSaved(open(dir).useCases);
       expect(saved.published).toContain("workspace-updated");
     },
   );
 
   test("reads what it saved, while everybody else reads the old files", async () => {
     const { dir } = await setup();
-    const { repo, service, events, published } = open(
+    const { repo, useCases, events, published } = open(
       dir,
       new WorkspaceFiles(commit),
     );
@@ -254,7 +260,7 @@ describe("a collected change", () => {
     const savedBeforeEvent: boolean[] = [];
     events.subscribe(() => savedBeforeEvent.push(existsSync(newPage)));
     const look = () =>
-      service.inInitiative("a", async () => ({
+      useCases.contentChanges.inInitiative("a", async () => ({
         pages: (await repo.listPages()).map((p) => [p.slug, p.body]),
         records: (await repo.listRecords("notes")).map((r) => [
           r.id,
@@ -268,11 +274,11 @@ describe("a collected change", () => {
 
     const inside = Promise.withResolvers<Awaited<ReturnType<typeof look>>>();
     const go = Promise.withResolvers<void>();
-    const change = service.inInitiative("a", () =>
-      service.runExclusive(async () => {
-        await service.upsertPage(page("new", "New."));
-        await service.upsertPage(page("left", "Changed."));
-        await service.deletePage("built");
+    const change = useCases.contentChanges.inInitiative("a", () =>
+      useCases.store.runExclusive(async () => {
+        await useCases.savePage.upsertPage(page("new", "New."));
+        await useCases.savePage.upsertPage(page("left", "Changed."));
+        await useCases.savePage.deletePage("built");
         await repo.saveRecord("notes", record("old", "After"));
         await repo.saveRecord("others", record("first", "Added"));
         await repo.deleteRecord("notes", "gone");
@@ -303,14 +309,14 @@ describe("a collected change", () => {
   test("of a deletion has the keys to remove and everything about the initiative", async () => {
     const { dir, localName, local } = await setup();
     const changes: CollectedChange[] = [];
-    const { service } = open(
+    const { useCases } = open(
       dir,
       new WorkspaceFiles(async (change) => {
         changes.push(change);
         await commit(change);
       }),
     );
-    await service.deleteInitiative("a");
+    await useCases.manageInitiatives.deleteInitiative("a");
 
     expect(changes).toHaveLength(1);
     const deleted = changes[0]?.files.flatMap((f) =>
@@ -338,21 +344,23 @@ describe("a collected change", () => {
 
   test("does not take folders that a deletion left behind for an initiative", async () => {
     const { dir } = await setup();
-    const { service } = open(dir, new WorkspaceFiles(commit));
-    await service.deleteInitiative("a");
+    const { useCases } = open(dir, new WorkspaceFiles(commit));
+    await useCases.manageInitiatives.deleteInitiative("a");
     await mkdir(join(dir, "initiatives", "a", "pages"), { recursive: true });
 
-    const left = await service.listInitiatives();
+    const left = await useCases.manageInitiatives.listInitiatives();
     expect(left.map((i) => i.id)).toEqual(["other"]);
-    expect((await service.createInitiative({ title: "A" })).id).toBe("a");
+    expect(
+      (await useCases.manageInitiatives.createInitiative({ title: "A" })).id,
+    ).toBe("a");
   });
 });
 
 test("without a way to commit, every file is saved at once", async () => {
   const { dir } = await setup();
-  const { service, published } = open(dir, new WorkspaceFiles());
-  await service.runExclusive(async () => {
-    await service.upsertPage(page("new", "New."));
+  const { useCases, published } = open(dir, new WorkspaceFiles());
+  await useCases.store.runExclusive(async () => {
+    await useCases.savePage.upsertPage(page("new", "New."));
     const saved = join(dir, "initiatives", "other", "pages", "new.md");
     expect(existsSync(saved)).toBe(true);
     expect(published).toEqual(["page-updated"]);

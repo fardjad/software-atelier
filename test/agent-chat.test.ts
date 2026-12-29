@@ -54,7 +54,7 @@ async function openEditor(
   };
   const message = (text: string) =>
     until(`the task for "${text}"`, async () => {
-      const { signals } = await web.user.getSnapshot();
+      const { signals } = await web.user.readSnapshot.getSnapshot();
       const found = signals.find((s) => s.tasks[0]?.message === text);
       return found?.tasks?.[0]?.finishedAt ? found.tasks[0] : null;
     });
@@ -184,12 +184,12 @@ describe("typing to an agent", () => {
       const sent = await comment("Decide about the storage");
       await until("refused", async () => (await taskOf(sent))?.finishedAt);
       expect((await taskOf(sent))?.summary).toContain("did not type");
-      expect(await user.getRecord("decisions", "d1")).toBeNull();
+      expect(await user.readContent.getRecord("decisions", "d1")).toBeNull();
 
       await type("Yes, use files");
       await message("Yes, use files");
       expect(service.requests.at(-1)?.last).not.toContain("rror");
-      const decision = await user.getRecord("decisions", "d1");
+      const decision = await user.readContent.getRecord("decisions", "d1");
       expect(decision?.data).toMatchObject({
         status: "accepted",
         approval: {
@@ -214,13 +214,15 @@ describe("typing to an agent", () => {
               }
             : "Wrote it.",
         );
-      const other = await user.inInitiative(initiativeId, () =>
-        user.startMessage("Rebuild everything", 60_000, {
+      const other = await user.contentChanges.inInitiative(initiativeId, () =>
+        user.claimTasks.startMessage("Rebuild everything", 60_000, {
           agent: "implementer",
           instance: "implementer-1",
         }),
       );
-      expect(await user.takeProjectFiles(other.claimId)).toEqual({});
+      expect(
+        await user.holdProjectFiles.takeProjectFiles(other.claimId),
+      ).toEqual({});
       await type("Write it down");
       await until("it says why it waits", () =>
         controller
@@ -229,7 +231,7 @@ describe("typing to an agent", () => {
       );
       const file = Bun.file(join(project, "notes.txt"));
       expect(await file.exists()).toBe(false);
-      await user.finishTasks({
+      await user.finishTasks.finish({
         claimId: other.claimId,
         taskIds: other.tasks.map((t) => t.id),
         result: "done",
@@ -290,11 +292,11 @@ describe("typing to an agent", () => {
       await type("Please wait");
       await until("asked", () => service.requests.length === 2);
       await controller.stop();
-      const { signals } = await user.getSnapshot();
+      const { signals } = await user.readSnapshot.getSnapshot();
       const signal = signals.find((s) => s.tasks[0]?.message === "Please wait");
       // Your own listener must not get what was meant for this instance.
-      expect(await user.claimNextSignal()).toBeNull();
-      const now = (await user.getSnapshot()).signals.find(
+      expect(await user.claimTasks.claimNext()).toBeNull();
+      const now = (await user.readSnapshot.getSnapshot()).signals.find(
         (s) => s.id === signal?.id,
       );
       expect(now?.tasks?.[0]?.status).toBe("closed");
@@ -330,7 +332,7 @@ describe("typing to an agent", () => {
       }
       return finishCall(taskIds, "done", last);
     });
-    await editor.user.upsertPage({
+    await editor.user.savePage.upsertPage({
       slug: "goals",
       phase: "discover",
       title: "Goals",
@@ -352,7 +354,8 @@ describe("typing to an agent", () => {
           body: JSON.stringify({ selectedOptionIds: ["option-2"] }),
         },
       );
-    const signals = async () => (await editor.user.getSnapshot()).signals;
+    const signals = async () =>
+      (await editor.user.readSnapshot.getSnapshot()).signals;
     return { ...editor, sent, waiting, id, answerOnPage, signals };
   };
 
@@ -380,9 +383,9 @@ describe("typing to an agent", () => {
       // Its page stays taken, and the next task says why it waits.
       const next = await comment("Shorten the costs", "costs");
       await until("the reason", async () =>
-        Object.values((await user.getSnapshot()).taskHoldups ?? {}).some((r) =>
-          r.includes("which waits for your answer"),
-        ),
+        Object.values(
+          (await user.readSnapshot.getSnapshot()).taskHoldups ?? {},
+        ).some((r) => r.includes("which waits for your answer")),
       );
       console.type("\x1b[B");
       await Bun.sleep(60);
@@ -391,7 +394,7 @@ describe("typing to an agent", () => {
       const task = await taskOf(sent);
       expect(task?.summary).toContain("Ten euros");
       expect(task?.waitingPages).toBeUndefined();
-      const question = await user.getRecord("questions", id);
+      const question = await user.readContent.getRecord("questions", id);
       expect(question?.data).toMatchObject({
         status: "answered",
         answer: { selectedOptionIds: ["option-2"], answeredIn: "browser" },
@@ -502,7 +505,9 @@ describe("typing to an agent", () => {
         status: "closed",
         skipped: true,
       });
-      expect((await user.getRecord("questions", id))?.data.status).toBe("open");
+      expect(
+        (await user.readContent.getRecord("questions", id))?.data.status,
+      ).toBe("open");
     },
     LIMIT,
   );
@@ -523,7 +528,7 @@ describe("what agents cost", () => {
   ) => {
     const service = modelService(answer);
     const web = await setUpAgents();
-    await web.user.changeSharedSettings(["editor"], () => settings);
+    await web.user.manageRoles.changeSharedSettings(["editor"], () => settings);
     const { controller } = web.connect(
       SLOWER,
       accessTo(service.address),
@@ -618,11 +623,13 @@ describe("what agents cost", () => {
         web.controller.state().instances.some((i) => i.atLimit !== undefined);
       const first = await web.comment("Shorten");
       await until("the limit", isAtLimit);
-      await web.user.changeSharedSettings(["editor"], () => ({ costLimit: 1 }));
+      await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
+        costLimit: 1,
+      }));
       await until("done", async () => (await web.taskOf(first))?.finishedAt);
 
       // Not the first limit again, because the tab can still show that one.
-      await web.user.changeSharedSettings(["editor"], () => ({
+      await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
         costLimit: 0.002,
       }));
       await until("setup", async () => {
@@ -663,7 +670,9 @@ describe("what agents cost", () => {
     "at the limit of the day, nothing new starts until the user allows more",
     async () => {
       const web = await start();
-      await web.user.updateInitiative({ agentLimitPerDay: 0.001 });
+      await web.user.manageInitiatives.updateInitiative({
+        agentLimitPerDay: 0.001,
+      });
       await until("setup", () => web.tab.state().dayLimit === 0.001);
       const first = await web.comment("Shorten");
       // It costs more than the limit, and still finishes.
@@ -695,7 +704,9 @@ describe("what agents cost", () => {
     "requests of two instances start the same, so that both can use the cache",
     async () => {
       const web = await start();
-      await web.user.changeSharedSettings(["editor"], () => ({ max: 2 }));
+      await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
+        max: 2,
+      }));
       const sent = [
         await web.comment("Shorten", "one"),
         await web.comment("Shorten more", "two"),

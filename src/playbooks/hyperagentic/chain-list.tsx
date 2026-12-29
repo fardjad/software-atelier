@@ -6,12 +6,11 @@ import {
   contributorUrl,
   InitiativeLink,
   isStaticReadOnlyMode,
-  recordAnchor,
   type SidebarViewRenderProps,
   upsertRecord,
   WithAgentChoice,
 } from "../../client.ts";
-import { isTaskFinal, type Page } from "../../model/index.ts";
+import { isTaskFinal, type Page, recordAnchor } from "../../model/index.ts";
 import { CHAIN_GAP_ORIGIN, gapOriginId, gapTaskLabel } from "./chain-tasks.ts";
 import { gapText, PART_LABELS, partText } from "./chain-texts.ts";
 import {

@@ -47,7 +47,7 @@ async function start(
     { keys: ["sk-test", ...(ownKey ? [ownKey] : [])] },
   );
   const web = await setUpAgents();
-  await web.user.changeSharedSettings(["researcher"], () => ({
+  await web.user.manageRoles.changeSharedSettings(["researcher"], () => ({
     model: "b/model",
     ...settings,
   }));

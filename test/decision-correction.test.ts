@@ -5,13 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import type { ClientSnapshot, SidebarViewRenderProps } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import { HYPERAGENTIC_CLIENT } from "../src/playbooks/hyperagentic/client.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -25,14 +25,14 @@ async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-correction-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
+    { origin: "browser" },
   );
-  await service.createInitiative({ title: "A" });
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
   const { app } = await createAtelierAppWithExtensions({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
@@ -40,12 +40,12 @@ async function setup() {
   });
 
   const record = async () => {
-    const found = await service.getRecord("decisions", "claims");
+    const found = await useCases.readContent.getRecord("decisions", "claims");
     return { data: found?.data ?? {}, revision: found?.revision ?? "" };
   };
   /** Changes the decision, which needs a new acceptance. */
   const change = async (verdict: string, rationale = "") =>
-    service.upsertRecord(
+    useCases.saveRecord.upsertRecord(
       "decisions",
       { title: "Claims", status: "proposed", verdict, rationale },
       "claims",
@@ -64,7 +64,8 @@ async function setup() {
 
   /** The list of decisions as the browser shows it. */
   const show = async () => {
-    const snapshot = (await service.getSnapshot()) as unknown as ClientSnapshot;
+    const snapshot =
+      (await useCases.readSnapshot.getSnapshot()) as unknown as ClientSnapshot;
     const view = HYPERAGENTIC_CLIENT.sidebarViews?.find(
       (v) => v.id === "decisions",
     );
@@ -107,7 +108,7 @@ async function setup() {
 
   await change("30 minutes");
   for (const slug of ["one", "two", "three"]) {
-    await service.upsertPage({
+    await useCases.savePage.upsertPage({
       slug,
       phase: "discuss",
       pageType: "note",
@@ -117,10 +118,10 @@ async function setup() {
       dependsOn: ["claims"],
     });
   }
-  await service.markArtifactsReconciled();
+  await useCases.reconcile.markArtifactsReconciled();
 
   const tasks = async () =>
-    (await service.getSnapshot()).signals.flatMap((s) => s.tasks);
+    (await useCases.readSnapshot.getSnapshot()).signals.flatMap((s) => s.tasks);
   /** The tasks that are not finished: whether they correct, and the pages that they name. */
   const open = async () =>
     (await tasks())
@@ -136,7 +137,7 @@ async function setup() {
     { unchanged = [] as readonly string[], claimId = "" } = {},
   ) => {
     const verdict = String((await record()).data.verdict);
-    const result = await service.runOperation(
+    const result = await useCases.runOperation.runOperation(
       "incorporate-decision",
       {
         decision: "claims",
@@ -144,7 +145,7 @@ async function setup() {
         pages: await Promise.all(
           slugs.map(async (slug) => ({
             slug,
-            revision: (await service.getPage(slug))?.revision,
+            revision: (await useCases.readContent.getPage(slug))?.revision,
             body: verdict,
           })),
         ),
@@ -155,20 +156,20 @@ async function setup() {
     expect(result.conflicts).toEqual([]);
   };
   const claim = async () => {
-    const work = await service.claimNextSignal();
+    const work = await useCases.claimTasks.claimNext();
     return {
       claimId: work?.claimId ?? "",
       taskIds: work?.tasks.map((t) => t.id) ?? [],
     };
   };
   const finish = async () =>
-    service.finishTasks({
+    useCases.finishTasks.finish({
       ...(await claim()),
       result: "done",
       summary: "Applied",
     });
   const drifted = async () =>
-    (await service.getSnapshot()).drift.nodes
+    (await useCases.readSnapshot.getSnapshot()).drift.nodes
       .filter((n) => n.kind === "page" && n.drifted)
       .map((n) => n.id.replace("page:", ""))
       .sort();
@@ -184,7 +185,7 @@ async function setup() {
   return {
     dir,
     app,
-    service,
+    useCases,
     record,
     change,
     press,
@@ -223,10 +224,10 @@ test("the card of a proposed decision says which pages Accept corrects", async (
 });
 
 test("an accepted decision offers the correction that nobody asked for", async () => {
-  const { show, correct, stopped, open, claim, service, record } =
+  const { show, correct, stopped, open, claim, useCases, record } =
     await setup();
   await stopped();
-  await service.upsertRecord(
+  await useCases.saveRecord.upsertRecord(
     "decisions",
     {
       ...(await record()).data,
@@ -246,7 +247,7 @@ test("an accepted decision offers the correction that nobody asked for", async (
   expect(await show()).toEqual(NOTHING);
 
   // A task that failed is not on the way any more.
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     ...(await claim()),
     result: "failed",
     summary: "No",
@@ -264,15 +265,15 @@ test("Accept sends nothing without an earlier version, and Accept and apply one 
 });
 
 test("Accept corrects only the page that stopped work left with the earlier version", async () => {
-  const { stopped, press, open, incorporate, finish, service, drifted } =
+  const { stopped, press, open, incorporate, finish, useCases, drifted } =
     await setup();
   await stopped();
   await press(false);
   expect(await open()).toEqual([{ correction: true, names: ["one"] }]);
   await incorporate(["one"]);
   await finish();
-  expect((await service.getPage("one"))?.body).toBe("60 minutes");
-  expect((await service.getPage("two"))?.body).toBe("Unknown");
+  expect((await useCases.readContent.getPage("one"))?.body).toBe("60 minutes");
+  expect((await useCases.readContent.getPage("two"))?.body).toBe("Unknown");
   expect(await drifted()).toEqual(["three", "two"]);
 });
 
@@ -284,7 +285,7 @@ test("Accept and apply names those pages in its one task", async () => {
 });
 
 test("stopped work counts together, and a stopped correction cannot save any more", async () => {
-  const { press, open, change, incorporate, claim, stopped, service } =
+  const { press, open, change, incorporate, claim, stopped, useCases } =
     await setup();
   await stopped();
   await press(true);
@@ -299,7 +300,7 @@ test("stopped work counts together, and a stopped correction cannot save any mor
   await expect(incorporate(["two"], { claimId })).rejects.toThrow(
     "The decision changed",
   );
-  expect((await service.getPage("two"))?.body).toBe("60 minutes");
+  expect((await useCases.readContent.getPage("two"))?.body).toBe("60 minutes");
   expect(await open()).toEqual([]);
   await press(false);
   expect(await open()).toEqual([{ correction: true, names: ["one", "two"] }]);
@@ -343,25 +344,25 @@ test("the exact earlier content needs no correction", async () => {
 });
 
 test("the old verdict with another rationale is checked, and can stay as it is", async () => {
-  const { stopped, press, change, open, incorporate, drifted, service } =
+  const { stopped, press, change, open, incorporate, drifted, useCases } =
     await setup();
   await stopped();
   await change("30 minutes", "Another reason");
   await press(false);
   expect(await open()).toEqual([{ correction: true, names: ["one"] }]);
   await incorporate([], { unchanged: ["one"] });
-  expect((await service.getPage("one"))?.body).toBe("30 minutes");
+  expect((await useCases.readContent.getPage("one"))?.body).toBe("30 minutes");
   expect(await drifted()).toEqual(["three", "two"]);
 });
 
 test("a page that is deleted, archived, or reconciled since then is left alone", async () => {
-  const { press, change, open, incorporate, service } = await setup();
+  const { press, change, open, incorporate, useCases } = await setup();
   await press(true);
   await incorporate(["one", "two", "three"]);
-  await service.closeIteration(undefined, ["three"]);
+  await useCases.closeIteration.closeIteration(undefined, ["three"]);
   await change("60 minutes");
-  await service.deletePage("two");
-  await service.markArtifactsReconciled(["page:one"]);
+  await useCases.savePage.deletePage("two");
+  await useCases.reconcile.markArtifactsReconciled(["page:one"]);
   await press(false);
   expect(await open()).toEqual([]);
   // The next change finds it drifted, but it no longer has what the stopped work wrote.
@@ -418,7 +419,7 @@ test("a decision that is saved in the chat sends work only when the agent asks",
 }, 30_000);
 
 test("overlapping correction and full tasks keep their own aligned pages", async () => {
-  const { service, press, change, claim, incorporate, open } = await setup();
+  const { useCases, press, change, claim, incorporate, open } = await setup();
   // Version 1 (30m): applied only to page one, then interrupted
   await press(true);
   await claim();
@@ -427,7 +428,7 @@ test("overlapping correction and full tasks keep their own aligned pages", async
 
   // Version 2 (60m): Accept sends correction for page one, then full application is also requested
   await press(false);
-  await service.runOperation("request-decision-task", {
+  await useCases.runOperation.runOperation("request-decision-task", {
     decision: "claims",
     earlierOnly: false,
   });
@@ -436,7 +437,7 @@ test("overlapping correction and full tasks keep their own aligned pages", async
   // Full task writes 60 into page two; correction only updates page one and finishes
   await incorporate(["two"]);
   await incorporate(["one"]);
-  await service.finishTasks({
+  await useCases.finishTasks.finish({
     ...corrClaim,
     result: "done",
     summary: "Applied",
@@ -450,15 +451,15 @@ test("overlapping correction and full tasks keep their own aligned pages", async
 });
 
 test("Accept rejects an outdated correction preview when the affected pages changed", async () => {
-  const { service, app, press, change, claim, incorporate } = await setup();
+  const { useCases, app, press, change, claim, incorporate } = await setup();
   await press(true);
   await claim();
   await incorporate(["one"]);
   await change("60 minutes");
 
-  const rec = await service.getRecord("decisions", "claims");
+  const rec = await useCases.readContent.getRecord("decisions", "claims");
   // Page one is deleted after the browser rendered the preview listing ["one"]
-  await service.deletePage("one");
+  await useCases.savePage.deletePage("one");
   const res = await app.request(
     "/api/initiatives/a/playbooks/hyperagentic/decisions/claims/accept",
     {
@@ -472,7 +473,7 @@ test("Accept rejects an outdated correction preview when the affected pages chan
     },
   );
   expect(res.status).toBe(409);
-  expect((await service.getRecord("decisions", "claims"))?.data.status).toBe(
-    "proposed",
-  );
+  expect(
+    (await useCases.readContent.getRecord("decisions", "claims"))?.data.status,
+  ).toBe("proposed");
 });

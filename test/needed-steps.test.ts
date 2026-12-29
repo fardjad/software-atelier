@@ -3,12 +3,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -38,19 +38,19 @@ async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-needed-"));
   dirs.push(dir);
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
+    { origin: "browser" },
   );
-  await service.createInitiative({ title: "A" });
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
   const page = (
     slug: string,
     pageType: string,
     phase: string,
     ...dependsOn: string[]
   ) =>
-    service.upsertPage({
+    useCases.savePage.upsertPage({
       slug,
       pageType,
       phase,
@@ -62,7 +62,7 @@ async function setup() {
   for (const problem of ["slow", "loud"]) {
     await page(problem, "problem-brief", "discover");
     await page(`about-${problem}`, "note", "discuss", problem);
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "decisions",
       {
         title: problem,
@@ -73,15 +73,15 @@ async function setup() {
       },
       `do-${problem}`,
     );
-    await service.upsertRecord(
+    await useCases.saveRecord.upsertRecord(
       "chains",
       { problem, needsModel: false },
       `chain-${problem}`,
     );
   }
-  await service.markArtifactsReconciled();
+  await useCases.reconcile.markArtifactsReconciled();
   const { app } = await createAtelierAppWithExtensions({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
@@ -94,9 +94,10 @@ async function setup() {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
   const save = (steps: readonly object[], more: object = {}) =>
-    service.upsertRecord("plan", { title: "P", steps, ...more });
+    useCases.saveRecord.upsertRecord("plan", { title: "P", steps, ...more });
   const plan = async () => {
-    const { data } = (await service.getRecord("plan", "default")) ?? {};
+    const { data } =
+      (await useCases.readContent.getRecord("plan", "default")) ?? {};
     const { steps, archivedSteps } = data as unknown as ExecutablePlan;
     const find = (id: string) =>
       [...steps, ...(archivedSteps ?? [])].find((s) => s.id === id);
@@ -107,7 +108,7 @@ async function setup() {
     };
   };
   const gap = async (problem: string) => {
-    const { pageGrouping } = await service.getSnapshot();
+    const { pageGrouping } = await useCases.readSnapshot.getSnapshot();
     return pageGrouping?.groups.find((g) => g.id === problem)?.gap;
   };
   const deleteArchived = async () => {
@@ -115,7 +116,7 @@ async function setup() {
     expect(res.status).toBe(200);
     return ((await res.json()) as { kept: number }).kept;
   };
-  return { service, dir, api, save, plan, gap, deleteArchived };
+  return { useCases, dir, api, save, plan, gap, deleteArchived };
 }
 
 describe("deleting archived steps", () => {
@@ -258,7 +259,7 @@ describe("a new plan", () => {
 });
 
 test("the plan cannot be deleted while a page needs its steps", async () => {
-  const { service, dir, api, save } = await setup();
+  const { useCases, dir, api, save } = await setup();
   await save([done("a", ["slow"])]);
   const run = async () => {
     const child = Bun.spawn(
@@ -278,11 +279,13 @@ test("the plan cannot be deleted while a page needs its steps", async () => {
   const res = await api("DELETE", "records/plan/default");
   expect(res.ok).toBe(false);
   expect(await res.text()).toContain("Save a new plan instead");
-  expect(await service.getRecord("plan", "default")).not.toBeNull();
+  expect(
+    await useCases.readContent.getRecord("plan", "default"),
+  ).not.toBeNull();
 
   await save([], {
     archivedSteps: [done("a", ["slow"], { inIteration: true })],
   });
   expect((await run()).code).toBe(0);
-  expect(await service.getRecord("plan", "default")).toBeNull();
+  expect(await useCases.readContent.getRecord("plan", "default")).toBeNull();
 });

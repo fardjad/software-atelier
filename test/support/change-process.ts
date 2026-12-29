@@ -3,7 +3,6 @@
  * replaces or deletes, as its path in the workspace.
  */
 import { basename, relative } from "node:path";
-import { AtelierService } from "../../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
@@ -11,6 +10,7 @@ import {
   type Disk,
 } from "../../src/infrastructure/adapters/persistence/unfinished-change.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";
+import { createTestUseCases } from "./atelier.ts";
 import { MANY, manyPage } from "./many-pages.ts";
 
 const [action = "", dir = "", stop = ""] = process.argv.slice(2);
@@ -53,9 +53,7 @@ const repo = new FilesystemRepository(
   undefined,
   disk,
 );
-const service = new AtelierService(repo, new InMemoryEventBus(), {
-  playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
-});
+const useCases = createTestUseCases(repo, new InMemoryEventBus());
 
 const page = (slug: string) => ({
   slug,
@@ -66,12 +64,12 @@ const page = (slug: string) => ({
 });
 
 if (action === "save") {
-  await service.inInitiative("a", () =>
-    service.runExclusive(async () => {
+  await useCases.contentChanges.inInitiative("a", () =>
+    useCases.store.runExclusive(async () => {
       for (const slug of ["one", "two", "three"]) {
-        await service.upsertPage(page(slug));
+        await useCases.savePage.upsertPage(page(slug));
       }
-      await service.deletePage("gone");
+      await useCases.savePage.deletePage("gone");
     }),
   );
 } else if (action === "save-often") {
@@ -87,18 +85,18 @@ if (action === "save") {
     );
   }
 } else if (action === "incorporate") {
-  await service.inInitiative("a", async () => {
-    const decision = await service.getRecord("decisions", "dec-a");
-    const one = await service.getPage("one");
-    await service.runOperation("incorporate-decision", {
+  await useCases.contentChanges.inInitiative("a", async () => {
+    const decision = await useCases.readContent.getRecord("decisions", "dec-a");
+    const one = await useCases.readContent.getPage("one");
+    await useCases.runOperation.runOperation("incorporate-decision", {
       decision: "dec-a",
       revision: decision?.revision,
       pages: [{ slug: "one", revision: one?.revision, body: "New." }],
     });
   });
 } else if (action === "delete-initiative") {
-  await service.deleteInitiative("a");
+  await useCases.manageInitiatives.deleteInitiative("a");
 } else {
   // Only repairs what another process left.
-  await service.checkVersions();
+  await useCases.checkVersions.checkVersions();
 }

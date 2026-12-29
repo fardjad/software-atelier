@@ -2,7 +2,6 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import {
   loadWorkspaceExtensions,
@@ -11,6 +10,7 @@ import {
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -51,13 +51,15 @@ async function workspace(extensions: Readonly<Record<string, string>>) {
 
 async function open(dir: string) {
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  registerExtensionPlaybooks(service, await loadWorkspaceExtensions(dir));
-  return { service, events };
+  registerExtensionPlaybooks(
+    useCases.loadPlaybooks,
+    await loadWorkspaceExtensions(dir),
+  );
+  return { useCases, events };
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
@@ -95,8 +97,10 @@ test("the CLI uses the Playbook of an extension, including its save check", asyn
       ...["--json", JSON.stringify(data)],
     );
   expect((await upsert({ title: "A" })).code).toBe(0);
-  const { service } = await open(dir);
-  expect((await service.getRecord("rfcs", "one"))?.data).toMatchObject({
+  const { useCases } = await open(dir);
+  expect(
+    (await useCases.readContent.getRecord("rfcs", "one"))?.data,
+  ).toMatchObject({
     title: "A",
     origin: "cli",
     comments: 0,
@@ -106,7 +110,9 @@ test("the CLI uses the Playbook of an extension, including its save check", asyn
   const rejected = await upsert({ title: "B", forbidden: true });
   expect(rejected.code).toBe(1);
   expect(rejected.stderr).toContain("This RFC is not allowed.");
-  expect((await service.getRecord("rfcs", "one"))?.data.title).toBe("A");
+  expect(
+    (await useCases.readContent.getRecord("rfcs", "one"))?.data.title,
+  ).toBe("A");
 }, 20_000);
 
 test("an initiative whose Playbook is missing can be read but not changed", async () => {
@@ -115,11 +121,11 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
 
   const dir = await workspace({ rfc: RFC });
   const before = await open(dir);
-  const { id } = await before.service.createInitiative({
+  const { id } = await before.useCases.manageInitiatives.createInitiative({
     title: "X",
     playbookId: "rfc",
   });
-  await before.service.upsertPage({
+  await before.useCases.savePage.upsertPage({
     slug: "p",
     phase: "draft",
     title: "P",
@@ -130,9 +136,9 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
   const stored = await readFile(settings, "utf8");
 
   await rm(join(dir, "extensions", "rfc"), { recursive: true });
-  const { service, events } = await open(dir);
+  const { useCases, events } = await open(dir);
   const { server, close } = await startAtelierServer({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
@@ -140,15 +146,17 @@ test("an initiative whose Playbook is missing can be read but not changed", asyn
   });
   cleanups.push(close);
 
-  expect((await service.getPage("p"))?.body).toBe("text");
-  expect((await service.validateInitiative()).issues).toMatchObject([
+  expect((await useCases.readContent.getPage("p"))?.body).toBe("text");
+  expect((await useCases.validate.validateInitiative()).issues).toMatchObject([
     { code: "playbook-not-loaded" },
   ]);
   const message = /"rfc" is not loaded, so "X" can only be read/;
   await expect(
-    service.patchPage("p", [{ find: "text", replace: "new" }]),
+    useCases.savePage.patchPage("p", [{ find: "text", replace: "new" }]),
   ).rejects.toThrow(message);
-  await expect(service.emitSignal({ tasks: [] })).rejects.toThrow(message);
+  await expect(useCases.sendSignal.send({ tasks: [] })).rejects.toThrow(
+    message,
+  );
   const res = await fetch(
     `http://localhost:${server.port}/api/initiatives/${id}`,
     {
@@ -166,14 +174,17 @@ test("a running listener continues once a broken extension is fixed", async () =
   const dir = await workspace({ rfc: entry });
   const helper = join(dir, "extensions", "rfc", "helper.js");
   await Bun.write(helper, RFC);
-  const { service } = await open(dir);
-  await service.createInitiative({ title: "X", playbookId: "rfc" });
-  await service.addComment({
+  const { useCases } = await open(dir);
+  await useCases.manageInitiatives.createInitiative({
+    title: "X",
+    playbookId: "rfc",
+  });
+  await useCases.comments.addComment({
     phase: "draft",
     target: { kind: "page", id: "p", label: "P" },
     body: "Do this",
   });
-  await service.sendQueuedComments();
+  await useCases.comments.sendQueuedComments();
 
   await Bun.write(helper, "export const playbookBundle = ;");
   const listener = Bun.spawn(
@@ -184,7 +195,7 @@ test("a running listener continues once a broken extension is fixed", async () =
       "--agent",
       "tester",
       "--initiative",
-      (await service.getInitiative()).id,
+      (await useCases.manageInitiatives.getInitiative()).id,
       "--once",
       "--workspace",
       dir,
@@ -218,14 +229,17 @@ test("a running listener continues once a broken extension is fixed", async () =
 
 test("stopping a listener that restarted itself also stops its new process", async () => {
   const dir = await workspace({ rfc: RFC });
-  const { service } = await open(dir);
-  await service.createInitiative({ title: "X", playbookId: "rfc" });
-  await service.addComment({
+  const { useCases } = await open(dir);
+  await useCases.manageInitiatives.createInitiative({
+    title: "X",
+    playbookId: "rfc",
+  });
+  await useCases.comments.addComment({
     phase: "draft",
     target: { kind: "page", id: "p", label: "P" },
     body: "Do this",
   });
-  await service.sendQueuedComments();
+  await useCases.comments.sendQueuedComments();
   const file = join(dir, "extensions", "rfc", "server.js");
   await Bun.write(file, "export const a = ;");
   for (const how of ["SIGTERM", "SIGKILL"] as const) {
@@ -237,7 +251,7 @@ test("stopping a listener that restarted itself also stops its new process", asy
         "--agent",
         "tester",
         "--initiative",
-        (await service.getInitiative()).id,
+        (await useCases.manageInitiatives.getInitiative()).id,
         "--once",
         "--workspace",
         dir,

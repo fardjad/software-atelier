@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import type { ClientSnapshot, PlaybookClient } from "../src/client.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { buildStandaloneExtensions } from "../src/infrastructure/adapters/extensions/standalone-extension-builder.ts";
@@ -13,6 +12,7 @@ import { exportStaticSite } from "../src/infrastructure/commands/static-export.t
 import { createLiveClientAssets } from "../src/infrastructure/web-server/client-assets.ts";
 import { MissingScreen } from "../src/infrastructure/web-ui/extending/MissingScreen.tsx";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 import {
   showScreens,
   showWithExtension,
@@ -21,18 +21,17 @@ import {
 
 const ROOT = join(import.meta.dir, "..");
 let dir: string;
-let service: AtelierService;
+let useCases: UseCases;
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "atelier-screens-"));
   await writeExamplePlaybook(dir);
   const events = new InMemoryEventBus();
-  service = new AtelierService(
+  useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  await service.createInitiative({
+  await useCases.manageInitiatives.createInitiative({
     title: "Weekly <meeting>",
     playbookId: "meeting-notes",
   });
@@ -63,7 +62,8 @@ test("the example shows its three screens", async () => {
     tailwindUtilitiesCss: await css("utilities"),
   });
   await showWithExtension(built?.js ?? "", dir);
-  const snapshot = (await service.getSnapshot()) as unknown as ClientSnapshot;
+  const snapshot =
+    (await useCases.readSnapshot.getSnapshot()) as unknown as ClientSnapshot;
   const screens = await showScreens(snapshot);
   expect(screens.initiativeHome).toContain("Weekly &lt;meeting&gt;");
   expect(screens.initiativeHome).toContain("Follow up");
@@ -82,7 +82,7 @@ test("the web app and an export have the code of the example", async () => {
   );
   live.close();
   const site = join(dir, "site");
-  await exportStaticSite({ service, workspaceDir: dir, outDir: site });
+  await exportStaticSite({ useCases, workspaceDir: dir, outDir: site });
   for (const folder of [live.assets.dir, join(site, "assets")]) {
     const code = await Bun.file(join(folder, "client.js")).text();
     for (const text of TEXTS) expect(code).toContain(text);
@@ -96,7 +96,7 @@ test("an export stops if the code of an extension cannot be built", async () => 
   await Bun.write(broken, 'import "./nowhere.ts";');
   await expect(
     exportStaticSite({
-      service,
+      useCases,
       workspaceDir: dir,
       outDir: join(dir, "broken-site"),
     }),
@@ -117,7 +117,7 @@ test("a Playbook does not compile without all three screens", () => {
 });
 
 test("a missing screen names itself and the Playbook", async () => {
-  const { playbook } = await service.getSnapshot();
+  const { playbook } = await useCases.readSnapshot.getSnapshot();
   const shown = renderToStaticMarkup(
     createElement(MissingScreen, { playbook, screen: "phaseCover" }),
   );

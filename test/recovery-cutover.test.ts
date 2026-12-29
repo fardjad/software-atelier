@@ -4,12 +4,12 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { createAtelierAppWithExtensions } from "../src/infrastructure/web-server/server.ts";
 import type { ExecutablePlan } from "../src/playbooks/hyperagentic/schemas.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const dirs: string[] = [];
@@ -54,24 +54,24 @@ async function setup() {
   const dir = join(project, ".atelier");
 
   const events = new InMemoryEventBus();
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     events,
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES, origin: "browser" },
+    { origin: "browser" },
   );
-  await service.createInitiative({ title: "A" });
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
   const marker = join(dir, ".local", "recovery.json");
   // A new workspace has recovery from the start, and one from before has not.
   expect(existsSync(marker)).toBe(true);
   await rm(marker);
   const { app } = await createAtelierAppWithExtensions({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,
     selfDev: false,
   });
-  await service.upsertRecord("plan", {
+  await useCases.saveRecord.upsertRecord("plan", {
     title: "P",
     steps: [
       { id: "first", title: "First" },
@@ -142,7 +142,7 @@ async function setup() {
     );
 
   const statusOf = async (id: string) => {
-    const plan = await service.getRecord("plan", "default");
+    const plan = await useCases.readContent.getRecord("plan", "default");
     const data = plan?.data as unknown as ExecutablePlan;
     return data.steps.find((s) => s.id === id)?.status;
   };
@@ -151,7 +151,7 @@ async function setup() {
     dir,
     bin,
     marker,
-    service,
+    useCases,
     atelier,
     start,
     claim,
@@ -198,9 +198,11 @@ describe.skipIf(process.platform === "win32")("the handoff", () => {
       ...["--role", "researcher"],
     ]);
     await until(async () =>
-      (await t.service.listExternalAgents()).some((a) => a.id === "waiting"),
+      (await t.useCases.manageExternalAgents.listExternalAgents()).some(
+        (a) => a.id === "waiting",
+      ),
     );
-    const message = await t.service.startMessage("Look", 60_000, {
+    const message = await t.useCases.claimTasks.startMessage("Look", 60_000, {
       agent: "implementer",
       instance: "instance-1",
     });
@@ -218,11 +220,11 @@ describe.skipIf(process.platform === "win32")("the handoff", () => {
     const handoff = t.start(["recovery", "activate", "--stop"]);
     await until(() => handoff.output().includes("Waiting for the built-in"));
     // No new work, and nothing is stopped while a built-in agent works.
-    expect(await t.service.claimNextSignal()).toBeNull();
+    expect(await t.useCases.claimTasks.claimNext()).toBeNull();
     expect(existsSync(t.marker)).toBe(false);
     expect(await answers(port)).toBe(true);
 
-    await t.service.finishTasks({
+    await t.useCases.finishTasks.finish({
       taskIds: message.tasks.map((task) => task.id),
       claimId: message.claimId,
       result: "done",
@@ -247,7 +249,9 @@ describe.skipIf(process.platform === "win32")("the handoff", () => {
     // The first step was finished once, and takes no second result.
     expect((await t.finish(implementing)).code).not.toBe(0);
     // And new work can be claimed again.
-    await t.service.emitSignal({ tasks: [{ action: "x", message: "More" }] });
+    await t.useCases.sendSignal.send({
+      tasks: [{ action: "x", message: "More" }],
+    });
     expect((await t.finish(await t.claim("claude-code"))).code).toBe(0);
   }, 90_000);
 
@@ -266,7 +270,9 @@ describe.skipIf(process.platform === "win32")("the handoff", () => {
     ]);
     await until(() => answers(port));
     await until(async () =>
-      (await t.service.listExternalAgents()).some((a) => a.id === "waiting"),
+      (await t.useCases.manageExternalAgents.listExternalAgents()).some(
+        (a) => a.id === "waiting",
+      ),
     );
 
     const refused = await t.atelier("recovery", "activate");

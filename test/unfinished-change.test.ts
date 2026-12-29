@@ -4,7 +4,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { chmod, cp, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import {
@@ -15,6 +14,7 @@ import {
 import { exportStaticSite } from "../src/infrastructure/commands/static-export.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 import { MANY, manyPage } from "./support/many-pages.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -33,10 +33,8 @@ function open(dir: string, disk: Disk = DISK) {
     disk,
   );
   const events = new InMemoryEventBus();
-  const service = new AtelierService(repo, events, {
-    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
-  });
-  return { repo, events, service };
+  const useCases = createTestUseCases(repo, events);
+  return { repo, events, useCases };
 }
 
 const page = (slug: string, body: string) => ({
@@ -64,14 +62,16 @@ afterAll(async () => {
 async function workspace(): Promise<string> {
   if (!template) {
     template = await mkdtemp(join(tmpdir(), "atelier-template-"));
-    const { service, repo } = open(template);
-    await service.createInitiative({ title: "A" });
+    const { useCases, repo } = open(template);
+    await useCases.manageInitiatives.createInitiative({ title: "A" });
     for (const slug of ["one", "two", "three", "gone"]) {
-      await service.upsertPage(page(slug, "Old."));
+      await useCases.savePage.upsertPage(page(slug, "Old."));
     }
     const found = await repo.findInitiative("a");
-    await service.changeSavedKeys(found?.localName ?? "", { add: ["a/key"] });
-    await service.createInitiative({ title: "Other" });
+    await useCases.manageKeys.changeSavedKeys(found?.localName ?? "", {
+      add: ["a/key"],
+    });
+    await useCases.manageInitiatives.createInitiative({ title: "Other" });
   }
   const dir = await temporary();
   await cp(template, dir, { recursive: true });
@@ -213,8 +213,8 @@ describe("a killed process", () => {
     if (!saved) throw new Error("Missing saved change");
     expect(await Bun.file(join(archive, saved)).text()).toBe(original);
     expect(existsSync(journalPath(dir))).toBe(false);
-    const { service } = open(dir);
-    const report = await service.validateInitiative();
+    const { useCases } = open(dir);
+    const report = await useCases.validate.validateInitiative();
     const warning = report.issues.find(
       ({ code }) => code === "unfinished-change",
     );
@@ -227,22 +227,22 @@ describe("a killed process", () => {
       "Changed since preparation: initiatives/a/pages/two.md",
     );
     expect(warning.message).toContain("initiatives/a/pages/three.md");
-    expect((await service.getSnapshot()).validation.issues).toContainEqual(
-      warning,
-    );
+    expect(
+      (await useCases.readSnapshot.getSnapshot()).validation.issues,
+    ).toContainEqual(warning);
     const printed = JSON.parse(await cli(dir, "validate", "--format", "json"));
     expect(printed.issues).toContainEqual(warning);
     const outDir = await temporary();
-    await exportStaticSite({ service, workspaceDir: dir, outDir });
+    await exportStaticSite({ useCases, workspaceDir: dir, outDir });
     expect(await Bun.file(join(outDir, "index.html")).text()).not.toContain(
       "unfinished-change",
     );
-    await service.inInitiative("a", () =>
-      service.upsertPage(page("four", "Another change.")),
+    await useCases.contentChanges.inInitiative("a", () =>
+      useCases.savePage.upsertPage(page("four", "Another change.")),
     );
     await rm(join(archive, saved));
     expect(
-      (await service.validateInitiative()).issues.some(
+      (await useCases.validate.validateInitiative()).issues.some(
         ({ code }) => code === "unfinished-change",
       ),
     ).toBe(false);
@@ -267,7 +267,7 @@ describe("a killed process", () => {
     ).toContain(next);
     expect(existsSync(deletedPath)).toBe(false);
     const warnings = (
-      await open(dir).service.validateInitiative()
+      await open(dir).useCases.validate.validateInitiative()
     ).issues.filter(({ code }) => code === "unfinished-change");
     expect(warnings).toHaveLength(2);
     expect(
@@ -293,9 +293,9 @@ describe("a killed process", () => {
   test("keeps what a task remembers about pages together with the pages", async () => {
     const prepare = async () => {
       const dir = await workspace();
-      const { service } = open(dir);
-      await service.inInitiative("a", async () => {
-        await service.upsertRecord(
+      const { useCases } = open(dir);
+      await useCases.contentChanges.inInitiative("a", async () => {
+        await useCases.saveRecord.upsertRecord(
           "decisions",
           {
             title: "Expiry",
@@ -305,7 +305,7 @@ describe("a killed process", () => {
           },
           "dec-a",
         );
-        await service.runOperation("request-decision-task", {
+        await useCases.runOperation.runOperation("request-decision-task", {
           decision: "dec-a",
         });
       });
@@ -320,9 +320,9 @@ describe("a killed process", () => {
 
       expect((await bodiesOf(dir)).one).toBe("New.");
       expectFinished(dir, journal);
-      const { service } = open(dir);
-      const { signals } = await service.inInitiative("a", () =>
-        service.getSnapshot(),
+      const { useCases } = open(dir);
+      const { signals } = await useCases.contentChanges.inInitiative("a", () =>
+        useCases.readSnapshot.getSnapshot(),
       );
       expect(signals.flatMap((s) => s.tasks).map((t) => t.changed)).toEqual([
         ["page:one"],
@@ -339,7 +339,7 @@ describe("a killed process", () => {
     expect(existsSync(journalPath(dir))).toBe(false);
 
     await run("repair", dir);
-    await open(dir).service.runExclusive(async () => {});
+    await open(dir).useCases.store.runExclusive(async () => {});
     expect(await contentOf(dir)).toEqual(before);
   }, 30_000);
 
@@ -362,9 +362,9 @@ describe("a killed process", () => {
 
   test("is repaired by a web app that keeps running", async () => {
     const dir = await workspace();
-    const { service, events } = open(dir);
+    const { useCases, events } = open(dir);
     const web = await startAtelierServer({
-      service,
+      useCases,
       events,
       workspaceDir: dir,
       port: 0,
@@ -407,7 +407,7 @@ describe("a killed process", () => {
       expect(listed).not.toContain('"id": "a"');
       expectFinished(dir, journal);
       expect(existsSync(join(dir, "initiatives", "a"))).toBe(false);
-      expect(await open(dir).service.listKeysOfDeleted()).toEqual({
+      expect(await open(dir).useCases.manageKeys.listKeysOfDeleted()).toEqual({
         [found?.localName ?? ""]: ["a/key"],
       });
     }
@@ -441,7 +441,10 @@ describe("the disk", () => {
     const dir = await workspace();
     const { calls, disk } = recording(dir);
     // Also a relative path of the workspace has to reach its folders.
-    await open(relative(process.cwd(), dir), disk).service.openInitiative("a");
+    await open(
+      relative(process.cwd(), dir),
+      disk,
+    ).useCases.manageInitiatives.openInitiative("a");
     const state = join(".local", "state.json");
     expect(calls).toEqual([
       `fsync ${state}.tmp`,
@@ -454,11 +457,11 @@ describe("the disk", () => {
   test("has the change before the first replacement, and the files before it is deleted", async () => {
     const dir = await workspace();
     const { calls, disk } = recording(dir);
-    const { service } = open(dir, disk);
-    await service.inInitiative("a", () =>
-      service.runExclusive(async () => {
-        await service.upsertPage(page("one", "New."));
-        await service.deletePage("gone");
+    const { useCases } = open(dir, disk);
+    await useCases.contentChanges.inInitiative("a", () =>
+      useCases.store.runExclusive(async () => {
+        await useCases.savePage.upsertPage(page("one", "New."));
+        await useCases.savePage.deletePage("gone");
       }),
     );
     const at = (call: string) => {
@@ -495,7 +498,7 @@ describe("the disk", () => {
   test("that fails before the change is written down leaves nothing saved", async () => {
     const dir = await workspace();
     const before = await contentOf(dir);
-    const { service } = open(dir, {
+    const { useCases } = open(dir, {
       ...DISK,
       fsync: async (path) => {
         if (basename(path).startsWith("unfinished-change")) {
@@ -505,7 +508,9 @@ describe("the disk", () => {
       },
     });
     await expect(
-      service.inInitiative("a", () => service.upsertPage(page("one", "New."))),
+      useCases.contentChanges.inInitiative("a", () =>
+        useCases.savePage.upsertPage(page("one", "New.")),
+      ),
     ).rejects.toThrow("i/o error");
     expect(await contentOf(dir)).toEqual(before);
   });
@@ -518,29 +523,34 @@ describe("the disk", () => {
       // The page is replaced first, and then what drifted, which is in this folder.
       const local = join(dir, ".local", "initiatives", found?.localName ?? "");
       const onePage = join(dir, "initiatives", "a", "pages", "one.md");
-      const { service } = open(dir);
-      const inA = <T>(fn: () => Promise<T>) => service.inInitiative("a", fn);
+      const { useCases } = open(dir);
+      const inA = <T>(fn: () => Promise<T>) =>
+        useCases.contentChanges.inInitiative("a", fn);
       // Its content can be written, but then the folder does not let it get its name.
       await Bun.write(join(local, "dependencies.json.unfinished.tmp"), "");
       await chmod(local, 0o500);
       try {
-        const saving = inA(() => service.upsertPage(page("one", "New.")));
+        const saving = inA(() =>
+          useCases.savePage.upsertPage(page("one", "New.")),
+        );
         await expect(saving).rejects.toThrow("needs recovery");
         expect(await Bun.file(onePage).text()).toContain("New.");
         const journal = journalOf(dir);
 
         await expect(
-          open(dir).service.inInitiative("a", () =>
-            open(dir).service.getSnapshot(),
+          open(dir).useCases.contentChanges.inInitiative("a", () =>
+            open(dir).useCases.readSnapshot.getSnapshot(),
           ),
         ).rejects.toThrow("needs recovery");
         await expect(
-          inA(() => service.upsertPage(page("two", "New."))),
+          inA(() => useCases.savePage.upsertPage(page("two", "New."))),
         ).rejects.toThrow("needs recovery");
         expect(journalOf(dir)).toEqual(journal);
 
         await chmod(local, 0o700);
-        expect((await inA(() => service.getPage("one")))?.body).toBe("New.");
+        expect(
+          (await inA(() => useCases.readContent.getPage("one")))?.body,
+        ).toBe("New.");
         expectFinished(dir, journal);
       } finally {
         await chmod(local, 0o700).catch(() => {});
@@ -564,7 +574,7 @@ describe("the disk", () => {
       );
     const before = await workspaceFiles();
     const original = await Bun.file(journalPath(dir)).text();
-    await open(dir).service.checkVersions();
+    await open(dir).useCases.checkVersions.checkVersions();
     const archive = join(dir, ".local", "unfinished");
     const [saved] = await readdir(archive);
     expect(saved).toBeDefined();
@@ -583,9 +593,9 @@ describe("the disk", () => {
         files: [{ path: "../outside", content: "x", before: null }],
       }),
     );
-    await expect(open(dir).service.checkVersions()).rejects.toThrow(
-      "leads out of the workspace",
-    );
+    await expect(
+      open(dir).useCases.checkVersions.checkVersions(),
+    ).rejects.toThrow("leads out of the workspace");
     expect(existsSync(join(dirname(dir), "outside"))).toBe(false);
   }, 30_000);
 });
@@ -594,9 +604,9 @@ describe("a reader", () => {
   const SLUGS = ["one", "two", "three"];
 
   const read = async (dir: string) => {
-    const { service } = open(dir);
-    const snapshot = await service.inInitiative("a", () =>
-      service.getSnapshot(),
+    const { useCases } = open(dir);
+    const snapshot = await useCases.contentChanges.inInitiative("a", () =>
+      useCases.readSnapshot.getSnapshot(),
     );
     return snapshot.pages
       .filter((p) => SLUGS.includes(p.slug))
@@ -605,7 +615,7 @@ describe("a reader", () => {
 
   test("of snapshots never sees a part of a change while changes are saved", async () => {
     const dir = await workspace();
-    const { repo, service } = open(dir);
+    const { repo, useCases } = open(dir);
     await repo.runInInitiative("a", () =>
       repo.runExclusive(async () => {
         for (let i = 0; i < MANY; i++) {
@@ -619,8 +629,8 @@ describe("a reader", () => {
     });
     const seen = new Set<string>();
     while (saving) {
-      const { pages } = await service.inInitiative("a", () =>
-        service.getSnapshot(),
+      const { pages } = await useCases.contentChanges.inInitiative("a", () =>
+        useCases.readSnapshot.getSnapshot(),
       );
       const bodies = new Set(
         pages.filter((p) => p.slug.startsWith("many-")).map((p) => p.body),
@@ -646,7 +656,7 @@ describe("a reader", () => {
           await goOn.promise;
         }
       },
-    }).service;
+    }).useCases;
     const { repo } = open(dir);
     const bodyOf = async (slug: string) =>
       (await repo.listPages()).find((p) => p.slug === slug)?.body;
@@ -657,10 +667,10 @@ describe("a reader", () => {
         attempts += 1;
         const one = await bodyOf("one");
         if (attempts === 1) {
-          write = writer.inInitiative("a", () =>
-            writer.runExclusive(async () => {
+          write = writer.contentChanges.inInitiative("a", () =>
+            writer.store.runExclusive(async () => {
               for (const slug of SLUGS) {
-                await writer.upsertPage(page(slug, "New."));
+                await writer.savePage.upsertPage(page(slug, "New."));
               }
             }),
           );

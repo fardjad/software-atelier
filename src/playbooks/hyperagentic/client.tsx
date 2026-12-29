@@ -57,7 +57,6 @@ import {
   type PlaybookClient,
   type PlaybookViewsSpec,
   reconcileArtifacts,
-  recordAnchor,
   type SidebarViewRenderProps,
   type SidebarViewSpec,
   TaskWaitNotice,
@@ -74,6 +73,7 @@ import {
   isRecordedLink,
   type Page,
   pageArtifactId,
+  recordAnchor,
   recordArtifactId,
   selectRelevantCollectionRecords,
 } from "../../model/index.ts";

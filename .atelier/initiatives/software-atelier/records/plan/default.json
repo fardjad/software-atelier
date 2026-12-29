@@ -896,7 +896,9 @@
         "id": "align-atelier-interface",
         "title": "Replace AtelierService with the narrow Atelier interface",
         "description": "Decision `playbooks-get-a-narrow-atelier-interface` and section \"What Playbooks and extensions get\" of `areas-use-cases-and-boundaries`. Add `src/application/index.ts`, with only types and no import of `infrastructure/`, as `software-atelier/application`, with `Atelier` and its methods as the model lists them. `PlaybookServerContext` hands `atelier` to `registerRoutes`. Remove `AtelierService`: the web app, commands, listener, and hub use the use cases, `software-atelier` gives library callers a function that makes an `Atelier` from their adapters, and `test/support/` builds what tests need. `recordAnchor` moves to `model/workspace/`, and the snapshot type comes from the new entry point. Update `package.json` `exports`, `extend-atelier.md`, `architecture.md`, `code-organization.md` (the new entry point), `CHANGELOG.md`, and the `extensions` instructions of the upgrade entry.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-29T23:45:40.951Z",
+        "note": "AtelierService is removed. Routes get the narrow atelier interface from software-atelier/application, and library callers use createAtelier. Deviation: Atelier has 11 methods, not 10, because the measures editor also needs deleteRecord.",
         "role": "engineer",
         "contextGroup": "areas",
         "dependsOn": [
@@ -910,7 +912,66 @@
           "An extension outside the repository type-checks against `software-atelier` and `software-atelier/application`, and its route gets `atelier`, shown by a test.",
           "`software-atelier/application` imports no `infrastructure/`, checked by the architecture test.",
           "The tests of extensions, the web server, and the Playbook, `bun run typecheck`, `bun run check`, and `bun run check:binary` pass."
-        ]
+        ],
+        "result": {
+          "next": "start-page.ts now takes InitiativeSnapshot from the application entry point and recordAnchor from the model, so it can move inward.",
+          "changes": {
+            "files": [
+              "CHANGELOG.md",
+              "docs/maintainers/reference/code-organization.md",
+              "docs/user/explanation/architecture.md",
+              "docs/user/how-to/extend-atelier.md",
+              "package.json",
+              "scripts/measure-agent-workflow.ts",
+              "src/application/atelier-service.ts",
+              "src/application/index.ts",
+              "src/application/workspace/check-versions/core-upgrades.ts",
+              "src/application/workspace/content-changes.ts",
+              "src/client.ts",
+              "src/index.ts",
+              "src/infrastructure/adapters/changes/git-change-tracker.ts",
+              "src/infrastructure/adapters/extensions/workspace-extensions.ts",
+              "src/infrastructure/adapters/persistence/filesystem-repository.ts",
+              "src/infrastructure/commands/contributor-command.ts",
+              "src/infrastructure/commands/role-command.ts",
+              "src/infrastructure/commands/run.ts",
+              "src/infrastructure/commands/static-export.ts",
+              "src/infrastructure/composition/cli.ts",
+              "src/infrastructure/listener/listen.ts",
+              "src/infrastructure/shared/atelier-adapters.ts",
+              "src/infrastructure/shared/atelier.ts",
+              "src/infrastructure/web-server/atelier-tools.ts",
+              "src/infrastructure/web-server/contributor-routes.ts",
+              "src/infrastructure/web-server/hub.ts",
+              "src/infrastructure/web-server/server.ts",
+              "src/infrastructure/web-ui/api.ts",
+              "src/infrastructure/web-ui/signals/AwaitedRecordLink.tsx",
+              "src/infrastructure/web-ui/workspace/LinkedRecords.tsx"
+            ],
+            "fileCount": 91,
+            "artifacts": [],
+            "size": 637575
+          },
+          "checks": [
+            {
+              "check": "`AtelierService` is nowhere in code or documentation, apart from the changelog and upgrade instructions.",
+              "result": "passed"
+            },
+            {
+              "check": "An extension outside the repository type-checks against `software-atelier` and `software-atelier/application`, and its route gets `atelier`, shown by a test.",
+              "result": "passed"
+            },
+            {
+              "check": "`software-atelier/application` imports no `infrastructure/`, checked by the architecture test.",
+              "result": "passed"
+            },
+            {
+              "check": "The tests of extensions, the web server, and the Playbook, `bun run typecheck`, `bun run check`, and `bun run check:binary` pass.",
+              "result": "passed"
+            }
+          ],
+          "taskId": "sig-408de9da.4"
+        }
       },
       {
         "id": "align-playbook-core",
@@ -1658,7 +1719,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-29T23:31:14.510Z"
+    "updatedAt": "2026-12-29T23:45:40.951Z"
   },
-  "updatedAt": "2026-12-29T23:31:14.655Z"
+  "updatedAt": "2026-12-29T23:45:41.104Z"
 }

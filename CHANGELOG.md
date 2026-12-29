@@ -33,6 +33,7 @@ Version 0.3.0 introduces unified naming across the CLI, web app, API routes, and
 
 ### Other changes since 0.2.0
 
+- **Extension and library API:** `AtelierService` is removed. Server routes get `atelier`, and library callers can create an `Atelier` with `createAtelier(repo, events, options)`. Import `Atelier` and `InitiativeSnapshot` from `software-atelier/application`, and `recordAnchor` from `software-atelier/model`.
 - **Chains:** Problems, discussions, models, plans, and steps are grouped into chains, shown in the sidebar and on pages, listed with `atelier hyperagentic list-chains`, and archived together with `iteration close`.
 - **Grilling:** Review pages in rounds (`start-grilling`, `save-grilling-round`, `continue-grilling`, `stop-grilling`) until a fresh agent finds nothing that matters.
 - **Crash recovery:** Multi-file saves are journaled so interrupted writes can be finished; turn it on per machine with `atelier recovery activate --stop`.

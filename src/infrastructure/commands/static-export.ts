@@ -2,13 +2,13 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AtelierService } from "../../application/atelier-service.ts";
 import { buildClient } from "../adapters/build-client.ts";
 import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
 import { getEmbeddedAssets } from "../adapters/embedded-assets.ts";
 import { buildStandaloneExtensions } from "../adapters/extensions/standalone-extension-builder.ts";
 import { discoverWorkspaceExtensions } from "../adapters/extensions/workspace-extensions.ts";
 import { hasClient, prebuiltAssetsDir } from "../adapters/prebuilt-client.ts";
+import type { UseCases } from "../shared/atelier.ts";
 
 /**
  * Writes the files of the browser to `assets/`, with the code of the extensions. It fails if that
@@ -61,12 +61,12 @@ async function writeAssets(
 
 /** Writes a website that shows the initiative and cannot change it. */
 export async function exportStaticSite(options: {
-  readonly service: AtelierService;
+  readonly useCases: UseCases;
   readonly workspaceDir: string;
   readonly outDir: string;
 }): Promise<void> {
-  const { service, workspaceDir, outDir } = options;
-  const live = await service.getSnapshot();
+  const { useCases, workspaceDir, outDir } = options;
+  const live = await useCases.readSnapshot.getSnapshot();
   const { validation } = live;
   const issues = validation.issues.filter(
     (issue) => issue.foundBy !== "core" || issue.code !== "unfinished-change",

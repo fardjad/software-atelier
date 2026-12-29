@@ -49,7 +49,7 @@ Results name the Playbook or the extension as well. Roles, page templates, pages
 
 Core gives an extension neither its own [Hono](https://hono.dev/) app nor the paths of files in the workspace. It creates a router for each one and mounts it at the address in the table above, so a route always belongs to one initiative.
 
-`registerRoutes` gets `{ router, id, basePath, service, events }`. `service` reads and changes the initiative in the address:
+`registerRoutes` gets `{ router, id, basePath, atelier, events }`. `atelier` reads and changes the initiative in the address:
 
 ```ts
 import type { PlaybookServerContext } from "software-atelier";
@@ -57,10 +57,10 @@ import type { PlaybookServerContext } from "software-atelier";
 export function registerRoutes({
   router,
   id,
-  service,
+  atelier,
 }: PlaybookServerContext): void {
   router.get("/summary", async (c) => {
-    const snap = await service.getSnapshot();
+    const snap = await atelier.getSnapshot();
     return c.json({
       extension: id,
       title: snap.initiative.title,
@@ -71,6 +71,8 @@ export function registerRoutes({
 ```
 
 If the folder is called `reviews`, the address is `/api/initiatives/<initiative>/extensions/reviews/summary`. A route cannot start with `records`, `operations`, `templates`, or `phases`, because Core has these.
+
+Import `Atelier` and `InitiativeSnapshot` as types from `software-atelier/application`. `Atelier` reads snapshots and individual records, saves and deletes records, updates the initiative, runs operations, and reads or sends signals. Use `runExclusive` when a write depends on an earlier read. For page edits, run `apply-change-set` with the revisions you read from the snapshot.
 
 ## Operations (`server.ts`)
 
@@ -612,11 +614,14 @@ await startCli(process.argv.slice(2), { playbooks: EMBEDDED_PLAYBOOK_BUNDLES });
 
 You can import these:
 
-| Import path                  | What it has                                                                                                                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `software-atelier`           | `AtelierService`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, `FilesystemRepository`, and `PlaybookServerContext`                                       |
-| `software-atelier/client`    | What the code for the browser needs: `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `ImpactTiles`, `HoverTip`, `useDraft`, and functions that call the web app |
-| `software-atelier/model`     | The types of Core, such as `PlaybookBundle`, `Operation`, and `Page`, and its rules for drift, search, validation, and changes of Markdown                                                        |
-| `software-atelier/playbooks` | The embedded Playbook: `EMBEDDED_PLAYBOOK_BUNDLES`, `HYPERAGENTIC_PLAYBOOK_BUNDLE`, and its page templates                                                                                        |
-| `software-atelier/cli`       | `startCli(argv, { playbooks })` and `runCli`, the program without any Playbook                                                                                                                    |
-| `software-atelier/skill`     | The file `SKILL.md`                                                                                                                                                                               |
+| Import path                    | What it has                                                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `software-atelier`             | `createAtelier`, `PlaybookRegistry`, `startAtelierServer`, `createAtelierAppWithExtensions`, `runCli`, `FilesystemRepository`, and `PlaybookServerContext`                                        |
+| `software-atelier/application` | Types for application code: `Atelier` and `InitiativeSnapshot`                                                                                                                                    |
+| `software-atelier/client`      | What the code for the browser needs: `PlaybookClient`, `WorkspaceClientExtension`, `contributorUrl`, `MarkdownViewer`, `ImpactTiles`, `HoverTip`, `useDraft`, and functions that call the web app |
+| `software-atelier/model`       | The types of Core, such as `PlaybookBundle`, `Operation`, and `Page`, and its rules for drift, search, validation, and changes of Markdown                                                        |
+| `software-atelier/playbooks`   | The embedded Playbook: `EMBEDDED_PLAYBOOK_BUNDLES`, `HYPERAGENTIC_PLAYBOOK_BUNDLE`, and its page templates                                                                                        |
+| `software-atelier/cli`         | `startCli(argv, { playbooks })` and `runCli`, the program without any Playbook                                                                                                                    |
+| `software-atelier/skill`       | The file `SKILL.md`                                                                                                                                                                               |
+
+Use `createAtelier(repo, events, { playbooks })` if a library caller needs the same interface as a route. Pass your adapters, such as a `FilesystemRepository` and an `InMemoryEventBus`. To host the web app, pass `repo` and `events` to `startAtelierServer` or `createAtelierAppWithExtensions`, and pass your bundles in `atelierOptions.playbooks`.

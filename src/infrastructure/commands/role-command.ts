@@ -1,8 +1,8 @@
 /** `atelier role` and `atelier agent`: what roles there are, and what each one may use. */
 
 import { changeTools, listTools } from "../../application/agents/index.ts";
-import type { AtelierService } from "../../application/atelier-service.ts";
 import type { RoleCatalog } from "../../model/index.ts";
+import type { UseCases } from "../shared/atelier.ts";
 import { cliList, type ListView, listView } from "./cli-text.ts";
 
 export const ROLE_USAGE = `Usage: atelier role list [--format json]
@@ -19,14 +19,14 @@ const split = (value: string | undefined) =>
 
 /** External agents, such as Claude Code. */
 export async function listExternalAgentsText(
-  service: AtelierService,
+  useCases: UseCases,
   json: boolean,
   view: ListView = listView(undefined, false),
 ): Promise<string> {
-  const { id: here } = await service.getInitiative();
-  const agents = (await service.listExternalAgents()).filter(
-    (a) => a.initiativeId === here,
-  );
+  const { id: here } = await useCases.manageInitiatives.getInitiative();
+  const agents = (
+    await useCases.manageExternalAgents.listExternalAgents()
+  ).filter((a) => a.initiativeId === here);
   if (json) return JSON.stringify({ agents }, null, 2);
   return cliList(view, {
     entries: agents.map(
@@ -74,7 +74,7 @@ const rolesText = ({ roles }: RoleCatalog, view: ListView): string =>
   );
 
 export async function runRoleCommand(options: {
-  readonly service: AtelierService;
+  readonly useCases: UseCases;
   readonly action: string;
   readonly args: readonly string[];
   readonly enable: string | undefined;
@@ -82,10 +82,10 @@ export async function runRoleCommand(options: {
   readonly json: boolean;
   readonly view?: ListView;
 }): Promise<string> {
-  const { service, action, view = listView(undefined, false) } = options;
+  const { useCases, action, view = listView(undefined, false) } = options;
   const [who, ...extra] = options.args;
   if (action === "list" && who === undefined) {
-    const catalog = await service.listRoles();
+    const catalog = await useCases.manageRoles.listRoles();
     return options.json
       ? JSON.stringify(catalog, null, 2)
       : rolesText(catalog, view);
@@ -99,8 +99,8 @@ export async function runRoleCommand(options: {
   ) {
     throw new Error(ROLE_USAGE);
   }
-  const known = await service.getKnownTools();
-  const all = await service.listRoleSettings();
+  const known = await useCases.manageRoles.getKnownTools();
+  const all = await useCases.manageRoles.listRoleSettings();
   const ids =
     who === undefined || who === "all" ? Object.keys(all) : split(who);
   for (const id of ids) {
@@ -111,7 +111,7 @@ export async function runRoleCommand(options: {
   }
   const next = changes
     ? // Nothing is saved if one of the names is wrong.
-      await service.changeRoleTools(ids, (own) =>
+      await useCases.manageRoles.changeRoleTools(ids, (own) =>
         changeTools(own, known, { enable, disable }),
       )
     : all;

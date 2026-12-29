@@ -2,11 +2,11 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { PlaybookRegistry } from "../src/application/extending/index.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases, type UseCases } from "./support/atelier.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -35,12 +35,10 @@ const DECISION = {
 async function open(pages: Readonly<Record<string, readonly string[]>>) {
   const dir = await workspace();
   const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
-  const service = new AtelierService(repo, new InMemoryEventBus(), {
-    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
-  });
-  await service.createInitiative({ title: "A" });
+  const useCases = createTestUseCases(repo, new InMemoryEventBus());
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
   const decide = (id: string, data: object = {}) =>
-    service.upsertRecord(
+    useCases.saveRecord.upsertRecord(
       "decisions",
       {
         ...DECISION,
@@ -53,7 +51,7 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
   await decide("dec-a");
   await decide("dec-b");
   const savePage = (slug: string, dependsOn: readonly string[], body = "15") =>
-    service.upsertPage({
+    useCases.savePage.upsertPage({
       slug,
       phase: "discuss",
       pageType: "note",
@@ -65,10 +63,10 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
   for (const [slug, dependsOn] of Object.entries(pages)) {
     await savePage(slug, dependsOn);
   }
-  await service.markArtifactsReconciled();
+  await useCases.reconcile.markArtifactsReconciled();
   /** What each of these pages is drifted for. */
   const drifted = async (...slugs: readonly string[]) => {
-    const { drift } = await service.getSnapshot();
+    const { drift } = await useCases.readSnapshot.getSnapshot();
     return Object.fromEntries(
       (slugs.length > 0 ? slugs : Object.keys(pages)).map((slug) => [
         slug,
@@ -79,7 +77,7 @@ async function open(pages: Readonly<Record<string, readonly string[]>>) {
       ]),
     );
   };
-  return { dir, repo, service, decide, savePage, drifted };
+  return { dir, repo, useCases, decide, savePage, drifted };
 }
 
 async function cli(dir: string, ...args: readonly string[]) {
@@ -196,7 +194,7 @@ test("a Playbook offers its operations only to initiatives that use it", () => {
 });
 
 test("saving a page keeps it drifted, and reconciling clears it", async () => {
-  const { service, decide, savePage, drifted } = await open({
+  const { useCases, decide, savePage, drifted } = await open({
     roles: ["dec-a"],
   });
   const expected = { roles: ["record:decisions:dec-a"] };
@@ -204,13 +202,13 @@ test("saving a page keeps it drifted, and reconciling clears it", async () => {
   await decide("dec-a", { verdict: "Expires after 10 minutes." });
   expect(await drifted()).toEqual(expected);
 
-  await service.patchPage("roles", [{ find: "15", replace: "10" }]);
+  await useCases.savePage.patchPage("roles", [{ find: "15", replace: "10" }]);
   await savePage("roles", ["dec-a"], "Only a typo was fixed");
   // Adding another link does not accept the change either.
   await savePage("roles", ["dec-a", "dec-b"]);
   expect(await drifted()).toEqual(expected);
 
-  await service.markArtifactsReconciled(["page:roles"]);
+  await useCases.reconcile.markArtifactsReconciled(["page:roles"]);
   expect(await drifted()).toEqual({ roles: [] });
 });
 
@@ -237,8 +235,8 @@ test("a new page, or a link that an edit adds, does not start as drifted", async
 });
 
 /** Reads the revisions, so that a test can pass them on like an agent would. */
-async function revisions(service: AtelierService) {
-  const { pages, records } = await service.getSnapshot();
+async function revisions(useCases: UseCases) {
+  const { pages, records } = await useCases.readSnapshot.getSnapshot();
   return {
     page: (slug: string) => ({
       slug,
@@ -253,24 +251,32 @@ async function revisions(service: AtelierService) {
 }
 
 test("a change set saves everything, and keeps pages drifted", async () => {
-  const { service, decide, drifted } = await open({
+  const { useCases, decide, drifted } = await open({
     roles: ["dec-a"],
     login: [],
   });
   await decide("dec-a", { verdict: "Expires after 10 minutes." });
-  const { page, decision } = await revisions(service);
-  const { conflicts, data } = await service.runOperation("apply-change-set", {
-    pages: [
-      { ...page("roles"), patches: [{ find: "15", replace: "10" }] },
-      { ...page("login"), body: "New text", dependsOn: ["dec-a"] },
-      { slug: "added", phase: "discuss", title: "Added", dependsOn: ["login"] },
-    ],
-    records: [{ ...decision("dec-b"), set: { title: "Renamed" } }],
-  });
+  const { page, decision } = await revisions(useCases);
+  const { conflicts, data } = await useCases.runOperation.runOperation(
+    "apply-change-set",
+    {
+      pages: [
+        { ...page("roles"), patches: [{ find: "15", replace: "10" }] },
+        { ...page("login"), body: "New text", dependsOn: ["dec-a"] },
+        {
+          slug: "added",
+          phase: "discuss",
+          title: "Added",
+          dependsOn: ["login"],
+        },
+      ],
+      records: [{ ...decision("dec-b"), set: { title: "Renamed" } }],
+    },
+  );
   expect(conflicts).toEqual([]);
   expect(data).toMatchObject({ drifted: ["page:roles"], newIssues: [] });
 
-  const after = await revisions(service);
+  const after = await revisions(useCases);
   expect(data?.saved).toEqual([
     {
       id: "record:decisions:dec-b",
@@ -281,8 +287,10 @@ test("a change set saves everything, and keeps pages drifted", async () => {
       revision: after.page(slug).revision,
     })),
   ]);
-  expect((await service.getPage("roles"))?.body).toBe("10");
-  expect((await service.getRecord("decisions", "dec-b"))?.data).toMatchObject({
+  expect((await useCases.readContent.getPage("roles"))?.body).toBe("10");
+  expect(
+    (await useCases.readContent.getRecord("decisions", "dec-b"))?.data,
+  ).toMatchObject({
     title: "Renamed",
     verdict: DECISION.verdict,
   });
@@ -290,23 +298,26 @@ test("a change set saves everything, and keeps pages drifted", async () => {
 });
 
 test("one bad edit in a change set changes nothing, and every problem is reported", async () => {
-  const { dir, service, savePage } = await open({ roles: [], login: [] });
-  const { page, decision } = await revisions(service);
+  const { dir, useCases, savePage } = await open({ roles: [], login: [] });
+  const { page, decision } = await revisions(useCases);
   await savePage("login", [], "Changed by somebody else");
-  const before = await service.getSnapshot();
-  const { conflicts, data } = await service.runOperation("apply-change-set", {
-    pages: [
-      { ...page("roles"), body: "Fine" },
-      { ...page("login"), body: "Based on an old version" },
-      { slug: "../escape", phase: "discuss", title: "X" },
-      { slug: "no-title", phase: "discuss" },
-    ],
-    records: [
-      { ...decision("dec-a"), set: { status: "nonsense" } },
-      { collection: "decisions", id: "dec-b", set: { title: "No revision" } },
-      { collection: "nope", id: "x", data: {} },
-    ],
-  });
+  const before = await useCases.readSnapshot.getSnapshot();
+  const { conflicts, data } = await useCases.runOperation.runOperation(
+    "apply-change-set",
+    {
+      pages: [
+        { ...page("roles"), body: "Fine" },
+        { ...page("login"), body: "Based on an old version" },
+        { slug: "../escape", phase: "discuss", title: "X" },
+        { slug: "no-title", phase: "discuss" },
+      ],
+      records: [
+        { ...decision("dec-a"), set: { status: "nonsense" } },
+        { collection: "decisions", id: "dec-b", set: { title: "No revision" } },
+        { collection: "nope", id: "x", data: {} },
+      ],
+    },
+  );
   expect(data).toBeUndefined();
   expect(conflicts.map((c) => c.on)).toEqual([
     "record:decisions:dec-a",
@@ -319,7 +330,7 @@ test("one bad edit in a change set changes nothing, and every problem is reporte
   expect(conflicts[3]?.currentRevision).toBe(
     before.pages.find((p) => p.slug === "login")?.revision,
   );
-  const after = await service.getSnapshot();
+  const after = await useCases.readSnapshot.getSnapshot();
   expect(after.pages).toEqual(before.pages);
   expect(after.records).toEqual(before.records);
 
@@ -331,12 +342,12 @@ test("one bad edit in a change set changes nothing, and every problem is reporte
 }, 20_000);
 
 async function incorporate(
-  service: AtelierService,
+  useCases: UseCases,
   decision: string,
   input: object,
 ) {
-  const { revision } = (await revisions(service)).decision(decision);
-  return service.runOperation("incorporate-decision", {
+  const { revision } = (await revisions(useCases)).decision(decision);
+  return useCases.runOperation.runOperation("incorporate-decision", {
     decision,
     revision,
     ...input,
@@ -346,7 +357,7 @@ const TEN = { verdict: "Expires after 10 minutes." };
 const USE_TEN = { patches: [{ find: "15", replace: "10" }] };
 
 test("incorporate-decision applies a decision to pages that depend on each other", async () => {
-  const { service, decide, drifted } = await open({
+  const { useCases, decide, drifted } = await open({
     roles: ["dec-a"],
     login: ["roles"],
     invites: ["login", "dec-a"],
@@ -354,8 +365,8 @@ test("incorporate-decision applies a decision to pages that depend on each other
     checked: [],
   });
   await decide("dec-a", TEN);
-  const { page } = await revisions(service);
-  const { conflicts, data } = await incorporate(service, "dec-a", {
+  const { page } = await revisions(useCases);
+  const { conflicts, data } = await incorporate(useCases, "dec-a", {
     pages: ["roles", "login", "invites"].map((slug) => ({
       ...page(slug),
       ...USE_TEN,
@@ -377,20 +388,22 @@ test("incorporate-decision applies a decision to pages that depend on each other
   });
   // The operation linked the pages that did not mention the decision yet.
   for (const slug of ["login", "checked"]) {
-    expect((await service.getPage(slug))?.dependsOn).toContain("dec-a");
+    expect((await useCases.readContent.getPage(slug))?.dependsOn).toContain(
+      "dec-a",
+    );
   }
-  expect((await service.getPage("other"))?.body).toBe("15");
+  expect((await useCases.readContent.getPage("other"))?.body).toBe("15");
 });
 
 test("incorporate-decision leaves a page drifted for another decision", async () => {
-  const { service, decide, drifted } = await open({
+  const { useCases, decide, drifted } = await open({
     roles: ["dec-a", "dec-b"],
     login: ["roles", "dec-b"],
   });
   await decide("dec-a", TEN);
   await decide("dec-b", { verdict: "Something else changed." });
-  const { page } = await revisions(service);
-  const { data } = await incorporate(service, "dec-a", {
+  const { page } = await revisions(useCases);
+  const { data } = await incorporate(useCases, "dec-a", {
     pages: [{ ...page("roles"), ...USE_TEN }],
     unchanged: ["login"],
   });
@@ -403,17 +416,17 @@ test("incorporate-decision leaves a page drifted for another decision", async ()
 });
 
 test("incorporate-decision covers what a page depends on only through the decision", async () => {
-  const { service, decide, drifted } = await open({ roles: ["dec-a"] });
+  const { useCases, decide, drifted } = await open({ roles: ["dec-a"] });
   await decide("dec-new");
   await decide("dec-a", { ...TEN, dependsOn: ["dec-new", "dec-b"] });
-  await service.upsertPage({
+  await useCases.savePage.upsertPage({
     slug: "unlinked",
     phase: "discuss",
     title: "Unlinked",
     summary: "",
     body: "",
   });
-  await incorporate(service, "dec-a", { unchanged: ["roles", "unlinked"] });
+  await incorporate(useCases, "dec-a", { unchanged: ["roles", "unlinked"] });
   expect(await drifted("roles", "unlinked")).toEqual({
     roles: [],
     unlinked: [],
@@ -421,32 +434,33 @@ test("incorporate-decision covers what a page depends on only through the decisi
 });
 
 test("incorporate-decision rejects a decision that is proposed or outdated", async () => {
-  const { service, decide } = await open({ roles: ["dec-a"] });
-  const { page, decision } = await revisions(service);
+  const { useCases, decide } = await open({ roles: ["dec-a"] });
+  const { page, decision } = await revisions(useCases);
   const { revision } = decision("dec-a");
   await decide("dec-a", TEN);
   await decide("dec-b", { status: "proposed" });
   const pages = [{ ...page("roles"), ...USE_TEN }];
   const run = async (input: object) =>
-    (await service.runOperation("incorporate-decision", input)).conflicts;
+    (await useCases.runOperation.runOperation("incorporate-decision", input))
+      .conflicts;
 
   expect(await run({ decision: "dec-a", revision, pages })).toMatchObject([
     { on: "record:decisions:dec-a", currentRevision: expect.any(String) },
   ]);
-  const proposed = await incorporate(service, "dec-b", { pages });
+  const proposed = await incorporate(useCases, "dec-b", { pages });
   expect(proposed.conflicts[0]?.reason).toContain("only proposed");
-  const outdatedPage = await incorporate(service, "dec-a", {
+  const outdatedPage = await incorporate(useCases, "dec-a", {
     pages: [{ slug: "roles", revision: "old", body: "x" }],
     unchanged: [],
   });
   expect(outdatedPage.conflicts[0]?.on).toBe("page:roles");
-  const missing = await incorporate(service, "dec-a", { unchanged: ["nope"] });
+  const missing = await incorporate(useCases, "dec-a", { unchanged: ["nope"] });
   expect(missing.conflicts).toMatchObject([{ on: "page:nope" }]);
-  expect((await service.getPage("roles"))?.body).toBe("15");
+  expect((await useCases.readContent.getPage("roles"))?.body).toBe("15");
 });
 
-const changedByTasks = async (service: AtelierService) =>
-  (await service.getSnapshot()).signals.flatMap((s) =>
+const changedByTasks = async (useCases: UseCases) =>
+  (await useCases.readSnapshot.getSnapshot()).signals.flatMap((s) =>
     s.tasks.map((t) => t.changed ?? []),
   );
 
@@ -455,14 +469,16 @@ const THREE = { roles: ["dec-a"], login: ["dec-a"], invites: ["dec-a"] };
 test.each(["an external", "a built-in"])(
   "the task of a decision lists each page that %s agent applied it to",
   async (agent) => {
-    const { service } = await open(THREE);
-    await service.runOperation("request-decision-task", { decision: "dec-a" });
-    const work = await service.claimNextSignal();
+    const { useCases } = await open(THREE);
+    await useCases.runOperation.runOperation("request-decision-task", {
+      decision: "dec-a",
+    });
+    const work = await useCases.claimTasks.claimNext();
     // Only a built-in agent passes its claim.
     const claimId = agent === "a built-in" ? work?.claimId : undefined;
     const apply = async (slug: string, body: string) => {
-      const { decision, page } = await revisions(service);
-      const { conflicts } = await service.runOperation(
+      const { decision, page } = await revisions(useCases);
+      const { conflicts } = await useCases.runOperation.runOperation(
         "incorporate-decision",
         {
           decision: "dec-a",
@@ -474,53 +490,57 @@ test.each(["an external", "a built-in"])(
       expect(conflicts).toEqual([]);
     };
     await apply("roles", "10");
-    expect(await changedByTasks(service)).toEqual([["page:roles"]]);
+    expect(await changedByTasks(useCases)).toEqual([["page:roles"]]);
     await apply("roles", "10 minutes");
     await apply("login", "10");
-    expect(await changedByTasks(service)).toEqual([
+    expect(await changedByTasks(useCases)).toEqual([
       ["page:roles", "page:login"],
     ]);
   },
 );
 
 test("without an unfinished task, applying a decision records nothing", async () => {
-  const { service } = await open(THREE);
-  await service.runOperation("request-decision-task", { decision: "dec-a" });
-  const work = await service.claimNextSignal();
-  await service.finishTasks({
+  const { useCases } = await open(THREE);
+  await useCases.runOperation.runOperation("request-decision-task", {
+    decision: "dec-a",
+  });
+  const work = await useCases.claimTasks.claimNext();
+  await useCases.finishTasks.finish({
     claimId: work?.claimId ?? "",
     taskIds: work?.tasks.map((t) => t.id) ?? [],
     result: "done",
     summary: "Nothing to do",
   });
-  const { page } = await revisions(service);
-  const { conflicts } = await incorporate(service, "dec-a", {
+  const { page } = await revisions(useCases);
+  const { conflicts } = await incorporate(useCases, "dec-a", {
     pages: [{ ...page("roles"), ...USE_TEN }],
   });
   expect(conflicts).toEqual([]);
-  expect((await service.getPage("roles"))?.body).toBe("10");
-  expect(await changedByTasks(service)).toEqual([[]]);
+  expect((await useCases.readContent.getPage("roles"))?.body).toBe("10");
+  expect(await changedByTasks(useCases)).toEqual([[]]);
 });
 
 test("no page is edited if the task cannot remember it", async () => {
-  const { repo, service } = await open(THREE);
-  await service.runOperation("request-decision-task", { decision: "dec-a" });
-  const { page } = await revisions(service);
+  const { repo, useCases } = await open(THREE);
+  await useCases.runOperation.runOperation("request-decision-task", {
+    decision: "dec-a",
+  });
+  const { page } = await revisions(useCases);
   repo.saveSignals = async () => {
     throw new Error("The disk is full.");
   };
   await expect(
-    incorporate(service, "dec-a", {
+    incorporate(useCases, "dec-a", {
       pages: [{ ...page("roles"), ...USE_TEN }],
     }),
   ).rejects.toThrow("The disk is full.");
-  expect((await service.getPage("roles"))?.body).toBe("15");
+  expect((await useCases.readContent.getPage("roles"))?.body).toBe("15");
 });
 
 test("validation warns about an accepted decision without a page", async () => {
-  const { service, decide, savePage } = await open({ roles: ["dec-a"] });
+  const { useCases, decide, savePage } = await open({ roles: ["dec-a"] });
   const warned = async () =>
-    (await service.getSnapshot()).validation.issues
+    (await useCases.readSnapshot.getSnapshot()).validation.issues
       .filter((i) => i.code === "decision-without-page")
       .map((i) => i.artifactId);
   expect(await warned()).toEqual(["record:decisions:dec-b"]);
@@ -581,13 +601,12 @@ test("the example in the extension guide works", async () => {
     review: new Bun.Transpiler({ loader: "ts" }).transformSync(code ?? ""),
   });
   const page = { slug: "a", phase: "discuss", title: "A", summary: "" };
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  await service.createInitiative({ title: "A" });
-  const { revision } = await service.upsertPage({
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
+  const { revision } = await useCases.savePage.upsertPage({
     ...page,
     body: "## Review\n\nOpen.\n",
   });
@@ -596,24 +615,30 @@ test("the example in the extension guide works", async () => {
 
   const input = { slug: "a", revision, reviewer: "Sam" };
   expect((await run(input)).code).toBe(0);
-  expect((await service.getPage("a"))?.body).toContain("Reviewed by Sam.");
+  expect((await useCases.readContent.getPage("a"))?.body).toContain(
+    "Reviewed by Sam.",
+  );
   // The revision is outdated now, so nothing is saved.
   const again = await run({ ...input, reviewer: "Alex" });
   expect(again.code).toBe(1);
-  expect((await service.getPage("a"))?.body).not.toContain("Alex");
+  expect((await useCases.readContent.getPage("a"))?.body).not.toContain("Alex");
 });
 
 test("context shows a decision, its revision, and the pages that depend on it", async () => {
-  const { service, decide } = await open({ roles: ["dec-a"], other: [] });
+  const { useCases, decide } = await open({ roles: ["dec-a"], other: [] });
   await decide("dec-a", TEN);
-  const context = await service.getContextFor("record:decisions:dec-a");
+  const context = await useCases.readContent.getContextFor(
+    "record:decisions:dec-a",
+  );
   expect(context).toMatchObject({
     artifact: {
-      revision: (await revisions(service)).decision("dec-a").revision,
+      revision: (await revisions(useCases)).decision("dec-a").revision,
     },
     directDownstreams: ["page:roles"],
   });
-  expect((await service.getContextFor("page:roles")).driftNode).toEqual({
+  expect(
+    (await useCases.readContent.getContextFor("page:roles")).driftNode,
+  ).toEqual({
     drifted: true,
     driftReasons: [
       expect.objectContaining({ upstreamId: "record:decisions:dec-a" }),

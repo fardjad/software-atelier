@@ -3,8 +3,11 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Hono } from "hono";
 import YAML from "yaml";
-import type { AtelierService } from "../../../application/atelier-service.ts";
-import { contributorIdProblem } from "../../../application/extending/index.ts";
+import {
+  contributorIdProblem,
+  type LoadPlaybooks,
+} from "../../../application/extending/index.ts";
+import type { Atelier } from "../../../application/index.ts";
 import type {
   ModelKeySupplier,
   Operation,
@@ -26,7 +29,7 @@ export interface PlaybookServerContext {
   readonly id: string;
   /** Such as `/api/initiatives/:initiative/playbooks/<id>`. */
   readonly basePath: string;
-  readonly service: AtelierService;
+  readonly atelier: Atelier;
   readonly events: EventBus;
 }
 
@@ -227,12 +230,11 @@ function extensionId(
 }
 
 /**
- * Makes the Playbooks and operations of extensions known to the service. Call this before the workspace is
- * opened, because an initiative can use one of them.
+ * Registers extensions before opening the workspace, because an initiative can use one of them.
  */
 export function registerExtensionPlaybooks(
-  service: Pick<
-    AtelierService,
+  playbooks: Pick<
+    LoadPlaybooks,
     "registerPlaybookBundle" | "registerOperations"
   >,
   extensions: readonly LoadedWorkspaceExtension[],
@@ -241,10 +243,10 @@ export function registerExtensionPlaybooks(
     try {
       // Without either of them, it still gets a command and routes.
       if (module.operations || !module.playbookBundle) {
-        service.registerOperations(id, module.operations ?? []);
+        playbooks.registerOperations(id, module.operations ?? []);
       }
       if (module.playbookBundle) {
-        service.registerPlaybookBundle(module.playbookBundle);
+        playbooks.registerPlaybookBundle(module.playbookBundle);
       }
     } catch (err) {
       reportExtensionFailure(id, err);

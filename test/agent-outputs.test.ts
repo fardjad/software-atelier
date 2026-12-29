@@ -74,10 +74,10 @@ async function run(
     return finishCall(request.taskIds);
   });
   const web = await setUpAgents();
-  await web.user.changeSharedSettings(["researcher"], () => ({
+  await web.user.manageRoles.changeSharedSettings(["researcher"], () => ({
     model: "a/model",
   }));
-  await web.user.changeSharedSettings(["editor"], () => ({
+  await web.user.manageRoles.changeSharedSettings(["editor"], () => ({
     model: "a/model",
     min: 0,
     max: 1,
@@ -371,7 +371,7 @@ async function playOutputs() {
   const web = await setUpAgents();
   const running = web.connect();
   for (const body of ["One", "Two"]) {
-    await web.user.addComment({
+    await web.user.comments.addComment({
       phase: "discover",
       target: { kind: "page", id: "goals" },
       body,
@@ -379,7 +379,7 @@ async function playOutputs() {
       agent: "editor",
     });
   }
-  const signal = await web.user.sendQueuedComments();
+  const signal = await web.user.comments.sendQueuedComments();
   if (!signal) throw new Error("Nothing was sent");
   const instance = await running.instance();
   await until("both tasks", () => instance.taskIds().length === 2);
@@ -437,7 +437,7 @@ test("an output is deleted when the last of its tasks ends, also after a restart
     true,
   ]);
 
-  await web.user.reply("questions", id, { selected: [], text: "10" });
+  await web.user.askUser.reply("questions", id, { selected: [], text: "10" });
   await until("the answer", () => web.instance.has("answered"));
   await web.instance.finish("failed", "Not possible", [second]);
   await until("all are gone", () =>
@@ -452,7 +452,7 @@ test("outputs of a controller that was killed follow their tasks", async () => {
   web.crash();
   // Without a task, it belongs to the agent, which counts as running for a short time.
   await until("the output of the gone agent", async () => {
-    await web.user.addComment({
+    await web.user.comments.addComment({
       phase: "discover",
       target: { kind: "page", id: "goals" },
       body: "Something changes in the workspace",
@@ -479,7 +479,7 @@ test("a changed limit applies to the next task without a restart", async () => {
   await run_.finish();
 
   // Empty fields are the defaults again.
-  await run_.user.changeSharedSettings(["editor"], () => ({
+  await run_.user.manageRoles.changeSharedSettings(["editor"], () => ({
     outputLines: null,
     outputShownLines: null,
   }));

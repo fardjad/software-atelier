@@ -2,22 +2,20 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 test("the server only accepts requests made on this machine by its own page", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-local-"));
   const events = new InMemoryEventBus();
   const repo = new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES);
-  const service = new AtelierService(repo, events, {
-    playbooks: EMBEDDED_PLAYBOOK_BUNDLES,
-  });
-  await service.createInitiative({ title: "A" });
+  const useCases = createTestUseCases(repo, events);
+  await useCases.manageInitiatives.createInitiative({ title: "A" });
   const { server, close } = await startAtelierServer({
-    service,
+    useCases,
     events,
     workspaceDir: dir,
     port: 0,

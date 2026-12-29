@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AtelierService } from "../src/application/atelier-service.ts";
 import {
   CONTRIBUTOR_COMMANDS,
   CORE_COMMANDS,
@@ -11,6 +10,7 @@ import {
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
+import { createTestUseCases } from "./support/atelier.ts";
 
 const PLAYBOOK = "hyperagentic";
 const ROOT = join(import.meta.dir, "..");
@@ -22,12 +22,11 @@ afterAll(() =>
 async function workspace() {
   const dir = await mkdtemp(join(tmpdir(), "atelier-output-"));
   dirs.push(dir);
-  const service = new AtelierService(
+  const useCases = createTestUseCases(
     new FilesystemRepository(dir, EMBEDDED_PLAYBOOK_BUNDLES),
     new InMemoryEventBus(),
-    { playbooks: EMBEDDED_PLAYBOOK_BUNDLES },
   );
-  await service.createInitiative({ title: "Tickets" });
+  await useCases.manageInitiatives.createInitiative({ title: "Tickets" });
   const run = async (...args: readonly string[]) => {
     const proc = Bun.spawn(
       [process.execPath, "src/bin.ts", ...args, "--workspace", dir],
@@ -46,12 +45,12 @@ async function workspace() {
     expect([args.join(" "), code, err]).toEqual([args.join(" "), 0, ""]);
     return out;
   };
-  return { dir, service, run, text };
+  return { dir, useCases, run, text };
 }
 
 test("every command that printed JSON prints all of it with --format json", async () => {
-  const { dir, service, run, text } = await workspace();
-  await service.upsertPage({
+  const { dir, useCases, run, text } = await workspace();
+  await useCases.savePage.upsertPage({
     slug: "refunds",
     phase: "discover",
     title: "Refunds",
@@ -59,17 +58,17 @@ test("every command that printed JSON prints all of it with --format json", asyn
     body: "## Today\n\nTwo weeks.",
   });
   // What an agent found on this machine, so that a tool can be turned off.
-  await service.changeKnownTools(() => ({
+  await useCases.manageRoles.changeKnownTools(() => ({
     skills: ["test-hygiene"],
     extensions: [],
     mcpTools: {},
   }));
-  await service.upsertRecord(
+  await useCases.saveRecord.upsertRecord(
     "plan",
     { title: "Refunds", steps: [{ id: "faster", title: "Faster" }] },
     "default",
   );
-  await service.emitSignal({
+  await useCases.sendSignal.send({
     tasks: [
       { action: "x", message: "One" },
       { action: "x", message: "Two" },
@@ -245,9 +244,10 @@ const newPage = [
 ];
 
 test("saving says so with the revision, and errors go to the error output", async () => {
-  const { service, run, text } = await workspace();
+  const { useCases, run, text } = await workspace();
   const saved = await text("page", "upsert", ...newPage);
-  const revision = (await service.getPage("extra"))?.revision ?? "?";
+  const revision =
+    (await useCases.readContent.getPage("extra"))?.revision ?? "?";
   expect(saved).toBe(`Saved page:extra. revision: ${revision}`);
   expect(await text("page", "get", "extra")).toContain(
     `revision: ${revision}\n`,
@@ -286,12 +286,12 @@ describe("a long list", () => {
   beforeAll(async () => {
     ws = await workspace();
     const numbers = Array.from({ length: COUNT }, (_, i) => i);
-    await ws.service.upsertRecord(
+    await ws.useCases.saveRecord.upsertRecord(
       "decisions",
       { title: "Base", verdict: "Yes", status: "proposed" },
       "base",
     );
-    await ws.service.runOperation("apply-change-set", {
+    await ws.useCases.runOperation.runOperation("apply-change-set", {
       pages: numbers.map((i) => ({
         slug: `p-${i}`,
         phase: "discover",
@@ -306,12 +306,12 @@ describe("a long list", () => {
         data: { title: `Refund decision ${i}`, verdict: "Yes" },
       })),
     });
-    await ws.service.upsertRecord(
+    await ws.useCases.saveRecord.upsertRecord(
       "decisions",
       { title: "Base", verdict: "No", status: "proposed" },
       "base",
     );
-    await ws.service.upsertRecord(
+    await ws.useCases.saveRecord.upsertRecord(
       "plan",
       {
         title: "Refunds",
@@ -320,13 +320,13 @@ describe("a long list", () => {
       "default",
     );
     for (let i = 0; i < 30; i++) {
-      await ws.service.addComment({
+      await ws.useCases.comments.addComment({
         phase: "discover",
         target: { kind: "page", id: "p-1", label: "p-1" },
         body: `Comment ${i}. ${"Long. ".repeat(100)}`,
       });
     }
-    await ws.service.changeKnownTools(() => ({
+    await ws.useCases.manageRoles.changeKnownTools(() => ({
       skills: numbers.slice(0, 100).map((i) => `skill-${i}`),
       extensions: [],
       mcpTools: {},
