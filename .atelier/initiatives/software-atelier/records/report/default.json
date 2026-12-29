@@ -2,16 +2,22 @@
   "id": "default",
   "collection": "report",
   "data": {
-    "status": "blocked",
-    "summary": "The plan is not finished: only 1 of 21 steps is done (align-glossary), align-test-layout is blocked, and the other 19 steps are pending behind it. Of the seven checks, chk-align-typecheck, chk-align-lint, chk-align-architecture, chk-align-binary, chk-align-upgrade, and chk-align-export passed; chk-align-full-suite failed on the pre-existing environment issue at test/agent-instances.test.ts:370. Measures: the current architecture test reports 0 Core imports/literals of the Playbook, but the planned exhaustive term check and the area/program/use-case rules were not added; the largest file in model/ and application/ is still src/application/atelier-service.ts at 2,495 lines (target under 800 not met); src/playbooks/hyperagentic still has 44 files at its top level (target entry files only not met). No workspace upgrade is needed yet because the data-format steps were not implemented; leave this project's .atelier as it is, and once the plan is finished upgrade the workspace and start Atelier from the project again.",
+    "status": "partial",
+    "summary": "The plan is not finished: 7 of 21 steps are done, and 14 remain pending with none failed or blocked. All seven plan checks passed at the current code (705 tests, typecheck, lint/format, architecture test, standalone binary, workspace upgrade on a copy, and static export on the upgraded copy). The planned area/use-case refactors are not done yet, so the largest file in model/ and application/ is still src/application/atelier-service.ts at 2,570 lines (target under 800 not met), and src/playbooks/hyperagentic still has 45 files at its top level (target entry files only not met). The current architecture test passes, but the planned exhaustive Core term check and area/use-case checks are still pending. No workspace upgrade is required yet because the data-format step align-gen-measures is not done; leave this project's .atelier as it is.",
     "builtItems": [
-      "Divided the Embedded Playbook part of the glossary into Chains, Decisions, Plans, Grilling, and Playbook; adapted the glossary page generator and regenerated docs/user/reference/glossary.md; updated the areas table in docs/maintainers/reference/code-organization.md."
+      "align-glossary: Divided the Embedded Playbook part of the glossary into Chains, Decisions, Plans, Grilling, and Playbook; adapted the glossary page generator, regenerated docs/user/reference/glossary.md, and updated the areas table in docs/maintainers/reference/code-organization.md.",
+      "align-test-layout: Moved shared test helpers to test/support/, moved single-file tests next to their code and spanning tests to test/, added the layer and model I/O imports check to test/architecture.test.ts, and fixed the environment-sensitive agent-instances test; 701 tests passed at that step.",
+      "align-infra-web: Gave web-server/, web-ui/ (with workspace, signals, agents, and extending folders), adapters/, protocol/, and shared/ their folders; removed src imports from scripts/ and the web/extensions import cycle; updated client-assets, standalone build, package.json, code-version, and code-organization.md.",
+      "align-infra-agents: Split infrastructure/agents/ into controller/ (with controller/instance/), web-server/, protocol/, adapters/, and shared/; moved infrastructure/dotenv.ts to shared/ and the MCP client to adapters/mcp/; added architecture checks for program imports and agent SDK loading.",
+      "align-infra-commands: Divided src/cli.ts into composition/, commands/, and listener/ while keeping src/cli.ts as an export-only entry; moved adapter-oriented command text and static export into the programs; extended the architecture check so only composition/ imports a program; documented the infrastructure programs in code-organization.md.",
+      "align-gen-tasks: Replaced task source/execution/checks in Core with task origins, series, and result fields; Hyperagentic now declares its own checks and --check finish output; added Core data version 8 upgrade entry, glossary terms Series, Task origin, Result fields, and Awaited record, and updated SKILL.md, cli.md, extend-atelier.md, and built-in-agents.md.",
+      "align-gen-awaited: Replaced questions in Core with awaited records; PlaybookBundle.awaitedRecords replaces QuestionSupport/AskedQuestion/isRecordSettled; agents use UserRequest and reply through UserReply; updated the agent protocol, tools, web hub, browser contract, upgrade instructions, extend guide, glossary, and old-names keep list; Hyperagentic implements the contract for questions and decisions and a custom awaited-record test was added (combined in commit c316130 with align-gen-tasks)."
     ],
     "checkResults": [
       {
         "checkId": "chk-align-full-suite",
-        "passed": false,
-        "details": "Ran `bun test` with a 600s timeout: 700 pass, 1 fail, 701 tests across 65 files in 182.08s (exit 1). Failure: `instances > starts without keys and settings that are not for it` at test/agent-instances.test.ts:370; the inherited 255 environment variables cause the output of `env` to be truncated before `OTHER=kept`."
+        "passed": true,
+        "details": "Ran `bun test` with a 600s timeout: exit 0, 705 pass, 0 fail, 4370 expect() calls, 65 files, 180.44s."
       },
       {
         "checkId": "chk-align-typecheck",
@@ -21,45 +27,38 @@
       {
         "checkId": "chk-align-lint",
         "passed": true,
-        "details": "`bun run check` (biome check . && dprint check) exited 0; 325 files checked."
+        "details": "`bun run check` (biome check . && dprint check) exited 0; checked 337 files and applied no fixes."
       },
       {
         "checkId": "chk-align-architecture",
         "passed": true,
-        "details": "`bun test test/architecture.test.ts` passed: 8 pass, 0 fail. The later plan steps that add area, program, use-case, and Playbook boundary rules are not done."
+        "details": "`bun test test/architecture.test.ts` passed: 9 pass, 0 fail, 30 expect() calls in 414ms. The test currently checks the existing Core/Playbook boundary, program import, SDK loading, layer/model I/O, and playbook zero-privilege rules; the later area, use-case, and exhaustive term rules are still pending."
       },
       {
         "checkId": "chk-align-binary",
         "passed": true,
-        "details": "`bun run check:binary` exited 0; all 8 standalone-program checks passed (binary size 222 MB)."
+        "details": "`bun run check:binary` exited 0; all 8 standalone-program checks passed, binary size 222 MB."
       },
       {
         "checkId": "chk-align-upgrade",
         "passed": true,
-        "details": "In temporary copy /tmp/atelier-align-upgrade-csTd6j: the new code printed no upgrade prompt because the copy is already at Core data version 7 and Playbook data version 5 (the data-changing steps align-gen-tasks and align-gen-measures were not done). Started its web app on a free port and ran `bun run src/bin.ts validate --strict`: passed with 11 pages, 543 records, 9 inline Mermaid blocks, 0 errors, 0 warnings."
+        "details": "In temporary copy /tmp/atelier-report-upgrade-hfXP1p with this project's .atelier copied in, followed the printed Core 7 to 8 prompt in the copy: kept plan result checks, renamed task source->origin (446) and execution->series (155) in .local/signals.json, renamed source->origin in 203 run JSON files and 186 run JSONL files, changed 23 question entries to request and 23 helper question fields to request, and set workspace.json and .local/versions.json to coreDataVersion 8. Started the copy's web app on port 43991 and ran `bun run src/bin.ts validate --strict --workspace <copy>/.atelier`: exit 0, valid with 10 pages, 551 records, 9 inline Mermaid blocks, 0 errors, 0 warnings. Stopped the copy's web app afterwards."
       },
       {
         "checkId": "chk-align-export",
         "passed": true,
-        "details": "In the same temporary copy, `bun run export:pages` exited 0: built dist/client/client.js and styles.css and exported the workspace to dist/pages."
+        "details": "In the same upgraded temporary copy, `bun run export:pages` exited 0: built dist/client/client.js and styles.css and exported the workspace to /tmp/atelier-report-upgrade-hfXP1p/dist/pages."
       }
     ],
     "blockers": [
-      "align-test-layout is blocked: its `bun test` acceptance check failed (700/701 passed) because test/agent-instances.test.ts:370 fails when 255 inherited environment variables truncate the `env` output before `OTHER=kept`.",
-      "All 19 later steps (align-infra-web through align-docs) wait on align-test-layout directly or through its dependency chain, so no further step can go on until it is unblocked."
+      "The remaining 14 steps are pending, not failed or blocked. align-gen-measures is next and its dependency align-gen-awaited is done; the other remaining steps wait on it or later steps in the plan."
     ],
     "deviations": [
-      "Only align-glossary is marked done; align-test-layout is blocked and 19 steps remain pending, so most of the planned folders, generic mechanisms, Playbook layers, command routing through the web app, and documentation changes were not done.",
-      "The changes of align-glossary and the partial file moves of align-test-layout are present in the working tree but not committed, contrary to the plan's per-step commit constraint.",
-      "No upgrade prompt was available in the temporary copy because the steps that raise the data versions were not implemented."
+      "The plan is incomplete: 7 of 21 steps are done and 14 remain pending, so this report is partial despite the plan-report task starting.",
+      "align-gen-tasks and align-gen-awaited were committed together in c316130 because they edited the same files; the align-gen-tasks result notes this.",
+      "align-gen-awaited's step result in the plan lists all four checks as not-run even though its note says typecheck, check, and affected tests passed, and its result has no changes list."
     ],
     "remainingWork": [
-      "align-test-layout: Move shared test helpers and spanning tests to test/ (blocked)",
-      "align-infra-web: Give the web app, the browser app, and the adapters their folders",
-      "align-infra-agents: Split the agents folder by program",
-      "align-infra-commands: Divide cli.ts into composition, commands, and listener",
-      "align-gen-tasks: Replace task source, execution, and checks in Core with task origin, series, and result fields",
-      "align-gen-awaited: Replace questions in Core with awaited records",
       "align-gen-measures: Move measures to the Playbook and remove the rest of its words from Core",
       "align-review-generic: Review the moves of infrastructure and the generic mechanisms",
       "align-model-areas: Divide model/ into the four areas",
@@ -76,7 +75,7 @@
       "align-docs: Complete the architecture rules and shorten AGENTS.md"
     ],
     "machineryImprovements": [],
-    "updatedAt": "2026-12-29T18:28:35.000Z"
+    "updatedAt": "2026-12-29T20:00:59.000Z"
   },
-  "updatedAt": "2026-12-29T18:28:41.277Z"
+  "updatedAt": "2026-12-29T20:01:09.985Z"
 }
