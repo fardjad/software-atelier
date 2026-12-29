@@ -3,16 +3,16 @@
   "collection": "glossary",
   "data": {
     "id": "term-decision",
-    "area": "Hyperagentic",
+    "area": "Decisions",
     "term": "Decision",
-    "definition": "A choice that the work builds on, with a verdict and the reasons for it. It is proposed until you accept it, and replaced once it no longer applies.",
+    "definition": "A choice that the work builds on, with a verdict, the reasons for it, and what it costs to reverse. It names the problems that it is about, and can say that they need no work. It is proposed until you accept it, and replaced once it no longer applies.",
     "aliases": [],
     "invariants": [
       "Only you accept or replace a decision.",
       "A changed verdict of an accepted decision needs a new approval.",
       "A replaced decision names what applies instead, or says why it no longer applies."
     ],
-    "updatedAt": "2026-12-27T17:15:23.906Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-27T18:31:34.657Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

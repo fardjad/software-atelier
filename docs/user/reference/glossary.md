@@ -18,13 +18,25 @@ A page or a record. Commands and extensions use this word for things that work t
 
 #### Atelier Impact
 
-An overview of how the work in an initiative goes. It shows how fast agents pick up signals, how much is drifted, and whether plans reached their measures.
+An overview of how the work in an initiative goes. Core counts how fast agents pick up signals and how much is drifted. The Hyperagentic Playbook adds plan measures, whether plans reached them, and one-way doors.
 
 #### Change set
 
 Edits to several pages and records that belong together and are saved together.
 
 - If one edit is not possible, none is saved.
+
+#### Core
+
+The part of Atelier that works with any Playbook. It saves the workspace, shows it in the browser, delivers signals, and runs agents.
+
+- Core contains nothing that belongs to one Playbook.
+
+#### Documentation
+
+The files about your project that Atelier shows and searches, such as those in `docs/`.
+
+- They are not part of the workspace.
 
 #### Drifted
 
@@ -34,6 +46,10 @@ Also called: drift.
 
 - Saving a drifted page does not clear the mark.
 - A drifted page is open.
+
+#### Export
+
+A website made from an initiative with `atelier export`. It shows everything in the initiative, and nobody can change anything or send signals there.
 
 #### Initiative
 
@@ -48,11 +64,11 @@ A finished round of work in the archive of an initiative. Closing an iteration m
 - Pages that are open or aligned stay where they are, unless nothing needs them and you add them yourself.
 - Pages that the Playbook groups go together. If something that stays needs a page too, the page stays, and the iteration gets a copy.
 - A settled page also stays if you do not choose it.
-- Records, such as decisions, stay in the initiative.
+- Decisions and other records stay in the initiative. In Hyperagentic, the records of a moved chain and of the grilling of a moved page are deleted.
 
 #### Operation
 
-A complete piece of work that an agent can do with one call, such as applying a decision to several pages. It checks everything before it saves. Core, the Playbook, and extensions define operations.
+A complete piece of work that an agent can do with one call. It checks everything before it saves. Core, the Playbook, and extensions define operations. In Hyperagentic, applying a decision to several pages is one.
 
 - If one check fails, an operation saves nothing.
 
@@ -62,18 +78,31 @@ A Markdown document in a phase. It can have a parent page, and it can depend on 
 
 #### Page state
 
-How far the work that a page describes is done. An open page still needs something, for example because it is drifted or there is no plan yet. The work for an aligned page is planned, but not done. The work for a settled page is done, and the page is ready for the archive.
+How far the work that a page describes is done. An open page still needs something, for example because it is drifted or, in Hyperagentic, there is no plan yet. The work for an aligned page is planned, but not done. The work for a settled page is done, and the page is ready for the archive.
 
 Also called: open, aligned, settled.
 
 - A page is open, aligned, or settled.
 - Atelier works out the state. Nobody sets it. The Playbook has the rules.
+- In Hyperagentic, the page of the plan is only settled when all steps are done and all measures are recorded. Until then it stays aligned, also after the last step.
+
+#### Page type
+
+The kind of a page. It says which page template the page starts from. In Hyperagentic, problem brief is one.
+
+- Every page has one page type.
 
 #### Phase
 
-A stage of an initiative, such as Discover or Plan. The Playbook defines the phases and their order.
+A stage of an initiative, such as Discover or Plan in Hyperagentic. The Playbook defines the phases and their order.
 
 - Every page belongs to one phase.
+
+#### Playbook
+
+A way of working that Atelier can follow. It defines the phases, page templates, record collections, rules, operations, and roles of an initiative.
+
+- Every initiative uses one Playbook.
 
 #### Reconcile
 
@@ -83,7 +112,7 @@ To confirm that a drifted page or record was checked against everything it depen
 
 #### Record
 
-One structured entry in an initiative, such as a decision, a question, or a term in this glossary. It has fixed fields, and a page has free text.
+One structured entry in an initiative, such as a term in this glossary, or a decision or a question in Hyperagentic. It has fixed fields, and a page has free text.
 
 - Every record belongs to one record collection.
 
@@ -139,16 +168,29 @@ The comments that you collected and have not sent yet. You send them together as
 
 - Comments for the workspace and for Self-Dev have separate queues.
 
+#### Result
+
+What came of a task: whether it was done, failed, or was skipped, a short summary, and what changed. In Hyperagentic, the next step of a plan receives the results of the steps it depends on.
+
+- A task that waits for you has no result yet.
+
 #### Self-Dev mode
 
 A mode for working on Atelier itself. You comment on parts of the screen instead of on pages, and an agent changes the code of Atelier.
 
 #### Signal
 
-What you send when you want something from an agent, such as comments, an answer, or a plan to execute. Agents and Atelier itself can send one too. It contains one or more tasks.
+What you send when you want something from an agent, such as comments, an answer, or, in Hyperagentic, a plan to execute. Agents and Atelier itself can send one too. It contains one or more tasks.
 
 - A signal is for the workspace or for Self-Dev.
 - Each task in a signal gets its own result.
+
+#### Task
+
+One thing that an agent is asked to do. It comes, for example, from a comment, an answer, or a message to an idle instance. Hyperagentic also makes tasks from sources, questions to the researcher, accepted decisions, plan steps, and finished executions.
+
+- A task is ready, running, waiting, done, failed, or closed. The browser shows these as In line, Working, Needs you, Done, Not done, and Stopped.
+- If you stop a task, it is closed. It is not given to another instance unless you send it again.
 
 #### Thread
 
@@ -160,9 +202,15 @@ A comment with its replies. Each reply is a task of its own. An instance that st
 
 Who does the work: an instance of a role that Atelier runs, or an external agent that you run yourself. Instances of roles are also called built-in agents.
 
+#### Agent controller
+
+The process that runs the instances of one initiative. You start it in a terminal with `atelier controller`, and it connects to the web app.
+
+- An initiative has at most one agent controller.
+
 #### Auto
 
-The default choice for who gets a task. It uses fixed rules, for example that comments go to the editor. The Playbook defines the rules.
+The default choice for who gets a task. It uses fixed rules that the Playbook defines. In Hyperagentic, for example, comments go to the editor.
 
 #### Console
 
@@ -173,12 +221,6 @@ The interface of an instance in the browser. It is the terminal interface of Pi,
 Everything that an instance knows at the moment. It is cleared before an unrelated task group, when you ask for it, and when the idle time is over.
 
 - The context of one instance is never passed to another one.
-
-#### Controller
-
-The process that runs the instances of one initiative. You start it in a terminal, and it connects to the web app.
-
-- An initiative has at most one controller.
 
 #### External agent
 
@@ -196,13 +238,17 @@ A running copy of a role, such as editor-1, in its own process. It works on one 
 - An instance without a task costs nothing.
 - The browser shows waiting as Needs you.
 
+#### MCP server
+
+A server that gives agents more tools through the Model Context Protocol. Built-in agents use the servers of your setup of Pi, and you sign in to them under **Agents > Connections**.
+
 #### Message
 
 Text that you type in a console. It redirects a working instance, waits until its tasks are done, or answers its question. To an idle instance, it is a new task.
 
 #### Model access
 
-The service, address, and key that a built-in agent uses to reach models. The roles of an initiative share one, and each role can have its own instead. The controller manages it.
+The service, address, and key that a built-in agent uses to reach models. The roles of an initiative share one, and each role can have its own instead. The agent controller manages it.
 
 - Instances and the browser never store the key.
 
@@ -214,37 +260,28 @@ An instance loads skills, MCP servers, and instructions again. Its context stays
 
 An instance is replaced by a new process with the same name and the current settings. Its context is emptied.
 
-#### Result
-
-What came of a task: whether it was done, failed, or was skipped, a short summary, and what changed. The next step of a plan receives the results of the steps it depends on.
-
-- A task that waits for you has no result yet.
-
 #### Role
 
-The setup for one kind of work, such as the editor. It has system instructions, a model, tools, a cost limit, and a minimum and maximum number of instances. A plan step names one role. The Playbook defines most roles, and Core defines the assistant.
+The setup for one kind of work, such as the editor in Hyperagentic. It has system instructions, a model, tools, a cost limit, and a minimum and maximum number of instances. The Playbook defines most roles, and Core defines the assistant. In Hyperagentic, a plan step can name a role.
 
 - A role does not run. Its instances do.
 - An external agent can take one or more roles, but it brings its own model and tools.
 - A role gives no rights. Its instructions say what it should do.
-- It is not a skill. A skill is a set of instructions that an agent can load.
+- It is not a skill.
 
 #### Routing
 
-Choosing the role or external agent, and then the instance, for a task. It is your choice or the one that Auto finds. The task goes to an instance when one is free and the other rules allow it, for example when the steps it depends on are done.
+Choosing the role or external agent, and then the instance, for a task. It is your choice or the one that Auto finds. The task goes to an instance when one is free and the other rules allow it, which in Hyperagentic includes that the steps before a plan step are done.
 
 - Fixed rules decide this, not a model.
 
-#### Task
+#### Skill
 
-One thing that an agent is asked to do. It comes from a comment, an answer, an accepted decision, a source, a plan step, a finished execution, a question to the researcher, or a message to an idle instance.
-
-- A task is ready, running, waiting, done, failed, or closed. The browser shows these as In line, Working, Needs you, Done, Not done, and Stopped.
-- If you stop a task, it is closed. It is not given to another instance unless you send it again.
+A set of instructions that an agent loads when a task needs it. Built-in agents get the skills of your project and of your setup of Pi.
 
 #### Task group
 
-Tasks that one instance gets together, because you sent them together about the same page. A task on its own is a group of one.
+Tasks that one instance gets together, for example because you sent them together about the same page, they are in the same thread, or they waited for the same answer. A task on its own is a group of one.
 
 - Each task in the group still gets its own result.
 - Cost is counted for the group, because the tasks share a context.
@@ -253,7 +290,7 @@ Tasks that one instance gets together, because you sent them together about the 
 
 #### Alignment policy
 
-The rules of a Playbook for page states, and for which changes in one phase make pages in another one drifted.
+The rules of a Playbook for page states, and for which changes in one phase make pages in another one drifted, and for which pages belong together.
 
 #### Archive policy
 
@@ -261,17 +298,11 @@ The rules of a Playbook for closing an iteration, such as which pages and record
 
 #### Completion criterion
 
-A rule that shows whether a phase is complete, such as that every question is answered. The cover of the phase shows it.
-
-#### Core
-
-The part of Atelier that works with any Playbook. It saves the workspace, shows it in the browser, delivers signals, and runs agents.
-
-- Core contains nothing that belongs to one Playbook.
+A rule that shows whether a phase is complete, such as, in Hyperagentic, that every question is answered. The cover of the phase shows it.
 
 #### Extension
 
-A package or a folder in a project that adds something to Atelier, such as a Playbook, a view, an operation, a role, or a source for keys.
+A package or a folder in a project that adds something to Atelier, such as a Playbook, a view, an operation, a role, or a source for keys. Pi, which runs the built-in agents, has extensions too. Those are something else, and `atelier role set-tools` calls one `extension:<name>`.
 
 - An extension uses only the public interface of Atelier.
 
@@ -279,11 +310,9 @@ A package or a folder in a project that adds something to Atelier, such as a Pla
 
 The starting point for a type of page. It has the first text, guidance for the author, and buttons for common signals.
 
-#### Playbook
+#### Placeholder
 
-A way of working that Atelier can follow. It defines the phases, page templates, record collections, rules, operations, and roles of an initiative.
-
-- Every initiative uses one Playbook.
+A line `[[<id>:<kind>:<name>]]` on a page, where a Playbook or an extension shows something. The first part names which one shows it.
 
 #### Record collection
 
@@ -293,40 +322,7 @@ A list of structured records that a Playbook defines, such as decisions. Core sa
 
 These words belong to the Playbook that comes with Atelier. Another Playbook can have its own instead.
 
-#### Approval
-
-The link from an accepted decision to what you did or said to accept it, such as a click, a comment, or an answer.
-
-- An agent cannot accept a decision without one.
-
-#### Build report
-
-What came of a plan: what was built, which checks passed, what differs from the plan, and what is left.
-
-- A new report replaces the one before it.
-
-#### Chain
-
-The way from a problem to its solution: the problem brief, its discussion, a model if it needs one, and the steps of the plan. A gap is what is missing in it, and Atelier shows the first one.
-
-- Each problem has one chain. A page or a step can be in several.
-- A chain is finished when it has no gap.
-- If you decided that the problem needs no work, it needs neither a model nor steps.
-- A finished chain goes into an iteration as a whole.
-
-#### Check
-
-Something that shows whether the work of a plan is right, such as a test. It passes or fails right after the work.
-
-- It is not a measure. A measure shows whether the work helped.
-
-#### Decision
-
-A choice that the work builds on, with a verdict and the reasons for it. It is proposed until you accept it, and replaced once it no longer applies.
-
-- Only you accept or replace a decision.
-- A changed verdict of an accepted decision needs a new approval.
-- A replaced decision names what applies instead, or says why it no longer applies.
+### Playbook
 
 #### Embedded Playbook
 
@@ -336,25 +332,80 @@ Also called: Hyperagentic Software Playbook.
 
 - It uses the same public interface as every other Playbook.
 
-#### Execution
+### Chains
 
-The steps of a plan that you sent together. Trying a step again continues its execution. If built-in agents did any of the steps, one more task at the end runs the checks of the plan and submits the build report.
+#### Chain
 
-#### Grilling
+The way from a problem to its solution: the problem brief, its discussion, a model if it needs one, the decisions and questions about the problem, and the steps of the plan. A gap is what is missing in it, such as an open question, a decision that waits for you to accept it, or no accepted decision. Atelier shows the first gap.
 
-An agent questions you about a topic, one open point after the other, until everything about it is decided.
+- Each problem has one chain. A page or a step can be in several.
+- A chain is finished when it has no gap.
+- If you decided that the problem needs no work, it needs neither a model nor new steps. A step that is already in the plan keeps the chain open until it is done.
+- A finished chain goes into an iteration as a whole.
 
-- The agent looks up facts itself, and asks you only for decisions.
+#### Problem
 
-#### Measure
+A page of the type problem brief. Chains, decisions, and steps refer to it.
 
-A number that shows whether a plan achieved what you wanted, with a target and a time. Atelier Impact shows the results.
+#### Source
 
-- It is not a check. A check shows whether the work is right.
+Material that you or an agent added as evidence for the work, such as a note, a link, or a file.
+
+### Decisions
+
+#### Approval
+
+The link from a decision to what you did or said to decide it, such as a click, a comment, or an answer. You need one to accept a decision, to replace it, and to add "no work" to an accepted one.
+
+- An agent cannot accept a decision without one.
+
+#### Decision
+
+A choice that the work builds on, with a verdict, the reasons for it, and what it costs to reverse. It names the problems that it is about, and can say that they need no work. It is proposed until you accept it, and replaced once it no longer applies.
+
+- Only you accept or replace a decision.
+- A changed verdict of an accepted decision needs a new approval.
+- A replaced decision names what applies instead, or says why it no longer applies.
 
 #### One-way door
 
-A decision that is hard to reverse, such as a data format that others rely on. The opposite is a cheap decision, which you can change later without much work.
+A decision that is hard to reverse, such as a data format that others rely on. The opposite is called Cheap: a decision that you can change later without much work.
+
+#### Question
+
+Something that only you can answer, saved as a record. It can have options and a recommendation, and a free-text question has none. Your answer goes back to whoever asked.
+
+- A question is open or answered.
+
+#### Topic
+
+What a decision is about, such as Signals and tasks. The list of decisions is grouped by topic.
+
+- A decision has at most one topic.
+
+### Plans
+
+#### Build report
+
+What came of a plan: what was built, which checks passed, what differs from the plan, and what is left.
+
+- A new report replaces the one before it.
+
+#### Check
+
+Something that shows whether the work of a plan is right, such as a test. Right after the work, it passes or fails, or it is not run.
+
+- It is not a measure. A measure shows whether the work helped.
+
+#### Execution
+
+The steps of a plan that you sent together. Trying a step again continues its execution. If built-in agents did any of the steps, or several agents of your own did them, one more task at the end runs the checks of the plan and submits the build report.
+
+#### Measure
+
+Something that shows whether a plan achieved what you wanted, with a target and a time. The target is free text, so it does not have to be a number. Atelier Impact shows the results.
+
+- It is not a check. A check shows whether the work is right.
 
 #### Plan
 
@@ -365,22 +416,26 @@ The steps, constraints, checks, and measures for building something. Agents only
 
 #### Plan step
 
-One part of a plan that can be checked on its own. It names one role, the pages that it carries out, and the steps that have to be done first.
+One part of a plan that can be checked on its own. It can name a role, the pages that it carries out, and the steps that have to be done first.
 
 - A step on hold is skipped.
 
-#### Question
+#### Review
 
-Something that only you can answer, saved as a record with options and usually a recommendation. Your answer goes back to whoever asked.
+A step that checks other steps and can send them back, in rounds.
 
-- A question is open or answered.
+### Grilling
 
-#### Source
+#### Fresh check
 
-Material that you or an agent added as evidence for the work, such as a note, a link, or a file.
+A round by an agent that did not take part, which decides whether a grilling is finished.
 
-#### Topic
+#### Grilling
 
-What a decision is about, such as Signals and tasks. The list of decisions is grouped by topic.
+An agent questions you about a topic, one open point after the other, until everything about it is decided.
 
-- A decision has at most one topic.
+- The agent looks up facts itself, and asks you only for decisions.
+
+#### Grilling round
+
+One pass of a grilling, with what it found and asked.

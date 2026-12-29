@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-plan-step",
-    "area": "Hyperagentic",
+    "area": "Plans",
     "term": "Plan step",
-    "definition": "One part of a plan that can be checked on its own. It names one role, the pages that it carries out, and the steps that have to be done first.",
+    "definition": "One part of a plan that can be checked on its own. It can name a role, the pages that it carries out, and the steps that have to be done first.",
     "aliases": [],
     "invariants": [
       "A step on hold is skipped."
     ],
-    "updatedAt": "2026-12-28T10:14:53.375Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-28T10:14:53.375Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

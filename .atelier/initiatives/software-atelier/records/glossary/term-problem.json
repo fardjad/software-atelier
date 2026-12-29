@@ -1,0 +1,14 @@
+{
+  "id": "term-problem",
+  "collection": "glossary",
+  "data": {
+    "id": "term-problem",
+    "area": "Chains",
+    "term": "Problem",
+    "definition": "A page of the type problem brief. Chains, decisions, and steps refer to it.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T18:14:44.908Z"
+  },
+  "updatedAt": "2026-12-29T18:14:44.908Z"
+}

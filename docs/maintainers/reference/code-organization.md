@@ -4,7 +4,7 @@ This page says where code belongs and which boundaries to keep. The [glossary](.
 
 ## Ownership comes from the glossary
 
-The glossary has five areas. The area of a term says who owns it and where its code belongs.
+The glossary has nine areas. The area of a term says who owns it and where its code belongs.
 
 | Area              | Owner                                            | What belongs there                                                                                                                     |
 | ----------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -12,9 +12,13 @@ The glossary has five areas. The area of a term says who owns it and where its c
 | Signals           | Core                                             | Comments, signals, tasks, claims, threads, the queue, and the inbox                                                                    |
 | Agents            | Core, with roles and task sources from Playbooks | The role contract, running agents, the controller, external agents, and the Pi adapter; Playbooks add their own roles and task sources |
 | Extending Atelier | Core                                             | The Playbook and extension contracts, registry, operations, placeholders, routes, and public entry points                              |
-| Hyperagentic      | The embedded Playbook                            | Its phases, page templates, record collections, rules, operations, roles, views, routes, upgrades, and data                            |
+| Playbook          | The embedded Playbook                            | Its phases, page templates, record collections, roles, upgrades, and what puts its areas together                                      |
+| Chains            | The embedded Playbook                            | Problems, chains, and sources                                                                                                          |
+| Decisions         | The embedded Playbook                            | Decisions, approvals, topics, one-way doors, and questions                                                                             |
+| Plans             | The embedded Playbook                            | Plans, plan steps, checks, executions, reviews, measures, and build reports                                                            |
+| Grilling          | The embedded Playbook                            | Grillings, grilling rounds, and fresh checks                                                                                           |
 
-- Start with the glossary area. A term in the Hyperagentic area belongs to `src/playbooks/hyperagentic/`, including its types, rules, stored data, routes, and views. Core may provide a generic mechanism, but it does not name or special-case that concept.
+- Start with the glossary area. A term in Playbook or one of its four areas belongs to `src/playbooks/hyperagentic/`, including its types, rules, stored data, routes, and views. Core may provide a generic mechanism, but it does not name or special-case that concept.
 - A term in a Core area belongs to Core and works with any Playbook. Core does not assume a phase, page type, record collection, rule, operation, or action name from a Playbook. The only role in Core is the general assistant.
 - When a term changes owner, move its type, rule, storage handling, route, and view together, and update the glossary.
 - The glossary areas decide ownership. Inside Core, code still follows the layer split below.

@@ -3,17 +3,17 @@
   "collection": "glossary",
   "data": {
     "id": "term-chain",
-    "area": "Hyperagentic",
+    "area": "Chains",
     "term": "Chain",
-    "definition": "The way from a problem to its solution: the problem brief, its discussion, a model if it needs one, and the steps of the plan. A gap is what is missing in it, and Atelier shows the first one.",
+    "definition": "The way from a problem to its solution: the problem brief, its discussion, a model if it needs one, the decisions and questions about the problem, and the steps of the plan. A gap is what is missing in it, such as an open question, a decision that waits for you to accept it, or no accepted decision. Atelier shows the first gap.",
     "aliases": [],
     "invariants": [
       "Each problem has one chain. A page or a step can be in several.",
       "A chain is finished when it has no gap.",
-      "If you decided that the problem needs no work, it needs neither a model nor steps.",
+      "If you decided that the problem needs no work, it needs neither a model nor new steps. A step that is already in the plan keeps the chain open until it is done.",
       "A finished chain goes into an iteration as a whole."
     ],
-    "updatedAt": "2026-12-28T11:20:38.903Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-28T11:20:38.903Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-build-report",
-    "area": "Hyperagentic",
+    "area": "Plans",
     "term": "Build report",
     "definition": "What came of a plan: what was built, which checks passed, what differs from the plan, and what is left.",
     "aliases": [],
     "invariants": [
       "A new report replaces the one before it."
     ],
-    "updatedAt": "2026-12-27T17:15:25.137Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-27T17:15:25.137Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

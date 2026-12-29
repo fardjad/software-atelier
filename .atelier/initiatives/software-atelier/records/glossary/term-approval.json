@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-approval",
-    "area": "Hyperagentic",
+    "area": "Decisions",
     "term": "Approval",
-    "definition": "The link from an accepted decision to what you did or said to accept it, such as a click, a comment, or an answer.",
+    "definition": "The link from a decision to what you did or said to decide it, such as a click, a comment, or an answer. You need one to accept a decision, to replace it, and to add \"no work\" to an accepted one.",
     "aliases": [],
     "invariants": [
       "An agent cannot accept a decision without one."
     ],
-    "updatedAt": "2026-12-27T17:15:23.993Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-27T17:15:23.993Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

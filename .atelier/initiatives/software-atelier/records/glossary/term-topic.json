@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-topic",
-    "area": "Hyperagentic",
+    "area": "Decisions",
     "term": "Topic",
     "definition": "What a decision is about, such as Signals and tasks. The list of decisions is grouped by topic.",
     "aliases": [],
     "invariants": [
       "A decision has at most one topic."
     ],
-    "updatedAt": "2026-12-28T05:30:19.730Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-28T05:30:19.730Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-check",
-    "area": "Hyperagentic",
+    "area": "Plans",
     "term": "Check",
-    "definition": "Something that shows whether the work of a plan is right, such as a test. It passes or fails right after the work.",
+    "definition": "Something that shows whether the work of a plan is right, such as a test. Right after the work, it passes or fails, or it is not run.",
     "aliases": [],
     "invariants": [
       "It is not a measure. A measure shows whether the work helped."
     ],
-    "updatedAt": "2026-12-27T17:15:24.671Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-27T17:15:24.671Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-grilling",
-    "area": "Hyperagentic",
+    "area": "Grilling",
     "term": "Grilling",
     "definition": "An agent questions you about a topic, one open point after the other, until everything about it is decided.",
     "aliases": [],
     "invariants": [
       "The agent looks up facts itself, and asks you only for decisions."
     ],
-    "updatedAt": "2026-12-27T17:21:56.884Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-27T17:21:56.884Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

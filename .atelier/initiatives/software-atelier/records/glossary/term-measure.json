@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-measure",
-    "area": "Hyperagentic",
+    "area": "Plans",
     "term": "Measure",
-    "definition": "A number that shows whether a plan achieved what you wanted, with a target and a time. Atelier Impact shows the results.",
+    "definition": "Something that shows whether a plan achieved what you wanted, with a target and a time. The target is free text, so it does not have to be a number. Atelier Impact shows the results.",
     "aliases": [],
     "invariants": [
       "It is not a check. A check shows whether the work is right."
     ],
-    "updatedAt": "2026-12-27T17:15:24.754Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-27T17:15:24.754Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

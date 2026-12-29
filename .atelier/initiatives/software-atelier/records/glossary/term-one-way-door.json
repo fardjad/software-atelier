@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-one-way-door",
-    "area": "Hyperagentic",
+    "area": "Decisions",
     "term": "One-way door",
-    "definition": "A decision that is hard to reverse, such as a data format that others rely on. The opposite is a cheap decision, which you can change later without much work.",
+    "definition": "A decision that is hard to reverse, such as a data format that others rely on. The opposite is called Cheap: a decision that you can change later without much work.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-27T17:15:24.397Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-27T17:15:24.397Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

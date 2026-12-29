@@ -1,0 +1,14 @@
+{
+  "id": "term-review",
+  "collection": "glossary",
+  "data": {
+    "id": "term-review",
+    "area": "Plans",
+    "term": "Review",
+    "definition": "A step that checks other steps and can send them back, in rounds.",
+    "aliases": [],
+    "invariants": [],
+    "updatedAt": "2026-12-29T18:14:44.908Z"
+  },
+  "updatedAt": "2026-12-29T18:14:44.908Z"
+}

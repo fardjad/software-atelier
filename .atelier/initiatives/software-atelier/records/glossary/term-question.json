@@ -3,14 +3,14 @@
   "collection": "glossary",
   "data": {
     "id": "term-question",
-    "area": "Hyperagentic",
+    "area": "Decisions",
     "term": "Question",
-    "definition": "Something that only you can answer, saved as a record with options and usually a recommendation. Your answer goes back to whoever asked.",
+    "definition": "Something that only you can answer, saved as a record. It can have options and a recommendation, and a free-text question has none. Your answer goes back to whoever asked.",
     "aliases": [],
     "invariants": [
       "A question is open or answered."
     ],
-    "updatedAt": "2026-12-27T17:15:24.153Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-27T17:15:24.153Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }

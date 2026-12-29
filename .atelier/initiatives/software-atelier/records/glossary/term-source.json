@@ -3,12 +3,12 @@
   "collection": "glossary",
   "data": {
     "id": "term-source",
-    "area": "Hyperagentic",
+    "area": "Chains",
     "term": "Source",
     "definition": "Material that you or an agent added as evidence for the work, such as a note, a link, or a file.",
     "aliases": [],
     "invariants": [],
-    "updatedAt": "2026-12-27T17:15:24.586Z"
+    "updatedAt": "2026-12-29T18:14:44.908Z"
   },
-  "updatedAt": "2026-12-27T17:15:24.586Z"
+  "updatedAt": "2026-12-29T18:14:44.908Z"
 }
