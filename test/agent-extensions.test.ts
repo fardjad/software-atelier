@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listExtensions } from "../src/infrastructure/agents/pi-extensions.ts";
+import { listExtensions } from "../src/infrastructure/shared/pi-extensions.ts";
 import {
   accessTo,
   cleanUpAgents,

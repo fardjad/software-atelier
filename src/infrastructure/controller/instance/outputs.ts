@@ -12,7 +12,7 @@ import type {
   ToolResultEvent,
   TruncationResult,
 } from "@earendil-works/pi-coding-agent";
-import type { Kept } from "../protocol.ts";
+import type { Kept } from "../../protocol/controller.ts";
 import {
   type Excerpt,
   excerptOf,

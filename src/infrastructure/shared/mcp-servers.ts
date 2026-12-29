@@ -1,4 +1,7 @@
-/** The MCP servers from the setup of Pi, without what the settings of the agent turn off. */
+/**
+ * The MCP servers from the setup of Pi, without what the settings of the agent turn off. The
+ * controller loads this too, so it must not load the SDK of Pi and takes only types from it.
+ */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
@@ -6,7 +9,7 @@ import type {
   McpServerConfig,
   McpServerEntry,
 } from "@earendil-works/pi-coding-agent";
-import type { RoleSettings } from "../../../model/index.ts";
+import type { RoleSettings } from "../../model/index.ts";
 
 type Json = Readonly<Record<string, unknown>>;
 type McpTools = RoleSettings["mcpTools"];

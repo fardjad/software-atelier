@@ -6,24 +6,24 @@ import { GitChangeTracker } from "../../src/infrastructure/adapters/changes/git-
 import { InMemoryEventBus } from "../../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import type { LoadedWorkspaceExtension } from "../../src/infrastructure/adapters/extensions/workspace-extensions.ts";
 import { FilesystemRepository } from "../../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { linkToApp } from "../../src/infrastructure/agents/app-link.ts";
-import { BUN_OPTIONS } from "../../src/infrastructure/agents/bun-options.ts";
+import { linkToApp } from "../../src/infrastructure/controller/app-link.ts";
+import { BUN_OPTIONS } from "../../src/infrastructure/controller/bun-options.ts";
 import {
   type ControllerTimes,
   createController,
   type InstanceEvents,
   type StartInstance,
-} from "../../src/infrastructure/agents/controller.ts";
-import { createStartInstance } from "../../src/infrastructure/agents/instance-process.ts";
-import type { ModelAccesses } from "../../src/infrastructure/agents/model-access.ts";
-import type {
-  ControllerSetup,
-  InstanceSetup,
-} from "../../src/infrastructure/agents/protocol.ts";
+} from "../../src/infrastructure/controller/controller.ts";
+import { createStartInstance } from "../../src/infrastructure/controller/instance-process.ts";
+import type { ModelAccesses } from "../../src/infrastructure/controller/model-access.ts";
 import {
   type AgentsState,
   NO_ACCESS,
 } from "../../src/infrastructure/protocol/agents.ts";
+import type {
+  ControllerSetup,
+  InstanceSetup,
+} from "../../src/infrastructure/protocol/controller.ts";
 import { startAtelierServer } from "../../src/infrastructure/web-server/server.ts";
 import { localNameOf, type Signal } from "../../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../../src/playbooks/index.ts";

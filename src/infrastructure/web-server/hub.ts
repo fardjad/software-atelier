@@ -1,8 +1,10 @@
 /**
  * The part of the web app that connects controllers with the browser and the workspace. A
  * controller never touches the files of the workspace: it asks here, and every call is about the
- * initiative that it belongs to. This file must not load the SDK that runs the agents.
+ * initiative that it belongs to. This file must not load the SDK that runs the agents,
+ * or anything of the controller.
  */
+
 import { dirname } from "node:path";
 import type { Server, WebSocketHandler } from "bun";
 import { z } from "zod";
@@ -32,19 +34,19 @@ import {
   NO_USAGE,
   type TaskGroup,
 } from "../protocol/agents.ts";
+import type { ControllerSetup, UsageEntry } from "../protocol/controller.ts";
+import { REFUSED } from "../protocol/hub-codes.ts";
+import { codeVersion, sourceFolder } from "../shared/code-version.ts";
+import { getErrorMessage } from "../shared/errors.ts";
+import { createPeer, type Peer } from "../shared/peer.ts";
 import {
   ATELIER_TOOLS,
   operationTool,
   runAtelierTool,
 } from "./atelier-tools.ts";
-import { codeVersion, sourceFolder } from "./code-version.ts";
-import { getErrorMessage } from "./errors.ts";
-import { REFUSED } from "./hub-codes.ts";
-import { createPeer, type Peer } from "./peer.ts";
-import type { ControllerSetup } from "./protocol.ts";
 import { createRunHistory, MAX_KEPT } from "./run-history.ts";
 import { createSavedOutputs } from "./saved-outputs.ts";
-import { createUsageLog, type UsageEntry } from "./usage-log.ts";
+import { createUsageLog } from "./usage-log.ts";
 
 /** `/controller`, `/agents/state`, `/agents/console/<instance>`, or `/agents/record/<group>`. */
 const PATH =

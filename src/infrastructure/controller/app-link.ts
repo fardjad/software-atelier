@@ -1,6 +1,6 @@
 /** The connection of a controller to the web app. It connects again after the web app restarts. */
-import { REFUSED } from "./hub-codes.ts";
-import { createPeer, DisconnectedError, type Peer } from "./peer.ts";
+import { REFUSED } from "../protocol/hub-codes.ts";
+import { createPeer, DisconnectedError, type Peer } from "../shared/peer.ts";
 
 const FIRST_RETRY_MS = 250;
 const MAX_RETRY_MS = 3000;

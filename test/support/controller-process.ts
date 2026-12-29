@@ -1,7 +1,7 @@
 /** A controller in a process of its own, so that a test can kill it. */
-import { linkToApp } from "../../src/infrastructure/agents/app-link.ts";
-import { createController } from "../../src/infrastructure/agents/controller.ts";
-import { createStartInstance } from "../../src/infrastructure/agents/instance-process.ts";
+import { linkToApp } from "../../src/infrastructure/controller/app-link.ts";
+import { createController } from "../../src/infrastructure/controller/controller.ts";
+import { createStartInstance } from "../../src/infrastructure/controller/instance-process.ts";
 import { accessTo, SLOWER } from "./agent-setup.ts";
 
 const [url = "", initiativeId = "", address = ""] = process.argv.slice(2);

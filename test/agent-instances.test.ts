@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { findEnvKeys } from "../node_modules/@earendil-works/pi-ai/dist/env-api-keys.js";
-import { isModelVariable } from "../src/infrastructure/agents/model-variables.ts";
+import { isModelVariable } from "../src/infrastructure/shared/model-variables.ts";
 import {
   accessTo,
   cleanUpAgents,

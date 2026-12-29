@@ -1,6 +1,6 @@
 /** The terminal that Pi draws into. It is in a browser, and often nobody looks at it. */
 import type { Terminal } from "@earendil-works/pi-tui";
-import type { ToInstance } from "../protocol.ts";
+import type { ToInstance } from "../../protocol/controller.ts";
 
 const COLLECT_MS = 8;
 

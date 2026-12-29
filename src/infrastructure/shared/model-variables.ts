@@ -3,7 +3,9 @@
  * by itself, and because commands of an agent have no reason to see them. A test compares this
  * list with the providers of Pi.
  */
-import { KEY_VARIABLE } from "./model-access.ts";
+
+/** For machines without a password store. An address can stand before the key. */
+export const KEY_VARIABLE = "ATELIER_MODEL_KEY";
 
 const NAMES = new Set([
   KEY_VARIABLE,

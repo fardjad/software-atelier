@@ -2,13 +2,88 @@
 import type {
   AskedQuestion,
   EffectiveSettings,
+  JsonSchema,
   Role,
 } from "../../model/index.ts";
-import type { Entry } from "../protocol/agents.ts";
-import type { ToolInfo } from "./atelier-tools.ts";
-import type { KeyExtension } from "./key-suppliers.ts";
-import type { OfferedModel } from "./model-access.ts";
-import type { UsageEntry } from "./usage-log.ts";
+import type { Entry, Retention } from "./agents.ts";
+
+export interface ToolInfo {
+  readonly name: string;
+  /** What a person sees in the console. */
+  readonly label: string;
+  readonly description: string;
+  readonly input: JsonSchema;
+  /** Of what a script gets. Without it, a script gets the text. */
+  readonly output?: JsonSchema;
+  /** Its text is never cut, because the agent asked for all of it. */
+  readonly complete?: boolean;
+}
+
+export interface ToolResult {
+  /** What the model reads. */
+  readonly text: string;
+  /** Everything, for a script. */
+  readonly data?: unknown;
+}
+
+/** An extension of the workspace that can supply keys. */
+export interface KeyExtension {
+  readonly name: string;
+  /** The path of its server module. */
+  readonly module: string;
+}
+
+/** A model that an access offers. */
+export interface OfferedModel {
+  readonly id: string;
+  readonly name: string;
+  readonly contextWindow: number;
+  readonly maxTokens: number;
+  readonly thinking: boolean;
+  readonly images: boolean;
+  /** In dollars per million tokens. Null means that the service does not say it. */
+  readonly price: {
+    readonly input: number;
+    readonly output: number;
+    readonly cacheRead: number;
+    readonly cacheWrite: number;
+    /** Other prices for a whole request with more input tokens than this. */
+    readonly tiers?: readonly {
+      readonly inputTokensAbove: number;
+      readonly input: number;
+      readonly output: number;
+      readonly cacheRead: number;
+      readonly cacheWrite: number;
+    }[];
+  } | null;
+  /** From 0 to 100, by Artificial Analysis. */
+  readonly scores?: {
+    readonly intelligence?: number;
+    readonly coding?: number;
+  };
+  /** Whether prompts are kept. Missing if the service does not say it. */
+  readonly retention?: Retention;
+}
+
+export interface UsageEntry {
+  /** When it ended, as an ISO time. */
+  readonly at: string;
+  readonly roleId: string;
+  readonly instanceId: string;
+  /** Missing for a request without a task, such as making the context shorter. */
+  readonly groupId?: string;
+  readonly model: string;
+  /** All input, with the part that came from the cache. */
+  readonly input: number;
+  readonly cached: number;
+  readonly cacheWrite: number;
+  readonly output: number;
+  /** In dollars. Null if the price is unknown. */
+  readonly cost: number | null;
+  /** Set if the service said what it cost. Otherwise, it comes from the list of prices. */
+  readonly reported?: true;
+  readonly failed?: true;
+}
 
 /** What a controller needs to know about its initiative. It gets it again after each change. */
 export interface ControllerSetup {

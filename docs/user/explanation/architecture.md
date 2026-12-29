@@ -161,7 +161,7 @@ A program that runs already compares the versions again before each write, becau
 
 ### Built-in agents
 
-The controller is a process of its own that runs the agents of one initiative. It connects to the web app and asks it for tasks, so it does not open the workspace itself. Each instance of a role is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/agents/pi/` knows Pi. The rest of Core knows roles, tasks, and results. The Playbook defines most of the roles, and which tasks they get.
+The controller is a process of its own that runs the agents of one initiative. It connects to the web app and asks it for tasks, so it does not open the workspace itself. Each instance of a role is one more process, which runs [Pi](https://github.com/earendil-works/pi). Only `src/infrastructure/controller/instance/` runs Pi. The rest of Core knows roles, tasks, and results. The Playbook defines most of the roles, and which tasks they get.
 
 The controller renews the claims of its instances. If it cannot reach the web app, it pauses them before a claim ends, so that nobody else works on the same task at that moment.
 

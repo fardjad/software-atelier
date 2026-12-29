@@ -1,4 +1,5 @@
 /** Makes Pi use the models and the key of the controller, and nothing else. */
+
 import {
   type Api,
   createProvider,
@@ -8,7 +9,7 @@ import {
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import type { OfferedModel } from "../model-access.ts";
+import type { OfferedModel } from "../../protocol/controller.ts";
 
 /** Pi knows the peculiarities of this service by its name. */
 export const PROVIDER = "openrouter";

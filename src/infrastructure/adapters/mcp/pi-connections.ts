@@ -1,4 +1,7 @@
 /**
+ * Only the controller loads this, and late. It uses the MCP client of Pi, and must not load the SDK
+ * that runs the agents, so it takes only types from that.
+ *
  * Finds the MCP servers of an initiative, checks them, and holds their logins for all agents. The
  * logins are kept in the password store of the system. An instance only gets the current token of
  * a server, and never what is needed to renew it.
@@ -30,12 +33,12 @@ import {
   waitForLoopbackSignIn,
 } from "@earendil-works/pi-mcp/oauth";
 import type { McpServer } from "../../protocol/agents.ts";
-import { getErrorMessage } from "../errors.ts";
-import type { McpConnections, McpEvents } from "../mcp-connections.ts";
-import { withoutModelVariables } from "../model-variables.ts";
+import { getErrorMessage } from "../../shared/errors.ts";
+import { readServers } from "../../shared/mcp-servers.ts";
+import { withoutModelVariables } from "../../shared/model-variables.ts";
 import type { SecretStore } from "../secret-store.ts";
 import { readConfigValue } from "./config-value.ts";
-import { readServers } from "./mcp.ts";
+import type { McpConnections, McpEvents } from "./connections.ts";
 
 const CLIENT_NAME = "Atelier";
 /** The first start of a server can have to download it. */

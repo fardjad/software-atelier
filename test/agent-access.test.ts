@@ -2,14 +2,14 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createKeySuppliers } from "../src/infrastructure/agents/key-suppliers.ts";
+import { createKeySuppliers } from "../src/infrastructure/adapters/key-suppliers.ts";
+import type { SecretStore } from "../src/infrastructure/adapters/secret-store.ts";
 import {
   createModelAccesses,
-  KEY_VARIABLE,
   readRetention,
-} from "../src/infrastructure/agents/model-access.ts";
-import { modelErrorKind } from "../src/infrastructure/agents/model-errors.ts";
-import type { SecretStore } from "../src/infrastructure/agents/secret-store.ts";
+} from "../src/infrastructure/controller/model-access.ts";
+import { modelErrorKind } from "../src/infrastructure/shared/model-errors.ts";
+import { KEY_VARIABLE } from "../src/infrastructure/shared/model-variables.ts";
 import {
   cleanUpAgents,
   cleanups,

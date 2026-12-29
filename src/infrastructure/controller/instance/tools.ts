@@ -1,12 +1,18 @@
 /** Gives Pi the tools of Atelier. They run in the web app or in the controller. */
+
 import type {
   ExtensionAPI,
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import type { Role } from "../../../model/index.ts";
-import type { ToolInfo, ToolResult } from "../atelier-tools.ts";
-import type { AskCall, PlaceAnswer, SendCall } from "../protocol.ts";
+import type {
+  AskCall,
+  PlaceAnswer,
+  SendCall,
+  ToolInfo,
+  ToolResult,
+} from "../../protocol/controller.ts";
 
 const FOLDED_LINES = 8;
 const MAX_CHARACTERS = 60_000;

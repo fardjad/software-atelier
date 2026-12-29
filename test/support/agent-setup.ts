@@ -1,10 +1,10 @@
 /** What tests and the processes that they start both need. */
-import type { ControllerTimes } from "../../src/infrastructure/agents/controller.ts";
+import type { ControllerTimes } from "../../src/infrastructure/controller/controller.ts";
 import {
   createModelAccesses,
   type ModelAccesses,
-} from "../../src/infrastructure/agents/model-access.ts";
-import type { ControllerSetup } from "../../src/infrastructure/agents/protocol.ts";
+} from "../../src/infrastructure/controller/model-access.ts";
+import type { ControllerSetup } from "../../src/infrastructure/protocol/controller.ts";
 
 /** An access with one key for a simulated service, which the test can replace. */
 export const accessTo =

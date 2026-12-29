@@ -7,7 +7,7 @@ import { listText } from "../src/application/agent-text.ts";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { runAtelierTool } from "../src/infrastructure/agents/atelier-tools.ts";
+import { runAtelierTool } from "../src/infrastructure/web-server/atelier-tools.ts";
 import { operationText } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 

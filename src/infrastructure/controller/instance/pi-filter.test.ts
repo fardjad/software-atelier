@@ -9,9 +9,9 @@ import {
   startModelService,
 } from "../../../../test/support/model-service.ts";
 import { CORE_ROLES, effectiveSettings } from "../../../model/index.ts";
+import type { FromInstance, InstanceSetup } from "../../protocol/controller.ts";
 import type { InstanceProcess } from "../controller.ts";
 import { createStartInstance } from "../instance-process.ts";
-import type { FromInstance, InstanceSetup } from "../protocol.ts";
 import { PI_COMMANDS } from "./pi-filter.ts";
 
 const COLS = 110;

@@ -554,7 +554,7 @@ export async function runCli(
     }
     // Loaded only here, because nothing else needs it.
     const { runController } = await import(
-      "./infrastructure/agents/controller-command.ts"
+      "./infrastructure/controller/controller-command.ts"
     );
     await runController({
       initiativeId: values.initiative,

@@ -12,10 +12,10 @@ import {
 } from "../src/application/upgrade-gate.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
-import { BUN_OPTIONS } from "../src/infrastructure/agents/bun-options.ts";
-import { createRunHistory } from "../src/infrastructure/agents/run-history.ts";
-import { createUsageLog } from "../src/infrastructure/agents/usage-log.ts";
+import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";
+import { createRunHistory } from "../src/infrastructure/web-server/run-history.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
+import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import { localNameOf } from "../src/model/index.ts";
 import { EMBEDDED_PLAYBOOK_BUNDLES } from "../src/playbooks/index.ts";
 

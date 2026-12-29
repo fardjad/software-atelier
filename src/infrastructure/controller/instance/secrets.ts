@@ -6,7 +6,7 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { isSecretDotenv } from "../../dotenv.ts";
+import { isSecretDotenv } from "../../shared/dotenv.ts";
 
 const REASON =
   "Atelier does not let agents open .env files, because they can hold secrets. Ask the user for the names that you need, or look for a template such as .env.example.";

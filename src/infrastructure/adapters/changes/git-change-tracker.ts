@@ -6,7 +6,7 @@ import type {
   DetectedChanges,
 } from "../../../application/ports/change-tracker.ts";
 import type { Repository } from "../../../application/ports/repository.ts";
-import { DOTENV_PATH } from "../../dotenv.ts";
+import { DOTENV_PATH } from "../../shared/dotenv.ts";
 import { changesPlace, localPath } from "../persistence/local-files.ts";
 
 /** Larger new files are left out, because each version would be stored. */

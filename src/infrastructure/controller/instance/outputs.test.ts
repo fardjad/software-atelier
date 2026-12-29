@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { RoleSettings } from "../../../model/index.ts";
-import type { Kept } from "../protocol.ts";
+import type { Kept } from "../../protocol/controller.ts";
 import { outputLimits } from "./excerpt.ts";
 import { createShortOutputs } from "./outputs.ts";
 

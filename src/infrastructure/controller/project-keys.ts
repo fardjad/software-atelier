@@ -4,30 +4,10 @@
  * has the local name of the initiative and the folder of the workspace, and the workspace keeps a
  * list of these names. The values are only in the password store.
  */
+
 import { findLocalName, idInLocalName } from "../../model/index.ts";
-import type { SecretStore } from "./secret-store.ts";
-
-/** What the web app knows about the entries. */
-export interface SavedKeys {
-  /** The folder of the workspace. */
-  readonly folder: string;
-  /** Null if the initiative is not in the workspace now. */
-  readonly initiative: {
-    readonly localName: string;
-    readonly names: readonly string[];
-  } | null;
-  /** The entries of deleted initiatives, by local name. */
-  readonly deleted: Readonly<Record<string, readonly string[]>>;
-}
-
-export interface SavedKeysChange {
-  /** A local name. */
-  readonly initiative: string;
-  readonly add?: readonly string[];
-  readonly remove?: readonly string[];
-  /** Set if the initiative was deleted, and these entries are gone. */
-  readonly deleted?: boolean;
-}
+import type { SecretStore } from "../adapters/secret-store.ts";
+import type { SavedKeys, SavedKeysChange } from "../protocol/saved-keys.ts";
 
 export interface SavedKeysList {
   readonly read: () => Promise<SavedKeys>;

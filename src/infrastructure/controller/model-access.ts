@@ -3,66 +3,19 @@
  * own. The key and its address are kept in the password store of the system. They never leave the
  * controller, except to the instance that needs the key for a request.
  */
+
 import { z } from "zod";
+import type { KeySuppliers, SuppliedKey } from "../adapters/key-suppliers.ts";
+import type { SecretStore } from "../adapters/secret-store.ts";
 import type { ModelAccess, ModelInfo, Retention } from "../protocol/agents.ts";
 import { NO_ACCESS } from "../protocol/agents.ts";
-import { modelErrorKind } from "./model-errors.ts";
-import type { SecretStore } from "./secret-store.ts";
-
-/** For machines without a password store. An address can stand before the key. */
-export const KEY_VARIABLE = "ATELIER_MODEL_KEY";
+import type { OfferedModel } from "../protocol/controller.ts";
+import { modelErrorKind } from "../shared/model-errors.ts";
+import { KEY_VARIABLE } from "../shared/model-variables.ts";
 
 const TIMEOUT_MS = 15_000;
 /** A key of an extension is replaced this long before it expires. */
 const EXPIRY_MARGIN_MS = 60_000;
-
-/** A model that an access offers. */
-export interface OfferedModel {
-  readonly id: string;
-  readonly name: string;
-  readonly contextWindow: number;
-  readonly maxTokens: number;
-  readonly thinking: boolean;
-  readonly images: boolean;
-  /** In dollars per million tokens. Null means that the service does not say it. */
-  readonly price: {
-    readonly input: number;
-    readonly output: number;
-    readonly cacheRead: number;
-    readonly cacheWrite: number;
-    /** Other prices for a whole request with more input tokens than this. */
-    readonly tiers?: readonly {
-      readonly inputTokensAbove: number;
-      readonly input: number;
-      readonly output: number;
-      readonly cacheRead: number;
-      readonly cacheWrite: number;
-    }[];
-  } | null;
-  /** From 0 to 100, by Artificial Analysis. */
-  readonly scores?: {
-    readonly intelligence?: number;
-    readonly coding?: number;
-  };
-  /** Whether prompts are kept. Missing if the service does not say it. */
-  readonly retention?: Retention;
-}
-
-export interface SuppliedKey {
-  readonly key: string;
-  readonly expiresAt?: number;
-}
-
-/** Asks the extensions of the workspace for a key. */
-export interface KeySuppliers {
-  readonly names: () => readonly string[];
-  /** Identifies the code of an extension, so that a change needs a new permission. */
-  readonly version: (name: string) => Promise<string>;
-  readonly supply: (
-    name: string,
-    request: { readonly roleId: string; readonly rejected: boolean },
-  ) => Promise<SuppliedKey>;
-}
 
 const storedSchema = z.object({
   address: z.string(),

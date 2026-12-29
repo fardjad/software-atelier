@@ -3,6 +3,7 @@
  * instances, keeps the claims, and saves the results. It knows neither the workspace nor the SDK
  * that runs an agent.
  */
+
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ClaimedWork, HeldTask } from "../../application/signal-tasks.ts";
@@ -17,6 +18,8 @@ import {
   type TaskDelivery,
   type UserMessage,
 } from "../../model/index.ts";
+import type { McpConnections, McpEvents } from "../adapters/mcp/connections.ts";
+import type { ProjectTrust } from "../adapters/project-trust.ts";
 import {
   type AgentAction,
   type AgentInstance,
@@ -27,18 +30,6 @@ import {
   type GroupTask,
   type TaskGroup,
 } from "../protocol/agents.ts";
-import type { AppLink } from "./app-link.ts";
-import { filesChangedSince } from "./changed-files.ts";
-import { getErrorMessage } from "./errors.ts";
-import {
-  captureGitBaseline,
-  diffGitBaseline,
-  type GitBaseline,
-} from "./git-baseline.ts";
-import type { McpConnections, McpEvents } from "./mcp-connections.ts";
-import type { ModelAccesses } from "./model-access.ts";
-import { DisconnectedError } from "./peer.ts";
-import type { ProjectTrust } from "./project-trust.ts";
 import type {
   AskCall,
   Asked,
@@ -55,8 +46,18 @@ import type {
   RequestUsage,
   SendCall,
   ToInstance,
-} from "./protocol.ts";
-import type { UsageEntry } from "./usage-log.ts";
+  UsageEntry,
+} from "../protocol/controller.ts";
+import { getErrorMessage } from "../shared/errors.ts";
+import { DisconnectedError } from "../shared/peer.ts";
+import type { AppLink } from "./app-link.ts";
+import { filesChangedSince } from "./changed-files.ts";
+import {
+  captureGitBaseline,
+  diffGitBaseline,
+  type GitBaseline,
+} from "./git-baseline.ts";
+import type { ModelAccesses } from "./model-access.ts";
 
 /** The process of an instance, seen from the controller. */
 export interface InstanceProcess {

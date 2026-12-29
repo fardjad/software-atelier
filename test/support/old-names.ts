@@ -75,7 +75,7 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "The file with the version of the data, and what the one of an initiative was called",
       },
       {
-        files: /\/pi\/instance\.ts$/,
+        files: /\/instance\/instance\.ts$/,
         text: /\bupdate config\b/g,
         why: "A function that Pi expects",
       },
@@ -108,13 +108,14 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "Somebody else saved in between, or a program is older. That is not drift",
       },
       {
-        files: /^src\/infrastructure\/(agents|protocol|web-ui\/agents)\//,
+        files:
+          /^src\/infrastructure\/(controller|protocol|shared|web-server|web-ui\/agents)\//,
         text: /\boutdated\b/g,
         why: "A controller that runs older code than the web app",
       },
       {
         files:
-          /^src\/infrastructure\/agents\/|^test\/agent-(sessions|chat|manage)\.test\.ts$/,
+          /^src\/infrastructure\/(controller|protocol|web-server\/hub)|^test\/agent-(sessions|chat|manage)\.test\.ts$/,
         text: /\bfresh\b/g,
         why: "An instance that starts a task with an empty context",
       },
@@ -146,7 +147,7 @@ export const OLD_NAMES: readonly OldName[] = [
     keep: [
       {
         files:
-          /^src\/infrastructure\/(agents|protocol|web-server\/(server|local)|web-ui\/(agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents)\.md$/,
+          /^src\/infrastructure\/(controller|protocol|shared|adapters\/(mcp|key-suppliers|secret-store)|web-server\/(server|local|hub|atelier-tools|usage-log|run-history|saved-outputs)|web-ui\/(agents\/|api|drafts|main|shown-initiative))|^test\/support\/|\.test\.ts$|^scripts\/|^SECURITY\.md$|\/(run-agents|built-in-agents)\.md$/,
         why: "A request to a web server or a model",
       },
       {
@@ -193,7 +194,7 @@ export const OLD_NAMES: readonly OldName[] = [
     keep: [
       {
         files:
-          /^src\/infrastructure\/agents\/|^test\/agent-instances\.test\.ts$/,
+          /^src\/infrastructure\/controller\/|^test\/agent-instances\.test\.ts$/,
         why: "What an instance and its model said to each other",
       },
       {
@@ -213,7 +214,7 @@ export const OLD_NAMES: readonly OldName[] = [
         why: "The history of a browser, of Git, or of an instance",
       },
       {
-        files: /^src\/infrastructure\/agents\//,
+        files: /^src\/infrastructure\/(controller|shared|web-server\/hub)/,
         text: /\bhistory\b/g,
         why: "What an instance did",
       },

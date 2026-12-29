@@ -46,6 +46,21 @@ async function listTsFilesRecursive(dir: string): Promise<string[]> {
   return out;
 }
 
+const tsTranspiler = new Bun.Transpiler({ loader: "ts" });
+const tsxTranspiler = new Bun.Transpiler({ loader: "tsx" });
+
+/** Every module that a file names, also for types only. */
+const importsOf = (filePath: string, text: string): string[] => {
+  const transpiler = filePath.endsWith(".tsx") ? tsxTranspiler : tsTranspiler;
+  const scanned = transpiler.scan(text).imports.map((i) => i.path);
+  const typeImports = [
+    ...text.matchAll(
+      /\b(?:import|export)\s+type\s+(?:[^"']*from\s+)?["']([^"']+)["']/g,
+    ),
+  ].map((m) => m[1] ?? "");
+  return [...new Set([...scanned, ...typeImports])];
+};
+
 describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensions)", () => {
   test("m-core-zero-hyperagentic-refs: Core has 0 imports from src/playbooks/ and 0 Hyperagentic literals, entities, or methodology actions", async () => {
     const coreFiles = [
@@ -100,31 +115,47 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
     expect(violations).toEqual([]);
   });
 
-  test("only one folder uses Pi, and nothing else loads it", async () => {
-    const folder = "src/infrastructure/agents/pi/";
+  test("only controller/instance/ loads the agent SDK", async () => {
+    const instance = "src/infrastructure/controller/instance/";
     const wrong: string[] = [];
     for (const path of await listTsFilesRecursive("src")) {
-      if (path.startsWith(folder) || path.endsWith(".test.ts")) continue;
-      let text = await Bun.file(path).text();
-      // The controller checks MCP servers and holds their logins.
-      if (path === "src/infrastructure/agents/controller-command.ts") {
-        text = text.replace('await import("./pi/mcp-connections.ts")', "");
-      }
-      if (
-        /(from|import)\s*\(?\s*["'](@earendil-works\/|[^"']*\/pi\/)/.test(text)
-      ) {
-        wrong.push(path);
+      if (path.startsWith(instance) || /\.test\.tsx?$/.test(path)) continue;
+      const transpiler = path.endsWith(".tsx") ? tsxTranspiler : tsTranspiler;
+      // Without the imports of types, which load nothing.
+      const { imports } = transpiler.scan(await Bun.file(path).text());
+      for (const { path: imp } of imports) {
+        if (/^@earendil-works\/pi-(coding-agent|tui)(\/|$)/.test(imp)) {
+          wrong.push(`${path}: loads ${imp}`);
+        }
       }
     }
     expect(wrong).toEqual([]);
-    // What the controller loads from there only needs the types of the agent SDK.
-    for (const name of ["mcp-connections", "mcp", "config-value"]) {
-      const text = await Bun.file(`${folder}${name}.ts`).text();
-      const { imports } = new Bun.Transpiler({ loader: "ts" }).scan(text);
-      expect(imports.map((i) => i.path)).not.toContain(
-        "@earendil-works/pi-coding-agent",
-      );
+  });
+
+  test("no program imports another, and shared/ imports no program", async () => {
+    const root = "src/infrastructure/";
+    // The longer folder first, because instances are not part of the controller.
+    const programs = [
+      "controller/instance/",
+      "controller/",
+      "web-server/",
+      "web-ui/",
+    ];
+    const programOf = (path: string) =>
+      programs.find((folder) => path.startsWith(root + folder));
+    const wrong: string[] = [];
+    for (const path of await listTsFilesRecursive("src/infrastructure")) {
+      if (/\.test\.tsx?$/.test(path)) continue;
+      // `adapters/`, `protocol/`, and `shared/` are no programs, so they import none.
+      const own = programOf(path);
+      for (const imp of importsOf(path, await Bun.file(path).text())) {
+        if (!imp.startsWith(".")) continue;
+        const target = relative(process.cwd(), resolve(dirname(path), imp));
+        const other = programOf(target);
+        if (other && other !== own) wrong.push(`${path} -> ${target}`);
+      }
     }
+    expect(wrong).toEqual([]);
   });
 
   test("m-playbook-zero-privilege-parity: Playbooks import only public Core entrypoints and never touch filesystem APIs", async () => {
@@ -161,8 +192,6 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
   });
 
   test("layers only point inward, and model/ does no I/O", async () => {
-    const tsTranspiler = new Bun.Transpiler({ loader: "ts" });
-    const tsxTranspiler = new Bun.Transpiler({ loader: "tsx" });
     const ioModules = new Set([
       "fs",
       "fs/promises",
@@ -180,19 +209,6 @@ describe("Architectural fitness functions (Core vs. Embedded Playbook & Extensio
       "node:child_process",
     ]);
     const violations: string[] = [];
-
-    const importsOf = (filePath: string, text: string): string[] => {
-      const transpiler = filePath.endsWith(".tsx")
-        ? tsxTranspiler
-        : tsTranspiler;
-      const scanned = transpiler.scan(text).imports.map((i) => i.path);
-      const typeImports = [
-        ...text.matchAll(
-          /\b(?:import|export)\s+type\s+(?:[^"']*from\s+)?["']([^"']+)["']/g,
-        ),
-      ].map((m) => m[1] ?? "");
-      return [...new Set([...scanned, ...typeImports])];
-    };
 
     for (const layer of ["model", "application", "infrastructure"] as const) {
       for (const filePath of await listTsFilesRecursive(`src/${layer}`)) {

@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { createUsageLog } from "../src/infrastructure/agents/usage-log.ts";
+import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import { localNameOf } from "../src/model/index.ts";
 import {
   finishCall,

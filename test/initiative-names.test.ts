@@ -5,14 +5,14 @@ import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
 import { InMemoryEventBus } from "../src/infrastructure/adapters/events/in-memory-event-bus.ts";
 import { FilesystemRepository } from "../src/infrastructure/adapters/persistence/filesystem-repository.ts";
+import type { SecretStore } from "../src/infrastructure/adapters/secret-store.ts";
 import {
   openProjectKeys,
   savedKeysOf,
-} from "../src/infrastructure/agents/project-keys.ts";
-import { createRunHistory } from "../src/infrastructure/agents/run-history.ts";
-import type { SecretStore } from "../src/infrastructure/agents/secret-store.ts";
-import { createUsageLog } from "../src/infrastructure/agents/usage-log.ts";
+} from "../src/infrastructure/controller/project-keys.ts";
+import { createRunHistory } from "../src/infrastructure/web-server/run-history.ts";
 import { startAtelierServer } from "../src/infrastructure/web-server/server.ts";
+import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import {
   type Initiative,
   initiativeIdFrom,

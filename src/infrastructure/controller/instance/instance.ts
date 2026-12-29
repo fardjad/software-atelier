@@ -1,7 +1,7 @@
 /**
  * The process of one instance. It runs Pi with its own interface, which draws into a browser, and
  * works on what the controller gives it. Everything that needs the workspace or a key is asked
- * from the controller.
+ * from the controller. Only `instance/` loads the SDK of Pi, and it imports nothing of the controller.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -26,16 +26,6 @@ import type { TUI } from "@earendil-works/pi-tui";
 import type { AskedQuestion } from "../../../model/index.ts";
 import { DEFAULT_MAX_CONTEXT_TOKENS } from "../../../model/index.ts";
 import type { Entry } from "../../protocol/agents.ts";
-import { endCommands, MARK_VARIABLE, serverMark } from "../commands.ts";
-import { getErrorMessage } from "../errors.ts";
-import { TASK_INSTRUCTIONS } from "../instructions.ts";
-import {
-  explainModelError,
-  modelErrorKind,
-  statusIn,
-} from "../model-errors.ts";
-import { createPeer } from "../peer.ts";
-import { listExtensions } from "../pi-extensions.ts";
 import type {
   AskCall,
   Asked,
@@ -48,10 +38,24 @@ import type {
   PlaceAnswer,
   PlaceCall,
   ToInstance,
-} from "../protocol.ts";
+} from "../../protocol/controller.ts";
+import {
+  endCommands,
+  MARK_VARIABLE,
+  serverMark,
+} from "../../shared/commands.ts";
+import { getErrorMessage } from "../../shared/errors.ts";
+import { allowedServers, readServers } from "../../shared/mcp-servers.ts";
+import {
+  explainModelError,
+  modelErrorKind,
+  statusIn,
+} from "../../shared/model-errors.ts";
+import { createPeer } from "../../shared/peer.ts";
+import { listExtensions } from "../../shared/pi-extensions.ts";
 import { createBrowserTerminal } from "./browser-terminal.ts";
 import { outputLimits } from "./excerpt.ts";
-import { allowedServers, readServers } from "./mcp.ts";
+import { TASK_INSTRUCTIONS } from "./instructions.ts";
 import { offerModels, PROVIDER, removeOtherProviders } from "./models.ts";
 import { createShortOutputs } from "./outputs.ts";
 import { CLEAR_COMMAND, createPiFilter, RELOAD_COMMAND } from "./pi-filter.ts";

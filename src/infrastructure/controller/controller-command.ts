@@ -1,18 +1,19 @@
 /** `atelier controller`: runs the agents of one initiative in this terminal. */
+
 import { createInterface, type Interface } from "node:readline";
 import { WorkspaceVersionError } from "../../application/upgrade-gate.ts";
+import { createKeySuppliers } from "../adapters/key-suppliers.ts";
+import { openProjectTrust } from "../adapters/project-trust.ts";
+import { systemSecretStore } from "../adapters/secret-store.ts";
+import type { ControllerSetup, KeyExtension } from "../protocol/controller.ts";
+import { codeVersion } from "../shared/code-version.ts";
+import { listExtensions } from "../shared/pi-extensions.ts";
 import { linkToApp } from "./app-link.ts";
 import { bunOptionsProblem } from "./bun-options.ts";
-import { codeVersion } from "./code-version.ts";
 import { createController } from "./controller.ts";
 import { createStartInstance, piDir } from "./instance-process.ts";
-import { createKeySuppliers, type KeyExtension } from "./key-suppliers.ts";
 import { createModelAccesses } from "./model-access.ts";
-import { listExtensions } from "./pi-extensions.ts";
 import { openProjectKeys, savedKeysOf } from "./project-keys.ts";
-import { openProjectTrust } from "./project-trust.ts";
-import type { ControllerSetup } from "./protocol.ts";
-import { systemSecretStore } from "./secret-store.ts";
 
 /** `bun run` passes Ctrl+C on, although the terminal already sent it, so it arrives twice. */
 const SAME_PRESS_MS = 300;
@@ -69,7 +70,9 @@ export async function runController(options: {
   if (problem) throw new Error(problem);
   const systemStore = systemSecretStore();
   // Only a controller needs it. This is the MCP client of Pi, and not Pi itself.
-  const { createMcpConnections } = await import("./pi/mcp-connections.ts");
+  const { createMcpConnections } = await import(
+    "../adapters/mcp/pi-connections.ts"
+  );
   let extensions: readonly KeyExtension[] = [];
   let answers: Interface | undefined;
   let refused: string | undefined;

@@ -34,20 +34,21 @@ The glossary has nine areas. The area of a term says who owns it and where its c
 
 The folders in `src/infrastructure/` show which program loads what:
 
-| Folder        | What belongs there                                                                                                        |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `web-server/` | The HTTP and WebSocket server, and the static export                                                                      |
-| `web-ui/`     | The React app. Code for one area is in `workspace/`, `signals/`, `agents/`, or `extending/`                               |
-| `protocol/`   | What the programs tell each other                                                                                         |
-| `adapters/`   | What implements the ports, such as persistence and extension loading, the build of the React app, and the embedded assets |
-| `shared/`     | Code that several programs use, with no port and no protocol                                                              |
-| `agents/`     | The agent controller and the agent instances                                                                              |
+| Folder                 | What belongs there                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `controller/`          | `atelier controller`, which runs the agents                                                                               |
+| `controller/instance/` | The process of one agent instance, which runs Pi. The controller starts it without importing its code                     |
+| `web-server/`          | The HTTP and WebSocket server, and the static export                                                                      |
+| `web-ui/`              | The React app. Code for one area is in `workspace/`, `signals/`, `agents/`, or `extending/`                               |
+| `protocol/`            | What the programs tell each other                                                                                         |
+| `adapters/`            | What implements the ports, such as persistence and extension loading, the build of the React app, and the embedded assets |
+| `shared/`              | Code that several programs use, with no port and no protocol                                                              |
 
-`web-ui/` imports no other program. `adapters/` and `shared/` import no program.
+A program imports no other program, and `controller/instance/` counts as one of its own. `adapters/`, `protocol/`, and `shared/` import no program.
 
 - Imports point inward: `infrastructure` can import `application`, and both can import `model`. Nothing in `model` imports outward.
 - Workspace storage is behind `WorkspaceRepository` in `src/application/ports/repository.ts`, implemented by `FilesystemRepository` in `src/infrastructure/adapters/persistence/`. Model and application code do not read or write workspace files.
-- Only `src/infrastructure/agents/pi/` imports the Pi packages (`@earendil-works/*`). The rest of Core knows roles, tasks, and results, not Pi.
+- Only `src/infrastructure/controller/instance/` loads the agent SDK (`@earendil-works/pi-coding-agent` and `pi-tui`). Other code takes only types from it. The MCP connections that the controller holds, in `adapters/mcp/`, use `@earendil-works/pi-mcp`. The rest of Core knows roles, tasks, and results, not Pi.
 - `src/playbooks/hyperagentic/` is not privileged. It uses the same public contract as an extension in `.atelier/extensions/<id>/` or a package. Its types, routes, screens, and tests must not need a private Core hook.
 
 ## Public entry points

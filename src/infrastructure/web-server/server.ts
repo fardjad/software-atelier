@@ -38,8 +38,7 @@ import {
   loadWorkspaceExtensions,
   registerExtensionPlaybooks,
 } from "../adapters/extensions/workspace-extensions.ts";
-import { type AgentsSocketData, createAgentHub } from "../agents/hub.ts";
-import type { SavedKeys } from "../agents/project-keys.ts";
+import type { SavedKeys } from "../protocol/saved-keys.ts";
 import { parseAddress } from "../shared/navigation.ts";
 import {
   type ClientAssets,
@@ -51,6 +50,7 @@ import {
   ifMatch,
   mountContributorRoutes,
 } from "./contributor-routes.ts";
+import { type AgentsSocketData, createAgentHub } from "./hub.ts";
 import {
   EVENTS_PATH,
   type EventsSocketData,

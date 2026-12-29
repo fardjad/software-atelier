@@ -59,7 +59,7 @@ export async function writeStandaloneEntries(
 
   await write("photon.ts", [
     `import wasm from "repo:node_modules/@silvia-odwyer/photon-node/photon_rs_bg.wasm" with { type: "file" };`,
-    `import { serveFile } from "repo:src/infrastructure/agents/pi/serve-file.ts";`,
+    `import { serveFile } from "repo:src/infrastructure/controller/instance/serve-file.ts";`,
     `serveFile("photon_rs_bg.wasm", wasm);`,
   ]);
   await write("instance.ts", [
@@ -67,7 +67,7 @@ export async function writeStandaloneEntries(
     `import quickjs from "repo:node_modules/quickjs-wasi/quickjs.wasm" with { type: "file" };`,
     `import { setEmbeddedQuickJSWasmPath } from "repo:${PI}/dist/config.js";`,
     `setEmbeddedQuickJSWasmPath(quickjs);`,
-    `await import("repo:src/infrastructure/agents/pi/instance.ts");`,
+    `await import("repo:src/infrastructure/controller/instance/instance.ts");`,
   ]);
   await write("program.ts", [
     `import clientJs from "repo:dist/client/client.js" with { type: "text" };`,

@@ -2,8 +2,8 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { AtelierService } from "../src/application/atelier-service.ts";
-import { linkToApp } from "../src/infrastructure/agents/app-link.ts";
-import { createUsageLog } from "../src/infrastructure/agents/usage-log.ts";
+import { linkToApp } from "../src/infrastructure/controller/app-link.ts";
+import { createUsageLog } from "../src/infrastructure/web-server/usage-log.ts";
 import type { OperationResult } from "../src/model/index.ts";
 import {
   cleanUpAgents,

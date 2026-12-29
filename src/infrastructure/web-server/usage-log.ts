@@ -2,30 +2,12 @@
  * Keeps what every request to a model used, with one line for each request. All totals come from
  * these lines, so they always agree. The files stay on this machine.
  */
+
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { timeInLocalName } from "../../model/index.ts";
 import { localPath, usagePlace } from "../adapters/persistence/local-files.ts";
 import { type AgentsUsage, NO_USAGE, type Totals } from "../protocol/agents.ts";
-
-export interface UsageEntry {
-  /** When it ended, as an ISO time. */
-  readonly at: string;
-  readonly roleId: string;
-  readonly instanceId: string;
-  /** Missing for a request without a task, such as making the context shorter. */
-  readonly groupId?: string;
-  readonly model: string;
-  /** All input, with the part that came from the cache. */
-  readonly input: number;
-  readonly cached: number;
-  readonly cacheWrite: number;
-  readonly output: number;
-  /** In dollars. Null if the price is unknown. */
-  readonly cost: number | null;
-  /** Set if the service said what it cost. Otherwise, it comes from the list of prices. */
-  readonly reported?: true;
-  readonly failed?: true;
-}
+import type { UsageEntry } from "../protocol/controller.ts";
 
 /** The user allowed more for one day. */
 interface Allowance {

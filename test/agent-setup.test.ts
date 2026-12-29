@@ -3,12 +3,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { openProjectTrust } from "../src/infrastructure/adapters/project-trust.ts";
 import {
   BUN_OPTIONS,
   bunOptionsProblem,
-} from "../src/infrastructure/agents/bun-options.ts";
-import { codeVersion } from "../src/infrastructure/agents/code-version.ts";
-import { openProjectTrust } from "../src/infrastructure/agents/project-trust.ts";
+} from "../src/infrastructure/controller/bun-options.ts";
+import { codeVersion } from "../src/infrastructure/shared/code-version.ts";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,

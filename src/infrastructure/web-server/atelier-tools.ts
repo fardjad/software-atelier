@@ -3,6 +3,7 @@
  * app, so an instance never opens the workspace itself. Operations are tools as well, and the only
  * ones that change pages and records.
  */
+
 import { z } from "zod";
 import {
   artifactText,
@@ -34,25 +35,7 @@ import {
   type SearchScopeFilter,
 } from "../../model/index.ts";
 import { scanDocsExplorer } from "../adapters/docs/filesystem-docs-scanner.ts";
-
-export interface ToolInfo {
-  readonly name: string;
-  /** What a person sees in the console. */
-  readonly label: string;
-  readonly description: string;
-  readonly input: JsonSchema;
-  /** Of what a script gets. Without it, a script gets the text. */
-  readonly output?: JsonSchema;
-  /** Its text is never cut, because the agent asked for all of it. */
-  readonly complete?: boolean;
-}
-
-export interface ToolResult {
-  /** What the model reads. */
-  readonly text: string;
-  /** Everything, for a script. */
-  readonly data?: unknown;
-}
+import type { ToolInfo, ToolResult } from "../protocol/controller.ts";
 
 interface ToolContext {
   readonly service: AtelierService;

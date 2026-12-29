@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { DOTENV_PATH } from "../dotenv.ts";
+import { DOTENV_PATH } from "../shared/dotenv.ts";
 
 /**
  * File systems take the time from a clock that moves in steps of up to 10 ms. The time of a file

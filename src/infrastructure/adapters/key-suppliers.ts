@@ -1,19 +1,29 @@
 /** Loads the extensions that supply keys. Nothing of them runs before the user allowed it. */
+
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ModelKeySupplier } from "../../model/index.ts";
-import type { KeySuppliers } from "./model-access.ts";
+import type { KeyExtension } from "../protocol/controller.ts";
+
+export interface SuppliedKey {
+  readonly key: string;
+  readonly expiresAt?: number;
+}
+
+/** Asks the extensions of the workspace for a key. */
+export interface KeySuppliers {
+  readonly names: () => readonly string[];
+  /** Identifies the code of an extension, so that a change needs a new permission. */
+  readonly version: (name: string) => Promise<string>;
+  readonly supply: (
+    name: string,
+    request: { readonly roleId: string; readonly rejected: boolean },
+  ) => Promise<SuppliedKey>;
+}
 
 const TIMEOUT_MS = 30_000;
-
-/** An extension of the workspace that can supply keys. */
-export interface KeyExtension {
-  readonly name: string;
-  /** The path of its server module. */
-  readonly module: string;
-}
 
 async function versionOf({ module }: KeyExtension): Promise<string> {
   const dir = dirname(module);

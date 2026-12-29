@@ -4,9 +4,9 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BUN_OPTIONS } from "../src/infrastructure/agents/bun-options.ts";
-import type { Kept } from "../src/infrastructure/agents/protocol.ts";
-import { createSavedOutputs } from "../src/infrastructure/agents/saved-outputs.ts";
+import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";
+import type { Kept } from "../src/infrastructure/protocol/controller.ts";
+import { createSavedOutputs } from "../src/infrastructure/web-server/saved-outputs.ts";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,

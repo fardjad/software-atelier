@@ -1,4 +1,7 @@
-/** Starts the process of an instance. Pi itself is only loaded over there. */
+/**
+ * Starts the process of an instance. Pi itself is only loaded over there, so the controller starts
+ * the file in `instance/` by its path and never imports it.
+ */
 import {
   mkdirSync,
   mkdtempSync,
@@ -13,20 +16,20 @@ import {
   getEmbeddedAssets,
   INSTANCE_ARGUMENT,
 } from "../adapters/embedded-assets.ts";
-import { BUN_OPTIONS } from "./bun-options.ts";
+import type { FromInstance } from "../protocol/controller.ts";
 import {
   endCommands,
   findCommands,
   MARK_VARIABLE,
   serverMark,
   signalAll,
-} from "./commands.ts";
+} from "../shared/commands.ts";
+import { withoutModelVariables } from "../shared/model-variables.ts";
+import { createPeer } from "../shared/peer.ts";
+import { BUN_OPTIONS } from "./bun-options.ts";
 import type { StartInstance } from "./controller.ts";
-import { withoutModelVariables } from "./model-variables.ts";
-import { createPeer } from "./peer.ts";
-import type { FromInstance } from "./protocol.ts";
 
-const ENTRY = fileURLToPath(new URL("pi/instance.ts", import.meta.url));
+const ENTRY = fileURLToPath(new URL("instance/instance.ts", import.meta.url));
 /** The standalone program starts itself. Otherwise the project could have files that Bun loads. */
 const command = (): readonly string[] =>
   getEmbeddedAssets()

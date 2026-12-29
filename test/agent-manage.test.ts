@@ -3,8 +3,8 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BUN_OPTIONS } from "../src/infrastructure/agents/bun-options.ts";
-import { createMcpConnections } from "../src/infrastructure/agents/pi/mcp-connections.ts";
+import { createMcpConnections } from "../src/infrastructure/adapters/mcp/pi-connections.ts";
+import { BUN_OPTIONS } from "../src/infrastructure/controller/bun-options.ts";
 import type { RoleSettings } from "../src/model/index.ts";
 import {
   accessTo,
