@@ -597,7 +597,9 @@
         "id": "align-review-generic",
         "title": "Review the moves of infrastructure and the generic mechanisms",
         "description": "Review the steps from `align-glossary` to `align-gen-measures` against `solution-code-layout` and `areas-use-cases-and-boundaries`. Look hardest at the upgrade instructions (try them on a fresh copy of this workspace and compare tasks, checks, executions, and measures), at the public contract for another Playbook, and at Hyperagentic behavior that must not change. For the moves, check that nothing changed behavior and that the program rules hold for dynamic imports and spawned files too.",
-        "status": "pending",
+        "status": "done",
+        "completedAt": "2026-12-29T22:44:26.833Z",
+        "note": "Clear. Round one found six issues, now fixed. A fresh re-review of the three fix commits and their callers (Gemini 4 Neon) found nothing. Not tried: live controller session, binary build after the fixes.",
         "role": "reviewer",
         "dependsOn": [
           "align-gen-measures",
@@ -613,18 +615,29 @@
           "The moves changed no behavior, and every finding is named with its step."
         ],
         "result": {
-          "next": "Fix all six, then review align-glossary to align-gen-measures again with a fresh reviewer. Found clean: program import rules, spawned files, browser and binary build, step checks, settle rules. Upgraded copy keeps tasks, checks, executions, measures. Not tried: live controller and browser session.",
           "changes": {
             "files": [],
             "fileCount": 0,
             "artifacts": [],
             "size": 0
           },
-          "taskId": "sig-5f1384ae.1"
-        },
-        "findings": {
-          "from": "align-review-generic",
-          "text": "Independent review found six issues. align-gen-tasks: (1) result field CLI options collide across Playbooks declaring the same field with different flags (shared/result-fields.ts, composition/cli.ts, commands/run.ts use all bundles); (2) grouped finish merges accepted result field values between tasks (application/signal-tasks.ts). align-gen-measures: (3) the sidebar Atelier Impact score disappeared; (4) search no longer finds archived Atelier Impact summaries (model/search.ts); (5) PlanMeasure is no longer exported from software-atelier/playbooks. align-gen-awaited: (6) unused second names in the awaited record contract (settled, answer, answerText, readReplies, ask userRequest/request)."
+          "checks": [
+            {
+              "check": "The upgraded copy keeps every task, result, check, execution, and measure.",
+              "result": "passed",
+              "note": "round-one comparison on an upgraded copy; the fixes do not change the upgrade"
+            },
+            {
+              "check": "A Playbook without questions, measures, or checks meets no field named after them.",
+              "result": "passed"
+            },
+            {
+              "check": "The moves changed no behavior, and every finding is named with its step.",
+              "result": "passed",
+              "note": "earlier findings fixed, none new"
+            }
+          ],
+          "taskId": "sig-f8962da8.4"
         },
         "rounds": {
           "max": 3,
@@ -1477,7 +1490,7 @@
       }
     ],
     "reportInstruction": "After all steps, run each check of the plan once: `bun test` (command timeout at least 600s, never 120s), `bun run typecheck`, `bun run check`, the architecture test, and `bun run check:binary` in the project; the upgrade, `validate --strict`, and `export:pages` in a temporary copy whose `.atelier` you upgrade by following the printed prompt. Leave this project's `.atelier` as it is. Submit the build report, say how each measure came out, and tell the user to upgrade the workspace and to start Atelier from the project again.",
-    "updatedAt": "2026-12-29T22:16:18.200Z"
+    "updatedAt": "2026-12-29T22:44:26.833Z"
   },
-  "updatedAt": "2026-12-29T22:16:18.294Z"
+  "updatedAt": "2026-12-29T22:44:26.939Z"
 }
