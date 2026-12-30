@@ -1,0 +1,35 @@
+{
+  "id": "cmt-3e981c19",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my9vaghj",
+    "label": "\"origin differ,\" (What I understood from your comment)",
+    "selector": "#page-solution-edit-agent-inputs",
+    "textSelection": {
+      "quote": "origin differ,",
+      "prefix": "Atelier tells you when the copy and its",
+      "suffix": "whichever of the two changed",
+      "containerComponent": "markdown-viewer",
+      "heading": "What I understood from your comment",
+      "pageSlug": "solution-edit-agent-inputs",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "For external/web ones, the check should be triggered manually",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-edit-agent-inputs",
+    "targetExcerpt": "origin differ,"
+  },
+  "createdAt": "2026-12-30T08:22:41.261Z",
+  "signalId": "sig-f240330f",
+  "resolutionNote": "An origin on the web is now checked only when you trigger it, recorded as a decision. I read external/web as origins that are a URL, so files on this machine are still compared by themselves.",
+  "resolvedAt": "2026-12-30T08:22:55.252Z",
+  "handledBy": "claude-code"
+}

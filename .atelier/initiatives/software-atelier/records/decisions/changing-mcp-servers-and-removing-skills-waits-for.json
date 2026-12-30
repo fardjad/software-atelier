@@ -1,0 +1,33 @@
+{
+  "id": "changing-mcp-servers-and-removing-skills-waits-for",
+  "collection": "decisions",
+  "data": {
+    "id": "changing-mcp-servers-and-removing-skills-waits-for",
+    "title": "Changing MCP servers and removing skills waits for the login",
+    "verdict": "Editing `AGENTS.md` comes first. Changing MCP servers and removing skills and extensions in Atelier comes after authentication works.",
+    "rationale": "Without a login, any program that reaches the port of the web app could change what your agents run, in every project. Waiting builds nothing that is thrown away later. Showing MCP servers, skills, and extensions does not have to wait.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "skills-and-extensions-are-removed-or-adopted",
+      "atelier-has-a-directory-for-skills-mcp-servers-and-extensions",
+      "atelier-gets-authentication-and-the-cli-uses-oauth"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T08:10:57.708Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-write-protection",
+      "quote": "Wait for the login",
+      "at": "2026-12-30T07:44:04.293Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T08:10:57.708Z"
+}

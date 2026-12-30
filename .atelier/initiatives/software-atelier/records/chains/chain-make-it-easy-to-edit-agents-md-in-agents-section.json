@@ -1,0 +1,11 @@
+{
+  "id": "chain-make-it-easy-to-edit-agents-md-in-agents-section",
+  "collection": "chains",
+  "data": {
+    "id": "chain-make-it-easy-to-edit-agents-md-in-agents-section",
+    "problem": "make-it-easy-to-edit-agents-md-in-agents-section",
+    "needsModel": true,
+    "updatedAt": "2026-12-30T03:02:48.643Z"
+  },
+  "updatedAt": "2026-12-30T03:02:48.643Z"
+}

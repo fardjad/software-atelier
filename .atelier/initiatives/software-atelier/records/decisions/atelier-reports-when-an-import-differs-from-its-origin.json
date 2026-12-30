@@ -1,0 +1,30 @@
+{
+  "id": "atelier-reports-when-an-import-differs-from-its-origin",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-reports-when-an-import-differs-from-its-origin",
+    "title": "Atelier reports when an import differs from its origin",
+    "verdict": "Atelier saves where an import came from, reports when the two do not match, and lets you import or adopt it again.",
+    "rationale": "A copy does not follow its origin by itself. With the origin saved, you see that they differ and decide what to do. You wrote \"probably\", so how this works in detail is still open.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-has-a-directory-for-skills-mcp-servers-and-extensions"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T08:10:57.707Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-f7dae49d",
+      "quote": "to make this consistent and give more control, we should probably support skills, mcps, and extensions in a directory specific to atelier.\n\nGlobal extensions and skills are only shown and can be imported to atelier (the local directory) and then we should probably store the origin and report when they don't match and allow re-importing/re-adopting.\n\nProject specific skill, mcps, and extensions work in a similar way",
+      "at": "2026-12-30T08:10:57.708Z"
+    }
+  },
+  "updatedAt": "2026-12-30T08:10:57.707Z"
+}

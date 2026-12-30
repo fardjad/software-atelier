@@ -1,0 +1,32 @@
+{
+  "id": "the-cli-has-one-access-for-a-machine",
+  "collection": "decisions",
+  "data": {
+    "id": "the-cli-has-one-access-for-a-machine",
+    "title": "The CLI has one access for a machine",
+    "verdict": "You run `atelier auth login` once on a machine, and all agents and terminals there use this access. Ending it stops all of them.",
+    "rationale": "Chosen over one access for each agent. An agent without a sandbox could use the key of another one anyway. As today, nothing checks the name in `--agent`. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-gets-authentication-and-the-cli-uses-oauth",
+      "every-listener-names-its-agent"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:52:19.219Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-3-agents",
+      "quote": "One access for the CLI on a machine",
+      "at": "2026-12-30T07:45:39.211Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T07:52:19.219Z"
+}

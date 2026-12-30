@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-3-agents",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-3-agents",
+    "phase": "discuss",
+    "title": "Whether each of your agents gets its own access",
+    "prompt": "Claude Code, Codex, and your own terminal all run `atelier` on the same machine, as the same user. This is about agents that you run yourself.\n\n**Example:** you want to stop Codex from using this workspace, but Claude Code should go on. Can you do that by ending one access?\n\nA container or another machine gets its own access in both options.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "shared",
+        "label": "One access for the CLI on a machine",
+        "description": "You run `atelier auth login` once, and all agents and terminals there use it. Ending it stops all of them. As today, `--agent` says who listens, and nothing checks that name.",
+        "recommended": true
+      },
+      {
+        "id": "each",
+        "label": "One access for each agent",
+        "description": "You agree once for each agent, and Atelier shows what each one did and lets you end one alone. Every command then has to say which agent runs it. An agent without a sandbox can still use the key of another one, because all of them are in your password store."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "shared"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:45:39.211Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:40:28.859Z",
+    "updatedAt": "2026-12-30T07:45:39.211Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:45:39.286Z"
+}

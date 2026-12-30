@@ -1,0 +1,31 @@
+{
+  "id": "browsers-and-the-cli-can-connect-from-other-machines",
+  "collection": "decisions",
+  "data": {
+    "id": "browsers-and-the-cli-can-connect-from-other-machines",
+    "title": "Browsers and the CLI can connect from other machines",
+    "verdict": "Not only browsers, but also the CLI can use the web app from another machine or a container. You give the CLI the address of the web app when you log in.",
+    "rationale": "Chosen over browsers only. Agents in containers can then listen and finish tasks. Atelier cannot list the files that they changed in another copy of the project, and the CLI has to have the same version as the web app. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-gets-authentication-and-the-cli-uses-oauth"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:52:19.219Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-5-remote",
+      "quote": "Browsers and the CLI",
+      "at": "2026-12-30T07:48:24.626Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T07:52:19.219Z"
+}

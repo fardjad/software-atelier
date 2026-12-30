@@ -1,0 +1,38 @@
+{
+  "id": "q-agent-inputs-global-mcp",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-global-mcp",
+    "phase": "discuss",
+    "title": "What happens with MCP servers of your own setup",
+    "prompt": "For your own setup, you named extensions and skills, and for the project also MCP servers. So it is open what Atelier does with `~/.pi/agent/mcp.json`.\n\n**Example:** this file has a server `docs` with a key in `headers`. How do your agents in this project get it?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "import",
+        "label": "Import them like the rest",
+        "description": "Atelier copies the entry of `docs` and offers to move the key to the password store. Your own file stays as it is. All three kinds work the same way, and each project has its own list of servers.",
+        "recommended": true
+      },
+      {
+        "id": "in-place",
+        "label": "Leave them in your own file",
+        "description": "Agents load `docs` from there in every project, and you edit it there in Atelier, as you decided before. Nothing is copied, and a change applies to all projects at once. MCP servers are then an exception to the other two kinds."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "import"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T09:10:14.919Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T08:10:57.708Z",
+    "updatedAt": "2026-12-30T09:10:14.919Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T09:10:15.014Z"
+}

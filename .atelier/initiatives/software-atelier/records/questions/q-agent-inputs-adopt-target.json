@@ -1,0 +1,43 @@
+{
+  "id": "q-agent-inputs-adopt-target",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-adopt-target",
+    "phase": "discuss",
+    "title": "Where an adopted skill goes",
+    "prompt": "Extensions always go to your own setup, because Atelier leaves those of the project alone. A skill can go to two places:\n\n- `.agents/skills/` in the project. Git can track it, so others who work on the project get it too. Your agents only get it if you trust the project.\n- `~/.agents/skills/` in your home folder. All your projects have it at once, and also other programs that read this folder.\n\n**Example:** you adopt a skill for PDF files while you work on `payment-api`. Do your agents in `software-atelier` have it afterwards?\n\nYour own skill `adopt-skill` makes a copy in the project.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "choose",
+        "label": "You choose each time, and the project is suggested",
+        "description": "One more choice when you adopt a skill. A skill from a stranger reaches your other projects only if you want that.",
+        "recommended": true
+      },
+      {
+        "id": "project",
+        "label": "Always the project",
+        "description": "Nothing to choose. For a skill that you want everywhere, you copy it to your home folder yourself."
+      },
+      {
+        "id": "own",
+        "label": "Always your own setup",
+        "description": "The same place as for extensions. The project does not get it, so other people who work on it do not have it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "choose"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:49:38.224Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:47:23.930Z",
+    "updatedAt": "2026-12-30T07:49:38.224Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:49:38.286Z"
+}

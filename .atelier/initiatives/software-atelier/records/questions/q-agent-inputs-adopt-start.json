@@ -1,0 +1,43 @@
+{
+  "id": "q-agent-inputs-adopt-start",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-adopt-start",
+    "phase": "discuss",
+    "title": "How you ask an agent to adopt a skill or an extension",
+    "prompt": "You decided that an agent does this after a prompt. The prompt has to say more than the URL: run nothing, show what was downloaded, ask before installing, and which folder to use. Otherwise an agent could run `pi install`, and the extension would never appear in Atelier.\n\n**Example:** you found a skill at `https://github.com/example/skills/tree/main/pdf` and want your agents to have it. What do you do in Atelier?\n\nIn each option, you need a running agent that can use a shell and the network.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "form",
+        "label": "Enter the URL under Agents",
+        "description": "Atelier writes the prompt and sends it as a task. You choose the agent as everywhere else, and Auto takes the assistant. If no agent is there, the task waits. You see the result, and questions of the agent show up with your other open questions.",
+        "recommended": true
+      },
+      {
+        "id": "copy",
+        "label": "Copy a prompt",
+        "description": "Atelier shows the finished text, and you paste it into any agent, also one that is not connected to Atelier. This is less to build, but Atelier does not know if it was done, and an agent that is not connected asks you in its own chat."
+      },
+      {
+        "id": "type",
+        "label": "Write to an agent yourself",
+        "description": "Nothing is built. The documentation has an example to type into a console. You have to remember to say what the agent must not do."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "form"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:50:24.671Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:47:23.930Z",
+    "updatedAt": "2026-12-30T07:50:24.671Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:50:24.748Z"
+}

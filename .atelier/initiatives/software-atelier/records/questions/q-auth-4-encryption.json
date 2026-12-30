@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-4-encryption",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-4-encryption",
+    "phase": "discuss",
+    "title": "How connections from other devices are encrypted",
+    "prompt": "This is only about addresses other than `127.0.0.1`. Without encryption, others in the network can read your password and the key of the CLI, and use them.\n\n**Example:** you want to open Atelier on your tablet, at `https://atelier.example.com` or at `http://192.168.1.20:4173`.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "own",
+        "label": "You bring the certificate",
+        "description": "Atelier listens on the network only with a certificate and its key, for example from `mkcert`, Tailscale, or your company. Or it stays on `127.0.0.1` behind a proxy with HTTPS, and you tell Atelier the public address. Without one of the two, it refuses to start.",
+        "recommended": true
+      },
+      {
+        "id": "generated",
+        "label": "Atelier makes a certificate",
+        "description": "It works without preparation, and the CLI can remember the certificate. Browsers show a warning on each new device. You would have to compare a fingerprint to be safe, and most people click the warning away."
+      },
+      {
+        "id": "plain",
+        "label": "Also allow HTTP, with an extra option",
+        "description": "As the first one, but an option such as `--allow-http` turns the check off, for a network that already encrypts, such as a VPN. If somebody uses it in a normal network, the login protects nothing there. Passkeys and copying to the clipboard do not work in the browser without HTTPS."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "own"
+      ],
+      "freeText": "I think we should not do SSL termination on the app itself. That is for the proxy, atelier only gets the public address and supports what's needed to make a secure connection",
+      "answeredAt": "2026-12-30T07:48:06.190Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:40:28.859Z",
+    "updatedAt": "2026-12-30T07:48:06.190Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:48:06.257Z"
+}

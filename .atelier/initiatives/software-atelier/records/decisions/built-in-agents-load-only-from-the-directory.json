@@ -1,0 +1,31 @@
+{
+  "id": "built-in-agents-load-only-from-the-directory",
+  "collection": "decisions",
+  "data": {
+    "id": "built-in-agents-load-only-from-the-directory",
+    "title": "Built-in agents load only from the directory of Atelier",
+    "verdict": "Built-in agents load skills, MCP servers, and extensions only from the directory of Atelier, except those that are turned off for a role. Reading from systems such as Confluence, Jira, or observability tools stays the job of the agent. Atelier keeps what is specific to Pi to a minimum.",
+    "rationale": "The directory shows exactly what agents can get, and a change elsewhere reaches them only after you import it. It replaces that agents load project and global skills and MCP servers as Pi does. MCP servers of your own setup are no exception.",
+    "reversalCost": "one-way",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Models, keys, and tools",
+    "dependsOn": [
+      "atelier-has-a-directory-for-skills-mcp-servers-and-extensions"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T09:09:09.942Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-loading",
+      "quote": "Only what is in the directory",
+      "at": "2026-12-30T08:18:04.819Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T09:10:36.057Z"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-6-invitations",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-6-invitations",
+    "phase": "discuss",
+    "title": "How another person gets a code",
+    "prompt": "You decided that people sign in with a code from the terminal, and that several people can use one web app. But others do not see your terminal.\n\n**Example:** Ann wants to open your web app from her laptop for the first time. Next week she also wants to use her phone.\n\nYour own browsers always use a code from the terminal.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "browser",
+        "label": "You invite her in the browser",
+        "description": "You enter her name and get a code to send to her. It works once, and for one day. For her phone, you make another one. Nothing in the terminal is needed, so an agent that reads your terminal cannot get in as her. Somebody who reads your message before she uses the code can.",
+        "recommended": true
+      },
+      {
+        "id": "terminal",
+        "label": "Her code appears in your terminal too",
+        "description": "Ann opens the page and enters her name. Your terminal shows the name and a code, and you tell it to her. This needs no page for invitations, but you have to be at the terminal at that moment. Everybody who can open the address can make messages appear there, so Atelier has to limit them."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "browser"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:54:30.669Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:52:19.219Z",
+    "updatedAt": "2026-12-30T07:54:30.669Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:54:30.789Z"
+}

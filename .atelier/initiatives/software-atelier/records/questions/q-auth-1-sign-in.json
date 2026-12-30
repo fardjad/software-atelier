@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-1-sign-in",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-1-sign-in",
+    "phase": "discuss",
+    "title": "How you sign in to the web app",
+    "prompt": "The CLI gets its access when you agree in the browser. So the web app first has to know that it is you in the browser.\n\n**Example:** you open Atelier in a new browser, or on your phone. What does it ask you for?\n\nIn each option, the first start prints a code in the terminal that works once, so that nobody else can set up the login before you. A browser then stays signed in until it was not used for 30 days, or until you end it.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "password",
+        "label": "A password that you choose",
+        "description": "You set it once for all your workspaces on the machine. It works in each browser and on each device, also without access to the terminal. Atelier saves only a hash and slows down guesses.",
+        "recommended": true
+      },
+      {
+        "id": "terminal",
+        "label": "A new code from the terminal for each browser",
+        "description": "There is no password. A command prints a code or a link that works once, as Jupyter does. You need a terminal on the machine for each new browser, also for your phone. An agent that can read this terminal or run the command can sign in as you."
+      },
+      {
+        "id": "passkey",
+        "label": "A passkey",
+        "description": "You confirm with your fingerprint, your face, or a security key. Nobody can guess or copy it. It needs a name such as `localhost` or `atelier.example.com` with HTTPS, and does not work for an address such as `https://192.168.1.20`. It could also come later, next to a password."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "terminal"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:41:33.284Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:40:28.859Z",
+    "updatedAt": "2026-12-30T07:41:33.284Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:41:33.356Z"
+}

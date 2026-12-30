@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-5-remote",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-5-remote",
+    "phase": "discuss",
+    "title": "What can connect from another machine",
+    "prompt": "The CLI finds the web app through a file in the workspace today, so it only works on the same machine.\n\n**Example:** the web app runs on your desktop. Codex runs in a container that has its own `localhost`. Can it listen for signals and finish tasks?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "both",
+        "label": "Browsers and the CLI",
+        "description": "You give the CLI the address of the web app when you log in. Agents in containers and on other machines can then read the workspace, listen, and finish tasks. Atelier cannot list the files that they changed if they work in another copy of the project. The CLI there has to have the same version as the web app.",
+        "recommended": true
+      },
+      {
+        "id": "browser",
+        "label": "Only browsers",
+        "description": "You can read, comment, and decide on each device. Commands, listeners, and agents stay on the machine of the web app. This is less to build and to test, and the CLI could be added later."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "both"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:48:24.626Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:40:28.859Z",
+    "updatedAt": "2026-12-30T07:48:24.626Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:48:24.699Z"
+}

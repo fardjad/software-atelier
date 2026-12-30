@@ -1,0 +1,31 @@
+{
+  "id": "several-people-can-use-one-web-app",
+  "collection": "decisions",
+  "data": {
+    "id": "several-people-can-use-one-web-app",
+    "title": "Several people can use one web app",
+    "verdict": "Several people can use one web app, each with a login of their own. Comments, answers, and decisions name who made them.",
+    "rationale": "Chosen over one person with several devices. It needs rules for who may do what, because somebody who can send a task to an agent with a shell can run commands on the machine of the web app. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-gets-authentication-and-the-cli-uses-oauth"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:52:19.219Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-2-people",
+      "quote": "Several people with their own logins",
+      "at": "2026-12-30T07:42:16.043Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T07:52:19.219Z"
+}

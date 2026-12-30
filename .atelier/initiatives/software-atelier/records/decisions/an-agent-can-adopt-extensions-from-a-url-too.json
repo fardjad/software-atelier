@@ -1,0 +1,31 @@
+{
+  "id": "an-agent-can-adopt-extensions-from-a-url-too",
+  "collection": "decisions",
+  "data": {
+    "id": "an-agent-can-adopt-extensions-from-a-url-too",
+    "title": "An agent can adopt extensions from a URL too",
+    "verdict": "You can adopt a skill or an extension from a URL through a prompt to an agent. The agent shows what it downloaded and asks you before it installs an extension.",
+    "rationale": "The same prompt works for both. An adopted extension stays off for every role until you turn it on, but your own Pi in the terminal loads it at once.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "skills-and-extensions-are-removed-or-adopted"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:41:04.927Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-folder-depth",
+      "quote": "Skills and extensions",
+      "at": "2026-12-30T07:25:26.278Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T07:41:04.927Z"
+}

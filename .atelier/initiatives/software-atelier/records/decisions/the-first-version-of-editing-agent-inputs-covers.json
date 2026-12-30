@@ -1,0 +1,41 @@
+{
+  "id": "the-first-version-of-editing-agent-inputs-covers",
+  "collection": "decisions",
+  "data": {
+    "id": "the-first-version-of-editing-agent-inputs-covers",
+    "title": "The first version of editing agent inputs covers everything",
+    "verdict": "The first version lets you view, edit, add, and remove AGENTS.md, skills, MCP servers, and Pi extensions in Atelier.",
+    "rationale": "Chosen over starting with AGENTS.md alone. It closes the whole problem at once, and the plan has to cover three file formats of Pi, sign-in, trust, and reload.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T03:03:25.084Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-md-first-step",
+      "quote": "Everything at once",
+      "at": "2026-12-30T03:03:04.884Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "skills-and-extensions-are-removed-or-adopted"
+      ],
+      "reason": "Editing skills and extensions in the browser would become complicated fast. Removing them, and adopting one through an agent, keeps Atelier simple.",
+      "approval": {
+        "kind": "comment",
+        "id": "cmt-38f842b3",
+        "quote": "This will quickly become complicated, I think for skills and extensions we should allow removal, or adopting the skill from a URL. Then we can give a prompt to an agent to do it and ask questions if needed and that way we can keep it simple",
+        "at": "2026-12-30T07:24:04.466Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-30T07:24:04.465Z"
+}

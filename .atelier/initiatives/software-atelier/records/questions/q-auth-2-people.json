@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-2-people",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-2-people",
+    "phase": "discuss",
+    "title": "Whether several people can use one web app",
+    "prompt": "Once the web app can be reached from other devices, somebody else could use it too. Today, Atelier knows only one user. A comment is by \"human\", and an accepted decision does not say who accepted it.\n\n**Example:** a colleague opens your web app from their laptop. Can they get a login of their own, and does a decision then say that they accepted it?",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "one",
+        "label": "One person",
+        "description": "Every signed-in browser is you. Use it on all your devices. A colleague gets a static export, or works on their own copy through Git.",
+        "recommended": true
+      },
+      {
+        "id": "several",
+        "label": "Several people with their own logins",
+        "description": "You invite others, and comments, answers, and decisions name who made them. This changes the data of the workspace and needs rules for who may do what. Everybody who can send a task to an agent with a shell can run commands on your machine."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "several"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:42:16.043Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:40:28.859Z",
+    "updatedAt": "2026-12-30T07:42:16.043Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:42:16.125Z"
+}

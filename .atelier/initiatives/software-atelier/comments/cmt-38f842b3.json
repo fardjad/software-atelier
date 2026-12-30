@@ -1,0 +1,31 @@
+{
+  "id": "cmt-38f842b3",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my9t5sel",
+    "label": "\"How much of a skill or an extension you can edit\"",
+    "artifactId": "record:questions:q-agent-inputs-folder-depth",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "How much of a skill or an extension you can edit",
+      "suffix": "Cheap",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "This will quickly become complicated, I think for skills and extensions we should allow removal, or adopting the skill from a URL. Then we can give a prompt to an agent to do it and ask questions if needed and that way we can keep it simple",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "How much of a skill or an extension you can edit"
+  },
+  "createdAt": "2026-12-30T07:23:04.098Z",
+  "signalId": "sig-d7beb61b",
+  "resolutionNote": "Skills and extensions can now only be viewed and removed, and an agent adopts a skill from a URL when you send it a prompt. AGENTS.md and MCP servers stay as before. One thing to confirm: whether adopting also covers extensions.",
+  "resolvedAt": "2026-12-30T07:24:27.366Z",
+  "handledBy": "claude-code"
+}

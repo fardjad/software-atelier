@@ -1,0 +1,38 @@
+{
+  "id": "q-auth-8-extensions",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-8-extensions",
+    "phase": "discuss",
+    "title": "Whether extensions of a workspace need your permission to run",
+    "prompt": "The extensions in `.atelier/extensions/` run with your rights, in the web app and in the browser. Saving a file there reloads its browser code in open tabs at once. So whoever can write to the project can act as each person who is signed in.\n\n**Example:** an agent in a sandbox may only write to the project folder. It changes `client.tsx` of an extension. Your open tab loads it, and the new code can accept decisions, or change `mcp.json` in your home folder once the web app offers this. The same happens after a `git pull` with an extension from somebody else.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "allow",
+        "label": "Ask you for each new or changed extension",
+        "description": "Atelier runs without the extension until the owner allows it in the browser, and asks again when its code changes. This is already decided for extensions that supply a key. If you write an extension yourself, you confirm after each change that you want to try.",
+        "recommended": true
+      },
+      {
+        "id": "today",
+        "label": "Run them as today",
+        "description": "Nothing to confirm. The login then does not stop an agent that can write to the project, also not one in a sandbox, and `SECURITY.md` says so."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "allow"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:53:13.952Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:52:19.219Z",
+    "updatedAt": "2026-12-30T07:53:13.952Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:53:14.030Z"
+}

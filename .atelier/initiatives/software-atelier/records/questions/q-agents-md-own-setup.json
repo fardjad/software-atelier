@@ -1,0 +1,43 @@
+{
+  "id": "q-agents-md-own-setup",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-md-own-setup",
+    "phase": "discuss",
+    "title": "Which skills and servers Atelier may change",
+    "prompt": "This matters once editing skills, MCP servers, or extensions is built. An MCP server or extension can run any program, and the web app accepts every local request.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "project",
+        "label": "Only those of the project",
+        "description": "Atelier changes files in `.agents/skills/`, `.pi/skills/`, and `.pi/mcp.json`. Your own setup in your home folder is shown, not changed.",
+        "recommended": true
+      },
+      {
+        "id": "both",
+        "label": "Also your own setup",
+        "description": "Atelier also writes `~/.agents/` and `~/.pi/agent/`. This affects every project on the machine."
+      },
+      {
+        "id": "none",
+        "label": "Neither",
+        "description": "Atelier only shows them. You or an agent change the files."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "both"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T03:04:34.394Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T03:02:47.929Z",
+    "updatedAt": "2026-12-30T03:04:34.394Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T03:04:34.460Z"
+}

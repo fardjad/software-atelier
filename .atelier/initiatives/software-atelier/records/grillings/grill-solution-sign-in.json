@@ -1,0 +1,93 @@
+{
+  "id": "grill-solution-sign-in",
+  "collection": "grillings",
+  "data": {
+    "id": "grill-solution-sign-in",
+    "page": "solution-sign-in",
+    "title": "How you and the CLI sign in",
+    "phase": "discuss",
+    "dependsOn": [
+      "page:solution-sign-in"
+    ],
+    "status": "clear",
+    "repeat": true,
+    "maxRounds": 5,
+    "startedAt": "2026-12-30T09:11:13.417Z",
+    "finishedAt": "2026-12-30T09:15:46.404Z",
+    "rounds": [
+      {
+        "by": "interview",
+        "summary": "Checked the page against its decisions, today's decisions about the directory of Atelier, and the code. The three latest corrections are right. Two of them, and the table of rights, did not consider the directory yet, and are corrected.",
+        "found": [
+          "What this protects: it named only .pi/ and .agents/skills/ as places where an agent can add a program. Built-in agents will load only from .atelier/agents/, so forbidding to write to .atelier/ then covers skills and MCP servers. The page now says this, and that it does not cover AGENTS.md or scripts of the project.",
+          "What each one may do: the table did not say who may edit AGENTS.md. People who may send work may, and the CLI and people who may only comment may not, as on the page How to edit what agents read.",
+          "What this protects: it said that a person who may only comment can read everything in the workspace. The arguments and paths of MCP servers, which are in .atelier/agents/ in the future, are only for the owner."
+        ],
+        "minor": [
+          "What each one may do: the CLI hands over what an agent downloaded, and the owner agrees in the browser. The table only said No.",
+          "What each one may do: signing in to MCP servers is now named as something that only the owner does.",
+          "No code for an agent: the example about the controller no longer names .pi/mcp.json, because agents will stop loading it."
+        ],
+        "questions": [],
+        "at": "2026-12-30T09:13:19.338Z",
+        "changes": {
+          "items": [
+            {
+              "before": "e2cc9963f62e",
+              "after": "4d39b517ff4d",
+              "id": "No code for an agent"
+            },
+            {
+              "before": "7c03e1922fa4",
+              "after": "428e382040c8",
+              "id": "What each one may do"
+            },
+            {
+              "before": "c3d454f54ead",
+              "after": "f4e8e31d094d",
+              "id": "What this protects"
+            }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "Fresh check of the page against its decisions, the answered questions, the page How to edit what agents read, and the code. Nothing contradicts a decision or leads to a wrong result. One small point about a command that needs no key.",
+        "found": [],
+        "minor": [
+          "What changes for what exists, and No code for an agent: `recovery activate` needs no key, and the rule for `atelier` still allows it. With `--stop`, it stops the web app, the controllers, and the listeners of the workspace (`src/infrastructure/adapters/handoff/cutover.ts`), although the table of rights says that the CLI may not shut down agents. It only does this while recovery is not active yet, and after built-in agents finished their tasks. The rules in the guides can leave it out too, like `serve` and `controller`."
+        ],
+        "questions": [],
+        "at": "2026-12-30T09:15:26.242Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Corrected the one small point of the fresh check, after checking cutover.ts.",
+        "found": [],
+        "minor": [
+          "The rules in the guides also leave out recovery, because recovery activate --stop stops the web app, controllers, and listeners."
+        ],
+        "questions": [],
+        "at": "2026-12-30T09:15:46.404Z",
+        "changes": {
+          "items": [
+            {
+              "before": "4d39b517ff4d",
+              "after": "92326af9b95c",
+              "id": "No code for an agent"
+            },
+            {
+              "before": "fb30b874f84e",
+              "after": "381c78106992",
+              "id": "What changes for what exists"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "updatedAt": "2026-12-30T09:15:46.540Z"
+}

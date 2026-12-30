@@ -1,0 +1,11 @@
+{
+  "id": "chain-problem-web-app-does-not-know-who-asks",
+  "collection": "chains",
+  "data": {
+    "id": "chain-problem-web-app-does-not-know-who-asks",
+    "problem": "problem-web-app-does-not-know-who-asks",
+    "needsModel": true,
+    "updatedAt": "2026-12-30T07:40:28.859Z"
+  },
+  "updatedAt": "2026-12-30T07:40:28.859Z"
+}

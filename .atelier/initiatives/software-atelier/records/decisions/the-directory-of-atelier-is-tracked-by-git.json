@@ -1,0 +1,31 @@
+{
+  "id": "the-directory-of-atelier-is-tracked-by-git",
+  "collection": "decisions",
+  "data": {
+    "id": "the-directory-of-atelier-is-tracked-by-git",
+    "title": "The directory of Atelier is .atelier/agents/, tracked by Git",
+    "verdict": "The directory of Atelier for skills, MCP servers, and Pi extensions is `.atelier/agents/`, and Git tracks it.",
+    "rationale": "Everybody who works on the project gets the same ones, and Git shows each change. Everybody who can read the repository can also read what you import from your home folder.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-has-a-directory-for-skills-mcp-servers-and-extensions"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T09:09:09.496Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-directory",
+      "quote": "`.atelier/agents/`, tracked by Git",
+      "at": "2026-12-30T08:14:00.741Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T09:09:09.496Z"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "you-start-adopting-with-a-url-under-agents",
+  "collection": "decisions",
+  "data": {
+    "id": "you-start-adopting-with-a-url-under-agents",
+    "title": "You start adopting with a URL under Agents",
+    "verdict": "You enter the URL of a skill or an extension under Agents. Atelier writes the prompt and sends it as a task. You choose the agent as everywhere else, and Auto takes the assistant.",
+    "rationale": "The prompt has to say more than the URL, such as to run nothing and to ask before installing, and nobody has to remember that. Atelier also knows whether the task was done. Copying a prompt would be less to build, but the result would stay outside Atelier.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "skills-and-extensions-are-removed-or-adopted",
+      "an-agent-can-adopt-extensions-from-a-url-too"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:52:05.128Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-adopt-start",
+      "quote": "Enter the URL under Agents",
+      "at": "2026-12-30T07:50:24.671Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T07:52:05.128Z"
+}

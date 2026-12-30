@@ -1,0 +1,32 @@
+{
+  "id": "seeing-what-agents-do-is-a-separate-permission",
+  "collection": "decisions",
+  "data": {
+    "id": "seeing-what-agents-do-is-a-separate-permission",
+    "title": "Seeing what agents do is a separate permission",
+    "verdict": "Seeing the consoles and the output of agents is a permission of its own, separate from the one to decide and send work. The owner can give it to anybody, also to somebody who may only comment. People who may send work have it unless the owner turns it off.",
+    "rationale": "You chose the owner and people who may send work, and added \"separate read and write permissions so I can give read access if I choose to\". This is read as two switches for each person: one for seeing, which is on at first for somebody who may send work and off for everybody else, and one for sending work. Typing in a console stays with the owner. Output of agents can contain keys. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "the-owner-chooses-what-each-person-may-do",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T08:19:55.977Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-9-agent-output",
+      "quote": "The owner, and people who may send work. separate read and write permissions so I can give read access if I choose to",
+      "at": "2026-12-30T08:19:03.967Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T08:19:55.977Z"
+}

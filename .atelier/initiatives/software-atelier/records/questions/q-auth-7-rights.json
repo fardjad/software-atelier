@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-7-rights",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-7-rights",
+    "phase": "discuss",
+    "title": "What other people may do in your web app",
+    "prompt": "Agents work on your machine and with your rights. Somebody who can send a task to an agent with a shell can let it run any command there. Accepted decisions and answers also become work for agents.\n\n**Example:** Ann comments \"Remove the old export\" and presses send. Does an agent on your machine start with it?\n\nIn each option, only you can change keys, MCP servers, tools of roles, and logins.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "switch",
+        "label": "You choose for each person",
+        "description": "When you invite somebody, you say if they may only read and comment, or also decide and send work to agents. The comments of somebody who may only comment wait until you or another person sends them.",
+        "recommended": true
+      },
+      {
+        "id": "all",
+        "label": "Everybody may decide and send work",
+        "description": "There is nothing to choose. An invitation then means as much as an account on your machine, as long as an agent has a shell. Only invite people to whom you would give one."
+      },
+      {
+        "id": "comment",
+        "label": "Others only read and comment",
+        "description": "Only you accept decisions, answer questions, and send work. This is the safest, but a decision can then only ever name you, and other people cannot connect their own agents."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "switch"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:54:51.778Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:52:19.219Z",
+    "updatedAt": "2026-12-30T07:54:51.778Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:54:51.854Z"
+}

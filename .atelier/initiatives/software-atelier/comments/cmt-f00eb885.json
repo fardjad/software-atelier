@@ -1,0 +1,31 @@
+{
+  "id": "cmt-f00eb885",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my9tlwrq",
+    "label": "\"How Atelier protects changes that can run progra…\"",
+    "artifactId": "record:questions:q-agent-inputs-write-protection",
+    "selector": "[data-atelier-component=\"app-shell\"]",
+    "textSelection": {
+      "quote": "How Atelier protects changes that can run programs",
+      "suffix": "Cheap",
+      "containerComponent": "app-shell"
+    }
+  },
+  "author": "human",
+  "body": "Okay maybe it's time to finally implement proper authentication. I think we should support OAuth so the CLI can use that to authorize itself. \n\nSo the web app exchanges a key upon user consent with the CLI (and the CLI can save it securely and it should also get an auth subcommand to logout and such) and the CLI uses that to communicate securely with the web app. This will reverse previous decisions and allows listening on all ports too. We should then update SECURITY.md and docs (remove the warnings). If we need more to make it secure, generate more questions to be able to decide",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "How Atelier protects changes that can run programs"
+  },
+  "createdAt": "2026-12-30T07:35:36.244Z",
+  "signalId": "sig-965723c4",
+  "handledBy": "claude-code",
+  "resolutionNote": "All sign-in questions are answered and applied to the page How you and the CLI sign in. SECURITY.md and the docs change when authentication ships. Next is a model.",
+  "resolvedAt": "2026-12-30T07:56:04.765Z"
+}

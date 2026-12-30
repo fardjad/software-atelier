@@ -1,0 +1,30 @@
+{
+  "id": "you-start-the-check-of-an-origin-on-the-web",
+  "collection": "decisions",
+  "data": {
+    "id": "you-start-the-check-of-an-origin-on-the-web",
+    "title": "You start the check of an origin on the web",
+    "verdict": "Whether an import from the web differs from its origin is only checked when you trigger it.",
+    "rationale": "You wrote \"external/web ones\". I read this as origins that are a URL. Files on this machine can be compared without the network or an agent.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-reports-when-an-import-differs-from-its-origin"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T08:22:53.711Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-3e981c19",
+      "quote": "For external/web ones, the check should be triggered manually",
+      "at": "2026-12-30T08:22:53.712Z"
+    }
+  },
+  "updatedAt": "2026-12-30T08:22:53.711Z"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "atelier-asks-before-it-runs-a-new-or-changed-extension",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-asks-before-it-runs-a-new-or-changed-extension",
+    "title": "Atelier asks before it runs a new or changed extension",
+    "verdict": "Atelier runs without a new extension of a workspace until the owner allows it in the browser. It asks again when the code of the extension changes.",
+    "rationale": "Chosen over running them as today. Extensions run with the rights of the owner, and their browser code reloads in open tabs, so an agent that can write to the project could act as everybody who is signed in. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Playbooks and extensions",
+    "dependsOn": [
+      "atelier-gets-authentication-and-the-cli-uses-oauth",
+      "you-allow-each-extension-that-supplies-a-key"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:55:48.956Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-8-extensions",
+      "quote": "Ask you for each new or changed extension",
+      "at": "2026-12-30T07:53:13.952Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T07:55:48.956Z"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "atelier-has-a-directory-for-skills-mcp-servers-and-extensions",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-has-a-directory-for-skills-mcp-servers-and-extensions",
+    "title": "Atelier has a directory for skills, MCP servers, and extensions",
+    "verdict": "Atelier supports skills, MCP servers, and extensions in a directory of its own. It only shows global skills and extensions, and you can import them into this directory. Skills, MCP servers, and extensions of the project work in a similar way.",
+    "rationale": "You asked for this to make it consistent and to have more control. You wrote \"probably\", so the details are still open. Where the directory is, what agents load, and what happens with global MCP servers are questions on [How to edit what agents read](page:solution-edit-agent-inputs).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "skills-and-extensions-are-removed-or-adopted"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T08:10:57.707Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-f7dae49d",
+      "quote": "to make this consistent and give more control, we should probably support skills, mcps, and extensions in a directory specific to atelier.\n\nGlobal extensions and skills are only shown and can be imported to atelier (the local directory) and then we should probably store the origin and report when they don't match and allow re-importing/re-adopting.\n\nProject specific skill, mcps, and extensions work in a similar way",
+      "at": "2026-12-30T08:10:57.707Z"
+    }
+  },
+  "updatedAt": "2026-12-30T08:10:57.707Z"
+}

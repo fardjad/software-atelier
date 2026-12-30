@@ -1,0 +1,29 @@
+{
+  "id": "atelier-edits-agents-md-as-the-file-itself",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-edits-agents-md-as-the-file-itself",
+    "title": "Atelier edits AGENTS.md as the file itself",
+    "verdict": "Atelier shows and saves AGENTS.md itself, and comments quote its text. It keeps no page copy of the file.",
+    "rationale": "A page written back to the file would drift each time an agent or an editor changes the file. Core needs comments that can point at a file.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T03:03:58.548Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-md-in-atelier",
+      "quote": "As the file itself",
+      "at": "2026-12-30T03:03:42.428Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T03:03:58.548Z"
+}

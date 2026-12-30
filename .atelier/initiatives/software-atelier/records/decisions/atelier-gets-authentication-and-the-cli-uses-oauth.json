@@ -1,0 +1,30 @@
+{
+  "id": "atelier-gets-authentication-and-the-cli-uses-oauth",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-gets-authentication-and-the-cli-uses-oauth",
+    "title": "Atelier gets authentication, and the CLI uses OAuth",
+    "verdict": "The web app gets authentication. The CLI gets its access through OAuth: you agree in the web app, the CLI gets a key, saves it securely, and uses it to talk to the web app. The CLI gets an `auth` command, for example to log out. The web app may then listen on more than `127.0.0.1`.",
+    "rationale": "Without it, the web app takes every program that reaches its port for you, and has to stay on `127.0.0.1`. \"Listening on all ports\" in the comment is read as all network interfaces. `SECURITY.md` and the documentation change when authentication works, and until then the web app keeps its limits. How you sign in, how connections are encrypted, and what else is open is on the page [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "the-cli-and-the-listener-are-clients-of-the-server"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:40:28.859Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-f00eb885",
+      "quote": "Okay maybe it's time to finally implement proper authentication. I think we should support OAuth so the CLI can use that to authorize itself. \n\nSo the web app exchanges a key upon user consent with the CLI (and the CLI can save it securely and it should also get an auth subcommand to logout and such) and the CLI uses that to communicate securely with the web app. This will reverse previous decisions and allows listening on all ports too. We should then update SECURITY.md and docs (remove the warnings). If we need more to make it secure, generate more questions to be able to decide",
+      "at": "2026-12-30T07:40:28.859Z"
+    }
+  },
+  "updatedAt": "2026-12-30T07:40:28.859Z"
+}

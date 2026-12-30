@@ -1,0 +1,31 @@
+{
+  "id": "cmt-a2f2a050",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my9v442h",
+    "label": "\"For your own setup, you named extensions and ski…\"",
+    "artifactId": "record:questions:q-agent-inputs-global-mcp",
+    "selector": "[data-atelier-component=\"markdown-viewer\"]",
+    "textSelection": {
+      "quote": "For your own setup, you named extensions and skills, and for the project also MCP servers",
+      "suffix": ". So it is open what Atelier does with ~",
+      "containerComponent": "markdown-viewer"
+    }
+  },
+  "author": "human",
+  "body": "write your understanding of what I said fully so I can double check that too",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/views/questions",
+    "targetExcerpt": "For your own setup, you named extensions and skills, and for the project also MCP servers"
+  },
+  "createdAt": "2026-12-30T08:17:45.176Z",
+  "signalId": "sig-192e4b8d",
+  "resolutionNote": "Wrote out my understanding of your comment on the page How to edit what agents read, under What I understood from your comment, with what I added myself listed apart.",
+  "resolvedAt": "2026-12-30T08:18:05.186Z",
+  "handledBy": "claude-code"
+}

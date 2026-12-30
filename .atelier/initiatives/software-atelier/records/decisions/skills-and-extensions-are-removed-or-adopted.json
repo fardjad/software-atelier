@@ -1,0 +1,28 @@
+{
+  "id": "skills-and-extensions-are-removed-or-adopted",
+  "collection": "decisions",
+  "data": {
+    "id": "skills-and-extensions-are-removed-or-adopted",
+    "title": "Skills and extensions are removed or adopted, not edited",
+    "verdict": "In Atelier you view, edit, add, and remove `AGENTS.md` and MCP servers. A skill or an extension you can view and remove, and Atelier offers no editor for it. To adopt a skill from a URL, you give a prompt to an agent, which does it and asks you if it has questions.",
+    "rationale": "Editing folders of code and instructions in the browser would become complicated fast. An agent can already fetch files and ask questions, so Atelier stays simple. What the earlier decision said about `AGENTS.md` and MCP servers is unchanged.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:24:03.946Z",
+    "approval": {
+      "kind": "comment",
+      "id": "cmt-38f842b3",
+      "quote": "This will quickly become complicated, I think for skills and extensions we should allow removal, or adopting the skill from a URL. Then we can give a prompt to an agent to do it and ask questions if needed and that way we can keep it simple",
+      "at": "2026-12-30T07:24:03.946Z"
+    }
+  },
+  "updatedAt": "2026-12-30T07:24:03.946Z"
+}

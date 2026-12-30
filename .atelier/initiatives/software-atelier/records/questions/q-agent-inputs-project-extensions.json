@@ -1,0 +1,43 @@
+{
+  "id": "q-agent-inputs-project-extensions",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-project-extensions",
+    "phase": "discuss",
+    "title": "What happens with Pi extensions of the project",
+    "prompt": "You decided that Atelier can change extensions of the project and of your own setup. But built-in agents never load `.pi/extensions/`, because somebody else can have written them. The settings of a role list only those in `~/.pi/agent/extensions/`.\n\n**Example:** `.pi/extensions/lint.ts` is in your project. Pi in your terminal loads it once you trust the project. The implementer of Atelier never does, and you cannot turn it on.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "leave-out",
+        "label": "Leave them out",
+        "description": "Atelier manages extensions only in your own setup. For the project, it manages skills and MCP servers.",
+        "recommended": true
+      },
+      {
+        "id": "edit-only",
+        "label": "List and remove them, but do not run them",
+        "description": "Atelier shows them with a note that only Pi itself runs them, and lets you remove them."
+      },
+      {
+        "id": "run",
+        "label": "Also let built-in agents run them",
+        "description": "You could turn one on for a role after you trust the project. A `git pull` could then change code that runs with your rights, so Atelier would have to ask again when the code changes, as it does for extensions that supply a key."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "leave-out"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:28:13.516Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:24:05.226Z",
+    "updatedAt": "2026-12-30T07:28:13.516Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:28:13.596Z"
+}

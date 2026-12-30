@@ -1,0 +1,43 @@
+{
+  "id": "q-agents-md-first-step",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-md-first-step",
+    "phase": "discuss",
+    "title": "What the first version covers",
+    "prompt": "The problem has two halves: reading and reviewing `AGENTS.md`, and managing skills, MCP servers, and Pi extensions. [How to edit what agents read](page:solution-edit-agent-inputs) compares them.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "instructions",
+        "label": "AGENTS.md first",
+        "description": "View, edit, and comment on `AGENTS.md`. Skills, MCP servers, and extensions follow as a separate step.",
+        "recommended": true
+      },
+      {
+        "id": "instructions-and-details",
+        "label": "AGENTS.md, and see the rest",
+        "description": "Also show where each skill, MCP server, and extension comes from and what is in it, without editing."
+      },
+      {
+        "id": "everything",
+        "label": "Everything at once",
+        "description": "View, edit, add, and remove all four kinds."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "everything"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T03:03:04.884Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T03:02:47.217Z",
+    "updatedAt": "2026-12-30T03:03:04.884Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T03:03:04.950Z"
+}

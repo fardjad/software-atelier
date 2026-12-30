@@ -1,0 +1,43 @@
+{
+  "id": "q-auth-9-agent-output",
+  "collection": "questions",
+  "data": {
+    "id": "q-auth-9-agent-output",
+    "phase": "discuss",
+    "title": "Who may see what agents do",
+    "prompt": "Under **Agents**, the browser shows the consoles of the agents and what they did in the last 200 tasks. Atelier saves this in `.atelier/.local/agents/runs/`, outside of Git. It contains the output of commands and the files that agents read, also from outside the project. Atelier removes only the key for the models from it.\n\n**Example:** an agent runs `env` or prints a configuration file, and a password is in the output. Ann may only read and comment. Can she open the console and see it?\n\nIn each option, only the owner can type in a console, and everybody sees the status and the result of a task.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "senders",
+        "label": "The owner, and people who may send work",
+        "description": "Somebody who may send work can already let an agent with a shell print the same things, so this gives them little that is new. They also see why their task failed. People who may only comment see no consoles and no output.",
+        "recommended": true
+      },
+      {
+        "id": "owner",
+        "label": "Only the owner",
+        "description": "The safest for keys that appear by accident. Somebody who sent a task sees only its result, and has to ask you if it failed."
+      },
+      {
+        "id": "all",
+        "label": "Everybody who can sign in",
+        "description": "Nothing to separate, and everybody can follow the work. An invitation to only comment then also shows what agents read on your machine."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "senders"
+      ],
+      "freeText": "separate read and write permissions so I can give read access if I choose to",
+      "answeredAt": "2026-12-30T08:19:03.967Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T08:11:40.800Z",
+    "updatedAt": "2026-12-30T08:19:03.967Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T08:19:04.059Z"
+}

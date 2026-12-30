@@ -7,7 +7,7 @@
     "verdict": "Built-in agents load your project and global skills and MCP servers, as Pi does on its own, except those that are turned off for a role. Reading from systems such as Confluence, Jira, or observability tools stays the job of the agent. Atelier may ask you to set up those integrations for Pi, but keeps everything specific to Pi to a minimum.",
     "rationale": "Atelier has always left integrations to the agent layer, and built-in agents must not weaken that. Requested by the user in chat on 2026-12-26. See [Agent controller](/initiatives/software-atelier/iterations/iter-2dbfc48b/pages/solution-agent-controller).",
     "reversalCost": "one-way",
-    "status": "accepted",
+    "status": "replaced",
     "topic": "Models, keys, and tools",
     "dependsOn": [
       "built-in-agents-embed-the-pi-sdk",
@@ -23,7 +23,20 @@
       "quote": "No, only capabilities and instances",
       "at": "2026-12-27T22:38:29.187Z",
       "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "built-in-agents-load-only-from-the-directory"
+      ],
+      "reason": "You want Atelier to show and control what agents get.",
+      "approval": {
+        "kind": "question",
+        "id": "q-agent-inputs-loading",
+        "quote": "Only what is in the directory",
+        "at": "2026-12-30T08:18:04.819Z",
+        "answeredIn": "browser"
+      }
     }
   },
-  "updatedAt": "2026-12-28T05:30:10.991Z"
+  "updatedAt": "2026-12-30T09:09:10.888Z"
 }

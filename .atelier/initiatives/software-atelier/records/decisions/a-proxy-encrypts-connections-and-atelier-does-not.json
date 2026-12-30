@@ -1,0 +1,31 @@
+{
+  "id": "a-proxy-encrypts-connections-and-atelier-does-not",
+  "collection": "decisions",
+  "data": {
+    "id": "a-proxy-encrypts-connections-and-atelier-does-not",
+    "title": "A proxy encrypts connections, and Atelier does not",
+    "verdict": "Atelier does not terminate TLS itself. That is for the proxy. Atelier only gets the public address, and supports what is needed to make a secure connection.",
+    "rationale": "You chose that you bring the certificate, and added that it belongs to the proxy and not to Atelier. So Atelier has no option for a certificate. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-gets-authentication-and-the-cli-uses-oauth"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:52:19.219Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-4-encryption",
+      "quote": "You bring the certificate. I think we should not do SSL termination on the app itself. That is for the proxy, atelier only gets the public address and supports what's needed to make a secure connection",
+      "at": "2026-12-30T07:48:06.190Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T07:52:19.219Z"
+}

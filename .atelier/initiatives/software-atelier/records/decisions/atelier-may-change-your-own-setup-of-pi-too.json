@@ -1,0 +1,41 @@
+{
+  "id": "atelier-may-change-your-own-setup-of-pi-too",
+  "collection": "decisions",
+  "data": {
+    "id": "atelier-may-change-your-own-setup-of-pi-too",
+    "title": "Atelier may change your own setup of Pi too",
+    "verdict": "Atelier can change skills, MCP servers, and extensions of the project and of your own setup in ~/.agents/ and ~/.pi/agent/.",
+    "rationale": "Chosen over changing only those of the project. A change to your own setup affects every project on the machine.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T08:10:57.708Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agents-md-own-setup",
+      "quote": "Also your own setup",
+      "at": "2026-12-30T03:04:34.394Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "atelier-has-a-directory-for-skills-mcp-servers-and-extensions"
+      ],
+      "reason": "Atelier only shows global skills and extensions now, and you import them into a directory of Atelier. Your comment does not name global MCP servers, so that is a question on the page.",
+      "approval": {
+        "kind": "comment",
+        "id": "cmt-f7dae49d",
+        "quote": "to make this consistent and give more control, we should probably support skills, mcps, and extensions in a directory specific to atelier.\n\nGlobal extensions and skills are only shown and can be imported to atelier (the local directory) and then we should probably store the origin and report when they don't match and allow re-importing/re-adopting.\n\nProject specific skill, mcps, and extensions work in a similar way",
+        "at": "2026-12-30T08:10:57.708Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-30T08:10:57.708Z"
+}

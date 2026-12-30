@@ -1,0 +1,33 @@
+{
+  "id": "cmt-f7dae49d",
+  "phase": "discuss",
+  "target": {
+    "kind": "text-selection",
+    "id": "sel-my9ure65",
+    "label": "\"Skills, MCP servers, and extensions\" (Skills, MCP servers, and extensions)",
+    "selector": "#page-solution-edit-agent-inputs",
+    "textSelection": {
+      "quote": "Skills, MCP servers, and extensions",
+      "containerComponent": "page-card",
+      "heading": "Skills, MCP servers, and extensions",
+      "pageSlug": "solution-edit-agent-inputs",
+      "inSavedContent": true,
+      "savedAnchor": true
+    }
+  },
+  "author": "human",
+  "body": "to make this consistent and give more control, we should probably support skills, mcps, and extensions in a directory specific to atelier.\n\nGlobal extensions and skills are only shown and can be imported to atelier (the local directory) and then we should probably store the origin and report when they don't match and allow re-importing/re-adopting.\n\nProject specific skill, mcps, and extensions work in a similar way",
+  "status": "resolved",
+  "context": {
+    "phase": "discuss",
+    "selfDev": false,
+    "uiFrozen": false,
+    "urlPath": "/initiatives/software-atelier/pages/solution-edit-agent-inputs",
+    "targetExcerpt": "Skills, MCP servers, and extensions"
+  },
+  "createdAt": "2026-12-30T08:07:51.802Z",
+  "signalId": "sig-b0479ec0",
+  "handledBy": "claude-code",
+  "resolutionNote": "The page is rewritten around a directory of Atelier, and your three answers are recorded as decisions and applied.",
+  "resolvedAt": "2026-12-30T09:10:37.594Z"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "the-owner-chooses-what-each-person-may-do",
+  "collection": "decisions",
+  "data": {
+    "id": "the-owner-chooses-what-each-person-may-do",
+    "title": "The owner chooses what each person may do",
+    "verdict": "When the owner invites somebody, they choose if this person may only read and comment, or also decide and send work to agents. The comments of somebody who may only comment wait until the owner or another person sends them.",
+    "rationale": "Chosen over the same rights for everybody. Somebody who can send work to an agent with a shell can run commands on the machine of the owner. Only the owner can change keys, MCP servers, tools of roles, and logins. See [How you and the CLI sign in](page:solution-sign-in).",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "problem-web-app-does-not-know-who-asks"
+    ],
+    "topic": "Workspace and initiatives",
+    "dependsOn": [
+      "atelier-gets-authentication-and-the-cli-uses-oauth",
+      "several-people-can-use-one-web-app"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:55:48.955Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-auth-7-rights",
+      "quote": "You choose for each person",
+      "at": "2026-12-30T07:54:51.778Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T07:55:48.955Z"
+}

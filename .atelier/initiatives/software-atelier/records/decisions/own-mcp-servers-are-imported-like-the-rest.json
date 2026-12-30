@@ -1,0 +1,31 @@
+{
+  "id": "own-mcp-servers-are-imported-like-the-rest",
+  "collection": "decisions",
+  "data": {
+    "id": "own-mcp-servers-are-imported-like-the-rest",
+    "title": "MCP servers of your own setup are imported like the rest",
+    "verdict": "MCP servers in `~/.pi/agent/mcp.json` are shown and can be imported into the directory of Atelier. Atelier does not change your own file.",
+    "rationale": "All three kinds work the same way, and each project has its own list of servers.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "atelier-has-a-directory-for-skills-mcp-servers-and-extensions"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T09:10:35.452Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-global-mcp",
+      "quote": "Import them like the rest",
+      "at": "2026-12-30T09:10:14.919Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T09:10:35.452Z"
+}

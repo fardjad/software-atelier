@@ -1,0 +1,43 @@
+{
+  "id": "q-agent-inputs-write-protection",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-write-protection",
+    "phase": "discuss",
+    "title": "Whether editing MCP servers waits for the login",
+    "prompt": "You decided that Atelier gets authentication. With it, only you in the browser can change MCP servers or remove skills and extensions, and a program without your login cannot. See [How you and the CLI sign in](page:solution-sign-in). This question is only about what happens until that is built.\n\n**Example:** an agent runs in a sandbox that may reach `localhost` but not your home folder. Today it cannot change `~/.pi/agent/mcp.json`. If the web app writes this file before there is a login, one `curl` to port 4173 could add a server with any `command`, and Pi would start it with your rights in every project.\n\nEditing `AGENTS.md`, and only showing MCP servers, skills, and extensions, does not have to wait in any option.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "wait",
+        "label": "Wait for the login",
+        "description": "`AGENTS.md` comes first. Changing MCP servers and removing skills and extensions comes after authentication works. Nothing is built that is thrown away later.",
+        "recommended": true
+      },
+      {
+        "id": "code",
+        "label": "Earlier, with a code from the terminal",
+        "description": "`atelier serve` prints a random code, and the browser asks for it before the first change. The login replaces this later. An agent that can read this terminal can get the code."
+      },
+      {
+        "id": "today",
+        "label": "Earlier, with the rules of today",
+        "description": "Nothing extra to build. Until the login works, any program or other user account on the machine can change what your agents run, in all projects. `SECURITY.md` would say so."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "wait"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:44:04.293Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T03:09:50.715Z",
+    "updatedAt": "2026-12-30T07:44:04.293Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:44:04.392Z"
+}

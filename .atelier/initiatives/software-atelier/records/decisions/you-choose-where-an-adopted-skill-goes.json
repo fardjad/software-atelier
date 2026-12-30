@@ -1,0 +1,44 @@
+{
+  "id": "you-choose-where-an-adopted-skill-goes",
+  "collection": "decisions",
+  "data": {
+    "id": "you-choose-where-an-adopted-skill-goes",
+    "title": "You choose where an adopted skill goes",
+    "verdict": "Each time you adopt a skill, you choose between `.agents/skills/` in the project and `~/.agents/skills/` in your home folder. The project is suggested. An extension always goes to your own setup.",
+    "rationale": "A skill from a stranger reaches your other projects and other programs only if you want that. In the project, Git can track it and others get it too.",
+    "reversalCost": "cheap",
+    "status": "replaced",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "skills-and-extensions-are-removed-or-adopted",
+      "atelier-leaves-project-extensions-alone"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T08:10:57.708Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-adopt-target",
+      "quote": "You choose each time, and the project is suggested",
+      "at": "2026-12-30T07:49:38.224Z",
+      "answeredIn": "browser"
+    },
+    "replacement": {
+      "by": [
+        "atelier-has-a-directory-for-skills-mcp-servers-and-extensions"
+      ],
+      "reason": "The home folder and the folders of the project are only shown now. What you adopt goes to the directory of Atelier.",
+      "approval": {
+        "kind": "comment",
+        "id": "cmt-f7dae49d",
+        "quote": "to make this consistent and give more control, we should probably support skills, mcps, and extensions in a directory specific to atelier.\n\nGlobal extensions and skills are only shown and can be imported to atelier (the local directory) and then we should probably store the origin and report when they don't match and allow re-importing/re-adopting.\n\nProject specific skill, mcps, and extensions work in a similar way",
+        "at": "2026-12-30T08:10:57.708Z"
+      }
+    }
+  },
+  "updatedAt": "2026-12-30T08:10:57.708Z"
+}

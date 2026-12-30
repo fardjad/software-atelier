@@ -1,0 +1,38 @@
+{
+  "id": "q-agent-inputs-directory",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-directory",
+    "phase": "discuss",
+    "title": "Where the directory of Atelier is, and whether Git tracks it",
+    "prompt": "You asked for a directory specific to Atelier, and called it local. That can mean local to the project, or only on your machine.\n\n**Example:** you import `humanizer` from `~/.agents/skills/`. Somebody else clones the project. Do their agents have `humanizer`?\n\nIn each option, Atelier keeps the keys it recognizes in MCP entries out of the directory, and an extension runs only after the owner allowed its code.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "tracked",
+        "label": "`.atelier/agents/`, tracked by Git",
+        "description": "Everybody who works on the project gets the same skills, servers, and extensions, and Git shows each change. The settings of the roles are shared already and refer to these names. Everybody who can read the repository can also read what you import from your home folder.",
+        "recommended": true
+      },
+      {
+        "id": "local",
+        "label": "`.atelier/.local/`, not tracked",
+        "description": "What you import stays on your machine. A fresh clone or a new Git worktree starts without it, and you import again there."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "tracked"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T08:14:00.741Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T08:10:57.708Z",
+    "updatedAt": "2026-12-30T08:14:00.741Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T08:14:00.841Z"
+}

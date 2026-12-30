@@ -1,0 +1,38 @@
+{
+  "id": "q-agent-inputs-loading",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-loading",
+    "phase": "discuss",
+    "title": "Whether agents load only what is in the directory of Atelier",
+    "prompt": "Today, built-in agents load global skills and MCP servers, and those of a project that you trust, without asking. You wrote that global ones are only shown. I read this as: agents do not load them before you import them. This would replace a part of [Agents bring their own integrations](/initiatives/software-atelier/views/decisions#record-agents-bring-their-own-integrations), which is a one-way decision, so please confirm it.\n\n**Example:** `omarchy` is in `~/.agents/skills/`, and you never imported it. Does the engineer have it?\n\nWhat happens with global MCP servers is a question of its own.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "only",
+        "label": "Only what is in the directory",
+        "description": "The engineer does not have `omarchy`. The directory shows exactly what agents can get, and a change elsewhere reaches them only after you import it. After the update, agents have none of their skills until you import them, so Atelier offers to import all that they load today in one step. A skill in `.agents/skills/` of the project then exists twice in the project, because Claude Code and others still read that folder.",
+        "recommended": true
+      },
+      {
+        "id": "both",
+        "label": "Also from the other places, as today",
+        "description": "The engineer has `omarchy`. Nothing changes after the update, and the copy in Atelier wins if a name exists twice. A change in your home folder still reaches agents without a report, unless you imported that skill."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "only"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T08:18:04.819Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T08:10:57.708Z",
+    "updatedAt": "2026-12-30T08:18:04.819Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T08:18:04.918Z"
+}

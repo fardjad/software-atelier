@@ -1,0 +1,107 @@
+{
+  "id": "grill-solution-edit-agent-inputs",
+  "collection": "grillings",
+  "data": {
+    "id": "grill-solution-edit-agent-inputs",
+    "page": "solution-edit-agent-inputs",
+    "title": "How to edit what agents read",
+    "phase": "discuss",
+    "dependsOn": [
+      "page:solution-edit-agent-inputs"
+    ],
+    "status": "clear",
+    "repeat": true,
+    "maxRounds": 5,
+    "startedAt": "2026-12-30T07:58:33.783Z",
+    "finishedAt": "2026-12-30T08:04:32.403Z",
+    "rounds": [
+      {
+        "by": "interview",
+        "summary": "Compared the page with its decisions, the sign-in page, the code, and Pi 1.12. One gap was left, and it is corrected: who sees the arguments and addresses of MCP servers after the login.",
+        "found": [
+          "After the login, everybody who signs in could have seen the arguments and addresses of MCP servers, which can contain keys. Now only the owner sees them completely, also in Connections."
+        ],
+        "questions": [],
+        "at": "2026-12-30T08:00:03.954Z",
+        "changes": {
+          "items": [
+            {
+              "before": "77e1f62d2031",
+              "after": "45b3c1e6e4c2",
+              "id": "How an agent adopts one"
+            },
+            {
+              "before": "e78436653201",
+              "after": "c1506e3554ca",
+              "id": "What a write must not break"
+            },
+            {
+              "before": "f3be34c2dab5",
+              "after": "c13bed11de08",
+              "id": "Who may write"
+            },
+            {
+              "before": "2d96d8361ef4",
+              "after": "3f5c3ad4bfa9",
+              "id": "When a change counts"
+            }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "Checked the page with fresh eyes against its decisions, the sign-in page, the code, and Pi 1.12. One gap can leave an adopted extension without any effect, and two small points are left. Nothing on the page was changed.",
+        "found": [
+          "How an agent adopts one: the page only warns about `pi install`, but an extension that is published as a Pi package often does not work after it was copied to `~/.pi/agent/extensions/` either. Atelier lists a folder only if it has an `index.ts` or `index.js`, or a `package.json` whose `pi.extensions` names a file or a folder with such an index (`src/infrastructure/shared/pi-extensions.ts`). The documented layout of Pi packages, with the code in `extensions/` and no manifest, and patterns such as `extensions/*.ts` are not found. I tested a package without a manifest and one that names `./extensions`: neither is listed. So the agent reports that it is done and tells you to turn the extension on, but it never appears in Atelier, and nothing says why. The agent has to check this before it asks you, and say so if the extension would not be found as it is."
+        ],
+        "minor": [
+          "How an agent adopts one: the page does not say when the agent checks whether the name of an extension is still turned on. If it checks only after installing, a new instance can already run the extension. It should check before it asks you in step 4, and say it in that question.",
+          "What a write must not break: people without full access see an address \"without its path and what follows\". An address can also have a name and a password before the host, as in `https://name:password@host`. These have to be hidden too."
+        ],
+        "questions": [],
+        "at": "2026-12-30T08:02:18.431Z",
+        "changes": {
+          "items": []
+        }
+      },
+      {
+        "by": "interview",
+        "summary": "Checked the three points of the fresh agent against the code. All were right, and the page is corrected.",
+        "found": [
+          "The agent could install an extension that Atelier never lists, because many Pi packages have no index file and do not name their file in package.json. It now checks this before it asks you, and shows what it would change."
+        ],
+        "minor": [
+          "The agent now checks before installing whether the name of an extension or a skill is still turned on or off, and says it in its question.",
+          "People other than the owner now see only the host and port of the address of an MCP server, so a name and password in it stay hidden."
+        ],
+        "questions": [],
+        "at": "2026-12-30T08:02:57.875Z",
+        "changes": {
+          "items": [
+            {
+              "before": "45b3c1e6e4c2",
+              "after": "d82157b4d2c7",
+              "id": "How an agent adopts one"
+            },
+            {
+              "before": "c1506e3554ca",
+              "after": "5d6a252e1cb9",
+              "id": "What a write must not break"
+            }
+          ]
+        }
+      },
+      {
+        "by": "fresh",
+        "summary": "Checked the page with fresh eyes against its decisions, the sign-in page, the code, and Pi 1.12. Nothing was wrong or missing that would mislead somebody who follows it. Nothing on the page was changed.",
+        "found": [],
+        "questions": [],
+        "at": "2026-12-30T08:04:32.403Z",
+        "changes": {
+          "items": []
+        }
+      }
+    ]
+  },
+  "updatedAt": "2026-12-30T08:04:32.561Z"
+}

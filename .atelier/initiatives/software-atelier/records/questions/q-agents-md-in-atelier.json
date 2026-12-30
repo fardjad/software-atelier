@@ -1,0 +1,43 @@
+{
+  "id": "q-agents-md-in-atelier",
+  "collection": "questions",
+  "data": {
+    "id": "q-agents-md-in-atelier",
+    "phase": "discuss",
+    "title": "How AGENTS.md appears in Atelier",
+    "prompt": "`AGENTS.md` is a file of the project, and comments can only be anchored to workspace pages today.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "project-file",
+        "label": "As the file itself",
+        "description": "Atelier shows and saves the file, and comments quote its text. Core needs comments that can point at a file.",
+        "recommended": true
+      },
+      {
+        "id": "page-copy",
+        "label": "As a page that is written back",
+        "description": "Reuses pages and comments as they are. The page and the file can differ after an edit outside Atelier."
+      },
+      {
+        "id": "view-only",
+        "label": "Read and comment, edit elsewhere",
+        "description": "Atelier never writes the file. A comment asks an agent to change it."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "project-file"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T03:03:42.428Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T03:02:47.583Z",
+    "updatedAt": "2026-12-30T03:03:42.428Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T03:03:42.504Z"
+}

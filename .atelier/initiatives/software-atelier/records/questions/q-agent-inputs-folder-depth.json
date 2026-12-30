@@ -1,0 +1,38 @@
+{
+  "id": "q-agent-inputs-folder-depth",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-folder-depth",
+    "phase": "discuss",
+    "title": "Whether an agent can also adopt an extension from a URL",
+    "prompt": "You wrote that skills and extensions should allow removal, or adopting the skill from a URL. A skill can be adopted this way. For an extension, say if that is meant too.\n\nAn extension is code that Pi runs with your rights. An adopted one stays off for every role until you turn it on, but your own Pi in the terminal loads it at once.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "both",
+        "label": "Skills and extensions",
+        "description": "The same prompt works for both. The agent shows what it downloaded and asks you before it installs the extension.",
+        "recommended": true
+      },
+      {
+        "id": "skills-only",
+        "label": "Only skills",
+        "description": "In Atelier you can only remove an extension. You install one in your terminal."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "both"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:25:26.278Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:24:04.837Z",
+    "updatedAt": "2026-12-30T07:25:26.278Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:25:26.358Z"
+}

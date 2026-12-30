@@ -1,0 +1,38 @@
+{
+  "id": "q-agent-inputs-removed-files",
+  "collection": "questions",
+  "data": {
+    "id": "q-agent-inputs-removed-files",
+    "phase": "discuss",
+    "title": "Whether you can get a removed skill or extension back",
+    "prompt": "If a skill is only a link, Atelier removes the link and the files stay. Otherwise it removes the files. For a skill in your home folder, Git usually has no copy.\n\n**Example:** you remove `~/.agents/skills/humanizer`, which is a folder and not a link. The next day you notice that you had changed it yourself.\n\nAtelier asks before it removes something in each option. If you only want that a role does not use a skill, you can already turn it off.",
+    "kind": "single-choice",
+    "reversalCost": "cheap",
+    "options": [
+      {
+        "id": "keep",
+        "label": "Move it to a folder for removed files",
+        "description": "Atelier moves it to a folder of its own in your home folder and says where it is. You put it back by hand, and you empty the folder yourself. There is no button to restore it.",
+        "recommended": true
+      },
+      {
+        "id": "delete",
+        "label": "Delete it",
+        "description": "Nothing is left over, and there is nothing more to build. What you wrote or changed yourself is gone."
+      }
+    ],
+    "status": "answered",
+    "answer": {
+      "selectedOptionIds": [
+        "keep"
+      ],
+      "freeText": "",
+      "answeredAt": "2026-12-30T07:49:18.823Z",
+      "answeredIn": "browser"
+    },
+    "createdAt": "2026-12-30T07:47:23.930Z",
+    "updatedAt": "2026-12-30T07:49:18.823Z",
+    "askedIn": "cli"
+  },
+  "updatedAt": "2026-12-30T07:49:18.919Z"
+}

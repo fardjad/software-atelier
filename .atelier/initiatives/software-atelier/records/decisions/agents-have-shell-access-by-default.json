@@ -10,7 +10,7 @@
     "status": "accepted",
     "topic": "Roles and running agents",
     "dependsOn": [
-      "agents-bring-their-own-integrations"
+      "built-in-agents-load-only-from-the-directory"
     ],
     "linkedPhases": [
       "discuss"
@@ -24,5 +24,5 @@
       "answeredIn": "browser"
     }
   },
-  "updatedAt": "2026-12-28T05:30:07.992Z"
+  "updatedAt": "2026-12-30T09:09:20.931Z"
 }

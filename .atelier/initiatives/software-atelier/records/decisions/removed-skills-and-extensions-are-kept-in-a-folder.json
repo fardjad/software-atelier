@@ -1,0 +1,31 @@
+{
+  "id": "removed-skills-and-extensions-are-kept-in-a-folder",
+  "collection": "decisions",
+  "data": {
+    "id": "removed-skills-and-extensions-are-kept-in-a-folder",
+    "title": "Removed skills and extensions are kept in a folder",
+    "verdict": "When you remove a skill or an extension, Atelier moves it to a folder of its own in your home folder and says where it is. You put it back by hand and empty the folder yourself. There is no button to restore it. Of a link, Atelier removes only the link.",
+    "rationale": "Git usually has no copy of a skill in your home folder, so deleting it would lose what you wrote or changed yourself.",
+    "reversalCost": "cheap",
+    "status": "accepted",
+    "problems": [
+      "make-it-easy-to-edit-agents-md-in-agents-section"
+    ],
+    "topic": "Roles and running agents",
+    "dependsOn": [
+      "skills-and-extensions-are-removed-or-adopted"
+    ],
+    "linkedPhases": [
+      "discuss"
+    ],
+    "updatedAt": "2026-12-30T07:52:05.879Z",
+    "approval": {
+      "kind": "question",
+      "id": "q-agent-inputs-removed-files",
+      "quote": "Move it to a folder for removed files",
+      "at": "2026-12-30T07:49:18.823Z",
+      "answeredIn": "browser"
+    }
+  },
+  "updatedAt": "2026-12-30T07:52:05.879Z"
+}
