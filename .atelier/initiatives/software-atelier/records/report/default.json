@@ -2,80 +2,63 @@
   "id": "default",
   "collection": "report",
   "data": {
-    "status": "partial",
-    "summary": "The plan is not finished: 7 of 21 steps are done, and 14 remain pending with none failed or blocked. All seven plan checks passed at the current code (705 tests, typecheck, lint/format, architecture test, standalone binary, workspace upgrade on a copy, and static export on the upgraded copy). The planned area/use-case refactors are not done yet, so the largest file in model/ and application/ is still src/application/atelier-service.ts at 2,570 lines (target under 800 not met), and src/playbooks/hyperagentic still has 45 files at its top level (target entry files only not met). The current architecture test passes, but the planned exhaustive Core term check and area/use-case checks are still pending. No workspace upgrade is required yet because the data-format step align-gen-measures is not done; leave this project's .atelier as it is.",
+    "status": "passed",
+    "summary": "All 21 steps are done and all seven checks of the plan passed at commit 1967cc9. Measures: (1) Hyperagentic concepts named in Core: none apart from the named exceptions of the term check, which passes. (2) Imports that break a rule of layers, areas, programs, use cases, or public entry points: none, `test/architecture.test.ts` passes 16 of 16. (3) Largest file in model/ and application/ of Core and the Playbook: 741 lines (claim-tasks.ts), was 2,495, target under 800 met. (4) Files at the top of the embedded Playbook: none, only its application/, infrastructure/ and model/ folders, was 42; met. The workspace has to be upgraded (core data 7 to 8, Hyperagentic 5 to 6), after which Atelier is started from the project again.",
     "builtItems": [
-      "align-glossary: Divided the Embedded Playbook part of the glossary into Chains, Decisions, Plans, Grilling, and Playbook; adapted the glossary page generator, regenerated docs/user/reference/glossary.md, and updated the areas table in docs/maintainers/reference/code-organization.md.",
-      "align-test-layout: Moved shared test helpers to test/support/, moved single-file tests next to their code and spanning tests to test/, added the layer and model I/O imports check to test/architecture.test.ts, and fixed the environment-sensitive agent-instances test; 701 tests passed at that step.",
-      "align-infra-web: Gave web-server/, web-ui/ (with workspace, signals, agents, and extending folders), adapters/, protocol/, and shared/ their folders; removed src imports from scripts/ and the web/extensions import cycle; updated client-assets, standalone build, package.json, code-version, and code-organization.md.",
-      "align-infra-agents: Split infrastructure/agents/ into controller/ (with controller/instance/), web-server/, protocol/, adapters/, and shared/; moved infrastructure/dotenv.ts to shared/ and the MCP client to adapters/mcp/; added architecture checks for program imports and agent SDK loading.",
-      "align-infra-commands: Divided src/cli.ts into composition/, commands/, and listener/ while keeping src/cli.ts as an export-only entry; moved adapter-oriented command text and static export into the programs; extended the architecture check so only composition/ imports a program; documented the infrastructure programs in code-organization.md.",
-      "align-gen-tasks: Replaced task source/execution/checks in Core with task origins, series, and result fields; Hyperagentic now declares its own checks and --check finish output; added Core data version 8 upgrade entry, glossary terms Series, Task origin, Result fields, and Awaited record, and updated SKILL.md, cli.md, extend-atelier.md, and built-in-agents.md.",
-      "align-gen-awaited: Replaced questions in Core with awaited records; PlaybookBundle.awaitedRecords replaces QuestionSupport/AskedQuestion/isRecordSettled; agents use UserRequest and reply through UserReply; updated the agent protocol, tools, web hub, browser contract, upgrade instructions, extend guide, glossary, and old-names keep list; Hyperagentic implements the contract for questions and decisions and a custom awaited-record test was added (combined in commit c316130 with align-gen-tasks)."
+      "Code layout: folders by layer, area, use case and program, for Core and the embedded Playbook; AtelierService replaced by the narrow Atelier interface.",
+      "Generic mechanisms: task origins, series, result fields and awaited records replace Hyperagentic words in Core; measures and assessment are Playbook records.",
+      "Web app discovery: serve takes the next free port, a workspace has one web app, and callers compare their code with it.",
+      "Commands, the listener and export go through the web app; scripts/export-pages.ts gives CI an export.",
+      "Architecture rules in code-organization.md, a shorter AGENTS.md, and a maintainers' how-to for running Atelier while working on it."
     ],
     "checkResults": [
       {
         "checkId": "chk-align-full-suite",
         "passed": true,
-        "details": "Ran `bun test` with a 600s timeout: exit 0, 705 pass, 0 fail, 4370 expect() calls, 65 files, 180.44s."
+        "details": "`bun test` (timeout 580s of the command, tool limit 600s): 768 pass, 0 fail, 72 files, 221s."
       },
       {
         "checkId": "chk-align-typecheck",
         "passed": true,
-        "details": "`bun run typecheck` (tsc --noEmit) exited 0."
+        "details": "`bun run typecheck` exited 0."
       },
       {
         "checkId": "chk-align-lint",
         "passed": true,
-        "details": "`bun run check` (biome check . && dprint check) exited 0; checked 337 files and applied no fixes."
+        "details": "`bun run check` exited 0."
       },
       {
         "checkId": "chk-align-architecture",
         "passed": true,
-        "details": "`bun test test/architecture.test.ts` passed: 9 pass, 0 fail, 30 expect() calls in 414ms. The test currently checks the existing Core/Playbook boundary, program import, SDK loading, layer/model I/O, and playbook zero-privilege rules; the later area, use-case, and exhaustive term rules are still pending."
+        "details": "`bun test test/architecture.test.ts`: 16 pass, 0 fail."
       },
       {
         "checkId": "chk-align-binary",
         "passed": true,
-        "details": "`bun run check:binary` exited 0; all 8 standalone-program checks passed, binary size 222 MB."
+        "details": "`bun run check:binary` exited 0, 9 'Passed' lines."
       },
       {
         "checkId": "chk-align-upgrade",
         "passed": true,
-        "details": "In temporary copy /tmp/atelier-report-upgrade-hfXP1p with this project's .atelier copied in, followed the printed Core 7 to 8 prompt in the copy: kept plan result checks, renamed task source->origin (446) and execution->series (155) in .local/signals.json, renamed source->origin in 203 run JSON files and 186 run JSONL files, changed 23 question entries to request and 23 helper question fields to request, and set workspace.json and .local/versions.json to coreDataVersion 8. Started the copy's web app on port 43991 and ran `bun run src/bin.ts validate --strict --workspace <copy>/.atelier`: exit 0, valid with 10 pages, 551 records, 9 inline Mermaid blocks, 0 errors, 0 warnings. Stopped the copy's web app afterwards."
+        "details": "On a temporary copy of the project: the new `serve` printed the upgrade prompt, a script that follows it was run, and `validate --strict` was valid: 10 pages, 557 records, 9 Mermaid blocks, 0 errors, 0 warnings. Page, signal (470) and iteration counts match the live workspace; 6 records are new (measures and assessment). Drift: the 2 items that drifted before."
       },
       {
         "checkId": "chk-align-export",
         "passed": true,
-        "details": "In the same upgraded temporary copy, `bun run export:pages` exited 0: built dist/client/client.js and styles.css and exported the workspace to /tmp/atelier-report-upgrade-hfXP1p/dist/pages."
+        "details": "`bun run export:pages` in the upgraded copy, with its web app running, exported to dist/pages."
       }
     ],
-    "blockers": [
-      "The remaining 14 steps are pending, not failed or blocked. align-gen-measures is next and its dependency align-gen-awaited is done; the other remaining steps wait on it or later steps in the plan."
-    ],
+    "blockers": [],
     "deviations": [
-      "The plan is incomplete: 7 of 21 steps are done and 14 remain pending, so this report is partial despite the plan-report task starting.",
-      "align-gen-tasks and align-gen-awaited were committed together in c316130 because they edited the same files; the align-gen-tasks result notes this.",
-      "align-gen-awaited's step result in the plan lists all four checks as not-run even though its note says typecheck, check, and affected tests passed, and its result has no changes list."
+      "The review of commands, listener and export failed once on two gaps (the listener ended for another copy of the same version; a fix in a file imported by a broken extension went unnoticed). Both were fixed and re-reviewed.",
+      "A failed extension's tsconfig path aliases to a package missing at load time, a failed import() and computed require, and files it reads with fs are not watched. extend-atelier.md says so.",
+      "A claim given again after a lost answer can miss the one-time note about files left by an expired claim.",
+      "Browser routes of an extension folder without server.ts are mounted only when the web app starts.",
+      "The worktree commands in the new maintainers' how-to were not run as written."
     ],
-    "remainingWork": [
-      "align-gen-measures: Move measures to the Playbook and remove the rest of its words from Core",
-      "align-review-generic: Review the moves of infrastructure and the generic mechanisms",
-      "align-model-areas: Divide model/ into the four areas",
-      "align-app-signals-agents: Give signals and agents a folder for each use case",
-      "align-app-workspace: Give workspace and extending a folder for each use case",
-      "align-atelier-interface: Replace AtelierService with the narrow Atelier interface",
-      "align-playbook-core: Give the Playbook model and application layers with its four areas",
-      "align-playbook-screens: Divide the Playbook's screens and routes by area",
-      "align-review-areas: Review the areas, use cases, Atelier interface, and Playbook layers",
-      "align-web-app: Let commands find the web app and tell which code it runs",
-      "align-commands: Send commands through the web app",
-      "align-listener-export: Send the listener and export through the web app",
-      "align-review-commands: Review the way of commands, listener, and export through the web app",
-      "align-docs: Complete the architecture rules and shorten AGENTS.md"
-    ],
+    "remainingWork": [],
     "machineryImprovements": [],
-    "updatedAt": "2026-12-29T20:00:59.000Z"
+    "updatedAt": "2026-12-30T02:45:33.740Z"
   },
-  "updatedAt": "2026-12-29T20:01:09.985Z"
+  "updatedAt": "2026-12-30T02:45:33.740Z"
 }
